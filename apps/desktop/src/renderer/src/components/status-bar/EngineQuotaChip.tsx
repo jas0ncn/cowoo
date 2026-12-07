@@ -42,6 +42,7 @@ export function EngineQuotaChip({ quota, now }: { quota: EngineQuotaSnapshot; no
   const displayMode = useEngineQuotaStore((s) => s.displayMode)
   const hasWindows = quota.session !== null || quota.weekly !== null
   const isFetching = quota.status === 'fetching'
+  const monthly = quota.engine === 'codex' ? quota.buckets.find((b) => b.id === 'monthly') : null
 
   return (
     <span
@@ -72,10 +73,25 @@ export function EngineQuotaChip({ quota, now }: { quota: EngineQuotaSnapshot; no
               displayMode={displayMode}
             />
           ) : null}
+          {monthly ? (
+            <WindowSegment
+              label={t('statusBar.windowMonthly')}
+              window={monthly}
+              now={now}
+              displayMode={displayMode}
+            />
+          ) : null}
           {quota.status === 'error' ? (
             <AlertTriangle className="size-3 shrink-0 text-amber-500" aria-hidden="true" />
           ) : null}
         </span>
+      ) : monthly ? (
+        <WindowSegment
+          label={t('statusBar.windowMonthly')}
+          window={monthly}
+          now={now}
+          displayMode={displayMode}
+        />
       ) : quota.status === 'error' ? (
         <AlertTriangle className="size-3 shrink-0 text-amber-500" aria-hidden="true" />
       ) : (

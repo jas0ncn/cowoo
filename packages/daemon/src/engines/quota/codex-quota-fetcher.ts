@@ -24,6 +24,7 @@ export interface RawCodexRateLimits {
   primary?: RawCodexRateWindow | null
   secondary?: RawCodexRateWindow | null
   planType?: unknown
+  individualLimit?: { remainingPercent?: unknown; resetsAt?: unknown } | null
 }
 
 function mapCodexWindow(
@@ -83,9 +84,23 @@ export function mapCodexRateLimitsPayload(
       ? raw.planType.trim().charAt(0).toUpperCase() + raw.planType.trim().slice(1)
       : null
 
+  const individualLimit = raw?.individualLimit
+  const monthly =
+    typeof individualLimit?.remainingPercent === 'number' &&
+    Number.isFinite(individualLimit.remainingPercent)
+      ? mapCodexWindow(
+          {
+            usedPercent: 100 - individualLimit.remainingPercent,
+            resetsAt: individualLimit.resetsAt
+          },
+          30 * 24 * 60
+        )
+      : null
+
   return makeQuotaSnapshot('codex', 'ok', {
     session: mapCodexWindow(sessionRaw, SESSION_WINDOW_MINUTES),
     weekly: mapCodexWindow(weeklyRaw, WEEKLY_WINDOW_MINUTES),
+    buckets: monthly ? [{ id: 'monthly', label: 'Monthly', group: null, ...monthly }] : [],
     planLabel,
     updatedAt: now
   })
@@ -95,13 +110,18 @@ export function recordCodexLiveRateLimits(
   params: unknown,
   record: (
     engine: 'codex',
-    patch: Partial<Pick<EngineQuotaSnapshot, 'session' | 'weekly' | 'planLabel'>>
+    patch: Partial<Pick<EngineQuotaSnapshot, 'session' | 'weekly' | 'buckets' | 'planLabel'>>
   ) => void
 ): void {
   const rateLimits = (params as { rateLimits?: RawCodexRateLimits | null } | null)?.rateLimits
   if (!rateLimits) return
   const mapped = mapCodexRateLimitsPayload(rateLimits)
-  record('codex', { session: mapped.session, weekly: mapped.weekly, planLabel: mapped.planLabel })
+  record('codex', {
+    session: mapped.session,
+    weekly: mapped.weekly,
+    buckets: mapped.buckets,
+    planLabel: mapped.planLabel
+  })
 }
 
 export interface CodexQuotaFetcherDeps extends EngineQuotaFetchContext {

@@ -803,6 +803,8 @@
     "updatedJustNow": "剛剛更新",
     "updatedMinutesAgo": "{{count}} 分鐘前更新",
     "window5h": "5 小時",
+    "windowMonthly": "月",
+    "windowMonthlyLabel": "每月",
     "windowWeekly": "週限額",
     "window5hLabel": "5 小時限額",
     "windowWeeklyLabel": "週限額",

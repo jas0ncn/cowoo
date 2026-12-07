@@ -34,6 +34,20 @@ describe('codex-quota-fetcher', () => {
     expect(snapshot.weekly?.usedPercent).toBe(80)
   })
 
+  it('maps enterprise individual spend limits to a monthly quota', () => {
+    const snapshot = mapCodexRateLimitsPayload({
+      planType: 'enterprise',
+      individualLimit: { remainingPercent: 73.5, resetsAt: 1_796_400_000 }
+    })
+
+    expect(snapshot).toMatchObject({
+      planLabel: 'Enterprise',
+      session: null,
+      weekly: null,
+      buckets: [{ id: 'monthly', usedPercent: 27, resetsAt: 1_796_400_000_000 }]
+    })
+  })
+
   it('returns cli_unavailable when codex binary is missing', async () => {
     const snapshot = await fetchCodexQuota({
       resolveExecutable: async () => null,

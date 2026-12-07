@@ -49,7 +49,12 @@ export function AgentAccountsSettingsSection() {
   }, [engines, quotas])
 
   const resetTimestamps = useMemo(
-    () => detectedQuotas.flatMap((q) => [q.session?.resetsAt, q.weekly?.resetsAt]),
+    () =>
+      detectedQuotas.flatMap((q) => [
+        q.session?.resetsAt,
+        q.weekly?.resetsAt,
+        ...q.buckets.map((b) => b.resetsAt)
+      ]),
     [detectedQuotas]
   )
   const now = useResetCountdown(resetTimestamps)

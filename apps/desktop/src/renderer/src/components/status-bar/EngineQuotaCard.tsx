@@ -158,12 +158,24 @@ export function EngineQuotaCard({ quota, now }: { quota: EngineQuotaSnapshot; no
 
       {quota.buckets.length > 0 ? (
         <div className="space-y-1.5 border-t border-border/50 pt-2">
-          <div className="text-[10px] font-medium text-muted-foreground">
-            {t('statusBar.modelPools')}
-          </div>
-          {quota.buckets.map((bucket) => (
-            <QuotaBucketRow key={bucket.id} bucket={bucket} now={now} displayMode={displayMode} />
-          ))}
+          {quota.engine !== 'codex' ? (
+            <div className="text-[10px] font-medium text-muted-foreground">
+              {t('statusBar.modelPools')}
+            </div>
+          ) : null}
+          {quota.buckets.map((bucket) =>
+            quota.engine === 'codex' && bucket.id === 'monthly' ? (
+              <QuotaWindowRow
+                key={bucket.id}
+                label={t('statusBar.windowMonthlyLabel')}
+                window={bucket}
+                now={now}
+                displayMode={displayMode}
+              />
+            ) : (
+              <QuotaBucketRow key={bucket.id} bucket={bucket} now={now} displayMode={displayMode} />
+            )
+          )}
         </div>
       ) : null}
 
