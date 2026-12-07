@@ -71,8 +71,15 @@ export const GitDiffLineAttributionSchema = z.object({
 })
 export type GitDiffLineAttribution = z.infer<typeof GitDiffLineAttributionSchema>
 
+export const DiffQuoteScopeSchema = z.enum(['line', 'file', 'folder', 'repo', 'agent'])
+export type DiffQuoteScope = z.infer<typeof DiffQuoteScopeSchema>
+
 export const DiffQuoteReferenceSchema = z.object({
   id: z.string().min(1),
+  scope: DiffQuoteScopeSchema.default('line'),
+  label: z.string().min(1).optional(),
+  fileCount: z.number().int().positive().optional(),
+  filePaths: z.array(z.string().min(1)).max(200).optional(),
   repoId: z.string().min(1),
   repoName: z.string().min(1),
   path: z.string().min(1),

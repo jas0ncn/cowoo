@@ -6,10 +6,9 @@ import {
   ArrowUp,
   ArrowUpRight,
   Columns2,
-  Minus,
-  Plus,
-  Rows2,
-  Undo2
+  CornerDownLeft,
+  MessageSquare,
+  Rows2
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -25,13 +24,13 @@ export function GitDiffToolbar({
   currentIdx,
   hunkCount,
   viewMode,
-  busy,
+  askingFile,
   onNavigateFile,
   onJumpHunk,
   onToggleViewMode,
   onOpenSource,
-  onDiscard,
-  onStageToggle
+  onQuoteFile,
+  onAskFile
 }: {
   readonly repoName: string
   readonly path: string
@@ -41,13 +40,13 @@ export function GitDiffToolbar({
   readonly currentIdx: number
   readonly hunkCount: number
   readonly viewMode: 'inline' | 'split'
-  readonly busy: boolean
+  readonly askingFile: boolean
   onNavigateFile(delta: -1 | 1): void
   onJumpHunk(delta: -1 | 1): void
   onToggleViewMode(): void
   onOpenSource(): void
-  onDiscard(): void
-  onStageToggle(): void
+  onQuoteFile(): void
+  onAskFile(): void
 }) {
   const { t } = useTranslation()
 
@@ -170,33 +169,29 @@ export function GitDiffToolbar({
             </Button>
           )}
 
-          {section === 'unstaged' && (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              disabled={busy}
-              title={t('diff.discardFile', 'Discard changes')}
-              aria-label={t('diff.discardFile', 'Discard changes')}
-              onClick={onDiscard}
-              className="hover:text-destructive"
-            >
-              <Undo2 className="size-3.5" />
-            </Button>
-          )}
+          <Button
+            size="xs"
+            variant="secondary"
+            title={`${t('diff.quoteFile', 'Add file to composer')} (⌘L)`}
+            onClick={onQuoteFile}
+            className="h-[22px] gap-1 px-1.5 text-[11px]"
+          >
+            <CornerDownLeft className="size-3" />
+            <span>{t('diff.quoteShort', 'Quote')}</span>
+          </Button>
 
           <Button
             size="xs"
             variant="secondary"
-            disabled={busy}
-            onClick={onStageToggle}
-            className="h-[22px] gap-1 px-1.5 text-[11px]"
+            title={`${t('diff.askFile', 'Ask about file')} (⌘K)`}
+            onClick={onAskFile}
+            className={cn(
+              'h-[22px] gap-1 px-1.5 text-[11px]',
+              askingFile && 'bg-brand-soft text-brand-text hover:bg-brand-soft/80'
+            )}
           >
-            {section === 'staged' ? <Minus className="size-3" /> : <Plus className="size-3" />}
-            <span>
-              {section === 'staged'
-                ? t('diff.unstageShort', 'Unstage')
-                : t('diff.stageShort', 'Stage')}
-            </span>
+            <MessageSquare className="size-3" />
+            <span>{t('diff.askShort', 'Ask')}</span>
           </Button>
         </div>
       </div>

@@ -279,7 +279,20 @@
     "askNow": "今すぐ質問",
     "addedToComposerToast": "{{target}} に追加しました",
     "askedMarker": "質問済み",
-    "selectedLinesCount": "{{count}} 行"
+    "selectedLinesCount": "{{count}} 行",
+    "quoteShort": "引用",
+    "askShort": "質問",
+    "wholeFile": "ファイル全体",
+    "fileCount": "{{count}} ファイル",
+    "selectedFilesCount": "{{count}} 件選択",
+    "quoteFile": "ファイルを入力欄に追加",
+    "askFile": "このファイルについて質問",
+    "quoteFolder": "フォルダの変更を入力欄に追加",
+    "askFolder": "フォルダの変更について質問",
+    "quoteRepo": "リポジトリの変更を入力欄に追加",
+    "askRepo": "リポジトリの変更について質問",
+    "quoteAgentGroup": "グループの変更を入力欄に追加",
+    "askAgentGroup": "グループの変更について質問"
   },
   "interaction": {
     "pendingQueue": "{{count}} 件の保留中の項目",

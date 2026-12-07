@@ -2,6 +2,7 @@ import { BrowserPanel } from '@/components/browser/BrowserPanel'
 import { FloatingFileTree } from '@/components/files/FloatingFileTree'
 import { WorkspaceFilePanel } from '@/components/files/WorkspaceFilePanel'
 import { FloatingGitChanges } from '@/components/git-review/FloatingGitChanges'
+import { GitDiffScopeAskDock } from '@/components/git-review/GitDiffScopeAskDock'
 import { GitDiffTabPanel } from '@/components/git-review/GitDiffTabPanel'
 import { PanelRightClose, Plus } from 'lucide-react'
 import { Tabs } from 'radix-ui'
@@ -168,6 +169,7 @@ export function WorkspaceRightSidebar() {
           })
         )}
       </Tabs.Root>
+      <GitDiffScopeAskDock />
       {open && (
         <div
           role="separator"

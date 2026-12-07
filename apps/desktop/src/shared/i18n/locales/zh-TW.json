@@ -279,7 +279,20 @@
     "askNow": "立即提問",
     "addedToComposerToast": "已加入 {{target}}",
     "askedMarker": "已提問",
-    "selectedLinesCount": "{{count}} 行"
+    "selectedLinesCount": "{{count}} 行",
+    "quoteShort": "引用",
+    "askShort": "提問",
+    "wholeFile": "整份檔案",
+    "fileCount": "{{count}} 個檔案",
+    "selectedFilesCount": "已選 {{count}} 檔案",
+    "quoteFile": "將此檔案加入輸入框",
+    "askFile": "針對此檔案提問",
+    "quoteFolder": "將目錄變更加入輸入框",
+    "askFolder": "針對目錄變更提問",
+    "quoteRepo": "將儲存庫變更加入輸入框",
+    "askRepo": "針對儲存庫變更提問",
+    "quoteAgentGroup": "將該分組變更加入輸入框",
+    "askAgentGroup": "針對該分組變更提問"
   },
   "interaction": {
     "pendingQueue": "{{count}} 項待處理",

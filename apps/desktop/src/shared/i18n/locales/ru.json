@@ -287,7 +287,20 @@
     "askNow": "Спросить",
     "addedToComposerToast": "Добавлено в {{target}}",
     "askedMarker": "Задан вопрос",
-    "selectedLinesCount": "{{count}} строк"
+    "selectedLinesCount": "{{count}} строк",
+    "quoteShort": "Цитировать",
+    "askShort": "Спросить",
+    "wholeFile": "Весь файл",
+    "fileCount": "{{count}} файлов",
+    "selectedFilesCount": "Выбрано: {{count}}",
+    "quoteFile": "Добавить файл в поле ввода",
+    "askFile": "Спросить об этом файле",
+    "quoteFolder": "Добавить изменения папки в поле ввода",
+    "askFolder": "Спросить об изменениях папки",
+    "quoteRepo": "Добавить изменения репозитория в поле ввода",
+    "askRepo": "Спросить об изменениях репозитория",
+    "quoteAgentGroup": "Добавить изменения группы в поле ввода",
+    "askAgentGroup": "Спросить об изменениях группы"
   },
   "interaction": {
     "pendingQueue": "Ожидают: {{count}}",

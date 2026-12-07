@@ -8,12 +8,14 @@ import type { WorkspaceGitDiffTab } from '@/state/workspace-tool-tabs'
 import { FloatingGitChangesHeader } from './FloatingGitChangesHeader'
 import { FloatingGitChangesList } from './FloatingGitChangesList'
 import type { ChangesGroupMode } from './git-agent-groups'
+import { GitMultiSelectDock } from './GitMultiSelectDock'
 import { useChangesAutoRefresh } from './use-changes-auto-refresh'
 import {
   CHANGES_DRAWER_WIDTH_KEY,
   FLOATING_CHANGES_ID,
   useChangesDrawerLayout
 } from './use-changes-drawer-layout'
+import { useChangesScopeActions } from './use-changes-scope-actions'
 
 export { FLOATING_CHANGES_ID, CHANGES_DRAWER_PINNED_KEY } from './use-changes-drawer-layout'
 
@@ -50,8 +52,6 @@ export function FloatingGitChanges({
 
   const [groupMode, setGroupMode] = useState<ChangesGroupMode>('repo')
   const [treeMode, setTreeMode] = useState(true)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [visited, setVisited] = useState(false)
@@ -83,19 +83,7 @@ export function FloatingGitChanges({
         : null
     })
 
-  async function runAction<T>(fn: () => Promise<T>): Promise<T | null> {
-    setBusy(true)
-    setActionError(null)
-    try {
-      return await fn()
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err))
-      return null
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const scopeActions = useChangesScopeActions({ projectId, threadId, status, visible })
   const totalFiles = status?.totalFiles ?? 0
 
   return (
@@ -154,13 +142,13 @@ export function FloatingGitChanges({
             onTogglePin={togglePinned}
           />
 
-          {(error || actionError) && (
+          {error && (
             <div className="shrink-0 border-b border-border bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">
-              {actionError ?? error}
+              {error}
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 py-1">
+          <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 py-1">
             <FloatingGitChangesList
               projectId={projectId}
               threadId={threadId}
@@ -170,9 +158,26 @@ export function FloatingGitChanges({
               treeMode={treeMode}
               activeDiff={activeDiff}
               pinned={effectivePinned}
-              busy={busy}
+              selectedFileKeys={scopeActions.selectedKeys}
               onDismiss={() => onOpenChange(false)}
-              runAction={runAction}
+              onToggleMultiSelect={scopeActions.toggleMultiSelectFile}
+              onClearMultiSelect={scopeActions.clearMultiSelection}
+              onQuoteScope={scopeActions.quoteScope}
+              onAskScope={scopeActions.askScope}
+            />
+            <GitMultiSelectDock
+              count={scopeActions.selectedFiles.length}
+              onAsk={() =>
+                void scopeActions
+                  .askScope(scopeActions.selectedFiles)
+                  .then(scopeActions.clearMultiSelection)
+              }
+              onQuote={() =>
+                void scopeActions
+                  .quoteScope(scopeActions.selectedFiles)
+                  .then(scopeActions.clearMultiSelection)
+              }
+              onClear={scopeActions.clearMultiSelection}
             />
           </div>
 
@@ -183,7 +188,7 @@ export function FloatingGitChanges({
             aria-valuemin={210}
             aria-valuenow={width}
             tabIndex={0}
-            className="absolute inset-y-0 right-0 w-1.5 touch-none cursor-col-resize hover:bg-brand-soft"
+            className="absolute inset-y-0 right-0 w-1.5 touch-none cursor-col-resize outline-none hover:bg-brand-soft"
             onPointerDown={(e) => {
               e.preventDefault()
               e.currentTarget.setPointerCapture(e.pointerId)

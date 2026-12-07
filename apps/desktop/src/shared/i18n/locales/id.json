@@ -279,7 +279,20 @@
     "askNow": "Tanya sekarang",
     "addedToComposerToast": "Ditambahkan ke {{target}}",
     "askedMarker": "Ditanyakan",
-    "selectedLinesCount": "{{count}} baris"
+    "selectedLinesCount": "{{count}} baris",
+    "quoteShort": "Kutip",
+    "askShort": "Tanya",
+    "wholeFile": "Seluruh file",
+    "fileCount": "{{count}} file",
+    "selectedFilesCount": "{{count}} dipilih",
+    "quoteFile": "Tambahkan file ke kolom pesan",
+    "askFile": "Tanyakan tentang file ini",
+    "quoteFolder": "Tambahkan perubahan folder ke kolom pesan",
+    "askFolder": "Tanyakan tentang perubahan folder",
+    "quoteRepo": "Tambahkan perubahan repositori ke kolom pesan",
+    "askRepo": "Tanyakan tentang perubahan repositori",
+    "quoteAgentGroup": "Tambahkan perubahan grup ke kolom pesan",
+    "askAgentGroup": "Tanyakan tentang perubahan grup"
   },
   "interaction": {
     "pendingQueue": "{{count}} menunggu",

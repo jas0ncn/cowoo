@@ -1,9 +1,16 @@
+import type { DiffQuoteReference } from '@cowoo/shared'
 import type { EditorView } from '@codemirror/view'
-import { FileDiff, X } from 'lucide-react'
+import { BookMarked, FileDiff, Folder, X } from 'lucide-react'
 import { memo, useEffect, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EMPTY_DIFF_REFS, useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { useUiShellStore } from '@/state/ui-shell-store'
+
+function RefScopeIcon({ scope }: { readonly scope: DiffQuoteReference['scope'] }) {
+  if (scope === 'repo') return <BookMarked className="size-3 shrink-0" />
+  if (scope === 'folder') return <Folder className="size-3 shrink-0" />
+  return <FileDiff className="size-3 shrink-0" />
+}
 
 export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
   projectId,
@@ -29,9 +36,22 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
   return (
     <div className="mb-2 flex flex-wrap items-center gap-1.5 px-0.5">
       {refs.map((ref) => {
-        const fileName = ref.path.split('/').pop() ?? ref.path
-        const range =
-          ref.startLine === ref.endLine ? `L${ref.startLine}` : `L${ref.startLine}-${ref.endLine}`
+        const scope = ref.scope ?? 'line'
+        const name =
+          scope === 'line' || scope === 'file'
+            ? (ref.label ?? ref.path.split('/').pop() ?? ref.path)
+            : (ref.label ?? ref.repoName)
+        const meta =
+          scope === 'line'
+            ? ref.startLine === ref.endLine
+              ? `L${ref.startLine}`
+              : `L${ref.startLine}-${ref.endLine}`
+            : scope === 'file'
+              ? t('diff.wholeFile', 'Whole file')
+              : t('diff.fileCount', {
+                  count: ref.fileCount ?? ref.filePaths?.length ?? 1,
+                  defaultValue: '{{count}} files'
+                })
         return (
           <div
             key={ref.id}
@@ -39,7 +59,7 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
           >
             <button
               type="button"
-              title={`${ref.repoName}/${ref.path} ${range}`}
+              title={`${ref.repoName}/${ref.path} ${meta}`}
               onClick={() => {
                 useUiShellStore.getState().openTool({
                   kind: 'git-diff',
@@ -53,9 +73,9 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
               }}
               className="inline-flex min-w-0 items-center gap-1 font-mono hover:underline"
             >
-              <FileDiff className="size-3 shrink-0" />
-              <span className="truncate">{fileName}</span>
-              <span className="shrink-0 opacity-85">{range}</span>
+              <RefScopeIcon scope={scope} />
+              <span className="truncate">{name}</span>
+              <span className="shrink-0 font-sans text-[10.5px] opacity-85">{meta}</span>
               {ref.additions > 0 && (
                 <span className="shrink-0 text-emerald-600 dark:text-emerald-400">
                   +{ref.additions}

@@ -3,11 +3,13 @@ import { Loader2 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { daemonFetch } from '@/lib/daemon-client'
+import { useGitReviewAskStore } from '@/state/git-review-ask-store'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import type { WorkspaceGitDiffTab } from '@/state/workspace-tool-tabs'
 import { parseUnifiedPatch } from './diff-patch-parser'
+import { dispatchDiffQuoteToComposer, resolveTabFileQuoteContext } from './diff-selection-dispatch'
 import { flattenChangedEntries } from './git-change-tree'
 import { GitDiffCodeView } from './GitDiffCodeView'
 import { GitDiffToolbar } from './GitDiffToolbar'
@@ -23,12 +25,12 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
   const daemon = useWorkspaceStore((s) => s.daemon)
   const status = useGitReviewStore((s) => s.statusByThread[tab.threadId])
   const revision = useGitReviewStore((s) => s.revisionByThread[tab.threadId] ?? 0)
+  const pendingAsk = useGitReviewAskStore((s) => s.pendingAsk)
   const [diff, setDiff] = useState<ThreadGitFileDiffResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'inline' | 'split'>('inline')
   const [hunkIndex, setHunkIndex] = useState(0)
-  const [busy, setBusy] = useState(false)
   const hunkRefs = useRef<(HTMLDivElement | null)[]>([])
   const seqRef = useRef(0)
 
@@ -106,47 +108,32 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
     })
   }
 
-  const handleStageToggle = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      const store = useGitReviewStore.getState()
-      const nextSection = tab.section === 'staged' ? 'unstaged' : 'staged'
-      if (tab.section === 'staged') {
-        await store.unstageFiles(tab.threadId, { repoId: tab.repoId, paths: [tab.path] })
-      } else {
-        await store.stageFiles(tab.threadId, { repoId: tab.repoId, paths: [tab.path] })
-      }
-      useUiShellStore.getState().openTool({ ...tab, section: nextSection })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const handleQuoteFile = useCallback(() => {
+    const { routingOptions, quote } = resolveTabFileQuoteContext(tab, status?.repos, diff)
+    const primary = routingOptions[0]
+    if (!primary) return
+    const target = dispatchDiffQuoteToComposer(tab.projectId, primary, quote)
+    if (target) useGitReviewAskStore.getState().showAddedToast(target)
+  }, [tab, status?.repos, diff])
 
-  const handleDiscard = async () => {
-    if (
-      !window.confirm(
-        t('diff.confirmDiscard', {
-          path: tab.path,
-          defaultValue: 'Discard all unstaged changes in {{path}}?'
-        })
-      )
-    ) {
-      return
-    }
-    setBusy(true)
-    setError(null)
-    try {
-      await useGitReviewStore.getState().discardFiles(tab.threadId, tab.repoId, [tab.path])
-      await refreshDiff()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const handleAskFile = useCallback(() => {
+    const { routingOptions, quote } = resolveTabFileQuoteContext(tab, status?.repos, diff)
+    if (routingOptions.length === 0) return
+    useGitReviewAskStore.getState().openScopeAsk({
+      projectId: tab.projectId,
+      threadId: tab.threadId,
+      quotes: [quote],
+      routingOptions
+    })
+  }, [tab, status?.repos, diff])
+
+  const askingThisFile = Boolean(
+    pendingAsk &&
+    pendingAsk.quotes.length === 1 &&
+    pendingAsk.quotes[0]?.scope === 'file' &&
+    pendingAsk.quotes[0]?.repoId === tab.repoId &&
+    pendingAsk.quotes[0]?.path === tab.path
+  )
 
   return (
     <section
@@ -167,13 +154,13 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
         currentIdx={currentIdx}
         hunkCount={hunks.length}
         viewMode={viewMode}
-        busy={busy}
+        askingFile={askingThisFile}
         onNavigateFile={navigateFile}
         onJumpHunk={jumpHunk}
         onToggleViewMode={() => setViewMode((m) => (m === 'inline' ? 'split' : 'inline'))}
         onOpenSource={() => openSource()}
-        onDiscard={() => void handleDiscard()}
-        onStageToggle={() => void handleStageToggle()}
+        onQuoteFile={handleQuoteFile}
+        onAskFile={handleAskFile}
       />
 
       {error && (
@@ -203,6 +190,7 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
         </div>
       ) : (
         <GitDiffCodeView
+          active={active}
           projectId={tab.projectId}
           threadId={tab.threadId}
           repoId={tab.repoId}
@@ -213,7 +201,9 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
           lineAttributions={diff?.lineAttributions}
           mode={viewMode}
           hunkRefs={hunkRefs}
-          onJumpToLine={openSource}
+          onJumpToLine={(line) => openSource(line)}
+          onQuoteFile={handleQuoteFile}
+          onAskFile={handleAskFile}
         />
       )}
     </section>

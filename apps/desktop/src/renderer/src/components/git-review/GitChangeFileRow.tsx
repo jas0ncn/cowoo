@@ -1,21 +1,32 @@
-import type { GitChangeSection, GitStatusFile } from '@cowoo/shared'
-import { ArrowUpRight, Minus, Plus, Undo2 } from 'lucide-react'
+import type { GitStatusFile } from '@cowoo/shared'
+import { ArrowUpRight, CornerDownLeft, MessageSquare } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
 import { fileTypeBadge, gitStatusLetter, gitStatusTextClass } from './git-change-tree'
 
+export interface GitFileSelectModifiers {
+  readonly pin: boolean
+  readonly toggle: boolean
+  readonly range: boolean
+}
+
 export interface GitChangeRowHandlers {
   readonly activeKey: string | null
-  readonly busy: boolean
-  onSelectFile(file: GitStatusFile, pin: boolean): void
+  readonly selectedFileKeys?: ReadonlySet<string>
+  onSelectFile(file: GitStatusFile, modifiers: GitFileSelectModifiers): void
   onOpenSourceFile(file: GitStatusFile): void
-  onStageFile(file: GitStatusFile): void
-  onUnstageFile(file: GitStatusFile): void
-  onDiscardFile(file: GitStatusFile): void
-  onStagePaths?(paths: string[]): void
-  onUnstagePaths?(paths: string[]): void
-  onDiscardPaths?(label: string, paths: string[]): void
+  onQuoteFile(file: GitStatusFile): void
+  onAskFile(file: GitStatusFile): void
+  onQuoteFolder?(label: string, files: GitStatusFile[]): void
+  onAskFolder?(label: string, files: GitStatusFile[]): void
+}
+
+interface FileRowProps extends GitChangeRowHandlers {
+  readonly file: GitStatusFile
+  readonly name: string
+  readonly depth: number
+  readonly showParent: boolean
 }
 
 export const GitChangeFileRow = memo(function GitChangeFileRow({
@@ -24,25 +35,20 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
   depth,
   showParent,
   activeKey,
-  busy,
+  selectedFileKeys,
   onSelectFile,
   onOpenSourceFile,
-  onStageFile,
-  onUnstageFile,
-  onDiscardFile
-}: GitChangeRowHandlers & {
-  readonly file: GitStatusFile
-  readonly name: string
-  readonly depth: number
-  readonly showParent: boolean
-}) {
+  onQuoteFile,
+  onAskFile
+}: FileRowProps) {
   const { t } = useTranslation()
   const key = `${file.section}:${file.path}`
   const isActive = activeKey === key
+  const isMultiSelected = selectedFileKeys?.has(key) === true
+  const highlighted = isMultiSelected || (isActive && (selectedFileKeys?.size ?? 0) === 0)
   const badge = fileTypeBadge(file.path)
   const parentDir =
     showParent && file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : ''
-  const section: GitChangeSection = file.section
 
   return (
     <li>
@@ -50,18 +56,25 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
         role="button"
         tabIndex={0}
         aria-current={isActive || undefined}
+        aria-selected={isMultiSelected || undefined}
         title={file.path}
         style={{ paddingLeft: `${depth * 11 + 14}px` }}
-        onClick={(e) => onSelectFile(file, e.detail >= 2)}
+        onClick={(e) => {
+          const toggle = e.metaKey || e.ctrlKey
+          const range = e.shiftKey
+          onSelectFile(file, { pin: !toggle && !range && e.detail >= 2, toggle, range })
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            onSelectFile(file, false)
+            onSelectFile(file, { pin: false, toggle: false, range: false })
           }
         }}
         className={cn(
           'group flex h-[22px] w-full items-center justify-between gap-1 rounded-sm pr-1 text-[12px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring',
-          isActive ? 'bg-brand-soft font-medium text-foreground' : 'text-foreground hover:bg-accent'
+          highlighted
+            ? 'bg-brand-soft font-medium text-foreground'
+            : 'text-foreground hover:bg-accent'
         )}
       >
         <span className="flex min-w-0 items-center gap-1.5">
@@ -80,10 +93,33 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
           <span className="hidden items-center gap-0.5 group-hover:inline-flex group-focus-within:inline-flex">
+            <button
+              type="button"
+              title={t('diff.quoteFile', 'Add file to composer')}
+              aria-label={t('diff.quoteFile', 'Add file to composer')}
+              onClick={(e) => {
+                e.stopPropagation()
+                onQuoteFile(file)
+              }}
+              className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <CornerDownLeft className="size-3" />
+            </button>
+            <button
+              type="button"
+              title={t('diff.askFile', 'Ask about file')}
+              aria-label={t('diff.askFile', 'Ask about file')}
+              onClick={(e) => {
+                e.stopPropagation()
+                onAskFile(file)
+              }}
+              className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <MessageSquare className="size-3" />
+            </button>
             {file.status !== 'deleted' && (
               <button
                 type="button"
-                disabled={busy}
                 title={t('diff.openSource', 'Open source file')}
                 aria-label={t('diff.openSource', 'Open source file')}
                 onClick={(e) => {
@@ -95,43 +131,6 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
                 <ArrowUpRight className="size-3" />
               </button>
             )}
-            {section === 'unstaged' && (
-              <button
-                type="button"
-                disabled={busy}
-                title={t('diff.discardFile', 'Discard changes')}
-                aria-label={t('diff.discardFile', 'Discard changes')}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onDiscardFile(file)
-                }}
-                className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-destructive"
-              >
-                <Undo2 className="size-3" />
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              title={
-                section === 'staged'
-                  ? t('diff.unstageFile', 'Unstage file')
-                  : t('diff.stageFile', 'Stage file')
-              }
-              aria-label={
-                section === 'staged'
-                  ? t('diff.unstageFile', 'Unstage file')
-                  : t('diff.stageFile', 'Stage file')
-              }
-              onClick={(e) => {
-                e.stopPropagation()
-                if (section === 'staged') onUnstageFile(file)
-                else onStageFile(file)
-              }}
-              className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
-            >
-              {section === 'staged' ? <Minus className="size-3" /> : <Plus className="size-3" />}
-            </button>
           </span>
           <span
             className={cn(

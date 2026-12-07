@@ -1,15 +1,23 @@
-import { Send, X } from 'lucide-react'
+import { FileDiff, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { authorAccentClass, type DiffRoutingOption } from './diff-selection-routing'
 
+export interface AskCardFileTag {
+  readonly key: string
+  readonly label: string
+  readonly additions: number
+  readonly deletions: number
+}
+
 export function GitDiffInlineAskCard({
   fileName,
   rangeLabel,
   additions,
   deletions,
+  fileTags,
   options,
   selectedOptionKey,
   submitting,
@@ -21,6 +29,7 @@ export function GitDiffInlineAskCard({
   readonly rangeLabel: string
   readonly additions: number
   readonly deletions: number
+  readonly fileTags?: readonly AskCardFileTag[]
   readonly options: readonly DiffRoutingOption[]
   readonly selectedOptionKey: string
   readonly submitting: boolean
@@ -86,9 +95,10 @@ export function GitDiffInlineAskCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 font-mono text-[10.5px] text-brand-text">
-            <span className="max-w-[140px] truncate">{fileName}</span>
-            <span>{rangeLabel}</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-brand-soft px-2 py-0.5 font-mono text-[10.5px] text-brand-text">
+            <FileDiff className="size-3 shrink-0 opacity-80" />
+            <span className="max-w-[160px] truncate">{fileName}</span>
+            {rangeLabel && <span className="opacity-85">{rangeLabel}</span>}
             {additions > 0 && (
               <span className="text-emerald-600 dark:text-emerald-400">+{additions}</span>
             )}
@@ -107,6 +117,25 @@ export function GitDiffInlineAskCard({
           </button>
         </div>
       </div>
+
+      {fileTags && fileTags.length > 1 && (
+        <div className="mb-2 flex flex-wrap gap-1">
+          {fileTags.map((tag) => (
+            <span
+              key={tag.key}
+              className="inline-flex items-center gap-1 rounded-md border border-brand/25 bg-brand-soft/70 px-1.5 py-0.5 font-mono text-[10px] text-brand-text"
+            >
+              <span className="max-w-[140px] truncate">{tag.label}</span>
+              {tag.additions > 0 && (
+                <span className="text-emerald-600 dark:text-emerald-400">+{tag.additions}</span>
+              )}
+              {tag.deletions > 0 && (
+                <span className="text-rose-600 dark:text-rose-400">-{tag.deletions}</span>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="flex items-end gap-2">
         <textarea

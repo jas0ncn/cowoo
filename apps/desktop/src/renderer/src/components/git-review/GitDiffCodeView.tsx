@@ -1,8 +1,9 @@
 import type { GitChangeSection, GitDiffLineAttribution } from '@cowoo/shared'
 import { Check } from 'lucide-react'
-import { memo, type RefObject } from 'react'
+import { memo, useEffect, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
+import { useGitReviewAskStore } from '@/state/git-review-ask-store'
 import type { DiffHunk } from './diff-patch-parser'
 import { GitDiffFloatingBar } from './GitDiffFloatingBar'
 import { GitDiffHunkBlock } from './GitDiffHunkBlock'
@@ -10,6 +11,7 @@ import { GitDiffInlineAskCard } from './GitDiffInlineAskCard'
 import { useDiffLineSelection } from './use-diff-line-selection'
 
 interface GitDiffCodeViewProps {
+  readonly active: boolean
   readonly projectId: string
   readonly threadId: string
   readonly repoId: string
@@ -21,9 +23,12 @@ interface GitDiffCodeViewProps {
   readonly mode: 'inline' | 'split'
   readonly hunkRefs: RefObject<(HTMLDivElement | null)[]>
   onJumpToLine(line: number): void
+  onQuoteFile(): void
+  onAskFile(): void
 }
 
 export const GitDiffCodeView = memo(function GitDiffCodeView({
+  active,
   projectId,
   threadId,
   repoId,
@@ -34,7 +39,9 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
   lineAttributions,
   mode,
   hunkRefs,
-  onJumpToLine
+  onJumpToLine,
+  onQuoteFile,
+  onAskFile
 }: GitDiffCodeViewProps) {
   const { t } = useTranslation()
   const sel = useDiffLineSelection({
@@ -47,6 +54,37 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
     hunks,
     lineAttributions
   })
+
+  // Close scope-level Ask card once the user starts selecting specific diff lines.
+  useEffect(() => {
+    if (sel.selection) useGitReviewAskStore.getState().closeScopeAsk()
+  }, [sel.selection])
+
+  // When no diff lines are selected on the active Diff tab, ⌘K / ⌘L operate on the whole file.
+  useEffect(() => {
+    if (!active || sel.selection) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey)) return
+      const target = event.target as HTMLElement | null
+      if (
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable
+      ) {
+        return
+      }
+      const key = event.key.toLowerCase()
+      if (key === 'k') {
+        event.preventDefault()
+        onAskFile()
+      } else if (key === 'l') {
+        event.preventDefault()
+        onQuoteFile()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [active, sel.selection, onAskFile, onQuoteFile])
 
   const fileName = path.split('/').pop() ?? path
   const rangeLabel = sel.activeQuote

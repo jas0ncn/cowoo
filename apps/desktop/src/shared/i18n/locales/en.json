@@ -279,7 +279,20 @@
     "askNow": "Ask now",
     "addedToComposerToast": "Added to {{target}}",
     "askedMarker": "Asked",
-    "selectedLinesCount": "{{count}} lines"
+    "selectedLinesCount": "{{count}} lines",
+    "quoteShort": "Quote",
+    "askShort": "Ask",
+    "wholeFile": "Whole file",
+    "fileCount": "{{count}} files",
+    "selectedFilesCount": "{{count}} selected",
+    "quoteFile": "Add file to composer",
+    "askFile": "Ask about file",
+    "quoteFolder": "Add folder changes to composer",
+    "askFolder": "Ask about folder changes",
+    "quoteRepo": "Add repository changes to composer",
+    "askRepo": "Ask about repository changes",
+    "quoteAgentGroup": "Add group changes to composer",
+    "askAgentGroup": "Ask about group changes"
   },
   "interaction": {
     "pendingQueue": "{{count}} pending",

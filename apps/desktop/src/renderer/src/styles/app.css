@@ -384,6 +384,10 @@ pre code {
   [role='tabpanel'] {
   margin-inline-start: min(var(--changes-drawer-width, 276px), 65%);
 }
+#workspace-right-sidebar:has(.workspace-changes-drawer[data-open='true'][data-pinned='true'])
+  .workspace-scope-ask-dock {
+  inset-inline-start: calc(min(var(--changes-drawer-width, 276px), 65%) + 1rem);
+}
 
 .prose-cowoo pre .tok-keyword,
 .prose-cowoo pre .tok-operatorKeyword {

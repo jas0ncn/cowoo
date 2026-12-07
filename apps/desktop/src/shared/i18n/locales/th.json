@@ -279,7 +279,20 @@
     "askNow": "ถามทันที",
     "addedToComposerToast": "เพิ่มลง {{target}} แล้ว",
     "askedMarker": "ถามแล้ว",
-    "selectedLinesCount": "{{count}} บรรทัด"
+    "selectedLinesCount": "{{count}} บรรทัด",
+    "quoteShort": "อ้างอิง",
+    "askShort": "ถาม",
+    "wholeFile": "ทั้งไฟล์",
+    "fileCount": "{{count}} ไฟล์",
+    "selectedFilesCount": "เลือกแล้ว {{count}} ไฟล์",
+    "quoteFile": "เพิ่มไฟล์ลงในช่องข้อความ",
+    "askFile": "ถามเกี่ยวกับไฟล์นี้",
+    "quoteFolder": "เพิ่มการเปลี่ยนแปลงของโฟลเดอร์ลงในช่องข้อความ",
+    "askFolder": "ถามเกี่ยวกับการเปลี่ยนแปลงของโฟลเดอร์",
+    "quoteRepo": "เพิ่มการเปลี่ยนแปลงของรีโพลงในช่องข้อความ",
+    "askRepo": "ถามเกี่ยวกับการเปลี่ยนแปลงของรีโพ",
+    "quoteAgentGroup": "เพิ่มการเปลี่ยนแปลงของกลุ่มลงในช่องข้อความ",
+    "askAgentGroup": "ถามเกี่ยวกับการเปลี่ยนแปลงของกลุ่ม"
   },
   "interaction": {
     "pendingQueue": "รอดำเนินการ {{count}} รายการ",

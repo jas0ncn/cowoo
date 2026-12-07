@@ -1,5 +1,5 @@
 import type { RepoGitStatus } from '@cowoo/shared'
-import { ChevronRight, User } from 'lucide-react'
+import { ChevronRight, CornerDownLeft, MessageSquare, User } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
@@ -54,15 +54,20 @@ function AgentGroupBlock({
         ? t('diff.agentGroupHuman', 'Manual edits')
         : t('diff.agentGroupUnattributed', 'Local / Unattributed')
 
+  const groupFiles = useMemo(
+    () => group.entries.map((entry) => ({ repo: entry.repo, file: entry.file })),
+    [group.entries]
+  )
+
   return (
     <div className="border-b border-border/70 py-1 last:border-b-0">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className="flex h-6 w-full items-center justify-between gap-1 rounded-sm px-1 text-left text-[11.5px] font-semibold text-foreground hover:bg-accent"
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
+      <div className="group flex h-6 w-full items-center justify-between gap-1 rounded-sm px-1 text-[11.5px] font-semibold text-foreground hover:bg-accent">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
+        >
           <ChevronRight
             className={cn(
               'size-3 shrink-0 text-muted-foreground transition-transform',
@@ -84,11 +89,40 @@ function AgentGroupBlock({
             )}
           </span>
           <span className="truncate">{title}</span>
+        </button>
+
+        <span className="flex shrink-0 items-center gap-0.5">
+          <span className="hidden items-center gap-0.5 group-hover:inline-flex group-focus-within:inline-flex">
+            <button
+              type="button"
+              title={t('diff.quoteAgentGroup', 'Add group changes to composer')}
+              aria-label={t('diff.quoteAgentGroup', 'Add group changes to composer')}
+              onClick={(e) => {
+                e.stopPropagation()
+                handlers.onQuoteGroup('agent', title, groupFiles)
+              }}
+              className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <CornerDownLeft className="size-3" />
+            </button>
+            <button
+              type="button"
+              title={t('diff.askAgentGroup', 'Ask about group changes')}
+              aria-label={t('diff.askAgentGroup', 'Ask about group changes')}
+              onClick={(e) => {
+                e.stopPropagation()
+                handlers.onAskGroup('agent', title, groupFiles)
+              }}
+              className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <MessageSquare className="size-3" />
+            </button>
+          </span>
+          <span className="ml-0.5 font-mono text-[10.5px] font-normal tabular-nums text-muted-foreground">
+            {group.entries.length}
+          </span>
         </span>
-        <span className="shrink-0 font-mono text-[10.5px] font-normal tabular-nums text-muted-foreground">
-          {group.entries.length}
-        </span>
-      </button>
+      </div>
 
       {open && (
         <div className="mt-1 space-y-1 pl-2">

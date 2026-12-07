@@ -1,5 +1,5 @@
-import type { GitChangeSection, GitStatusFile } from '@cowoo/shared'
-import { ChevronRight, Minus, Plus, Undo2 } from 'lucide-react'
+import type { GitStatusFile } from '@cowoo/shared'
+import { ChevronRight, CornerDownLeft, MessageSquare } from 'lucide-react'
 import { Fragment, memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
@@ -12,13 +12,11 @@ import {
 import { GitChangeFileRow, type GitChangeRowHandlers } from './GitChangeFileRow'
 
 interface TreeNodesProps extends GitChangeRowHandlers {
-  readonly section: GitChangeSection
   readonly nodes: readonly GitChangeTreeNode[]
   readonly depth: number
 }
 
 export const GitChangeTreeNodes = memo(function GitChangeTreeNodes({
-  section,
   nodes,
   depth,
   ...handlers
@@ -27,7 +25,7 @@ export const GitChangeTreeNodes = memo(function GitChangeTreeNodes({
     <ul className="space-y-px">
       {nodes.map((node) =>
         node.kind === 'folder' ? (
-          <FolderRow key={node.id} section={section} node={node} depth={depth} {...handlers} />
+          <FolderRow key={node.id} node={node} depth={depth} {...handlers} />
         ) : (
           <GitChangeFileRow
             key={node.id}
@@ -64,19 +62,15 @@ export const GitChangeFlatList = memo(function GitChangeFlatList({
 })
 
 const FolderRow = memo(function FolderRow({
-  section,
   node,
   depth,
   ...handlers
 }: GitChangeRowHandlers & {
-  readonly section: GitChangeSection
   readonly node: GitChangeFolderNode
   readonly depth: number
 }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(true)
-
-  const folderPaths = () => collectFolderFiles(node).map((file) => file.path)
 
   return (
     <li>
@@ -113,60 +107,41 @@ const FolderRow = memo(function FolderRow({
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
           <span className="hidden items-center gap-0.5 group-hover:inline-flex group-focus-within:inline-flex">
-            {section === 'unstaged' && handlers.onDiscardPaths && (
+            {handlers.onQuoteFolder && (
               <button
                 type="button"
-                disabled={handlers.busy}
-                title={t('diff.discardFolder', 'Discard folder changes')}
-                aria-label={t('diff.discardFolder', 'Discard folder changes')}
+                title={t('diff.quoteFolder', 'Add folder changes to composer')}
+                aria-label={t('diff.quoteFolder', 'Add folder changes to composer')}
                 onClick={(e) => {
                   e.stopPropagation()
-                  const paths = folderPaths()
-                  if (paths.length > 0) handlers.onDiscardPaths?.(node.path, paths)
+                  handlers.onQuoteFolder?.(node.path, collectFolderFiles(node))
                 }}
-                className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-destructive"
+                className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
               >
-                <Undo2 className="size-3" />
+                <CornerDownLeft className="size-3" />
               </button>
             )}
-            <button
-              type="button"
-              disabled={handlers.busy}
-              title={
-                section === 'staged'
-                  ? t('diff.unstageFolder', 'Unstage folder changes')
-                  : t('diff.stageFolder', 'Stage folder changes')
-              }
-              aria-label={
-                section === 'staged'
-                  ? t('diff.unstageFolder', 'Unstage folder changes')
-                  : t('diff.stageFolder', 'Stage folder changes')
-              }
-              onClick={(e) => {
-                e.stopPropagation()
-                const paths = folderPaths()
-                if (paths.length === 0) return
-                if (section === 'staged') handlers.onUnstagePaths?.(paths)
-                else handlers.onStagePaths?.(paths)
-              }}
-              className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
-            >
-              {section === 'staged' ? <Minus className="size-3" /> : <Plus className="size-3" />}
-            </button>
+            {handlers.onAskFolder && (
+              <button
+                type="button"
+                title={t('diff.askFolder', 'Ask about folder changes')}
+                aria-label={t('diff.askFolder', 'Ask about folder changes')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handlers.onAskFolder?.(node.path, collectFolderFiles(node))
+                }}
+                className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+              >
+                <MessageSquare className="size-3" />
+              </button>
+            )}
           </span>
-          <span className="inline-flex w-3.5 items-center justify-center">
-            <span className={cn('size-1.5 rounded-full', gitStatusDotClass(node.status))} />
-          </span>
+          <span
+            className={cn('mx-1 size-1.5 shrink-0 rounded-full', gitStatusDotClass(node.status))}
+          />
         </span>
       </div>
-      {expanded && (
-        <GitChangeTreeNodes
-          section={section}
-          nodes={node.children}
-          depth={depth + 1}
-          {...handlers}
-        />
-      )}
+      {expanded && <GitChangeTreeNodes nodes={node.children} depth={depth + 1} {...handlers} />}
     </li>
   )
 })

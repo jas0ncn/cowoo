@@ -178,6 +178,7 @@ export function buildDiffQuoteFromSelection(params: {
 
   return {
     id: `${params.repoId}:${params.path}:${params.section}:${side}:${startLine}-${endLine}:${Date.now()}`,
+    scope: 'line',
     repoId: params.repoId,
     repoName: params.repoName,
     path: params.path,

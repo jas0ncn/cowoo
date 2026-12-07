@@ -283,7 +283,20 @@
     "askNow": "Preguntar ahora",
     "addedToComposerToast": "Añadido a {{target}}",
     "askedMarker": "Preguntado",
-    "selectedLinesCount": "{{count}} líneas"
+    "selectedLinesCount": "{{count}} líneas",
+    "quoteShort": "Citar",
+    "askShort": "Preguntar",
+    "wholeFile": "Archivo completo",
+    "fileCount": "{{count}} archivos",
+    "selectedFilesCount": "{{count}} seleccionados",
+    "quoteFile": "Añadir archivo al compositor",
+    "askFile": "Preguntar sobre este archivo",
+    "quoteFolder": "Añadir cambios de la carpeta al compositor",
+    "askFolder": "Preguntar sobre los cambios de la carpeta",
+    "quoteRepo": "Añadir cambios del repositorio al compositor",
+    "askRepo": "Preguntar sobre los cambios del repositorio",
+    "quoteAgentGroup": "Añadir cambios del grupo al compositor",
+    "askAgentGroup": "Preguntar sobre los cambios del grupo"
   },
   "interaction": {
     "pendingQueue": "Pendientes: {{count}}",

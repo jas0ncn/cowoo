@@ -279,7 +279,20 @@
     "askNow": "立即提问",
     "addedToComposerToast": "已加入 {{target}}",
     "askedMarker": "已提问",
-    "selectedLinesCount": "{{count}} 行"
+    "selectedLinesCount": "{{count}} 行",
+    "quoteShort": "引用",
+    "askShort": "提问",
+    "wholeFile": "整文件",
+    "fileCount": "{{count}} 个文件",
+    "selectedFilesCount": "已选 {{count}} 文件",
+    "quoteFile": "将此文件加入输入框",
+    "askFile": "针对此文件提问",
+    "quoteFolder": "将目录变更加入输入框",
+    "askFolder": "针对目录变更提问",
+    "quoteRepo": "将仓库变更加入输入框",
+    "askRepo": "针对仓库变更提问",
+    "quoteAgentGroup": "将该分组变更加入输入框",
+    "askAgentGroup": "针对该分组变更提问"
   },
   "interaction": {
     "pendingQueue": "{{count}} 项待处理",

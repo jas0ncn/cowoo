@@ -279,7 +279,20 @@
     "askNow": "바로 질문",
     "addedToComposerToast": "{{target}}에 추가됨",
     "askedMarker": "질문함",
-    "selectedLinesCount": "{{count}}줄"
+    "selectedLinesCount": "{{count}}줄",
+    "quoteShort": "인용",
+    "askShort": "질문",
+    "wholeFile": "전체 파일",
+    "fileCount": "파일 {{count}}개",
+    "selectedFilesCount": "{{count}}개 선택됨",
+    "quoteFile": "입력창에 파일 추가",
+    "askFile": "이 파일에 대해 질문",
+    "quoteFolder": "입력창에 폴더 변경사항 추가",
+    "askFolder": "폴더 변경사항에 대해 질문",
+    "quoteRepo": "입력창에 저장소 변경사항 추가",
+    "askRepo": "저장소 변경사항에 대해 질문",
+    "quoteAgentGroup": "입력창에 그룹 변경사항 추가",
+    "askAgentGroup": "그룹 변경사항에 대해 질문"
   },
   "interaction": {
     "pendingQueue": "{{count}}개 대기 중",

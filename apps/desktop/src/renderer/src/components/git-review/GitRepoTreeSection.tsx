@@ -1,39 +1,41 @@
 import type { GitStatusFile, RepoGitStatus } from '@cowoo/shared'
-import { ChevronRight, Minus, Plus, Undo2 } from 'lucide-react'
+import { ChevronRight, CornerDownLeft, MessageSquare } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
 import { buildCompactChangeTree } from './git-change-tree'
+import type { GitFileSelectModifiers } from './GitChangeFileRow'
 import { GitChangeSectionBlock } from './GitChangeSectionBlock'
 import { GitChangeFlatList, GitChangeTreeNodes } from './GitChangeTreeNodes'
-import { GitRepoCommitForm } from './GitRepoCommitForm'
 
 interface GitRepoTreeSectionProps {
   readonly repo: RepoGitStatus
   readonly treeMode: boolean
   readonly activeFileKey: string | null
-  readonly busy: boolean
-  onSelectFile(repo: RepoGitStatus, file: GitStatusFile, pin: boolean): void
+  readonly selectedFileKeys: ReadonlySet<string>
+  onSelectFile(repo: RepoGitStatus, file: GitStatusFile, modifiers: GitFileSelectModifiers): void
   onOpenSourceFile(repo: RepoGitStatus, file: GitStatusFile): void
-  onStageFiles(repoId: string, input: { paths?: string[]; all?: boolean }): Promise<void>
-  onUnstageFiles(repoId: string, input: { paths?: string[]; all?: boolean }): Promise<void>
-  onDiscardFile(repoId: string, file: GitStatusFile): Promise<void>
-  onDiscardPaths(repoId: string, label: string, paths: string[]): Promise<void>
-  onCommit(repoId: string, message: string): Promise<boolean>
+  onQuoteFile(repo: RepoGitStatus, file: GitStatusFile): void
+  onAskFile(repo: RepoGitStatus, file: GitStatusFile): void
+  onQuoteFolder(repo: RepoGitStatus, label: string, files: GitStatusFile[]): void
+  onAskFolder(repo: RepoGitStatus, label: string, files: GitStatusFile[]): void
+  onQuoteRepo(repo: RepoGitStatus): void
+  onAskRepo(repo: RepoGitStatus): void
 }
 
 export const GitRepoTreeSection = memo(function GitRepoTreeSection({
   repo,
   treeMode,
   activeFileKey,
-  busy,
+  selectedFileKeys,
   onSelectFile,
   onOpenSourceFile,
-  onStageFiles,
-  onUnstageFiles,
-  onDiscardFile,
-  onDiscardPaths,
-  onCommit
+  onQuoteFile,
+  onAskFile,
+  onQuoteFolder,
+  onAskFolder,
+  onQuoteRepo,
+  onAskRepo
 }: GitRepoTreeSectionProps) {
   const { t } = useTranslation()
   const total = repo.staged.length + repo.unstaged.length
@@ -50,30 +52,36 @@ export const GitRepoTreeSection = memo(function GitRepoTreeSection({
     [repo.unstaged, treeMode]
   )
 
+  const repoSelectedKeys = useMemo(() => {
+    const prefix = `${repo.repoId}:`
+    const next = new Set<string>()
+    for (const k of selectedFileKeys) {
+      if (k.startsWith(prefix)) next.add(k.slice(prefix.length))
+    }
+    return next
+  }, [selectedFileKeys, repo.repoId])
+
   const rowHandlers = {
     activeKey: activeFileKey,
-    busy,
-    onSelectFile: (file: GitStatusFile, pin: boolean) => onSelectFile(repo, file, pin),
+    selectedFileKeys: repoSelectedKeys,
+    onSelectFile: (file: GitStatusFile, modifiers: GitFileSelectModifiers) =>
+      onSelectFile(repo, file, modifiers),
     onOpenSourceFile: (file: GitStatusFile) => onOpenSourceFile(repo, file),
-    onStageFile: (file: GitStatusFile) => void onStageFiles(repo.repoId, { paths: [file.path] }),
-    onStagePaths: (paths: string[]) => void onStageFiles(repo.repoId, { paths }),
-    onUnstageFile: (file: GitStatusFile) =>
-      void onUnstageFiles(repo.repoId, { paths: [file.path] }),
-    onUnstagePaths: (paths: string[]) => void onUnstageFiles(repo.repoId, { paths }),
-    onDiscardFile: (file: GitStatusFile) => void onDiscardFile(repo.repoId, file),
-    onDiscardPaths: (label: string, paths: string[]) =>
-      void onDiscardPaths(repo.repoId, label, paths)
+    onQuoteFile: (file: GitStatusFile) => onQuoteFile(repo, file),
+    onAskFile: (file: GitStatusFile) => onAskFile(repo, file),
+    onQuoteFolder: (label: string, files: GitStatusFile[]) => onQuoteFolder(repo, label, files),
+    onAskFolder: (label: string, files: GitStatusFile[]) => onAskFolder(repo, label, files)
   }
 
   return (
     <div className="border-b border-border/70 py-1 last:border-b-0">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((prev) => !prev)}
-        className="flex h-6 w-full items-center justify-between gap-1 rounded-sm px-1 text-left text-[11.5px] font-semibold text-foreground hover:bg-accent"
-      >
-        <span className="flex min-w-0 items-center gap-1">
+      <div className="group flex h-6 w-full items-center justify-between gap-1 rounded-sm px-1 text-[11.5px] font-semibold text-foreground hover:bg-accent">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="flex min-w-0 flex-1 items-center gap-1 text-left outline-none"
+        >
           <ChevronRight
             className={cn(
               'size-3 shrink-0 text-muted-foreground transition-transform',
@@ -88,41 +96,54 @@ export const GitRepoTreeSection = memo(function GitRepoTreeSection({
               {repo.branch}
             </span>
           )}
-        </span>
+        </button>
+
         {total > 0 && (
-          <span className="shrink-0 font-mono text-[10.5px] font-normal tabular-nums text-muted-foreground">
-            {total}
+          <span className="flex shrink-0 items-center gap-0.5">
+            <span className="hidden items-center gap-0.5 group-hover:inline-flex group-focus-within:inline-flex">
+              <button
+                type="button"
+                title={t('diff.quoteRepo', 'Add repository changes to composer')}
+                aria-label={t('diff.quoteRepo', 'Add repository changes to composer')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onQuoteRepo(repo)
+                }}
+                className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+              >
+                <CornerDownLeft className="size-3" />
+              </button>
+              <button
+                type="button"
+                title={t('diff.askRepo', 'Ask about repository changes')}
+                aria-label={t('diff.askRepo', 'Ask about repository changes')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onAskRepo(repo)
+                }}
+                className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+              >
+                <MessageSquare className="size-3" />
+              </button>
+            </span>
+            <span className="ml-0.5 font-mono text-[10.5px] font-normal tabular-nums text-muted-foreground">
+              {total}
+            </span>
           </span>
         )}
-      </button>
+      </div>
 
       {expanded && total > 0 && (
         <div className="mt-1 space-y-1">
-          <GitRepoCommitForm
-            branch={repo.branch}
-            stagedCount={repo.staged.length}
-            disabled={busy}
-            onCommit={(msg) => onCommit(repo.repoId, msg)}
-          />
-
           {repo.staged.length > 0 && (
             <GitChangeSectionBlock
               title={t('diff.stagedChanges', 'Staged Changes')}
               count={repo.staged.length}
               open={stagedOpen}
               onToggle={() => setStagedOpen((prev) => !prev)}
-              actionLabel={t('diff.unstageAll', 'Unstage all changes')}
-              actionIcon={<Minus className="size-3" />}
-              disabled={busy}
-              onAction={() => void onUnstageFiles(repo.repoId, { all: true })}
             >
               {treeMode ? (
-                <GitChangeTreeNodes
-                  section="staged"
-                  nodes={stagedTree}
-                  depth={1}
-                  {...rowHandlers}
-                />
+                <GitChangeTreeNodes nodes={stagedTree} depth={1} {...rowHandlers} />
               ) : (
                 <GitChangeFlatList files={repo.staged} {...rowHandlers} />
               )}
@@ -135,29 +156,9 @@ export const GitRepoTreeSection = memo(function GitRepoTreeSection({
               count={repo.unstaged.length}
               open={unstagedOpen}
               onToggle={() => setUnstagedOpen((prev) => !prev)}
-              actionLabel={t('diff.stageAll', 'Stage all changes')}
-              actionIcon={<Plus className="size-3" />}
-              secondaryAction={{
-                label: t('diff.discardAll', 'Discard all changes'),
-                icon: <Undo2 className="size-3" />,
-                destructive: true,
-                onClick: () =>
-                  void onDiscardPaths(
-                    repo.repoId,
-                    repo.repoName,
-                    repo.unstaged.map((file) => file.path)
-                  )
-              }}
-              disabled={busy}
-              onAction={() => void onStageFiles(repo.repoId, { all: true })}
             >
               {treeMode ? (
-                <GitChangeTreeNodes
-                  section="unstaged"
-                  nodes={unstagedTree}
-                  depth={1}
-                  {...rowHandlers}
-                />
+                <GitChangeTreeNodes nodes={unstagedTree} depth={1} {...rowHandlers} />
               ) : (
                 <GitChangeFlatList files={repo.unstaged} {...rowHandlers} />
               )}
