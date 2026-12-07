@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
 import { engineVersionLabel, formatEnvLines, parseEnvLines } from './engine-cli-metadata'
+import { EngineModelsDialog } from './EngineModelsDialog'
 
 interface EngineCliRowProps {
   readonly grip?: ReactNode
@@ -107,6 +108,7 @@ export const EngineCliRow = memo(function EngineCliRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
+          <EngineModelsDialog probe={probe} label={label} />
           <Button
             variant="ghost"
             size="icon-sm"

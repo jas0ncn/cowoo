@@ -11,6 +11,7 @@ import type { Hono } from 'hono'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { probeInstalledEngines } from '../engines/engine-cli-probe.js'
 import { loadAllEngineModelCatalogs } from '../engines/engine-model-catalog.js'
+import { refreshEngineModels } from '../engines/engine-model-refresh.js'
 import type { EngineQuotaService } from '../engines/quota/engine-quota-service.js'
 import { UnsupportedReasoningError } from '../engines/turn-reasoning.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
@@ -91,6 +92,17 @@ export function registerProjectAndSettingsRoutes(
   app.get('/api/models', async (c) => {
     const catalogs = await loadAllEngineModelCatalogs()
     return c.json({ catalogs })
+  })
+
+  app.post('/api/models/:engine/refresh', async (c) => {
+    const parsed = EngineKindSchema.safeParse(c.req.param('engine'))
+    if (!parsed.success) return c.json({ error: 'Invalid engine.' }, 400)
+    try {
+      const catalog = await refreshEngineModels(parsed.data, engineSettingsStore.get(parsed.data))
+      return c.json({ catalog })
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 500)
+    }
   })
 
   app.get('/api/settings/engines', async (c) => {
