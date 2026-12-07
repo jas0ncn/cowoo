@@ -157,6 +157,7 @@ export type UnifiedAgentEvent =
   | { type: 'thinking_delta'; text: string }
   | { type: 'message_delta'; text: string; itemId?: string }
   | { type: 'tool_start'; toolCallId: string; name: string; input?: unknown }
+  | { type: 'tool_update'; toolCallId: string; input: unknown }
   | { type: 'tool_end'; toolCallId: string; status: 'ok' | 'error'; output?: string }
   | { type: 'permission_request'; requestId: string; action: string; detail: unknown }
   | { type: 'turn_complete'; usage?: TokenUsage }
@@ -164,6 +165,8 @@ export type UnifiedAgentEvent =
 ```
 
 `TokenUsage` on `turn_complete` describes context occupancy after the turn's last model call, not the turn's summed billing: `contextTokens` is the tokens in the context window and `contextWindow` is the engine-reported window size (falling back to the model catalog). Claude maps the last top-level assistant call (cache writes count as input; subagent calls are excluded). Codex maps `thread/tokenUsage/updated` `last` + `modelContextWindow`. ACP maps the `usage_update` session update (`used` / `size`, USD `cost`).
+
+ACP adapters preserve tool input and file locations received after a call starts. `tool_update` updates the existing step by tool call ID, so the trace can show parameters while the call is running and retain them in the saved message.
 
 ### 3.2 Underlying Transports
 

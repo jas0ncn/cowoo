@@ -44,12 +44,15 @@ export function applyUnifiedAgentEventToMessage(
         ]
       }
 
+    case 'tool_update':
     case 'tool_end':
       return {
         ...message,
         steps: message.steps.map((step) =>
           step.kind === 'tool' && step.toolCallId === event.toolCallId
-            ? { ...step, status: event.status, output: event.output, finishedAt: nowMs }
+            ? event.type === 'tool_update'
+              ? { ...step, input: event.input }
+              : { ...step, status: event.status, output: event.output, finishedAt: nowMs }
             : step
         )
       }

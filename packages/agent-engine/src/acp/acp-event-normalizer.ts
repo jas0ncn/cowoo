@@ -39,6 +39,13 @@ function extractTextContent(content: unknown): string {
   return ''
 }
 
+function toolInput(update: Record<string, unknown>): unknown {
+  const input = update['rawInput']
+  if (input != null && (typeof input !== 'object' || Object.keys(input).length > 0)) return input
+  const locations = update['locations']
+  return Array.isArray(locations) && locations.length ? locations : undefined
+}
+
 export function normalizeAcpSessionUpdate(params: unknown): UnifiedAgentEvent[] {
   if (typeof params !== 'object' || params === null) {
     return []
@@ -94,26 +101,28 @@ export function normalizeAcpSessionUpdate(params: unknown): UnifiedAgentEvent[] 
         type: 'tool_start',
         toolCallId,
         name,
-        input: update['rawInput'] ?? update['locations']
+        input: toolInput(update)
       }
     ]
   }
 
   if (kind === 'tool_call_update') {
     const toolCallId = typeof update['toolCallId'] === 'string' ? update['toolCallId'] : ''
+    if (!toolCallId) return []
+    const input = toolInput(update)
+    const events: UnifiedAgentEvent[] =
+      input === undefined ? [] : [{ type: 'tool_update', toolCallId, input }]
     const status = update['status']
-    if (!toolCallId || (status !== 'completed' && status !== 'failed' && status !== 'error')) {
-      return []
-    }
-    const output = extractTextContent(update['content'] ?? update['rawOutput'])
-    return [
-      {
+    if (status === 'completed' || status === 'failed' || status === 'error') {
+      const output = extractTextContent(update['content'] ?? update['rawOutput'])
+      events.push({
         type: 'tool_end',
         toolCallId,
         status: status === 'completed' ? 'ok' : 'error',
         ...(output ? { output } : {})
-      }
-    ]
+      })
+    }
+    return events
   }
 
   return []

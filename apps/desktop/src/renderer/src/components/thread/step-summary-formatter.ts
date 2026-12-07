@@ -12,6 +12,8 @@ function shortenPath(raw: string): string {
 function readStringField(input: unknown, keys: readonly string[]): string | null {
   // Codex passes shell commands as a bare string rather than an object.
   if (typeof input === 'string') return input.trim() || null
+  if (Array.isArray(input))
+    input = input.find((entry) => typeof entry?.path === 'string' && entry.path.trim())
   if (!input || typeof input !== 'object') return null
   const obj = input as Record<string, unknown>
   for (const key of keys) {
@@ -89,13 +91,13 @@ export function describeToolStep(step: ToolStep, t: TFunction): ToolStepDescript
   }
 
   if (lower === 'read' || lower === 'view_file' || lower === 'read_file') {
-    const file = readStringField(step.input, ['file_path', 'path', 'filePath'])
+    const file = readStringField(step.input, ['file_path', 'path', 'filePath', 'filepath'])
     return file
       ? { kind: 'read', verb: t('trace.toolRead'), target: shortenPath(file) }
       : { kind: 'read', verb: t('trace.toolReadFile') }
   }
   if (lower === 'edit' || lower === 'write' || lower === 'multiedit' || lower === 'write_file') {
-    const file = readStringField(step.input, ['file_path', 'path', 'filePath'])
+    const file = readStringField(step.input, ['file_path', 'path', 'filePath', 'filepath'])
     return file
       ? { kind: 'edit', verb: t('trace.toolEdited'), target: shortenPath(file) }
       : { kind: 'edit', verb: t('trace.toolEditedFile') }

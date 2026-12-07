@@ -69,6 +69,27 @@ describe('normalizeAcpSessionUpdate', () => {
     ])
   })
 
+  it('preserves OpenCode tool parameters received after the pending call', () => {
+    const toolCallId = 'read-1'
+    const locations = [{ path: '/workspace/tsconfig.json' }]
+    const rawInput = { filePath: '/workspace/tsconfig.json' }
+    const normalize = (update: Record<string, unknown>) =>
+      normalizeAcpSessionUpdate({ update: { toolCallId, ...update } })
+
+    expect(
+      normalize({ sessionUpdate: 'tool_call', title: 'read', rawInput: {}, locations: [] })
+    ).toEqual([{ type: 'tool_start', toolCallId, name: 'read' }])
+    expect(
+      normalize({ sessionUpdate: 'tool_call_update', status: 'in_progress', rawInput, locations })
+    ).toEqual([{ type: 'tool_update', toolCallId, input: rawInput }])
+    expect(normalize({ sessionUpdate: 'tool_call_update', rawInput: {}, locations })).toEqual([
+      { type: 'tool_update', toolCallId, input: locations }
+    ])
+    expect(
+      normalize({ sessionUpdate: 'tool_call_update', status: 'completed', rawInput: {} })
+    ).toEqual([{ type: 'tool_end', toolCallId, status: 'ok' }])
+  })
+
   it('reads usage_update context size and USD cost', () => {
     const update = { sessionUpdate: 'usage_update', used: 53000, size: 200000 }
     expect(

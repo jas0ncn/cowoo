@@ -45,6 +45,16 @@ it('splits tool labels into verb and target and counts edit lines', async () => 
     verb: 'Ran',
     target: 'pnpm test'
   })
+  for (const input of [
+    { filePath: 'src/a.ts' },
+    { filepath: 'src/a.ts' },
+    [{ path: 'src/a.ts' }]
+  ]) {
+    expect(describeToolStep({ ...step, name: 'Read', input }, i18n.t)).toMatchObject({
+      kind: 'read',
+      target: 'src/a.ts'
+    })
+  }
   const edit = {
     ...step,
     name: 'Edit',

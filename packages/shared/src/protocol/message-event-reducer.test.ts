@@ -55,9 +55,15 @@ describe('applyUnifiedAgentEventToMessage', () => {
     let msg = baseAgentMessage()
     msg = applyUnifiedAgentEventToMessage(
       msg,
-      { type: 'tool_start', toolCallId: 't1', name: 'Read', input: { path: 'a.ts' } },
+      { type: 'tool_start', toolCallId: 't1', name: 'Read' },
       1050
     )
+    msg = applyUnifiedAgentEventToMessage(
+      msg,
+      { type: 'tool_update', toolCallId: 't1', input: { filePath: 'a.ts' } },
+      1070
+    )
+    expect(msg.steps).toMatchObject([{ status: 'running', input: { filePath: 'a.ts' } }])
     msg = applyUnifiedAgentEventToMessage(
       msg,
       { type: 'tool_end', toolCallId: 't1', status: 'ok', output: 'done' },
@@ -77,6 +83,7 @@ describe('applyUnifiedAgentEventToMessage', () => {
     expect(msg.steps[0]).toMatchObject({
       kind: 'tool',
       toolCallId: 't1',
+      input: { filePath: 'a.ts' },
       status: 'ok',
       output: 'done',
       startedAt: 1050,
