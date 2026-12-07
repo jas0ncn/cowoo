@@ -106,8 +106,16 @@ if (env['COWOO_DAEMON_PORT'] === undefined && existsSync(envFile)) {
   if (port !== undefined) env['COWOO_DAEMON_PORT'] = port
 }
 
-// Dev Electron spawns packages/daemon/dist, so build it before launch and keep it compiling.
-const tscPackages = ['--filter', '@cowoo/shared', '--filter', '@cowoo/daemon']
+// Dev Electron spawns packages/daemon/dist, which imports the built workspace packages,
+// so build every package it depends on before launch and keep them compiling.
+const tscPackages = [
+  '--filter',
+  '@cowoo/shared',
+  '--filter',
+  '@cowoo/agent-engine',
+  '--filter',
+  '@cowoo/daemon'
+]
 execFileSync('pnpm', [...tscPackages, 'run', 'build'], { cwd: repoRoot, stdio: 'inherit' })
 const tscWatch = spawn(
   'pnpm',
