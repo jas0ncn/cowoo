@@ -11,7 +11,7 @@
 ### 1.1 Core Principles
 1. **Strict Daemon / UI Decoupling**: All stateful logic (engine subprocesses, workspace/worktree provisioning, SQLite persistence, Cowoo MCP Server, handoff scheduling, and rate limiting) runs inside a standalone pure-Node process (`cowoo-daemon`). Neither `packages/daemon` nor `packages/shared` may ever import `electron`.
 2. **Zero Native C++ Addons**: No `node-pty`, `xterm.js`, or `better-sqlite3`. Persistence uses Node 24+'s built-in `node:sqlite` (`DatabaseSync`), eliminating `node-gyp` and `electron-rebuild` friction across platforms.
-3. **Three-Transport Multi-Engine Core**: Following Orca's proven convergence pattern, all coding agents map onto three transports (`claude-sdk`, `codex-app-server`, `acp`) behind a single `AgentEngineAdapter` interface and `UnifiedAgentEvent` stream.
+3. **Multi-Engine Core**: The Node.js `@cowoo/agent-engine` package provides four transports (`claude-sdk`, `codex-app-server`, `acp`, `pi-rpc`) behind `AgentEngineAdapter` and `UnifiedAgentEvent`. The daemon owns persistence, workspace and turn lifecycle, and scoped MCP authorization.
 4. **Dual-Track Persistence**: Structured state (projects, agents, threads, messages, sessions, handoffs) lives in SQLite (`WAL` mode); agent identities, memories, and large handoff notes live as plain Markdown files on disk.
 
 ### 1.2 System Topology
@@ -86,6 +86,7 @@ cowoo/
 │   ├── PRODUCT_DESIGN.md
 │   └── TECHNICAL_ARCHITECTURE.md
 ├── packages/
+│   ├── agent-engine/            # Engine registry, protocol adapters, model and quota discovery
 │   ├── shared/                   # Zod schemas, domain types, UnifiedAgentEvent, Daemon WS contracts
 │   └── daemon/                   # Pure Node daemon (zero electron imports)
 │       └── src/
@@ -93,7 +94,7 @@ cowoo/
 │           ├── db/               # node:sqlite database, migrations, repositories
 │           ├── workspace/        # Project symlink & Thread worktree provisioning
 │           ├── memory/           # Sandboxed IDENTITY.md / MEMORY.md store & Roster builder
-│           ├── engines/          # AgentEngineAdapter contract, CLI probe, 3 transport adapters
+│           ├── engine-quota/     # Daemon quota scheduling and snapshots
 │           ├── mcp/              # Cowoo MCP tool contracts, HTTP endpoint & stdio shim
 │           ├── orchestrator/     # @mention routing, Async Relay queue, sliding-window rate limiter
 │           └── server/           # Authenticated Hono HTTP + WebSocket server & runtime file
@@ -109,19 +110,23 @@ cowoo/
 
 ## 3. Multi-Engine Integration Layer
 
-When a saved Codex session fails to resume, the adapter waits five seconds and retries that session once. A second failure ends the turn and preserves the session handle. ACP requires advertised resume or load support for existing sessions. Claude Code resumes through the SDK. All three transports report session conflicts with retry actions. An explicit `POST /api/threads/:threadId/messages/:messageId/fork` retries via Codex `thread/fork`, the Claude SDK `forkSession` option, or ACP `session/fork` when advertised. Only a confirmed fork ID becomes the new session handle. The message stores the original retry inputs in `messages.resume_retry_json`. An authenticated `POST /api/threads/:threadId/messages/:messageId/retry` restarts the same reply after verifying the agent is idle and the original session is still assigned.
+When a saved Codex session fails to resume, the adapter waits five seconds and retries that session once. A second failure ends the turn and preserves the session handle. ACP requires advertised resume or load support for existing sessions. Claude Code resumes through the SDK. Pi verifies its saved session file and workspace before resuming. Transport adapters report session conflicts with retry actions. An explicit `POST /api/threads/:threadId/messages/:messageId/fork` retries via Codex `thread/fork`, the Claude SDK `forkSession` option, or ACP `session/fork` when advertised. Only a confirmed fork ID becomes the new session handle. The message stores the original retry inputs in `messages.resume_retry_json`. An authenticated `POST /api/threads/:threadId/messages/:messageId/retry` restarts the same reply after verifying the agent is idle and the original session is still assigned.
 
 Settings can register multiple named ACP engines via `POST /api/settings/engines`. Each `custom:<name>` entry persists its own executable, launch arguments, and environment variables in `engine-settings.json`. Only enabled, installed engines participate in sorting. Newly enabled engines join the end of the active list. The desktop saves display order with `PUT /api/settings/engines/order`. The daemon preserves engine key order on reload and returns probes in that order. Agent creation defaults to the first enabled, available engine. Agents reference the engine ID. Custom commands receive the configured arguments over the standard ACP stdio transport.
+
+The Engines settings page requests `GET /api/settings/engines/updates` after loading or refreshing local probes. The daemon asks each installed engine's optional release provider for its latest version. The response contains the engine ID, installed version and newer release for confirmed updates. Unreachable feeds only affect their own engine. Turn execution uses local probes independently of release checks.
 
 `EngineQuotaService` tracks 5-hour session and 7-day weekly rate-limit windows for enabled quota-capable engines (`claude`, `codex`, `antigravity`). Claude reads local CLI OAuth credentials read-only in memory to query `https://api.anthropic.com/api/oauth/usage` with rejected-token fingerprint cooldown and `Retry-After` backoff; Codex queries `account/rateLimits/read` via a short-lived `codex app-server`; Antigravity verifies `agy --version >= 1.1.11` before running `agy -p /usage --output-format json`. Live turn rate-limit events from Claude (`rate_limit_event`) and Codex (`account/rateLimits/updated`) update the snapshot immediately. The daemon exposes `GET /api/engines/quota` and `POST /api/engines/quota/refresh` and broadcasts `engine_quota_updated` over WebSocket.
 
 Chat sends accept `reasoningByAgentId`, a map from recipient ID to `{ model, effort }`. All entries must target actual recipients and pass catalog validation before the daemon records or queues the message. For a single recipient the map entry takes precedence over the legacy `reasoning` field. The legacy field applies only to single-recipient sends. Each queued turn retains its recipient's pair and checks it again against the current model and catalog at dispatch. Steering starts a fresh turn when the queued model or effort differs from the active turn.
 
-The engine settings model dialog requests a fresh catalog through `POST /api/models/:engine/refresh`. Codex uses app-server `model/list`, Claude uses SDK `supportedModels`, Antigravity runs `agy models`, and OpenCode runs `opencode models --verbose --refresh`; custom ACP engines do not expose this action. Refreshed catalogs are cached in desktop local storage and used by model selectors. Codex reasoning choices remain sourced from its local CLI catalog, which the daemon also uses to validate them.
+The engine settings model dialog requests a fresh catalog through `POST /api/models/:engine/refresh`. Codex uses app-server `model/list`, Claude uses SDK `supportedModels`, Antigravity runs `agy models`, OpenCode runs `opencode models --verbose --refresh`, and Pi uses RPC `get_available_models`. Custom ACP engines do not expose this action. Refreshed catalogs are cached in desktop local storage and used by model selectors. Codex reasoning choices remain sourced from its local CLI catalog, which the daemon also uses to validate them.
 
 Agents store a nullable `reasoning` pair in SQLite (`reasoning_json`, migration 16). Engine settings store the same pair in `defaultReasoning` in `engine-settings.json`. Omitting a setting in a patch preserves it unless the configured model or engine changes. An explicit `null` clears it. When changing the model and setting a new effort, send both fields in the same patch. An inherited model can still have an explicit effort paired with its current model ID.
 
 The effective model is the agent's configured model, followed by the engine setting and then the native model. For chat turns, the daemon resolves effort from the per-recipient send, the agent preference, and the engine setting in that order. Each pair must match the effective model and an advertised level. Codex currently provides the supported levels and accepts the effort through `turn/start`. Explicit unsupported writes and sends are rejected. Stale stored or queued choices fall through, and when no valid pair exists the daemon leaves effort unset so the engine uses its native default. The catalog's `defaultReasoning` on a model option is a display hint for the native default.
+
+Pi RPC uses provider-qualified model IDs and queries the selected model's reasoning levels before applying an explicit effort. Migration 20 archives old Pi agent choices and ACP session handles in `legacy_pi_agents` and `legacy_pi_sessions`, then switches Pi agents to native RPC. The daemon archives pre-RPC engine settings in `engine-settings.before-pi-rpc.json` and disables Pi when legacy overrides require review. A thread with an archived session requires one explicit confirmation before its first native turn. Migration 21 stores per-agent transcript cutoffs in `pi_history_anchors`. A Pi branch opens a separate native session. The first native prompt in a branch or confirmed ACP continuation includes recent completed message text addressed to or authored by that agent through the cutoff. The seed is consumed when Cowoo saves the native session handle.
 
 ### Project Automations
 
@@ -160,7 +165,7 @@ export type UnifiedAgentEvent =
 
 `TokenUsage` on `turn_complete` describes context occupancy after the turn's last model call, not the turn's summed billing: `contextTokens` is the tokens in the context window and `contextWindow` is the engine-reported window size (falling back to the model catalog). Claude maps the last top-level assistant call (cache writes count as input; subagent calls are excluded). Codex maps `thread/tokenUsage/updated` `last` + `modelContextWindow`. ACP maps the `usage_update` session update (`used` / `size`, USD `cost`).
 
-### 3.2 Three Underlying Transports
+### 3.2 Underlying Transports
 
 The project agent creation endpoint accepts optional `welcomeMessage` text. When supplied, the daemon creates the agent, its direct thread, and a completed welcome message in one SQLite transaction, then returns the agent and thread. The next user message starts or resumes the engine session through the normal turn runner.
 
@@ -194,7 +199,8 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 | :--- | :--- | :--- | :--- | :--- |
 | **`claude-sdk`** | **Claude Code** (`claude`) | `@anthropic-ai/claude-agent-sdk` `query()` with `ignoredOptionalDependencies` excluding bundled binaries and `pathToClaudeCodeExecutable` pointing to local `claude` | Persist `session_id` from init/result events and pass via `resume` | Inject `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` into subprocess env |
 | **`codex-app-server`** | **Codex** (`codex`) | `codex app-server` JSON-RPC 2.0 over stdio | `thread/start` and `thread/resume` mapped to `nativeSessionId` | Launch with `-c features.memories=false` |
-| **`acp`** | **Antigravity** (`agy acp`), Pi (`pi-acp`), OpenCode (`opencode acp`), Cursor CLI (`agent acp`), DeepSeek Harness (`dsh --profile acp`), CodeBuddy Code (`codebuddy --acp`), custom ACP | Generic JSON-RPC 2.0 over stdio (`initialize`, `session/new`, `session/load`, `session/prompt`, `session/request_permission`) + lightweight `dialect` spec | Persist ACP `sessionId` and resume via an advertised `session/resume` or `session/load` | Set `AGY_CLI_DISABLE_AUTO_UPDATE=true`; isolate auto-memory per dialect |
+| **`acp`** | **Antigravity** (`agy acp`), OpenCode (`opencode acp`), Cursor CLI (`agent acp`), DeepSeek Harness (`dsh --profile acp`), CodeBuddy Code (`codebuddy --acp`), custom ACP | Generic JSON-RPC 2.0 over stdio (`initialize`, `session/new`, `session/load`, `session/prompt`, `session/request_permission`) + lightweight `dialect` spec | Persist ACP `sessionId` and resume via an advertised `session/resume` or `session/load` | Set `AGY_CLI_DISABLE_AUTO_UPDATE=true`; isolate auto-memory per dialect |
+| **`pi-rpc`** | **Pi** (`pi --mode rpc`) | Native JSONL over stdio (`get_state`, `prompt`, `agent_settled`) | Persist the verified session file and Pi session ID under the thread's agent-specific notes directory | Disable automatic extension loading, load the Cowoo MCP bridge explicitly, and route Ask tool calls through Cowoo for approval before execution |
 
 * **CLI Auto-Discovery**: `cowoo-daemon` probes local `PATH` on demand to report availability and versions for `claude`, `codex`, and `agy`.
 * **Shared Repo Instructions Preserved**: Repository `CLAUDE.md` and `AGENTS.md` files stay intact so all roles follow project conventions; only per-cwd/global native auto-memory is disabled to avoid cross-role contamination.
@@ -298,7 +304,7 @@ CREATE TABLE agents (
   name           TEXT NOT NULL,
   scope_summary  TEXT NOT NULL DEFAULT '',
   engine         TEXT NOT NULL,             -- EngineKindSchema ID
-  transport      TEXT NOT NULL,             -- 'claude-sdk' | 'codex-app-server' | 'acp'
+  transport      TEXT NOT NULL,             -- 'claude-sdk' | 'codex-app-server' | 'acp' | 'pi-rpc'
   model          TEXT,
   config_json    TEXT NOT NULL DEFAULT '{}',
   created_at     INTEGER NOT NULL,

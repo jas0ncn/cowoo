@@ -41,9 +41,16 @@ export function ApprovalInteractionCard({
 }: ApprovalInteractionCardProps) {
   const { t } = useTranslation()
   const [showDetail, setShowDetail] = useState(false)
-  const detailText = formatDetailPreview(interaction.detail)
+  const startsPiSession = interaction.action === 'start_pi_rpc_session'
+  const detailText = startsPiSession
+    ? t('interaction.piSessionDetail')
+    : formatDetailPreview(interaction.detail)
 
   const optionLabel = (opt: ApprovalOption): string => {
+    if (startsPiSession)
+      return opt.kind === 'allow_once'
+        ? t('interaction.startPiSession')
+        : t('interaction.cancelPiSession')
     if (opt.kind === 'allow_once') return t('interaction.allowOnce', 'Allow once')
     if (opt.kind === 'allow_session') return t('interaction.allowSession', 'Allow for session')
     if (opt.kind === 'deny') return t('interaction.deny', 'Deny')
@@ -51,8 +58,8 @@ export function ApprovalInteractionCard({
   }
 
   const action = interaction.action.trim()
-  const title = interaction.title.trim()
-  const showActionBadge = Boolean(action && action !== title)
+  const title = startsPiSession ? t('interaction.piSessionTitle') : interaction.title.trim()
+  const showActionBadge = Boolean(!startsPiSession && action && action !== title)
   const orderedOptions = interaction.options.toSorted(
     (a, b) => approvalOptionRank(a.kind) - approvalOptionRank(b.kind)
   )

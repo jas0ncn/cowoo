@@ -1,0 +1,72 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import {
+  createDefaultEngineCliSettings,
+  type EngineKind,
+  type AllEngineCliSettings,
+  type EngineVersionUpdate,
+  type EngineProbeStatus
+} from '@cowoo/shared'
+
+import { hasNewerRelease } from './engine-releases.js'
+import { agentEngine } from './engine-registry.js'
+import { resolveCliExecutable } from './resolve-cli-executable.js'
+
+const execFileAsync = promisify(execFile)
+
+async function readVersion(
+  executablePath: string,
+  args: readonly string[]
+): Promise<string | null> {
+  try {
+    const { stdout, stderr } = await execFileAsync(executablePath, [...args], { timeout: 3_000 })
+    const output = (stdout || stderr).trim().split(/\r?\n/)[0]?.trim()
+    return output || null
+  } catch {
+    return null
+  }
+}
+
+export async function checkEngineUpdates(
+  probes: readonly EngineProbeStatus[]
+): Promise<EngineVersionUpdate[]> {
+  const results = await Promise.all(
+    probes.map(async ({ engine, available, version }) => {
+      if (!available || !version) return
+
+      try {
+        const latestVersion = await agentEngine(engine).latestVersion?.()
+        if (latestVersion && hasNewerRelease(version, latestVersion, engine === 'cursor')) {
+          return { engine, installedVersion: version, latestVersion }
+        }
+      } catch {
+        // Offline and unavailable release feeds leave the local CLI usable.
+      }
+    })
+  )
+
+  return results.filter((update) => update !== undefined)
+}
+
+export async function probeInstalledEngines(
+  settings: AllEngineCliSettings = createDefaultEngineCliSettings()
+): Promise<EngineProbeStatus[]> {
+  return Promise.all(
+    (Object.keys(settings) as EngineKind[])
+      .filter((id) => id !== 'acp_custom' || settings[id].executableOverride.trim())
+      .map(async (engine) => {
+        const { command, transport } = agentEngine(engine)
+        const override = settings?.[engine]?.executableOverride?.trim() || ''
+        const targetCommand = override || command
+        const executablePath = targetCommand ? await resolveCliExecutable(targetCommand) : null
+        const version = executablePath ? await readVersion(executablePath, ['--version']) : null
+        return {
+          engine,
+          transport,
+          available: executablePath !== null,
+          executablePath,
+          version
+        }
+      })
+  )
+}

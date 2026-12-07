@@ -9,11 +9,14 @@ import {
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
 import type { ProjectRepository } from '../db/project-repository.js'
-import { probeInstalledEngines } from '../engines/engine-cli-probe.js'
-import { loadAllEngineModelCatalogs } from '../engines/engine-model-catalog.js'
-import { refreshEngineModels } from '../engines/engine-model-refresh.js'
-import type { EngineQuotaService } from '../engines/quota/engine-quota-service.js'
-import { UnsupportedReasoningError } from '../engines/turn-reasoning.js'
+import {
+  checkEngineUpdates,
+  probeInstalledEngines,
+  loadAllEngineModelCatalogs,
+  refreshEngineModels,
+  UnsupportedReasoningError
+} from '@cowoo/agent-engine'
+import type { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { inspectRepoPaths } from '../workspace/workspace-provisioner.js'
 import { readJsonBody } from './daemon-route-helpers.js'
@@ -103,6 +106,11 @@ export function registerProjectAndSettingsRoutes(
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 500)
     }
+  })
+
+  app.get('/api/settings/engines/updates', async (c) => {
+    const updates = await checkEngineUpdates(await (probes ?? refreshProbes()))
+    return c.json({ updates })
   })
 
   app.get('/api/settings/engines', async (c) => {

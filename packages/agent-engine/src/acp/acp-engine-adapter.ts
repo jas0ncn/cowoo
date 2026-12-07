@@ -1,0 +1,308 @@
+import { sessionResumeError } from '../session-resume-error.js'
+import { engineMentionInput } from '../engine-mention-input.js'
+import { buildAcpPromptBlocks } from '../engine-image-blocks.js'
+import { randomUUID } from 'node:crypto'
+import {
+  engineDisplayName,
+  enginePreset,
+  type InteractionResponseInput,
+  type TokenUsage,
+  type UnifiedAgentEvent
+} from '@cowoo/shared'
+import { normalizeAcpSessionUpdate, parseAcpUsageUpdate } from './acp-event-normalizer.js'
+import { AsyncEventChannel } from '../async-event-channel.js'
+import type { AgentEngineAdapter, AgentTurnInput } from '../engine-adapter-contract.js'
+import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
+import {
+  InteractionWaiterMap,
+  parseAcpApprovalOptions,
+  selectAcpPermissionResponse
+} from '../engine-interaction-normalizer.js'
+import { JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
+
+export class AcpEngineAdapter implements AgentEngineAdapter {
+  readonly transport = 'acp' as const
+  private readonly pendingInteractions = new InteractionWaiterMap()
+
+  constructor(private readonly log?: EngineLogWriter) {}
+
+  async *runTurn(input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
+    const diagnostics = createEngineTurnDiagnostics(input, this.transport, this.log)
+    const channel = new AsyncEventChannel<UnifiedAgentEvent>()
+    const push = (event: UnifiedAgentEvent) => channel.push(event)
+    let activeSessionId: string | undefined
+    let lastUsage: TokenUsage | null = null
+
+    const preset = enginePreset(input.engine)
+    if (preset.transport !== this.transport)
+      throw new Error('This engine requires a different transport.')
+
+    const command = input.executableOverride?.trim() || preset.command
+    if (!command) {
+      const error = new Error(
+        `Configure an executable for ${engineDisplayName(input.engine)} in Settings > Agent Engines.`
+      )
+      diagnostics.failed(error, 'executable_not_found')
+      throw error
+    }
+
+    const client = new JsonRpcStdioClient(
+      command,
+      [
+        ...preset.args,
+        ...(input.extraArgs ?? []),
+        ...(input.engine === 'antigravity' && input.permissionMode === 'full-access'
+          ? ['--dangerously-skip-permissions']
+          : [])
+      ],
+      {
+        cwd: input.cwd,
+        env:
+          input.engine === 'antigravity'
+            ? { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...input.env }
+            : input.env
+      },
+      {
+        onSpawn: () => diagnostics.mark('process_spawned'),
+        onStderr: diagnostics.stderr,
+        onNotification: (method, params) => {
+          if (
+            activeSessionId &&
+            method === 'session/update' &&
+            (params as { sessionId?: string } | null)?.sessionId === activeSessionId
+          ) {
+            lastUsage = parseAcpUsageUpdate(params) ?? lastUsage
+            for (const evt of normalizeAcpSessionUpdate(params)) {
+              push(evt)
+            }
+          }
+        },
+        onRequest: async (method, params) => {
+          if (method !== 'session/request_permission') {
+            return {}
+          }
+          const permission = params as {
+            sessionId?: string
+            toolCall?: { toolCallId?: string }
+            options?: { kind: string; _meta?: Record<string, unknown> }[]
+          } | null
+          if (!activeSessionId || permission?.sessionId !== activeSessionId || input.signal.aborted)
+            return { outcome: { outcome: 'cancelled' } }
+          if (
+            input.permissionMode === 'full-access' &&
+            input.engine !== 'codebuddy' &&
+            !permission.toolCall?.toolCallId?.startsWith('interaction_') &&
+            Array.isArray(permission.options) &&
+            permission.options.some((option) => option.kind === 'allow_once') &&
+            !permission.options.some((option) => option['_meta']?.['agy.security.warning'])
+          ) {
+            return selectAcpPermissionResponse(params, {
+              kind: 'approval',
+              decision: 'allow_once'
+            })
+          }
+          const requestId = randomUUID()
+          const detail =
+            typeof params === 'object' && params !== null
+              ? ((params as Record<string, unknown>)['toolCall'] ?? params)
+              : params
+          const title =
+            typeof detail === 'object' &&
+            detail !== null &&
+            typeof (detail as Record<string, unknown>)['title'] === 'string'
+              ? ((detail as Record<string, unknown>)['title'] as string)
+              : 'Tool permission'
+
+          push({
+            type: 'permission_request',
+            requestId,
+            action: title,
+            title,
+            detail,
+            options: parseAcpApprovalOptions(params)
+          })
+          const response = await this.pendingInteractions.wait(requestId, input.signal, {
+            kind: 'approval',
+            decision: 'deny'
+          })
+          return selectAcpPermissionResponse(params, response)
+        }
+      }
+    )
+
+    const onAbort = () => client.close()
+    input.signal.addEventListener('abort', onAbort, { once: true })
+
+    const runProtocol = (async () => {
+      try {
+        diagnostics.mark('initialize')
+        const initRes = (await client.request(
+          'initialize',
+          {
+            protocolVersion: 1,
+            clientInfo: { name: 'cowoo', version: '0.0.1' },
+            clientCapabilities: {
+              fs: { readTextFile: false, writeTextFile: false },
+              ...(input.engine === 'opencode' && {
+                _meta: { 'opencode/child-session-updates': true }
+              })
+            }
+          },
+          input.signal
+        )) as {
+          agentCapabilities?: {
+            sessionCapabilities?: { resume?: object; fork?: object }
+            loadSession?: boolean
+          }
+        }
+
+        diagnostics.mark('session_open')
+        const mcpServers = input.mcpServers
+          ? input.mcpServers.map((spec) => ({
+              name: spec.name,
+              command: spec.command,
+              args: [...spec.args],
+              env: Object.entries(spec.env).map(([name, value]) => ({ name, value }))
+            }))
+          : []
+
+        let sessionId = input.resumeHandle?.nativeSessionId ?? ''
+        type SessionOptions = {
+          configOptions?: { id: string; category?: string; currentValue?: string }[]
+        }
+        let opened: SessionOptions | undefined
+        const caps = initRes?.agentCapabilities
+        const resumeMethod = caps?.sessionCapabilities?.resume
+          ? 'session/resume'
+          : caps?.loadSession
+            ? 'session/load'
+            : null
+        if (sessionId) {
+          const canFork = caps?.sessionCapabilities?.fork != null
+          try {
+            const method = input.forkSession ? (canFork ? 'session/fork' : null) : resumeMethod
+            if (!method)
+              throw new Error(
+                `This ACP engine cannot ${input.forkSession ? 'fork' : 'resume'} the saved session.`
+              )
+            const response = await client.request<SessionOptions & { sessionId?: string }>(
+              method,
+              { sessionId, cwd: input.cwd, mcpServers },
+              input.signal
+            )
+            if (input.forkSession) {
+              if (!response?.sessionId || response.sessionId === sessionId)
+                throw new Error('ACP did not create a separate session.')
+              sessionId = response.sessionId
+            } else if (response?.sessionId && response.sessionId !== sessionId)
+              throw new Error('ACP returned a different session on resume.')
+            opened = response
+          } catch (error) {
+            diagnostics.failed(error)
+            push(sessionResumeError(error, canFork))
+            return
+          }
+        } else {
+          const created = (await client.request(
+            'session/new',
+            { cwd: input.cwd, mcpServers },
+            input.signal
+          )) as SessionOptions & { sessionId?: string }
+          if (!created?.sessionId) {
+            throw new Error(
+              `ACP agent "${engineDisplayName(input.engine)}" did not return sessionId from session/new.`
+            )
+          }
+          opened = created
+          sessionId = created.sessionId
+        }
+
+        if (
+          input.permissionMode &&
+          (input.engine === 'antigravity' || input.engine === 'codebuddy')
+        ) {
+          diagnostics.mark('session_configure')
+          const modes =
+            input.engine === 'antigravity'
+              ? {
+                  ask: 'default',
+                  'accept-edits': 'accept-edits',
+                  'full-access': 'default',
+                  auto: undefined
+                }
+              : {
+                  ask: 'default',
+                  'accept-edits': 'acceptEdits',
+                  'full-access': 'fullAccess',
+                  auto: 'auto'
+                }
+          const value = modes[input.permissionMode]
+          const option = opened?.configOptions?.find(
+            (o) => o.category === 'mode' || o.id === 'mode'
+          )
+          if (!value) throw new Error(`Unsupported permission mode: ${input.permissionMode}`)
+          if (option?.currentValue !== value) {
+            const configId = option?.id ?? 'mode'
+            const result = await client.request<SessionOptions>(
+              'session/set_config_option',
+              { sessionId, configId, value },
+              input.signal
+            )
+            if (!result?.configOptions?.some((o) => o.id === configId && o.currentValue === value))
+              throw new Error(`ACP did not confirm permission mode ${value}`)
+          }
+        }
+        diagnostics.mark('session_ready')
+        push({ type: 'session_init', nativeSessionId: sessionId })
+
+        if (input.model) {
+          await client
+            .request('session/set_model', { sessionId, modelId: input.model }, input.signal)
+            .catch(() => undefined)
+        }
+
+        diagnostics.mark('prompt')
+        const userText = engineMentionInput(input.prompt, input.cwd, input.singleMountName).text
+        const promptText =
+          input.systemContext.trim().length > 0
+            ? `${input.systemContext.trim()}\n\n---\n\n${userText}`
+            : userText
+
+        const promptBlocks = await buildAcpPromptBlocks(promptText, input.images)
+        activeSessionId = sessionId
+        await client.request(
+          'session/prompt',
+          {
+            sessionId,
+            prompt: promptBlocks
+          },
+          input.signal
+        )
+
+        push(lastUsage ? { type: 'turn_complete', usage: lastUsage } : { type: 'turn_complete' })
+      } catch (error) {
+        if (!input.signal.aborted) {
+          diagnostics.failed(error)
+          push({
+            type: 'error',
+            message: error instanceof Error ? error.message : String(error),
+            recoverable: false
+          })
+        }
+      } finally {
+        input.signal.removeEventListener('abort', onAbort)
+        client.close()
+        channel.close()
+      }
+    })()
+
+    for await (const event of channel) {
+      yield event
+    }
+    await runProtocol
+  }
+
+  async respondInteraction(requestId: string, response: InteractionResponseInput): Promise<void> {
+    this.pendingInteractions.resolve(requestId, response)
+  }
+}

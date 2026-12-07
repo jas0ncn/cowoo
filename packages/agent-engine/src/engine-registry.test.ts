@@ -1,0 +1,38 @@
+import { createDefaultEngineCliSettings } from '@cowoo/shared'
+import { describe, expect, it } from 'vitest'
+import { agentEngine, refreshEngineModels } from './engine-registry.js'
+import { createEngineAdapters } from './transport-registry.js'
+
+const engines = [
+  ['claude', 'claude-sdk', 'claude', [], true],
+  ['codex', 'codex-app-server', 'codex', [], true],
+  ['antigravity', 'acp', 'agy', ['acp'], true],
+  ['pi', 'pi-rpc', 'pi', [], true],
+  ['opencode', 'acp', 'opencode', ['acp'], true],
+  ['cursor', 'acp', 'agent', ['acp'], false],
+  ['deepseek_harness', 'acp', 'dsh', ['--profile', 'acp'], false],
+  ['codebuddy', 'acp', 'codebuddy', ['--acp'], false],
+  ['acp_custom', 'acp', null, ['acp'], false],
+  ['custom:Example', 'acp', null, [], false]
+] as const
+
+describe('agent engine registry', () => {
+  const adapters = createEngineAdapters()
+  const settings = createDefaultEngineCliSettings()
+
+  it.each(engines)(
+    'resolves %s and its transport, CLI defaults and model capability',
+    async (engine, transport, command, args, discovery) => {
+      const definition = agentEngine(engine)
+      expect(definition).toMatchObject({ transport, command, args })
+      expect(adapters[definition.transport].transport).toBe(transport)
+      expect(Boolean(definition.models?.refresh)).toBe(discovery)
+
+      if (!discovery) {
+        await expect(
+          refreshEngineModels(engine, settings[engine] ?? settings.acp_custom)
+        ).rejects.toThrow('Model discovery is not supported for this engine.')
+      }
+    }
+  )
+})

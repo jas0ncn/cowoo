@@ -282,6 +282,10 @@
     "selectedLinesCount": "{{count}} lines"
   },
   "interaction": {
+    "piSessionTitle": "Start a new Pi session",
+    "piSessionDetail": "Start an independent Pi session with recent messages from this agent’s conversation. Cowoo keeps the original ACP session reference.",
+    "startPiSession": "Start new session",
+    "cancelPiSession": "Cancel",
     "pendingQueue": "{{count}} pending",
     "approvalTitle": "Permission requested",
     "allowOnce": "Allow once",
@@ -420,6 +424,7 @@
     "engineModelsEmpty": "No models found.",
     "engineThinkingLevels": "Thinking levels",
     "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "Update to {{version}} available",
     "configureEngine": "Configure {{name}}",
     "enabledEngines": "Enabled engines",
     "inactiveEngines": "Disabled or not installed",
@@ -765,6 +770,7 @@
     "minute": "Minute"
   },
   "permissions": {
+    "chooseMode": "Choose permissions",
     "title": "Permissions",
     "ask": "Ask",
     "accept-edits": "Accept edits",

@@ -7,7 +7,7 @@ const scriptDir = dirname(fileURLToPath(import.meta.url))
 const desktopDir = resolve(scriptDir, '..')
 const repoRoot = resolve(desktopDir, '../..')
 const daemonDir = resolve(repoRoot, 'packages/daemon')
-const sharedDir = resolve(repoRoot, 'packages/shared')
+const packages = ['shared', 'agent-engine']
 const stageDir = resolve(desktopDir, 'build/daemon')
 
 function ensureBuilt(pathToCheck, hint) {
@@ -17,7 +17,12 @@ function ensureBuilt(pathToCheck, hint) {
 }
 
 ensureBuilt(resolve(daemonDir, 'dist/index.js'), 'Run "pnpm build" before staging the daemon.')
-ensureBuilt(resolve(sharedDir, 'dist/index.js'), 'Run "pnpm build" before staging the daemon.')
+for (const name of packages) {
+  ensureBuilt(
+    resolve(repoRoot, 'packages', name, 'dist/index.js'),
+    'Run "pnpm build" before staging the daemon.'
+  )
+}
 
 rmSync(stageDir, { recursive: true, force: true })
 mkdirSync(stageDir, { recursive: true })
@@ -28,14 +33,20 @@ execFileSync('pnpm', ['--filter', '@cowoo/daemon', 'deploy', '--prod', stageDir]
   stdio: 'inherit'
 })
 
-// Guarantee fresh dist/ outputs are present in the staged daemon and shared package.
+// Guarantee fresh dist/ outputs are present in the staged daemon and workspace dependencies.
 const stagedDaemonDist = resolve(stageDir, 'dist')
 rmSync(stagedDaemonDist, { recursive: true, force: true })
 cpSync(resolve(daemonDir, 'dist'), stagedDaemonDist, { recursive: true })
 
-const stagedSharedDir = resolve(stageDir, 'node_modules/@cowoo/shared')
-if (existsSync(stagedSharedDir) && !existsSync(resolve(stagedSharedDir, 'dist/index.js'))) {
-  cpSync(resolve(sharedDir, 'dist'), resolve(stagedSharedDir, 'dist'), { recursive: true })
+for (const name of packages) {
+  const stagedPackage = resolve(stageDir, 'node_modules/@cowoo', name)
+  if (existsSync(stagedPackage) && !existsSync(resolve(stagedPackage, 'dist/index.js'))) {
+    cpSync(resolve(repoRoot, 'packages', name, 'dist'), resolve(stagedPackage, 'dist'), {
+      recursive: true
+    })
+  }
+
+  ensureBuilt(resolve(stagedPackage, 'dist/index.js'), `Staged ${name} entry missing.`)
 }
 
 // Strip source files and workspace metadata from the staged daemon bundle to keep the DMG lean.

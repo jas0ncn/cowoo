@@ -1,4 +1,4 @@
-import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
+import { createThreadEngineAdapters, type ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 export type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import { prepareResumeRetry } from './session-resume-retry.js'
 import type {
@@ -14,14 +14,12 @@ import type {
   TransportKind
 } from '@cowoo/shared'
 import { hasUserMessagesInThread } from '../db/thread-title.js'
-import { AcpEngineAdapter } from '../engines/acp-engine-adapter.js'
-import { ClaudeSdkAdapter } from '../engines/claude-sdk-adapter.js'
-import { CodexAppServerAdapter } from '../engines/codex-app-server-adapter.js'
-import type { AgentEngineAdapter } from '../engines/engine-adapter-contract.js'
+import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import { buildLearnPrompt, extractLearnCommand } from '../prompts/learn-prompt.js'
 import { resolveTurnImageAttachments } from '../workspace/thread-image-attachments.js'
 import {
   abortActiveTurn,
+  ActiveAgentTurns,
   runStreamingAgentTurn,
   type ActiveTurnRecord
 } from './agent-turn-executor.js'
@@ -49,16 +47,12 @@ import { ThreadTurnQueue, type InternalQueuedTurn } from './thread-turn-queue.js
 
 export class ThreadTurnRunner {
   private readonly adapters: Record<TransportKind, AgentEngineAdapter>
-  private readonly activeTurns = new Map<string, ActiveTurnRecord>()
+  private readonly activeTurns = new ActiveAgentTurns()
   private readonly interactionRegistry = new PendingInteractionRegistry()
   private readonly turnQueue = new ThreadTurnQueue()
 
   constructor(private readonly deps: ThreadTurnRunnerDeps) {
-    this.adapters = {
-      'claude-sdk': new ClaudeSdkAdapter(deps.log, deps.engineQuotaService),
-      'codex-app-server': new CodexAppServerAdapter(deps.log, deps.engineQuotaService),
-      acp: new AcpEngineAdapter(deps.log)
-    }
+    this.adapters = createThreadEngineAdapters(deps)
     reconcileOrphanedStreamingMessages(deps.db)
   }
 
@@ -343,8 +337,12 @@ export class ThreadTurnRunner {
     )
   }
 
+  stop(): Promise<void> {
+    return this.activeTurns.stop()
+  }
+
   private runTurn(params: ThreadTurnRequest): void {
-    void runStreamingAgentTurn({
+    const turn = runStreamingAgentTurn({
       deps: this.deps,
       adapters: this.adapters,
       activeTurns: this.activeTurns,
@@ -354,6 +352,8 @@ export class ThreadTurnRunner {
       onFinished: (threadId, agentId, status, steered) =>
         this.handleTurnFinished(threadId, agentId, status, steered)
     })
+
+    this.activeTurns.track(turn)
   }
 
   private handleTurnFinished(
@@ -362,6 +362,8 @@ export class ThreadTurnRunner {
     status: Message['status'],
     steered: boolean
   ): void {
+    if (this.activeTurns.stopping) return
+
     if (status === 'done' || steered) {
       const nextQueued = this.turnQueue.takeNextForAgent(threadId, agentId)
       if (nextQueued) {

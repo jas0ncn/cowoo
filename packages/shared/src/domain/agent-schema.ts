@@ -32,7 +32,7 @@ export const EngineKindSchema = z.union([
 ])
 export type EngineKind = z.infer<typeof EngineKindSchema>
 
-export const TransportKindSchema = z.enum(['claude-sdk', 'codex-app-server', 'acp'])
+export const TransportKindSchema = z.enum(['claude-sdk', 'codex-app-server', 'acp', 'pi-rpc'])
 export type TransportKind = z.infer<typeof TransportKindSchema>
 
 export const ENGINE_DISPLAY_NAMES = {
@@ -51,7 +51,7 @@ export const ENGINE_PRESETS = {
   claude: { transport: 'claude-sdk', command: 'claude', args: [] },
   codex: { transport: 'codex-app-server', command: 'codex', args: [] },
   antigravity: { transport: 'acp', command: 'agy', args: ['acp'] },
-  pi: { transport: 'acp', command: 'pi-acp', args: [] },
+  pi: { transport: 'pi-rpc', command: 'pi', args: [] },
   opencode: { transport: 'acp', command: 'opencode', args: ['acp'] },
   cursor: { transport: 'acp', command: 'agent', args: ['acp'] },
   deepseek_harness: { transport: 'acp', command: 'dsh', args: ['--profile', 'acp'] },
@@ -96,7 +96,7 @@ export function defaultAgentPermission(
   engine: EngineKind,
   autoApprove: boolean
 ): AgentPermissionMode {
-  if (!autoApprove) return 'ask'
+  if (!autoApprove || engine === 'pi') return 'ask'
   const modes = agentPermissionModes(engine)
   if (modes.includes('auto')) return 'auto'
   if (modes.includes('full-access')) return 'full-access'
@@ -244,6 +244,13 @@ export const EngineProbeStatusSchema = z.object({
   version: z.string().nullable()
 })
 export type EngineProbeStatus = z.infer<typeof EngineProbeStatusSchema>
+
+export const EngineVersionUpdateSchema = z.object({
+  engine: EngineKindSchema,
+  installedVersion: z.string(),
+  latestVersion: z.string()
+})
+export type EngineVersionUpdate = z.infer<typeof EngineVersionUpdateSchema>
 
 export const EngineModelOptionSchema = z.object({
   id: z.string().min(1),

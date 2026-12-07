@@ -286,6 +286,10 @@
     "selectedLinesCount": "{{count}} líneas"
   },
   "interaction": {
+    "piSessionTitle": "Iniciar una sesión nueva de Pi",
+    "piSessionDetail": "La sesión de ACP guardada no se puede reanudar en Pi RPC. Se conservarán los mensajes y la referencia a la sesión anterior.",
+    "startPiSession": "Iniciar nueva sesión",
+    "cancelPiSession": "Cancelar",
     "pendingQueue": "Pendientes: {{count}}",
     "approvalTitle": "Solicitud de permiso",
     "allowOnce": "Permitir una vez",
@@ -424,6 +428,7 @@
     "engineModelsEmpty": "No models found.",
     "engineThinkingLevels": "Thinking levels",
     "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "Actualización disponible: {{version}}",
     "configureEngine": "Configurar {{name}}",
     "enabledEngines": "Motores habilitados",
     "inactiveEngines": "Deshabilitados o sin instalar",
@@ -769,6 +774,7 @@
     "minute": "Minuto"
   },
   "permissions": {
+    "chooseMode": "Elegir permisos",
     "title": "Permisos",
     "ask": "Preguntar",
     "accept-edits": "Permitir ediciones",

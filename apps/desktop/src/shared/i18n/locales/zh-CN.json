@@ -282,6 +282,10 @@
     "selectedLinesCount": "{{count}} 行"
   },
   "interaction": {
+    "piSessionTitle": "开启新的 Pi 会话",
+    "piSessionDetail": "使用该 agent 最近的对话消息启动独立的 Pi 会话。Cowoo 会保留原 ACP 会话记录。",
+    "startPiSession": "开启新会话",
+    "cancelPiSession": "取消",
     "pendingQueue": "{{count}} 项待处理",
     "approvalTitle": "请求执行权限",
     "allowOnce": "允许本次",
@@ -420,6 +424,7 @@
     "engineModelsEmpty": "未查询到模型。",
     "engineThinkingLevels": "思考级别",
     "engineThinkingUnavailable": "引擎未提供",
+    "engineUpdateAvailable": "可升级到 {{version}}",
     "configureEngine": "配置 {{name}}",
     "enabledEngines": "已启用的引擎",
     "inactiveEngines": "未启用或未安装",
@@ -765,6 +770,7 @@
     "minute": "分钟"
   },
   "permissions": {
+    "chooseMode": "选择权限",
     "title": "权限",
     "ask": "询问",
     "accept-edits": "允许编辑",

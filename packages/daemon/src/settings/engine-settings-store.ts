@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   createDefaultEngineCliSettings,
@@ -10,7 +11,7 @@ import {
   type EngineKind,
   type UpdateEngineCliSettingsInput
 } from '@cowoo/shared'
-import { validateTurnReasoning } from '../engines/turn-reasoning.js'
+import { validateTurnReasoning } from '@cowoo/agent-engine'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 
 export class EngineSettingsStore {
@@ -27,36 +28,69 @@ export class EngineSettingsStore {
     if (!existsSync(this.filePath)) {
       return defaults
     }
+    let raw: Record<string, unknown>
     try {
-      const raw = JSON.parse(readFileSync(this.filePath, 'utf8')) as Record<string, unknown>
-      const saved: Partial<AllEngineCliSettings> = {}
-      for (const key of Object.keys(raw)) {
-        const id = EngineKindSchema.safeParse(key)
-        if (!id.success) continue
-        const engine = id.data
-        const entry = raw[engine]
-        if (entry && typeof entry === 'object') {
-          const parsed = EngineCliSettingsSchema.safeParse({
-            ...defaults[engine],
-            ...(entry as Record<string, unknown>)
-          })
-          if (parsed.success) {
-            saved[engine] = parsed.data
-          }
-        }
-      }
-      for (const engine of Object.keys(defaults) as EngineKind[]) {
-        saved[engine] ??= defaults[engine]
-      }
-      return saved as AllEngineCliSettings
+      raw = JSON.parse(readFileSync(this.filePath, 'utf8')) as Record<string, unknown>
+      if (!raw || typeof raw !== 'object') return defaults
     } catch {
       return defaults
+    }
+
+    const needsPiMigration = raw.pi !== undefined && raw.piRpcSettingsVersion !== 1
+    if (needsPiMigration) {
+      const previous = EngineCliSettingsSchema.safeParse(raw.pi)
+      const settings = previous.data
+      const review =
+        !!settings &&
+        Boolean(
+          settings.executableOverride ||
+          settings.extraArgs ||
+          settings.defaultModel ||
+          settings.defaultReasoning ||
+          Object.keys(settings.env).length
+        )
+      const backup = join(dirname(this.filePath), 'engine-settings.before-pi-rpc.json')
+      if (!existsSync(backup)) this.writeSettingsFile(backup, raw)
+      raw.pi = { ...defaults.pi, enabled: (settings?.enabled ?? true) && !review }
+    }
+
+    const saved: Partial<AllEngineCliSettings> = {}
+    for (const key of Object.keys(raw)) {
+      const id = EngineKindSchema.safeParse(key)
+      if (!id.success) continue
+      const engine = id.data
+      const entry = raw[engine]
+      if (entry && typeof entry === 'object') {
+        const parsed = EngineCliSettingsSchema.safeParse({
+          ...defaults[engine],
+          ...(entry as Record<string, unknown>)
+        })
+        if (parsed.success) {
+          saved[engine] = parsed.data
+        }
+      }
+    }
+    for (const engine of Object.keys(defaults) as EngineKind[]) {
+      saved[engine] ??= defaults[engine]
+    }
+    const result = saved as AllEngineCliSettings
+    if (needsPiMigration) this.persist(result)
+    return result
+  }
+
+  private writeSettingsFile(path: string, value: Record<string, unknown>): void {
+    mkdirSync(dirname(path), { recursive: true })
+    const temporary = `${path}.${randomUUID()}.tmp`
+    try {
+      writeFileSync(temporary, JSON.stringify(value, null, 2), { mode: 0o600, flag: 'wx' })
+      renameSync(temporary, path)
+    } finally {
+      rmSync(temporary, { force: true })
     }
   }
 
   private persist(settings = this.cached): void {
-    mkdirSync(dirname(this.filePath), { recursive: true })
-    writeFileSync(this.filePath, JSON.stringify(settings, null, 2), { mode: 0o600 })
+    this.writeSettingsFile(this.filePath, { ...settings, piRpcSettingsVersion: 1 })
   }
 
   createCustom(input: CreateCustomEngineInput): boolean {

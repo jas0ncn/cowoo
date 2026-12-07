@@ -14,6 +14,7 @@ import {
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { CowooDatabase } from './cowoo-database.js'
 import { ProjectRepository } from './project-repository.js'
+import { prependPiHistory } from './pi-history.js'
 import { branchThreadFromMessage } from './thread-branch.js'
 
 const tempDirs: string[] = []
@@ -26,7 +27,7 @@ afterEach(() => {
 })
 
 describe('branchThreadFromMessage', () => {
-  it('copies messages up to the anchor and preserves all agent native session handles', async () => {
+  it('copies messages up to the anchor and preserves Claude and Codex session handles', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-branch-'))
     tempDirs.push(root)
     const paths = resolveCowooPaths(join(root, '.cowoo'))
@@ -87,6 +88,70 @@ describe('branchThreadFromMessage', () => {
       expect(loadAgentSessionHandle(db.db, branched!.id, be)?.nativeSessionId).toBe('codex-sess-2')
     } finally {
       db.close()
+    }
+  })
+
+  it('seeds Pi with its completed text up to the anchor and keeps the parent session independent', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-pi-branch-'))
+    tempDirs.push(root)
+    const paths = resolveCowooPaths(root)
+    const database = new CowooDatabase(':memory:')
+    const db = database.db
+
+    try {
+      const repo = new ProjectRepository(db, paths)
+      const project = repo.createProject({
+        name: 'Demo',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      })
+      const [pi, other] = ['Pi', 'Other'].map((name) =>
+        repo.createAgent(
+          CreateAgentInputSchema.parse({
+            scope: 'project',
+            projectId: project.id,
+            name,
+            engine: 'pi'
+          })
+        )
+      )
+      const thread = repo.createThread({ projectId: project.id, workspaceMode: 'local' })
+      const anchor = {
+        ...createStreamingAgentMessage(thread.id, pi!.id, 101),
+        status: 'done' as const,
+        content: 'visible answer'
+      }
+      insertMessageRow(db, createUserMessage(thread.id, other!.id, 'foreign text', 80))
+      insertMessageRow(db, {
+        ...createStreamingAgentMessage(thread.id, pi!.id, 90),
+        content: 'unfinished'
+      })
+      insertMessageRow(db, createUserMessage(thread.id, pi!.id, 'visible question', 100))
+      insertMessageRow(db, anchor)
+      db.prepare('UPDATE messages SET steps_json = ? WHERE id = ?').run(
+        '[{"type":"tool","output":"private tool result"}]',
+        anchor.id
+      )
+      insertMessageRow(db, createUserMessage(thread.id, pi!.id, 'late text', 101))
+      saveAgentSessionHandle(db, thread.id, pi!, 'parent')
+
+      const branch = (await branchThreadFromMessage(db, paths, thread.id, anchor.id))!
+      insertMessageRow(db, createUserMessage(branch.id, pi!.id, 'after branch', 102))
+      const input = prependPiHistory(db, branch.id, pi!.id, 'current request')
+      expect(input).toContain('visible question')
+      expect(input).toContain('visible answer')
+      expect(input).not.toMatch(
+        /foreign text|unfinished|late text|after branch|private tool result/
+      )
+      expect(input.endsWith('current request')).toBe(true)
+      expect(loadAgentSessionHandle(db, branch.id, pi!)).toBeUndefined()
+      expect(prependPiHistory(db, branch.id, other!.id, 'next')).not.toContain('visible answer')
+
+      saveAgentSessionHandle(db, branch.id, pi!, 'independent')
+      expect(prependPiHistory(db, branch.id, pi!.id, 'next')).toBe('next')
+      expect(loadAgentSessionHandle(db, thread.id, pi!)?.nativeSessionId).toBe('parent')
+    } finally {
+      database.close()
     }
   })
 

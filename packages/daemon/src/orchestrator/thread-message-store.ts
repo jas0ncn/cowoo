@@ -8,7 +8,7 @@ import type {
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { rowToMessage, type MessageRow } from '../db/row-mappers.js'
-import type { SessionHandle } from '../engines/engine-adapter-contract.js'
+import type { SessionHandle } from '@cowoo/agent-engine'
 
 export function createUserMessage(
   threadId: string,
@@ -153,6 +153,13 @@ export function saveAgentSessionHandle(
        native_session_id = excluded.native_session_id,
        updated_at = excluded.updated_at`
   ).run(threadId, agent.id, agent.transport, agent.engine, nativeSessionId, now)
+  if (agent.engine === 'pi') {
+    db.prepare('DELETE FROM pi_history_anchors WHERE thread_id = ? AND agent_id = ?').run(
+      threadId,
+      agent.id
+    )
+  }
+
   db.prepare(
     `INSERT OR IGNORE INTO owned_native_sessions (engine, native_session_id, created_at)
      VALUES (?, ?, ?)`

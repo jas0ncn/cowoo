@@ -15,40 +15,11 @@ import {
   DAEMON_LOG_WINDOW_MS,
   formatDiagnosticLine,
   writeDiagnosticLog,
-  type EngineKind,
   type MessageStatus,
   type TransportKind
 } from '@cowoo/shared'
+import type { EngineLogEvent } from '@cowoo/agent-engine'
 import type { DaemonOperationalEvent } from './daemon-operational-events.js'
-
-type EngineLogContext = {
-  turnKey?: string
-  transport: TransportKind
-  engine: Exclude<EngineKind, `custom:${string}`> | 'custom'
-}
-
-export type EngineDiagnosticStage =
-  | 'launch'
-  | 'resolve_cli'
-  | 'cli_resolved'
-  | 'load_sdk'
-  | 'process_spawned'
-  | 'initialize'
-  | 'session_open'
-  | 'session_configure'
-  | 'session_ready'
-  | 'prompt'
-  | 'stream'
-
-export type EngineFailureReason =
-  | 'oauth_refresh_failed'
-  | 'authentication_failed'
-  | 'session_busy'
-  | 'executable_not_found'
-  | 'permission_denied'
-  | 'cli_exit'
-  | 'rpc_error'
-  | 'unknown'
 
 export type DaemonLogEvent =
   | DaemonOperationalEvent
@@ -70,22 +41,7 @@ export type DaemonLogEvent =
       elapsedMs: number
       failureKind?: 'turn_setup_failed' | 'engine_error' | 'resume_failed' | 'human_input_required'
     }
-  | (EngineLogContext & {
-      event: 'engine_launch'
-      executableSource: 'override' | 'default'
-      profileSource?: 'default' | 'inherited' | 'engine_settings'
-      sessionMode: 'new' | 'resume' | 'fork'
-    })
-  | (EngineLogContext & { event: 'engine_stage'; stage: EngineDiagnosticStage; version?: string })
-  | (EngineLogContext & {
-      event: 'engine_failed'
-      stage: EngineDiagnosticStage
-      reason: EngineFailureReason
-      stderrSeen: boolean
-      exitCode?: number | null
-      signal?: NodeJS.Signals | null
-      rpcCode?: number
-    })
+  | EngineLogEvent
 
 export type DaemonLogWriter = (event: DaemonLogEvent) => void
 

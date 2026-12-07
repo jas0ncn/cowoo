@@ -282,6 +282,10 @@
     "selectedLinesCount": "{{count}} บรรทัด"
   },
   "interaction": {
+    "piSessionTitle": "เริ่มเซสชัน Pi ใหม่",
+    "piSessionDetail": "ไม่สามารถดำเนินเซสชัน ACP ที่บันทึกไว้ต่อใน Pi RPC ได้ ระบบจะเก็บข้อความและข้อมูลอ้างอิงเซสชันเดิมไว้",
+    "startPiSession": "เริ่มเซสชันใหม่",
+    "cancelPiSession": "ยกเลิก",
     "pendingQueue": "รอดำเนินการ {{count}} รายการ",
     "approvalTitle": "คำขอสิทธิ์",
     "allowOnce": "อนุญาตครั้งเดียว",
@@ -420,6 +424,7 @@
     "engineModelsEmpty": "No models found.",
     "engineThinkingLevels": "Thinking levels",
     "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "มีอัปเดตเวอร์ชัน {{version}}",
     "configureEngine": "ตั้งค่า {{name}}",
     "enabledEngines": "เอนจินที่เปิดใช้งาน",
     "inactiveEngines": "ปิดใช้งานหรือยังไม่ได้ติดตั้ง",
@@ -765,6 +770,7 @@
     "minute": "นาที"
   },
   "permissions": {
+    "chooseMode": "เลือกสิทธิ์",
     "title": "สิทธิ์",
     "ask": "ถามก่อน",
     "accept-edits": "อนุญาตการแก้ไข",

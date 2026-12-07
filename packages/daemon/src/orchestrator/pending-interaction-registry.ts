@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  ApprovalOption,
   InteractionResponseInput,
   PendingInteraction,
   TransportKind,
   UnifiedAgentEvent
 } from '@cowoo/shared'
-import { STANDARD_APPROVAL_OPTIONS } from '../engines/engine-interaction-normalizer.js'
+import { STANDARD_APPROVAL_OPTIONS } from '@cowoo/agent-engine'
 
 export interface RegisteredInteraction {
   readonly interaction: PendingInteraction
@@ -58,6 +59,8 @@ export interface LocalApprovalRequest {
   readonly title: string
   readonly action: string
   readonly detail?: string
+  readonly options?: ApprovalOption[]
+  readonly signal?: AbortSignal
 }
 
 /** Tracks in-flight approval and ask-user prompts across threads and agents. */
@@ -84,17 +87,23 @@ export class PendingInteractionRegistry {
       title: params.title,
       action: params.action,
       detail: params.detail,
-      options: [
+      options: params.options ?? [
         { id: 'allow_once', label: 'Allow once', kind: 'allow_once' },
         { id: 'allow_session', label: 'Always allow site', kind: 'allow_session' },
         { id: 'deny', label: 'Deny', kind: 'deny' }
       ],
       createdAt: Date.now()
     }
-    this.register(interaction, 'acp')
-    onRegistered(interaction)
+    if (params.signal?.aborted) return Promise.resolve('deny')
+
     return new Promise((resolve) => {
+      const abort = () => {
+        this.localResolvers.delete(requestId)
+        resolve('deny')
+      }
+      params.signal?.addEventListener('abort', abort, { once: true })
       this.localResolvers.set(requestId, (response) => {
+        params.signal?.removeEventListener('abort', abort)
         if (response.kind !== 'approval') {
           resolve('deny')
           return
@@ -103,6 +112,8 @@ export class PendingInteractionRegistry {
         else if (response.decision === 'allow_once') resolve('allow_once')
         else resolve('deny')
       })
+      this.register(interaction, 'acp')
+      onRegistered(interaction)
     })
   }
 
@@ -138,6 +149,7 @@ export class PendingInteractionRegistry {
       if (entry.interaction.messageId === messageId) {
         removed.push(entry.interaction)
         this.entries.delete(id)
+        this.resolveLocal(id, { kind: 'approval', decision: 'deny' })
       }
     }
     return removed

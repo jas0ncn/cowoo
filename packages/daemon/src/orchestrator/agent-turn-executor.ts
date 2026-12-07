@@ -1,3 +1,4 @@
+import { prependPiHistory } from '../db/pi-history.js'
 import {
   applyUnifiedAgentEventToMessage,
   BuiltinEngineKindSchema,
@@ -6,7 +7,7 @@ import {
   type TransportKind,
   type UsageEvent
 } from '@cowoo/shared'
-import type { AgentEngineAdapter } from '../engines/engine-adapter-contract.js'
+import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import {
   captureWorkspaceGitSnapshot,
   recordAgentTurnAttribution,
@@ -29,6 +30,25 @@ export interface ActiveTurnRecord {
   readonly agentId: string
   readonly controller: AbortController
   steered: boolean
+}
+
+export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {
+  private readonly tasks = new Set<Promise<void>>()
+  stopping = false
+
+  track(task: Promise<void>): void {
+    this.tasks.add(task)
+    void task.then(
+      () => this.tasks.delete(task),
+      () => this.tasks.delete(task)
+    )
+  }
+
+  async stop(): Promise<void> {
+    this.stopping = true
+    for (const turn of this.values()) turn.controller.abort(new Error('Daemon shutting down'))
+    await Promise.allSettled(this.tasks)
+  }
 }
 
 export function abortActiveTurn(entry: ActiveTurnRecord | undefined, threadId: string): boolean {
@@ -79,9 +99,53 @@ export async function runStreamingAgentTurn(context: {
     activeTurns.set(message.id, record)
     onRunning(thread.id)
 
-    const turnInput = deps.sessionContextService
+    if (agent.engine === 'pi' && !baseInput.resumeHandle) {
+      const legacy = deps.db
+        .prepare(
+          'SELECT 1 FROM legacy_pi_sessions WHERE thread_id = ? AND agent_id = ? AND consent_at IS NULL'
+        )
+        .get(thread.id, agent.id)
+      if (legacy) {
+        const decision = await interactionRegistry.requestLocalApproval(
+          {
+            threadId: thread.id,
+            messageId: message.id,
+            agentId: agent.id,
+            title: 'Start a new Pi session',
+            action: 'start_pi_rpc_session',
+            detail:
+              "Start an independent Pi session with recent messages from this agent's conversation. Cowoo keeps the original ACP session reference.",
+            options: [
+              { id: 'allow_once', label: 'Start new session', kind: 'allow_once' },
+              { id: 'deny', label: 'Cancel', kind: 'deny' }
+            ],
+            signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(120_000)])
+          },
+          (interaction) => deps.broadcast({ kind: 'interaction_requested', interaction })
+        )
+
+        abortController.signal.throwIfAborted()
+        if (decision !== 'allow_once')
+          throw new Error('A new Pi session requires your confirmation.')
+        deps.db
+          .prepare(
+            'UPDATE legacy_pi_sessions SET consent_at = ? WHERE thread_id = ? AND agent_id = ?'
+          )
+          .run(Date.now(), thread.id, agent.id)
+      }
+    }
+
+    const enrichedInput = deps.sessionContextService
       ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
       : baseInput
+    const turnInput =
+      agent.engine === 'pi' && !enrichedInput.resumeHandle
+        ? {
+            ...enrichedInput,
+            prompt: prependPiHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
+          }
+        : enrichedInput
+
     if (abortController.signal.aborted) {
       message.status = 'aborted'
       message.completedAt = Date.now()
@@ -161,6 +225,7 @@ export async function runStreamingAgentTurn(context: {
     }
     message.completedAt = Date.now()
   } finally {
+    if (agent.engine === 'pi') abortController.abort()
     activeTurns.delete(message.id)
     if (workspaceSnapshot) {
       try {

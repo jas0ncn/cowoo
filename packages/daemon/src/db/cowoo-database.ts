@@ -1,6 +1,8 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { migratePiHistory } from './pi-history.js'
+import { migratePiRpc } from './pi-rpc-migration.js'
 import { withTransaction } from './row-mappers.js'
 
 const INITIAL_SCHEMA_SQL = `
@@ -360,6 +362,8 @@ export class CowooDatabase {
       `)
       this.db.prepare('INSERT INTO schema_migrations VALUES (19, ?)').run(Date.now())
     })
+    migratePiRpc(this.db)
+    migratePiHistory(this.db)
   }
 
   close(): void {

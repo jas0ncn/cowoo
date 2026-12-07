@@ -19,7 +19,7 @@ This document is for Coding Agents working on the Cowoo repository. Read these r
    * Localized UI strings live in dedicated `i18n/locales/*.json` catalogs. Every user-facing UI string added or changed in Electron Main or Renderer must update `en.json`, `zh-CN.json`, and `zh-TW.json` in the same change, using matching keys and interpolation placeholders.
 2. **Strict Daemon & Electron Decoupling**
    * `packages/daemon` must remain a **pure Node.js (`>= 24`) process**. **Never `import 'electron'`** inside `packages/daemon` or `packages/shared`.
-   * All business state, engine child processes, SQLite access, Cowoo MCP Server, workspace/worktree operations, and handoff orchestration belong in `packages/daemon`. `apps/desktop` (Electron Main + Renderer) is strictly a thin shell and UI layer.
+   * `packages/daemon` owns business state, engine process lifetime, SQLite access, Cowoo MCP Server, workspace/worktree operations, and handoff orchestration. `packages/agent-engine` owns Node.js launchers, protocol adapters, model discovery, and engine capabilities. `apps/desktop` (Electron Main + Renderer) is strictly a thin shell and UI layer.
 3. **Zero C++ Native Addons**
    * Use Node's built-in `node:sqlite` (`DatabaseSync` + WAL mode). **Never introduce `better-sqlite3`, `sqlite3`, `node-pty`, or any dependency requiring `node-gyp` / `electron-rebuild`.**
    * When using `@anthropic-ai/claude-agent-sdk`, keep its platform binaries excluded via `ignoredOptionalDependencies` in `pnpm-workspace.yaml` and always pass `pathToClaudeCodeExecutable` pointing to the user's installed `claude` CLI.
@@ -46,10 +46,11 @@ This document is for Coding Agents working on the Cowoo repository. Read these r
 ## 3. Multi-Engine Adapter Rules
 
 * Upper layers interact solely with `AgentEngineAdapter` and `UnifiedAgentEvent` (`session_init`, `thinking_delta`, `message_delta`, `tool_start`, `tool_end`, `permission_request`, `turn_complete`, `error`).
-* Converge all engines onto 3 underlying transports:
+* Converge all engines onto four underlying transports:
   1. `claude-sdk` (`@anthropic-ai/claude-agent-sdk` + user's local `claude` binary)
   2. `codex-app-server` (`codex app-server` JSON-RPC 2.0 over stdio)
-  3. `acp` (generic ACP JSON-RPC 2.0 over stdio + lightweight `dialect`, covering `agy acp` and any ACP-compatible agent)
+  3. `acp` (generic ACP JSON-RPC 2.0 over stdio + lightweight `dialect`, covering `agy acp` and custom ACP agents)
+  4. `pi-rpc` (installed Pi CLI in native `--mode rpc`, using JSONL over stdio)
 * Persist per-`(thread_id, agent_id)` `native_session_id` in SQLite and prefer native `resume` / `session/load` on subsequent turns.
 * Account for multi-repo symlink roots by listing top-level directory names explicitly in system context (since `rg`/`glob` skip symlinks by default) and passing root git-check bypass flags where required (e.g., Codex `--skip-git-repo-check`).
 

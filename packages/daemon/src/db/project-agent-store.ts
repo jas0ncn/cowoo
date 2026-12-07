@@ -1,6 +1,5 @@
 import {
   agentPermissionModes,
-  enginePreset,
   type Agent,
   type CreateManagedAgentInput,
   type UpdateAgentInput,
@@ -10,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { validateTurnReasoning } from '../engines/turn-reasoning.js'
+import { agentEngine, validateTurnReasoning } from '@cowoo/agent-engine'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
 import { projectAgentsDir, type CowooPaths } from '../paths/cowoo-paths.js'
@@ -91,7 +90,7 @@ export function insertAgent(
   const now = Date.now()
   const id = randomUUID()
   const config = { ...input.config, ...(input.avatar ? { avatar: input.avatar } : {}) }
-  const transport = enginePreset(input.engine).transport
+  const transport = agentEngine(input.engine).transport
   const projectId = input.scope === 'global' ? null : input.projectId
   if (input.scope !== 'global' && !projectId) {
     throw new Error('Project-scoped agent requires projectId')
@@ -147,7 +146,7 @@ export function updateStoredAgentConfig(
       : patch.permissionMode
   if (mode && !agentPermissionModes(nextEngine).includes(mode))
     throw new Error(`Unsupported permission mode for ${nextEngine}: ${mode}`)
-  const nextTransport = enginePreset(nextEngine).transport
+  const nextTransport = agentEngine(nextEngine).transport
   const nextModel = patch.model === undefined ? existing.model : patch.model
   const nextReasoning =
     patch.reasoning === undefined && nextEngine === existing.engine && nextModel === existing.model

@@ -1,3 +1,4 @@
+import { buildCowooMcpStdioSpecs } from '../mcp/cowoo-mcp-launcher.js'
 import {
   defaultAgentPermission,
   engineDisplayName,
@@ -10,12 +11,15 @@ import {
   type Message
 } from '@cowoo/shared'
 import { openingRequestForTitle } from '../db/thread-title.js'
-import { resolveTurnModel, validateTurnReasoning } from '../engines/turn-reasoning.js'
-import { splitCliArgs } from '../engines/cli-arg-parser.js'
-import type {
-  AgentTurnImageAttachment,
-  AgentTurnInput
-} from '../engines/engine-adapter-contract.js'
+import {
+  resolveTurnModel,
+  validateTurnReasoning,
+  splitCliArgs,
+  type AgentTurnImageAttachment,
+  type AgentTurnInput
+} from '@cowoo/agent-engine'
+import { join } from 'node:path'
+import { threadNotesDir } from '../paths/cowoo-paths.js'
 import { mkdirSync } from 'node:fs'
 import { fileWorkspace } from '../workspace/thread-workspace.js'
 import { ensureProjectWorkspace } from '../workspace/workspace-provisioner.js'
@@ -158,6 +162,19 @@ export function buildThreadTurnInput(
     )
   }
 
+  const caller = {
+    projectId: project.id,
+    threadId: thread.id,
+    agentId: agent.id,
+    sourceMessageId: params.agentMessage.id
+  }
+  const browserMcpEnabled = deps.browserStore?.getSettings().agentMcpEnabled ?? true
+  let bearerToken = deps.daemonToken
+  if (agent.engine === 'pi') {
+    if (!deps.turnMcpCredentials) throw new Error('Pi requires scoped Cowoo MCP credentials.')
+    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal)
+  }
+
   return {
     turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
     engine: agent.engine,
@@ -167,21 +184,21 @@ export function buildThreadTurnInput(
     ...(params.images?.length ? { images: params.images } : {}),
     systemContext,
     resumeHandle,
+    ...(agent.engine === 'pi' && {
+      nativeSessionDirectory: join(threadNotesDir(deps.paths, thread.id), 'pi-sessions', agent.id)
+    }),
     forkSession: params.forkSession,
     ...currentAgentTurnModel(deps, agent, params.reasoning),
     executableOverride: engineCli?.executableOverride,
     extraArgs,
     env: extraEnv,
     permissionMode: currentAgentPermission(deps, agent),
-    mcpServer: {
+    mcpServers: buildCowooMcpStdioSpecs({
       url: deps.getDaemonUrl(),
-      bearerToken: deps.daemonToken,
-      projectId: project.id,
-      threadId: thread.id,
-      agentId: agent.id,
-      sourceMessageId: params.agentMessage.id,
-      browserMcpEnabled: deps.browserStore?.getSettings().agentMcpEnabled ?? true
-    },
+      bearerToken,
+      ...caller,
+      browserMcpEnabled
+    }),
     signal
   }
 }

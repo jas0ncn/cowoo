@@ -12,7 +12,7 @@ import { AutomationStore } from '../automations/automation-store.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
-import { EngineQuotaService } from '../engines/quota/engine-quota-service.js'
+import { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
 import { AgentMemoryStore } from '../memory/agent-memory-store.js'
 import { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
 import { resolveCowooPaths, type CowooPaths } from '../paths/cowoo-paths.js'
@@ -27,6 +27,7 @@ import { SessionIndexService } from '../sessions/session-index-service.js'
 import { SessionLiveWatcher } from '../sessions/session-live-watcher.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 import { describeOperationalEvent } from './daemon-operational-events.js'
+import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { registerMcpRoutes } from './daemon-mcp-routes.js'
 import {
   generateDaemonToken,
@@ -121,6 +122,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   })
   engineQuotaService.start()
 
+  const turnMcpCredentials = new TurnMcpCredentials()
   const turnRunner = new ThreadTurnRunner({
     db: database.db,
     paths,
@@ -135,6 +137,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     },
     getDaemonUrl: () => `http://${host}:${boundPort}`,
     daemonToken: token,
+    turnMcpCredentials,
     log: options.log,
     broadcast
   })
@@ -169,7 +172,11 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     }
     const authHeader = c.req.header('authorization')
     const provided = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
-    if (!provided || !tokensEqual(provided, token)) {
+    if (
+      !provided ||
+      (!tokensEqual(provided, token) &&
+        !(await turnMcpCredentials.authorize(provided, c.req.raw, c.req.path)))
+    ) {
       return c.json({ error: 'Unauthorized' }, 401)
     }
     await next()
@@ -309,7 +316,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     broadcast,
     async close(): Promise<void> {
       engineQuotaService.stop()
-      automationScheduler.stop()
+      const turnsStopped = Promise.all([automationScheduler.stop(), turnRunner.stop()])
       browserBridge.dispose()
       sessionLiveWatcher.closeAll()
       for (const client of clients) {
@@ -318,6 +325,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       await new Promise<void>((resolveClose) => {
         server.close(() => resolveClose())
       })
+      await turnsStopped
       database.close()
       removeDaemonRuntimeFileIfOwned(paths.daemonRuntimeFile, process.pid)
     }

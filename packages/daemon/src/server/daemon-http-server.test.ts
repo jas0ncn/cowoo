@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { CreateProjectResultSchema, MessageSchema } from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EngineSettingsStore } from '../settings/engine-settings-store.js'
-import { ClaudeSdkAdapter } from '../engines/claude-sdk-adapter.js'
+import { ClaudeSdkAdapter } from '@cowoo/agent-engine'
 import { startDaemonServer } from './daemon-http-server.js'
 import { readDaemonRuntimeFile } from './daemon-runtime-file.js'
 

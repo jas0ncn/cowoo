@@ -1,16 +1,11 @@
 import {
   engineDisplayName,
-  enginePreset,
   type Automation,
   type AutomationRun,
   type DaemonWsEvent,
   type TransportKind
 } from '@cowoo/shared'
-import type { AgentEngineAdapter } from '../engines/engine-adapter-contract.js'
-import { AcpEngineAdapter } from '../engines/acp-engine-adapter.js'
-import { ClaudeSdkAdapter } from '../engines/claude-sdk-adapter.js'
-import { splitCliArgs } from '../engines/cli-arg-parser.js'
-import { CodexAppServerAdapter } from '../engines/codex-app-server-adapter.js'
+import { createEngineAdapters, splitCliArgs, type AgentEngineAdapter } from '@cowoo/agent-engine'
 import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
 import { currentAgentPermission, currentAgentTurnModel } from '../orchestrator/thread-turn-input.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
@@ -34,16 +29,13 @@ export interface AutomationSchedulerDeps {
 
 export class AutomationScheduler {
   private readonly adapters: Record<TransportKind, AgentEngineAdapter>
+  private readonly runs = new Set<Promise<void>>()
   private readonly runningIds = new Set<string>()
   private readonly abortControllers = new Map<string, AbortController>()
   private timer: ReturnType<typeof setInterval> | null = null
 
   constructor(private readonly deps: AutomationSchedulerDeps) {
-    this.adapters = deps.adapters ?? {
-      'claude-sdk': new ClaudeSdkAdapter(deps.log),
-      'codex-app-server': new CodexAppServerAdapter(deps.log),
-      acp: new AcpEngineAdapter(deps.log)
-    }
+    this.adapters = deps.adapters ?? createEngineAdapters({ log: deps.log })
   }
 
   start(): void {
@@ -53,7 +45,7 @@ export class AutomationScheduler {
     }, TICK_INTERVAL_MS)
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer)
       this.timer = null
@@ -61,7 +53,7 @@ export class AutomationScheduler {
     for (const controller of this.abortControllers.values()) {
       controller.abort(new Error('Daemon shutting down'))
     }
-    this.abortControllers.clear()
+    await Promise.allSettled(this.runs)
   }
 
   tick(now: number = Date.now()): void {
@@ -70,7 +62,7 @@ export class AutomationScheduler {
       if (this.runningIds.has(automation.id)) continue
       const advanced = this.deps.store.advanceNextRun(automation.id, now)
       if (advanced) this.deps.broadcast({ kind: 'automation_updated', automation: advanced })
-      void this.executeAutomation(advanced ?? automation)
+      this.executeAutomation(advanced ?? automation)
     }
   }
 
@@ -83,16 +75,25 @@ export class AutomationScheduler {
     const started = this.deps.store.startRun(automation.id)
     this.deps.broadcast({ kind: 'automation_run_updated', run: started.run })
     this.deps.broadcast({ kind: 'automation_updated', automation: started.automation })
-    void this.runWithStartedRecord(started.automation, started.run)
+    this.trackRun(started.automation, started.run)
     return started
   }
 
-  private async executeAutomation(automation: Automation): Promise<void> {
+  private executeAutomation(automation: Automation): void {
     if (this.runningIds.has(automation.id)) return
     const started = this.deps.store.startRun(automation.id)
     this.deps.broadcast({ kind: 'automation_run_updated', run: started.run })
     this.deps.broadcast({ kind: 'automation_updated', automation: started.automation })
-    await this.runWithStartedRecord(started.automation, started.run)
+    this.trackRun(started.automation, started.run)
+  }
+
+  private trackRun(automation: Automation, run: AutomationRun): void {
+    const running = this.runWithStartedRecord(automation, run)
+    this.runs.add(running)
+    void running.then(
+      () => this.runs.delete(running),
+      () => this.runs.delete(running)
+    )
   }
 
   private async runWithStartedRecord(automation: Automation, run: AutomationRun): Promise<void> {
@@ -135,8 +136,7 @@ export class AutomationScheduler {
         .filter(Boolean)
         .join('\n\n')
 
-      const transport = enginePreset(agent.engine).transport
-      const adapter = this.adapters[transport]
+      const adapter = this.adapters[agent.transport]
       const extraEnv =
         engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
       const extraArgs = engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined

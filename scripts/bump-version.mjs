@@ -11,6 +11,7 @@ const VERSION_FILES = [
   'package.json',
   'apps/desktop/package.json',
   'packages/daemon/package.json',
+  'packages/agent-engine/package.json',
   'packages/shared/package.json'
 ]
 
