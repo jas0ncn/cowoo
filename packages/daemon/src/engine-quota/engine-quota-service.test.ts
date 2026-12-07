@@ -27,7 +27,7 @@ describe('EngineQuotaService', () => {
   it('filters snapshots by enabled engines and respects engine order', () => {
     const store = createTempStore()
     store.update('codex', { enabled: false })
-    store.reorder(['antigravity', 'claude'])
+    store.reorder(['antigravity', 'cursor', 'claude'])
 
     const service = new EngineQuotaService({
       engineSettingsStore: store,
@@ -36,7 +36,7 @@ describe('EngineQuotaService', () => {
     })
 
     const snapshots = service.getSnapshots()
-    expect(snapshots.map((s) => s.engine)).toEqual(['antigravity', 'claude'])
+    expect(snapshots.map((s) => s.engine)).toEqual(['antigravity', 'cursor', 'claude'])
   })
 
   it('deduplicates concurrent refreshes per engine (single-flight)', async () => {

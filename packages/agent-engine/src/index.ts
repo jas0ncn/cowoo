@@ -22,6 +22,7 @@ export {
 } from './turn-reasoning.js'
 
 export { fetchAntigravityQuota } from './acp/antigravity-quota-fetcher.js'
+export { clearCursorRejectedTokenCache, fetchCursorQuota } from './acp/cursor-quota-fetcher.js'
 export {
   clearClaudeRejectedTokenCache,
   fetchClaudeQuota,

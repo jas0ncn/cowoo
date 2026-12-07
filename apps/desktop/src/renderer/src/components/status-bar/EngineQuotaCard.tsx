@@ -105,7 +105,9 @@ export function EngineQuotaCard({ quota, now }: { quota: EngineQuotaSnapshot; no
   const { t } = useTranslation()
   const displayMode = useEngineQuotaStore((s) => s.displayMode)
   const name = t(`engineNames.${quota.engine}`, { defaultValue: engineDisplayName(quota.engine) })
-  const hasWindows = quota.session !== null || quota.weekly !== null
+  const monthly = quota.buckets.find((b) => b.id === 'monthly') ?? null
+  const poolBuckets = quota.buckets.filter((b) => b.id !== 'monthly')
+  const hasWindows = quota.session !== null || quota.weekly !== null || monthly !== null
   const statusMessage =
     quota.errorCode !== null
       ? t(`statusBar.error_${quota.errorCode}`, {
@@ -153,29 +155,25 @@ export function EngineQuotaCard({ quota, now }: { quota: EngineQuotaSnapshot; no
               displayMode={displayMode}
             />
           ) : null}
+          {monthly ? (
+            <QuotaWindowRow
+              label={t('statusBar.windowMonthlyLabel')}
+              window={monthly}
+              now={now}
+              displayMode={displayMode}
+            />
+          ) : null}
         </div>
       ) : null}
 
-      {quota.buckets.length > 0 ? (
+      {poolBuckets.length > 0 ? (
         <div className="space-y-1.5 border-t border-border/50 pt-2">
-          {quota.engine !== 'codex' ? (
-            <div className="text-[10px] font-medium text-muted-foreground">
-              {t('statusBar.modelPools')}
-            </div>
-          ) : null}
-          {quota.buckets.map((bucket) =>
-            quota.engine === 'codex' && bucket.id === 'monthly' ? (
-              <QuotaWindowRow
-                key={bucket.id}
-                label={t('statusBar.windowMonthlyLabel')}
-                window={bucket}
-                now={now}
-                displayMode={displayMode}
-              />
-            ) : (
-              <QuotaBucketRow key={bucket.id} bucket={bucket} now={now} displayMode={displayMode} />
-            )
-          )}
+          <div className="text-[10px] font-medium text-muted-foreground">
+            {t('statusBar.modelPools')}
+          </div>
+          {poolBuckets.map((bucket) => (
+            <QuotaBucketRow key={bucket.id} bucket={bucket} now={now} displayMode={displayMode} />
+          ))}
         </div>
       ) : null}
 

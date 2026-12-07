@@ -9,6 +9,7 @@ import type {
 
 export const SESSION_WINDOW_MINUTES = 300
 export const WEEKLY_WINDOW_MINUTES = 10_080
+export const MONTHLY_WINDOW_MINUTES = 30 * 24 * 60
 
 export interface EngineQuotaFetchContext {
   readonly executableOverride?: string

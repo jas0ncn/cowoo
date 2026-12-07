@@ -6,6 +6,7 @@ import {
   clampQuotaPercent,
   makeQuotaError,
   makeQuotaSnapshot,
+  MONTHLY_WINDOW_MINUTES,
   SESSION_WINDOW_MINUTES,
   WEEKLY_WINDOW_MINUTES,
   type EngineQuotaFetchContext
@@ -93,7 +94,7 @@ export function mapCodexRateLimitsPayload(
             usedPercent: 100 - individualLimit.remainingPercent,
             resetsAt: individualLimit.resetsAt
           },
-          30 * 24 * 60
+          MONTHLY_WINDOW_MINUTES
         )
       : null
 

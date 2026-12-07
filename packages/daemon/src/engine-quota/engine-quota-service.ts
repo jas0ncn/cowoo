@@ -8,10 +8,12 @@ import {
 } from '@cowoo/shared'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import {
-  fetchAntigravityQuota,
   clearClaudeRejectedTokenCache,
+  clearCursorRejectedTokenCache,
+  fetchAntigravityQuota,
   fetchClaudeQuota,
   fetchCodexQuota,
+  fetchCursorQuota,
   makeQuotaSnapshot,
   type EngineQuotaFetchContext
 } from '@cowoo/agent-engine'
@@ -51,7 +53,8 @@ export class EngineQuotaService {
     this.fetchers = {
       claude: deps.fetchers?.claude ?? fetchClaudeQuota,
       codex: deps.fetchers?.codex ?? fetchCodexQuota,
-      antigravity: deps.fetchers?.antigravity ?? fetchAntigravityQuota
+      antigravity: deps.fetchers?.antigravity ?? fetchAntigravityQuota,
+      cursor: deps.fetchers?.cursor ?? fetchCursorQuota
     }
     for (const engine of QUOTA_SUPPORTED_ENGINES) {
       this.snapshots.set(engine, makeQuotaSnapshot(engine, 'idle'))
@@ -170,6 +173,8 @@ export class EngineQuotaService {
       this.lastManualRefreshAt.set(engine, now)
       if (engine === 'claude') {
         clearClaudeRejectedTokenCache()
+      } else if (engine === 'cursor') {
+        clearCursorRejectedTokenCache()
       }
     }
 
@@ -210,6 +215,7 @@ export class EngineQuotaService {
           session: current.session,
           weekly: current.weekly,
           buckets: current.buckets,
+          accountLabel: current.accountLabel,
           planLabel: current.planLabel,
           errorCode: 'unknown',
           errorMessage: error instanceof Error ? error.message : String(error),
