@@ -10,6 +10,7 @@ const parseId = (item: unknown) => (typeof item === 'string' ? item : null)
 export interface WorkspaceNavigation {
   projectOrder: string[]
   expandedProjectIds: string[]
+  expandedThreadListProjectIds: string[]
   activeProjectId: string | null
   activeThreadId: string | null
   pendingDirectAgentId: string | null
@@ -24,6 +25,9 @@ export function restoreWorkspaceNavigation(storage: Storage): WorkspaceNavigatio
     return {
       projectOrder: strings(data.projectOrder),
       expandedProjectIds: strings(data.expandedProjectIds),
+      expandedThreadListProjectIds: Array.isArray(data.expandedThreadListProjectIds)
+        ? strings(data.expandedThreadListProjectIds)
+        : [],
       activeProjectId: parseId(data.activeProjectId),
       activeThreadId: parseId(data.activeThreadId),
       pendingDirectAgentId: parseId(data.pendingDirectAgentId)
@@ -68,6 +72,28 @@ export function saveWorkspaceNavigation(storage: Storage, navigation: WorkspaceN
   }
 }
 
+export function persistWorkspaceNavigation(state: WorkspaceState, previous: WorkspaceState) {
+  if (!state.bootstrapped || state.connectionError) return
+  if (
+    state.bootstrapped === previous.bootstrapped &&
+    state.projects === previous.projects &&
+    state.expandedProjectIds === previous.expandedProjectIds &&
+    state.expandedThreadListProjectIds === previous.expandedThreadListProjectIds &&
+    state.activeProjectId === previous.activeProjectId &&
+    state.activeThreadId === previous.activeThreadId &&
+    state.pendingDirectAgentId === previous.pendingDirectAgentId
+  )
+    return
+  saveWorkspaceNavigation(localStorage, {
+    projectOrder: state.projects.map((project) => project.id),
+    expandedProjectIds: [...state.expandedProjectIds],
+    expandedThreadListProjectIds: [...state.expandedThreadListProjectIds],
+    activeProjectId: state.activeProjectId,
+    activeThreadId: state.activeThreadId,
+    pendingDirectAgentId: state.pendingDirectAgentId
+  })
+}
+
 export async function restoreWorkspaceState(
   projectList: Project[],
   set: (state: Partial<WorkspaceState>) => void,
@@ -85,7 +111,12 @@ export async function restoreWorkspaceState(
         ? [activeProjectId]
         : []
   )
-  set({ projects, activeProjectId, expandedProjectIds })
+  set({
+    projects,
+    activeProjectId,
+    expandedProjectIds,
+    expandedThreadListProjectIds: new Set(saved?.expandedThreadListProjectIds)
+  })
   const toLoad = new Set(expandedProjectIds)
   if (activeProjectId) toLoad.add(activeProjectId)
   await Promise.all([...toLoad].map((id) => get().loadProjectChildren(id)))

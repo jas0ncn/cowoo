@@ -66,7 +66,9 @@
     "waitingForReply": "等待你回复",
     "unreadReply": "有未读回复",
     "expandAgents": "展开全部智能体",
-    "collapseAgents": "收起智能体列表"
+    "collapseAgents": "收起智能体列表",
+    "expandThreads": "展开全部会话",
+    "collapseThreads": "收起会话列表"
   },
   "files": {
     "frontmatter": "文档元数据（YAML）",
@@ -359,6 +361,7 @@
     "fontSmoothingHint": "在 macOS 上使用灰度抗锯齿渲染文字。",
     "advanced": "高级",
     "interfaceGroup": "界面",
+    "compactSidebar": "紧凑侧边栏",
     "typographyGroup": "字体与排版",
     "themeLabel": "主题",
     "themeSystem": "跟随系统",

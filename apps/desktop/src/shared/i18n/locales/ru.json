@@ -66,7 +66,9 @@
     "waitingForReply": "Ожидает вашего ответа",
     "unreadReply": "Непрочитанный ответ",
     "expandAgents": "Показать всех агентов",
-    "collapseAgents": "Свернуть список агентов"
+    "collapseAgents": "Свернуть список агентов",
+    "expandThreads": "Показать все ветки обсуждения",
+    "collapseThreads": "Свернуть список веток обсуждения"
   },
   "files": {
     "frontmatter": "Метаданные документа (YAML)",
@@ -367,6 +369,7 @@
     "fontSmoothingHint": "Использовать сглаживание текста в оттенках серого в macOS.",
     "advanced": "Дополнительно",
     "interfaceGroup": "Интерфейс",
+    "compactSidebar": "Компактная боковая панель",
     "typographyGroup": "Шрифты",
     "themeLabel": "Тема",
     "themeSystem": "Системная",

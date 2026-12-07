@@ -66,7 +66,9 @@
     "waitingForReply": "응답 대기 중",
     "unreadReply": "읽지 않은 답변",
     "expandAgents": "모든 에이전트 표시",
-    "collapseAgents": "에이전트 목록 접기"
+    "collapseAgents": "에이전트 목록 접기",
+    "expandThreads": "모든 스레드 표시",
+    "collapseThreads": "스레드 목록 접기"
   },
   "files": {
     "frontmatter": "문서 메타데이터(YAML)",
@@ -359,6 +361,7 @@
     "fontSmoothingHint": "macOS에서 텍스트에 회색조 스무딩을 사용합니다.",
     "advanced": "고급",
     "interfaceGroup": "인터페이스",
+    "compactSidebar": "간결한 사이드바",
     "typographyGroup": "글꼴 설정",
     "themeLabel": "테마",
     "themeSystem": "시스템",

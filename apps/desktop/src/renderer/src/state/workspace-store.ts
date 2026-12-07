@@ -15,7 +15,11 @@ import { useEngineQuotaStore } from './engine-quota-store'
 import { useExternalSessionsStore } from './external-sessions-store'
 import { useUiShellStore } from './ui-shell-store'
 import { seedThreadActivity } from './thread-activity-store'
-import { moveProject, restoreWorkspaceState, saveWorkspaceNavigation } from './workspace-navigation'
+import {
+  moveProject,
+  persistWorkspaceNavigation,
+  restoreWorkspaceState
+} from './workspace-navigation'
 import { patchThreadStatusInRecord, upsertById } from './workspace-store-helpers'
 
 export const EMPTY_AGENTS: readonly Agent[] = []
@@ -28,6 +32,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
   connectionError: null,
   projects: [],
   expandedProjectIds: new Set<string>(),
+  expandedThreadListProjectIds: new Set<string>(),
   activeProjectId: null,
   agentsByProject: {},
   threadsByProject: {},
@@ -86,6 +91,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
     else next.delete(projectId)
     set({ expandedProjectIds: next })
     if (willExpand) await get().loadProjectChildren(projectId)
+  },
+
+  toggleProjectThreadList(projectId) {
+    set((state) => {
+      const expandedThreadListProjectIds = new Set(state.expandedThreadListProjectIds)
+      if (!expandedThreadListProjectIds.delete(projectId))
+        expandedThreadListProjectIds.add(projectId)
+      return { expandedThreadListProjectIds }
+    })
   },
 
   async createProject(input) {
@@ -212,22 +226,4 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
   }
 }))
 
-useWorkspaceStore.subscribe((state, previous) => {
-  if (!state.bootstrapped || state.connectionError) return
-  if (
-    state.bootstrapped === previous.bootstrapped &&
-    state.projects === previous.projects &&
-    state.expandedProjectIds === previous.expandedProjectIds &&
-    state.activeProjectId === previous.activeProjectId &&
-    state.activeThreadId === previous.activeThreadId &&
-    state.pendingDirectAgentId === previous.pendingDirectAgentId
-  )
-    return
-  saveWorkspaceNavigation(localStorage, {
-    projectOrder: state.projects.map((project) => project.id),
-    expandedProjectIds: [...state.expandedProjectIds],
-    activeProjectId: state.activeProjectId,
-    activeThreadId: state.activeThreadId,
-    pendingDirectAgentId: state.pendingDirectAgentId
-  })
-})
+useWorkspaceStore.subscribe(persistWorkspaceNavigation)

@@ -66,7 +66,9 @@
     "waitingForReply": "等待你回覆",
     "unreadReply": "有未讀回覆",
     "expandAgents": "展開所有智慧體",
-    "collapseAgents": "收合智慧體清單"
+    "collapseAgents": "收合智慧體清單",
+    "expandThreads": "展開所有對話",
+    "collapseThreads": "收合對話清單"
   },
   "files": {
     "frontmatter": "文件中繼資料（YAML）",
@@ -359,6 +361,7 @@
     "fontSmoothingHint": "在 macOS 上使用灰階平滑處理顯示文字。",
     "advanced": "進階",
     "interfaceGroup": "介面",
+    "compactSidebar": "緊湊側邊欄",
     "typographyGroup": "字體與排版",
     "themeLabel": "主題",
     "themeSystem": "跟隨系統",

@@ -66,7 +66,9 @@
     "waitingForReply": "返信待ち",
     "unreadReply": "未読の返信",
     "expandAgents": "すべてのエージェントを表示",
-    "collapseAgents": "エージェント一覧を折りたたむ"
+    "collapseAgents": "エージェント一覧を折りたたむ",
+    "expandThreads": "すべてのスレッドを表示",
+    "collapseThreads": "スレッド一覧を折りたたむ"
   },
   "files": {
     "frontmatter": "ドキュメントのメタデータ（YAML）",
@@ -359,6 +361,7 @@
     "fontSmoothingHint": "macOS でテキストにグレースケールのスムージングを適用します。",
     "advanced": "詳細",
     "interfaceGroup": "インターフェイス",
+    "compactSidebar": "コンパクトなサイドバー",
     "typographyGroup": "文字設定",
     "themeLabel": "テーマ",
     "themeSystem": "システム",
