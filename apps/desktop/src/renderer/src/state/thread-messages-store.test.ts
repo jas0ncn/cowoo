@@ -49,7 +49,9 @@ function jsonResponse(body: unknown) {
 
 beforeEach(() => {
   useThreadMessagesStore.setState({
+    recentThreadIds: [],
     messagesByThread: {},
+    streamingByThread: {},
     queueByThread: {},
     loadingByThread: {},
     sendingByThread: {},
@@ -63,6 +65,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setHistoryConnection(DAEMON, false)
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -120,9 +123,139 @@ describe('useThreadMessagesStore', () => {
     setHistoryConnection(DAEMON, false)
   })
 
+  it('keeps the five most recently opened histories and reloads the evicted thread', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const threadId = new URL(url).pathname.split('/')[3]!
+      return jsonResponse({ messages: [makeMessage({ threadId, id: threadId, status: 'done' })] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    setHistoryConnection(DAEMON, true)
+    const open = (id: string) => ensureThreadHistory(DAEMON, id)
+
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'a', 'f']) await open(id)
+
+    const store = useThreadMessagesStore.getState
+    expect(store().recentThreadIds).toEqual(['c', 'd', 'e', 'a', 'f'])
+    expect(Object.keys(store().messagesByThread).toSorted()).toEqual(['a', 'c', 'd', 'e', 'f'])
+    expect(store().loadingByThread).not.toHaveProperty('b')
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+
+    store().applyDaemonEventsBatch([
+      { kind: 'message_created', message: makeMessage({ threadId: 'b', status: 'done' }) },
+      { kind: 'message_created', message: makeMessage({ threadId: 'unopened', status: 'done' }) }
+    ])
+
+    expect(store().messagesByThread).not.toHaveProperty('b')
+    expect(store().messagesByThread).not.toHaveProperty('unopened')
+
+    await open('b')
+
+    expect(store().messagesByThread.b?.[0]?.id).toBe('b')
+    expect(store().messagesByThread).not.toHaveProperty('c')
+    expect(fetchMock).toHaveBeenCalledTimes(7)
+  })
+
+  it('cancels an evicted request and keeps the replacement request when the old one finishes', async () => {
+    const first = deferred<Response>()
+    const second = deferred<Response>()
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      jsonResponse({ messages: [] })
+    )
+    fetchMock.mockReturnValueOnce(first.promise)
+    vi.stubGlobal('fetch', fetchMock)
+    setHistoryConnection(DAEMON, true)
+
+    const evicted = ensureThreadHistory(DAEMON, 'thread-a')
+    for (const id of ['b', 'c', 'd', 'e', 'f']) await ensureThreadHistory(DAEMON, id)
+
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+
+    fetchMock.mockReturnValueOnce(second.promise)
+    const reopened = ensureThreadHistory(DAEMON, 'thread-a')
+    first.resolve(jsonResponse({ messages: [makeMessage({ content: 'Old snapshot' })] }))
+
+    expect(await evicted).toBe(false)
+    expect(useThreadMessagesStore.getState().messagesByThread).not.toHaveProperty('thread-a')
+    expect(ensureThreadHistory(DAEMON, 'thread-a')).toBe(reopened)
+
+    second.resolve(jsonResponse({ messages: [makeMessage({ content: 'New snapshot' })] }))
+
+    expect(await reopened).toBe(true)
+    expect(useThreadMessagesStore.getState().messagesByThread['thread-a']?.[0]?.content).toBe(
+      'New snapshot'
+    )
+  })
+
+  it('keeps only live replies outside the history cache and restores their streamed content on reopen', async () => {
+    const live = makeMessage({ id: 'live', createdAt: 2_000 })
+    const earlier = makeMessage({ id: 'earlier', status: 'done' })
+    const fetchMock = vi.fn(async (url: string) =>
+      jsonResponse({ messages: url.includes('/thread-a/') ? [earlier, live] : [] })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    setHistoryConnection(DAEMON, true)
+    const store = useThreadMessagesStore.getState
+    const appendDelta = (text: string) =>
+      store().applyDaemonEventsBatch([
+        {
+          kind: 'agent_event',
+          threadId: 'thread-a',
+          agentId: 'agent-1',
+          messageId: live.id,
+          event: { type: 'message_delta', text }
+        }
+      ])
+
+    await ensureThreadHistory(DAEMON, 'thread-a')
+    appendDelta('Before eviction. ')
+    for (const id of ['b', 'c', 'd', 'e', 'f']) await ensureThreadHistory(DAEMON, id)
+
+    expect(store().messagesByThread).not.toHaveProperty('thread-a')
+    expect(store().streamingByThread['thread-a']?.map((message) => message.id)).toEqual([live.id])
+
+    appendDelta('While evicted.')
+    await ensureThreadHistory(DAEMON, 'thread-a')
+
+    expect(store().messagesByThread['thread-a']?.map((message) => message.content)).toEqual([
+      earlier.content,
+      'Before eviction. While evicted.'
+    ])
+    expect(store().streamingByThread).not.toHaveProperty('thread-a')
+
+    for (const id of ['b', 'c', 'd', 'e', 'f']) await ensureThreadHistory(DAEMON, id)
+    store().applyDaemonEventsBatch([
+      { kind: 'message_updated', message: { ...live, status: 'done', content: 'Final' } }
+    ])
+
+    expect(store().messagesByThread).not.toHaveProperty('thread-a')
+    expect(store().streamingByThread).not.toHaveProperty('thread-a')
+  })
+
+  it('does not restore an evicted history when sending returns late', async () => {
+    const post = deferred<Response>()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? post.promise : Promise.resolve(jsonResponse({ messages: [] }))
+      )
+    )
+    setHistoryConnection(DAEMON, true)
+
+    await ensureThreadHistory(DAEMON, 'thread-a')
+    const store = useThreadMessagesStore.getState
+    const sending = store().sendMessage(DAEMON, 'thread-a', 'agent-1', 'Hello')
+    for (const id of ['b', 'c', 'd', 'e', 'f']) await ensureThreadHistory(DAEMON, id)
+    post.resolve(jsonResponse({ userMessage: makeMessage({ content: 'Hello', status: 'done' }) }))
+    await sending
+
+    expect(store().sendingByThread['thread-a']).toBe(false)
+    expect(store().messagesByThread).not.toHaveProperty('thread-a')
+  })
+
   it('preserves row order and old snapshots across interleaved deltas and invalidates order on insert', () => {
     const original = [makeMessage({ id: 'a' }), makeMessage({ id: 'b' })]
     const order = messageOrder(original)
+    useThreadMessagesStore.getState().retainHistory('thread-a')
     useThreadMessagesStore.setState({ messagesByThread: { 'thread-a': original } })
     const apply = useThreadMessagesStore.getState().applyDaemonEventsBatch
     const delta = (messageId: string, text: string) => ({
@@ -361,6 +494,7 @@ describe('useThreadMessagesStore', () => {
   })
 
   it('preserves early WS streaming deltas when sendMessage POST resolves afterwards', async () => {
+    useThreadMessagesStore.getState().retainHistory('thread-a')
     const userMsg = makeMessage({
       id: 'u-1',
       senderType: 'user',

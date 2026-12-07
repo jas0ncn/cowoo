@@ -66,7 +66,9 @@
     "waitingForReply": "Menunggu balasan Anda",
     "unreadReply": "Balasan belum dibaca",
     "expandAgents": "Tampilkan semua agen",
-    "collapseAgents": "Ciutkan daftar agen"
+    "collapseAgents": "Ciutkan daftar agen",
+    "expandThreads": "Tampilkan semua utas",
+    "collapseThreads": "Ciutkan daftar utas"
   },
   "files": {
     "frontmatter": "Metadata dokumen (YAML)",
@@ -295,6 +297,10 @@
     "askAgentGroup": "Tanyakan tentang perubahan grup"
   },
   "interaction": {
+    "piSessionTitle": "Mulai sesi Pi baru",
+    "piSessionDetail": "Sesi ACP yang tersimpan tidak dapat dilanjutkan di Pi RPC. Pesan dan referensi sesi lama akan disimpan.",
+    "startPiSession": "Mulai sesi baru",
+    "cancelPiSession": "Batal",
     "pendingQueue": "{{count}} menunggu",
     "approvalTitle": "Permintaan izin",
     "allowOnce": "Izinkan sekali",
@@ -368,6 +374,7 @@
     "fontSmoothingHint": "Gunakan penghalusan skala abu-abu untuk teks di macOS.",
     "advanced": "Lanjutan",
     "interfaceGroup": "Antarmuka",
+    "compactSidebar": "Bilah samping ringkas",
     "typographyGroup": "Tipografi",
     "themeLabel": "Tema",
     "themeSystem": "Sistem",
@@ -427,6 +434,13 @@
     "customEngineCommand": "Perintah eksekusi",
     "customEngineFieldsHint": "Masukkan perintah dan nama dengan huruf, angka, spasi, titik, tanda hubung, atau garis bawah.",
     "reorderEngine": "Urutkan {{name}} (seret atau gunakan tombol panah atas dan bawah)",
+    "engineModelsButton": "Models",
+    "engineModels": "{{name}} models",
+    "engineModelsLoading": "Loading models…",
+    "engineModelsEmpty": "No models found.",
+    "engineThinkingLevels": "Thinking levels",
+    "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "Pembaruan tersedia: {{version}}",
     "configureEngine": "Konfigurasi {{name}}",
     "enabledEngines": "Mesin aktif",
     "inactiveEngines": "Dinonaktifkan atau belum terpasang",
@@ -772,6 +786,7 @@
     "minute": "Menit"
   },
   "permissions": {
+    "chooseMode": "Pilih izin",
     "title": "Izin",
     "ask": "Tanyakan",
     "accept-edits": "Izinkan edit",
@@ -816,6 +831,8 @@
     "updatedJustNow": "Updated just now",
     "updatedMinutesAgo": "Updated {{count}}m ago",
     "window5h": "5h",
+    "windowMonthly": "Month",
+    "windowMonthlyLabel": "Monthly",
     "windowWeekly": "Weekly",
     "window5hLabel": "5-hour limit",
     "windowWeeklyLabel": "Weekly limit",

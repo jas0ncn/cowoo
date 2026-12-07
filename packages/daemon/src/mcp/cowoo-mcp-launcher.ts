@@ -1,13 +1,17 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { CowooMcpEndpoint } from '../engines/engine-adapter-contract.js'
-import { BROWSER_MCP_SERVER_NAME } from './browser-mcp-tools.js'
+import type { EngineMcpStdioSpec } from '@cowoo/agent-engine'
+import { COWOO_MCP_TOOL_NAMES } from './cowoo-mcp-contract.js'
+import { BROWSER_MCP_SERVER_NAME, BROWSER_MCP_TOOL_NAMES } from './browser-mcp-tools.js'
 
-export interface CowooMcpStdioSpec {
-  readonly name: 'cowoo' | typeof BROWSER_MCP_SERVER_NAME
-  readonly command: string
-  readonly args: readonly string[]
-  readonly env: Record<string, string>
+export interface CowooMcpEndpoint {
+  readonly url: string
+  readonly bearerToken: string
+  readonly projectId: string
+  readonly threadId: string
+  readonly agentId: string
+  readonly sourceMessageId: string
+  readonly browserMcpEnabled?: boolean
 }
 
 export function resolveCowooMcpShimPath(): string {
@@ -17,10 +21,13 @@ export function resolveCowooMcpShimPath(): string {
 
 function buildStdioSpec(
   endpoint: CowooMcpEndpoint,
-  name: CowooMcpStdioSpec['name']
-): CowooMcpStdioSpec {
+  name: 'cowoo' | typeof BROWSER_MCP_SERVER_NAME
+): EngineMcpStdioSpec {
   return {
     name,
+    autoApproveTools: Object.values(
+      name === BROWSER_MCP_SERVER_NAME ? BROWSER_MCP_TOOL_NAMES : COWOO_MCP_TOOL_NAMES
+    ),
     command: process.execPath,
     args: [resolveCowooMcpShimPath()],
     env: {
@@ -36,12 +43,12 @@ function buildStdioSpec(
   }
 }
 
-export function buildCowooMcpStdioSpec(endpoint: CowooMcpEndpoint): CowooMcpStdioSpec {
+export function buildCowooMcpStdioSpec(endpoint: CowooMcpEndpoint): EngineMcpStdioSpec {
   return buildStdioSpec(endpoint, 'cowoo')
 }
 
-export function buildCowooMcpStdioSpecs(endpoint: CowooMcpEndpoint): CowooMcpStdioSpec[] {
-  const specs: CowooMcpStdioSpec[] = [buildStdioSpec(endpoint, 'cowoo')]
+export function buildCowooMcpStdioSpecs(endpoint: CowooMcpEndpoint): EngineMcpStdioSpec[] {
+  const specs: EngineMcpStdioSpec[] = [buildStdioSpec(endpoint, 'cowoo')]
   if (endpoint.browserMcpEnabled) {
     specs.push(buildStdioSpec(endpoint, BROWSER_MCP_SERVER_NAME))
   }

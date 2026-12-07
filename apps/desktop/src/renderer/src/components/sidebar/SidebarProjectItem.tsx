@@ -8,7 +8,7 @@ import { cn } from '@/lib/class-names'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
-import { SidebarThreadItem } from './SidebarThreadItem'
+import { ProjectThreadList } from './ProjectThreadList'
 import { ProjectContextMenu } from './ProjectContextMenu'
 import { ProjectAgentList } from './ProjectAgentList'
 
@@ -155,29 +155,19 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
           expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
         )}
       >
-        <div className="overflow-hidden">
+        <div className="overflow-hidden" inert={!expanded}>
           <div className="space-y-2.5 px-1 py-1.5">
             <ProjectAgentList
               projectId={project.id}
               agents={projectAgents}
               activeId={isChatView && !hasActiveExternal ? activeDirectAgentId : null}
             />
-            {taskThreads.length === 0 ? (
-              <p className="px-2 py-0.5 text-xs text-muted-foreground">
-                {t('sidebar.noThreads', 'No threads yet.')}
-              </p>
-            ) : (
-              <ul className="space-y-0.5">
-                {taskThreads.map((thread) => (
-                  <SidebarThreadItem
-                    key={thread.id}
-                    thread={thread}
-                    agentsById={agentsById}
-                    active={isChatView && !hasActiveExternal && thread.id === activeThreadId}
-                  />
-                ))}
-              </ul>
-            )}
+            <ProjectThreadList
+              projectId={project.id}
+              threads={taskThreads}
+              agentsById={agentsById}
+              activeThreadId={isChatView && !hasActiveExternal ? activeThreadId : null}
+            />
           </div>
         </div>
       </div>

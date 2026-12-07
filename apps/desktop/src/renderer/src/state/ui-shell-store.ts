@@ -35,6 +35,8 @@ export interface UiShellState extends SidebarTabsState {
   sidebarTab: SidebarTab
   setSidebarTab(tab: SidebarTab): void
   sidebarOpen: boolean
+  compactSidebar: boolean
+  setCompactSidebar(enabled: boolean): void
   welcomeOpen: boolean
   openWelcome(): void
   dismissWelcome(): void
@@ -59,6 +61,7 @@ export interface UiShellState extends SidebarTabsState {
 }
 
 const LANGUAGE_STORAGE_KEY = 'cowoo.ui.language'
+const COMPACT_SIDEBAR_STORAGE_KEY = 'cowoo.ui.compactSidebar'
 
 export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   ...createSidebarTabs(set, get, store),
@@ -67,6 +70,11 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   sidebarTab: 'projects',
   setSidebarTab: (sidebarTab) => set({ sidebarTab }),
   sidebarOpen: true,
+  compactSidebar: localStorage.getItem(COMPACT_SIDEBAR_STORAGE_KEY) === 'true',
+  setCompactSidebar: (compactSidebar) => {
+    localStorage.setItem(COMPACT_SIDEBAR_STORAGE_KEY, String(compactSidebar))
+    set({ compactSidebar })
+  },
   welcomeOpen: localStorage.getItem('cowoo.welcome.seen') !== 'true',
   openWelcome: () => set({ welcomeOpen: true }),
   dismissWelcome: () => {

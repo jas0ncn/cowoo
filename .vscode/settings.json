@@ -1,0 +1,30 @@
+{
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "editor.formatOnSave": true,
+  "oxc.enable.oxfmt": true,
+  "editor.rulers": [100],
+  "editor.codeActionsOnSave": {
+    "source.fixAll.oxc": "explicit"
+  },
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "search.exclude": {
+    "**/.tmp": true,
+    "**/.cache": true,
+    "**/out": true,
+    "**/dist": true,
+    "**/build": true,
+    "**/release": true,
+    "**/.wrangler": true,
+    "**/*.tsbuildinfo": true
+  },
+  "files.watcherExclude": {
+    "**/.tmp/**": true,
+    "**/.cache/**": true,
+    "**/out/**": true,
+    "**/dist/**": true,
+    "**/build/**": true,
+    "**/release/**": true,
+    "**/.wrangler/**": true
+  }
+}

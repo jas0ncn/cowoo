@@ -66,7 +66,9 @@
     "waitingForReply": "返信待ち",
     "unreadReply": "未読の返信",
     "expandAgents": "すべてのエージェントを表示",
-    "collapseAgents": "エージェント一覧を折りたたむ"
+    "collapseAgents": "エージェント一覧を折りたたむ",
+    "expandThreads": "すべてのスレッドを表示",
+    "collapseThreads": "スレッド一覧を折りたたむ"
   },
   "files": {
     "frontmatter": "ドキュメントのメタデータ（YAML）",
@@ -295,6 +297,10 @@
     "askAgentGroup": "グループの変更について質問"
   },
   "interaction": {
+    "piSessionTitle": "新しい Pi セッションを開始",
+    "piSessionDetail": "保存された ACP セッションは Pi RPC で再開できません。メッセージと以前のセッション参照は保持されます。",
+    "startPiSession": "新しいセッションを開始",
+    "cancelPiSession": "キャンセル",
     "pendingQueue": "{{count}} 件の保留中の項目",
     "approvalTitle": "権限のリクエスト",
     "allowOnce": "今回のみ許可",
@@ -368,6 +374,7 @@
     "fontSmoothingHint": "macOS でテキストにグレースケールのスムージングを適用します。",
     "advanced": "詳細",
     "interfaceGroup": "インターフェイス",
+    "compactSidebar": "コンパクトなサイドバー",
     "typographyGroup": "文字設定",
     "themeLabel": "テーマ",
     "themeSystem": "システム",
@@ -427,6 +434,13 @@
     "customEngineCommand": "実行コマンド",
     "customEngineFieldsHint": "コマンドを入力してください。名前には文字、数字、空白、ピリオド、ハイフン、アンダースコアが使えます。",
     "reorderEngine": "{{name}} を並べ替え（ドラッグまたは上下キー）",
+    "engineModelsButton": "Models",
+    "engineModels": "{{name}} models",
+    "engineModelsLoading": "Loading models…",
+    "engineModelsEmpty": "No models found.",
+    "engineThinkingLevels": "Thinking levels",
+    "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "{{version}} にアップデートできます",
     "configureEngine": "{{name}} を設定",
     "enabledEngines": "有効なエンジン",
     "inactiveEngines": "無効または未インストール",
@@ -772,6 +786,7 @@
     "minute": "分"
   },
   "permissions": {
+    "chooseMode": "権限を選択",
     "title": "権限",
     "ask": "確認",
     "accept-edits": "編集を許可",
@@ -816,6 +831,8 @@
     "updatedJustNow": "Updated just now",
     "updatedMinutesAgo": "Updated {{count}}m ago",
     "window5h": "5h",
+    "windowMonthly": "Month",
+    "windowMonthlyLabel": "Monthly",
     "windowWeekly": "Weekly",
     "window5hLabel": "5-hour limit",
     "windowWeeklyLabel": "Weekly limit",

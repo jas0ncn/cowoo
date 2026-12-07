@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -32,6 +32,42 @@ describe('EngineSettingsStore', () => {
         autoApprove: false,
         env: { FOO: 'bar' }
       })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('archives incompatible Pi ACP settings and reads native settings on subsequent restarts', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cowoo-pi-settings-'))
+    const paths = resolveCowooPaths(dir)
+    const legacy = {
+      pi: {
+        executableOverride: '/legacy/pi-acp',
+        extraArgs: '--legacy',
+        defaultModel: 'legacy',
+        env: { FROM_ACP: '1' }
+      }
+    }
+    const backup = join(dir, 'engine-settings.before-pi-rpc.json')
+
+    try {
+      writeFileSync(join(dir, 'engine-settings.json'), JSON.stringify(legacy))
+      const store = new EngineSettingsStore(paths)
+      expect(store.get('pi')).toMatchObject({
+        enabled: false,
+        executableOverride: '',
+        extraArgs: '',
+        defaultModel: null,
+        env: {}
+      })
+      expect(JSON.parse(readFileSync(backup, 'utf8'))).toEqual(legacy)
+
+      store.update('pi', { enabled: true, executableOverride: '/new/pi' })
+      expect(new EngineSettingsStore(paths).get('pi')).toMatchObject({
+        enabled: true,
+        executableOverride: '/new/pi'
+      })
+      expect(JSON.parse(readFileSync(backup, 'utf8'))).toEqual(legacy)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

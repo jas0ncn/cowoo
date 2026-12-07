@@ -17,6 +17,7 @@ export interface WorkspaceState {
   connectionError: string | null
   projects: Project[]
   expandedProjectIds: Set<string>
+  expandedThreadListProjectIds: Set<string>
   activeProjectId: string | null
   agentsByProject: Record<string, Agent[]>
   threadsByProject: Record<string, Thread[]>
@@ -29,6 +30,7 @@ export interface WorkspaceState {
   loadProjectChildren(projectId: string): Promise<void>
   reorderProject(fromId: string, toId: string, after: boolean): void
   toggleProject(projectId: string): Promise<void>
+  toggleProjectThreadList(projectId: string): void
   selectThread(projectId: string, threadId: string): void
   createProject(input: CreateProjectInput): Promise<CreateProjectResult>
   updateProject(projectId: string, input: UpdateProjectInput): Promise<Project | null>

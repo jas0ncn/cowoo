@@ -1,6 +1,6 @@
 # Cowoo Product Design Document
 
-> **Purpose**: Defines Cowoo's product positioning, domain model, interaction patterns, workflow guardrails, and Phase 1 MVP scope.  
+> **Purpose**: Defines Cowoo's product positioning, domain model, interaction patterns, and workflow guardrails.  
 > **Companion Doc**: See [`docs/TECHNICAL_ARCHITECTURE.md`](./TECHNICAL_ARCHITECTURE.md) for system topology, protocols, and data modeling.
 
 ---
@@ -52,7 +52,7 @@ Agents in Cowoo are persistent team members with clear names, roles, and accumul
 
 * **Project Agents**: Scoped to a specific Project (e.g., `@FE`, `@BE`, `@QA`). Each role can run on whichever underlying engine fits best (e.g., `@FE` on Claude Code, `@BE` on Codex, `@QA` on Antigravity).
 * **Global Agents**: Project-agnostic specialists (e.g., `@PR` for pull request drafting/review) that can be attached to any Project on demand.
-* **Built-in `@Manager` Agent**: New Projects start with a Manager whose preset `IDENTITY.md` includes the project name. Users can mention it in any Project thread for help planning work, coordinating workspaces, or creating teammates. Existing projects may still have their original `@Cowoo` coordinator.
+* **Built-in `@Manager` Agent**: New Projects start with a Manager whose preset `IDENTITY.md` includes the project name. Users can mention it in any Project thread for help planning work, coordinating workspaces, or creating teammates.
 
 ### 2.3 Thread
 * Each session under a Project is a **Thread** presented as a clean group chat.
@@ -104,7 +104,7 @@ Creating a specialized agent should require minimal ceremony—no hand-authoring
 
 ### Agent Archiving
 
-Archiving removes the agent from workspace rosters, mentions, and handoff targets. Existing messages still show the agent's name and avatar, and opening the contact card shows its archived status. A direct chat remains readable and cannot receive new messages while the agent is archived. Settings groups archived agents under Global and project tabs and offers restoration. A running turn or unresolved handoff must finish before the agent can be archived.
+Archiving removes the agent from workspace rosters, mentions, and handoff targets. Messages still show the agent's name and avatar, and opening the contact card shows its archived status. A direct chat remains readable and cannot receive new messages while the agent is archived. Settings groups archived agents under Global and project tabs and offers restoration. A running turn or unresolved handoff must finish before the agent can be archived.
 
 ## 5. Group-Chat Routing & Context Handoff
 
@@ -147,7 +147,7 @@ Each agent turn in the Thread renders in three structured parts:
 ## 6. UI Layout Principles
 
 Cowoo stays visually calm and focused with a three-region desktop layout:
-* **Left Sidebar**: Below `Automations` sits a two-segment tab switcher (`Projects | External Sessions`) that switches the sidebar list without disturbing the active center thread or composer. In the **Projects** tab, each project uses a left-aligned chevron with hover `+` (new thread) and edit actions, and expands into a subtle left-indented vertical rail showing a compact horizontal strip of agent avatars (ending with a dashed `+` add-agent button and inline overflow toggle) directly above task threads with no redundant section sub-headers. Project rows can be reordered by dragging or with the keyboard. Project order, expanded rows, and the selected conversation are restored after restart. Task rows show the latest text preview and a compact stack of participating agent avatars. Clicking an agent opens the project-specific direct conversation. In the **External Sessions** tab (decoupled from Cowoo Projects), a top search bar and horizontal source filter pills (`All`, `Codex`, `Cursor`, `Antigravity`, `Claude Code`) filter a single flat chronological list (`updatedAt` descending) where each row displays the official `@lobehub/icons-static-svg` logo, pure title, and compact relative timestamp, with bottom pagination. Clicking an external session opens a live read-only view in the center pane aligned with Cowoo's native chat message list and trace fold UI, with a read-only footer and live source sync. Both task threads and external sessions can be dragged directly from the left sidebar into the center composer to insert `@` session references.
+* **Left Sidebar**: Below `Automations` sits a two-segment tab switcher (`Projects | External Sessions`) that switches the sidebar list without disturbing the active center thread or composer. In the **Projects** tab, each project uses a left-aligned chevron with hover `+` (new thread) and edit actions, and expands into a subtle left-indented vertical rail showing a compact horizontal strip of agent avatars (ending with a dashed `+` add-agent button and inline overflow toggle) directly above task threads with no redundant section sub-headers. Project rows can be reordered by dragging or with the keyboard. Project order, expanded rows, and the selected conversation are restored after restart. Projects with more than six task threads show the first six by default. Each project's thread list can be expanded or collapsed independently, and its setting is restored after restart. Task rows show the latest text preview and a compact stack of participating agent avatars by default. The Compact sidebar switch under Settings → Appearance → Interface hides both. Clicking an agent opens the project-specific direct conversation. In the **External Sessions** tab (decoupled from Cowoo Projects), a top search bar and horizontal source filter pills (`All`, `Codex`, `Cursor`, `Antigravity`, `Claude Code`) filter a single flat chronological list (`updatedAt` descending) where each row displays the official `@lobehub/icons-static-svg` logo, pure title, and compact relative timestamp, with bottom pagination. Clicking an external session opens a live read-only view in the center pane aligned with Cowoo's native chat message list and trace fold UI, with a read-only footer and live source sync. Both task threads and external sessions can be dragged directly from the left sidebar into the center composer to insert `@` session references.
 * **Unified Session `@` Mentions**: The vertical `@` picker includes a divider-separated **Sessions** group covering both Cowoo internal threads and external read-only sessions (excluding the active thread itself), ranked with already-referenced sessions first and falling back to cross-project matches on keyword search. Up to 5 sessions can be referenced per message, with live two-tier context injection (inline under 4K chars, or summary + on-demand MCP reading) and strict Depth = 1 non-recursive loading. Settings exposes per-source toggles and an agent context access policy (`referenced_only` by default).
 * **File previews**: The folder button in the right toolbar opens a floating workspace tree. File tabs share one italicized preview tab for single-click navigation. Double-clicking the file or its tab keeps it open, and editing also keeps the tab open. File tabs display workspace-relative paths or full external paths and provide an editable CodeMirror view with explicit save. Markdown opens rendered, resolves local images relative to its source, and offers a source toggle. Image tabs render common image formats. The tree supports resizing and a pinned column. Fenced code blocks with recognized language tags load highlighting on approach to the viewport. Images open in a centered, inset viewer over the workspace with zoom, rotation, and download controls. The address bar offers browsable workspace breadcrumbs and copies the displayed path, including the `./` prefix and mount name for workspace files. Chat file links open a file tab, including external files without a tree. HTTP and HTTPS links open in the default browser.
 * **Right Sidebar**: The sidebar home lists the current project's agents and opens the agent dialog for creation or editing. Editing retains avatar, name, engine, model, scope, identity, and memory. Each thread owns its file previews, Git diffs, browser tabs, and selected tab. Switching threads restores the selected tab and preserves unsaved file edits. File panels load on selection and stay mounted while they have unsaved edits. A browser tab releases its native view after ten continuous minutes in the background. Selecting it again reloads its last URL. The file tree and Git status use the selected thread's project and workspace mode. External sessions have their own browser tabs. Browser MCP commands operate on the calling thread's tabs. A direct message can become an editable project task draft.
@@ -157,17 +157,8 @@ Cowoo stays visually calm and focused with a three-region desktop layout:
 
 ---
 
-## 7. Phase 1 MVP Scope
+## 7. Non-Goals
 
-### In Scope
-1. **Projects**: Multi-folder/multi-repo Project creation with automatic symlink workspace provisioning. After creating a project, the user can enter it immediately or configure the built-in Lead's name and coding engine. The user can then start a read-only review of existing linked folders or open a regular Lead chat in an empty project.
-2. **Multi-Engine Foundation**: Unified streaming, session resume, and native auto-memory isolation across **Claude Code**, **Codex**, and **Antigravity**.
-3. **Agent Creation & `/learn`**: Project and Global agents, Cowoo MCP memory tools, editable Markdown profiles/memories, and roster synchronization.
-4. **Workspace Modes & `@Manager`**: Default `Local` mode plus on-demand `Worktree` mode via UI or `@Manager`.
-5. **Group-Chat Threads & Handoffs**: Single-target `@` routing, live-to-collapsed execution traces, Async Relay MCP handoffs, and the `1m/10m/1h` sliding-window guard.
-6. **Lightweight Diff Drawer**: On-demand per-repo Git Diff inspection for the active Thread.
-
-### Out of Scope (Post-MVP)
 * Embedded PTY terminal emulators (`xterm.js`), built-in browsers, or visual DOM element pickers.
 * Remote SSH / WSL / cloud VM execution hosts and mobile companion apps.
 * External chat/issue bots (Slack, Discord, Linear, GitHub webhooks) and multi-user accounts.

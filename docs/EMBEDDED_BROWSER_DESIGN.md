@@ -1,17 +1,16 @@
 # Cowoo Embedded Browser Design
 
-> **Status**: Proposed
 > **Scope**: `packages/shared`, `packages/daemon`, `apps/desktop` (Electron `>= 45`, Node `>= 24`)
 
-This document defines the architecture, data contracts, UI behavior, security boundaries, and phased implementation plan for Cowoo's embedded browser.
+This document defines the architecture, data contracts, UI behavior, and security boundaries for Cowoo's embedded browser.
 
 ---
 
 ## 1. Confirmed Product Decisions
 
-1. **Multi-Tab Right Sidebar**: The right sidebar supports multiple concurrent browser tabs alongside existing `file` and `changes` tabs.
+1. **Multi-Tab Right Sidebar**: The right sidebar supports multiple concurrent browser tabs alongside the `file` and `changes` tabs.
 2. **Element Picker -> Direct Composer Insertion**: Selecting an element on a page immediately inserts its structured DOM/style context and cropped screenshot into the active Thread's Composer.
-3. **Chrome Import Scope (Phase 1)**: Support listing local Chrome profiles and importing **Cookies only**. Password import/sync is intentionally deferred due to security risk.
+3. **Chrome Import Scope**: Support listing local Chrome profiles and importing **Cookies only**. Password import/sync is intentionally excluded due to security risk.
 4. **Codex-Style Site Permissions**: Provide a `default` row plus custom host/pattern exception rules, with paginated permission columns (`browse` and `download` on the first page, followed by standard Web permissions) and tri-state decisions (`allow` / `ask` / `deny`).
 
 ---
@@ -62,7 +61,7 @@ flowchart LR
 * **Zero C++ Native Addons**: Parse Chrome's `Cookies` SQLite file using Node's built-in `node:sqlite` (`DatabaseSync`) and decrypt `v10` values with `node:crypto` + macOS `security` CLI.
 * **Strict Daemon / Electron Decoupling**:
   * `apps/desktop/src/main/browser/` owns `WebContentsView` instances, bounds tracking, session events, downloads, Keychain decryption, and WebAuthn configuration.
-  * `packages/daemon` owns persisted browser settings, site permission rules, and browsing history in SQLite, serving as the single source of truth (and enabling future Cowoo MCP browser tools to share the exact same permission rules).
+  * `packages/daemon` owns persisted browser settings, site permission rules, and browsing history in SQLite, serving as the single source of truth (and enabling Cowoo MCP browser tools to share the same permission rules).
   * `packages/shared` owns all Zod schemas and TypeScript contracts.
 * **Native View Occlusion Handling**: Because `WebContentsView` renders above DOM layers, whenever an overlay (`...` overflow menu, FloatingFileTree, Settings view, or any modal Dialog) occludes the browser viewport, the renderer notifies Main (`browser:set-overlay-occluded`), which captures a static frame for a placeholder `<img>` and temporarily hides the native `WebContentsView` until the overlay closes.
 
@@ -77,7 +76,7 @@ export type BrowserUrlOpenTarget = 'cowoo' | 'system'
 export type BrowserPermissionDecision = 'allow' | 'ask' | 'deny'
 
 export type BrowserPermissionType =
-  | 'browse'        // Page 1 (aligned with Codex; ready for Agent browser tools)
+  | 'browse'        // Page 1 (aligned with Codex, shared with Agent browser tools)
   | 'download'      // Page 1
   | 'clipboard'     // Page 2
   | 'notifications' // Page 2
@@ -163,7 +162,7 @@ export type WorkspaceBrowserTab = {
 * **Center Address Pill**:
   * **Unfocused**: Centered display showing a green HTTPS lock icon (`Lock` in `text-emerald-600`) plus the domain (`hostname`, keeping port for `localhost`). HTTP or certificate errors show a muted warning indicator.
   * **Focused**: Switches to a full-width `<input>` displaying the complete URL with text selected; `Enter` navigates, `Escape` reverts and blurs.
-* **Right Button**: Circular `...` overflow menu button. (Browser extensions puzzle icon is intentionally omitted for now.)
+* **Right Button**: Circular `...` overflow menu button.
 
 ### 4.3 Overflow Menu (`BrowserOverflowMenu.tsx`)
 
@@ -198,7 +197,7 @@ export type WorkspaceBrowserTab = {
 
 ## 6. Settings: Integrations -> Browser
 
-Add a new top-level `Integrations` navigation group in `SettingsSidebar.tsx` (sibling to `Workspace`) with a `Browser` section (`SettingsSectionId` adds `'browser'`), updating `en.json`, `zh-CN.json`, and `zh-TW.json` in lockstep.
+Add a new top-level `Integrations` navigation group in `SettingsSidebar.tsx` (sibling to `Workspace`) with a `Browser` section (`SettingsSectionId` adds `'browser'`), updating every locale catalog in lockstep.
 
 ### 6.1 General
 * **Web URL open target**: `Cowoo` | `Default browser`
@@ -227,16 +226,5 @@ Add a new top-level `Integrations` navigation group in `SettingsSidebar.tsx` (si
 * Table header: `Site or pattern` | 2 visible permission columns with `< >` pagination (`Browse`, `Download` on Page 1; `Clipboard`, `Notifications` on Page 2; `Camera`, `Microphone` on Page 3; `Location` on Page 4).
 * Fixed `Default` row at the top (defaults: `Browse: Ask`, `Download: Ask`).
 * `+ Add` button opens a dialog to add a custom site/pattern rule (`github.com`, `*.internal.dev`, `localhost:*`); table displays only sites with custom rules plus `Default`.
-* Precedence: exact host > wildcard/port pattern > `default`. Enforced via `setPermissionRequestHandler` / `setPermissionCheckHandler`, `will-download`, and persisted in Daemon for future Agent browser tools.
+* Precedence: exact host > wildcard/port pattern > `default`. Enforced via `setPermissionRequestHandler` / `setPermissionCheckHandler`, `will-download`, and persisted in the daemon for Agent browser tools.
 
----
-
-## 7. Phased Implementation Roadmap
-
-| Phase | Scope | Verification |
-| :--- | :--- | :--- |
-| **Phase 1: Multi-Tab Browser Core** | Shared schemas, Daemon `browser_settings` / `browser_history` tables & routes, Main `BrowserViewManager`, Welcome URL bar, `BrowserToolbar` (focus/blur UX), URL routing | Multi-tab create/switch/close, navigation, resize, and overlay occlusion work cleanly |
-| **Phase 2: Element Picker & Overflow Menu** | Isolated-world Element Picker + cropped capture -> Composer insertion; `...` menu (Find, Print, Zoom, Device toolbar, Screenshot, History/Downloads/Clear dialogs) | Picked element attaches cropped PNG + structured context into active Composer |
-| **Phase 3: Settings (Integrations -> Browser), Downloads & Permissions** | `Integrations -> Browser` settings page, Codex-style paginated permissions table + rule matcher unit tests, download manager & `will-download` interception, `en`/`zh-CN`/`zh-TW` i18n | Settings changes immediately govern link routing, downloads, and permission checks |
-| **Phase 4: Chrome Cookie Import & macOS Passkey** | Chrome profile discovery, `node:sqlite` + Keychain decryption (with unit tests for v10 + Chrome 130+ hash-prefix stripping), `app.configureWebAuthn` Touch ID setup | Importing a local Chrome profile restores authenticated sessions in Cowoo browser |
-| **Phase 5: Dedicated `cowoo_browser` MCP Server** | Standalone `cowoo_browser` MCP server toggled by `BrowserSettings.agentMcpEnabled` (default `true`), reusing `cowoo-mcp-stdio-shim` -> `/api/mcp/browser/*`, enforcing `browse` site permissions (with thread approval cards when `ask`), and bridging commands over Daemon WS -> Desktop `BrowserViewManager` | Agents can open URLs, inspect page text/elements, click/fill forms, read console logs, and capture screenshots in Cowoo's embedded browser when enabled |

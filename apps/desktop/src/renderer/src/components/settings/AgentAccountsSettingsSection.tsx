@@ -24,9 +24,15 @@ export function AgentAccountsSettingsSection() {
 
   const detectedQuotas = useMemo(() => {
     const quotaMap = new Map(quotas.map((q) => [q.engine, q]))
-    const available = engines.filter(
-      (probe) => probe.available && isQuotaSupportedEngine(probe.engine)
-    )
+    const available = engines.filter((probe) => {
+      if (!isQuotaSupportedEngine(probe.engine)) return false
+      if (probe.available) return true
+      const existing = quotaMap.get(probe.engine)
+      return Boolean(
+        existing &&
+        (existing.session !== null || existing.weekly !== null || existing.buckets.length > 0)
+      )
+    })
     if (available.length === 0) return quotas
     return available.map<EngineQuotaSnapshot>((probe) => {
       const existing = quotaMap.get(probe.engine as EngineQuotaSnapshot['engine'])
@@ -49,7 +55,12 @@ export function AgentAccountsSettingsSection() {
   }, [engines, quotas])
 
   const resetTimestamps = useMemo(
-    () => detectedQuotas.flatMap((q) => [q.session?.resetsAt, q.weekly?.resetsAt]),
+    () =>
+      detectedQuotas.flatMap((q) => [
+        q.session?.resetsAt,
+        q.weekly?.resetsAt,
+        ...q.buckets.map((b) => b.resetsAt)
+      ]),
     [detectedQuotas]
   )
   const now = useResetCountdown(resetTimestamps)

@@ -12,16 +12,18 @@ import { useTranslation } from 'react-i18next'
 import { EngineIcon } from '@/components/agents/EngineLabel'
 import { ModelSelect } from '@/components/agents/ModelSelect'
 import { modelReasoningControl } from '@/components/agents/model-reasoning'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FoldContent } from '@/components/ui/fold-content'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
-import { engineVersionLabel, formatEnvLines, parseEnvLines } from './engine-cli-metadata'
+import { EngineVersionStatus } from './EngineVersionStatus'
+import { formatEnvLines, parseEnvLines } from './engine-cli-metadata'
+import { EngineModelsDialog } from './EngineModelsDialog'
 
 interface EngineCliRowProps {
+  readonly latestVersion?: string
   readonly grip?: ReactNode
   readonly probe: EngineProbeStatus
   readonly settings: EngineCliSettings
@@ -31,6 +33,7 @@ interface EngineCliRowProps {
 
 export const EngineCliRow = memo(function EngineCliRow({
   grip,
+  latestVersion,
   probe,
   settings,
   catalog,
@@ -87,16 +90,7 @@ export const EngineCliRow = memo(function EngineCliRow({
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn('text-sm font-semibold', labelTone)}>{label}</span>
-              {probe.available ? (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="size-1.5 rounded-full bg-status-ready" />
-                  <span className="font-mono" title={probe.version ?? undefined}>
-                    {engineVersionLabel(probe.version) ?? t('workspace.installed')}
-                  </span>
-                </span>
-              ) : (
-                <Badge variant="outline">{t('workspace.notInstalled', 'Not installed')}</Badge>
-              )}
+              <EngineVersionStatus probe={probe} latestVersion={latestVersion} />
             </div>
             {probe.executablePath && (
               <p className="select-text truncate text-xs text-muted-foreground">
@@ -107,6 +101,7 @@ export const EngineCliRow = memo(function EngineCliRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
+          <EngineModelsDialog probe={probe} label={label} />
           <Button
             variant="ghost"
             size="icon-sm"

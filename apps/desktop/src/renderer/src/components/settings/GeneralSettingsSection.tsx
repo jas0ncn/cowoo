@@ -15,6 +15,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { useUiShellStore } from '@/state/ui-shell-store'
 import { SettingsGroup, SettingsRow, SettingsSection } from './SettingsGroup'
 import { ThemeModePicker } from './ThemeModePicker'
 import { TypographySettings } from './TypographySettings'
@@ -43,6 +44,9 @@ export function GeneralSettingsSection({
   onChangeLanguage
 }: GeneralSettingsSectionProps) {
   const { t } = useTranslation()
+  const compactSidebar = useUiShellStore((s) => s.compactSidebar)
+  const setCompactSidebar = useUiShellStore((s) => s.setCompactSidebar)
+  const compactSidebarLabel = t('settings.compactSidebar', 'Compact sidebar')
   return (
     <SettingsSection title={t('settings.appearance', 'Appearance')}>
       <SettingsGroup title={t('settings.interfaceGroup')}>
@@ -94,6 +98,16 @@ export function GeneralSettingsSection({
                 ))}
               </SelectContent>
             </Select>
+          }
+        />
+        <SettingsRow
+          label={compactSidebarLabel}
+          control={
+            <Switch
+              aria-label={compactSidebarLabel}
+              checked={compactSidebar}
+              onCheckedChange={setCompactSidebar}
+            />
           }
         />
       </SettingsGroup>

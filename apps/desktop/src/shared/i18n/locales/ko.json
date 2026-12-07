@@ -66,7 +66,9 @@
     "waitingForReply": "응답 대기 중",
     "unreadReply": "읽지 않은 답변",
     "expandAgents": "모든 에이전트 표시",
-    "collapseAgents": "에이전트 목록 접기"
+    "collapseAgents": "에이전트 목록 접기",
+    "expandThreads": "모든 스레드 표시",
+    "collapseThreads": "스레드 목록 접기"
   },
   "files": {
     "frontmatter": "문서 메타데이터(YAML)",
@@ -295,6 +297,10 @@
     "askAgentGroup": "그룹 변경사항에 대해 질문"
   },
   "interaction": {
+    "piSessionTitle": "새 Pi 세션 시작",
+    "piSessionDetail": "저장된 ACP 세션은 Pi RPC에서 재개할 수 없습니다. 메시지와 이전 세션 참조는 보존됩니다.",
+    "startPiSession": "새 세션 시작",
+    "cancelPiSession": "취소",
     "pendingQueue": "{{count}}개 대기 중",
     "approvalTitle": "권한 요청",
     "allowOnce": "한 번 허용",
@@ -368,6 +374,7 @@
     "fontSmoothingHint": "macOS에서 텍스트에 회색조 스무딩을 사용합니다.",
     "advanced": "고급",
     "interfaceGroup": "인터페이스",
+    "compactSidebar": "간결한 사이드바",
     "typographyGroup": "글꼴 설정",
     "themeLabel": "테마",
     "themeSystem": "시스템",
@@ -427,6 +434,13 @@
     "customEngineCommand": "실행 명령",
     "customEngineFieldsHint": "명령을 입력하세요. 이름에는 문자, 숫자, 공백, 마침표, 하이픈, 밑줄을 사용할 수 있습니다.",
     "reorderEngine": "{{name}} 순서 변경 (드래그 또는 위아래 방향키)",
+    "engineModelsButton": "Models",
+    "engineModels": "{{name}} models",
+    "engineModelsLoading": "Loading models…",
+    "engineModelsEmpty": "No models found.",
+    "engineThinkingLevels": "Thinking levels",
+    "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "{{version}} 업데이트 사용 가능",
     "configureEngine": "{{name}} 설정",
     "enabledEngines": "활성화된 엔진",
     "inactiveEngines": "비활성화 또는 미설치",
@@ -772,6 +786,7 @@
     "minute": "분"
   },
   "permissions": {
+    "chooseMode": "권한 선택",
     "title": "권한",
     "ask": "묻기",
     "accept-edits": "편집 허용",
@@ -816,6 +831,8 @@
     "updatedJustNow": "Updated just now",
     "updatedMinutesAgo": "Updated {{count}}m ago",
     "window5h": "5h",
+    "windowMonthly": "Month",
+    "windowMonthlyLabel": "Monthly",
     "windowWeekly": "Weekly",
     "window5hLabel": "5-hour limit",
     "windowWeeklyLabel": "Weekly limit",

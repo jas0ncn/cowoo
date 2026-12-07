@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { MessageImageAttachment, Thread } from '@cowoo/shared'
 import { threadAttachmentsDir, type CowooPaths } from '../paths/cowoo-paths.js'
+import { inheritPiConsent, recordPiBranchHistory } from './pi-history.js'
 import { rowToThread, withTransaction, type ThreadRow } from './row-mappers.js'
 
 interface BranchMessageRow {
@@ -151,17 +152,21 @@ export async function branchThreadFromMessage(
         h.title,
         h.content,
         h.refs_json,
-        h.status,
+        h.status === 'queued' || h.status === 'pending_confirm' ? 'cancelled' : h.status,
         h.created_at,
         h.dispatched_at
       )
     }
 
-    // Preserve every agent's native session handle from the source thread on the branched thread.
+    const branchAnchor = messageIdMap.get(sourceMessageId)!
+    recordPiBranchHistory(db, newThreadId, branchAnchor)
+    inheritPiConsent(db, sourceThreadId, newThreadId)
+
+    // Pi branches start independent sessions seeded from the copied transcript.
     const sessions = db
       .prepare(
         `SELECT agent_id, transport, engine, native_session_id, updated_at
-         FROM thread_agent_sessions WHERE thread_id = ?`
+         FROM thread_agent_sessions WHERE thread_id = ? AND engine <> 'pi'`
       )
       .all(sourceThreadId) as unknown as BranchSessionRow[]
     const insertSession = db.prepare(

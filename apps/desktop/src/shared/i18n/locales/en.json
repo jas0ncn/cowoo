@@ -66,7 +66,9 @@
     "waitingForReply": "Waiting for your reply",
     "unreadReply": "Unread reply",
     "expandAgents": "Show all agents",
-    "collapseAgents": "Collapse agent list"
+    "collapseAgents": "Collapse agent list",
+    "expandThreads": "Show all threads",
+    "collapseThreads": "Collapse thread list"
   },
   "files": {
     "frontmatter": "Document metadata (YAML)",
@@ -295,6 +297,10 @@
     "askAgentGroup": "Ask about group changes"
   },
   "interaction": {
+    "piSessionTitle": "Start a new Pi session",
+    "piSessionDetail": "Start an independent Pi session with recent messages from this agent’s conversation. Cowoo keeps the original ACP session reference.",
+    "startPiSession": "Start new session",
+    "cancelPiSession": "Cancel",
     "pendingQueue": "{{count}} pending",
     "approvalTitle": "Permission requested",
     "allowOnce": "Allow once",
@@ -368,6 +374,7 @@
     "fontSmoothingHint": "Use grayscale smoothing for text on macOS.",
     "advanced": "Advanced",
     "interfaceGroup": "Interface",
+    "compactSidebar": "Compact sidebar",
     "typographyGroup": "Typography",
     "themeLabel": "Theme",
     "themeSystem": "System",
@@ -427,6 +434,13 @@
     "customEngineCommand": "Executable command",
     "customEngineFieldsHint": "Enter a command and a name using letters, numbers, spaces, dots, hyphens, or underscores.",
     "reorderEngine": "Reorder {{name}} (drag or use the up and down arrow keys)",
+    "engineModelsButton": "Models",
+    "engineModels": "{{name}} models",
+    "engineModelsLoading": "Loading models…",
+    "engineModelsEmpty": "No models found.",
+    "engineThinkingLevels": "Thinking levels",
+    "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "Update to {{version}} available",
     "configureEngine": "Configure {{name}}",
     "enabledEngines": "Enabled engines",
     "inactiveEngines": "Disabled or not installed",
@@ -772,6 +786,7 @@
     "minute": "Minute"
   },
   "permissions": {
+    "chooseMode": "Choose permissions",
     "title": "Permissions",
     "ask": "Ask",
     "accept-edits": "Accept edits",
@@ -816,6 +831,8 @@
     "updatedJustNow": "Updated just now",
     "updatedMinutesAgo": "Updated {{count}}m ago",
     "window5h": "5h",
+    "windowMonthly": "Month",
+    "windowMonthlyLabel": "Monthly",
     "windowWeekly": "Weekly",
     "window5hLabel": "5-hour limit",
     "windowWeeklyLabel": "Weekly limit",

@@ -66,7 +66,9 @@
     "waitingForReply": "Ожидает вашего ответа",
     "unreadReply": "Непрочитанный ответ",
     "expandAgents": "Показать всех агентов",
-    "collapseAgents": "Свернуть список агентов"
+    "collapseAgents": "Свернуть список агентов",
+    "expandThreads": "Показать все ветки обсуждения",
+    "collapseThreads": "Свернуть список веток обсуждения"
   },
   "files": {
     "frontmatter": "Метаданные документа (YAML)",
@@ -303,6 +305,10 @@
     "askAgentGroup": "Спросить об изменениях группы"
   },
   "interaction": {
+    "piSessionTitle": "Начать новый сеанс Pi",
+    "piSessionDetail": "Сохранённый сеанс ACP нельзя возобновить в Pi RPC. Сообщения и ссылка на прежний сеанс сохранятся.",
+    "startPiSession": "Начать новый сеанс",
+    "cancelPiSession": "Отмена",
     "pendingQueue": "Ожидают: {{count}}",
     "approvalTitle": "Запрос разрешения",
     "allowOnce": "Разрешить один раз",
@@ -376,6 +382,7 @@
     "fontSmoothingHint": "Использовать сглаживание текста в оттенках серого в macOS.",
     "advanced": "Дополнительно",
     "interfaceGroup": "Интерфейс",
+    "compactSidebar": "Компактная боковая панель",
     "typographyGroup": "Шрифты",
     "themeLabel": "Тема",
     "themeSystem": "Системная",
@@ -435,6 +442,13 @@
     "customEngineCommand": "Команда запуска",
     "customEngineFieldsHint": "Введите команду и имя из букв, цифр, пробелов, точек, дефисов или подчёркиваний.",
     "reorderEngine": "Переместить {{name}} мышью или стрелками вверх и вниз",
+    "engineModelsButton": "Models",
+    "engineModels": "{{name}} models",
+    "engineModelsLoading": "Loading models…",
+    "engineModelsEmpty": "No models found.",
+    "engineThinkingLevels": "Thinking levels",
+    "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "Доступно обновление до {{version}}",
     "configureEngine": "Настроить {{name}}",
     "enabledEngines": "Включённые движки",
     "inactiveEngines": "Отключены или не установлены",
@@ -780,6 +794,7 @@
     "minute": "Минута"
   },
   "permissions": {
+    "chooseMode": "Выбрать разрешения",
     "title": "Разрешения",
     "ask": "Спрашивать",
     "accept-edits": "Разрешать правки",
@@ -824,6 +839,8 @@
     "updatedJustNow": "Updated just now",
     "updatedMinutesAgo": "Updated {{count}}m ago",
     "window5h": "5h",
+    "windowMonthly": "Month",
+    "windowMonthlyLabel": "Monthly",
     "windowWeekly": "Weekly",
     "window5hLabel": "5-hour limit",
     "windowWeeklyLabel": "Weekly limit",

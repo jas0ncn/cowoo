@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CreateAgentInputSchema } from '@cowoo/shared'
+import { migratePiHistory } from '../db/pi-history.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { hasUserMessagesInThread } from '../db/thread-title.js'
@@ -20,9 +21,13 @@ import {
   previewFile
 } from '../workspace/workspace-file-browser.js'
 import { buildThreadTurnInput } from './thread-turn-input.js'
-import { ClaudeSdkAdapter } from '../engines/claude-sdk-adapter.js'
-import { CodexAppServerAdapter } from '../engines/codex-app-server-adapter.js'
-import type { AgentTurnInput } from '../engines/engine-adapter-contract.js'
+import {
+  ClaudeSdkAdapter,
+  CodexAppServerAdapter,
+  createEngineAdapters,
+  type AgentTurnInput
+} from '@cowoo/agent-engine'
+import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { ThreadTurnRunner, type ThreadTurnRunnerDeps } from './thread-turn-runner.js'
 
 const tempDirs: string[] = []
@@ -461,6 +466,91 @@ it('guides agents to name worktrees on demand for unmounted repositories in the 
       'Workspace Isolation (Worktree Mode)'
     )
   } finally {
+    db.close()
+  }
+})
+
+it('requires consent before starting a native turn for a thread with a legacy Pi session', async () => {
+  const { db, repository, project, deps } = setupHarness()
+  const runner = new ThreadTurnRunner({ ...deps, turnMcpCredentials: new TurnMcpCredentials() })
+  const adapter = createEngineAdapters()['pi-rpc']
+  const run = vi
+    .spyOn(Object.getPrototypeOf(adapter) as typeof adapter, 'runTurn')
+    .mockImplementation(async function* () {
+      yield { type: 'session_init', nativeSessionId: 'new-rpc-handle' }
+      yield { type: 'turn_complete' }
+    })
+
+  try {
+    const agent = repository.createAgent(
+      CreateAgentInputSchema.parse({
+        scope: 'project',
+        projectId: project.id,
+        name: 'Pi',
+        engine: 'pi'
+      })
+    )
+    const thread = repository.createThread({ projectId: project.id, workspaceMode: 'local' })
+    db.db
+      .prepare(
+        'INSERT INTO legacy_pi_sessions (thread_id, agent_id, native_session_id) VALUES (?, ?, ?)'
+      )
+      .run(thread.id, agent.id, 'old-acp-handle')
+
+    insertMessageRow(
+      db.db,
+      createUserMessage(thread.id, agent.id, 'Remember the legacy conversation', 100)
+    )
+    db.db.exec('DROP TABLE pi_history_anchors; DELETE FROM schema_migrations WHERE version = 21')
+    migratePiHistory(db.db)
+
+    const send = () =>
+      runner.sendUserMessage({
+        threadId: thread.id,
+        targetAgentId: agent.id,
+        content: '@Pi Continue'
+      })
+    const first = send().agentMessage!
+    const denied = runner.listThreadInteractions(thread.id)[0]!
+    expect(denied).toMatchObject({ kind: 'approval', action: 'start_pi_rpc_session' })
+    expect(run).not.toHaveBeenCalled()
+    await runner.respondToInteraction(denied.requestId, { kind: 'approval', decision: 'deny' })
+    await vi.waitFor(() =>
+      expect(runner.listThreadMessages(thread.id).find(({ id }) => id === first.id)?.status).toBe(
+        'error'
+      )
+    )
+    expect(run).not.toHaveBeenCalled()
+
+    const second = send().agentMessage!
+    const approved = runner.listThreadInteractions(thread.id)[0]!
+    await runner.respondToInteraction(approved.requestId, {
+      kind: 'approval',
+      decision: 'allow_once'
+    })
+    await vi.waitFor(() =>
+      expect(runner.listThreadMessages(thread.id).find(({ id }) => id === second.id)?.status).toBe(
+        'done'
+      )
+    )
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ resumeHandle: undefined })
+    )
+    expect(run.mock.calls[0]?.[0].prompt).toContain('Remember the legacy conversation')
+    expect(run.mock.calls[0]?.[0].permissionMode).toBe('ask')
+    expect(db.db.prepare('SELECT * FROM pi_history_anchors').all()).toEqual([])
+    expect(run.mock.calls[0]?.[0].mcpServers?.[0]?.env.COWOO_DAEMON_TOKEN).not.toBe(
+      deps.daemonToken
+    )
+    expect(db.db.prepare('SELECT native_session_id FROM legacy_pi_sessions').get()).toEqual({
+      native_session_id: 'old-acp-handle'
+    })
+    expect(db.db.prepare('SELECT native_session_id FROM thread_agent_sessions').get()).toEqual({
+      native_session_id: 'new-rpc-handle'
+    })
+  } finally {
+    await runner.stop()
+    run.mockRestore()
     db.close()
   }
 })

@@ -95,7 +95,7 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
               strokeWidth={2.5}
               aria-hidden="true"
               className={cn(
-                'mt-0.5 size-3.5 shrink-0',
+                'h-[1lh] w-3.5 shrink-0',
                 running && 'motion-safe:animate-spin',
                 highlight ? 'text-brand-text' : 'opacity-50',
                 !active && !running && !highlight && !thread.pinned && 'text-muted-foreground'

@@ -78,6 +78,7 @@ export function PermissionMenu({
   const fallback = defaultAgentPermission(agent.engine, autoApprove)
   const selected = agent.permissionMode ?? fallback
   const modes = agentPermissionModes(agent.engine)
+  const selectedLabel = t(`permissions.${selected}`)
   const choices = (
     <DropdownMenu.RadioGroup
       value={selected}
@@ -102,10 +103,10 @@ export function PermissionMenu({
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`${agent.name} · ${t('permissions.title')} · ${t(`permissions.${selected}`)}`}
+          aria-label={`${agent.name} · ${t('permissions.title')} · ${selectedLabel}`}
           className="gap-1 text-muted-foreground"
         >
-          {t(`permissions.${selected}`)}
+          {selectedLabel}
           <ChevronDown className="size-3" />
         </Button>
       </DropdownMenu.Trigger>

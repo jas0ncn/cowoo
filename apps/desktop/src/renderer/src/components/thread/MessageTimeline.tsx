@@ -19,7 +19,7 @@ interface MessageTimelineProps {
   readonly threadId: string | null
 }
 
-function historyScrollBehavior() {
+function jumpToBottomBehavior() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
 }
 
@@ -97,7 +97,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
     if (isLoading || !hasRows || didScrollToHistory.current) return
     const frame = requestAnimationFrame(() => {
       didScrollToHistory.current = true
-      virtualizer.scrollToEnd({ behavior: historyScrollBehavior() })
+      virtualizer.scrollToEnd({ behavior: 'instant' })
     })
     return () => cancelAnimationFrame(frame)
   }, [hasRows, isLoading, virtualizer])
@@ -181,7 +181,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
           type="button"
           variant="secondary"
           size="icon-sm"
-          onClick={() => virtualizer.scrollToEnd({ behavior: historyScrollBehavior() })}
+          onClick={() => virtualizer.scrollToEnd({ behavior: jumpToBottomBehavior() })}
           aria-label={t('workspace.jumpToBottom', 'Jump to bottom')}
           className="absolute right-8 bottom-3 z-20 size-8 rounded-full border border-border bg-card shadow-md"
         >

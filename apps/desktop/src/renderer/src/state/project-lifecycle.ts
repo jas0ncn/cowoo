@@ -23,6 +23,8 @@ export async function changeProjectLifecycle(id: string, action: 'archive' | 're
     const projects = s.projects.filter((p) => p.id !== id)
     const expandedProjectIds = new Set(s.expandedProjectIds)
     expandedProjectIds.delete(id)
+    const expandedThreadListProjectIds = new Set(s.expandedThreadListProjectIds)
+    if (action === 'delete') expandedThreadListProjectIds.delete(id)
     const agentsByProject = { ...s.agentsByProject }
     const threadsByProject = { ...s.threadsByProject }
     delete agentsByProject[id]
@@ -30,6 +32,7 @@ export async function changeProjectLifecycle(id: string, action: 'archive' | 're
     return {
       projects,
       expandedProjectIds,
+      expandedThreadListProjectIds,
       agentsByProject,
       threadsByProject,
       ...(s.activeProjectId === id && {

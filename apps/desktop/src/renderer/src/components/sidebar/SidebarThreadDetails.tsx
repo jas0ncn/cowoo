@@ -1,5 +1,6 @@
 import type { Agent } from '@cowoo/shared'
 import { useThreadActivityStore } from '@/state/thread-activity-store'
+import { useUiShellStore } from '@/state/ui-shell-store'
 import { AgentAvatar } from './AgentAvatar'
 
 const MAX_VISIBLE_AVATARS = 4
@@ -11,7 +12,8 @@ export function SidebarThreadDetails({
   threadId: string
   agentsById: ReadonlyMap<string, Agent>
 }) {
-  const activity = useThreadActivityStore((state) => state[threadId])
+  const compactSidebar = useUiShellStore((state) => state.compactSidebar)
+  const activity = useThreadActivityStore((state) => (compactSidebar ? undefined : state[threadId]))
   const latestText = activity?.latestTextMessage?.text
   const participants =
     activity?.participantAgentIds.flatMap((id) => {

@@ -1,0 +1,275 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { InteractionResponseInput, UnifiedAgentEvent } from '@cowoo/shared'
+import { z } from 'zod'
+import { AsyncEventChannel } from '../async-event-channel.js'
+import type { AgentEngineAdapter, AgentTurnInput } from '../engine-adapter-contract.js'
+import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
+import { sessionResumeError } from '../session-resume-error.js'
+import { PiStreamEvents, routePiDialog } from './pi-event-normalizer.js'
+import { configurePiModel, PI_RPC_ARGS } from './pi-models.js'
+import { PiRpcClient } from './pi-rpc-client.js'
+import { preparePiMcp } from './pi-rpc-mcp.js'
+import {
+  formatPiSessionHandle,
+  parsePiSessionState,
+  readPiSessionHandle,
+  verifyPiSessionFile
+} from './pi-session.js'
+
+const activeDirectories = new Set<string>()
+const TURN_TIMEOUT_MS = 30 * 60_000
+const DIALOG_TIMEOUT_MS = 2 * 60_000
+const SAFE_ARGS = new Set(['--no-skills', '--no-prompt-templates', '--no-themes'])
+
+export class PiRpcAdapter implements AgentEngineAdapter {
+  readonly transport = 'pi-rpc' as const
+  private readonly dialogs = new Map<
+    string,
+    (response?: InteractionResponseInput) => Promise<void>
+  >()
+
+  constructor(private readonly log?: EngineLogWriter) {}
+
+  async *runTurn(input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
+    const events = new AsyncEventChannel<UnifiedAgentEvent>()
+    const stopped = new AbortController()
+    const signal = AbortSignal.any([input.signal, stopped.signal])
+    const completed = this.execute(input, signal, (event) => events.push(event)).finally(() =>
+      events.close()
+    )
+
+    try {
+      yield* events
+    } finally {
+      stopped.abort()
+      await completed
+    }
+  }
+
+  async respondInteraction(requestId: string, response: InteractionResponseInput): Promise<void> {
+    const send = this.dialogs.get(requestId)
+    if (!send) throw new Error('The Pi interaction has expired.')
+
+    await send(response)
+  }
+
+  private async execute(
+    input: AgentTurnInput,
+    signal: AbortSignal,
+    emit: (event: UnifiedAgentEvent) => void
+  ): Promise<void> {
+    const diagnostics = createEngineTurnDiagnostics(input, this.transport, this.log)
+    const dialogIds = new Set<string>()
+    let temp: string | undefined
+    let lock: string | undefined
+    let rpc: PiRpcClient | undefined
+    let succeeded = false
+    let resumeCheck = Boolean(input.resumeHandle)
+    let rpcFailure: Error | undefined
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    const settled = Promise.withResolvers<{ aborted?: boolean }>()
+    const abort = () => {
+      settled.resolve({ aborted: true })
+      for (const id of dialogIds)
+        void this.dialogs
+          .get(id)?.()
+          .catch(() => undefined)
+      void rpc?.close(true)
+    }
+    signal.addEventListener('abort', abort, { once: true })
+
+    try {
+      signal.throwIfAborted()
+      const mode = input.permissionMode ?? 'ask'
+      if (mode !== 'ask' && mode !== 'full-access')
+        throw new Error(`Unsupported Pi permission mode: ${mode}`)
+      if (input.extraArgs?.some((arg) => !SAFE_ARGS.has(arg))) {
+        throw new Error(
+          'Unsupported Pi CLI arguments. Review the Pi arguments in Agent Engines settings.'
+        )
+      }
+      if (input.forkSession) throw new Error('Pi session forks are unavailable.')
+
+      const cwd = await realpath(input.cwd)
+      const options = { cwd, env: { ...process.env, ...input.env } }
+      const executable = input.executableOverride?.trim() || 'pi'
+      temp = await mkdtemp(join(tmpdir(), 'cowoo-pi-'))
+      const context = join(temp, 'context.md')
+      await writeFile(context, input.systemContext, { mode: 0o600, signal })
+
+      let directory: string | undefined
+      let previous: ReturnType<typeof readPiSessionHandle> | undefined
+      if (input.nativeSessionDirectory) {
+        await mkdir(input.nativeSessionDirectory, { recursive: true, mode: 0o700 })
+        directory = await realpath(input.nativeSessionDirectory)
+        if (activeDirectories.has(directory)) {
+          emit({
+            type: 'error',
+            message: 'This Pi session is already in use.',
+            recoverable: true,
+            canFork: false,
+            ...(input.resumeHandle && { resumeFailure: 'busy' })
+          })
+          return
+        }
+        activeDirectories.add(directory)
+        lock = directory
+      }
+      if (input.resumeHandle) {
+        if (
+          !directory ||
+          input.resumeHandle.transport !== this.transport ||
+          input.resumeHandle.engine !== 'pi'
+        )
+          throw new Error('Invalid Pi session handle.')
+        previous = readPiSessionHandle(directory, input.resumeHandle.nativeSessionId)
+        await verifyPiSessionFile(previous.path, previous.id, cwd)
+      }
+
+      const ask = mode === 'ask'
+      const specs = input.mcpServers ?? []
+      const bridge = specs.length || ask ? await preparePiMcp(temp, specs, ask) : undefined
+      const args = [...PI_RPC_ARGS, ...(input.extraArgs ?? []), '--append-system-prompt', context]
+      if (directory) args.push('--session-dir', directory)
+      else args.push('--no-session')
+      if (previous) args.push('--session', previous.path)
+      if (specs.length) args.push('--extension', 'builtin:mcp')
+      else args.push('--no-mcp')
+      if (bridge) args.push('--extension', bridge.extension)
+
+      signal.throwIfAborted()
+      let prompted = false
+      const stream = new PiStreamEvents(emit)
+      const client = new PiRpcClient(
+        executable,
+        args,
+        options,
+        (event) => {
+          if (signal.aborted) return
+          bridge?.observe(event)
+          if (event.type === 'extension_ui_request') {
+            const interaction = routePiDialog(
+              event,
+              client,
+              (send) => {
+                const id = randomUUID()
+                const timer = setTimeout(
+                  () =>
+                    void this.dialogs
+                      .get(id)?.()
+                      .catch(() => undefined),
+                  DIALOG_TIMEOUT_MS
+                )
+                dialogIds.add(id)
+                this.dialogs.set(id, async (response) => {
+                  clearTimeout(timer)
+                  this.dialogs.delete(id)
+                  dialogIds.delete(id)
+                  await send(response)
+                })
+                return id
+              },
+              bridge?.approvalTitle
+            )
+            if (interaction) emit(interaction)
+          }
+          if (!prompted) return
+
+          stream.observe(event)
+          if (event.type === 'agent_settled') settled.resolve({ aborted: event.aborted === true })
+        },
+        (error) => {
+          rpcFailure = error
+          settled.resolve({})
+        }
+      )
+      rpc = client
+
+      diagnostics.mark('session_open')
+      const state = await client.request('get_state')
+      const session = directory ? parsePiSessionState(directory, state) : undefined
+      if (previous && (session?.path !== previous.path || session.id !== previous.id))
+        throw new Error('Pi opened a different session.')
+      resumeCheck = false
+
+      diagnostics.mark('session_configure')
+      await configurePiModel(client, input.model, input.effort)
+      await bridge?.verify(client)
+      const images = await Promise.all(
+        (input.images ?? []).map(async ({ path, mimeType }) => ({
+          type: 'image',
+          mimeType,
+          data: (await readFile(path, { signal })).toString('base64')
+        }))
+      )
+
+      diagnostics.mark('prompt')
+      prompted = true
+      const acceptance = z
+        .object({ disposition: z.enum(['handled', 'started', 'queued']) })
+        .safeParse(
+          await client.request('prompt', {
+            message:
+              ask && input.prompt.startsWith('/') ? `User request:\n${input.prompt}` : input.prompt,
+            ...(images.length > 0 && { images })
+          })
+        )
+      if (!acceptance.success) {
+        throw new Error(
+          'Pi RPC returned an unsupported prompt response. Cowoo requires a prompt disposition.'
+        )
+      }
+
+      const { disposition } = acceptance.data
+      if (disposition !== 'handled') {
+        timeout = setTimeout(() => {
+          rpcFailure = new Error('Pi did not finish within the turn timeout.')
+          settled.resolve({})
+        }, TURN_TIMEOUT_MS)
+        const result = await settled.promise
+        if (rpcFailure) throw rpcFailure
+        if (result.aborted) throw new Error('Pi aborted the turn.')
+        if (stream.error) throw new Error(stream.error)
+      }
+      signal.throwIfAborted()
+
+      if (session && !previous && disposition !== 'handled') {
+        await verifyPiSessionFile(session.path, session.id, cwd)
+        emit({ type: 'session_init', nativeSessionId: formatPiSessionHandle(session) })
+      }
+      succeeded = true
+      emit({ type: 'turn_complete' })
+    } catch (error) {
+      diagnostics.failed(error)
+      if (signal.aborted) return
+
+      if (resumeCheck && input.resumeHandle) {
+        emit(
+          sessionResumeError(
+            'Pi could not resume the saved session. Check that the session and workspace still exist.',
+            false
+          )
+        )
+      } else {
+        const message =
+          error instanceof z.ZodError
+            ? 'Pi returned an incompatible RPC response.'
+            : error instanceof Error
+              ? error.message
+              : 'Pi RPC failed.'
+        emit({ type: 'error', message })
+      }
+    } finally {
+      if (timeout) clearTimeout(timeout)
+      signal.removeEventListener('abort', abort)
+      const cancelledDialogs = [...dialogIds].map((id) => this.dialogs.get(id)?.())
+      await rpc?.close(!succeeded)
+      await Promise.allSettled(cancelledDialogs)
+      if (lock) activeDirectories.delete(lock)
+      if (temp) await rm(temp, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
+}

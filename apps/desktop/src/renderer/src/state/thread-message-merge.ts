@@ -8,25 +8,25 @@ import {
 type AgentWsEvent = Extract<DaemonWsEvent, { kind: 'agent_event' }>
 
 export interface PendingMessageLoad {
-  readonly seq: number
+  readonly controller: AbortController
   readonly authoritativeIds: Set<string>
   readonly streamedIds: Set<string>
   readonly unmatchedAgentEvents: AgentWsEvent[]
 }
 
 export class ThreadLoadTracker {
-  private readonly latestSeq = new Map<string, number>()
+  private readonly latest = new Map<string, PendingMessageLoad>()
   private readonly activeLoads = new Map<string, Set<PendingMessageLoad>>()
 
   begin(threadId: string): PendingMessageLoad {
-    const seq = (this.latestSeq.get(threadId) ?? 0) + 1
-    this.latestSeq.set(threadId, seq)
     const tracker: PendingMessageLoad = {
-      seq,
+      controller: new AbortController(),
       authoritativeIds: new Set(),
       streamedIds: new Set(),
       unmatchedAgentEvents: []
     }
+
+    this.latest.set(threadId, tracker)
     let set = this.activeLoads.get(threadId)
     if (!set) {
       set = new Set()
@@ -42,7 +42,17 @@ export class ThreadLoadTracker {
       set.delete(tracker)
       if (set.size === 0) this.activeLoads.delete(threadId)
     }
-    return this.latestSeq.get(threadId) === tracker.seq
+
+    if (this.latest.get(threadId) !== tracker) return false
+    this.latest.delete(threadId)
+    return true
+  }
+
+  evict(threadId: string): void {
+    const loads = this.activeLoads.get(threadId)
+    this.latest.delete(threadId)
+    this.activeLoads.delete(threadId)
+    for (const load of loads ?? []) load.controller.abort()
   }
 
   recordAuthoritative(threadId: string, messageId: string): void {
@@ -69,6 +79,7 @@ function stepTextSize(step: MessageStep): number {
 function streamingProgress(message: Message): readonly [number, number, number, number] {
   let completedTools = 0
   let textAndOutputLength = message.content.length
+
   for (const step of message.steps) {
     if (step.kind === 'tool' && step.status !== 'running') completedTools += 1
     textAndOutputLength += stepTextSize(step)
@@ -79,6 +90,7 @@ function streamingProgress(message: Message): readonly [number, number, number, 
 function isStreamingMessageAhead(candidate: Message, baseline: Message): boolean {
   const a = streamingProgress(candidate)
   const b = streamingProgress(baseline)
+
   for (let i = 0; i < a.length; i += 1) {
     if (a[i]! !== b[i]!) return a[i]! > b[i]!
   }
@@ -131,6 +143,7 @@ export function upsertMessageByFreshness(
 ): Message[] {
   const index = list.findIndex((item) => item.id === incoming.id)
   if (index === -1) return [...list, incoming]
+
   const current = list[index]!
   const next = preferIncoming ? incoming : pickPreferredMessage(current, incoming)
   if (next === current) return list as Message[]
@@ -154,6 +167,7 @@ export function mergeLoadedMessages(
 ): Message[] {
   const localById = new Map((localList ?? []).map((msg) => [msg.id, msg]))
   const seenIds = new Set<string>()
+
   const merged = remoteList.map((remote) => {
     seenIds.add(remote.id)
     const local = localById.get(remote.id)

@@ -27,6 +27,11 @@ export const UnifiedAgentEventSchema = z.discriminatedUnion('type', [
     input: z.unknown().optional()
   }),
   z.object({
+    type: z.literal('tool_update'),
+    toolCallId: z.string().min(1),
+    input: z.unknown()
+  }),
+  z.object({
     type: z.literal('tool_end'),
     toolCallId: z.string().min(1),
     status: z.enum(['ok', 'error']),

@@ -66,7 +66,9 @@
     "waitingForReply": "等待你回覆",
     "unreadReply": "有未讀回覆",
     "expandAgents": "展開所有智慧體",
-    "collapseAgents": "收合智慧體清單"
+    "collapseAgents": "收合智慧體清單",
+    "expandThreads": "展開所有對話",
+    "collapseThreads": "收合對話清單"
   },
   "files": {
     "frontmatter": "文件中繼資料（YAML）",
@@ -295,6 +297,10 @@
     "askAgentGroup": "針對該分組變更提問"
   },
   "interaction": {
+    "piSessionTitle": "開始新的 Pi 工作階段",
+    "piSessionDetail": "使用該 agent 最近的對話訊息啟動獨立的 Pi 工作階段。Cowoo 會保留原 ACP 工作階段記錄。",
+    "startPiSession": "開始新工作階段",
+    "cancelPiSession": "取消",
     "pendingQueue": "{{count}} 項待處理",
     "approvalTitle": "請求執行權限",
     "allowOnce": "允許本次",
@@ -368,6 +374,7 @@
     "fontSmoothingHint": "在 macOS 上使用灰階平滑處理顯示文字。",
     "advanced": "進階",
     "interfaceGroup": "介面",
+    "compactSidebar": "緊湊側邊欄",
     "typographyGroup": "字體與排版",
     "themeLabel": "主題",
     "themeSystem": "跟隨系統",
@@ -427,6 +434,13 @@
     "customEngineCommand": "執行指令",
     "customEngineFieldsHint": "請輸入指令。名稱可包含文字、數字、空格、點、連字號和底線。",
     "reorderEngine": "調整 {{name}} 的順序（拖曳或使用上下方向鍵）",
+    "engineModelsButton": "模型列表",
+    "engineModels": "{{name}} 模型列表",
+    "engineModelsLoading": "正在查詢模型…",
+    "engineModelsEmpty": "未查詢到模型。",
+    "engineThinkingLevels": "思考層級",
+    "engineThinkingUnavailable": "引擎未提供",
+    "engineUpdateAvailable": "可升級到 {{version}}",
     "configureEngine": "設定 {{name}}",
     "enabledEngines": "已啟用的引擎",
     "inactiveEngines": "未啟用或未安裝",
@@ -772,6 +786,7 @@
     "minute": "分鐘"
   },
   "permissions": {
+    "chooseMode": "選擇權限",
     "title": "權限",
     "ask": "詢問",
     "accept-edits": "允許編輯",
@@ -816,6 +831,8 @@
     "updatedJustNow": "剛剛更新",
     "updatedMinutesAgo": "{{count}} 分鐘前更新",
     "window5h": "5 小時",
+    "windowMonthly": "月",
+    "windowMonthlyLabel": "每月",
     "windowWeekly": "週限額",
     "window5hLabel": "5 小時限額",
     "windowWeeklyLabel": "週限額",

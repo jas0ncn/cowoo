@@ -12,7 +12,7 @@ import type {
   WorkspaceMode
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
-import { readStoredReasoning } from '../engines/turn-reasoning.js'
+import { readStoredReasoning } from '@cowoo/agent-engine'
 
 export interface ProjectRow {
   manager_agent_id: string | null

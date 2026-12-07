@@ -66,7 +66,9 @@
     "waitingForReply": "Esperando tu respuesta",
     "unreadReply": "Respuesta sin leer",
     "expandAgents": "Mostrar todos los agentes",
-    "collapseAgents": "Contraer la lista de agentes"
+    "collapseAgents": "Contraer la lista de agentes",
+    "expandThreads": "Mostrar todos los hilos",
+    "collapseThreads": "Contraer la lista de hilos"
   },
   "files": {
     "frontmatter": "Metadatos del documento (YAML)",
@@ -299,6 +301,10 @@
     "askAgentGroup": "Preguntar sobre los cambios del grupo"
   },
   "interaction": {
+    "piSessionTitle": "Iniciar una sesión nueva de Pi",
+    "piSessionDetail": "La sesión de ACP guardada no se puede reanudar en Pi RPC. Se conservarán los mensajes y la referencia a la sesión anterior.",
+    "startPiSession": "Iniciar nueva sesión",
+    "cancelPiSession": "Cancelar",
     "pendingQueue": "Pendientes: {{count}}",
     "approvalTitle": "Solicitud de permiso",
     "allowOnce": "Permitir una vez",
@@ -372,6 +378,7 @@
     "fontSmoothingHint": "Usar el suavizado de texto en escala de grises en macOS.",
     "advanced": "Opciones avanzadas",
     "interfaceGroup": "Interfaz",
+    "compactSidebar": "Barra lateral compacta",
     "typographyGroup": "Tipografía",
     "themeLabel": "Tema",
     "themeSystem": "Sistema",
@@ -431,6 +438,13 @@
     "customEngineCommand": "Comando ejecutable",
     "customEngineFieldsHint": "Introduce un comando y un nombre con letras, números, espacios, puntos, guiones o guiones bajos.",
     "reorderEngine": "Reordenar {{name}} (arrastra o usa las flechas arriba y abajo)",
+    "engineModelsButton": "Models",
+    "engineModels": "{{name}} models",
+    "engineModelsLoading": "Loading models…",
+    "engineModelsEmpty": "No models found.",
+    "engineThinkingLevels": "Thinking levels",
+    "engineThinkingUnavailable": "Not provided by engine",
+    "engineUpdateAvailable": "Actualización disponible: {{version}}",
     "configureEngine": "Configurar {{name}}",
     "enabledEngines": "Motores habilitados",
     "inactiveEngines": "Deshabilitados o sin instalar",
@@ -776,6 +790,7 @@
     "minute": "Minuto"
   },
   "permissions": {
+    "chooseMode": "Elegir permisos",
     "title": "Permisos",
     "ask": "Preguntar",
     "accept-edits": "Permitir ediciones",
@@ -820,6 +835,8 @@
     "updatedJustNow": "Updated just now",
     "updatedMinutesAgo": "Updated {{count}}m ago",
     "window5h": "5h",
+    "windowMonthly": "Month",
+    "windowMonthlyLabel": "Monthly",
     "windowWeekly": "Weekly",
     "window5hLabel": "5-hour limit",
     "windowWeeklyLabel": "Weekly limit",

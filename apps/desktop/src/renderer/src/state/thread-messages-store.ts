@@ -10,6 +10,7 @@ import type {
 import { create } from 'zustand'
 import { daemonFetch } from '../lib/daemon-client'
 import { applyDaemonMessageEvents } from './thread-message-events'
+import { retainThreadHistory, type ThreadMessageHistory } from './thread-message-history'
 import {
   mergeLoadedMessages,
   ThreadLoadTracker,
@@ -22,14 +23,13 @@ export const EMPTY_QUEUE: readonly QueuedTurnItem[] = []
 const loadTracker = new ThreadLoadTracker()
 const queueSeqByThread = new Map<string, number>()
 
-interface ThreadMessagesState {
-  messagesByThread: Record<string, Message[]>
+interface ThreadMessagesState extends ThreadMessageHistory {
   queueByThread: Record<string, QueuedTurnItem[]>
-  loadingByThread: Record<string, boolean>
   sendingByThread: Record<string, boolean>
   abortingByThread: Record<string, boolean>
   errorByThread: Record<string, string | null>
 
+  retainHistory(threadId: string): string | undefined
   loadMessages(daemon: DaemonRuntimeInfo, threadId: string): Promise<boolean>
   loadQueue(daemon: DaemonRuntimeInfo, threadId: string): Promise<void>
   sendMessage(
@@ -49,37 +49,61 @@ interface ThreadMessagesState {
 }
 
 export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => ({
+  recentThreadIds: [],
   messagesByThread: {},
+  streamingByThread: {},
   queueByThread: {},
   loadingByThread: {},
   sendingByThread: {},
   abortingByThread: {},
   errorByThread: {},
 
+  retainHistory(threadId) {
+    const { changes, evicted } = retainThreadHistory(get(), threadId)
+    if (evicted) loadTracker.evict(evicted)
+    set(changes)
+    return evicted
+  },
+
   async loadMessages(daemon, threadId) {
+    get().retainHistory(threadId)
     const tracker = loadTracker.begin(threadId)
+
     const alreadyLoaded = get().messagesByThread[threadId] !== undefined
     if (!alreadyLoaded) {
       set((state) => ({
         loadingByThread: { ...state.loadingByThread, [threadId]: true }
       }))
     }
+
     try {
       const res = await daemonFetch<{ messages: Message[] }>(
         daemon,
-        `/api/threads/${threadId}/messages`
+        `/api/threads/${threadId}/messages`,
+        {
+          signal: tracker.controller.signal
+        }
       )
+
       if (!loadTracker.finish(threadId, tracker)) return false
-      set((state) => ({
-        messagesByThread: {
-          ...state.messagesByThread,
-          [threadId]: mergeLoadedMessages(state.messagesByThread[threadId], res.messages, tracker)
-        },
-        loadingByThread: { ...state.loadingByThread, [threadId]: false }
-      }))
+
+      set((state) => {
+        const { [threadId]: streaming, ...streamingByThread } = state.streamingByThread
+        const local = state.messagesByThread[threadId] ?? streaming
+
+        return {
+          messagesByThread: {
+            ...state.messagesByThread,
+            [threadId]: mergeLoadedMessages(local, res.messages, tracker)
+          },
+          streamingByThread,
+          loadingByThread: { ...state.loadingByThread, [threadId]: false }
+        }
+      })
       return true
     } catch (error) {
       if (!loadTracker.finish(threadId, tracker)) return false
+
       set((state) => ({
         loadingByThread: { ...state.loadingByThread, [threadId]: false },
         errorByThread: {
@@ -94,12 +118,14 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
   async loadQueue(daemon, threadId) {
     const seq = (queueSeqByThread.get(threadId) ?? 0) + 1
     queueSeqByThread.set(threadId, seq)
+
     try {
       const res = await daemonFetch<{ queue: QueuedTurnItem[] }>(
         daemon,
         `/api/threads/${threadId}/queue`
       )
       if (queueSeqByThread.get(threadId) !== seq) return
+
       set((state) => ({
         queueByThread: { ...state.queueByThread, [threadId]: res.queue }
       }))
@@ -122,6 +148,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
       sendingByThread: { ...state.sendingByThread, [threadId]: true },
       errorByThread: { ...state.errorByThread, [threadId]: null }
     }))
+
     try {
       const res = await daemonFetch<{
         userMessage: Message | null
@@ -139,20 +166,29 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
           ...(diffReferences && diffReferences.length > 0 ? { diffReferences } : {})
         })
       })
+
       set((state) => {
-        let nextList = state.messagesByThread[threadId] ?? []
+        const sendingByThread = { ...state.sendingByThread, [threadId]: false }
+        if (!state.recentThreadIds.includes(threadId)) return { sendingByThread }
+
+        const { [threadId]: streaming, ...streamingByThread } = state.streamingByThread
+        let nextList = state.messagesByThread[threadId] ?? streaming ?? []
+
         if (res.userMessage) {
           loadTracker.recordAuthoritative(threadId, res.userMessage.id)
           nextList = upsertMessageByFreshness(nextList, res.userMessage, false)
         }
+
         const spawned = res.agentMessages ?? (res.agentMessage ? [res.agentMessage] : [])
         for (const msg of spawned) {
           loadTracker.recordAuthoritative(threadId, msg.id)
           nextList = upsertMessageByFreshness(nextList, msg, false)
         }
+
         return {
           messagesByThread: { ...state.messagesByThread, [threadId]: nextList },
-          sendingByThread: { ...state.sendingByThread, [threadId]: false }
+          streamingByThread,
+          sendingByThread
         }
       })
       return res.userMessage
@@ -182,9 +218,11 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
 
   async abortThread(daemon, threadId) {
     if (!threadId || get().abortingByThread[threadId]) return
+
     set((state) => ({
       abortingByThread: { ...state.abortingByThread, [threadId]: true }
     }))
+
     try {
       await daemonFetch<{ aborted: boolean }>(daemon, `/api/threads/${threadId}/abort`, {
         method: 'POST'

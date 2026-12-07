@@ -4,6 +4,7 @@ import type { WorkspaceState } from './workspace-state'
 import {
   moveProject,
   orderProjects,
+  persistWorkspaceNavigation,
   restoreWorkspaceNavigation,
   restoreWorkspaceState,
   saveWorkspaceNavigation
@@ -32,6 +33,7 @@ it('restores collapsed and expanded projects and validates saved thread selectio
     saveWorkspaceNavigation(storage, {
       projectOrder: ['b', 'a'],
       expandedProjectIds: ['b', 'removed'],
+      expandedThreadListProjectIds: ['a'],
       activeProjectId: 'a',
       activeThreadId: 'a2',
       pendingDirectAgentId: null
@@ -51,11 +53,19 @@ it('restores collapsed and expanded projects and validates saved thread selectio
     )
     expect(state.projects.map((p) => p.id)).toEqual(['b', 'a', 'c'])
     expect([...state.expandedProjectIds]).toEqual(['b'])
+    expect([...state.expandedThreadListProjectIds]).toEqual(['a'])
     expect(state.loadProjectChildren).toHaveBeenCalledTimes(2)
     expect(state.activeThreadId).toBe('a2')
+    state.bootstrapped = true
+    const expanded = { ...state, expandedThreadListProjectIds: new Set(['a', 'b']) }
+    persistWorkspaceNavigation(expanded, state)
+    expect(restoreWorkspaceNavigation(storage)?.expandedThreadListProjectIds).toEqual(['a', 'b'])
+    persistWorkspaceNavigation(state, expanded)
+    expect(restoreWorkspaceNavigation(storage)?.expandedThreadListProjectIds).toEqual(['a'])
     saveWorkspaceNavigation(storage, {
       projectOrder: ['a'],
       expandedProjectIds: [],
+      expandedThreadListProjectIds: [],
       activeProjectId: 'a',
       activeThreadId: 'deleted',
       pendingDirectAgentId: null
@@ -67,13 +77,17 @@ it('restores collapsed and expanded projects and validates saved thread selectio
     )
     expect(state.activeThreadId).toBe('a1')
     expect(state.expandedProjectIds.size).toBe(0)
-    saveWorkspaceNavigation(storage, {
-      projectOrder: ['a'],
-      expandedProjectIds: [],
-      activeProjectId: 'a',
-      activeThreadId: null,
-      pendingDirectAgentId: 'lead'
-    })
+    expect(state.expandedThreadListProjectIds.size).toBe(0)
+    storage.setItem(
+      'cowoo.workspace.navigation',
+      JSON.stringify({
+        projectOrder: ['a'],
+        expandedProjectIds: [],
+        activeProjectId: 'a',
+        activeThreadId: null,
+        pendingDirectAgentId: 'lead'
+      })
+    )
     await restoreWorkspaceState(
       [project('a')],
       (patch) => Object.assign(state, patch),
@@ -81,6 +95,7 @@ it('restores collapsed and expanded projects and validates saved thread selectio
     )
     expect(state.activeThreadId).toBeNull()
     expect(state.pendingDirectAgentId).toBe('lead')
+    expect(state.expandedThreadListProjectIds.size).toBe(0)
     data.set('cowoo.workspace.navigation', 'invalid')
     expect(restoreWorkspaceNavigation(storage)).toBeNull()
   } finally {
