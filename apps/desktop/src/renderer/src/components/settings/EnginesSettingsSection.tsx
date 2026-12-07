@@ -9,11 +9,13 @@ import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { AddCustomEngineButton } from './AddCustomEngineButton'
 import { EngineCliRow } from './EngineCliRow'
+import { useEngineUpdates } from './use-engine-updates'
 import { SettingsGroup, SettingsSection } from './SettingsGroup'
 
 export function EnginesSettingsSection() {
   const { t } = useTranslation()
   const engines = useEngineSettingsStore((s) => s.engines)
+  const latestVersion = useEngineUpdates(engines)
   const engineSettings = useEngineSettingsStore((s) => s.engineSettings)
   const modelCatalogs = useEngineSettingsStore((s) => s.modelCatalogs)
   const refreshing = useEngineSettingsStore((s) => s.refreshing)
@@ -115,6 +117,7 @@ export function EnginesSettingsSection() {
               >
                 <EngineCliRow
                   probe={probe}
+                  latestVersion={latestVersion(probe)}
                   settings={engineSettings[probe.engine]!}
                   catalog={modelCatalogs[probe.engine]}
                   onUpdate={(patch) => handleUpdate(probe.engine, patch)}
@@ -179,6 +182,7 @@ export function EnginesSettingsSection() {
             <EngineCliRow
               key={probe.engine}
               probe={probe}
+              latestVersion={latestVersion(probe)}
               settings={engineSettings[probe.engine]!}
               catalog={modelCatalogs[probe.engine]}
               onUpdate={(patch) => handleUpdate(probe.engine, patch)}
