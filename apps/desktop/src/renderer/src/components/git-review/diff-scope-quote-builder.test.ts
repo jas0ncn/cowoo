@@ -124,7 +124,7 @@ describe('diff-scope-quote-builder', () => {
     expect(quote?.deletions).toBe(2)
   })
 
-  it('aggregates >4 multi-selected files into a single group quote to avoid overflowing composer', async () => {
+  it('returns individual file quotes for multi-selected files instead of collapsing into a repo chip', async () => {
     const files: GitStatusFile[] = Array.from({ length: 6 }, (_, i) => ({
       path: `src/f${i}.ts`,
       status: 'modified',
@@ -138,10 +138,16 @@ describe('diff-scope-quote-builder', () => {
       threadId: 'thread-group',
       files: files.map((file) => ({ repo, file }))
     })
-    expect(quotes).toHaveLength(1)
-    expect(quotes[0]?.scope).toBe('repo')
-    expect(quotes[0]?.fileCount).toBe(6)
-    expect(quotes[0]?.additions).toBe(12)
+    expect(quotes).toHaveLength(6)
+    expect(quotes.every((q) => q.scope === 'file')).toBe(true)
+    expect(quotes.map((q) => q.label)).toEqual([
+      'f0.ts',
+      'f1.ts',
+      'f2.ts',
+      'f3.ts',
+      'f4.ts',
+      'f5.ts'
+    ])
   })
 
   it('routes multi-file attribution to origin thread or direct chat when origin thread was deleted', () => {

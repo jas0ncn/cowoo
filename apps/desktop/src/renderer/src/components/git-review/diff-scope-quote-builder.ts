@@ -16,7 +16,9 @@ export interface ScopedChangedFile {
 }
 
 const MAX_INLINE_FILE_PATCH_CHARS = 9_500
-const MAX_MULTI_INDIVIDUAL_CHIPS = 4
+const MAX_MULTI_PATCH_BUDGET_CHARS = 24_000
+const MAX_MULTI_PATCH_FETCH_FILES = 12
+const MAX_MULTI_FILE_QUOTES = 50
 
 export function resolveFilesRoutingOptions(params: {
   readonly files: readonly ScopedChangedFile[]
@@ -174,33 +176,29 @@ export async function buildMultiFileQuotes(params: {
   readonly primaryRoute?: DiffRoutingOption
 }): Promise<DiffQuoteReference[]> {
   if (params.files.length === 0) return []
-  if (params.files.length > MAX_MULTI_INDIVIDUAL_CHIPS) {
-    const firstRepo = params.files[0]!.repo.repoName
-    const singleRepo = params.files.every((f) => f.repo.repoName === firstRepo)
-    const group = buildGroupDiffQuote({
-      scope: 'repo',
-      label: singleRepo ? firstRepo : `${params.files.length} files`,
-      files: params.files,
-      primaryRoute: params.primaryRoute
-    })
-    return group ? [group] : []
-  }
+  const capped = params.files.slice(0, MAX_MULTI_FILE_QUOTES)
+  const shouldFetchPatch = Boolean(params.daemon) && capped.length <= MAX_MULTI_PATCH_FETCH_FILES
+  const perFileLimit = Math.min(
+    MAX_INLINE_FILE_PATCH_CHARS,
+    Math.floor(MAX_MULTI_PATCH_BUDGET_CHARS / capped.length)
+  )
 
   return Promise.all(
-    params.files.map(async ({ repo, file }) => {
-      const qs = new URLSearchParams({
-        repoId: repo.repoId,
-        path: file.path,
-        section: file.section
-      })
-      const patch = params.daemon
-        ? await daemonFetch<ThreadGitFileDiffResponse>(
-            params.daemon,
-            `/api/threads/${encodeURIComponent(params.threadId)}/git/diff?${qs}`
-          )
-            .then((r) => r.patch)
-            .catch(() => '')
-        : ''
+    capped.map(async ({ repo, file }) => {
+      let patch = ''
+      if (shouldFetchPatch && params.daemon) {
+        const qs = new URLSearchParams({
+          repoId: repo.repoId,
+          path: file.path,
+          section: file.section
+        })
+        patch = await daemonFetch<ThreadGitFileDiffResponse>(
+          params.daemon,
+          `/api/threads/${encodeURIComponent(params.threadId)}/git/diff?${qs}`
+        )
+          .then((r) => r.patch.slice(0, perFileLimit))
+          .catch(() => '')
+      }
       return buildFileDiffQuote({
         repoId: repo.repoId,
         repoName: repo.repoName,

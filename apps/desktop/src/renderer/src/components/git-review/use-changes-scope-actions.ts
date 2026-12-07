@@ -3,34 +3,46 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useGitReviewAskStore } from '@/state/git-review-ask-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import {
+  computeDragRangeSelection,
+  computeFileClickSelection,
+  computeFolderClickSelection,
+  flattenVisualScopedFiles,
+  scopedFileKey
+} from './changes-selection-order'
+import {
   buildGroupDiffQuote,
   buildMultiFileQuotes,
   resolveFilesRoutingOptions,
   type ScopedChangedFile
 } from './diff-scope-quote-builder'
 import { dispatchDiffQuotesToComposer } from './diff-selection-dispatch'
+import type { ChangesGroupMode } from './git-agent-groups'
 
-export function scopedFileKey(repoId: string, file: GitStatusFile): string {
-  return `${repoId}:${file.section}:${file.path}`
-}
+export { scopedFileKey } from './changes-selection-order'
+
+type ScopeGroupMeta = { readonly scope: 'folder' | 'repo' | 'agent'; readonly label: string }
 
 export function useChangesScopeActions(params: {
   readonly projectId: string | null
   readonly threadId: string | null
   readonly status: ThreadGitStatusResponse | undefined
+  readonly groupMode: ChangesGroupMode
+  readonly treeMode: boolean
+  readonly activeFileKey: string | null
   readonly visible: boolean
 }) {
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(() => new Set())
   const anchorKeyRef = useRef<string | null>(null)
 
-  const orderedFiles = useMemo<ScopedChangedFile[]>(() => {
-    const out: ScopedChangedFile[] = []
-    for (const repo of params.status?.repos ?? []) {
-      for (const file of repo.staged) out.push({ repo, file })
-      for (const file of repo.unstaged) out.push({ repo, file })
-    }
-    return out
-  }, [params.status?.repos])
+  const orderedFiles = useMemo<ScopedChangedFile[]>(
+    () => flattenVisualScopedFiles(params.status?.repos ?? [], params.groupMode, params.treeMode),
+    [params.status?.repos, params.groupMode, params.treeMode]
+  )
+
+  const orderedKeys = useMemo(
+    () => orderedFiles.map((item) => scopedFileKey(item.repo.repoId, item.file)),
+    [orderedFiles]
+  )
 
   const filesByKey = useMemo(
     () => new Map(orderedFiles.map((item) => [scopedFileKey(item.repo.repoId, item.file), item])),
@@ -46,116 +58,129 @@ export function useChangesScopeActions(params: {
     })
   }, [filesByKey])
 
-  const clearMultiSelection = useCallback(() => {
+  const clearMultiSelection = useCallback((nextAnchorKey?: string | null) => {
     setSelectedKeys(new Set())
-    anchorKeyRef.current = null
+    anchorKeyRef.current = nextAnchorKey ?? null
   }, [])
 
   const toggleMultiSelectFile = useCallback(
     (repo: RepoGitStatus, file: GitStatusFile, mode: 'toggle' | 'range') => {
-      const key = scopedFileKey(repo.repoId, file)
-      if (mode === 'range' && anchorKeyRef.current) {
-        const keys = orderedFiles.map((item) => scopedFileKey(item.repo.repoId, item.file))
-        const a = keys.indexOf(anchorKeyRef.current)
-        const b = keys.indexOf(key)
-        if (a >= 0 && b >= 0) {
-          const [from, to] = a <= b ? [a, b] : [b, a]
-          setSelectedKeys(new Set(keys.slice(from, to + 1)))
-          return
-        }
-      }
-      anchorKeyRef.current = key
+      const clickedKey = scopedFileKey(repo.repoId, file)
       setSelectedKeys((prev) => {
-        const next = new Set(prev)
-        if (next.has(key)) next.delete(key)
-        else next.add(key)
-        return next
+        const result = computeFileClickSelection({
+          orderedKeys,
+          selectedKeys: prev,
+          anchorKey: anchorKeyRef.current,
+          activeFileKey: params.activeFileKey,
+          clickedKey,
+          mode
+        })
+        anchorKeyRef.current = result.anchorKey
+        return result.selectedKeys
       })
     },
-    [orderedFiles]
+    [orderedKeys, params.activeFileKey]
   )
 
-  const resolveRouting = useCallback(
-    (files: readonly ScopedChangedFile[]) => {
-      if (!params.projectId || !params.threadId) return []
-      const ws = useWorkspaceStore.getState()
-      const agents = ws.agentsByProject[params.projectId] ?? EMPTY_AGENTS
-      const threads = ws.threadsByProject[params.projectId] ?? EMPTY_THREADS
-      const project = ws.projects.find((p) => p.id === params.projectId)
-      return resolveFilesRoutingOptions({
-        files,
-        threads,
-        agents,
-        currentThreadId: ws.activeThreadId ?? params.threadId,
-        managerAgentId: project?.managerAgentId
+  const toggleMultiSelectFolder = useCallback(
+    (repo: RepoGitStatus, files: readonly GitStatusFile[], mode: 'toggle' | 'range') => {
+      const folderKeys = files.map((file) => scopedFileKey(repo.repoId, file))
+      setSelectedKeys((prev) => {
+        const result = computeFolderClickSelection({
+          orderedKeys,
+          selectedKeys: prev,
+          anchorKey: anchorKeyRef.current,
+          activeFileKey: params.activeFileKey,
+          folderKeys,
+          mode
+        })
+        anchorKeyRef.current = result.anchorKey
+        return result.selectedKeys
       })
+    },
+    [orderedKeys, params.activeFileKey]
+  )
+
+  const applyDragRange = useCallback(
+    (
+      startKeys: readonly string[],
+      currentKeys: readonly string[],
+      baseSelection: ReadonlySet<string> | null
+    ) => {
+      anchorKeyRef.current = startKeys[0] ?? null
+      setSelectedKeys(
+        computeDragRangeSelection({ orderedKeys, startKeys, currentKeys, baseSelection })
+      )
+    },
+    [orderedKeys]
+  )
+
+  const buildQuotesForScope = useCallback(
+    async (files: readonly ScopedChangedFile[], groupMeta?: ScopeGroupMeta) => {
+      if (!params.projectId || !params.threadId || files.length === 0) return null
+      const ws = useWorkspaceStore.getState()
+      const options = resolveFilesRoutingOptions({
+        files,
+        threads: ws.threadsByProject[params.projectId] ?? EMPTY_THREADS,
+        agents: ws.agentsByProject[params.projectId] ?? EMPTY_AGENTS,
+        currentThreadId: ws.activeThreadId ?? params.threadId,
+        managerAgentId: ws.projects.find((p) => p.id === params.projectId)?.managerAgentId
+      })
+      const primary = options[0]
+      if (!primary) return null
+      const quotes = groupMeta
+        ? [buildGroupDiffQuote({ ...groupMeta, files, primaryRoute: primary })].filter(
+            (q): q is NonNullable<typeof q> => q !== null
+          )
+        : await buildMultiFileQuotes({
+            daemon: ws.daemon,
+            threadId: params.threadId,
+            files,
+            primaryRoute: primary
+          })
+      return quotes.length > 0 ? { options, primary, quotes } : null
     },
     [params.projectId, params.threadId]
   )
 
   const quoteScope = useCallback(
-    async (
-      files: readonly ScopedChangedFile[],
-      groupMeta?: { readonly scope: 'folder' | 'repo' | 'agent'; readonly label: string }
-    ) => {
-      if (!params.projectId || !params.threadId || files.length === 0) return
-      const options = resolveRouting(files)
-      const primary = options[0]
-      if (!primary) return
-      const daemon = useWorkspaceStore.getState().daemon
-      const quotes = groupMeta
-        ? [buildGroupDiffQuote({ ...groupMeta, files, primaryRoute: primary })].filter(
-            (q): q is NonNullable<typeof q> => q !== null
-          )
-        : await buildMultiFileQuotes({
-            daemon,
-            threadId: params.threadId,
-            files,
-            primaryRoute: primary
-          })
-      if (quotes.length === 0) return
-      const target = dispatchDiffQuotesToComposer(params.projectId, primary, quotes)
+    async (files: readonly ScopedChangedFile[], groupMeta?: ScopeGroupMeta) => {
+      if (!params.projectId) return
+      const built = await buildQuotesForScope(files, groupMeta)
+      if (!built) return
+      const target = dispatchDiffQuotesToComposer(params.projectId, built.primary, built.quotes)
       if (target) useGitReviewAskStore.getState().showAddedToast(target)
     },
-    [params.projectId, params.threadId, resolveRouting]
+    [params.projectId, buildQuotesForScope]
   )
 
   const askScope = useCallback(
-    async (
-      files: readonly ScopedChangedFile[],
-      groupMeta?: { readonly scope: 'folder' | 'repo' | 'agent'; readonly label: string }
-    ) => {
-      if (!params.projectId || !params.threadId || files.length === 0) return
-      const options = resolveRouting(files)
-      const primary = options[0]
-      if (!primary) return
-      const daemon = useWorkspaceStore.getState().daemon
-      const quotes = groupMeta
-        ? [buildGroupDiffQuote({ ...groupMeta, files, primaryRoute: primary })].filter(
-            (q): q is NonNullable<typeof q> => q !== null
-          )
-        : await buildMultiFileQuotes({
-            daemon,
-            threadId: params.threadId,
-            files,
-            primaryRoute: primary
-          })
-      if (quotes.length === 0) return
+    async (files: readonly ScopedChangedFile[], groupMeta?: ScopeGroupMeta) => {
+      if (!params.projectId || !params.threadId) return
+      const built = await buildQuotesForScope(files, groupMeta)
+      if (!built) return
       useGitReviewAskStore.getState().openScopeAsk({
         projectId: params.projectId,
         threadId: params.threadId,
-        quotes,
-        routingOptions: options
+        quotes: built.quotes,
+        routingOptions: built.options
       })
     },
-    [params.projectId, params.threadId, resolveRouting]
+    [params.projectId, params.threadId, buildQuotesForScope]
   )
 
-  const selectedFiles = useMemo(
-    () =>
-      orderedFiles.filter((item) => selectedKeys.has(scopedFileKey(item.repo.repoId, item.file))),
-    [orderedFiles, selectedKeys]
-  )
+  const selectedFiles = useMemo(() => {
+    const out: ScopedChangedFile[] = []
+    const seen = new Set<string>()
+    for (const item of orderedFiles) {
+      const key = scopedFileKey(item.repo.repoId, item.file)
+      if (selectedKeys.has(key) && !seen.has(key)) {
+        seen.add(key)
+        out.push(item)
+      }
+    }
+    return out
+  }, [orderedFiles, selectedKeys])
 
   useEffect(() => {
     if (!params.visible || selectedFiles.length === 0) return
@@ -172,10 +197,10 @@ export function useChangesScopeActions(params: {
         clearMultiSelection()
       } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        void askScope(selectedFiles).then(clearMultiSelection)
+        void askScope(selectedFiles).then(() => clearMultiSelection())
       } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'l') {
         event.preventDefault()
-        void quoteScope(selectedFiles).then(clearMultiSelection)
+        void quoteScope(selectedFiles).then(() => clearMultiSelection())
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -187,6 +212,8 @@ export function useChangesScopeActions(params: {
     selectedFiles,
     clearMultiSelection,
     toggleMultiSelectFile,
+    toggleMultiSelectFolder,
+    applyDragRange,
     quoteScope,
     askScope
   }

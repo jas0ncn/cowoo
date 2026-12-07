@@ -94,7 +94,7 @@ export const SendMessageInputSchema = z
       .optional(),
     content: z.string().trim(),
     attachments: z.array(MessageImageAttachmentSchema).max(8).optional(),
-    diffReferences: z.array(DiffQuoteReferenceSchema).max(12).optional()
+    diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional()
   })
   .refine(
     (data) =>

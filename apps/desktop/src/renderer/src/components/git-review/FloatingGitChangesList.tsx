@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import type { WorkspaceGitDiffTab } from '@/state/workspace-tool-tabs'
+import { scopedFileKey } from './changes-selection-order'
 import type { ScopedChangedFile } from './diff-scope-quote-builder'
 import type { ChangesGroupMode } from './git-agent-groups'
 import { GitAgentChangesList } from './GitAgentChangesList'
@@ -21,6 +22,7 @@ export function FloatingGitChangesList({
   selectedFileKeys,
   onDismiss,
   onToggleMultiSelect,
+  onToggleMultiSelectFolder,
   onClearMultiSelect,
   onQuoteScope,
   onAskScope
@@ -36,7 +38,12 @@ export function FloatingGitChangesList({
   readonly selectedFileKeys: ReadonlySet<string>
   onDismiss(): void
   onToggleMultiSelect(repo: RepoGitStatus, file: GitStatusFile, mode: 'toggle' | 'range'): void
-  onClearMultiSelect(): void
+  onToggleMultiSelectFolder(
+    repo: RepoGitStatus,
+    files: GitStatusFile[],
+    mode: 'toggle' | 'range'
+  ): void
+  onClearMultiSelect(nextAnchorKey?: string | null): void
   onQuoteScope(
     files: readonly ScopedChangedFile[],
     groupMeta?: { readonly scope: 'folder' | 'repo' | 'agent'; readonly label: string }
@@ -92,7 +99,7 @@ export function FloatingGitChangesList({
       onToggleMultiSelect(targetRepo, file, 'toggle')
       return
     }
-    if (selectedFileKeys.size > 0) onClearMultiSelect()
+    onClearMultiSelect(scopedFileKey(targetRepo.repoId, file))
     useUiShellStore.getState().openTool({
       kind: 'git-diff',
       projectId,
@@ -158,6 +165,7 @@ export function FloatingGitChangesList({
         activeDiff={activeDiff}
         selectedFileKeys={selectedFileKeys}
         onSelectFile={selectFile}
+        onSelectFolder={onToggleMultiSelectFolder}
         onOpenSourceFile={openSourceFile}
         onQuoteFile={quoteFile}
         onAskFile={askFile}
@@ -183,6 +191,7 @@ export function FloatingGitChangesList({
           }
           selectedFileKeys={selectedFileKeys}
           onSelectFile={selectFile}
+          onSelectFolder={onToggleMultiSelectFolder}
           onOpenSourceFile={openSourceFile}
           onQuoteFile={quoteFile}
           onAskFile={askFile}

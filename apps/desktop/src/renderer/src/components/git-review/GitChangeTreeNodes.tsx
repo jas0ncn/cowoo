@@ -1,6 +1,6 @@
 import type { GitStatusFile } from '@cowoo/shared'
 import { ChevronRight, CornerDownLeft, MessageSquare } from 'lucide-react'
-import { Fragment, memo, useState } from 'react'
+import { Fragment, memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
 import {
@@ -71,31 +71,63 @@ const FolderRow = memo(function FolderRow({
 }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(true)
+  const folderFiles = useMemo(() => collectFolderFiles(node), [node])
+  const folderRowKeys = useMemo(
+    () => folderFiles.map((f) => `${handlers.repoId}:${f.section}:${f.path}`).join('\n'),
+    [folderFiles, handlers.repoId]
+  )
+  const allSelected =
+    folderFiles.length > 0 &&
+    folderFiles.every((f) => handlers.selectedFileKeys?.has(`${f.section}:${f.path}`) === true)
 
   return (
     <li>
       <div
         role="button"
         tabIndex={0}
+        data-change-row-kind="folder"
+        data-change-row-keys={folderRowKeys}
         aria-expanded={expanded}
+        aria-selected={allSelected || undefined}
         title={node.path}
         style={{ paddingLeft: `${depth * 11 + 6}px` }}
-        onClick={() => setExpanded((prev) => !prev)}
+        onMouseDown={(e) => {
+          if (e.shiftKey) e.preventDefault()
+        }}
+        onClick={(e) => {
+          if (e.shiftKey) {
+            handlers.onSelectFolder?.(folderFiles, 'range')
+            return
+          }
+          if (e.metaKey || e.ctrlKey || handlers.hasMultiSelection) {
+            handlers.onSelectFolder?.(folderFiles, 'toggle')
+            return
+          }
+          setExpanded((prev) => !prev)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
             setExpanded((prev) => !prev)
           }
         }}
-        className="group flex h-[22px] w-full items-center justify-between gap-1 rounded-sm pr-1 text-left text-[12px] text-foreground outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+        className={cn(
+          'group flex h-[22px] w-full items-center justify-between gap-1 rounded-sm pr-1 text-left text-[12px] text-foreground outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring',
+          allSelected ? 'bg-brand-soft/65 font-medium' : 'hover:bg-accent'
+        )}
       >
         <span className="flex min-w-0 items-center gap-1">
-          <ChevronRight
-            className={cn(
-              'size-3 shrink-0 text-muted-foreground transition-transform',
-              expanded && 'rotate-90'
-            )}
-          />
+          <button
+            type="button"
+            aria-label={expanded ? t('common.collapse', 'Collapse') : t('common.expand', 'Expand')}
+            onClick={(e) => {
+              e.stopPropagation()
+              setExpanded((prev) => !prev)
+            }}
+            className="inline-flex size-3.5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+          >
+            <ChevronRight className={cn('size-3 transition-transform', expanded && 'rotate-90')} />
+          </button>
           <span className="truncate">
             {node.segments.map((seg, idx) => (
               <Fragment key={`${seg}-${idx}`}>
@@ -114,7 +146,7 @@ const FolderRow = memo(function FolderRow({
                 aria-label={t('diff.quoteFolder', 'Add folder changes to composer')}
                 onClick={(e) => {
                   e.stopPropagation()
-                  handlers.onQuoteFolder?.(node.path, collectFolderFiles(node))
+                  handlers.onQuoteFolder?.(node.path, folderFiles)
                 }}
                 className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
               >
@@ -128,7 +160,7 @@ const FolderRow = memo(function FolderRow({
                 aria-label={t('diff.askFolder', 'Ask about folder changes')}
                 onClick={(e) => {
                   e.stopPropagation()
-                  handlers.onAskFolder?.(node.path, collectFolderFiles(node))
+                  handlers.onAskFolder?.(node.path, folderFiles)
                 }}
                 className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
               >

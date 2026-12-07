@@ -119,7 +119,7 @@ export function GitDiffInlineAskCard({
       </div>
 
       {fileTags && fileTags.length > 1 && (
-        <div className="mb-2 flex flex-wrap gap-1">
+        <div className="mb-2 flex max-h-20 flex-wrap gap-1 overflow-y-auto">
           {fileTags.map((tag) => (
             <span
               key={tag.key}

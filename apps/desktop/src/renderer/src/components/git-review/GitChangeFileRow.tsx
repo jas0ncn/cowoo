@@ -12,9 +12,12 @@ export interface GitFileSelectModifiers {
 }
 
 export interface GitChangeRowHandlers {
+  readonly repoId: string
   readonly activeKey: string | null
   readonly selectedFileKeys?: ReadonlySet<string>
+  readonly hasMultiSelection?: boolean
   onSelectFile(file: GitStatusFile, modifiers: GitFileSelectModifiers): void
+  onSelectFolder?(files: GitStatusFile[], mode: 'toggle' | 'range'): void
   onOpenSourceFile(file: GitStatusFile): void
   onQuoteFile(file: GitStatusFile): void
   onAskFile(file: GitStatusFile): void
@@ -30,6 +33,7 @@ interface FileRowProps extends GitChangeRowHandlers {
 }
 
 export const GitChangeFileRow = memo(function GitChangeFileRow({
+  repoId,
   file,
   name,
   depth,
@@ -43,6 +47,7 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
 }: FileRowProps) {
   const { t } = useTranslation()
   const key = `${file.section}:${file.path}`
+  const scopedKey = `${repoId}:${key}`
   const isActive = activeKey === key
   const isMultiSelected = selectedFileKeys?.has(key) === true
   const highlighted = isMultiSelected || (isActive && (selectedFileKeys?.size ?? 0) === 0)
@@ -55,10 +60,15 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
       <div
         role="button"
         tabIndex={0}
+        data-change-row-kind="file"
+        data-change-row-key={scopedKey}
         aria-current={isActive || undefined}
         aria-selected={isMultiSelected || undefined}
         title={file.path}
         style={{ paddingLeft: `${depth * 11 + 14}px` }}
+        onMouseDown={(e) => {
+          if (e.shiftKey) e.preventDefault()
+        }}
         onClick={(e) => {
           const toggle = e.metaKey || e.ctrlKey
           const range = e.shiftKey

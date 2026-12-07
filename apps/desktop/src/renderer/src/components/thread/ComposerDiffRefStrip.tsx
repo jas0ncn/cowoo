@@ -34,7 +34,7 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
   if (refs.length === 0) return null
 
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-1.5 px-0.5">
+    <div className="mb-2 flex max-h-24 flex-wrap items-center gap-1.5 overflow-y-auto px-0.5">
       {refs.map((ref) => {
         const scope = ref.scope ?? 'line'
         const name =

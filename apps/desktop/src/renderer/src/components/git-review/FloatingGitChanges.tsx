@@ -10,6 +10,7 @@ import { FloatingGitChangesList } from './FloatingGitChangesList'
 import type { ChangesGroupMode } from './git-agent-groups'
 import { GitMultiSelectDock } from './GitMultiSelectDock'
 import { useChangesAutoRefresh } from './use-changes-auto-refresh'
+import { useChangesDragSelect } from './use-changes-drag-select'
 import {
   CHANGES_DRAWER_WIDTH_KEY,
   FLOATING_CHANGES_ID,
@@ -54,6 +55,7 @@ export function FloatingGitChanges({
   const [treeMode, setTreeMode] = useState(true)
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const [visited, setVisited] = useState(false)
   const visible = Boolean(projectId && threadId && open === true)
   useEffect(() => {
@@ -68,6 +70,10 @@ export function FloatingGitChanges({
     onOpenChange
   })
 
+  const activeFileKey = activeDiff
+    ? `${activeDiff.repoId}:${activeDiff.section}:${activeDiff.path}`
+    : null
+
   const { onDrawerFocusCapture, onDrawerBlurCapture, onDrawerPointerDownCapture } =
     useChangesAutoRefresh({
       threadId,
@@ -78,12 +84,23 @@ export function FloatingGitChanges({
         thread?.workspaceMode,
         thread?.workspaceMode === 'worktree' ? thread.worktrees : repos
       ]),
-      activeDiffKey: activeDiff
-        ? `${activeDiff.repoId}:${activeDiff.section}:${activeDiff.path}`
-        : null
+      activeDiffKey: activeFileKey
     })
 
-  const scopeActions = useChangesScopeActions({ projectId, threadId, status, visible })
+  const scopeActions = useChangesScopeActions({
+    projectId,
+    threadId,
+    status,
+    groupMode,
+    treeMode,
+    activeFileKey,
+    visible
+  })
+  const dragSelect = useChangesDragSelect({
+    scrollRef,
+    selectedKeys: scopeActions.selectedKeys,
+    onApplyDragRange: scopeActions.applyDragRange
+  })
   const totalFiles = status?.totalFiles ?? 0
 
   return (
@@ -148,7 +165,12 @@ export function FloatingGitChanges({
             </div>
           )}
 
-          <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 py-1">
+          <div
+            ref={scrollRef}
+            onPointerDown={dragSelect.onPointerDown}
+            onClickCapture={dragSelect.onClickCapture}
+            className="relative min-h-0 flex-1 select-none overflow-y-auto overscroll-contain px-1.5 py-1"
+          >
             <FloatingGitChangesList
               projectId={projectId}
               threadId={threadId}
@@ -161,6 +183,7 @@ export function FloatingGitChanges({
               selectedFileKeys={scopeActions.selectedKeys}
               onDismiss={() => onOpenChange(false)}
               onToggleMultiSelect={scopeActions.toggleMultiSelectFile}
+              onToggleMultiSelectFolder={scopeActions.toggleMultiSelectFolder}
               onClearMultiSelect={scopeActions.clearMultiSelection}
               onQuoteScope={scopeActions.quoteScope}
               onAskScope={scopeActions.askScope}
@@ -170,14 +193,14 @@ export function FloatingGitChanges({
               onAsk={() =>
                 void scopeActions
                   .askScope(scopeActions.selectedFiles)
-                  .then(scopeActions.clearMultiSelection)
+                  .then(() => scopeActions.clearMultiSelection())
               }
               onQuote={() =>
                 void scopeActions
                   .quoteScope(scopeActions.selectedFiles)
-                  .then(scopeActions.clearMultiSelection)
+                  .then(() => scopeActions.clearMultiSelection())
               }
-              onClear={scopeActions.clearMultiSelection}
+              onClear={() => scopeActions.clearMultiSelection()}
             />
           </div>
 

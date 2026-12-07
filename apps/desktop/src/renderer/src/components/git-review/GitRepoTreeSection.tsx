@@ -14,6 +14,7 @@ interface GitRepoTreeSectionProps {
   readonly activeFileKey: string | null
   readonly selectedFileKeys: ReadonlySet<string>
   onSelectFile(repo: RepoGitStatus, file: GitStatusFile, modifiers: GitFileSelectModifiers): void
+  onSelectFolder(repo: RepoGitStatus, files: GitStatusFile[], mode: 'toggle' | 'range'): void
   onOpenSourceFile(repo: RepoGitStatus, file: GitStatusFile): void
   onQuoteFile(repo: RepoGitStatus, file: GitStatusFile): void
   onAskFile(repo: RepoGitStatus, file: GitStatusFile): void
@@ -29,6 +30,7 @@ export const GitRepoTreeSection = memo(function GitRepoTreeSection({
   activeFileKey,
   selectedFileKeys,
   onSelectFile,
+  onSelectFolder,
   onOpenSourceFile,
   onQuoteFile,
   onAskFile,
@@ -62,10 +64,14 @@ export const GitRepoTreeSection = memo(function GitRepoTreeSection({
   }, [selectedFileKeys, repo.repoId])
 
   const rowHandlers = {
+    repoId: repo.repoId,
     activeKey: activeFileKey,
     selectedFileKeys: repoSelectedKeys,
+    hasMultiSelection: selectedFileKeys.size > 0,
     onSelectFile: (file: GitStatusFile, modifiers: GitFileSelectModifiers) =>
       onSelectFile(repo, file, modifiers),
+    onSelectFolder: (files: GitStatusFile[], mode: 'toggle' | 'range') =>
+      onSelectFolder(repo, files, mode),
     onOpenSourceFile: (file: GitStatusFile) => onOpenSourceFile(repo, file),
     onQuoteFile: (file: GitStatusFile) => onQuoteFile(repo, file),
     onAskFile: (file: GitStatusFile) => onAskFile(repo, file),
