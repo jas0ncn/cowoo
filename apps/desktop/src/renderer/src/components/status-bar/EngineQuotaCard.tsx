@@ -180,9 +180,9 @@ export function EngineQuotaCard({ quota, now }: { quota: EngineQuotaSnapshot; no
       ) : null}
 
       {statusMessage && (quota.status === 'error' || quota.status === 'unavailable') ? (
-        <div className="flex items-start gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 text-[11px] text-muted-foreground">
-          <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-          <span className="leading-snug">{statusMessage}</span>
+        <div className="flex items-start gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">
+          <AlertCircle aria-hidden="true" className="h-[1lh] w-3.5 shrink-0 text-amber-500" />
+          <span>{statusMessage}</span>
         </div>
       ) : null}
     </div>
