@@ -1,9 +1,15 @@
 import type { EngineModelCatalog, EngineProbeStatus } from '@cowoo/shared'
-import { List, RefreshCw } from 'lucide-react'
+import { List, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
@@ -59,16 +65,25 @@ export function EngineModelsDialog({ probe, label }: { probe: EngineProbeStatus;
         <List className="size-4" />
         <span>{t('settings.engineModelsButton')}</span>
       </Button>
-      <DialogContent aria-describedby={undefined} className="flex max-h-[75vh] flex-col">
-        <DialogHeader>
+      <DialogContent
+        aria-describedby={undefined}
+        showClose={false}
+        className="flex max-h-[75vh] flex-col"
+      >
+        <DialogHeader className="flex items-center justify-between gap-3 space-y-0 pr-0">
           <DialogTitle>{t('settings.engineModels', { name: label })}</DialogTitle>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="secondary" size="sm" disabled={loading} onClick={() => void refresh()}>
+              <RefreshCw className={loading ? 'size-3.5 animate-spin' : 'size-3.5'} />
+              {t('settings.refreshClis')}
+            </Button>
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon-sm" aria-label={t('common.close', 'Close')}>
+                <X className="size-4" />
+              </Button>
+            </DialogClose>
+          </div>
         </DialogHeader>
-        <div className="flex justify-end">
-          <Button variant="secondary" size="sm" disabled={loading} onClick={() => void refresh()}>
-            <RefreshCw className={loading ? 'size-3.5 animate-spin' : 'size-3.5'} />
-            {t('settings.refreshClis')}
-          </Button>
-        </div>
         {loading ? (
           <p className="text-xs text-muted-foreground">{t('settings.engineModelsLoading')}</p>
         ) : null}
