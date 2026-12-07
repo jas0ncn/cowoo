@@ -1,5 +1,5 @@
 import type { GitStatusFile, RepoGitStatus } from '@cowoo/shared'
-import { Check, ChevronRight, Minus, Plus, Undo2 } from 'lucide-react'
+import { ChevronRight, Minus, Plus, Undo2 } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
@@ -89,15 +89,11 @@ export const GitRepoTreeSection = memo(function GitRepoTreeSection({
             </span>
           )}
         </span>
-        <span className="flex shrink-0 items-center gap-1 font-mono text-[10.5px] font-normal text-muted-foreground">
-          {repo.ahead > 0 && <span>↑{repo.ahead}</span>}
-          {repo.behind > 0 && <span>↓{repo.behind}</span>}
-          {total > 0 ? (
-            <span className="tabular-nums">{total}</span>
-          ) : (
-            <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
-          )}
-        </span>
+        {total > 0 && (
+          <span className="shrink-0 font-mono text-[10.5px] font-normal tabular-nums text-muted-foreground">
+            {total}
+          </span>
+        )}
       </button>
 
       {expanded && total > 0 && (

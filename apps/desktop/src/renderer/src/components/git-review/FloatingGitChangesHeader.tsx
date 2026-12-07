@@ -48,21 +48,19 @@ export function FloatingGitChangesHeader({
           )}
         </span>
         <div className="flex shrink-0 items-center gap-0.5">
-          {groupMode === 'repo' && (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              title={
-                treeMode ? t('diff.viewFlat', 'View as list') : t('diff.viewTree', 'View as tree')
-              }
-              aria-label={
-                treeMode ? t('diff.viewFlat', 'View as list') : t('diff.viewTree', 'View as tree')
-              }
-              onClick={onToggleTreeMode}
-            >
-              {treeMode ? <List className="size-3.5" /> : <ListTree className="size-3.5" />}
-            </Button>
-          )}
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            title={
+              treeMode ? t('diff.viewFlat', 'View as list') : t('diff.viewTree', 'View as tree')
+            }
+            aria-label={
+              treeMode ? t('diff.viewFlat', 'View as list') : t('diff.viewTree', 'View as tree')
+            }
+            onClick={onToggleTreeMode}
+          >
+            {treeMode ? <List className="size-3.5" /> : <ListTree className="size-3.5" />}
+          </Button>
           <Button
             size="icon-xs"
             variant="ghost"

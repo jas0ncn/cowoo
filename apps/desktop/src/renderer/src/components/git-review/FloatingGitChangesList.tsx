@@ -108,27 +108,43 @@ export function FloatingGitChangesList({
     await runAction(() => useGitReviewStore.getState().discardFiles(threadId, repoId, [file.path]))
   }
 
+  const stageFiles = async (repoId: string, input: { paths?: string[]; all?: boolean }) => {
+    await runAction(() => useGitReviewStore.getState().stageFiles(threadId, { repoId, ...input }))
+  }
+
+  const unstageFiles = async (repoId: string, input: { paths?: string[]; all?: boolean }) => {
+    await runAction(() => useGitReviewStore.getState().unstageFiles(threadId, { repoId, ...input }))
+  }
+
+  const discardPaths = async (repoId: string, label: string, paths: string[]) => {
+    if (
+      paths.length === 0 ||
+      !window.confirm(
+        t('diff.confirmDiscardFolder', {
+          count: paths.length,
+          path: label,
+          defaultValue: 'Discard all {{count}} unstaged changes in {{path}}?'
+        })
+      )
+    ) {
+      return
+    }
+    await runAction(() => useGitReviewStore.getState().discardFiles(threadId, repoId, paths))
+  }
+
   if (groupMode === 'agent') {
     return (
       <GitAgentChangesList
         repos={status.repos}
-        activeFileKey={
-          activeDiff ? `${activeDiff.repoId}:${activeDiff.section}:${activeDiff.path}` : null
-        }
+        treeMode={treeMode}
+        activeDiff={activeDiff}
         busy={busy}
         onSelectFile={selectFile}
         onOpenSourceFile={openSourceFile}
-        onStageFile={(repoId, file) =>
-          void runAction(() =>
-            useGitReviewStore.getState().stageFiles(threadId, { repoId, paths: [file.path] })
-          )
-        }
-        onUnstageFile={(repoId, file) =>
-          void runAction(() =>
-            useGitReviewStore.getState().unstageFiles(threadId, { repoId, paths: [file.path] })
-          )
-        }
-        onDiscardFile={(repoId, file) => void discardSingleFile(repoId, file)}
+        onStageFiles={stageFiles}
+        onUnstageFiles={unstageFiles}
+        onDiscardFile={discardSingleFile}
+        onDiscardPaths={discardPaths}
       />
     )
   }
@@ -148,34 +164,10 @@ export function FloatingGitChangesList({
           busy={busy}
           onSelectFile={selectFile}
           onOpenSourceFile={openSourceFile}
-          onStageFiles={async (repoId, input) => {
-            await runAction(() =>
-              useGitReviewStore.getState().stageFiles(threadId, { repoId, ...input })
-            )
-          }}
-          onUnstageFiles={async (repoId, input) => {
-            await runAction(() =>
-              useGitReviewStore.getState().unstageFiles(threadId, { repoId, ...input })
-            )
-          }}
+          onStageFiles={stageFiles}
+          onUnstageFiles={unstageFiles}
           onDiscardFile={discardSingleFile}
-          onDiscardPaths={async (repoId, label, paths) => {
-            if (
-              paths.length === 0 ||
-              !window.confirm(
-                t('diff.confirmDiscardFolder', {
-                  count: paths.length,
-                  path: label,
-                  defaultValue: 'Discard all {{count}} unstaged changes in {{path}}?'
-                })
-              )
-            ) {
-              return
-            }
-            await runAction(() =>
-              useGitReviewStore.getState().discardFiles(threadId, repoId, paths)
-            )
-          }}
+          onDiscardPaths={discardPaths}
           onCommit={async (repoId, msg) => {
             const res = await runAction(() =>
               useGitReviewStore.getState().commitRepo(threadId, repoId, msg)
