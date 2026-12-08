@@ -25,6 +25,28 @@ export type ExternalSessionGroupKey = z.infer<typeof ExternalSessionGroupKeySche
 export const SessionGroupKeySchema = z.enum(['cowoo', 'codex', 'cursor', 'antigravity', 'claude'])
 export type SessionGroupKey = z.infer<typeof SessionGroupKeySchema>
 
+export const ExternalSessionViewModeSchema = z.enum(['by_project', 'by_time'])
+export type ExternalSessionViewMode = z.infer<typeof ExternalSessionViewModeSchema>
+
+export const ExternalSessionProjectGroupKindSchema = z.enum([
+  'cowoo_project',
+  'git_repo',
+  'directory',
+  'ungrouped'
+])
+export type ExternalSessionProjectGroupKind = z.infer<
+  typeof ExternalSessionProjectGroupKindSchema
+>
+
+export const ExternalSessionGroupBadgeSchema = z.object({
+  id: z.string().min(1),
+  kind: ExternalSessionProjectGroupKindSchema,
+  label: z.string().min(1),
+  disambiguator: z.string().nullable().default(null),
+  pathMissing: z.boolean().default(false)
+})
+export type ExternalSessionGroupBadge = z.infer<typeof ExternalSessionGroupBadgeSchema>
+
 export const MAX_SESSION_MENTIONS_PER_MESSAGE = 5
 export const COWOO_SESSION_DRAG_MIME = 'application/x-cowoo-session-ref'
 
@@ -74,7 +96,8 @@ export const SessionSummarySchema = z.object({
   createdAt: z.number().int(),
   turnCount: z.number().int().nonnegative(),
   hasArtifacts: z.boolean().default(false),
-  available: z.boolean().default(true)
+  available: z.boolean().default(true),
+  projectGroup: ExternalSessionGroupBadgeSchema.optional()
 })
 export type SessionSummary = z.infer<typeof SessionSummarySchema>
 
@@ -128,6 +151,44 @@ export const ExternalSessionsListResponseSchema = z.object({
   hasMore: z.boolean().default(false)
 })
 export type ExternalSessionsListResponse = z.infer<typeof ExternalSessionsListResponseSchema>
+
+export const ExternalSessionProjectGroupSchema = z.object({
+  id: z.string().min(1),
+  kind: ExternalSessionProjectGroupKindSchema,
+  label: z.string().min(1),
+  disambiguator: z.string().nullable().default(null),
+  projectId: z.string().nullable().default(null),
+  canonicalPath: z.string().nullable().default(null),
+  paths: z.array(z.string()).default([]),
+  pathMissing: z.boolean().default(false),
+  total: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+  latestUpdatedAt: z.number().int(),
+  sessions: z.array(SessionSummarySchema)
+})
+export type ExternalSessionProjectGroup = z.infer<typeof ExternalSessionProjectGroupSchema>
+
+export const ExternalSessionsGroupedResponseSchema = z.object({
+  totalSessions: z.number().int().nonnegative(),
+  totalRegularGroups: z.number().int().nonnegative(),
+  hasMoreGroups: z.boolean(),
+  remainingRegularGroups: z.number().int().nonnegative(),
+  availableSourceGroups: z.array(ExternalSessionGroupKeySchema),
+  groups: z.array(ExternalSessionProjectGroupSchema),
+  ungrouped: ExternalSessionProjectGroupSchema.nullable(),
+  activeGroupId: z.string().nullable().default(null)
+})
+export type ExternalSessionsGroupedResponse = z.infer<typeof ExternalSessionsGroupedResponseSchema>
+
+export const ExternalSessionGroupSessionsResponseSchema = z.object({
+  groupId: z.string().min(1),
+  total: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+  sessions: z.array(SessionSummarySchema)
+})
+export type ExternalSessionGroupSessionsResponse = z.infer<
+  typeof ExternalSessionGroupSessionsResponseSchema
+>
 
 export const ProjectExternalSessionsResponseSchema = ExternalSessionsListResponseSchema.extend({
   projectId: z.string().min(1)
