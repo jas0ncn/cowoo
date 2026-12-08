@@ -204,17 +204,25 @@ async function collectRepoStatus(
     await runGitReadOnly(repoPath, ['diff', '--cached', '--numstat', '-z'])
   )
   const unstagedStats = parseNumstatZ(await runGitReadOnly(repoPath, ['diff', '--numstat', '-z']))
-  const { staged, unstaged } = parsePorcelainStatus(porcelain, stagedStats, unstagedStats)
+  const parsed = parsePorcelainStatus(porcelain, stagedStats, unstagedStats)
 
   if (db) {
-    const dirtyPaths = new Set([...staged, ...unstaged].map((f) => f.path))
+    // Prune against the repository's full dirty set before applying any thread subdirectory filter.
+    const dirtyPaths = new Set([...parsed.staged, ...parsed.unstaged].map((f) => f.path))
     pruneRepoAttributions(db, repoRealpath, headSha, dirtyPaths, statusStartedAt)
     const attrsByFile = listRepoAttributionSummaries(db, repoRealpath, headSha)
-    for (const file of [...staged, ...unstaged]) {
+    for (const file of [...parsed.staged, ...parsed.unstaged]) {
       const list = attrsByFile.get(file.path)
       if (list && list.length > 0) file.attributions = list
     }
   }
+
+  const inScope = (filePath: string) =>
+    !target.scopePathPrefix ||
+    filePath === target.scopePathPrefix ||
+    filePath.startsWith(`${target.scopePathPrefix}/`)
+  const staged = parsed.staged.filter((f) => inScope(f.path))
+  const unstaged = parsed.unstaged.filter((f) => inScope(f.path))
 
   return {
     repoId: target.repoId,
@@ -284,7 +292,11 @@ export async function collectThreadGitFileDiff(
   const target = await findTargetRepo(project, thread, query.repoId)
   const filePath = normalizeAndValidateRepoPath(target.repoPath, query.path)
   const status = await detectFileStatus(target.repoPath, filePath, query.section)
-  const workspaceFilePath = `${target.workspacePrefix}/${filePath}`
+  const relWithinScope =
+    target.scopePathPrefix && filePath.startsWith(`${target.scopePathPrefix}/`)
+      ? filePath.slice(target.scopePathPrefix.length + 1)
+      : filePath
+  const workspaceFilePath = `${target.workspacePrefix}/${relWithinScope}`
   const lineAttributions = db
     ? listFileLineAttributions(
         db,

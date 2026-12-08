@@ -1,6 +1,6 @@
 import type { Project, ProjectRepo, Thread } from '@cowoo/shared'
 import { access, readdir, realpath, stat } from 'node:fs/promises'
-import { join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
 export const DEFAULT_LOCAL_GIT_SCAN_DEPTH = 4
 const MAX_DISCOVERED_REPOS = 64
@@ -23,6 +23,7 @@ export interface DiscoveredGitRepo {
   readonly repoPath: string
   readonly workspacePrefix: string
   readonly fallbackBranch: string | null
+  readonly scopePathPrefix?: string
 }
 
 function toPosixPath(input: string): string {
@@ -160,6 +161,18 @@ export async function mapGitRepos<T>(
   return results
 }
 
+async function findEnclosingGitRepo(targetAbs: string, stopAtAbs: string): Promise<string | null> {
+  const boundary = await safeRealpath(stopAtAbs)
+  let cursor = resolve(targetAbs)
+  while (true) {
+    if (await hasGitMarker(cursor)) return cursor
+    if ((await safeRealpath(cursor)) === boundary) return null
+    const parent = dirname(cursor)
+    if (parent === cursor) return null
+    cursor = parent
+  }
+}
+
 export async function resolveThreadGitTargets(
   project: Project,
   thread: Thread,
@@ -174,6 +187,30 @@ export async function resolveThreadGitTargets(
       workspacePrefix: wt.repoName,
       fallbackBranch: wt.branch
     }))
+  }
+  if (thread.localWorkspaceSubpath && project.repos[0]) {
+    const projectRootAbs = resolve(project.repos[0].path)
+    const targetAbs = resolve(projectRootAbs, thread.localWorkspaceSubpath)
+    if (!(await isDirectorySafe(targetAbs))) return []
+    const mountName = basename(targetAbs)
+    const scopedRepos = await discoverLocalGitRepos(
+      [{ name: mountName, path: targetAbs, isGit: await hasGitMarker(targetAbs) }],
+      options
+    )
+    if (scopedRepos.length > 0) return scopedRepos
+    const enclosing = await findEnclosingGitRepo(targetAbs, projectRootAbs)
+    if (!enclosing) return []
+    const scopePathPrefix = toPosixPath(relative(enclosing, targetAbs))
+    return [
+      {
+        repoId: mountName,
+        repoName: project.repos[0].name,
+        repoPath: enclosing,
+        workspacePrefix: mountName,
+        fallbackBranch: null,
+        ...(scopePathPrefix ? { scopePathPrefix } : {})
+      }
+    ]
   }
   return discoverLocalGitRepos(project.repos, options)
 }

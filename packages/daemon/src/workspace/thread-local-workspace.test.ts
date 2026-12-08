@@ -1,0 +1,186 @@
+import { execFileSync } from 'node:child_process'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Project, Thread } from '@cowoo/shared'
+import { afterEach, describe, expect, it } from 'vitest'
+import { resolveCowooPaths, threadWorkspaceDir } from '../paths/cowoo-paths.js'
+import { collectThreadGitStatus } from './thread-git-review.js'
+import {
+  ensureLocalThreadWorkspace,
+  listProjectSubdirectories,
+  readInheritedProjectInstructions,
+  removeLocalThreadWorkspace,
+  resolveLocalThreadSubpath
+} from './thread-local-workspace.js'
+import { fileWorkspace } from './thread-workspace.js'
+
+const tempDirs: string[] = []
+
+function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop()!, { recursive: true, force: true })
+  }
+})
+
+describe('thread-local-workspace', () => {
+  it('validates existing and newly created subdirectories strictly inside project root', () => {
+    const base = makeTempDir('cowoo-local-ws-')
+    const projectRoot = join(base, 'proj')
+    const outsideDir = join(base, 'outside')
+    mkdirSync(join(projectRoot, 'apps', 'desktop'), { recursive: true })
+    mkdirSync(outsideDir, { recursive: true })
+    symlinkSync(outsideDir, join(projectRoot, 'escape-link'), 'dir')
+
+    expect(resolveLocalThreadSubpath(projectRoot, 'apps/desktop', 'existing')).toBe('apps/desktop')
+    expect(
+      resolveLocalThreadSubpath(projectRoot, join(projectRoot, 'apps/desktop'), 'existing')
+    ).toBe('apps/desktop')
+    // Picking project root itself normalizes to undefined (default project workspace).
+    expect(resolveLocalThreadSubpath(projectRoot, projectRoot, 'existing')).toBeUndefined()
+
+    expect(() => resolveLocalThreadSubpath(projectRoot, outsideDir, 'existing')).toThrow(
+      /inside the current project/i
+    )
+    expect(() => resolveLocalThreadSubpath(projectRoot, '../outside', 'existing')).toThrow(
+      /invalid characters or traversal/i
+    )
+    expect(() => resolveLocalThreadSubpath(projectRoot, 'escape-link', 'existing')).toThrow(
+      /inside the current project/i
+    )
+
+    // Create mode creates nested subdirectories inside project root and reuses existing ones.
+    expect(resolveLocalThreadSubpath(projectRoot, 'research/video', 'create')).toBe(
+      'research/video'
+    )
+    expect(existsSync(join(projectRoot, 'research', 'video'))).toBe(true)
+    expect(resolveLocalThreadSubpath(projectRoot, 'research/video', 'create')).toBe(
+      'research/video'
+    )
+
+    expect(() => resolveLocalThreadSubpath(projectRoot, '../evil', 'create')).toThrow(
+      /invalid characters or traversal/i
+    )
+    expect(() => resolveLocalThreadSubpath(projectRoot, 'escape-link/nested', 'create')).toThrow(
+      /inside the current project/i
+    )
+  })
+
+  it('provisions managed symlink workspace and never deletes real project folder on cleanup', () => {
+    const base = makeTempDir('cowoo-local-link-')
+    const paths = resolveCowooPaths(join(base, 'cowoo-home'))
+    const projectRoot = join(base, 'my-proj')
+    const targetDir = join(projectRoot, 'research', 'video')
+    mkdirSync(targetDir, { recursive: true })
+    writeFileSync(join(targetDir, 'notes.md'), 'keep me')
+
+    const wsRoot = ensureLocalThreadWorkspace(paths, 'thread-1', targetDir, 'video')
+    expect(wsRoot).toBe(threadWorkspaceDir(paths, 'thread-1'))
+    const linkPath = join(wsRoot, 'video')
+    expect(lstatSync(linkPath).isSymbolicLink()).toBe(true)
+    expect(readlinkSync(linkPath)).toBe(targetDir)
+
+    removeLocalThreadWorkspace(paths, 'thread-1')
+    expect(existsSync(wsRoot)).toBe(false)
+    expect(existsSync(join(targetDir, 'notes.md'))).toBe(true)
+  })
+
+  it('reads ancestor AGENTS.md and CLAUDE.md while excluding the target subdir itself', () => {
+    const base = makeTempDir('cowoo-inherit-')
+    const projectRoot = join(base, 'proj')
+    mkdirSync(join(projectRoot, 'research', 'video'), { recursive: true })
+    writeFileSync(join(projectRoot, 'AGENTS.md'), 'Root agent rules')
+    writeFileSync(join(projectRoot, 'CLAUDE.md'), 'Root claude rules')
+    writeFileSync(join(projectRoot, 'research', 'AGENTS.md'), 'Research rules')
+    writeFileSync(join(projectRoot, 'research', 'video', 'AGENTS.md'), 'Local video rules')
+
+    const inherited = readInheritedProjectInstructions(projectRoot, 'research/video')
+    expect(inherited.map((item) => item.relativePath)).toEqual([
+      'AGENTS.md',
+      'CLAUDE.md',
+      'research/AGENTS.md'
+    ])
+    expect(inherited[0]?.content).toBe('Root agent rules')
+  })
+
+  it('lists project subdirectories while skipping ignored build/hidden folders', () => {
+    const base = makeTempDir('cowoo-subdirs-')
+    const projectRoot = join(base, 'proj')
+    mkdirSync(join(projectRoot, 'apps', 'desktop'), { recursive: true })
+    mkdirSync(join(projectRoot, 'node_modules', 'pkg'), { recursive: true })
+    mkdirSync(join(projectRoot, '.git', 'refs'), { recursive: true })
+    writeFileSync(join(projectRoot, 'apps', 'desktop', 'index.ts'), 'export {}')
+
+    const all = listProjectSubdirectories(projectRoot)
+    expect(all.map((d) => d.subpath)).toEqual(['apps', 'apps/desktop'])
+    expect(all[1]?.itemCount).toBe(1)
+
+    const filtered = listProjectSubdirectories(projectRoot, 'desk')
+    expect(filtered.map((d) => d.subpath)).toEqual(['apps/desktop'])
+  })
+
+  it('scopes monorepo Git status to the thread local subdirectory', async () => {
+    const base = makeTempDir('cowoo-mono-diff-')
+    const paths = resolveCowooPaths(join(base, 'cowoo-home'))
+    const repoRoot = join(base, 'mono')
+    mkdirSync(join(repoRoot, 'apps', 'desktop'), { recursive: true })
+    mkdirSync(join(repoRoot, 'packages', 'daemon'), { recursive: true })
+    execFileSync('git', ['init', '-b', 'main'], { cwd: repoRoot, stdio: 'ignore' })
+    execFileSync('git', ['config', 'user.email', 'test@cowoo.local'], {
+      cwd: repoRoot,
+      stdio: 'ignore'
+    })
+    execFileSync('git', ['config', 'user.name', 'Cowoo Test'], { cwd: repoRoot, stdio: 'ignore' })
+    writeFileSync(join(repoRoot, 'apps', 'desktop', 'a.ts'), 'export const a = 1\n')
+    writeFileSync(join(repoRoot, 'packages', 'daemon', 'b.ts'), 'export const b = 1\n')
+    execFileSync('git', ['add', '.'], { cwd: repoRoot, stdio: 'ignore' })
+    execFileSync('git', ['commit', '-m', 'init'], { cwd: repoRoot, stdio: 'ignore' })
+
+    writeFileSync(join(repoRoot, 'apps', 'desktop', 'a.ts'), 'export const a = 2\n')
+    writeFileSync(join(repoRoot, 'packages', 'daemon', 'b.ts'), 'export const b = 2\n')
+
+    const project: Project = {
+      id: 'p1',
+      name: 'mono',
+      repos: [{ name: 'mono', path: repoRoot, isGit: true }],
+      defaultWorkspaceMode: 'local',
+      createdAt: 1,
+      updatedAt: 1
+    }
+    const thread: Thread = {
+      id: 't1',
+      projectId: 'p1',
+      title: 'Desktop work',
+      pinned: false,
+      workspaceMode: 'local',
+      localWorkspaceSubpath: 'apps/desktop',
+      worktrees: [],
+      status: 'idle',
+      createdAt: 1,
+      updatedAt: 1
+    }
+
+    const ws = fileWorkspace(paths, project, thread)
+    expect(ws.root).toBe(threadWorkspaceDir(paths, 't1'))
+    expect(ws.mounts).toEqual([{ name: 'desktop', path: join(repoRoot, 'apps/desktop') }])
+
+    const status = await collectThreadGitStatus(project, thread)
+    expect(status.totalFiles).toBe(1)
+    expect(status.repos[0]?.unstaged.map((f) => f.path)).toEqual(['apps/desktop/a.ts'])
+  })
+})
