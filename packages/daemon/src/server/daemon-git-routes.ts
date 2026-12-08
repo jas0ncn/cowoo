@@ -31,10 +31,10 @@ export function registerGitRoutes(
     return { project, thread }
   }
 
-  app.get('/api/threads/:threadId/git/status', (c) => {
+  app.get('/api/threads/:threadId/git/status', async (c) => {
     const ctx = resolveContext(c.req.param('threadId'))
     if ('error' in ctx) return c.json({ error: ctx.error }, 404)
-    return c.json(collectThreadGitStatus(ctx.project, ctx.thread, db))
+    return c.json(await collectThreadGitStatus(ctx.project, ctx.thread, db))
   })
 
   app.get('/api/threads/:threadId/git/diff', (c) => {
@@ -75,7 +75,7 @@ export function registerGitRoutes(
     const parsed = GitStageFilesInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      return c.json(stageThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
+      return c.json(await stageThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
     }
@@ -89,7 +89,7 @@ export function registerGitRoutes(
     const parsed = GitStageFilesInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      return c.json(unstageThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
+      return c.json(await unstageThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
     }
@@ -103,7 +103,7 @@ export function registerGitRoutes(
     const parsed = GitDiscardFilesInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      return c.json(discardThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
+      return c.json(await discardThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
     }
@@ -117,7 +117,7 @@ export function registerGitRoutes(
     const parsed = GitCommitInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      return c.json(commitThreadGitRepo(ctx.project, ctx.thread, parsed.data, db))
+      return c.json(await commitThreadGitRepo(ctx.project, ctx.thread, parsed.data, db))
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
     }

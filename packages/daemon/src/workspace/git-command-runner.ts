@@ -1,23 +1,26 @@
 import type { GitFileStatus, Project, Thread } from '@cowoo/shared'
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { promisify } from 'node:util'
 import { resolveThreadGitTargets, type DiscoveredGitRepo } from './git-repo-discovery.js'
 
+const execFileAsync = promisify(execFile)
+const gitCandidates =
+  process.platform === 'darwin'
+    ? [
+        'git',
+        '/opt/homebrew/bin/git',
+        '/usr/local/bin/git',
+        '/Library/Developer/CommandLineTools/usr/bin/git'
+      ]
+    : ['git']
 let cachedGitBinary: string | null = null
+let gitBinaryLookup: Promise<string> | undefined
 
 export function resolveGitBinary(): string {
   if (cachedGitBinary) return cachedGitBinary
-  const candidates =
-    process.platform === 'darwin'
-      ? [
-          'git',
-          '/opt/homebrew/bin/git',
-          '/usr/local/bin/git',
-          '/Library/Developer/CommandLineTools/usr/bin/git'
-        ]
-      : ['git']
-  for (const candidate of candidates) {
+  for (const candidate of gitCandidates) {
     if (candidate !== 'git' && !existsSync(candidate)) continue
     try {
       execFileSync(candidate, ['--version'], { stdio: 'ignore', timeout: 3_000 })
@@ -28,6 +31,37 @@ export function resolveGitBinary(): string {
     }
   }
   return 'git'
+}
+
+async function findGitBinaryAsync(): Promise<string> {
+  for (const candidate of gitCandidates) {
+    try {
+      await execFileAsync(candidate, ['--version'], { timeout: 3_000 })
+      cachedGitBinary = candidate
+      return candidate
+    } catch {
+      // Fall through when macOS /usr/bin/git shim fails due to a broken Xcode path.
+    }
+  }
+  gitBinaryLookup = undefined
+  return 'git'
+}
+
+export async function runGitReadOnly(
+  repoPath: string,
+  args: readonly string[]
+): Promise<string | null> {
+  try {
+    const gitBinary = cachedGitBinary ?? (await (gitBinaryLookup ??= findGitBinaryAsync()))
+    const { stdout } = await execFileAsync(
+      gitBinary,
+      ['--no-optional-locks', '--literal-pathspecs', '-C', repoPath, ...args],
+      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }
+    )
+    return stdout
+  } catch {
+    return null
+  }
 }
 
 export function runGitSafe(repoPath: string, args: readonly string[]): string | null {

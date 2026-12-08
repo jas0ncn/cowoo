@@ -53,12 +53,12 @@ function resolveRenameOriginalPaths(repoPath: string, targetPaths: readonly stri
   return extraPaths
 }
 
-export function stageThreadGitFiles(
+export async function stageThreadGitFiles(
   project: Project,
   thread: Thread,
   input: GitStageFilesInput,
   db?: DatabaseSync
-): ThreadGitStatusResponse {
+): Promise<ThreadGitStatusResponse> {
   const target = findTargetRepo(project, thread, input.repoId)
   if (input.all) {
     runGitChecked(target.repoPath, ['add', '-A'])
@@ -71,12 +71,12 @@ export function stageThreadGitFiles(
   return collectThreadGitStatus(project, thread, db)
 }
 
-export function unstageThreadGitFiles(
+export async function unstageThreadGitFiles(
   project: Project,
   thread: Thread,
   input: GitStageFilesInput,
   db?: DatabaseSync
-): ThreadGitStatusResponse {
+): Promise<ThreadGitStatusResponse> {
   const target = findTargetRepo(project, thread, input.repoId)
   const hasHead = runGitSafe(target.repoPath, ['rev-parse', '--verify', 'HEAD']) !== null
   if (input.all) {
@@ -100,12 +100,12 @@ export function unstageThreadGitFiles(
   return collectThreadGitStatus(project, thread, db)
 }
 
-export function discardThreadGitFiles(
+export async function discardThreadGitFiles(
   project: Project,
   thread: Thread,
   input: GitDiscardFilesInput,
   db?: DatabaseSync
-): ThreadGitStatusResponse {
+): Promise<ThreadGitStatusResponse> {
   const target = findTargetRepo(project, thread, input.repoId)
   // Pre-validate every path before mutating any file on disk.
   const safePaths = input.paths.map((rawPath) =>
@@ -130,12 +130,12 @@ export function discardThreadGitFiles(
   return collectThreadGitStatus(project, thread, db)
 }
 
-export function commitThreadGitRepo(
+export async function commitThreadGitRepo(
   project: Project,
   thread: Thread,
   input: GitCommitInput,
   db?: DatabaseSync
-): GitCommitResponse {
+): Promise<GitCommitResponse> {
   const target = findTargetRepo(project, thread, input.repoId)
   runGitChecked(target.repoPath, ['commit', '-m', input.message])
   const commitHash = runGitSafe(target.repoPath, ['rev-parse', '--short', 'HEAD'])?.trim() || 'HEAD'
@@ -143,7 +143,7 @@ export function commitThreadGitRepo(
   return {
     repoId: target.repoId,
     commitHash,
-    status: collectThreadGitStatus(project, thread, db)
+    status: await collectThreadGitStatus(project, thread, db)
   }
 }
 

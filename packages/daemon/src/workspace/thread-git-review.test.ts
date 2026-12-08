@@ -41,7 +41,7 @@ afterEach(() => {
 })
 
 describe('thread-git-review', () => {
-  it('aggregates multiple local nested repos, separates staged/unstaged, and supports review actions', () => {
+  it('aggregates multiple local nested repos, separates staged/unstaged, and supports review actions', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-review-'))
     tempDirs.push(root)
 
@@ -76,7 +76,7 @@ describe('thread-git-review', () => {
     writeFileSync(join(apiPath, 'app.ts'), 'export const v = 3\n', 'utf8')
     writeFileSync(join(webPath, 'new-file.ts'), 'export const added = true\n', 'utf8')
 
-    const status = collectThreadGitStatus(project, thread)
+    const status = await collectThreadGitStatus(project, thread)
     expect(status.repos.map((r) => r.repoName)).toEqual(['services/api', 'web'])
     expect(status.totalStaged).toBe(1)
     expect(status.totalUnstaged).toBe(2)
@@ -121,7 +121,7 @@ describe('thread-git-review', () => {
     ).toThrow(/escapes repository boundary/i)
 
     // Discard unstaged change in api (reverts working tree back to staged v=2).
-    const afterDiscard = discardThreadGitFiles(project, thread, {
+    const afterDiscard = await discardThreadGitFiles(project, thread, {
       repoId: apiRepo.repoId,
       paths: ['app.ts']
     })
@@ -129,7 +129,7 @@ describe('thread-git-review', () => {
     expect(readFileSync(join(apiPath, 'app.ts'), 'utf8')).toContain('v = 2')
 
     // Commit staged change in api.
-    const committed = commitThreadGitRepo(project, thread, {
+    const committed = await commitThreadGitRepo(project, thread, {
       repoId: apiRepo.repoId,
       message: 'feat: bump version to 2'
     })
@@ -137,13 +137,13 @@ describe('thread-git-review', () => {
     expect(committed.status.repos[0]?.staged).toHaveLength(0)
 
     // Stage and unstage untracked file in web.
-    const stagedWeb = stageThreadGitFiles(project, thread, {
+    const stagedWeb = await stageThreadGitFiles(project, thread, {
       repoId: webRepo.repoId,
       paths: ['new-file.ts']
     })
     expect(stagedWeb.repos[1]?.staged).toHaveLength(1)
 
-    const unstagedWeb = unstageThreadGitFiles(project, thread, {
+    const unstagedWeb = await unstageThreadGitFiles(project, thread, {
       repoId: webRepo.repoId,
       paths: ['new-file.ts']
     })
@@ -151,7 +151,7 @@ describe('thread-git-review', () => {
     expect(unstagedWeb.repos[1]?.unstaged).toHaveLength(1)
   })
 
-  it('uses literal pathspecs so wildcard filenames never widen stage, unstage, or discard', () => {
+  it('uses literal pathspecs so wildcard filenames never widen stage, unstage, or discard', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-literal-pathspec-'))
     tempDirs.push(root)
     const repoPath = join(root, 'repo')
@@ -194,22 +194,25 @@ describe('thread-git-review', () => {
     writeFileSync(join(repoPath, 'b.txt'), 'b-v2\n', 'utf8')
 
     // Staging `*.txt` must stage ONLY `*.txt`.
-    const staged = stageThreadGitFiles(project, thread, { repoId: 'repo', paths: ['*.txt'] })
+    const staged = await stageThreadGitFiles(project, thread, { repoId: 'repo', paths: ['*.txt'] })
     expect(staged.repos[0]?.staged.map((f) => f.path)).toEqual(['*.txt'])
     expect(staged.repos[0]?.unstaged.map((f) => f.path).toSorted()).toEqual(['a.txt', 'b.txt'])
 
     // Unstaging `*.txt` must leave `a.txt` and `b.txt` untouched in unstaged.
-    const unstaged = unstageThreadGitFiles(project, thread, { repoId: 'repo', paths: ['*.txt'] })
+    const unstaged = await unstageThreadGitFiles(project, thread, {
+      repoId: 'repo',
+      paths: ['*.txt']
+    })
     expect(unstaged.repos[0]?.staged).toHaveLength(0)
 
     // Pathspec magic like `:(glob)*.txt` must also be treated literally and never widen to a.txt/b.txt.
-    expect(() =>
+    await expect(
       stageThreadGitFiles(project, thread, { repoId: 'repo', paths: [':(glob)*.txt'] })
-    ).toThrow()
-    expect(collectThreadGitStatus(project, thread).totalStaged).toBe(0)
+    ).rejects.toThrow()
+    expect((await collectThreadGitStatus(project, thread)).totalStaged).toBe(0)
 
     // Discarding `*.txt` must revert ONLY `*.txt` and preserve edits in a.txt and b.txt.
-    discardThreadGitFiles(project, thread, { repoId: 'repo', paths: ['*.txt'] })
+    await discardThreadGitFiles(project, thread, { repoId: 'repo', paths: ['*.txt'] })
     expect(readFileSync(join(repoPath, '*.txt'), 'utf8')).toBe('wild-v1\n')
     expect(readFileSync(join(repoPath, 'a.txt'), 'utf8')).toBe('a-v2\n')
     expect(readFileSync(join(repoPath, 'b.txt'), 'utf8')).toBe('b-v2\n')
@@ -254,7 +257,7 @@ describe('thread-git-review', () => {
     expect(diff.patch).toContain(`+${outsideSecret}`)
   })
 
-  it('pre-validates all discard paths before mutating any file on disk', () => {
+  it('pre-validates all discard paths before mutating any file on disk', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-atomic-discard-'))
     tempDirs.push(root)
     const repoPath = join(root, 'repo')
@@ -281,18 +284,18 @@ describe('thread-git-review', () => {
       updatedAt: 1
     }
 
-    expect(() =>
+    await expect(
       discardThreadGitFiles(project, thread, {
         repoId: 'repo',
         paths: ['new.txt', '../../outside']
       })
-    ).toThrow(/escapes repository boundary/i)
+    ).rejects.toThrow(/escapes repository boundary/i)
 
     expect(existsSync(join(repoPath, 'new.txt'))).toBe(true)
     expect(readFileSync(join(repoPath, 'new.txt'), 'utf8')).toBe('keep-me\n')
   })
 
-  it('unstages both destination and original path when unstaging a renamed file', () => {
+  it('unstages both destination and original path when unstaging a renamed file', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-rename-unstage-'))
     tempDirs.push(root)
     const repoPath = join(root, 'repo')
@@ -322,14 +325,17 @@ describe('thread-git-review', () => {
       updatedAt: 1
     }
 
-    const before = collectThreadGitStatus(project, thread)
+    const before = await collectThreadGitStatus(project, thread)
     expect(before.repos[0]?.staged[0]).toMatchObject({
       path: 'new.txt',
       originalPath: 'old.txt',
       status: 'renamed'
     })
 
-    const after = unstageThreadGitFiles(project, thread, { repoId: 'repo', paths: ['new.txt'] })
+    const after = await unstageThreadGitFiles(project, thread, {
+      repoId: 'repo',
+      paths: ['new.txt']
+    })
     expect(after.repos[0]?.staged).toHaveLength(0)
     expect(after.repos[0]?.unstaged.map((f) => f.path).toSorted()).toEqual(['new.txt', 'old.txt'])
   })

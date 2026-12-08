@@ -310,15 +310,18 @@ export function pruneRepoAttributions(
   db: DatabaseSync,
   repoRealpath: string,
   headSha: string,
-  dirtyPaths: ReadonlySet<string>
+  dirtyPaths: ReadonlySet<string>,
+  statusStartedAt: number
 ): void {
-  db.prepare('DELETE FROM git_change_attributions WHERE repo_realpath = ? AND head_sha != ?').run(
-    repoRealpath,
-    headSha
-  )
+  // A Git status snapshot must not prune attributions written while Git was running.
+  db.prepare(
+    'DELETE FROM git_change_attributions WHERE repo_realpath = ? AND head_sha != ? AND updated_at < ?'
+  ).run(repoRealpath, headSha, statusStartedAt)
   const rows = db
-    .prepare('SELECT id, file_path FROM git_change_attributions WHERE repo_realpath = ?')
-    .all(repoRealpath) as unknown as Array<{ id: string; file_path: string }>
+    .prepare(
+      'SELECT id, file_path FROM git_change_attributions WHERE repo_realpath = ? AND updated_at < ?'
+    )
+    .all(repoRealpath, statusStartedAt) as unknown as Array<{ id: string; file_path: string }>
   const del = db.prepare('DELETE FROM git_change_attributions WHERE id = ?')
   for (const row of rows) {
     if (!dirtyPaths.has(row.file_path)) del.run(row.id)

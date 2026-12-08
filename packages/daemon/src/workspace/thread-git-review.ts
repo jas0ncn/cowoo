@@ -20,6 +20,7 @@ import {
   findTargetRepo,
   mapSingleStatusCode,
   normalizeAndValidateRepoPath,
+  runGitReadOnly,
   runGitSafe
 } from './git-command-runner.js'
 import { resolveThreadGitTargets, type DiscoveredGitRepo } from './git-repo-discovery.js'
@@ -32,21 +33,19 @@ export {
   unstageThreadGitFiles
 } from './git-review-actions.js'
 
+const MAX_CONCURRENT_REPO_STATUS = 3
 const MAX_FILES_PER_SECTION = 400
 const MAX_PATCH_BYTES = 128 * 1024
 
-function resolveBranchAndSync(
+async function resolveBranchAndSync(
   repoPath: string,
   fallbackBranch: string | null
-): { branch: string | null; ahead: number; behind: number } {
-  const branchRaw = runGitSafe(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD'])?.trim()
+): Promise<{ branch: string | null; ahead: number; behind: number }> {
+  const branchRaw = (await runGitReadOnly(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']))?.trim()
   const branch = branchRaw && branchRaw.length > 0 ? branchRaw : fallbackBranch
-  const countRaw = runGitSafe(repoPath, [
-    'rev-list',
-    '--left-right',
-    '--count',
-    '@{upstream}...HEAD'
-  ])?.trim()
+  const countRaw = (
+    await runGitReadOnly(repoPath, ['rev-list', '--left-right', '--count', '@{upstream}...HEAD'])
+  )?.trim()
   if (!countRaw) {
     return { branch, ahead: 0, behind: 0 }
   }
@@ -151,7 +150,10 @@ function parsePorcelainStatus(
   return { staged, unstaged }
 }
 
-function collectRepoStatus(target: DiscoveredGitRepo, db?: DatabaseSync): RepoGitStatus {
+async function collectRepoStatus(
+  target: DiscoveredGitRepo,
+  db?: DatabaseSync
+): Promise<RepoGitStatus> {
   if (!existsSync(target.repoPath)) {
     return {
       repoId: target.repoId,
@@ -166,12 +168,18 @@ function collectRepoStatus(target: DiscoveredGitRepo, db?: DatabaseSync): RepoGi
     }
   }
 
-  const { branch, ahead, behind } = resolveBranchAndSync(target.repoPath, target.fallbackBranch)
-  const porcelain = runGitSafe(target.repoPath, ['status', '--porcelain=v1', '-z', '-uall'])
-  const repoRealpath = db ? resolveRepoRealpath(target.repoPath) : ''
-  const headSha = db ? resolveRepoHeadSha(target.repoPath) : ''
+  const statusStartedAt = Date.now()
+  const { repoPath } = target
+  const { branch, ahead, behind } = await resolveBranchAndSync(repoPath, target.fallbackBranch)
+  const repoRealpath = db ? resolveRepoRealpath(repoPath) : ''
+  const headSha = db
+    ? (await runGitReadOnly(repoPath, ['rev-parse', '--verify', 'HEAD']))?.trim() || 'UNBORN'
+    : ''
+  const porcelain = await runGitReadOnly(repoPath, ['status', '--porcelain=v1', '-z', '-uall'])
   if (!porcelain) {
-    if (db) pruneRepoAttributions(db, repoRealpath, headSha, new Set())
+    if (db && porcelain !== null) {
+      pruneRepoAttributions(db, repoRealpath, headSha, new Set(), statusStartedAt)
+    }
     return {
       repoId: target.repoId,
       repoName: target.repoName,
@@ -186,14 +194,14 @@ function collectRepoStatus(target: DiscoveredGitRepo, db?: DatabaseSync): RepoGi
   }
 
   const stagedStats = parseNumstatZ(
-    runGitSafe(target.repoPath, ['diff', '--cached', '--numstat', '-z'])
+    await runGitReadOnly(repoPath, ['diff', '--cached', '--numstat', '-z'])
   )
-  const unstagedStats = parseNumstatZ(runGitSafe(target.repoPath, ['diff', '--numstat', '-z']))
+  const unstagedStats = parseNumstatZ(await runGitReadOnly(repoPath, ['diff', '--numstat', '-z']))
   const { staged, unstaged } = parsePorcelainStatus(porcelain, stagedStats, unstagedStats)
 
   if (db) {
     const dirtyPaths = new Set([...staged, ...unstaged].map((f) => f.path))
-    pruneRepoAttributions(db, repoRealpath, headSha, dirtyPaths)
+    pruneRepoAttributions(db, repoRealpath, headSha, dirtyPaths, statusStartedAt)
     const attrsByFile = listRepoAttributionSummaries(db, repoRealpath, headSha)
     for (const file of [...staged, ...unstaged]) {
       const list = attrsByFile.get(file.path)
@@ -214,14 +222,17 @@ function collectRepoStatus(target: DiscoveredGitRepo, db?: DatabaseSync): RepoGi
   }
 }
 
-export function collectThreadGitStatus(
+export async function collectThreadGitStatus(
   project: Project,
   thread: Thread,
   db?: DatabaseSync
-): ThreadGitStatusResponse {
-  const repos = resolveThreadGitTargets(project, thread).map((target) =>
-    collectRepoStatus(target, db)
-  )
+): Promise<ThreadGitStatusResponse> {
+  const targets = resolveThreadGitTargets(project, thread)
+  const repos: RepoGitStatus[] = []
+  for (let i = 0; i < targets.length; i += MAX_CONCURRENT_REPO_STATUS) {
+    const batch = targets.slice(i, i + MAX_CONCURRENT_REPO_STATUS)
+    repos.push(...(await Promise.all(batch.map((target) => collectRepoStatus(target, db)))))
+  }
   const totalStaged = repos.reduce((sum, repo) => sum + repo.staged.length, 0)
   const totalUnstaged = repos.reduce((sum, repo) => sum + repo.unstaged.length, 0)
   return {

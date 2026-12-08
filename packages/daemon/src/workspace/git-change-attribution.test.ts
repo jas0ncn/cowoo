@@ -8,6 +8,7 @@ import { CowooDatabase } from '../db/cowoo-database.js'
 import {
   listFileLineAttributions,
   listRepoAttributionSummaries,
+  pruneRepoAttributions,
   subtractLineRanges
 } from './git-change-attribution-store.js'
 import {
@@ -188,6 +189,12 @@ describe('git change attribution', () => {
       expect(lineAttrs.find((l) => l.side === 'new' && l.startLine === 5)?.agentName).toBe(
         'Frontend'
       )
+
+      pruneRepoAttributions(db.db, repoReal, 'older-head', new Set(), now)
+      expect(listRepoAttributionSummaries(db.db, repoReal, headSha).get('app.ts')).toHaveLength(3)
+
+      pruneRepoAttributions(db.db, repoReal, headSha, new Set(), Number.MAX_SAFE_INTEGER)
+      expect(listRepoAttributionSummaries(db.db, repoReal, headSha).has('app.ts')).toBe(false)
     } finally {
       db.close()
     }
