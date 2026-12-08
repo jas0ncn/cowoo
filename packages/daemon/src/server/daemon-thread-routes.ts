@@ -5,6 +5,7 @@ import {
   InteractionResponseInputSchema,
   SendMessageInputSchema,
   SetupThreadWorktreeInputSchema,
+  ThreadMessageCursorSchema,
   UpdateThreadInputSchema,
   usageRepositoryCount,
   type DaemonWsEvent
@@ -306,7 +307,9 @@ export function registerThreadRoutes(
   })
 
   app.get('/api/threads/:threadId/messages', (c) => {
-    return c.json({ messages: turnRunner.listThreadMessages(c.req.param('threadId')) })
+    const cursor = ThreadMessageCursorSchema.optional().safeParse(c.req.query('cursor'))
+    if (!cursor.success) return c.json({ error: 'Invalid message cursor' }, 400)
+    return c.json(turnRunner.listMessagePage(c.req.param('threadId'), cursor.data))
   })
 
   app.post('/api/threads/:threadId/messages', async (c) => {

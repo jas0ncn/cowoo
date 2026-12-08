@@ -5,6 +5,7 @@ import type {
   Message,
   MessageImageAttachment,
   QueuedTurnItem,
+  ThreadMessagesPage,
   TurnReasoning
 } from '@cowoo/shared'
 import { create } from 'zustand'
@@ -77,13 +78,18 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
     }
 
     try {
-      const res = await daemonFetch<{ messages: Message[] }>(
-        daemon,
-        `/api/threads/${threadId}/messages`,
-        {
-          signal: tracker.controller.signal
-        }
-      )
+      const messages: Message[] = []
+      let cursor: string | null | undefined
+      do {
+        const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
+        const page: ThreadMessagesPage = await daemonFetch<ThreadMessagesPage>(
+          daemon,
+          `/api/threads/${threadId}/messages${query}`,
+          { signal: tracker.controller.signal }
+        )
+        messages.push(...page.messages)
+        cursor = page.nextCursor
+      } while (cursor)
 
       if (!loadTracker.finish(threadId, tracker)) return false
 
@@ -94,7 +100,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
         return {
           messagesByThread: {
             ...state.messagesByThread,
-            [threadId]: mergeLoadedMessages(local, res.messages, tracker)
+            [threadId]: mergeLoadedMessages(local, messages, tracker)
           },
           streamingByThread,
           loadingByThread: { ...state.loadingByThread, [threadId]: false }

@@ -174,6 +174,8 @@ The project agent creation endpoint accepts optional `welcomeMessage` text. When
 
 Cowoo's agent-facing prompt sources live in [`packages/daemon/src/prompts/`](../packages/daemon/src/prompts/). `agent-system-context.ts` builds the per-turn context and optional naming instruction. `learn-prompt.ts` handles `/learn`. `handoff-prompt.ts` formats both sides of an async relay. `cowoo-mcp-tool-catalog.ts` defines the tool and parameter descriptions exposed to engines. The adapters deliver the assembled context through their native transports.
 
+Thread message history is returned in pages of up to 100 messages. `GET /api/threads/:threadId/messages` returns `nextCursor` when another page exists. Pass it as the `cursor` query parameter to fetch the next page in chronological order.
+
 Thread listings include the latest completed agent reply time. Task thread listings also include a bounded preview of the latest human or agent text and the agent IDs recorded as senders or recipients. The desktop updates each thread summary from message creation and update events without refetching history or processing streaming deltas. The desktop stores a per-thread read timestamp when the conversation is visible and focused. A dispatched handoff records `handoff_events.dispatched_at` so the composer can compare it with later user mentions and queued messages. Older handoffs use their creation time.
 
 Assistant replies persist ordered text and tool steps. Adjacent text chunks from the same engine message form one step, and the latest text step supplies the visible reply. Earlier text is available alongside tool calls in the collapsed execution trace. Messages without text steps keep their stored body.

@@ -83,6 +83,19 @@ export const MessageSchema = z.object({
 })
 export type Message = z.infer<typeof MessageSchema>
 
+export const ThreadMessageCursorSchema = z
+  .string()
+  .regex(/^\d+:\d+$/)
+  .transform((cursor) => cursor.split(':').map(Number))
+  .pipe(z.tuple([z.number().int().nonnegative(), z.number().int().positive()]))
+export type ThreadMessageCursor = z.infer<typeof ThreadMessageCursorSchema>
+
+export const ThreadMessagesPageSchema = z.object({
+  messages: z.array(MessageSchema),
+  nextCursor: z.string().nullable().optional()
+})
+export type ThreadMessagesPage = z.infer<typeof ThreadMessagesPageSchema>
+
 export const SendMessageInputSchema = z
   .object({
     targetAgentId: z.string().min(1),

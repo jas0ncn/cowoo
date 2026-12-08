@@ -4,6 +4,8 @@ import type {
   DiffQuoteReference,
   Message,
   MessageImageAttachment,
+  ThreadMessageCursor,
+  ThreadMessagesPage,
   TransportKind
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
@@ -65,6 +67,30 @@ export function listThreadMessagesFromDb(
     .prepare('SELECT * FROM messages WHERE thread_id = ? ORDER BY created_at ASC LIMIT ?')
     .all(threadId, limit) as unknown as MessageRow[]
   return rows.map(rowToMessage)
+}
+
+export function listThreadMessagePage(
+  db: DatabaseSync,
+  threadId: string,
+  [createdAt, rowId]: ThreadMessageCursor = [0, 0]
+): ThreadMessagesPage {
+  const pageSize = 100
+  const rows = db
+    .prepare(
+      `SELECT *, rowid AS message_rowid FROM messages
+     WHERE thread_id = ? AND (created_at, rowid) > (?, ?)
+     ORDER BY created_at, rowid LIMIT ?`
+    )
+    .all(threadId, createdAt, rowId, pageSize + 1) as unknown as Array<
+    MessageRow & { message_rowid: number }
+  >
+  const hasMore = rows.length > pageSize
+  if (hasMore) rows.pop()
+  const last = rows.at(-1)
+  return {
+    messages: rows.map(rowToMessage),
+    nextCursor: hasMore && last ? `${last.created_at}:${last.message_rowid}` : null
+  }
 }
 
 export function reconcileOrphanedStreamingMessages(db: DatabaseSync): void {
