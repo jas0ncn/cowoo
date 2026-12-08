@@ -24,6 +24,9 @@ it('keeps the development and default daemon connection files separate in one da
   tempDirs.push(home)
   const defaultFile = join(home, 'daemon.json')
   const developmentFile = join(home, 'daemon-dev.json')
+  // Clear any host-exported runtime path so the default file stays under `home`.
+  vi.stubEnv('COWOO_DAEMON_RUNTIME_FILE', '')
+  delete process.env.COWOO_DAEMON_RUNTIME_FILE
   const daemon = await startDaemonServer({ cowooHome: home })
 
   vi.stubEnv('COWOO_DAEMON_RUNTIME_FILE', developmentFile)
