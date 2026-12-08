@@ -68,7 +68,12 @@
     "expandAgents": "Показать всех агентов",
     "collapseAgents": "Свернуть список агентов",
     "expandThreads": "Показать все ветки обсуждения",
-    "collapseThreads": "Свернуть список веток обсуждения"
+    "collapseThreads": "Свернуть список веток обсуждения",
+    "participatedThreads": "Участвует в ветках",
+    "noParticipatedThreadsTitle": "Пока нет веток задач",
+    "noParticipatedThreadsHint": "Упомяните @{{name}} в ветке задачи, чтобы начать совместную работу.",
+    "threadStatusRunning": "Выполняется",
+    "threadStatusWaiting": "Ожидает"
   },
   "files": {
     "frontmatter": "Метаданные документа (YAML)",
@@ -302,7 +307,11 @@
     "quoteRepo": "Добавить изменения репозитория в поле ввода",
     "askRepo": "Спросить об изменениях репозитория",
     "quoteAgentGroup": "Добавить изменения группы в поле ввода",
-    "askAgentGroup": "Спросить об изменениях группы"
+    "askAgentGroup": "Спросить об изменениях группы",
+    "pendingDirectChatHint": "Отправьте первое сообщение, чтобы просмотреть изменения этого чата",
+    "currentAgentBadge": "Текущий",
+    "originCurrentDirect": "Этот личный чат",
+    "originSourceTooltip": "Источник: {{source}}"
   },
   "interaction": {
     "piSessionTitle": "Начать новый сеанс Pi",

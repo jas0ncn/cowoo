@@ -68,7 +68,12 @@
     "expandAgents": "展开全部智能体",
     "collapseAgents": "收起智能体列表",
     "expandThreads": "展开全部会话",
-    "collapseThreads": "收起会话列表"
+    "collapseThreads": "收起会话列表",
+    "participatedThreads": "参与的 Thread",
+    "noParticipatedThreadsTitle": "暂未参与任何任务 Thread",
+    "noParticipatedThreadsHint": "可在任务中 @{{name}} 发起协作",
+    "threadStatusRunning": "运行中",
+    "threadStatusWaiting": "待确认"
   },
   "files": {
     "frontmatter": "文档元数据（YAML）",
@@ -294,7 +299,11 @@
     "quoteRepo": "将仓库变更加入输入框",
     "askRepo": "针对仓库变更提问",
     "quoteAgentGroup": "将该分组变更加入输入框",
-    "askAgentGroup": "针对该分组变更提问"
+    "askAgentGroup": "针对该分组变更提问",
+    "pendingDirectChatHint": "发送首条消息后可查看当前会话变更",
+    "currentAgentBadge": "当前",
+    "originCurrentDirect": "当前私聊",
+    "originSourceTooltip": "来源：{{source}}"
   },
   "interaction": {
     "piSessionTitle": "开启新的 Pi 会话",

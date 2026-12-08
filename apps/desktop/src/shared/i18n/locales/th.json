@@ -68,7 +68,12 @@
     "expandAgents": "แสดงเอเจนต์ทั้งหมด",
     "collapseAgents": "ย่อรายการเอเจนต์",
     "expandThreads": "แสดงเธรดทั้งหมด",
-    "collapseThreads": "ย่อรายการเธรด"
+    "collapseThreads": "ย่อรายการเธรด",
+    "participatedThreads": "เธรดที่เข้าร่วม",
+    "noParticipatedThreadsTitle": "ยังไม่มีเธรดงาน",
+    "noParticipatedThreadsHint": "กล่าวถึง @{{name}} ในเธรดงานเพื่อเริ่มทำงานร่วมกัน",
+    "threadStatusRunning": "กำลังทำงาน",
+    "threadStatusWaiting": "รอการยืนยัน"
   },
   "files": {
     "frontmatter": "ข้อมูลเมตาของเอกสาร (YAML)",
@@ -294,7 +299,11 @@
     "quoteRepo": "เพิ่มการเปลี่ยนแปลงของรีโพลงในช่องข้อความ",
     "askRepo": "ถามเกี่ยวกับการเปลี่ยนแปลงของรีโพ",
     "quoteAgentGroup": "เพิ่มการเปลี่ยนแปลงของกลุ่มลงในช่องข้อความ",
-    "askAgentGroup": "ถามเกี่ยวกับการเปลี่ยนแปลงของกลุ่ม"
+    "askAgentGroup": "ถามเกี่ยวกับการเปลี่ยนแปลงของกลุ่ม",
+    "pendingDirectChatHint": "ส่งข้อความแรกเพื่อดูการเปลี่ยนแปลงของแชทนี้",
+    "currentAgentBadge": "ปัจจุบัน",
+    "originCurrentDirect": "แชทส่วนตัวนี้",
+    "originSourceTooltip": "จาก: {{source}}"
   },
   "interaction": {
     "piSessionTitle": "เริ่มเซสชัน Pi ใหม่",

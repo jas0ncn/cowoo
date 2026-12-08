@@ -68,7 +68,12 @@
     "expandAgents": "Tampilkan semua agen",
     "collapseAgents": "Ciutkan daftar agen",
     "expandThreads": "Tampilkan semua utas",
-    "collapseThreads": "Ciutkan daftar utas"
+    "collapseThreads": "Ciutkan daftar utas",
+    "participatedThreads": "Utas yang Diikuti",
+    "noParticipatedThreadsTitle": "Belum ada utas tugas",
+    "noParticipatedThreadsHint": "Sebut @{{name}} di utas tugas untuk mulai berkolaborasi.",
+    "threadStatusRunning": "Berjalan",
+    "threadStatusWaiting": "Menunggu"
   },
   "files": {
     "frontmatter": "Metadata dokumen (YAML)",
@@ -294,7 +299,11 @@
     "quoteRepo": "Tambahkan perubahan repositori ke kolom pesan",
     "askRepo": "Tanyakan tentang perubahan repositori",
     "quoteAgentGroup": "Tambahkan perubahan grup ke kolom pesan",
-    "askAgentGroup": "Tanyakan tentang perubahan grup"
+    "askAgentGroup": "Tanyakan tentang perubahan grup",
+    "pendingDirectChatHint": "Kirim pesan pertama untuk melihat perubahan pada obrolan ini",
+    "currentAgentBadge": "Saat ini",
+    "originCurrentDirect": "Obrolan langsung ini",
+    "originSourceTooltip": "Dari: {{source}}"
   },
   "interaction": {
     "piSessionTitle": "Mulai sesi Pi baru",
