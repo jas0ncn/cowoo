@@ -17,12 +17,9 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { DaemonLogWriter } from '../server/daemon-log.js'
 import type { ExternalSessionSettingsStore } from '../settings/external-session-settings-store.js'
-import { AntigravitySessionProvider } from './antigravity-session-provider.js'
-import { ClaudeSessionProvider } from './claude-session-provider.js'
-import { CodexSessionProvider } from './codex-session-provider.js'
 import { CowooInternalSessionProvider } from './cowoo-internal-session-provider.js'
 import { CowooOriginFilter } from './cowoo-origin-filter.js'
-import { CursorSessionProvider } from './cursor-session-provider.js'
+import { createExternalSessionWorkers } from './external-session-workers.js'
 import { readFilePrefixUtf8 } from './safe-jsonl-reader.js'
 import { groupExternalSessions, rankSessionMentions } from './session-mention-ranker.js'
 import { SessionProjectMatcher } from './session-project-matcher.js'
@@ -63,6 +60,7 @@ export interface SessionIndexServiceDeps {
 export class SessionIndexService implements UnifiedSessionReader {
   private readonly internalProvider: CowooInternalSessionProvider
   private readonly externalProviders: readonly ExternalSessionProvider[]
+  private readonly externalWorkers: ReturnType<typeof createExternalSessionWorkers> | undefined
   private readonly originFilter: CowooOriginFilter
   private readonly cache = new Map<ExternalSessionGroupKey, ProviderCacheEntry>()
   private readonly inflight = new Map<ExternalSessionGroupKey, Promise<ProviderCacheEntry>>()
@@ -72,12 +70,12 @@ export class SessionIndexService implements UnifiedSessionReader {
     this.internalProvider = new CowooInternalSessionProvider(deps.db)
     this.originFilter = new CowooOriginFilter(deps.db, deps.paths)
     this.timeoutMs = deps.providerTimeoutMs ?? PROVIDER_QUERY_TIMEOUT_MS
-    this.externalProviders = deps.externalProviders ?? [
-      new CodexSessionProvider(),
-      new CursorSessionProvider(),
-      new AntigravitySessionProvider(),
-      new ClaudeSessionProvider()
-    ]
+    this.externalWorkers = deps.externalProviders ? undefined : createExternalSessionWorkers()
+    this.externalProviders = deps.externalProviders ?? this.externalWorkers!.providers
+  }
+
+  async close(): Promise<void> {
+    await this.externalWorkers?.close()
   }
 
   recordOwnedNativeSession(nativeSessionId: string): void {

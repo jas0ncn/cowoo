@@ -1,5 +1,10 @@
+import { createReadStream } from 'node:fs'
 import { open, readFile, stat } from 'node:fs/promises'
-import { zstdDecompressSync } from 'node:zlib'
+import { pipeline } from 'node:stream/promises'
+import { promisify } from 'node:util'
+import { createZstdDecompress, zstdDecompress } from 'node:zlib'
+
+const decompress = promisify(zstdDecompress)
 
 const MAX_TOOL_OUTPUT_CHARS = 1600
 const MAX_TURN_CONTENT_CHARS = 32_000
@@ -32,9 +37,22 @@ export async function getFileRevision(filePath: string): Promise<string | null> 
 export async function readFilePrefixUtf8(filePath: string, maxBytes = 8192): Promise<string> {
   if (filePath.endsWith('.zst')) {
     try {
-      const compressed = await readFile(filePath)
-      const decompressed = zstdDecompressSync(compressed)
-      return decompressed.subarray(0, maxBytes).toString('utf8')
+      const decoder = createZstdDecompress()
+      const done = pipeline(createReadStream(filePath), decoder).catch(() => undefined)
+      const chunks: Buffer[] = []
+      let remaining = maxBytes
+      try {
+        for await (const chunk of decoder as AsyncIterable<Buffer>) {
+          const part = chunk.subarray(0, remaining)
+          chunks.push(part)
+          remaining -= part.length
+          if (remaining === 0) break
+        }
+        return Buffer.concat(chunks).toString('utf8')
+      } finally {
+        decoder.destroy()
+        await done
+      }
     } catch {
       return ''
     }
@@ -61,7 +79,7 @@ export async function readJsonlRecords(filePath: string): Promise<unknown[]> {
   try {
     if (filePath.endsWith('.zst')) {
       const compressed = await readFile(filePath)
-      rawText = zstdDecompressSync(compressed).toString('utf8')
+      rawText = (await decompress(compressed)).toString('utf8')
     } else {
       rawText = await readFile(filePath, 'utf8')
     }

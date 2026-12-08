@@ -322,10 +322,11 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       for (const client of clients) {
         client.close()
       }
+      const sessionsStopped = sessionIndexService.close()
       await new Promise<void>((resolveClose) => {
         server.close(() => resolveClose())
       })
-      await turnsStopped
+      await Promise.all([turnsStopped, sessionsStopped])
       database.close()
       removeDaemonRuntimeFileIfOwned(paths.daemonRuntimeFile, process.pid)
     }
