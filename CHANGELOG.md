@@ -2,6 +2,83 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.12.0] - 2026-12-08
+
+Changes since `v0.11.0`:
+
+### Features
+
+- add explicit assignee routing for the thread composer (838597f)
+- **desktop:** label status bar quota as used or available (b570821)
+- **daemon:** add agent work awareness MCP tools (c581d61)
+- **desktop:** add file viewer search, selection matching, and mermaid (aac550d)
+- refresh right sidebar files when they change on disk (10a68a8)
+- add configurable desktop notification system (3568ee5)
+- **desktop:** show agent model in message action bar (3414213)
+- **desktop:** render LaTeX math in markdown (a441c96)
+- add Cursor engine quota tracking and usage display (c8372ca)
+- **desktop:** move engine model refresh into the dialog header (5f53de5)
+- **desktop:** collapse long thread lists and add compact sidebar (4971145)
+- **agent-engine:** stream ACP tool input after a call starts (375f6a5)
+- add multi-scope diff Q&A and remove manual git staging/commit UI (50af0d0)
+- **desktop:** show available engine updates (fe297cb)
+- integrate native pi engine and release checks (bbff808)
+- refresh and select engine models (06887a0)
+- add agent code attribution, by-agent diff view, and diff line Q&A (80a96ba)
+
+### Bug Fixes
+
+- **desktop:** stop auto-opening the changes drawer from pinned preference (f876c48)
+- **desktop:** consume timeline jump requests once (b853450)
+- **desktop:** align queued composer dock with card styling (41f463a)
+- **desktop:** make composer word selection follow textarea semantics (f82e4db)
+- **desktop:** lock the composer while a message is being sent (0ce9b73)
+- **daemon:** serialize workspace mutations within a thread (d3a2b0b)
+- **daemon:** run Git status queries asynchronously (0424b54)
+- **desktop:** fix multi-select visual order, folder/drag selection, and individual file chips (10e7c45)
+- **desktop:** build agent-engine during dev launch (417819c)
+- display available engine quotas and codex enterprise usage (a7d6064)
+- **desktop:** defer initial chat scroll by one frame (c05af05)
+- **desktop:** remove focus outline on diff tab panel when pressing Shift (5bb2625)
+- **desktop:** bind Tailwind dark variant to root dark class for diff readability (96a54f9)
+
+### Performance
+
+- paginate thread message history (dc2e794)
+- **daemon:** write logs and access agent memory asynchronously (96208e2)
+- **daemon:** isolate external session reads in workers (52ad75c)
+- **daemon:** move workspace Git operations off the event loop (7680309)
+- **desktop:** bound chat history cache and open at latest message (a4ebce2)
+
+### Refactors
+
+- **desktop:** align by-agent changes tree with repo view and simplify clean repo headers (692b182)
+
+### Documentation
+
+- document assignee routing and work awareness views (2b323b6)
+- **daemon:** prefer asynchronous I/O on runtime paths (d4d9582)
+- describe design without implementation status (a1f3d45)
+
+### Styling
+
+- **desktop:** align status icons with line height (190805e)
+- **desktop:** refine diff line selection highlight and bottom floating dock (2f17c2b)
+
+### Tests
+
+- scope the desktop path alias to a desktop vitest project (c030db1)
+
+### Chores
+
+- satisfy lint checks for daemon performance changes (b2bf771)
+- optimize VS Code workspace settings (1dab79d)
+- merge origin/main into feat/agent-diff-attribution-qa (537c1d0)
+
+### Other Changes
+
+- Merge remote-tracking branch 'origin/main' into feat/agent-diff-attribution-qa (a95c689)
+
 ## [v0.11.0] - 2026-12-07
 
 Changes since `v0.10.1`:
