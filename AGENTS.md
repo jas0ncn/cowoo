@@ -20,6 +20,7 @@ This document is for Coding Agents working on the Cowoo repository. Read these r
 2. **Strict Daemon & Electron Decoupling**
    * `packages/daemon` must remain a **pure Node.js (`>= 24`) process**. **Never `import 'electron'`** inside `packages/daemon` or `packages/shared`.
    * `packages/daemon` owns business state, engine process lifetime, SQLite access, Cowoo MCP Server, workspace/worktree operations, and handoff orchestration. `packages/agent-engine` owns Node.js launchers, protocol adapters, model discovery, and engine capabilities. `apps/desktop` (Electron Main + Renderer) is strictly a thin shell and UI layer.
+   * Use asynchronous I/O APIs in the daemon whenever possible. Avoid synchronous filesystem and subprocess calls on request, streaming, and background-job paths because they block the daemon event loop. Keep synchronous `node:sqlite` work bounded, and run expensive operations off the event loop.
 3. **Zero C++ Native Addons**
    * Use Node's built-in `node:sqlite` (`DatabaseSync` + WAL mode). **Never introduce `better-sqlite3`, `sqlite3`, `node-pty`, or any dependency requiring `node-gyp` / `electron-rebuild`.**
    * When using `@anthropic-ai/claude-agent-sdk`, keep its platform binaries excluded via `ignoredOptionalDependencies` in `pnpm-workspace.yaml` and always pass `pathToClaudeCodeExecutable` pointing to the user's installed `claude` CLI.
