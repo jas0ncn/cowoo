@@ -85,6 +85,7 @@
     "discard": "Close this file and discard unsaved edits?",
     "conflict": "The file changed on disk. Your edits are still open. Copy them before reopening the file.",
     "workspaceChanged": "The workspace changed. Switch back before saving this draft.",
+    "changedOnDisk": "The file changed on disk. Your unsaved edits are kept; review before saving.",
     "saveFailed": "Could not save file.",
     "tree": "Workspace files",
     "homeEntry": "Files",

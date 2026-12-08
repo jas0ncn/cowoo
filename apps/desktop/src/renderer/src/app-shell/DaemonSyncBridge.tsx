@@ -14,6 +14,7 @@ import { useThreadInteractionsStore } from '@/state/thread-interactions-store'
 import { recordThreadCompletion } from '@/state/thread-read-state'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { executeThreadBrowserCommand } from '@/state/thread-browser-command'
+import { useWorkspaceFileLiveStore } from '@/state/workspace-file-live'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { externalSessionAtBottomRef } from '@/components/thread/ExternalSessionWorkspace'
 
@@ -98,6 +99,13 @@ export function DaemonSyncBridge() {
               })
             )
             .catch(() => undefined)
+        } else if (event.kind === 'workspace_file_updated') {
+          useWorkspaceFileLiveStore
+            .getState()
+            .noteUpdate(event.projectId, event.threadId, event.path, {
+              revision: event.revision,
+              deleted: event.deleted
+            })
         } else if (event.kind === 'external_session_updated') {
           useExternalSessionsStore
             .getState()

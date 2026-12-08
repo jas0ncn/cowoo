@@ -25,6 +25,10 @@ export const FileBrowserPreviewSchema = z.union([
   FilePreviewSchema,
   FileLocationSchema.extend({ kind: z.enum(['image', 'unsupported']) })
 ])
+export const WorkspaceFileWatchInputSchema = z.object({ path: z.string().min(1) })
+export const WorkspaceFileWatchResponseSchema = z.object({ watchId: z.string().nullable() })
+export type WorkspaceFileWatchInput = z.infer<typeof WorkspaceFileWatchInputSchema>
+export type WorkspaceFileWatchResponse = z.infer<typeof WorkspaceFileWatchResponseSchema>
 export type FileBrowserPreview = z.infer<typeof FileBrowserPreviewSchema>
 export type FileLocation = z.infer<typeof FileLocationSchema>
 export type FilePreview = z.infer<typeof FilePreviewSchema>

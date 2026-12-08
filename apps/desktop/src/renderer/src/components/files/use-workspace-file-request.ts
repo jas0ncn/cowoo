@@ -13,7 +13,8 @@ export function useWorkspaceFileRequest<T>(
   path: string,
   enabled = true,
   keepPrevious = false,
-  onResult?: (result: { data: T } | { error: string }, elapsedMs: number) => void
+  onResult?: (result: { data: T } | { error: string }, elapsedMs: number) => void,
+  reloadToken = 0
 ) {
   const reportResult = useEffectEvent(
     (result: { data: T } | { error: string }, elapsedMs: number) => onResult?.(result, elapsedMs)
@@ -58,7 +59,7 @@ export function useWorkspaceFileRequest<T>(
       clearTimeout(timer)
       abort.abort()
     }
-  }, [daemon, url, requestScope, enabled, operation])
+  }, [daemon, url, requestScope, enabled, operation, reloadToken])
   if (result?.url !== url) return undefined
   const stale = result.scope !== scope
   return stale && !keepPrevious ? undefined : { ...result, stale }

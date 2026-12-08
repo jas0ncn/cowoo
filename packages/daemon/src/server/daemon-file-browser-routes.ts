@@ -1,6 +1,10 @@
 import { listSkillCatalog, readSkillDocument } from '../workspace/skill-catalog.js'
 import { searchWorkspaceMentions } from '../workspace/workspace-mention-search.js'
-import { SaveFileInputSchema, UpdateSkillEnabledInputSchema } from '@cowoo/shared'
+import {
+  SaveFileInputSchema,
+  UpdateSkillEnabledInputSchema,
+  WorkspaceFileWatchInputSchema
+} from '@cowoo/shared'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -13,8 +17,10 @@ import {
   saveFile,
   fileWorkspace,
   listWorkspaceDirectory,
-  previewFile
+  previewFile,
+  resolveWorkspaceFileTargetPath
 } from '../workspace/workspace-file-browser.js'
+import type { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
 import { getWorkspaceFileBlame } from '../workspace/workspace-file-blame.js'
 import { recordHumanFileSaveAttribution } from '../workspace/git-change-attribution-tracker.js'
 
@@ -23,6 +29,7 @@ export function registerFileBrowserRoutes(
   paths: CowooPaths,
   repository: ProjectRepository,
   skillSettings: SkillSettingsStore,
+  fileWatcher: WorkspaceFileWatcher,
   db?: DatabaseSync
 ): void {
   const isSkillEnabled = (canonicalPath: string) => skillSettings.isEnabled(canonicalPath)
@@ -132,5 +139,30 @@ export function registerFileBrowserRoutes(
       if (error instanceof FileEditConflict) return c.json({ error: error.message }, 409)
       return c.json({ error: error instanceof Error ? error.message : 'File unavailable' }, 400)
     }
+  })
+
+  app.post('/api/projects/:projectId/files/watch', async (c) => {
+    const project = repository.getProjectById(c.req.param('projectId'))
+    const threadId = c.req.query('threadId')
+    const thread = threadId ? repository.getThreadById(threadId) : null
+    if (!project || (threadId && thread?.projectId !== project.id))
+      return c.json({ error: 'Workspace not found' }, 404)
+    const body = await readJsonBody(c)
+    if (!body.ok) return body.response
+    const parsed = WorkspaceFileWatchInputSchema.safeParse(body.data)
+    if (!parsed.success) return c.json({ error: 'Invalid watch request' }, 400)
+    const workspace = fileWorkspace(paths, project, thread)
+    const watchId = await fileWatcher.subscribe({
+      projectId: project.id,
+      threadId: thread?.id ?? null,
+      logicalPath: parsed.data.path,
+      targetPath: resolveWorkspaceFileTargetPath(workspace, parsed.data.path)
+    })
+    return c.json({ watchId })
+  })
+
+  app.delete('/api/projects/:projectId/files/watch/:watchId', (c) => {
+    fileWatcher.unsubscribe(c.req.param('watchId'))
+    return c.json({ ok: true })
   })
 }

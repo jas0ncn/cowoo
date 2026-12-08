@@ -25,6 +25,7 @@ import { registerBrowserRoutes } from './daemon-browser-routes.js'
 import { SessionContextService } from '../sessions/session-context-loader.js'
 import { SessionIndexService } from '../sessions/session-index-service.js'
 import { SessionLiveWatcher } from '../sessions/session-live-watcher.js'
+import { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 import { describeOperationalEvent } from './daemon-operational-events.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
@@ -115,6 +116,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     externalSessionSettingsStore
   )
   const sessionLiveWatcher = new SessionLiveWatcher(sessionIndexService, broadcast, options.log)
+  const workspaceFileWatcher = new WorkspaceFileWatcher(broadcast)
   const engineQuotaService = new EngineQuotaService({
     engineSettingsStore,
     broadcast,
@@ -207,7 +209,14 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     scheduler: automationScheduler,
     broadcast
   })
-  registerFileBrowserRoutes(app, paths, repository, skillSettingsStore, database.db)
+  registerFileBrowserRoutes(
+    app,
+    paths,
+    repository,
+    skillSettingsStore,
+    workspaceFileWatcher,
+    database.db
+  )
   registerWorkspaceRoutes(app, {
     repository,
     memoryStore,
@@ -320,6 +329,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       const turnsStopped = Promise.all([automationScheduler.stop(), turnRunner.stop()])
       browserBridge.dispose()
       sessionLiveWatcher.closeAll()
+      workspaceFileWatcher.closeAll()
       for (const client of clients) {
         client.close()
       }

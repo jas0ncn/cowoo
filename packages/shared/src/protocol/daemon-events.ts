@@ -107,6 +107,14 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     sessionId: z.string(),
     updatedAt: z.number().int(),
     revision: z.string()
+  }),
+  z.object({
+    kind: z.literal('workspace_file_updated'),
+    projectId: z.string(),
+    threadId: z.string().nullable(),
+    path: z.string(),
+    revision: z.string().nullable(),
+    deleted: z.boolean()
   })
 ])
 export type DaemonWsEvent = z.infer<typeof DaemonWsEventSchema>

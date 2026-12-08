@@ -20,7 +20,7 @@ export { fileWorkspace }
 
 const maxPreviewBytes = 2 * 1024 * 1024
 
-type FileWorkspace = ReturnType<typeof fileWorkspace>
+export type FileWorkspace = ReturnType<typeof fileWorkspace>
 
 async function workspacePath(workspace: FileWorkspace, canonical: string): Promise<string | null> {
   for (const mount of workspace.mounts) {
@@ -134,6 +134,10 @@ export async function resolveWorkspaceFileCanonicalPath(
   path: string
 ): Promise<string> {
   return realpath(resolveFilePath(workspace, path).target)
+}
+
+export function resolveWorkspaceFileTargetPath(workspace: FileWorkspace, path: string): string {
+  return resolveFilePath(workspace, path).target
 }
 
 export async function readPreviewImage(workspace: FileWorkspace, path: string) {
