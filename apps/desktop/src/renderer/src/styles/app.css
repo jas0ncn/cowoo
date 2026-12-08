@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import 'katex/dist/katex.min.css';
 
 /* Bind Tailwind dark: utilities to Cowoo's .dark root class rather than OS prefers-color-scheme. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -365,6 +366,13 @@ pre code {
 
 .prose-cowoo h3 {
   font-size: 1.04em;
+}
+
+.prose-cowoo .katex-display {
+  margin: 0.6rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
 }
 
 .workspace-file-drawer[data-pinned='true'],

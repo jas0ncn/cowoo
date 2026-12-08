@@ -3,6 +3,12 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { WorkspaceLink, markdownLinkUrl, linkMessageText } from '@/components/files/WorkspaceLink'
 import { messageLinkTarget } from '@/components/files/message-link-target'
+import {
+  EMPTY_REHYPE_PLUGINS,
+  hasMarkdownMath,
+  withMathRehypePlugins,
+  withMathRemarkPlugins
+} from '@/components/markdown/markdown-math'
 import type { BrowserWorkspace } from '@/components/files/use-workspace-file-request'
 
 const plugins = [remarkGfm]
@@ -60,10 +66,12 @@ export function HandoffContent({
   }
   const decorate = (children: ReactNode) =>
     Children.map(children, (child) => (typeof child === 'string' ? linkText(child) : child))
+  const math = hasMarkdownMath(content)
   return (
     <div className="prose-cowoo break-words text-[13px] leading-relaxed">
       <Markdown
-        remarkPlugins={plugins}
+        remarkPlugins={withMathRemarkPlugins(plugins, math)}
+        rehypePlugins={withMathRehypePlugins(EMPTY_REHYPE_PLUGINS, math)}
         urlTransform={markdownLinkUrl}
         components={{
           p: ({ children }) => <p className="whitespace-pre-line">{decorate(children)}</p>,

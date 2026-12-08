@@ -5,6 +5,12 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { isInlineCodeFilePath } from '@/components/files/message-link-target'
 import { WorkspaceLink, linkMessageText, markdownLinkUrl } from '@/components/files/WorkspaceLink'
+import {
+  EMPTY_REHYPE_PLUGINS,
+  hasMarkdownMath,
+  withMathRehypePlugins,
+  withMathRemarkPlugins
+} from '@/components/markdown/markdown-math'
 import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
 import { AgentMentionLink, renderTextWithMentions } from './AgentMentionText'
@@ -37,6 +43,7 @@ export const MessageItem = memo(function MessageItem({
   isDirectChat
 }: MessageItemProps) {
   const { t } = useTranslation()
+  const isStreaming = message.status === 'streaming'
   const userMarkdown = useMemo(
     () => (message.senderType === 'user' ? prepareUserMessageMarkdown(message.content) : null),
     [message.senderType, message.content]
@@ -91,16 +98,21 @@ export const MessageItem = memo(function MessageItem({
     [userMarkdown]
   )
   const renderReply = useCallback(
-    (text: string) => (
-      <MessageMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        urlTransform={transformUrl}
-        components={markdownComponents}
-      >
-        {text}
-      </MessageMarkdown>
-    ),
-    [markdownComponents, transformUrl]
+    (text: string) => {
+      // Defer KaTeX while streaming so mid-token formulas don't re-parse on every delta.
+      const math = !isStreaming && hasMarkdownMath(text)
+      return (
+        <MessageMarkdown
+          remarkPlugins={withMathRemarkPlugins(REMARK_PLUGINS, math)}
+          rehypePlugins={withMathRehypePlugins(EMPTY_REHYPE_PLUGINS, math)}
+          urlTransform={transformUrl}
+          components={markdownComponents}
+        >
+          {text}
+        </MessageMarkdown>
+      )
+    },
+    [markdownComponents, transformUrl, isStreaming]
   )
 
   if (userMarkdown) {
@@ -133,7 +145,6 @@ export const MessageItem = memo(function MessageItem({
   }
 
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
-  const isStreaming = message.status === 'streaming'
 
   return (
     <div data-message-id={message.id} className="relative py-2.5">

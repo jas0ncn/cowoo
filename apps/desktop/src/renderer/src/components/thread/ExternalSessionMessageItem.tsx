@@ -9,6 +9,12 @@ import { useTranslation } from 'react-i18next'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { markdownLinkUrl } from '@/components/files/WorkspaceLink'
+import {
+  EMPTY_REHYPE_PLUGINS,
+  hasMarkdownMath,
+  withMathRehypePlugins,
+  withMathRemarkPlugins
+} from '@/components/markdown/markdown-math'
 import { FoldContent } from '@/components/ui/fold-content'
 import { cn } from '@/lib/class-names'
 import { SessionSourceIcon, sessionGroupLabel } from './SessionSourceIcon'
@@ -51,6 +57,7 @@ export const ExternalSessionMessageItem = memo(function ExternalSessionMessageIt
   }
 
   const groupLabel = sessionGroupLabel(sessionSourceToGroup(source))
+  const math = hasMarkdownMath(turn.content)
 
   return (
     <div className="relative py-2.5">
@@ -105,7 +112,8 @@ export const ExternalSessionMessageItem = memo(function ExternalSessionMessageIt
         {turn.content && (
           <div className="chat-content prose-cowoo select-text text-sm leading-[1.65] text-foreground">
             <Markdown
-              remarkPlugins={REMARK_PLUGINS}
+              remarkPlugins={withMathRemarkPlugins(REMARK_PLUGINS, math)}
+              rehypePlugins={withMathRehypePlugins(EMPTY_REHYPE_PLUGINS, math)}
               urlTransform={markdownLinkUrl}
               components={MARKDOWN_COMPONENTS}
             >

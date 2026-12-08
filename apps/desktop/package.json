@@ -18,7 +18,10 @@
   },
   "dependencies": {
     "@cowoo/shared": "workspace:*",
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "katex": "^0.19.1",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",
