@@ -33,7 +33,7 @@ function initGitRepo(dir: string): void {
 }
 
 describe('thread-worktree-manager', () => {
-  it('creates isolated git worktrees without mounting untouched repos and cleans up cleanly', () => {
+  it('creates isolated git worktrees without mounting untouched repos and cleans up cleanly', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-wt-test-'))
     tempDirs.push(root)
 
@@ -69,18 +69,18 @@ describe('thread-worktree-manager', () => {
       updatedAt: 1
     }
 
-    expect(buildWorktreeBranchName(' Fix Login Bug ')).toBe('cowoo/fix-login-bug')
-    expect(() => buildWorktreeBranchName('修复')).toThrow(/valid Git branch name/i)
+    await expect(buildWorktreeBranchName(' Fix Login Bug ')).resolves.toBe('cowoo/fix-login-bug')
+    await expect(buildWorktreeBranchName('修复')).rejects.toThrow(/valid Git branch name/i)
 
-    expect(() =>
+    await expect(
       provisionThreadWorktrees(paths, project, thread, {
         repos: ['repo-a', 'notes'],
         branchName: 'fix-login-bug'
       })
-    ).toThrow(/not a Git repository/i)
+    ).rejects.toThrow(/not a Git repository/i)
     expect(existsSync(join(paths.threadsDir, thread.id, 'workspace', 'repo-a'))).toBe(false)
 
-    const worktrees = provisionThreadWorktrees(paths, project, thread, {
+    const worktrees = await provisionThreadWorktrees(paths, project, thread, {
       repos: ['repo-a'],
       branchName: 'fix-login-bug'
     })
@@ -93,7 +93,7 @@ describe('thread-worktree-manager', () => {
     expect(mounted).toEqual(['repo-a'])
 
     const isolated = { ...thread, workspaceMode: 'worktree' as const, worktrees }
-    const expanded = provisionThreadWorktrees(paths, project, isolated, {
+    const expanded = await provisionThreadWorktrees(paths, project, isolated, {
       repos: ['repo-a', 'repo-b'],
       branchName: 'update-session-schema'
     })
@@ -114,11 +114,11 @@ describe('thread-worktree-manager', () => {
         execFileSync('git', ['-C', path, 'branch', '--show-current'], { encoding: 'utf8' }).trim()
       ).toBe(branch)
     }
-    removeThreadWorktrees(paths, project, { ...isolated, worktrees: expanded })
+    await removeThreadWorktrees(paths, project, { ...isolated, worktrees: expanded })
     expect(existsSync(join(paths.threadsDir, 'thread-1', 'workspace'))).toBe(false)
   })
 
-  it('rolls back newly registered checkouts after a Git failure and keeps existing worktrees', () => {
+  it('rolls back newly registered checkouts after a Git failure and keeps existing worktrees', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-wt-rollback-'))
     tempDirs.push(root)
     const paths = resolveCowooPaths(join(root, '.cowoo'))
@@ -146,7 +146,7 @@ describe('thread-worktree-manager', () => {
       createdAt: 1,
       updatedAt: 1
     }
-    const worktrees = provisionThreadWorktrees(paths, project, thread, {
+    const worktrees = await provisionThreadWorktrees(paths, project, thread, {
       repos: ['existing'],
       branchName: 'existing'
     })
@@ -161,7 +161,7 @@ describe('thread-worktree-manager', () => {
 
     const request = { repos: ['existing', 'first', 'last'], branchName: 'batch' }
     const current = { ...thread, worktrees }
-    expect(() => provisionThreadWorktrees(paths, project, current, request)).toThrow(
+    await expect(provisionThreadWorktrees(paths, project, current, request)).rejects.toThrow(
       /Forced checkout failure/
     )
     const workspace = join(paths.threadsDir, thread.id, 'workspace')
@@ -178,7 +178,9 @@ describe('thread-worktree-manager', () => {
 
     rmSync(hook)
     expect(
-      provisionThreadWorktrees(paths, project, current, request).map((mount) => mount.repoName)
+      (await provisionThreadWorktrees(paths, project, current, request)).map(
+        (mount) => mount.repoName
+      )
     ).toEqual(request.repos)
   })
 })

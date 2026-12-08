@@ -129,7 +129,7 @@ it('passes per-recipient reasoning to idle and queued adapters and preserves the
     })
     expect(result.agentMessages.map((message) => message.senderAgentId)).toEqual([b.id])
     expect(result.queuedItems).toMatchObject([{ targetAgentId: a.id, reasoning: low }])
-    expect(adapter.mock.calls[1]?.[0]).toMatchObject(secondHigh)
+    await vi.waitFor(() => expect(adapter.mock.calls[1]?.[0]).toMatchObject(secondHigh))
 
     await runner.steerQueuedTurn(thread.id, result.queuedItems[0]!.id)
     await vi.waitFor(() => expect(adapter.mock.calls[2]?.[0]).toMatchObject(low))
@@ -169,6 +169,7 @@ it('keeps a Codex reply intact and resumes in a new message after steering', asy
 
   try {
     const firstReply = send('Start').agentMessage!
+    await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(1))
     const { queuedItems } = send('Guide')
     await runner.steerQueuedTurn(thread.id, queuedItems[0]!.id)
 

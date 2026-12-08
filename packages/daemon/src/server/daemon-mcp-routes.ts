@@ -22,6 +22,7 @@ import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { SessionContextService } from '../sessions/session-context-loader.js'
 import type { BrowserStore } from '../settings/browser-store.js'
+import { withGitMutation } from '../workspace/git-command-runner.js'
 import { provisionThreadWorktrees } from '../workspace/thread-worktree-manager.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 import { readJsonBody } from './daemon-route-helpers.js'
@@ -138,43 +139,45 @@ export function registerMcpRoutes(
           for (const agent of agents) broadcast({ kind: 'agent_updated', agent })
           return agents
         },
-        onSetupThreadWorktree: ({ projectId, threadId, repos, branchName }) => {
+        onSetupThreadWorktree: async ({ projectId, threadId, repos, branchName }) => {
           const project = repository.getProjectById(projectId)
-          const thread = repository.getThreadById(threadId)
-          if (!project || !thread) {
-            throw new Error('Project or thread not found for worktree provisioning.')
-          }
-          const usage = {
-            name: 'worktree_setup_finished',
-            source: 'agent',
-            repository_count: usageRepositoryCount(repos.length)
-          } as const
-          if (thread.workspaceMode !== 'worktree') {
-            broadcast({
-              kind: 'usage_event',
-              event: { ...usage, outcome: 'failure', failure_kind: 'mode_conflict' }
-            })
-            throw new Error('Switch the thread to Worktree mode before starting a turn.')
-          }
-          try {
-            const worktrees = provisionThreadWorktrees(
-              paths,
-              project,
-              thread,
-              { repos, branchName },
-              deps.log
-            )
-            const updated = repository.updateThreadWorktrees(thread.id, 'worktree', worktrees)
-            if (updated) broadcast({ kind: 'thread_updated', thread: updated })
-            broadcast({ kind: 'usage_event', event: { ...usage, outcome: 'success' } })
-            return worktrees
-          } catch (error) {
-            broadcast({
-              kind: 'usage_event',
-              event: { ...usage, outcome: 'failure', failure_kind: 'setup_failed' }
-            })
-            throw error
-          }
+          return withGitMutation(`thread:${threadId}`, async () => {
+            const thread = repository.getThreadById(threadId)
+            if (!project || !thread) {
+              throw new Error('Project or thread not found for worktree provisioning.')
+            }
+            const usage = {
+              name: 'worktree_setup_finished',
+              source: 'agent',
+              repository_count: usageRepositoryCount(repos.length)
+            } as const
+            if (thread.workspaceMode !== 'worktree') {
+              broadcast({
+                kind: 'usage_event',
+                event: { ...usage, outcome: 'failure', failure_kind: 'mode_conflict' }
+              })
+              throw new Error('Switch the thread to Worktree mode before starting a turn.')
+            }
+            try {
+              const worktrees = await provisionThreadWorktrees(
+                paths,
+                project,
+                thread,
+                { repos, branchName },
+                deps.log
+              )
+              const updated = repository.updateThreadWorktrees(thread.id, 'worktree', worktrees)
+              if (updated) broadcast({ kind: 'thread_updated', thread: updated })
+              broadcast({ kind: 'usage_event', event: { ...usage, outcome: 'success' } })
+              return worktrees
+            } catch (error) {
+              broadcast({
+                kind: 'usage_event',
+                event: { ...usage, outcome: 'failure', failure_kind: 'setup_failed' }
+              })
+              throw error
+            }
+          })
         }
       },
       parsed.data.caller,

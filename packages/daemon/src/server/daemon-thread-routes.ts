@@ -14,6 +14,7 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { SessionContextService } from '../sessions/session-context-loader.js'
+import { withGitMutation } from '../workspace/git-command-runner.js'
 import { collectThreadGitDiff } from '../workspace/thread-git-diff.js'
 import {
   readThreadImageAttachment,
@@ -102,69 +103,79 @@ export function registerThreadRoutes(
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
-    const thread = repository.getThreadById(c.req.param('threadId'))
-    if (!thread) return c.json({ error: 'Thread not found' }, 404)
-    const project = repository.getProjectById(thread.projectId)
-    if (!project) return c.json({ error: 'Project not found' }, 404)
-    const usage = {
-      name: 'worktree_setup_finished',
-      source: 'manual',
-      repository_count: usageRepositoryCount(parsed.data.repos.length)
-    } as const
-    if (thread.workspaceMode !== 'worktree' && turnRunner.hasActiveTurnsInThread(thread.id)) {
-      broadcast({
-        kind: 'usage_event',
-        event: { ...usage, outcome: 'failure', failure_kind: 'mode_conflict' }
-      })
-      return c.json({ error: 'A turn is still running in this thread.' }, 409)
-    }
-    try {
-      const worktrees = provisionThreadWorktrees(paths, project, thread, parsed.data, deps.log)
-      const updated = repository.updateThreadWorktrees(thread.id, 'worktree', worktrees)
-      if (!updated) return c.json({ error: 'Thread not found' }, 404)
-      broadcast({ kind: 'thread_updated', thread: updated })
-      broadcast({ kind: 'usage_event', event: { ...usage, outcome: 'success' } })
-      return c.json({ thread: updated })
-    } catch (error) {
-      broadcast({
-        kind: 'usage_event',
-        event: { ...usage, outcome: 'failure', failure_kind: 'setup_failed' }
-      })
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
+    return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
+      const thread = repository.getThreadById(c.req.param('threadId'))
+      if (!thread) return c.json({ error: 'Thread not found' }, 404)
+      const project = repository.getProjectById(thread.projectId)
+      if (!project) return c.json({ error: 'Project not found' }, 404)
+      const usage = {
+        name: 'worktree_setup_finished',
+        source: 'manual',
+        repository_count: usageRepositoryCount(parsed.data.repos.length)
+      } as const
+      if (thread.workspaceMode !== 'worktree' && turnRunner.hasActiveTurnsInThread(thread.id)) {
+        broadcast({
+          kind: 'usage_event',
+          event: { ...usage, outcome: 'failure', failure_kind: 'mode_conflict' }
+        })
+        return c.json({ error: 'A turn is still running in this thread.' }, 409)
+      }
+      try {
+        const worktrees = await provisionThreadWorktrees(
+          paths,
+          project,
+          thread,
+          parsed.data,
+          deps.log
+        )
+        const updated = repository.updateThreadWorktrees(thread.id, 'worktree', worktrees)
+        if (!updated) return c.json({ error: 'Thread not found' }, 404)
+        broadcast({ kind: 'thread_updated', thread: updated })
+        broadcast({ kind: 'usage_event', event: { ...usage, outcome: 'success' } })
+        return c.json({ thread: updated })
+      } catch (error) {
+        broadcast({
+          kind: 'usage_event',
+          event: { ...usage, outcome: 'failure', failure_kind: 'setup_failed' }
+        })
+        return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    })
   })
 
-  app.delete('/api/threads/:threadId/worktrees', (c) => {
-    const thread = repository.getThreadById(c.req.param('threadId'))
-    if (!thread) return c.json({ error: 'Thread not found' }, 404)
-    const project = repository.getProjectById(thread.projectId)
-    if (!project) return c.json({ error: 'Project not found' }, 404)
-    if (thread.workspaceMode === 'worktree' && turnRunner.hasActiveTurnsInThread(thread.id)) {
-      return c.json({ error: 'A turn is still running in this thread.' }, 409)
-    }
-    try {
-      removeThreadWorktrees(paths, project, thread, deps.log)
-      const updated = repository.updateThreadWorktrees(thread.id, 'local', [])
-      if (!updated) return c.json({ error: 'Thread not found' }, 404)
-      broadcast({ kind: 'thread_updated', thread: updated })
-      return c.json({ thread: updated })
-    } catch (error) {
-      deps.log?.({
-        event: 'worktree_cleanup_issue',
-        threadId: thread.id,
-        stage: 'cleanup',
-        code: diagnosticErrorCode(error)
-      })
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
+  app.delete('/api/threads/:threadId/worktrees', async (c) => {
+    return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
+      const thread = repository.getThreadById(c.req.param('threadId'))
+      if (!thread) return c.json({ error: 'Thread not found' }, 404)
+      const project = repository.getProjectById(thread.projectId)
+      if (!project) return c.json({ error: 'Project not found' }, 404)
+      if (thread.workspaceMode === 'worktree' && turnRunner.hasActiveTurnsInThread(thread.id)) {
+        return c.json({ error: 'A turn is still running in this thread.' }, 409)
+      }
+      try {
+        await removeThreadWorktrees(paths, project, thread, deps.log)
+        const updated = repository.updateThreadWorktrees(thread.id, 'local', [])
+        if (!updated) return c.json({ error: 'Thread not found' }, 404)
+        broadcast({ kind: 'thread_updated', thread: updated })
+        return c.json({ thread: updated })
+      } catch (error) {
+        deps.log?.({
+          event: 'worktree_cleanup_issue',
+          threadId: thread.id,
+          stage: 'cleanup',
+          code: diagnosticErrorCode(error)
+        })
+        return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    })
   })
 
-  app.get('/api/threads/:threadId/diff', (c) => {
+  app.get('/api/threads/:threadId/diff', async (c) => {
     const thread = repository.getThreadById(c.req.param('threadId'))
     if (!thread) return c.json({ error: 'Thread not found' }, 404)
     const project = repository.getProjectById(thread.projectId)
     if (!project) return c.json({ error: 'Project not found' }, 404)
-    return c.json(collectThreadGitDiff(project, thread))
+    return c.json(await collectThreadGitDiff(project, thread))
   })
 
   app.get('/api/threads/:threadId/interactions', (c) => {
@@ -308,10 +319,9 @@ export function registerThreadRoutes(
       if (sessionContextService) {
         await sessionContextService.validateAndRecordThreadReferences(threadId, parsed.data.content)
       }
-      const result = turnRunner.sendUserMessage({
-        threadId,
-        ...parsed.data
-      })
+      const result = await withGitMutation(`thread:${threadId}`, async () =>
+        turnRunner.sendUserMessage({ threadId, ...parsed.data })
+      )
       return c.json(result, 201)
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)

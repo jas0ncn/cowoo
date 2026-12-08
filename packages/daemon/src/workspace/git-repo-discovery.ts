@@ -1,5 +1,5 @@
 import type { Project, ProjectRepo, Thread } from '@cowoo/shared'
-import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { access, readdir, realpath, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 
 export const DEFAULT_LOCAL_GIT_SCAN_DEPTH = 4
@@ -29,56 +29,64 @@ function toPosixPath(input: string): string {
   return sep === '\\' ? input.split(sep).join('/') : input
 }
 
-function safeRealpath(dirPath: string): string {
+async function safeRealpath(dirPath: string): Promise<string> {
   try {
-    return realpathSync(dirPath)
+    return await realpath(dirPath)
   } catch {
     return resolve(dirPath)
   }
 }
 
-function isDirectorySafe(dirPath: string): boolean {
+async function isDirectorySafe(dirPath: string): Promise<boolean> {
   try {
-    return statSync(dirPath).isDirectory()
+    return (await stat(dirPath)).isDirectory()
   } catch {
     return false
   }
 }
 
-function hasGitMarker(dirPath: string): boolean {
-  return existsSync(join(dirPath, '.git'))
+async function hasGitMarker(dirPath: string): Promise<boolean> {
+  return access(join(dirPath, '.git')).then(
+    () => true,
+    () => false
+  )
 }
 
 function shouldSkipChildDir(name: string): boolean {
   return name.startsWith('.') || IGNORED_DIR_NAMES.has(name)
 }
 
-export function discoverLocalGitRepos(
+export async function discoverLocalGitRepos(
   projectRepos: readonly ProjectRepo[],
   options?: { readonly maxDepth?: number }
-): DiscoveredGitRepo[] {
+): Promise<DiscoveredGitRepo[]> {
   const maxDepth = Math.max(0, options?.maxDepth ?? DEFAULT_LOCAL_GIT_SCAN_DEPTH)
   const visitedDirs = new Set<string>()
   const seenRepos = new Set<string>()
   const singleContainerRoot =
     projectRepos.length === 1 &&
     projectRepos[0] !== undefined &&
-    !hasGitMarker(resolve(projectRepos[0].path))
+    !(await hasGitMarker(resolve(projectRepos[0].path)))
 
   const discovered: DiscoveredGitRepo[] = []
 
-  const walk = (root: ProjectRepo, rootAbs: string, currentAbs: string, depth: number): void => {
+  const walk = async (
+    root: ProjectRepo,
+    rootAbs: string,
+    currentAbs: string,
+    depth: number
+  ): Promise<void> => {
     if (discovered.length >= MAX_DISCOVERED_REPOS) {
       return
     }
-    const canonical = safeRealpath(currentAbs)
+    const canonical = await safeRealpath(currentAbs)
     if (visitedDirs.has(canonical)) {
       return
     }
     visitedDirs.add(canonical)
 
     // Prune immediately once a Git repository root (.git dir or worktree/submodule file) is found.
-    if (hasGitMarker(currentAbs)) {
+    if (await hasGitMarker(currentAbs)) {
       if (seenRepos.has(canonical)) {
         return
       }
@@ -103,7 +111,7 @@ export function discoverLocalGitRepos(
 
     let entries
     try {
-      entries = readdirSync(currentAbs, { withFileTypes: true })
+      entries = await readdir(currentAbs, { withFileTypes: true })
     } catch {
       return
     }
@@ -121,29 +129,42 @@ export function discoverLocalGitRepos(
         continue
       }
       const childAbs = join(currentAbs, entry.name)
-      if (entry.isSymbolicLink() && !isDirectorySafe(childAbs)) {
+      if (entry.isSymbolicLink() && !(await isDirectorySafe(childAbs))) {
         continue
       }
-      walk(root, rootAbs, childAbs, depth + 1)
+      await walk(root, rootAbs, childAbs, depth + 1)
     }
   }
 
   for (const root of projectRepos) {
     const rootAbs = resolve(root.path)
-    if (!existsSync(rootAbs) || !isDirectorySafe(rootAbs)) {
+    if (!(await isDirectorySafe(rootAbs))) {
       continue
     }
-    walk(root, rootAbs, rootAbs, 0)
+    await walk(root, rootAbs, rootAbs, 0)
   }
 
   return discovered
 }
 
-export function resolveThreadGitTargets(
+export async function mapGitRepos<T>(
+  targets: readonly DiscoveredGitRepo[],
+  collect: (target: DiscoveredGitRepo) => Promise<T>
+): Promise<T[]> {
+  const results: T[] = []
+  const concurrency = 3
+  for (let i = 0; i < targets.length; i += concurrency) {
+    const batch = targets.slice(i, i + concurrency)
+    results.push(...(await Promise.all(batch.map(collect))))
+  }
+  return results
+}
+
+export async function resolveThreadGitTargets(
   project: Project,
   thread: Thread,
   options?: { readonly maxDepth?: number }
-): DiscoveredGitRepo[] {
+): Promise<DiscoveredGitRepo[]> {
   // Worktree mode must strictly expose only mounted worktrees, never scan writable local repos.
   if (thread.workspaceMode === 'worktree') {
     return thread.worktrees.map((wt) => ({

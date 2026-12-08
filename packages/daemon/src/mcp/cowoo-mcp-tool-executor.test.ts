@@ -97,10 +97,10 @@ function createFixture() {
 }
 
 describe('Cowoo MCP tool executor', () => {
-  it('updates identity + roster summary and sandboxes memories per agent', () => {
+  it('updates identity + roster summary and sandboxes memories per agent', async () => {
     const { cowooDb, memoryStore, fe, be, feCaller } = createFixture()
     try {
-      const idRes = executeCowooMcpTool(
+      const idRes = await executeCowooMcpTool(
         { db: cowooDb.db, memoryStore },
         feCaller,
         COWOO_MCP_TOOL_NAMES.updateIdentity,
@@ -116,13 +116,13 @@ describe('Cowoo MCP tool executor', () => {
         .get(fe.id) as { scope_summary: string }
       expect(updated.scope_summary).toBe('Owns React frontend and UI components')
 
-      executeCowooMcpTool(
+      await executeCowooMcpTool(
         { db: cowooDb.db, memoryStore },
         feCaller,
         COWOO_MCP_TOOL_NAMES.writeMemory,
         { topic: 'index', content: '# Index\n- routing' }
       )
-      executeCowooMcpTool(
+      await executeCowooMcpTool(
         { db: cowooDb.db, memoryStore },
         feCaller,
         COWOO_MCP_TOOL_NAMES.writeMemory,
@@ -132,7 +132,7 @@ describe('Cowoo MCP tool executor', () => {
       expect(memoryStore.readMemoryIndex(fe)).toContain('routing')
       expect(memoryStore.readTopicMemory(be, 'routing')).toBeNull()
 
-      const escapeRes = executeCowooMcpTool(
+      const escapeRes = await executeCowooMcpTool(
         { db: cowooDb.db, memoryStore },
         feCaller,
         COWOO_MCP_TOOL_NAMES.writeMemory,
@@ -144,11 +144,11 @@ describe('Cowoo MCP tool executor', () => {
     }
   })
 
-  it('queues async handoffs with unordered pair keys and restricts worktree setup to the project coordinator', () => {
+  it('queues async handoffs with unordered pair keys and restricts worktree setup to the project coordinator', async () => {
     const { cowooDb, memoryStore, fe, be, feCaller, builtinCaller } = createFixture()
     try {
       const queued: string[] = []
-      const res = executeCowooMcpTool(
+      const res = await executeCowooMcpTool(
         {
           db: cowooDb.db,
           memoryStore,
@@ -173,7 +173,7 @@ describe('Cowoo MCP tool executor', () => {
       expect(row).toEqual({ from_agent_id: fe.id, to_agent_id: be.id, status: 'queued' })
 
       // Self-handoff rejected.
-      const selfRes = executeCowooMcpTool(
+      const selfRes = await executeCowooMcpTool(
         { db: cowooDb.db, memoryStore },
         feCaller,
         COWOO_MCP_TOOL_NAMES.handoffToAgent,
@@ -205,8 +205,8 @@ describe('Cowoo MCP tool executor', () => {
           COWOO_MCP_TOOL_NAMES.setupThreadWorktree,
           args
         )
-      expect(setupWorktree({ repos: ['demo'] }).isError).toBe(true)
-      const allowed = setupWorktree({ repos: ['demo'], branch_name: 'add-points-endpoint' })
+      expect((await setupWorktree({ repos: ['demo'] })).isError).toBe(true)
+      const allowed = await setupWorktree({ repos: ['demo'], branch_name: 'add-points-endpoint' })
       expect(allowed.isError).not.toBe(true)
       expect(JSON.stringify(allowed.content)).toContain('cowoo/add-points-endpoint')
     } finally {
@@ -308,7 +308,7 @@ describe('Cowoo MCP tool executor', () => {
   })
 })
 
-it('transfers create_agent within a project and allows task-thread agents to provision worktrees', () => {
+it('transfers create_agent within a project and allows task-thread agents to provision worktrees', async () => {
   const { repo, cowooDb, memoryStore, project, fe, builtin, builtinCaller, feCaller } =
     createFixture()
   try {
@@ -321,8 +321,14 @@ it('transfers create_agent within a project and allows task-thread agents to pro
       'create_agent'
     )
     expect(
-      executeCowooMcpTool({ db: cowooDb.db, memoryStore }, builtinCaller, 'create_agent', {})
-        .content[0]?.text
+      (
+        await executeCowooMcpTool(
+          { db: cowooDb.db, memoryStore },
+          builtinCaller,
+          'create_agent',
+          {}
+        )
+      ).content[0]?.text
     ).toContain('Only the current project coordinator')
 
     // Both coordinator and specialist agents can provision worktrees in task threads.
@@ -339,9 +345,16 @@ it('transfers create_agent within a project and allows task-thread agents to pro
       'setup_thread_worktree'
     )
     expect(
-      executeCowooMcpTool({ db: cowooDb.db, memoryStore }, directCaller, 'setup_thread_worktree', {
-        repos: ['frontend']
-      }).content[0]?.text
+      (
+        await executeCowooMcpTool(
+          { db: cowooDb.db, memoryStore },
+          directCaller,
+          'setup_thread_worktree',
+          {
+            repos: ['frontend']
+          }
+        )
+      ).content[0]?.text
     ).toContain('direct chat')
     expect(repo.setAgentArchived(fe.id, true)).toEqual({ error: 'manager' })
     const other = repo.createProject({

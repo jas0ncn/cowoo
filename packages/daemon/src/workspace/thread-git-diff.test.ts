@@ -31,7 +31,7 @@ afterEach(() => {
 })
 
 describe('thread-git-diff', () => {
-  it('collects modified, deleted, and untracked changes in local and worktree modes', () => {
+  it('collects modified, deleted, and untracked changes in local and worktree modes', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-diff-'))
     tempDirs.push(root)
 
@@ -70,7 +70,7 @@ describe('thread-git-diff', () => {
     unlinkSync(join(repoPath, 'legacy.ts'))
     writeFileSync(join(repoPath, 'notes.md'), 'hello\nworld\n', 'utf8')
 
-    const localDiff = collectThreadGitDiff(project, localThread)
+    const localDiff = await collectThreadGitDiff(project, localThread)
     expect(localDiff.totalFiles).toBe(3)
     expect(localDiff.repos[0]?.branch).toBe('main')
 
@@ -86,22 +86,22 @@ describe('thread-git-diff', () => {
     // Provision a clean worktree and verify local dirty files do not leak into worktree diff.
     const paths = resolveCowooPaths(cowooHome)
     const wtThread: Thread = { ...localThread, id: 'thread-wt', workspaceMode: 'worktree' }
-    const worktrees = provisionThreadWorktrees(paths, project, wtThread, {
+    const worktrees = await provisionThreadWorktrees(paths, project, wtThread, {
       repos: ['web'],
       branchName: 'cowoo/diff-wt'
     })
     const activeWtThread: Thread = { ...wtThread, worktrees }
 
-    const cleanWtDiff = collectThreadGitDiff(project, activeWtThread)
+    const cleanWtDiff = await collectThreadGitDiff(project, activeWtThread)
     expect(cleanWtDiff.totalFiles).toBe(0)
     expect(cleanWtDiff.repos[0]?.branch).toBe('cowoo/diff-wt')
 
     // Mutate inside worktree only.
     writeFileSync(join(worktrees[0]!.path, 'feature.ts'), 'export const ok = true\n', 'utf8')
-    const dirtyWtDiff = collectThreadGitDiff(project, activeWtThread)
+    const dirtyWtDiff = await collectThreadGitDiff(project, activeWtThread)
     expect(dirtyWtDiff.totalFiles).toBe(1)
     expect(dirtyWtDiff.repos[0]?.files[0]?.path).toBe('feature.ts')
 
-    removeThreadWorktrees(paths, project, activeWtThread)
+    await removeThreadWorktrees(paths, project, activeWtThread)
   })
 })

@@ -1,5 +1,5 @@
 import type { GitAttributionLineRange, Project, Thread } from '@cowoo/shared'
-import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
+import { lstat, readFile, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import {
@@ -7,8 +7,8 @@ import {
   normalizeLineRanges,
   upsertFileAttributionRanges
 } from './git-change-attribution-store.js'
-import { runGitSafe } from './git-command-runner.js'
-import { resolveThreadGitTargets } from './git-repo-discovery.js'
+import { runGitReadOnly } from './git-command-runner.js'
+import { mapGitRepos, resolveThreadGitTargets } from './git-repo-discovery.js'
 
 const MAX_DIFF_FILE_BYTES = 256 * 1024
 const MAX_SNAPSHOT_FILES = 80
@@ -23,23 +23,23 @@ export interface WorkspaceGitSnapshot {
   readonly repos: RepoBeforeSnapshot[]
 }
 
-export function resolveRepoRealpath(repoPath: string): string {
+export async function resolveRepoRealpath(repoPath: string): Promise<string> {
   try {
-    return realpathSync(repoPath)
+    return await realpath(repoPath)
   } catch {
     return resolve(repoPath)
   }
 }
 
-export function resolveRepoHeadSha(repoPath: string): string {
-  return runGitSafe(repoPath, ['rev-parse', '--verify', 'HEAD'])?.trim() || 'UNBORN'
+export async function resolveRepoHeadSha(repoPath: string): Promise<string> {
+  return (await runGitReadOnly(repoPath, ['rev-parse', '--verify', 'HEAD']))?.trim() || 'UNBORN'
 }
 
-function readSmallTextFile(fullPath: string): string | null {
+async function readSmallTextFile(fullPath: string): Promise<string | null> {
   try {
-    const st = lstatSync(fullPath)
+    const st = await lstat(fullPath)
     if (!st.isFile() || st.size > MAX_DIFF_FILE_BYTES) return null
-    const buf = readFileSync(fullPath)
+    const buf = await readFile(fullPath)
     if (buf.includes(0)) return null
     return buf.toString('utf8')
   } catch {
@@ -47,8 +47,9 @@ function readSmallTextFile(fullPath: string): string | null {
   }
 }
 
-function listDirtyFilePaths(repoPath: string): Set<string> {
-  const raw = runGitSafe(repoPath, ['status', '--porcelain=v1', '-z', '-uall']) ?? ''
+async function listDirtyFilePaths(repoPath: string): Promise<Set<string> | null> {
+  const raw = await runGitReadOnly(repoPath, ['status', '--porcelain=v1', '-z', '-uall'])
+  if (raw === null) return null
   const result = new Set<string>()
   const tokens = raw.split('\0')
   for (let i = 0; i < tokens.length; i++) {
@@ -186,29 +187,30 @@ export function remapRangesWithLineMap(
   return normalizeLineRanges(next)
 }
 
-export function captureWorkspaceGitSnapshot(
+export async function captureWorkspaceGitSnapshot(
   project: Project,
   thread: Thread
-): WorkspaceGitSnapshot {
-  const targets = resolveThreadGitTargets(project, thread)
-  const repos: RepoBeforeSnapshot[] = []
-  for (const target of targets) {
-    if (!existsSync(target.repoPath)) continue
-    const repoRealpath = resolveRepoRealpath(target.repoPath)
-    const headSha = resolveRepoHeadSha(target.repoPath)
-    const dirtySet = listDirtyFilePaths(target.repoPath)
-    const dirtyFiles = new Map<string, string | null>()
-    let count = 0
-    for (const filePath of dirtySet) {
-      if (count++ >= MAX_SNAPSHOT_FILES) break
-      dirtyFiles.set(filePath, readSmallTextFile(resolve(target.repoPath, filePath)))
+): Promise<WorkspaceGitSnapshot> {
+  const repos = await mapGitRepos(
+    await resolveThreadGitTargets(project, thread),
+    async (target) => {
+      const repoRealpath = await resolveRepoRealpath(target.repoPath)
+      const headSha = await resolveRepoHeadSha(target.repoPath)
+      const dirtySet = await listDirtyFilePaths(target.repoPath)
+      if (!dirtySet) return null
+      const dirtyFiles = new Map<string, string | null>()
+      let count = 0
+      for (const filePath of dirtySet) {
+        if (count++ >= MAX_SNAPSHOT_FILES) break
+        dirtyFiles.set(filePath, await readSmallTextFile(resolve(target.repoPath, filePath)))
+      }
+      return { repoRealpath, headSha, dirtyFiles }
     }
-    repos.push({ repoRealpath, headSha, dirtyFiles })
-  }
-  return { repos }
+  )
+  return { repos: repos.filter((repo) => repo !== null) }
 }
 
-export function recordAgentTurnAttribution(
+export async function recordAgentTurnAttribution(
   db: DatabaseSync,
   snapshot: WorkspaceGitSnapshot,
   context: {
@@ -217,16 +219,16 @@ export function recordAgentTurnAttribution(
     readonly agentId: string
     readonly messageId: string
   }
-): void {
+): Promise<void> {
   const beforeByRepo = new Map(snapshot.repos.map((r) => [r.repoRealpath, r]))
-  const targets = resolveThreadGitTargets(context.project, context.thread)
+  const targets = await resolveThreadGitTargets(context.project, context.thread)
 
-  for (const target of targets) {
-    if (!existsSync(target.repoPath)) continue
-    const repoRealpath = resolveRepoRealpath(target.repoPath)
-    const headSha = resolveRepoHeadSha(target.repoPath)
+  await mapGitRepos(targets, async (target) => {
+    const repoRealpath = await resolveRepoRealpath(target.repoPath)
+    const headSha = await resolveRepoHeadSha(target.repoPath)
     const beforeRepo = beforeByRepo.get(repoRealpath)
-    const afterDirty = listDirtyFilePaths(target.repoPath)
+    const afterDirty = await listDirtyFilePaths(target.repoPath)
+    if (!afterDirty) return
 
     // Clear files that became clean during this turn.
     if (beforeRepo) {
@@ -240,12 +242,12 @@ export function recordAgentTurnAttribution(
     let processed = 0
     for (const filePath of afterDirty) {
       if (processed++ >= MAX_SNAPSHOT_FILES) break
-      const afterText = readSmallTextFile(resolve(target.repoPath, filePath))
+      const afterText = await readSmallTextFile(resolve(target.repoPath, filePath))
       let beforeText: string | null = null
       if (beforeRepo?.dirtyFiles.has(filePath)) {
         beforeText = beforeRepo.dirtyFiles.get(filePath) ?? null
       } else if (headSha !== 'UNBORN') {
-        beforeText = runGitSafe(target.repoPath, ['show', `HEAD:${filePath}`])
+        beforeText = await runGitReadOnly(target.repoPath, ['show', `${headSha}:${filePath}`])
       }
 
       if (beforeText === afterText) continue
@@ -265,10 +267,10 @@ export function recordAgentTurnAttribution(
         remapExisting: (existing) => remapRangesWithLineMap(existing, diff.remapLine)
       })
     }
-  }
+  })
 }
 
-export function recordHumanFileSaveAttribution(
+export async function recordHumanFileSaveAttribution(
   db: DatabaseSync,
   context: {
     readonly projectId: string
@@ -277,18 +279,17 @@ export function recordHumanFileSaveAttribution(
     readonly beforeContent: string
     readonly afterContent: string
   }
-): void {
+): Promise<void> {
   if (context.beforeContent === context.afterContent) return
-  const rawTop = runGitSafe(dirname(context.canonicalFilePath), [
-    'rev-parse',
-    '--show-toplevel'
-  ])?.trim()
+  const rawTop = (
+    await runGitReadOnly(dirname(context.canonicalFilePath), ['rev-parse', '--show-toplevel'])
+  )?.trim()
   if (!rawTop) return
-  const repoRealpath = resolveRepoRealpath(rawTop)
+  const repoRealpath = await resolveRepoRealpath(rawTop)
   const rel = relative(repoRealpath, context.canonicalFilePath)
   if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return
   const filePath = rel.replace(/\\/g, '/')
-  const headSha = resolveRepoHeadSha(repoRealpath)
+  const headSha = await resolveRepoHeadSha(repoRealpath)
   const diff = computeEditedLineDiff(context.beforeContent, context.afterContent)
   if (diff.ranges.length === 0) return
 

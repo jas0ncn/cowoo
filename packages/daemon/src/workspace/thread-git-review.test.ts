@@ -87,7 +87,7 @@ describe('thread-git-review', () => {
     expect(apiRepo.unstaged[0]?.path).toBe('app.ts')
 
     // On-demand single file diff separates HEAD->Index (staged) vs Index->Worktree (unstaged).
-    const stagedDiff = collectThreadGitFileDiff(project, thread, {
+    const stagedDiff = await collectThreadGitFileDiff(project, thread, {
       repoId: apiRepo.repoId,
       path: 'app.ts',
       section: 'staged'
@@ -95,7 +95,7 @@ describe('thread-git-review', () => {
     expect(stagedDiff.patch).toContain('+export const v = 2')
     expect(stagedDiff.workspaceFilePath).toBe('workspace/services/api/app.ts')
 
-    const unstagedDiff = collectThreadGitFileDiff(project, thread, {
+    const unstagedDiff = await collectThreadGitFileDiff(project, thread, {
       repoId: apiRepo.repoId,
       path: 'app.ts',
       section: 'unstaged'
@@ -103,7 +103,7 @@ describe('thread-git-review', () => {
     expect(unstagedDiff.patch).toContain('-export const v = 2')
     expect(unstagedDiff.patch).toContain('+export const v = 3')
 
-    const untrackedDiff = collectThreadGitFileDiff(project, thread, {
+    const untrackedDiff = await collectThreadGitFileDiff(project, thread, {
       repoId: webRepo.repoId,
       path: 'new-file.ts',
       section: 'unstaged'
@@ -112,13 +112,13 @@ describe('thread-git-review', () => {
     expect(untrackedDiff.patch).toContain('+export const added = true')
 
     // Reject path traversal outside repo root.
-    expect(() =>
+    await expect(
       collectThreadGitFileDiff(project, thread, {
         repoId: apiRepo.repoId,
         path: '../../etc/passwd',
         section: 'unstaged'
       })
-    ).toThrow(/escapes repository boundary/i)
+    ).rejects.toThrow(/escapes repository boundary/i)
 
     // Discard unstaged change in api (reverts working tree back to staged v=2).
     const afterDiscard = await discardThreadGitFiles(project, thread, {
@@ -218,7 +218,7 @@ describe('thread-git-review', () => {
     expect(readFileSync(join(repoPath, 'b.txt'), 'utf8')).toBe('b-v2\n')
   })
 
-  it('never follows untracked symlinks outside the repository during diff preview', () => {
+  it('never follows untracked symlinks outside the repository during diff preview', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-symlink-diff-'))
     tempDirs.push(root)
     const outsideSecret = join(root, 'outside-sentinel.txt')
@@ -248,7 +248,7 @@ describe('thread-git-review', () => {
       updatedAt: 1
     }
 
-    const diff = collectThreadGitFileDiff(project, thread, {
+    const diff = await collectThreadGitFileDiff(project, thread, {
       repoId: 'repo',
       path: 'link.txt',
       section: 'unstaged'

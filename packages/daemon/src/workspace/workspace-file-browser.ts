@@ -181,7 +181,10 @@ export async function saveFile(
   workspace: FileWorkspace,
   path: string,
   input: SaveFileInput,
-  onSaved?: (info: { readonly canonicalPath: string; readonly previousContent: string }) => void
+  onSaved?: (info: {
+    readonly canonicalPath: string
+    readonly previousContent: string
+  }) => void | Promise<void>
 ) {
   const target = await realpath(resolveFilePath(workspace, path).target)
   if ((await workspacePath(workspace, target)) === null) throw new Error('File outside workspace')
@@ -204,7 +207,7 @@ export async function saveFile(
       throw new FileEditConflict('File changed on disk')
     }
     await rename(temporary, target)
-    onSaved?.({ canonicalPath: target, previousContent: original.content })
+    await onSaved?.({ canonicalPath: target, previousContent: original.content })
     return { revision: createHash('sha256').update(bytes).digest('hex') }
   } finally {
     savingFiles.delete(target)

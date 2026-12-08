@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { resolveGitBinary } from './git-command-runner.js'
 import { getWorkspaceFileBlame, parseGitBlamePorcelain } from './workspace-file-blame.js'
 
 const tempDirs: string[] = []
@@ -15,7 +14,7 @@ function makeTempDir(prefix: string): string {
 }
 
 function git(cwd: string, args: string[], env?: Record<string, string>): string {
-  return execFileSync(resolveGitBinary(), ['-C', cwd, ...args], {
+  return execFileSync('git', ['-C', cwd, ...args], {
     encoding: 'utf8',
     env: { ...process.env, ...env }
   })

@@ -6,11 +6,11 @@ import type {
   Thread,
   ThreadGitDiffResponse
 } from '@cowoo/shared'
-import { execFileSync } from 'node:child_process'
-import { closeSync, existsSync, lstatSync, openSync, readlinkSync, readSync } from 'node:fs'
+import { constants } from 'node:fs'
+import { access, lstat, open, readlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { resolveGitBinary } from './git-command-runner.js'
-import { resolveThreadGitTargets } from './git-repo-discovery.js'
+import { runGitReadOnly } from './git-command-runner.js'
+import { mapGitRepos, resolveThreadGitTargets } from './git-repo-discovery.js'
 
 const MAX_FILES_PER_REPO = 200
 const MAX_PATCH_BYTES = 64 * 1024
@@ -21,20 +21,8 @@ interface RepoTarget {
   readonly fallbackBranch: string | null
 }
 
-function runGitSafe(repoPath: string, args: readonly string[]): string | null {
-  try {
-    return execFileSync(resolveGitBinary(), ['--literal-pathspecs', '-C', repoPath, ...args], {
-      encoding: 'utf8',
-      maxBuffer: 4 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe']
-    })
-  } catch {
-    return null
-  }
-}
-
-function resolveBranch(repoPath: string, fallback: string | null): string | null {
-  const out = runGitSafe(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD'])
+async function resolveBranch(repoPath: string, fallback: string | null): Promise<string | null> {
+  const out = await runGitReadOnly(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD'])
   const trimmed = out?.trim()
   return trimmed && trimmed.length > 0 ? trimmed : fallback
 }
@@ -98,15 +86,15 @@ function truncatePatch(raw: string): { patch: string; truncated: boolean } {
   }
 }
 
-function buildUntrackedFilePatch(
+async function buildUntrackedFilePatch(
   repoPath: string,
   filePath: string
-): { patch: string; additions: number; truncated: boolean } {
+): Promise<{ patch: string; additions: number; truncated: boolean }> {
   const fullPath = resolve(repoPath, filePath)
   try {
-    const stats = lstatSync(fullPath)
+    const stats = await lstat(fullPath)
     if (stats.isSymbolicLink()) {
-      const linkTarget = readlinkSync(fullPath)
+      const linkTarget = await readlink(fullPath)
       return {
         patch: `--- /dev/null\n+++ b/${filePath}\n@@ -0,0 +1,1 @@\n+${linkTarget}`,
         additions: 1,
@@ -118,11 +106,14 @@ function buildUntrackedFilePatch(
     }
     const bytesToRead = Math.min(stats.size, MAX_PATCH_BYTES)
     const buf = Buffer.alloc(bytesToRead)
-    const fd = openSync(fullPath, 'r')
+    const fd = await open(
+      fullPath,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+    )
     try {
-      readSync(fd, buf, 0, bytesToRead, 0)
+      await fd.read(buf, 0, bytesToRead, 0)
     } finally {
-      closeSync(fd)
+      await fd.close()
     }
     if (buf.includes(0)) {
       return {
@@ -147,8 +138,13 @@ function buildUntrackedFilePatch(
   }
 }
 
-function collectRepoDiff(target: RepoTarget): RepoGitDiff {
-  if (!existsSync(target.repoPath)) {
+async function collectRepoDiff(target: RepoTarget): Promise<RepoGitDiff> {
+  if (
+    !(await access(target.repoPath).then(
+      () => true,
+      () => false
+    ))
+  ) {
     return {
       repoName: target.repoName,
       repoPath: target.repoPath,
@@ -156,18 +152,24 @@ function collectRepoDiff(target: RepoTarget): RepoGitDiff {
       files: []
     }
   }
-  const branch = resolveBranch(target.repoPath, target.fallbackBranch)
-  const porcelain = runGitSafe(target.repoPath, ['status', '--porcelain=v1', '-z', '-uall'])
+  const branch = await resolveBranch(target.repoPath, target.fallbackBranch)
+  const porcelain = await runGitReadOnly(target.repoPath, [
+    'status',
+    '--porcelain=v1',
+    '-z',
+    '-uall'
+  ])
   if (!porcelain) {
     return { repoName: target.repoName, repoPath: target.repoPath, branch, files: [] }
   }
-  const hasHead = runGitSafe(target.repoPath, ['rev-parse', '--verify', 'HEAD']) !== null
+  const hasHead =
+    (await runGitReadOnly(target.repoPath, ['rev-parse', '--verify', 'HEAD'])) !== null
   const entries = parsePorcelainZ(porcelain)
   const files: GitDiffFile[] = []
 
   for (const entry of entries) {
     if (entry.status === 'untracked') {
-      const preview = buildUntrackedFilePatch(target.repoPath, entry.filePath)
+      const preview = await buildUntrackedFilePatch(target.repoPath, entry.filePath)
       files.push({
         path: entry.filePath,
         status: 'untracked',
@@ -182,7 +184,7 @@ function collectRepoDiff(target: RepoTarget): RepoGitDiff {
     const diffArgs = hasHead
       ? ['diff', 'HEAD', '--no-color', '--', entry.filePath]
       : ['diff', '--cached', '--no-color', '--', entry.filePath]
-    const rawPatch = runGitSafe(target.repoPath, diffArgs) ?? ''
+    const rawPatch = (await runGitReadOnly(target.repoPath, diffArgs, 4 * 1024 * 1024)) ?? ''
     const { patch, truncated } = truncatePatch(rawPatch)
     const { additions, deletions } = countDiffLines(patch)
     files.push({
@@ -198,14 +200,11 @@ function collectRepoDiff(target: RepoTarget): RepoGitDiff {
   return { repoName: target.repoName, repoPath: target.repoPath, branch, files }
 }
 
-export function collectThreadGitDiff(project: Project, thread: Thread): ThreadGitDiffResponse {
-  const targets: RepoTarget[] = resolveThreadGitTargets(project, thread).map((repo) => ({
-    repoName: repo.repoName,
-    repoPath: repo.repoPath,
-    fallbackBranch: repo.fallbackBranch
-  }))
-
-  const repos = targets.map(collectRepoDiff)
+export async function collectThreadGitDiff(
+  project: Project,
+  thread: Thread
+): Promise<ThreadGitDiffResponse> {
+  const repos = await mapGitRepos(await resolveThreadGitTargets(project, thread), collectRepoDiff)
   const totalFiles = repos.reduce((sum, repo) => sum + repo.files.length, 0)
 
   return {

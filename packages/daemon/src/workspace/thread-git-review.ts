@@ -8,7 +8,7 @@ import type {
   ThreadGitFileDiffResponse,
   ThreadGitStatusResponse
 } from '@cowoo/shared'
-import { existsSync } from 'node:fs'
+import { access } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   listFileLineAttributions,
@@ -20,10 +20,13 @@ import {
   findTargetRepo,
   mapSingleStatusCode,
   normalizeAndValidateRepoPath,
-  runGitReadOnly,
-  runGitSafe
+  runGitReadOnly
 } from './git-command-runner.js'
-import { resolveThreadGitTargets, type DiscoveredGitRepo } from './git-repo-discovery.js'
+import {
+  mapGitRepos,
+  resolveThreadGitTargets,
+  type DiscoveredGitRepo
+} from './git-repo-discovery.js'
 import { buildUntrackedPreview } from './git-untracked-preview.js'
 
 export {
@@ -33,7 +36,6 @@ export {
   unstageThreadGitFiles
 } from './git-review-actions.js'
 
-const MAX_CONCURRENT_REPO_STATUS = 3
 const MAX_FILES_PER_SECTION = 400
 const MAX_PATCH_BYTES = 128 * 1024
 
@@ -154,7 +156,12 @@ async function collectRepoStatus(
   target: DiscoveredGitRepo,
   db?: DatabaseSync
 ): Promise<RepoGitStatus> {
-  if (!existsSync(target.repoPath)) {
+  if (
+    !(await access(target.repoPath).then(
+      () => true,
+      () => false
+    ))
+  ) {
     return {
       repoId: target.repoId,
       repoName: target.repoName,
@@ -171,7 +178,7 @@ async function collectRepoStatus(
   const statusStartedAt = Date.now()
   const { repoPath } = target
   const { branch, ahead, behind } = await resolveBranchAndSync(repoPath, target.fallbackBranch)
-  const repoRealpath = db ? resolveRepoRealpath(repoPath) : ''
+  const repoRealpath = db ? await resolveRepoRealpath(repoPath) : ''
   const headSha = db
     ? (await runGitReadOnly(repoPath, ['rev-parse', '--verify', 'HEAD']))?.trim() || 'UNBORN'
     : ''
@@ -227,12 +234,9 @@ export async function collectThreadGitStatus(
   thread: Thread,
   db?: DatabaseSync
 ): Promise<ThreadGitStatusResponse> {
-  const targets = resolveThreadGitTargets(project, thread)
-  const repos: RepoGitStatus[] = []
-  for (let i = 0; i < targets.length; i += MAX_CONCURRENT_REPO_STATUS) {
-    const batch = targets.slice(i, i + MAX_CONCURRENT_REPO_STATUS)
-    repos.push(...(await Promise.all(batch.map((target) => collectRepoStatus(target, db)))))
-  }
+  const repos = await mapGitRepos(await resolveThreadGitTargets(project, thread), (target) =>
+    collectRepoStatus(target, db)
+  )
   const totalStaged = repos.reduce((sum, repo) => sum + repo.staged.length, 0)
   const totalUnstaged = repos.reduce((sum, repo) => sum + repo.unstaged.length, 0)
   return {
@@ -255,13 +259,14 @@ function countDiffLines(patch: string): { additions: number; deletions: number }
   return { additions, deletions }
 }
 
-function detectFileStatus(
+async function detectFileStatus(
   repoPath: string,
   filePath: string,
   section: GitChangeSection
-): GitFileStatus {
+): Promise<GitFileStatus> {
   const raw =
-    runGitSafe(repoPath, ['status', '--porcelain=v1', '-z', '-uall', '--', filePath]) ?? ''
+    (await runGitReadOnly(repoPath, ['status', '--porcelain=v1', '-z', '-uall', '--', filePath])) ??
+    ''
   const first = raw.split('\0')[0]
   if (!first || first.length < 4) return 'modified'
   const x = first[0] ?? ' '
@@ -270,27 +275,27 @@ function detectFileStatus(
   return mapSingleStatusCode(section === 'staged' ? x : y)
 }
 
-export function collectThreadGitFileDiff(
+export async function collectThreadGitFileDiff(
   project: Project,
   thread: Thread,
   query: { readonly repoId: string; readonly path: string; readonly section: GitChangeSection },
   db?: DatabaseSync
-): ThreadGitFileDiffResponse {
-  const target = findTargetRepo(project, thread, query.repoId)
+): Promise<ThreadGitFileDiffResponse> {
+  const target = await findTargetRepo(project, thread, query.repoId)
   const filePath = normalizeAndValidateRepoPath(target.repoPath, query.path)
-  const status = detectFileStatus(target.repoPath, filePath, query.section)
+  const status = await detectFileStatus(target.repoPath, filePath, query.section)
   const workspaceFilePath = `${target.workspacePrefix}/${filePath}`
   const lineAttributions = db
     ? listFileLineAttributions(
         db,
-        resolveRepoRealpath(target.repoPath),
+        await resolveRepoRealpath(target.repoPath),
         filePath,
-        resolveRepoHeadSha(target.repoPath)
+        await resolveRepoHeadSha(target.repoPath)
       )
     : undefined
 
   if (query.section === 'unstaged' && status === 'untracked') {
-    const preview = buildUntrackedPreview(target.repoPath, filePath, MAX_PATCH_BYTES)
+    const preview = await buildUntrackedPreview(target.repoPath, filePath, MAX_PATCH_BYTES)
     return {
       repoId: target.repoId,
       repoName: target.repoName,
@@ -311,7 +316,7 @@ export function collectThreadGitFileDiff(
     query.section === 'staged'
       ? ['diff', '--cached', '--no-color', '-U3', '--', filePath]
       : ['diff', '--no-color', '-U3', '--', filePath]
-  const rawPatch = runGitSafe(target.repoPath, diffArgs) ?? ''
+  const rawPatch = (await runGitReadOnly(target.repoPath, diffArgs)) ?? ''
   const isBinary =
     /^Binary files .+ differ$/m.test(rawPatch) || /^GIT binary patch$/m.test(rawPatch)
   const truncated = rawPatch.length > MAX_PATCH_BYTES

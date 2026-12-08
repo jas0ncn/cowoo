@@ -15,7 +15,7 @@ afterEach(() => {
 })
 
 describe('git-repo-discovery', () => {
-  it('scans nested git repos up to maxDepth and prunes immediately inside a git repo', () => {
+  it('scans nested git repos up to maxDepth and prunes immediately inside a git repo', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-git-scan-'))
     tempDirs.push(root)
 
@@ -45,7 +45,7 @@ describe('git-repo-discovery', () => {
     symlinkSync(root, join(root, 'loop-link'), 'dir')
 
     const repos: ProjectRepo[] = [{ name: 'workspace', path: root, isGit: false }]
-    const found = discoverLocalGitRepos(repos, { maxDepth: 4 })
+    const found = await discoverLocalGitRepos(repos, { maxDepth: 4 })
 
     expect(found.map((r) => r.repoName)).toEqual(['api', 'apps/web', 'group/sub/service'])
     expect(found.map((r) => r.workspacePrefix)).toEqual([
@@ -55,7 +55,7 @@ describe('git-repo-discovery', () => {
     ])
   })
 
-  it('strictly returns mounted worktrees only when thread is in worktree mode', () => {
+  it('strictly returns mounted worktrees only when thread is in worktree mode', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-git-wt-'))
     tempDirs.push(root)
     mkdirSync(join(root, 'local-only', '.git'), { recursive: true })
@@ -80,7 +80,7 @@ describe('git-repo-discovery', () => {
       updatedAt: 1
     }
 
-    const targets = resolveThreadGitTargets(project, wtThread)
+    const targets = await resolveThreadGitTargets(project, wtThread)
     expect(targets).toHaveLength(1)
     expect(targets[0]?.repoName).toBe('mounted')
     expect(targets[0]?.fallbackBranch).toBe('cowoo/test')

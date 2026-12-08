@@ -1,6 +1,7 @@
 import type { GitFileStatus, Project, Thread } from '@cowoo/shared'
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
+import { access } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { resolveThreadGitTargets, type DiscoveredGitRepo } from './git-repo-discovery.js'
@@ -18,19 +19,8 @@ const gitCandidates =
 let cachedGitBinary: string | null = null
 let gitBinaryLookup: Promise<string> | undefined
 
-export function resolveGitBinary(): string {
-  if (cachedGitBinary) return cachedGitBinary
-  for (const candidate of gitCandidates) {
-    if (candidate !== 'git' && !existsSync(candidate)) continue
-    try {
-      execFileSync(candidate, ['--version'], { stdio: 'ignore', timeout: 3_000 })
-      cachedGitBinary = candidate
-      return candidate
-    } catch {
-      // Fall through when macOS /usr/bin/git shim fails due to a broken Xcode path.
-    }
-  }
-  return 'git'
+export async function resolveGitBinary(): Promise<string> {
+  return cachedGitBinary ?? (await (gitBinaryLookup ??= findGitBinaryAsync()))
 }
 
 async function findGitBinaryAsync(): Promise<string> {
@@ -49,14 +39,15 @@ async function findGitBinaryAsync(): Promise<string> {
 
 export async function runGitReadOnly(
   repoPath: string,
-  args: readonly string[]
+  args: readonly string[],
+  maxBuffer = 8 * 1024 * 1024
 ): Promise<string | null> {
   try {
-    const gitBinary = cachedGitBinary ?? (await (gitBinaryLookup ??= findGitBinaryAsync()))
+    const gitBinary = await resolveGitBinary()
     const { stdout } = await execFileAsync(
       gitBinary,
       ['--no-optional-locks', '--literal-pathspecs', '-C', repoPath, ...args],
-      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }
+      { encoding: 'utf8', maxBuffer }
     )
     return stdout
   } catch {
@@ -64,25 +55,14 @@ export async function runGitReadOnly(
   }
 }
 
-export function runGitSafe(repoPath: string, args: readonly string[]): string | null {
+export async function runGitChecked(repoPath: string, args: readonly string[]): Promise<string> {
   try {
-    return execFileSync(resolveGitBinary(), ['--literal-pathspecs', '-C', repoPath, ...args], {
-      encoding: 'utf8',
-      maxBuffer: 8 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe']
-    })
-  } catch {
-    return null
-  }
-}
-
-export function runGitChecked(repoPath: string, args: readonly string[]): string {
-  try {
-    return execFileSync(resolveGitBinary(), ['--literal-pathspecs', '-C', repoPath, ...args], {
-      encoding: 'utf8',
-      maxBuffer: 8 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe']
-    })
+    const { stdout } = await execFileAsync(
+      await resolveGitBinary(),
+      ['--literal-pathspecs', '-C', repoPath, ...args],
+      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }
+    )
+    return stdout
   } catch (error) {
     const err = error as { stderr?: string | Buffer; message?: string }
     const detail =
@@ -138,19 +118,34 @@ export function normalizeAndValidateRepoPath(repoPath: string, rawFilePath: stri
   return posixRel
 }
 
-export function findTargetRepo(
+export async function findTargetRepo(
   project: Project,
   thread: Thread,
   repoId: string
-): DiscoveredGitRepo {
-  const target = resolveThreadGitTargets(project, thread).find((repo) => repo.repoId === repoId)
+): Promise<DiscoveredGitRepo> {
+  const target = (await resolveThreadGitTargets(project, thread)).find(
+    (repo) => repo.repoId === repoId
+  )
   if (!target) {
     throw new Error(`Repository "${repoId}" is not available in this thread workspace.`)
   }
-  if (!existsSync(target.repoPath)) {
+  await access(target.repoPath).catch(() => {
     throw new Error(`Repository folder does not exist: ${target.repoName}`)
-  }
+  })
   return target
+}
+
+const pendingGitMutations = new Map<string, Promise<unknown>>()
+
+export async function withGitMutation<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const previous = pendingGitMutations.get(key) ?? Promise.resolve()
+  const current = previous.then(run, run)
+  pendingGitMutations.set(key, current)
+  try {
+    return await current
+  } finally {
+    if (pendingGitMutations.get(key) === current) pendingGitMutations.delete(key)
+  }
 }
 
 export function mapSingleStatusCode(code: string): GitFileStatus {

@@ -90,10 +90,10 @@ export function registerFileBrowserRoutes(
           workspace,
           path,
           parsed.data,
-          ({ canonicalPath, previousContent }) => {
+          async ({ canonicalPath, previousContent }) => {
             if (!db) return
             try {
-              recordHumanFileSaveAttribution(db, {
+              await recordHumanFileSaveAttribution(db, {
                 projectId: project.id,
                 threadId: thread?.id ?? null,
                 canonicalFilePath: canonicalPath,

@@ -17,7 +17,7 @@ type FileWorkspace = ReturnType<typeof fileWorkspace>
 async function runGitAsync(cwd: string, args: readonly string[]): Promise<string | null> {
   try {
     const { stdout } = await execFileAsync(
-      resolveGitBinary(),
+      await resolveGitBinary(),
       ['--literal-pathspecs', '-C', cwd, ...args],
       {
         encoding: 'utf8',

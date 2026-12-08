@@ -19,7 +19,6 @@ import {
   resolveRepoHeadSha,
   resolveRepoRealpath
 } from './git-change-attribution-tracker.js'
-import { resolveGitBinary } from './git-command-runner.js'
 
 const tempDirs: string[] = []
 
@@ -30,7 +29,7 @@ function makeTempDir(prefix: string): string {
 }
 
 function git(cwd: string, args: string[]): string {
-  return execFileSync(resolveGitBinary(), ['-C', cwd, ...args], {
+  return execFileSync('git', ['-C', cwd, ...args], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -49,7 +48,7 @@ afterEach(() => {
 })
 
 describe('git change attribution', () => {
-  it('computes exact line diffs and subtracts overlapping line ranges cleanly', () => {
+  it('computes exact line diffs and subtracts overlapping line ranges cleanly', async () => {
     const diff = computeEditedLineDiff('a\nb\nc\nd\n', 'a\nb2\nc\nd\ne\n')
     expect(diff.ranges).toEqual([
       { side: 'new', start: 2, end: 2 },
@@ -69,7 +68,7 @@ describe('git change attribution', () => {
     ])
   })
 
-  it('tracks multi-agent edits across threads on the same file plus human edits', () => {
+  it('tracks multi-agent edits across threads on the same file plus human edits', async () => {
     const root = makeTempDir('cowoo-attr-test-')
     const repoDir = join(root, 'repo')
     const db = new CowooDatabase(join(root, 'cowoo.db'))
@@ -135,9 +134,9 @@ describe('git change attribution', () => {
       }
 
       // Turn 1: Backend edits line 2 in Group Thread
-      const snap1 = captureWorkspaceGitSnapshot(project, groupThread)
+      const snap1 = await captureWorkspaceGitSnapshot(project, groupThread)
       writeFileSync(file, 'line 1\nline 2 by backend\nline 3\nline 4\nline 5\n', 'utf8')
-      recordAgentTurnAttribution(db.db, snap1, {
+      await recordAgentTurnAttribution(db.db, snap1, {
         project,
         thread: groupThread,
         agentId: 'ag-backend' as Agent['id'],
@@ -145,9 +144,9 @@ describe('git change attribution', () => {
       })
 
       // Turn 2: Frontend edits line 5 in Direct Chat
-      const snap2 = captureWorkspaceGitSnapshot(project, dmThread)
+      const snap2 = await captureWorkspaceGitSnapshot(project, dmThread)
       writeFileSync(file, 'line 1\nline 2 by backend\nline 3\nline 4\nline 5 by frontend\n', 'utf8')
-      recordAgentTurnAttribution(db.db, snap2, {
+      await recordAgentTurnAttribution(db.db, snap2, {
         project,
         thread: dmThread,
         agentId: 'ag-frontend' as Agent['id'],
@@ -155,16 +154,16 @@ describe('git change attribution', () => {
       })
 
       // Human edit on line 3 in Cowoo file editor
-      recordHumanFileSaveAttribution(db.db, {
+      await recordHumanFileSaveAttribution(db.db, {
         projectId: 'proj-1',
         threadId: 'th-group',
-        canonicalFilePath: resolveRepoRealpath(file),
+        canonicalFilePath: await resolveRepoRealpath(file),
         beforeContent: 'line 1\nline 2 by backend\nline 3\nline 4\nline 5 by frontend\n',
         afterContent: 'line 1\nline 2 by backend\nline 3 by human\nline 4\nline 5 by frontend\n'
       })
 
-      const repoReal = resolveRepoRealpath(repoDir)
-      const headSha = resolveRepoHeadSha(repoDir)
+      const repoReal = await resolveRepoRealpath(repoDir)
+      const headSha = await resolveRepoHeadSha(repoDir)
       const summaries = listRepoAttributionSummaries(db.db, repoReal, headSha).get('app.ts') ?? []
       expect(summaries).toHaveLength(3)
       expect(summaries.find((s) => s.agentId === 'ag-backend')).toMatchObject({

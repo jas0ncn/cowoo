@@ -154,10 +154,11 @@ export async function runStreamingAgentTurn(context: {
 
     let sessionId = turnInput.resumeHandle?.nativeSessionId
     try {
-      workspaceSnapshot = captureWorkspaceGitSnapshot(params.project, thread)
+      workspaceSnapshot = await captureWorkspaceGitSnapshot(params.project, thread)
     } catch {
       workspaceSnapshot = null
     }
+    abortController.signal.throwIfAborted()
     const adapter = adapters[agent.transport]
     failureKind = 'engine_error'
     for await (const event of adapter.runTurn(turnInput)) {
@@ -226,10 +227,9 @@ export async function runStreamingAgentTurn(context: {
     message.completedAt = Date.now()
   } finally {
     if (agent.engine === 'pi') abortController.abort()
-    activeTurns.delete(message.id)
     if (workspaceSnapshot) {
       try {
-        recordAgentTurnAttribution(deps.db, workspaceSnapshot, {
+        await recordAgentTurnAttribution(deps.db, workspaceSnapshot, {
           project: params.project,
           thread,
           agentId: agent.id,
@@ -239,6 +239,7 @@ export async function runStreamingAgentTurn(context: {
         // Attribution tracking is best-effort and must never fail turn completion.
       }
     }
+    activeTurns.delete(message.id)
     for (const stale of interactionRegistry.clearForMessage(message.id)) {
       deps.broadcast({
         kind: 'interaction_resolved',

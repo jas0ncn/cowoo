@@ -37,7 +37,7 @@ export function registerGitRoutes(
     return c.json(await collectThreadGitStatus(ctx.project, ctx.thread, db))
   })
 
-  app.get('/api/threads/:threadId/git/diff', (c) => {
+  app.get('/api/threads/:threadId/git/diff', async (c) => {
     const ctx = resolveContext(c.req.param('threadId'))
     if ('error' in ctx) return c.json({ error: ctx.error }, 404)
     const repoId = c.req.query('repoId')?.trim()
@@ -51,7 +51,7 @@ export function registerGitRoutes(
     }
     try {
       return c.json(
-        collectThreadGitFileDiff(
+        await collectThreadGitFileDiff(
           ctx.project,
           ctx.thread,
           {

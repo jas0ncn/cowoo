@@ -67,7 +67,7 @@ export interface CowooMcpExecutorDeps {
     readonly threadId: string
     readonly repos: readonly string[]
     readonly branchName: string
-  }) => WorktreeRef[]
+  }) => WorktreeRef[] | Promise<WorktreeRef[]>
 }
 
 function loadAgentById(db: DatabaseSync, agentId: string): Agent | null {
@@ -145,12 +145,12 @@ export function listCowooMcpToolsForCaller(
     : withWorktree
 }
 
-export function executeCowooMcpTool(
+export async function executeCowooMcpTool(
   deps: CowooMcpExecutorDeps,
   caller: CowooMcpCallerContext,
   toolName: string,
   rawArgs: unknown
-): CowooMcpToolResult {
+): Promise<CowooMcpToolResult> {
   const callerAgent = loadAgentById(deps.db, caller.agentId)
   if (!callerAgent) {
     return textResult(`Unknown caller agent: ${caller.agentId}`, true)
@@ -346,7 +346,7 @@ export function executeCowooMcpTool(
             `Worktree request validated for repos [${parsed.data.repos.join(', ')}].`
           )
         }
-        const worktrees = deps.onSetupThreadWorktree({
+        const worktrees = await deps.onSetupThreadWorktree({
           projectId: caller.projectId,
           threadId: caller.threadId,
           repos: parsed.data.repos,
