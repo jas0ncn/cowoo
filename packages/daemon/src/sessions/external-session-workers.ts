@@ -57,6 +57,7 @@ export function createExternalSessionWorkers() {
         const id = ++sequence
         current.ref()
         pending.set(id, { resolve, reject })
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node worker messages have no web origin.
         current.postMessage({ id, method, args } satisfies ExternalSessionRequest)
       }) as ReturnType<ProviderMethod<K>>
     }

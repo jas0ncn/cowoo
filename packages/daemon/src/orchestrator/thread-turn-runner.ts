@@ -10,7 +10,6 @@ import type {
   QueuedTurnItem,
   SendMessageInput,
   Thread,
-  ThreadMessageCursor,
   ThreadStatus,
   TransportKind
 } from '@cowoo/shared'
@@ -40,7 +39,6 @@ import {
   createStreamingAgentMessage,
   createUserMessage,
   insertMessageRow,
-  listThreadMessagePage,
   listThreadMessagesFromDb,
   reconcileOrphanedStreamingMessages
 } from './thread-message-store.js'
@@ -60,9 +58,6 @@ export class ThreadTurnRunner {
 
   listThreadMessages(threadId: string, limit?: number): Message[] {
     return listThreadMessagesFromDb(this.deps.db, threadId, limit)
-  }
-  listMessagePage(threadId: string, cursor?: ThreadMessageCursor) {
-    return listThreadMessagePage(this.deps.db, threadId, cursor)
   }
   listThreadHandoffs(threadId: string): HandoffEvent[] {
     return listThreadHandoffs(this.deps.db, threadId)

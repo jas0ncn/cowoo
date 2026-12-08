@@ -11,7 +11,9 @@ import {
   type DaemonWsEvent
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
+import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
+import { listThreadMessagePage } from '../orchestrator/thread-message-store.js'
 import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { SessionContextService } from '../sessions/session-context-loader.js'
@@ -32,6 +34,7 @@ export function registerThreadRoutes(
   app: Hono,
   deps: {
     readonly paths: CowooPaths
+    readonly db: DatabaseSync
     readonly repository: ProjectRepository
     readonly turnRunner: ThreadTurnRunner
     readonly sessionContextService?: SessionContextService
@@ -39,7 +42,7 @@ export function registerThreadRoutes(
     readonly broadcast: (event: DaemonWsEvent) => void
   }
 ): void {
-  const { paths, repository, turnRunner, sessionContextService, broadcast } = deps
+  const { paths, db, repository, turnRunner, sessionContextService, broadcast } = deps
 
   app.get('/api/projects/:projectId/threads', (c) => {
     return c.json({ threads: repository.listProjectThreads(c.req.param('projectId')) })
@@ -309,7 +312,7 @@ export function registerThreadRoutes(
   app.get('/api/threads/:threadId/messages', (c) => {
     const cursor = ThreadMessageCursorSchema.optional().safeParse(c.req.query('cursor'))
     if (!cursor.success) return c.json({ error: 'Invalid message cursor' }, 400)
-    return c.json(turnRunner.listMessagePage(c.req.param('threadId'), cursor.data))
+    return c.json(listThreadMessagePage(db, c.req.param('threadId'), cursor.data))
   })
 
   app.post('/api/threads/:threadId/messages', async (c) => {

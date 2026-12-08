@@ -1,4 +1,5 @@
-import type { Message } from '@cowoo/shared'
+import type { DaemonRuntimeInfo, Message, ThreadMessagesPage } from '@cowoo/shared'
+import { daemonFetch } from '../lib/daemon-client'
 
 const MAX_CACHED_THREADS = 5
 
@@ -28,4 +29,24 @@ export function retainThreadHistory(state: ThreadMessageHistory, threadId: strin
     evicted,
     changes: { recentThreadIds, messagesByThread, streamingByThread, loadingByThread }
   }
+}
+
+export async function loadThreadMessagePages(
+  daemon: DaemonRuntimeInfo,
+  threadId: string,
+  signal: AbortSignal
+): Promise<Message[]> {
+  const messages: Message[] = []
+  let cursor: string | null | undefined
+  do {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
+    const page: ThreadMessagesPage = await daemonFetch<ThreadMessagesPage>(
+      daemon,
+      `/api/threads/${threadId}/messages${query}`,
+      { signal }
+    )
+    messages.push(...page.messages)
+    cursor = page.nextCursor
+  } while (cursor)
+  return messages
 }

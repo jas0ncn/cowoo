@@ -5,13 +5,16 @@ import type {
   Message,
   MessageImageAttachment,
   QueuedTurnItem,
-  ThreadMessagesPage,
   TurnReasoning
 } from '@cowoo/shared'
 import { create } from 'zustand'
 import { daemonFetch } from '../lib/daemon-client'
 import { applyDaemonMessageEvents } from './thread-message-events'
-import { retainThreadHistory, type ThreadMessageHistory } from './thread-message-history'
+import {
+  loadThreadMessagePages,
+  retainThreadHistory,
+  type ThreadMessageHistory
+} from './thread-message-history'
 import {
   mergeLoadedMessages,
   ThreadLoadTracker,
@@ -78,18 +81,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
     }
 
     try {
-      const messages: Message[] = []
-      let cursor: string | null | undefined
-      do {
-        const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
-        const page: ThreadMessagesPage = await daemonFetch<ThreadMessagesPage>(
-          daemon,
-          `/api/threads/${threadId}/messages${query}`,
-          { signal: tracker.controller.signal }
-        )
-        messages.push(...page.messages)
-        cursor = page.nextCursor
-      } while (cursor)
+      const messages = await loadThreadMessagePages(daemon, threadId, tracker.controller.signal)
 
       if (!loadTracker.finish(threadId, tracker)) return false
 

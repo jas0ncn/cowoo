@@ -170,10 +170,10 @@ export async function commitThreadGitRepo(
   const target = await findTargetRepo(project, thread, input.repoId)
   const commitHash = await withGitMutation(await resolveRepoRealpath(target.repoPath), async () => {
     await runGitChecked(target.repoPath, ['commit', '-m', input.message])
-    const commitHash =
+    const hash =
       (await runGitReadOnly(target.repoPath, ['rev-parse', '--short', 'HEAD']))?.trim() || 'HEAD'
     if (db) clearRepoAttributions(db, await resolveRepoRealpath(target.repoPath))
-    return commitHash
+    return hash
   })
   return {
     repoId: target.repoId,

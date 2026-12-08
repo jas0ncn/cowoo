@@ -224,6 +224,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   })
   registerThreadRoutes(app, {
     paths,
+    db: database.db,
     repository,
     turnRunner,
     sessionContextService,
