@@ -98,7 +98,7 @@ export const ThreadComposer = memo(function ThreadComposer({
     ((Boolean(draft.trim()) && draft.trim() !== preferred.mention.trim()) ||
       images.length > 0 ||
       hasDiffRefs)
-  const handleSubmit = useComposerSubmit({
+  const { submit: handleSubmit, isSubmitting } = useComposerSubmit({
     projectId,
     threadId,
     draftKey,
@@ -179,8 +179,9 @@ export const ThreadComposer = memo(function ThreadComposer({
             threadId={threadId}
             draftKey={draftKey}
             editor={editor}
+            hidden={isSubmitting}
           />
-          <ComposerImageStrip images={images} onRemove={removeImage} />
+          {!isSubmitting && <ComposerImageStrip images={images} onRemove={removeImage} />}
           <div onKeyDownCapture={handleKeyDownCapture}>
             <ComposerEditor
               key={draftKey}
@@ -188,8 +189,8 @@ export const ThreadComposer = memo(function ThreadComposer({
               agents={agents}
               projectId={projectId}
               threadId={threadId}
-              text={draft}
-              disabled={isSending || !activeTarget}
+              text={isSubmitting ? '' : draft}
+              disabled={isSubmitting || isSending || !activeTarget}
               onChange={handleDraftChange}
               onCaret={(pos, text) => picker.syncMentionQuery(text, pos)}
               hint={
@@ -203,7 +204,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             draftKey={draftKey}
             pickerAgents={pickerAgents}
             savingOptions={savingOptions}
-            canSend={canSend}
+            canSend={canSend && !isSubmitting}
             isRunning={isRunning}
             isAborting={isAborting}
             onPickImages={addFiles}

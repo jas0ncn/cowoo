@@ -16,12 +16,14 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
   projectId,
   threadId,
   draftKey,
-  editor
+  editor,
+  hidden
 }: {
   readonly projectId: string
   readonly threadId: string
   readonly draftKey: string
   readonly editor: RefObject<EditorView | null>
+  readonly hidden: boolean
 }) {
   const { t } = useTranslation()
   const refs = useComposerDiffRefsStore((s) => s.refsByDraft[draftKey] ?? EMPTY_DIFF_REFS)
@@ -31,7 +33,7 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
     if (focusTarget?.draftKey === draftKey) editor.current?.focus()
   }, [focusTarget, draftKey, editor])
 
-  if (refs.length === 0) return null
+  if (hidden || refs.length === 0) return null
 
   return (
     <div className="mb-2 flex max-h-24 flex-wrap items-center gap-1.5 overflow-y-auto px-0.5">
@@ -88,7 +90,7 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
             <button
               type="button"
               aria-label={t('diff.removeRef', 'Remove diff reference')}
-              onClick={() => useComposerDiffRefsStore.getState().removeDiffRef(draftKey, ref.id)}
+              onClick={() => useComposerDiffRefsStore.getState().removeDiffRefs(draftKey, [ref.id])}
               className="ml-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded hover:bg-background/60"
             >
               <X className="size-3" />

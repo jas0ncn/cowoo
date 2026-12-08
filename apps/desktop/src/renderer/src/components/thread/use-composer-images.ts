@@ -143,13 +143,21 @@ export function useComposerImages(draftKey: string, onError: (message: string) =
     [draftKey]
   )
 
-  const clearImages = useCallback(() => {
-    dirtyKeys.add(draftKey)
-    const prev = useDraftImagesStore.getState()[draftKey] ?? []
-    for (const item of prev) URL.revokeObjectURL(item.previewUrl)
-    useDraftImagesStore.setState({ [draftKey]: [] })
-    void writeStoredDraftImages(draftKey, [])
-  }, [draftKey])
+  const clearImages = useCallback(
+    (sentImages: readonly PendingComposerImage[]) => {
+      if (sentImages.length === 0) return
+      const sentIds = new Set(sentImages.map((item) => item.localId))
+      dirtyKeys.add(draftKey)
+      const prev = useDraftImagesStore.getState()[draftKey] ?? []
+      for (const item of prev) {
+        if (sentIds.has(item.localId)) URL.revokeObjectURL(item.previewUrl)
+      }
+      const next = prev.filter((item) => !sentIds.has(item.localId))
+      useDraftImagesStore.setState({ [draftKey]: next })
+      void writeStoredDraftImages(draftKey, toStoredItems(next))
+    },
+    [draftKey]
+  )
 
   const uploadAll = useCallback(
     async (

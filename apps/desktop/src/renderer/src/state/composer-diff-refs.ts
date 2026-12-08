@@ -8,8 +8,7 @@ interface ComposerDiffRefsState {
   focusTarget: { draftKey: string; seq: number } | null
   highlightedMessage: { threadId: string; messageId: string; seq: number } | null
   addDiffRef(draftKey: string, ref: DiffQuoteReference): void
-  removeDiffRef(draftKey: string, refId: string): void
-  clearDiffRefs(draftKey: string): void
+  removeDiffRefs(draftKey: string, refIds: readonly string[]): void
   requestComposerFocus(draftKey: string): void
   jumpToMessage(threadId: string, messageId: string): void
 }
@@ -42,23 +41,17 @@ export const useComposerDiffRefsStore = create<ComposerDiffRefsState>((set) => (
     })
   },
 
-  removeDiffRef(draftKey, refId) {
+  removeDiffRefs(draftKey, refIds) {
+    if (refIds.length === 0) return
     set((state) => {
       const prev = state.refsByDraft[draftKey]
       if (!prev) return state
       return {
         refsByDraft: {
           ...state.refsByDraft,
-          [draftKey]: prev.filter((item) => item.id !== refId)
+          [draftKey]: prev.filter((item) => !refIds.includes(item.id))
         }
       }
-    })
-  },
-
-  clearDiffRefs(draftKey) {
-    set((state) => {
-      if (!state.refsByDraft[draftKey]?.length) return state
-      return { refsByDraft: { ...state.refsByDraft, [draftKey]: [] } }
     })
   },
 
