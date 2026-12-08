@@ -1,29 +1,21 @@
-import { engineDisplayName } from '@cowoo/shared'
 import { normalizeBrowserUrl } from '@cowoo/shared'
-import {
-  ArrowRight,
-  FileDiff,
-  FolderTree,
-  Globe,
-  MessageSquare,
-  Pencil,
-  Plus,
-  UserRoundPlus
-} from 'lucide-react'
+import { ArrowRight, FileDiff, FolderTree, Globe, UserRoundPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { EngineIcon } from '@/components/agents/EngineLabel'
 import { FLOATING_FILE_TREE_ID } from '@/components/files/FloatingFileTree'
 import { FLOATING_CHANGES_ID } from '@/components/git-review/FloatingGitChanges'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/class-names'
+import { useGitReviewStore } from '@/state/git-review-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
+import { DirectChatThreadsSection } from './DirectChatThreadsSection'
+import { WorkspaceAgentsSection } from './WorkspaceAgentsSection'
 
 interface WorkspaceToolsHomeProps {
   readonly projectId: string | null
   readonly threadId: string | null
+  readonly directAgentId: string | null
   readonly fileTreeOpen: boolean
   readonly changesOpen: boolean
   onOpenFiles(button: HTMLButtonElement): void
@@ -33,16 +25,19 @@ interface WorkspaceToolsHomeProps {
 export function WorkspaceToolsHome({
   projectId,
   threadId,
+  directAgentId,
   fileTreeOpen,
   changesOpen,
   onOpenFiles,
   onOpenChanges
 }: WorkspaceToolsHomeProps) {
   const { t } = useTranslation()
-  const agents = useWorkspaceStore((s) =>
-    projectId ? (s.agentsByProject[projectId] ?? EMPTY_AGENTS) : EMPTY_AGENTS
+  const isDirectChat = Boolean(projectId && directAgentId)
+  const isPendingDirect = Boolean(projectId && !threadId && directAgentId)
+  const changesCount = useGitReviewStore((s) =>
+    threadId ? (s.statusByThread[threadId]?.totalFiles ?? 0) : 0
   )
-  const { openBrowserTab, openCreateAgent, inspectAgent } = useUiShellStore.getState()
+  const { openBrowserTab, openCreateAgent } = useUiShellStore.getState()
   const [urlInput, setUrlInput] = useState('')
   const [urlError, setUrlError] = useState(false)
   const actionClass =
@@ -59,6 +54,27 @@ export function WorkspaceToolsHome({
     setUrlInput('')
     openBrowserTab(normalized)
   }
+
+  const changesButton = (
+    <Button
+      className={cn(actionClass, isPendingDirect && 'w-full')}
+      variant="ghost"
+      disabled={!threadId || !projectId}
+      aria-controls={FLOATING_CHANGES_ID}
+      aria-expanded={Boolean(threadId && projectId) && changesOpen}
+      onClick={(event) => onOpenChanges(event.currentTarget)}
+    >
+      <span className="flex w-full items-center justify-between gap-2">
+        <FileDiff />
+        {isDirectChat && !isPendingDirect && changesCount > 0 && (
+          <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums text-brand-text">
+            {changesCount}
+          </span>
+        )}
+      </span>
+      <span>{t('diff.title')}</span>
+    </Button>
+  )
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 p-5 pt-8">
@@ -96,18 +112,23 @@ export function WorkspaceToolsHome({
           </p>
         )}
       </form>
-      <div className="grid grid-cols-3 gap-2">
-        <Button
-          className={actionClass}
-          variant="ghost"
-          disabled={!threadId || !projectId}
-          aria-controls={FLOATING_CHANGES_ID}
-          aria-expanded={Boolean(threadId && projectId) && changesOpen}
-          onClick={(event) => onOpenChanges(event.currentTarget)}
-        >
-          <FileDiff />
-          {t('diff.title')}
-        </Button>
+      <div className={cn('grid gap-2', isDirectChat ? 'grid-cols-2' : 'grid-cols-3')}>
+        {isPendingDirect ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {/* Wrap disabled button so Chromium delivers hover events to Radix TooltipTrigger. */}
+              <span className="flex min-w-0">{changesButton}</span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {t(
+                'diff.pendingDirectChatHint',
+                'Send a first message to view changes for this chat'
+              )}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          changesButton
+        )}
         <Button
           className={actionClass}
           variant="ghost"
@@ -119,104 +140,23 @@ export function WorkspaceToolsHome({
           <FolderTree />
           {t('files.homeEntry', 'Files')}
         </Button>
-        <Button
-          className={actionClass}
-          variant="ghost"
-          disabled={!projectId}
-          onClick={() => projectId && openCreateAgent(projectId)}
-        >
-          <UserRoundPlus />
-          {t('sidebar.addAgent')}
-        </Button>
-      </div>
-      <section>
-        <h2 className="mb-2 text-xs font-medium text-muted-foreground">{t('sidebar.agents')}</h2>
-        <div className="space-y-1">
-          {agents
-            .filter((agent) => agent.archivedAt == null)
-            .map((agent) => {
-              const summary = agent.scopeSummary.trim()
-              const meta = [
-                agent.engine.startsWith('custom:')
-                  ? engineDisplayName(agent.engine)
-                  : t(`engineNames.${agent.engine}`),
-                agent.model,
-                summary || null
-              ]
-                .filter(Boolean)
-                .join(' · ')
-              return (
-                <div
-                  key={agent.id}
-                  className="group flex h-12 w-full items-center justify-between gap-3"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <AgentAvatar agent={agent} size="sm" />
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {agent.name}
-                      </span>
-                      <span
-                        title={meta}
-                        className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
-                      >
-                        <EngineIcon engine={agent.engine} />
-                        <span className="truncate">{meta}</span>
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t('common.edit', 'Edit')}
-                          onClick={() =>
-                            projectId && inspectAgent({ projectId, agentId: agent.id })
-                          }
-                          className="text-muted-foreground hover:text-foreground"
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">{t('common.edit', 'Edit')}</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t('agent.directChat')}
-                          onClick={() =>
-                            projectId &&
-                            void useWorkspaceStore.getState().openDirectChat(projectId, agent.id)
-                          }
-                          className="text-muted-foreground hover:text-foreground"
-                        >
-                          <MessageSquare className="size-3.5" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">{t('agent.directChat')}</TooltipContent>
-                    </Tooltip>
-                  </div>
-                </div>
-              )
-            })}
-        </div>
-        {!projectId && (
+        {!isDirectChat && (
           <Button
+            className={actionClass}
             variant="ghost"
-            size="sm"
-            onClick={() => useUiShellStore.getState().openCreateProject()}
+            disabled={!projectId}
+            onClick={() => projectId && openCreateAgent(projectId)}
           >
-            <Plus />
-            {t('project.createTitle')}
+            <UserRoundPlus />
+            {t('sidebar.addAgent')}
           </Button>
         )}
-      </section>
+      </div>
+      {isDirectChat && projectId && directAgentId ? (
+        <DirectChatThreadsSection projectId={projectId} directAgentId={directAgentId} />
+      ) : (
+        <WorkspaceAgentsSection projectId={projectId} />
+      )}
     </div>
   )
 }

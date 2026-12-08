@@ -38,5 +38,5 @@ export function useThreadRowStatus(thread: Thread) {
     if (daemon && thread.status === 'running')
       void useThreadInteractionsStore.getState().loadInteractions(daemon, thread.id)
   }, [thread.id, thread.status])
-  return { RowIcon, running, highlight, iconLabel }
+  return { RowIcon, running, waiting, highlight, iconLabel }
 }

@@ -11,8 +11,9 @@ import { useTranslation } from 'react-i18next'
 import { GitDiffDrawer } from '@/components/thread/GitDiffDrawer'
 import { Button } from '@/components/ui/button'
 import { EMPTY_TABS, sidebarDrawer } from '@/state/right-sidebar-session'
-import { useSidebarKey } from '@/state/sidebar-context'
+import { parseSidebarScope, useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
+import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { toolTabId } from '@/state/workspace-tool-tabs'
 import { useSidebarResize } from './use-sidebar-resize'
 import { WorkspaceToolsHome } from './WorkspaceToolsHome'
@@ -21,7 +22,15 @@ import { WorkspaceToolTabItem } from './WorkspaceToolTabItem'
 export function WorkspaceRightSidebar() {
   const { t } = useTranslation()
   const scope = useSidebarKey()
-  const [projectId, threadId] = JSON.parse(scope) as [string | null, string | null]
+  const { projectId, threadId, pendingDirectAgentId } = parseSidebarScope(scope)
+  const threadDirectAgentId = useWorkspaceStore((s) => {
+    if (!projectId || !threadId) return null
+    return (
+      (s.threadsByProject[projectId] ?? EMPTY_THREADS).find((item) => item.id === threadId)
+        ?.directAgentId ?? null
+    )
+  })
+  const directAgentId = pendingDirectAgentId ?? threadDirectAgentId
   const sessions = useUiShellStore((s) => s.sessions)
   const session = sessions[scope] ?? EMPTY_TABS
   const { toolTabs: tabs, activeToolTab: active } = session
@@ -86,6 +95,7 @@ export function WorkspaceRightSidebar() {
             key={`git:${scope}`}
             projectId={projectId}
             threadId={threadId}
+            directAgentId={directAgentId}
             activeDiff={current?.kind === 'git-diff' ? current : undefined}
             open={changesOpen}
             onOpenChange={handleChangesChange}
@@ -118,6 +128,7 @@ export function WorkspaceRightSidebar() {
             key={scope}
             projectId={projectId}
             threadId={threadId}
+            directAgentId={directAgentId}
             fileTreeOpen={fileTreeOpen === true}
             changesOpen={changesOpen === true}
             onOpenFiles={(button) => {
