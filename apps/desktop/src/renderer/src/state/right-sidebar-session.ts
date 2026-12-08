@@ -6,9 +6,7 @@ export interface SidebarSession extends WorkspaceTabs {
   drawer?: SidebarDrawer
 }
 export function sidebarDrawer(session: SidebarSession): SidebarDrawer {
-  if (session.drawer !== undefined) return session.drawer
-  if (localStorage.getItem('cowoo.changesDrawer.pinned') === 'true') return 'changes'
-  return localStorage.getItem('cowoo.fileTree.pinned') === 'true' ? 'files' : null
+  return session.drawer ?? null
 }
 export const EMPTY_TABS: SidebarSession = { activeToolTab: 'home', toolTabs: [] }
 export const sidebarKey = (projectId: string | null, threadId: string | null) =>

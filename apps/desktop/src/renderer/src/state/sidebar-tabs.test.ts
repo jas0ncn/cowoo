@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { restoreRightSidebar, saveRightSidebar, sidebarKey } from './right-sidebar-session'
+import {
+  restoreRightSidebar,
+  saveRightSidebar,
+  sidebarDrawer,
+  sidebarKey
+} from './right-sidebar-session'
 import { toolTabId } from './workspace-tool-tabs'
 
 const context = vi.hoisted(() => ({ key: '' }))
@@ -44,6 +49,14 @@ it('keeps previews, selections and background browser updates with their owner',
   expect(restored.sessions[a]?.activeToolTab).toBe(sessions[a]?.activeToolTab)
   expect(restored.sessions[b]).toEqual(sessions[b])
   expect(restored.sessions[a]?.toolTabs[0]).not.toHaveProperty('dirty')
+})
+
+it('shows a drawer only when the session explicitly opened it, ignoring pinned preferences', () => {
+  localStorage.setItem('cowoo.changesDrawer.pinned', 'true')
+  localStorage.setItem('cowoo.fileTree.pinned', 'true')
+  expect(sidebarDrawer({ activeToolTab: 'home', toolTabs: [] })).toBeNull()
+  expect(sidebarDrawer({ activeToolTab: 'home', toolTabs: [], drawer: 'changes' })).toBe('changes')
+  expect(sidebarDrawer({ activeToolTab: 'home', toolTabs: [], drawer: null })).toBeNull()
 })
 
 it('migrates legacy tabs by workspace and keeps unowned browser tabs in the no-project view', () => {
