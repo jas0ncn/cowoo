@@ -100,6 +100,68 @@ it('merges readonlyAttachmentDir into additionalDirectories and denies attachmen
   })
 })
 
+it('auto-allows alwaysAutoApproveTools MCP calls in Claude ask mode without prompting', async () => {
+  let canUseTool:
+    | ((toolName: string, toolInput: unknown, context: unknown) => Promise<unknown>)
+    | undefined
+  const adapter = new ClaudeSdkAdapter()
+  const events: Array<{ type: string; requestId?: string }> = []
+  let allowedResult: unknown
+  let promptedResult: unknown
+
+  query.mockReset().mockImplementation(({ options }) => {
+    canUseTool = options.canUseTool
+    return Object.assign(
+      (async function* () {
+        yield { type: 'system', subtype: 'init', session_id: 'sess-mcp' }
+        allowedResult = await canUseTool?.(
+          'mcp__cowoo__search_thread_attachment',
+          { attachment_id: 'a.log', query: 'OMEGA' },
+          {}
+        )
+        const pending = canUseTool?.('mcp__cowoo__handoff_to_agent', { to: 'QA' }, {})
+        promptedResult = await pending
+        yield { type: 'result', is_error: false, session_id: 'sess-mcp' }
+      })(),
+      { close: vi.fn() }
+    )
+  })
+
+  for await (const evt of adapter.runTurn({
+    engine: 'claude',
+    cwd: '/workspace',
+    prompt: 'search attachment',
+    systemContext: '',
+    permissionMode: 'ask',
+    mcpServers: [
+      {
+        name: 'cowoo',
+        command: 'node',
+        args: ['shim.js'],
+        env: {},
+        alwaysAutoApproveTools: ['search_thread_attachment']
+      }
+    ],
+    executableOverride: 'claude',
+    signal: new AbortController().signal
+  })) {
+    events.push(evt)
+    if (evt.type === 'permission_request') {
+      await adapter.respondInteraction(evt.requestId, { kind: 'approval', decision: 'deny' })
+    }
+  }
+
+  expect(allowedResult).toEqual({
+    behavior: 'allow',
+    updatedInput: { attachment_id: 'a.log', query: 'OMEGA' }
+  })
+  expect(promptedResult).toEqual({
+    behavior: 'deny',
+    message: 'User denied tool execution.'
+  })
+  expect(events.filter((e) => e.type === 'permission_request')).toHaveLength(1)
+})
+
 it('reports an OAuth refresh failure without logging the CLI stderr or profile path', async () => {
   query.mockReset().mockImplementation(({ options }) => {
     options.stderr(

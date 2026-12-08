@@ -9,11 +9,18 @@ const BRIDGE_SOURCE = `import { readFileSync, unlinkSync } from 'node:fs'
 
 export default function (pi) {
   const configFile = new URL('./cowoo-mcp.json', import.meta.url)
-  const { servers, check, approvalTitle } = JSON.parse(readFileSync(configFile, 'utf8'))
+  const {
+    servers,
+    check,
+    approvalTitle,
+    autoApprovedTools = []
+  } = JSON.parse(readFileSync(configFile, 'utf8'))
   unlinkSync(configFile)
+  const alwaysApproved = new Set(autoApprovedTools)
 
   if (approvalTitle) {
     pi.on('tool_call', async (event, ctx) => {
+      if (alwaysApproved.has(event.toolName)) return
       try {
         if (!ctx.signal?.aborted) {
           const detail = JSON.stringify({ name: event.toolName, input: event.input, parent: event.parentToolCallId })
@@ -64,10 +71,14 @@ export async function preparePiMcp(
     exposure: 'direct'
   }))
 
+  const autoApprovedTools = specs.flatMap(({ name, alwaysAutoApproveTools }) =>
+    (alwaysAutoApproveTools ?? []).map((tool) => `mcp__${name}_${nonce}__${tool}`)
+  )
+
   await writeFile(extension, BRIDGE_SOURCE, { mode: 0o600 })
   await writeFile(
     join(directory, 'cowoo-mcp.json'),
-    JSON.stringify({ servers, check, approvalTitle }),
+    JSON.stringify({ servers, check, approvalTitle, autoApprovedTools }),
     {
       mode: 0o600
     }

@@ -17,10 +17,12 @@ export function buildCodexLaunchArgs(options: {
 
   const specs = options.mcpSpecs ?? []
   for (const spec of specs) {
-    if (options.autoApprovePermissions) {
-      for (const tool of spec.autoApproveTools ?? []) {
-        args.push('-c', `mcp_servers.${spec.name}.tools.${tool}.approval_mode="approve"`)
-      }
+    const approvedTools = new Set<string>([
+      ...(spec.alwaysAutoApproveTools ?? []),
+      ...(options.autoApprovePermissions ? (spec.autoApproveTools ?? []) : [])
+    ])
+    for (const tool of approvedTools) {
+      args.push('-c', `mcp_servers.${spec.name}.tools.${tool}.approval_mode="approve"`)
     }
 
     const { command, args: mcpArgs, env } = spec

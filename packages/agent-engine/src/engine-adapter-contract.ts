@@ -25,6 +25,11 @@ export interface EngineMcpStdioSpec {
   readonly args: readonly string[]
   readonly env: Record<string, string>
   readonly autoApproveTools?: readonly string[]
+  /**
+   * Strictly read-only, caller-scoped tools (such as thread attachment readers)
+   * that may be auto-approved even in `ask` / `accept-edits` permission modes.
+   */
+  readonly alwaysAutoApproveTools?: readonly string[]
 }
 
 export interface AgentTurnInput {

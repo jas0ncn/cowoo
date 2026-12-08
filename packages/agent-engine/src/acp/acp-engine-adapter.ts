@@ -10,6 +10,7 @@ import {
   type UnifiedAgentEvent
 } from '@cowoo/shared'
 import { normalizeAcpSessionUpdate, parseAcpUsageUpdate } from './acp-event-normalizer.js'
+import { AcpAlwaysApprovedMcpTracker } from './acp-mcp-auto-approve.js'
 import { AsyncEventChannel } from '../async-event-channel.js'
 import type { AgentEngineAdapter, AgentTurnInput } from '../engine-adapter-contract.js'
 import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
@@ -30,6 +31,11 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
     const diagnostics = createEngineTurnDiagnostics(input, this.transport, this.log)
     const channel = new AsyncEventChannel<UnifiedAgentEvent>()
     const push = (event: UnifiedAgentEvent) => channel.push(event)
+    const mcpAutoApprove = new AcpAlwaysApprovedMcpTracker(
+      input.mcpServers,
+      input.readonlyAttachmentDir,
+      input.cwd
+    )
     let activeSessionId: string | undefined
     let lastUsage: TokenUsage | null = null
 
@@ -72,6 +78,7 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
             (params as { sessionId?: string } | null)?.sessionId === activeSessionId
           ) {
             lastUsage = parseAcpUsageUpdate(params) ?? lastUsage
+            mcpAutoApprove.observeSessionUpdate(params)
             for (const evt of normalizeAcpSessionUpdate(params)) {
               push(evt)
             }
@@ -88,13 +95,17 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
           } | null
           if (!activeSessionId || permission?.sessionId !== activeSessionId || input.signal.aborted)
             return { outcome: { outcome: 'cancelled' } }
-          if (
-            input.permissionMode === 'full-access' &&
-            input.engine !== 'codebuddy' &&
+          const canAutoAllowOnce =
             !permission.toolCall?.toolCallId?.startsWith('interaction_') &&
             Array.isArray(permission.options) &&
             permission.options.some((option) => option.kind === 'allow_once') &&
             !permission.options.some((option) => option['_meta']?.['agy.security.warning'])
+          const fullAccessAutoApprove =
+            input.permissionMode === 'full-access' && input.engine !== 'codebuddy'
+          if (
+            canAutoAllowOnce &&
+            (fullAccessAutoApprove ||
+              mcpAutoApprove.isAlwaysApprovedPermissionRequest(permission.toolCall))
           ) {
             return selectAcpPermissionResponse(params, {
               kind: 'approval',

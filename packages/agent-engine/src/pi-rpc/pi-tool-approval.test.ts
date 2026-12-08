@@ -86,3 +86,50 @@ it('applies the same pre-execution approval to built-in, extension, MCP and nest
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+it('auto-approves nonce-scoped alwaysAutoApproveTools in Pi ask mode without bypassing mutating tools', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-pi-always-approve-'))
+  try {
+    const bridge = await preparePiMcp(
+      directory,
+      [
+        {
+          name: 'cowoo',
+          command: 'node',
+          args: ['shim.js'],
+          env: {},
+          alwaysAutoApproveTools: ['search_thread_attachment']
+        }
+      ],
+      true
+    )
+    const hooks = new Map()
+    const registeredServers: string[] = []
+    const extension = await import(pathToFileURL(bridge.extension).href)
+    extension.default({
+      on: (name: string, handler: unknown) => hooks.set(name, handler),
+      registerMcpServer: (name: string) => registeredServers.push(name),
+      registerCommand: vi.fn()
+    })
+    const serverName = registeredServers[0]!
+    const preflight = hooks.get('tool_call')
+    const confirm = vi.fn().mockResolvedValue(false)
+    const ctx = { signal: new AbortController().signal, ui: { confirm } }
+
+    const safeResult = await preflight(
+      { toolName: `mcp__${serverName}__search_thread_attachment`, input: {} },
+      ctx
+    )
+    expect(safeResult).toBeUndefined()
+    expect(confirm).not.toHaveBeenCalled()
+
+    const mutatingResult = await preflight(
+      { toolName: `mcp__${serverName}__write_memory`, input: {} },
+      ctx
+    )
+    expect(mutatingResult?.block).toBe(true)
+    expect(confirm).toHaveBeenCalledTimes(1)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})

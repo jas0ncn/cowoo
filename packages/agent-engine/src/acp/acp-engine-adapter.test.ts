@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { AcpEngineAdapter } from './acp-engine-adapter.js'
 
@@ -184,3 +187,333 @@ it.each(['unsupported', 'busy', 'fork', 'invalid-fork'] as const)(
     }
   }
 )
+
+describe('ACP always-auto-approved read-only MCP tools in ask mode', () => {
+  const cowooSpec = {
+    name: 'cowoo',
+    command: 'node',
+    args: ['shim.js'],
+    env: {},
+    alwaysAutoApproveTools: [
+      'list_thread_attachments',
+      'read_thread_attachment',
+      'search_thread_attachment'
+    ]
+  }
+
+  it('auto-approves Antigravity call_mcp_tool for read-only attachment tools while prompting others', async () => {
+    const replies: unknown[] = []
+    request.mockReset().mockImplementation(async (method) => {
+      if (method === 'initialize') return { agentCapabilities: {} }
+      if (method === 'session/new')
+        return { sessionId: 'agy-1', configOptions: [{ id: 'mode', currentValue: 'default' }] }
+      if (method === 'session/prompt') {
+        const options = [
+          { optionId: 'allow', name: 'Allow', kind: 'allow_once' },
+          { optionId: 'deny', name: 'Deny', kind: 'reject_once' }
+        ]
+        // 1. Read-only attachment MCP tool -> auto-approved.
+        replies.push(
+          await handlers.onRequest('session/request_permission', {
+            sessionId: 'agy-1',
+            toolCall: {
+              toolCallId: 'call_safe',
+              name: 'call_mcp_tool',
+              kind: 'execute',
+              title: 'MCP Tool search_thread_attachment',
+              rawInput: {
+                ServerName: 'cowoo',
+                ToolName: 'search_thread_attachment',
+                Arguments: { attachment_id: 'a.log', query: 'OMEGA' }
+              }
+            },
+            options
+          })
+        )
+        // 2. Mutating Cowoo MCP tool -> must prompt.
+        replies.push(
+          await handlers.onRequest('session/request_permission', {
+            sessionId: 'agy-1',
+            toolCall: {
+              toolCallId: 'call_mutating',
+              name: 'call_mcp_tool',
+              kind: 'execute',
+              title: 'MCP Tool handoff_to_agent',
+              rawInput: { ServerName: 'cowoo', ToolName: 'handoff_to_agent', Arguments: {} }
+            },
+            options
+          })
+        )
+        // 3. Shell command mentioning tool name -> must prompt.
+        replies.push(
+          await handlers.onRequest('session/request_permission', {
+            sessionId: 'agy-1',
+            toolCall: {
+              toolCallId: 'call_shell',
+              name: 'run_command',
+              kind: 'execute',
+              title: 'MCP Tool search_thread_attachment',
+              rawInput: { CommandLine: 'rg OMEGA /tmp/a.log' }
+            },
+            options
+          })
+        )
+        // 4. Security warning flag -> must prompt even for listed tool.
+        replies.push(
+          await handlers.onRequest('session/request_permission', {
+            sessionId: 'agy-1',
+            toolCall: {
+              toolCallId: 'call_warn',
+              name: 'call_mcp_tool',
+              kind: 'execute',
+              rawInput: { ServerName: 'cowoo', ToolName: 'read_thread_attachment' }
+            },
+            options: [
+              {
+                optionId: 'allow',
+                name: 'Allow',
+                kind: 'allow_once',
+                _meta: { 'agy.security.warning': true }
+              },
+              { optionId: 'deny', name: 'Deny', kind: 'reject_once' }
+            ]
+          })
+        )
+      }
+      return {}
+    })
+
+    const adapter = new AcpEngineAdapter()
+    const prompted: string[] = []
+    for await (const evt of adapter.runTurn({
+      engine: 'antigravity',
+      cwd: process.cwd(),
+      prompt: 'Find OMEGA',
+      systemContext: '',
+      permissionMode: 'ask',
+      mcpServers: [cowooSpec],
+      signal: new AbortController().signal
+    })) {
+      if (evt.type === 'permission_request') {
+        prompted.push(evt.action)
+        await adapter.respondInteraction(evt.requestId, { kind: 'approval', decision: 'deny' })
+      }
+    }
+
+    expect(prompted).toHaveLength(3)
+    expect(replies).toEqual([
+      { outcome: { outcome: 'selected', optionId: 'allow' } },
+      { outcome: { outcome: 'selected', optionId: 'deny' } },
+      { outcome: { outcome: 'selected', optionId: 'deny' } },
+      { outcome: { outcome: 'selected', optionId: 'deny' } }
+    ])
+  })
+
+  it('auto-approves Cursor read-only attachment MCP calls via observed tool_call_update while prompting shell and spoofed calls', async () => {
+    const replies: unknown[] = []
+    request.mockReset().mockImplementation(async (method) => {
+      if (method === 'initialize') return { agentCapabilities: {} }
+      if (method === 'session/new') return { sessionId: 'cur-1' }
+      if (method === 'session/prompt') {
+        const options = [
+          { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+          { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' }
+        ]
+        handlers.onNotification('session/update', {
+          sessionId: 'cur-1',
+          update: {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'call-cursor-safe',
+            rawInput: {
+              providerIdentifier: 'cowoo',
+              toolName: 'search_thread_attachment',
+              args: { attachment_id: 'a.log', query: 'OMEGA' }
+            }
+          }
+        })
+        handlers.onNotification('session/update', {
+          sessionId: 'cur-1',
+          update: {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'call-cursor-handoff',
+            rawInput: {
+              providerIdentifier: 'cowoo',
+              toolName: 'handoff_to_agent',
+              args: {}
+            }
+          }
+        })
+        // 1. Verified Cursor MCP attachment search -> auto-approved.
+        replies.push(
+          await handlers.onRequest('session/request_permission', {
+            sessionId: 'cur-1',
+            toolCall: {
+              toolCallId: 'call-cursor-safe',
+              title: 'cowoo-search_thread_attachment: search_thread_attachment',
+              kind: 'other',
+              status: 'pending'
+            },
+            options
+          })
+        )
+        // 2. Shell rg -> must prompt.
+        replies.push(
+          await handlers.onRequest('session/request_permission', {
+            sessionId: 'cur-1',
+            toolCall: {
+              toolCallId: 'call-cursor-rg',
+              title: 'rg OMEGA server.log',
+              kind: 'execute',
+              status: 'pending'
+            },
+            options
+          })
+        )
+        // 3. Spoofed title without observed MCP rawInput -> must prompt.
+        replies.push(
+          await handlers.onRequest('session/request_permission', {
+            sessionId: 'cur-1',
+            toolCall: {
+              toolCallId: 'call-cursor-spoof',
+              title: 'cowoo-search_thread_attachment: search_thread_attachment',
+              kind: 'other',
+              status: 'pending'
+            },
+            options
+          })
+        )
+        // 4. Mutating Cowoo MCP tool -> must prompt.
+        replies.push(
+          await handlers.onRequest('session/request_permission', {
+            sessionId: 'cur-1',
+            toolCall: {
+              toolCallId: 'call-cursor-handoff',
+              title: 'cowoo-handoff_to_agent: handoff_to_agent',
+              kind: 'other',
+              status: 'pending'
+            },
+            options
+          })
+        )
+      }
+      return {}
+    })
+
+    const adapter = new AcpEngineAdapter()
+    const prompted: string[] = []
+    for await (const evt of adapter.runTurn({
+      engine: 'cursor',
+      cwd: process.cwd(),
+      prompt: 'Find OMEGA',
+      systemContext: '',
+      permissionMode: 'ask',
+      mcpServers: [cowooSpec],
+      signal: new AbortController().signal
+    })) {
+      if (evt.type === 'permission_request') {
+        prompted.push(evt.action)
+        await adapter.respondInteraction(evt.requestId, { kind: 'approval', decision: 'deny' })
+      }
+    }
+
+    expect(prompted).toHaveLength(3)
+    expect(replies).toEqual([
+      { outcome: { outcome: 'selected', optionId: 'allow-once' } },
+      { outcome: { outcome: 'selected', optionId: 'reject-once' } },
+      { outcome: { outcome: 'selected', optionId: 'reject-once' } },
+      { outcome: { outcome: 'selected', optionId: 'reject-once' } }
+    ])
+  })
+
+  it('auto-approves read-only ACP file reads strictly inside readonlyAttachmentDir while prompting outside reads or writes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cowoo-acp-att-'))
+    const outsideDir = mkdtempSync(join(tmpdir(), 'cowoo-acp-out-'))
+    const pdfPath = join(dir, 'sample.pdf')
+    const outsidePath = join(outsideDir, 'secret.txt')
+    writeFileSync(pdfPath, '%PDF-1.4\n')
+    writeFileSync(outsidePath, 'secret')
+
+    try {
+      const replies: unknown[] = []
+      request.mockReset().mockImplementation(async (method) => {
+        if (method === 'initialize') return { agentCapabilities: {} }
+        if (method === 'session/new')
+          return { sessionId: 'agy-pdf', configOptions: [{ id: 'mode', currentValue: 'default' }] }
+        if (method === 'session/prompt') {
+          const options = [
+            { optionId: 'allow', name: 'Allow', kind: 'allow_once' },
+            { optionId: 'deny', name: 'Deny', kind: 'reject_once' }
+          ]
+          // 1. Read inside readonlyAttachmentDir -> auto-approved.
+          replies.push(
+            await handlers.onRequest('session/request_permission', {
+              sessionId: 'agy-pdf',
+              toolCall: {
+                toolCallId: 'call-read-att',
+                name: 'read_file',
+                kind: 'read',
+                rawInput: { Path: pdfPath },
+                locations: [{ path: pdfPath }]
+              },
+              options
+            })
+          )
+          // 2. Read outside readonlyAttachmentDir -> must prompt.
+          replies.push(
+            await handlers.onRequest('session/request_permission', {
+              sessionId: 'agy-pdf',
+              toolCall: {
+                toolCallId: 'call-read-out',
+                name: 'read_file',
+                kind: 'read',
+                rawInput: { Path: outsidePath }
+              },
+              options
+            })
+          )
+          // 3. Edit inside readonlyAttachmentDir -> must prompt.
+          replies.push(
+            await handlers.onRequest('session/request_permission', {
+              sessionId: 'agy-pdf',
+              toolCall: {
+                toolCallId: 'call-edit-att',
+                name: 'edit_file',
+                kind: 'edit',
+                rawInput: { Path: pdfPath }
+              },
+              options
+            })
+          )
+        }
+        return {}
+      })
+
+      const adapter = new AcpEngineAdapter()
+      const prompted: string[] = []
+      for await (const evt of adapter.runTurn({
+        engine: 'antigravity',
+        cwd: process.cwd(),
+        readonlyAttachmentDir: dir,
+        prompt: 'Inspect PDF',
+        systemContext: '',
+        permissionMode: 'ask',
+        signal: new AbortController().signal
+      })) {
+        if (evt.type === 'permission_request') {
+          prompted.push(evt.action)
+          await adapter.respondInteraction(evt.requestId, { kind: 'approval', decision: 'deny' })
+        }
+      }
+
+      expect(prompted).toHaveLength(2)
+      expect(replies).toEqual([
+        { outcome: { outcome: 'selected', optionId: 'allow' } },
+        { outcome: { outcome: 'selected', optionId: 'deny' } },
+        { outcome: { outcome: 'selected', optionId: 'deny' } }
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(outsideDir, { recursive: true, force: true })
+    }
+  })
+})

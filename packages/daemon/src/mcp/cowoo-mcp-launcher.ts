@@ -19,6 +19,12 @@ export function resolveCowooMcpShimPath(): string {
   return resolve(currentDir, 'cowoo-mcp-stdio-shim.js')
 }
 
+export const ALWAYS_AUTO_APPROVE_COWOO_TOOLS = [
+  COWOO_MCP_TOOL_NAMES.listThreadAttachments,
+  COWOO_MCP_TOOL_NAMES.readThreadAttachment,
+  COWOO_MCP_TOOL_NAMES.searchThreadAttachment
+] as const
+
 function buildStdioSpec(
   endpoint: CowooMcpEndpoint,
   name: 'cowoo' | typeof BROWSER_MCP_SERVER_NAME
@@ -28,6 +34,7 @@ function buildStdioSpec(
     autoApproveTools: Object.values(
       name === BROWSER_MCP_SERVER_NAME ? BROWSER_MCP_TOOL_NAMES : COWOO_MCP_TOOL_NAMES
     ),
+    ...(name === 'cowoo' ? { alwaysAutoApproveTools: [...ALWAYS_AUTO_APPROVE_COWOO_TOOLS] } : {}),
     command: process.execPath,
     args: [resolveCowooMcpShimPath()],
     env: {

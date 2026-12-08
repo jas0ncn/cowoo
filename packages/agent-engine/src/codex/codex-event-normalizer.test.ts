@@ -42,6 +42,25 @@ describe('CodexAppServerAdapter normalization & isolation', () => {
     expect(approvals(true)).toEqual(
       toolNames.map((tool) => `mcp_servers.cowoo.tools.${tool}.approval_mode="approve"`)
     )
+
+    const withAlwaysApproved = {
+      ...mcpSpec,
+      autoApproveTools: [...toolNames, 'search_thread_attachment'],
+      alwaysAutoApproveTools: ['list_thread_attachments', 'search_thread_attachment']
+    }
+    const alwaysOnly = buildCodexLaunchArgs({
+      mcpSpecs: [withAlwaysApproved],
+      autoApprovePermissions: false
+    }).filter((arg) => arg.includes('.approval_mode='))
+    expect(alwaysOnly).toEqual([
+      'mcp_servers.cowoo.tools.list_thread_attachments.approval_mode="approve"',
+      'mcp_servers.cowoo.tools.search_thread_attachment.approval_mode="approve"'
+    ])
+    const deduped = buildCodexLaunchArgs({
+      mcpSpecs: [withAlwaysApproved],
+      autoApprovePermissions: true
+    }).filter((arg) => arg.includes('.approval_mode='))
+    expect(deduped.filter((arg) => arg.includes('search_thread_attachment'))).toHaveLength(1)
   })
 
   it('preserves the reason a Cowoo memory call failed', () => {

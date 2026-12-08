@@ -122,6 +122,11 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
         )
       : undefined
 
+    const alwaysApprovedMcpToolNames = new Set<string>(
+      (input.mcpServers ?? []).flatMap((spec) =>
+        (spec.alwaysAutoApproveTools ?? []).map((tool) => `mcp__${spec.name}__${tool}`)
+      )
+    )
     const extraArgsRecord = input.extraArgs ? toSdkExtraArgsRecord(input.extraArgs) : {}
     const additionalDirectories = [
       ...(input.workspaceMountPaths ?? []),
@@ -180,6 +185,10 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
             behavior: 'deny',
             message: 'Thread attachment snapshots are read-only.'
           }
+        }
+
+        if (alwaysApprovedMcpToolNames.has(toolName)) {
+          return { behavior: 'allow', updatedInput: toolInput }
         }
 
         if (toolName === 'AskUserQuestion') {

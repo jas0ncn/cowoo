@@ -6,6 +6,7 @@ import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { resolveCowooPaths, threadAttachmentsDir } from '../paths/cowoo-paths.js'
 import { COWOO_MCP_TOOL_NAMES } from './cowoo-mcp-contract.js'
+import { ALWAYS_AUTO_APPROVE_COWOO_TOOLS, buildCowooMcpStdioSpecs } from './cowoo-mcp-launcher.js'
 import { executeCowooMcpTool, listCowooMcpToolsForCaller } from './cowoo-mcp-tool-executor.js'
 import { AgentMemoryStore } from '../memory/agent-memory-store.js'
 
@@ -176,5 +177,22 @@ describe('thread-attachment MCP tools', () => {
     )
     expect(result.isError).toBe(true)
     expect(result.content[0]!.text).toContain('not referenced')
+  })
+
+  it('marks only the three read-only attachment tools as alwaysAutoApproveTools on cowoo MCP', () => {
+    const specs = buildCowooMcpStdioSpecs({
+      url: 'http://127.0.0.1:4321',
+      bearerToken: 'tok',
+      projectId: 'p1',
+      threadId: 't1',
+      agentId: 'a1',
+      sourceMessageId: 'm1',
+      browserMcpEnabled: true
+    })
+    const cowooSpec = specs.find((spec) => spec.name === 'cowoo')
+    const browserSpec = specs.find((spec) => spec.name === 'cowoo_browser')
+    expect(cowooSpec?.alwaysAutoApproveTools).toEqual([...ALWAYS_AUTO_APPROVE_COWOO_TOOLS])
+    expect(cowooSpec?.alwaysAutoApproveTools).not.toContain(COWOO_MCP_TOOL_NAMES.handoffToAgent)
+    expect(browserSpec?.alwaysAutoApproveTools).toBeUndefined()
   })
 })

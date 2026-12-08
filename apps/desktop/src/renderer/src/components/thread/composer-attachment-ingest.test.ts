@@ -174,29 +174,31 @@ describe('validateCandidates', () => {
   })
 })
 
-describe('buildIngestNotice', () => {
-  const t = (_key: string, fallback: string, params?: Record<string, unknown>) => {
-    if (!params) return fallback
-    return Object.entries(params).reduce(
-      (text, [name, value]) => text.replaceAll(`{{${name}}}`, String(value)),
-      fallback
-    )
-  }
+const formatNoticeMessage = (_key: string, fallback: string, params?: Record<string, unknown>) => {
+  if (!params) return fallback
+  return Object.entries(params).reduce(
+    (text, [name, value]) => text.replaceAll(`{{${name}}}`, String(value)),
+    fallback
+  )
+}
 
+describe('buildIngestNotice', () => {
   it('builds info, warning, and error notices', () => {
     expect(
-      buildIngestNotice(t, 0, [
+      buildIngestNotice(formatNoticeMessage, 0, [
         { name: 'a.txt', reasonKey: 'attachments.noticeDuplicate', params: { name: 'a.txt' } }
       ])?.level
     ).toBe('info')
     expect(
-      buildIngestNotice(t, 1, [
+      buildIngestNotice(formatNoticeMessage, 1, [
         { name: 'logs/', reasonKey: 'attachments.errFolder' },
         { name: 'x', reasonKey: 'attachments.errEmpty', params: { name: 'x' } }
       ])?.level
     ).toBe('warning')
     expect(
-      buildIngestNotice(t, 0, [{ name: 'logs/', reasonKey: 'attachments.errFolder' }])?.level
+      buildIngestNotice(formatNoticeMessage, 0, [
+        { name: 'logs/', reasonKey: 'attachments.errFolder' }
+      ])?.level
     ).toBe('error')
   })
 })
