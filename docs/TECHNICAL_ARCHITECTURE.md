@@ -220,6 +220,7 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 * **MCP Tools**:
   * Memory (all agents, sandboxed): `update_identity`, `write_memory`, `read_memory`, `list_memories`, `delete_memory`
   * Session Context (all agents, read-only & Depth = 1): `read_session_context`, `search_session_context` (scoped to `thread_referenced_sessions` whitelist by default, or enabled project sessions under `project_search`)
+  * Thread Attachments (all agents, read-only, exposed only when the caller's thread already has message attachments): `list_thread_attachments`, `read_thread_attachment` (line-paged, 32 KiB response cap), `search_thread_attachment` (literal substring search, 16 KiB response cap). Each call requires the `attachment_id` to be referenced by a message in `caller.threadId`.
   * Work Awareness (all agents, derived read-only): `list_my_work` summarizes the caller's own threads with last activity, latest reply, open handoffs, and changed files; `read_my_thread_work` pages only the caller's authored or addressed messages inside one thread. Both are projections over `messages`, `handoff_events`, `thread_agent_sessions`, and `git_change_attributions`; they add no table, write path, or background push.
   * Collaboration (all agents): `handoff_to_agent`
   * Worktree task-thread agents: `setup_thread_worktree` accepts `repos` and a required `branch_name` describing the current work. Separate calls can use different branch names while checkouts stay at `workspace/{repoName}`. Already provisioned repositories keep their branches.
@@ -272,8 +273,17 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
         ├── workspace/                     # Worktree mode only (real git worktrees)
         │   ├── shop-fe/                   # branch: cowoo/{slug}
         │   └── shop-be/                   # branch: cowoo/{slug}
+        ├── attachments/                   # Hosted message attachment snapshots (0o600; never in user repos)
         └── notes/                         # Large handoff Markdown artifacts (outside user repos)
 ```
+
+### 4.1.0 Unified Thread Attachments
+
+Composer drops, pastes, and file-picker selections upload into `threads/{thread_id}/attachments/{uuid}[.{safeExt}]` via `POST /api/threads/:threadId/attachments`. Shared Zod contracts distinguish `kind: 'image' | 'file'` (legacy image rows without `kind` normalize to `image` with no SQLite migration). Quotas live in `@cowoo/shared`: 10 attachments / 8 images / 8 MiB per image / 20 MiB per file / 50 MiB total.
+
+Daemon classification splits A (PNG/JPEG/WebP/GIF, MIME or magic bytes), B (UTF-8 text), and C (binary / non-UTF-8). `GET .../attachments/:id` always sends `X-Content-Type-Options: nosniff` and a sandbox CSP; non-images also send `Content-Disposition: attachment`. `GET .../meta` returns `{ id, path, size }` for preview and Finder reveal. `DELETE` refuses attachments still referenced by messages or the in-memory queue (`409`).
+
+Cross-engine delivery uses three layers: (1) prompt XML injection for small UTF-8 files (≤32 KiB each, ≤100 KiB total), 4 KiB previews for larger text, and path-only references for binaries; (2) scoped read-only Cowoo MCP tools when the thread already has attachments; (3) Claude `additionalDirectories` for the attachments folder with write tools denied, while Codex never adds the folder to `writable_roots`. Branching copies safe attachment files; deleting a task thread or permanently deleting a project removes the corresponding `attachments/` directories. Orphan uploads are cleaned on send failure, queue removal, and thread abort.
 
 ### 4.1.1 Daemon Diagnostics
 
