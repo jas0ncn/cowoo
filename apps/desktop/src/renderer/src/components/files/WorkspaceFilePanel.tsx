@@ -53,6 +53,7 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
       <section className="flex h-full flex-col">
         <FileAddressBar
           workspace={tab}
+          displayName={tab.displayName}
           file={file ?? { path: tab.path, workspacePath: tab.workspacePath ?? null }}
         />
         {!result ? (

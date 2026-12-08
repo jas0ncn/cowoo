@@ -24,7 +24,22 @@ import type {
   UsageEvent,
   UsageSettings
 } from '@cowoo/shared'
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+
+export type LocalFileInspection =
+  | {
+      readonly path: string
+      readonly kind: 'file'
+      readonly size: number
+      readonly parentDir: string
+    }
+  | { readonly path: string; readonly kind: 'directory' }
+  | { readonly path: string; readonly kind: 'special' }
+  | {
+      readonly path: string
+      readonly kind: 'unreadable'
+      readonly reason: 'not_found' | 'permission'
+    }
 
 export interface CowooDesktopBridge {
   platform: NodeJS.Platform
@@ -43,7 +58,9 @@ export interface CowooDesktopBridge {
   installUpdate(): Promise<void>
   downloadImage(url: string): Promise<void>
   openExternalUrl(url: string): Promise<void>
-  revealInFileManager(path: string): Promise<void>
+  getFilePath(file: File): string
+  inspectLocalFiles(paths: readonly string[]): Promise<LocalFileInspection[]>
+  revealInFileManager(path: string): Promise<boolean>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void
@@ -115,6 +132,14 @@ const bridge: CowooDesktopBridge = {
   installUpdate: () => ipcRenderer.invoke('cowoo:install-update'),
   downloadImage: (url) => ipcRenderer.invoke('cowoo:download-image', url),
   openExternalUrl: (url) => ipcRenderer.invoke('cowoo:open-external-url', url),
+  getFilePath: (file) => {
+    try {
+      return webUtils.getPathForFile(file)
+    } catch {
+      return ''
+    }
+  },
+  inspectLocalFiles: (paths) => ipcRenderer.invoke('cowoo:inspect-local-files', paths),
   revealInFileManager: (path) => ipcRenderer.invoke('cowoo:reveal-in-file-manager', path),
   onOpenSettings: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, section?: unknown) =>

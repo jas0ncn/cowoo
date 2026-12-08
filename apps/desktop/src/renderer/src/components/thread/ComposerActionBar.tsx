@@ -1,5 +1,5 @@
-import { ALLOWED_IMAGE_MIME_TYPES, type Agent, type AgentPermissionMode } from '@cowoo/shared'
-import { ArrowUp, ImagePlus, Square } from 'lucide-react'
+import type { Agent, AgentPermissionMode } from '@cowoo/shared'
+import { ArrowUp, Loader2, Paperclip, Square } from 'lucide-react'
 import { memo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MentionedAgentModelMenu } from './MentionedAgentModelMenu'
@@ -7,8 +7,6 @@ import { PermissionMenu } from './PermissionMenu'
 import { ComposerModelPicker } from './ComposerModelPicker'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-
-const ACCEPT_IMAGES = ALLOWED_IMAGE_MIME_TYPES.join(',')
 
 interface ComposerActionBarProps {
   readonly draftKey: string
@@ -18,7 +16,8 @@ interface ComposerActionBarProps {
   readonly canSend: boolean
   readonly isRunning: boolean
   readonly isAborting: boolean
-  onPickImages(files: readonly File[]): void
+  readonly isSubmitting?: boolean
+  onPickFiles(files: readonly File[]): void
   onChangeModel(agent: Agent, model: string | null): void
   onSend(): void
   onAbort(): void
@@ -30,7 +29,8 @@ export const ComposerActionBar = memo(function ComposerActionBar({
   canSend,
   isRunning,
   isAborting,
-  onPickImages,
+  isSubmitting = false,
+  onPickFiles,
   onChangeModel,
   savingOptions,
   onPermission,
@@ -47,12 +47,11 @@ export const ComposerActionBar = memo(function ComposerActionBar({
         <input
           ref={fileInputRef}
           type="file"
-          accept={ACCEPT_IMAGES}
           multiple
           className="hidden"
           onChange={(event) => {
             const files = Array.from(event.currentTarget.files ?? [])
-            if (files.length > 0) onPickImages(files)
+            if (files.length > 0) onPickFiles(files)
             event.currentTarget.value = ''
           }}
         />
@@ -62,21 +61,25 @@ export const ComposerActionBar = memo(function ComposerActionBar({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label={t('workspace.addImage', 'Add image')}
+              disabled={isSubmitting}
+              aria-label={t('attachments.attachFiles', 'Attach files')}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => fileInputRef.current?.click()}
               className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
             >
-              <ImagePlus className="size-4" />
+              <Paperclip className="size-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="top">{t('workspace.addImage', 'Add image')}</TooltipContent>
+          <TooltipContent side="top">{t('attachments.attachFiles', 'Attach files')}</TooltipContent>
         </Tooltip>
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
         {firstAgent && (
-          <fieldset disabled={savingOptions} className="flex min-w-0 items-center gap-1">
+          <fieldset
+            disabled={savingOptions || isSubmitting}
+            className="flex min-w-0 items-center gap-1"
+          >
             {pickerAgents.length === 1 ? (
               <>
                 <PermissionMenu agent={firstAgent} onPermission={onPermission} />
@@ -96,14 +99,14 @@ export const ComposerActionBar = memo(function ComposerActionBar({
             )}
           </fieldset>
         )}
-        {isRunning && !canSend ? (
+        {isRunning && !canSend && !isSubmitting ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
                 variant="default"
                 size="icon"
-                disabled={isAborting}
+                disabled={isAborting || isSubmitting}
                 aria-label={t('workspace.stop', 'Stop')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={onAbort}
@@ -123,13 +126,17 @@ export const ComposerActionBar = memo(function ComposerActionBar({
                 type="button"
                 variant="default"
                 size="icon"
-                disabled={!canSend}
+                disabled={!canSend || isSubmitting}
                 aria-label={t('workspace.send', 'Send')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={onSend}
                 className="size-8 rounded-full"
               >
-                <ArrowUp className="size-4" />
+                {isSubmitting ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <ArrowUp className="size-4" />
+                )}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top">{t('workspace.send', 'Send')}</TooltipContent>

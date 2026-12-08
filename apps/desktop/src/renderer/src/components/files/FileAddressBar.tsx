@@ -11,15 +11,18 @@ import type { BrowserWorkspace } from './use-workspace-file-request'
 export function FileAddressBar({
   file,
   workspace,
+  displayName,
   children
 }: {
   file: FileLocation
   workspace: BrowserWorkspace
+  displayName?: string
   children?: ReactNode
 }) {
   const { t } = useTranslation()
   const relative = file.workspacePath
   const address = relative ? displayWorkspacePath(relative) : file.path
+  const label = !relative && displayName ? displayName : address
   const parts = relative ? address.split('/') : []
   const [directory, setDirectory] = useState<string | null>(null)
   const [copied, setCopied] = useState<'idle' | 'ok' | 'error'>('idle')
@@ -71,7 +74,7 @@ export function FileAddressBar({
             )
           })
         ) : (
-          <span className="select-text px-1">{address}</span>
+          <span className="select-text px-1">{label}</span>
         )}
       </nav>
       {children}

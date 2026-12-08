@@ -930,5 +930,32 @@
     "openInFinder": "在 Finder 打开",
     "lockedDescription": "此目录在创建会话时确定，不支持修改。如需在其他目录继续，可新建会话并 @ 引用本会话。",
     "deleteKeepsFolderHint": "不会删除项目内的本地文件夹「{{folder}}」。"
+  },
+  "attachments": {
+    "attachFiles": "添加文件",
+    "dropOverlayTitle": "松开以添加文件",
+    "dropOverlayHint": "图片 ≤ {{imageMb}} MB · 其他文件 ≤ {{fileMb}} MB",
+    "removeFile": "移除 {{name}}",
+    "unavailable": "文件不可用",
+    "typeText": "TEXT",
+    "typeFile": "FILE",
+    "queueCount_one": "{{count}} 个文件",
+    "queueCount_other": "{{count}} 个文件",
+    "andMore": "等另外 {{count}} 项",
+    "revealMac": "在访达中显示",
+    "revealWindows": "在文件资源管理器中显示",
+    "revealLinux": "在文件管理器中显示",
+    "errFolder": "暂不支持直接拖入文件夹。请拖入单个文件，或在项目设置中挂载目录。",
+    "errEmpty": "“{{name}}” 为空文件（0 字节），无法添加。",
+    "errTooLarge": "“{{name}}” 超过 {{limitMb}} MB 大小上限。",
+    "errMaxCount": "每条消息最多可添加 {{max}} 个附件。",
+    "errMaxImages": "每条消息最多可添加 {{max}} 张图片。",
+    "errMaxTotalSize": "单条消息附件总大小不能超过 {{limitMb}} MB。",
+    "errUnreadable": "无法读取“{{name}}”，请检查文件权限后重试。",
+    "noticeDuplicate": "已跳过重复文件：{{name}}",
+    "noticePartialSummary_one": "已添加 {{added}} 个文件，跳过 {{skipped}} 项：",
+    "noticePartialSummary_other": "已添加 {{added}} 个文件，跳过 {{skipped}} 项：",
+    "errUploadFailed": "附件上传失败，已保留你的正文和待发送文件，可直接重试。",
+    "dismissNotice": "关闭提示"
   }
 }

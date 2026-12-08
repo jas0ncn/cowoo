@@ -930,5 +930,32 @@
     "openInFinder": "Show in Finder",
     "lockedDescription": "This folder is locked when the thread is created. Start a new thread and @-mention this one to continue in another folder.",
     "deleteKeepsFolderHint": "The local folder \"{{folder}}\" inside your project will not be deleted."
+  },
+  "attachments": {
+    "attachFiles": "Attach files",
+    "dropOverlayTitle": "Drop files to attach",
+    "dropOverlayHint": "Images up to {{imageMb}} MB · Other files up to {{fileMb}} MB",
+    "removeFile": "Remove {{name}}",
+    "unavailable": "File unavailable",
+    "typeText": "TEXT",
+    "typeFile": "FILE",
+    "queueCount_one": "{{count}} file",
+    "queueCount_other": "{{count}} files",
+    "andMore": "and {{count}} more",
+    "revealMac": "Reveal in Finder",
+    "revealWindows": "Show in File Explorer",
+    "revealLinux": "Show in File Manager",
+    "errFolder": "Folders are not supported. Drop individual files, or mount a folder in Project Settings.",
+    "errEmpty": "“{{name}}” is empty (0 bytes) and cannot be attached.",
+    "errTooLarge": "“{{name}}” exceeds the {{limitMb}} MB limit.",
+    "errMaxCount": "You can attach up to {{max}} files per message.",
+    "errMaxImages": "You can attach up to {{max}} images per message.",
+    "errMaxTotalSize": "Total attachment size cannot exceed {{limitMb}} MB.",
+    "errUnreadable": "Could not read “{{name}}”. Check file permissions and try again.",
+    "noticeDuplicate": "Skipped duplicate file: {{name}}",
+    "noticePartialSummary_one": "Added {{added}} file; skipped {{skipped}}:",
+    "noticePartialSummary_other": "Added {{added}} files; skipped {{skipped}}:",
+    "errUploadFailed": "Could not upload attachments. Your draft and files were kept—try sending again.",
+    "dismissNotice": "Dismiss notice"
   }
 }

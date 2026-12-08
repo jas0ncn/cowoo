@@ -25,6 +25,21 @@ import type {
   UsageSettings
 } from '@cowoo/shared'
 
+export type LocalFileInspection =
+  | {
+      readonly path: string
+      readonly kind: 'file'
+      readonly size: number
+      readonly parentDir: string
+    }
+  | { readonly path: string; readonly kind: 'directory' }
+  | { readonly path: string; readonly kind: 'special' }
+  | {
+      readonly path: string
+      readonly kind: 'unreadable'
+      readonly reason: 'not_found' | 'permission'
+    }
+
 export interface CowooDesktopBridge {
   platform: NodeJS.Platform
   getDaemonConnection(): Promise<DaemonRuntimeInfo>
@@ -42,7 +57,9 @@ export interface CowooDesktopBridge {
   installUpdate(): Promise<void>
   downloadImage(url: string): Promise<void>
   openExternalUrl(url: string): Promise<void>
-  revealInFileManager(path: string): Promise<void>
+  getFilePath(file: File): string
+  inspectLocalFiles(paths: readonly string[]): Promise<LocalFileInspection[]>
+  revealInFileManager(path: string): Promise<boolean>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void

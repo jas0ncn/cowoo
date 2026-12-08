@@ -19,7 +19,7 @@ export const MessageDiffRefCards = memo(function MessageDiffRefCards({
   if (refs.length === 0) return null
   const collapseByDefault = refs.length > 1
   return (
-    <div className="mb-2 space-y-1.5">
+    <div className="space-y-1.5">
       {refs.map((ref) => (
         <DiffQuoteCard
           key={ref.id}

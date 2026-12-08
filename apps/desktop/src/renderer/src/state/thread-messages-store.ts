@@ -3,7 +3,7 @@ import type {
   DaemonWsEvent,
   DiffQuoteReference,
   Message,
-  MessageImageAttachment,
+  MessageAttachment,
   QueuedTurnItem,
   TurnReasoning
 } from '@cowoo/shared'
@@ -42,7 +42,7 @@ interface ThreadMessagesState extends ThreadMessageHistory {
     targetAgentId: string,
     content: string,
     reasoningByAgentId?: Record<string, TurnReasoning>,
-    attachments?: readonly MessageImageAttachment[],
+    attachments?: readonly MessageAttachment[],
     targetAgentIds?: readonly string[],
     diffReferences?: readonly DiffQuoteReference[]
   ): Promise<Message | null>

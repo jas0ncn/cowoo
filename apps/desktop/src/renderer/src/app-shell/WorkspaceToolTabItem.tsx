@@ -19,9 +19,11 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
   const name = useWorkspaceStore((s) =>
     tab.kind === 'changes'
       ? s.threadsByProject[tab.projectId]?.find((thread) => thread.id === tab.threadId)?.title
-      : tab.kind === 'file' || tab.kind === 'git-diff'
-        ? tab.path.split(/[\\/]/).pop()
-        : tab.title || formatBrowserDisplayHost(tab.url).host
+      : tab.kind === 'file'
+        ? (tab.displayName ?? tab.path.split(/[\\/]/).pop())
+        : tab.kind === 'git-diff'
+          ? tab.path.split(/[\\/]/).pop()
+          : tab.title || formatBrowserDisplayHost(tab.url).host
   )
   const label =
     tab.kind === 'changes'

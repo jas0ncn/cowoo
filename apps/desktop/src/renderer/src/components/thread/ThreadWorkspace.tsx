@@ -1,16 +1,21 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { composerDraftKey } from '@/state/composer-drafts'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { useThreadInteractionsStore } from '@/state/thread-interactions-store'
 import { useMarkVisibleThreadRead } from '@/state/thread-read-state'
 import { ensureThreadHistory } from '@/state/thread-history-cache'
+import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { ExternalSessionWorkspace } from './ExternalSessionWorkspace'
 import { InteractionBannerDock } from './InteractionBannerDock'
 import { MessageTimeline } from './MessageTimeline'
 import { ThreadComposer } from './ThreadComposer'
+import { WorkspaceDropOverlay } from './WorkspaceDropOverlay'
 import { WorkspaceHeader } from './WorkspaceHeader'
+import { appendComposerAttachmentFiles } from './use-composer-attachments'
+import { useWorkspaceFileDrop } from './use-workspace-file-drop'
 
 export function ThreadWorkspace() {
   const { t } = useTranslation()
@@ -29,6 +34,36 @@ export function ThreadWorkspace() {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const loadHandoffs = useThreadHandoffsStore((s) => s.loadHandoffs)
   const loadInteractions = useThreadInteractionsStore((s) => s.loadInteractions)
+  const isSending = useThreadMessagesStore((s) =>
+    activeThreadId ? Boolean(s.sendingByThread[activeThreadId]) : false
+  )
+
+  const draftKey =
+    activeProjectId && (activeThreadId || directAgent)
+      ? composerDraftKey(activeProjectId, activeThreadId ?? '', directAgent?.id)
+      : null
+  const dropEnabled =
+    !activeExternalSession &&
+    directAgent?.archivedAt == null &&
+    Boolean(activeProjectId) &&
+    Boolean(activeThreadId || directAgent) &&
+    Boolean(daemon)
+
+  const onDropFiles = useCallback(
+    (candidates: Parameters<typeof appendComposerAttachmentFiles>[1]) => {
+      if (!draftKey) return
+      void appendComposerAttachmentFiles(draftKey, candidates, (key, fallback, params) =>
+        t(key, { defaultValue: fallback, ...params })
+      )
+    },
+    [draftKey, t]
+  )
+  const { fileDragOver, dropHandlers } = useWorkspaceFileDrop({
+    draftKey,
+    enabled: dropEnabled,
+    isSending,
+    onDropFiles
+  })
 
   useEffect(() => {
     if (daemon && activeThreadId) {
@@ -49,7 +84,8 @@ export function ThreadWorkspace() {
         projectId={activeProjectId}
         threadId={activeThreadId}
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" {...dropHandlers}>
+        <WorkspaceDropOverlay visible={fileDragOver} />
         <MessageTimeline
           key={`timeline:${activeThreadId ?? ''}`}
           directAgent={directAgent}

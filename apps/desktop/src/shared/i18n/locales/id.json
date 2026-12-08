@@ -930,5 +930,32 @@
     "openInFinder": "Tampilkan di Finder",
     "lockedDescription": "Folder ini dikunci saat percakapan dibuat. Buat percakapan baru lalu sebut dengan @ percakapan ini untuk lanjut di folder lain.",
     "deleteKeepsFolderHint": "Folder lokal \"{{folder}}\" di dalam proyek Anda tidak akan dihapus."
+  },
+  "attachments": {
+    "attachFiles": "Lampirkan file",
+    "dropOverlayTitle": "Lepas untuk melampirkan",
+    "dropOverlayHint": "Gambar hingga {{imageMb}} MB · File lain hingga {{fileMb}} MB",
+    "removeFile": "Hapus {{name}}",
+    "unavailable": "File tidak tersedia",
+    "typeText": "TEXT",
+    "typeFile": "FILE",
+    "queueCount_one": "{{count}} file",
+    "queueCount_other": "{{count}} file",
+    "andMore": "dan {{count}} lainnya",
+    "revealMac": "Tampilkan di Finder",
+    "revealWindows": "Tampilkan di File Explorer",
+    "revealLinux": "Tampilkan di Manajer File",
+    "errFolder": "Folder tidak didukung. Jatuhkan file satu per satu, atau pasang folder di Pengaturan Proyek.",
+    "errEmpty": "“{{name}}” kosong (0 byte) dan tidak dapat dilampirkan.",
+    "errTooLarge": "“{{name}}” melebihi batas {{limitMb}} MB.",
+    "errMaxCount": "Anda dapat melampirkan hingga {{max}} file per pesan.",
+    "errMaxImages": "Anda dapat melampirkan hingga {{max}} gambar per pesan.",
+    "errMaxTotalSize": "Total ukuran lampiran tidak boleh melebihi {{limitMb}} MB.",
+    "errUnreadable": "Tidak dapat membaca “{{name}}”. Periksa izin file lalu coba lagi.",
+    "noticeDuplicate": "File duplikat dilewati: {{name}}",
+    "noticePartialSummary_one": "Menambahkan {{added}} file; melewati {{skipped}}:",
+    "noticePartialSummary_other": "Menambahkan {{added}} file; melewati {{skipped}}:",
+    "errUploadFailed": "Gagal mengunggah lampiran. Draf dan file Anda disimpan—coba kirim lagi.",
+    "dismissNotice": "Tutup pemberitahuan"
   }
 }

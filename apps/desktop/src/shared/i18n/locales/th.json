@@ -930,5 +930,32 @@
     "openInFinder": "เปิดใน Finder",
     "lockedDescription": "โฟลเดอร์นี้ถูกล็อกตอนสร้างเธรดและไม่สามารถเปลี่ยนได้ หากต้องการทำต่อในโฟลเดอร์อื่น ให้สร้างเธรดใหม่แล้ว @ อ้างอิงเธรดนี้",
     "deleteKeepsFolderHint": "โฟลเดอร์ \"{{folder}}\" ในโปรเจกต์ของคุณจะไม่ถูกลบ"
+  },
+  "attachments": {
+    "attachFiles": "แนบไฟล์",
+    "dropOverlayTitle": "วางเพื่อแนบไฟล์",
+    "dropOverlayHint": "รูปภาพไม่เกิน {{imageMb}} MB · ไฟล์อื่นไม่เกิน {{fileMb}} MB",
+    "removeFile": "นำ {{name}} ออก",
+    "unavailable": "ไฟล์ไม่พร้อมใช้งาน",
+    "typeText": "TEXT",
+    "typeFile": "FILE",
+    "queueCount_one": "{{count}} ไฟล์",
+    "queueCount_other": "{{count}} ไฟล์",
+    "andMore": "และอีก {{count}} รายการ",
+    "revealMac": "แสดงใน Finder",
+    "revealWindows": "แสดงใน File Explorer",
+    "revealLinux": "แสดงในตัวจัดการไฟล์",
+    "errFolder": "ยังไม่รองรับการลากโฟลเดอร์ โปรดลากไฟล์ทีละไฟล์ หรือเมานต์โฟลเดอร์ในการตั้งค่าโปรเจกต์",
+    "errEmpty": "“{{name}}” ว่างเปล่า (0 ไบต์) จึงแนบไม่ได้",
+    "errTooLarge": "“{{name}}” เกินขีดจำกัด {{limitMb}} MB",
+    "errMaxCount": "แนบไฟล์ได้สูงสุด {{max}} ไฟล์ต่อข้อความ",
+    "errMaxImages": "แนบรูปภาพได้สูงสุด {{max}} รูปต่อข้อความ",
+    "errMaxTotalSize": "ขนาดไฟล์แนบรวมต้องไม่เกิน {{limitMb}} MB",
+    "errUnreadable": "อ่าน “{{name}}” ไม่ได้ โปรดตรวจสอบสิทธิ์แล้วลองอีกครั้ง",
+    "noticeDuplicate": "ข้ามไฟล์ซ้ำ: {{name}}",
+    "noticePartialSummary_one": "เพิ่ม {{added}} ไฟล์ ข้าม {{skipped}} รายการ:",
+    "noticePartialSummary_other": "เพิ่ม {{added}} ไฟล์ ข้าม {{skipped}} รายการ:",
+    "errUploadFailed": "อัปโหลดไฟล์แนบไม่สำเร็จ ร่างและไฟล์ยังคงอยู่—ลองส่งอีกครั้ง",
+    "dismissNotice": "ปิดการแจ้งเตือน"
   }
 }

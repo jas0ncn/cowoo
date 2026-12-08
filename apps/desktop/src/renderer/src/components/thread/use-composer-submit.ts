@@ -1,12 +1,17 @@
-import type { Agent, DaemonRuntimeInfo, MessageImageAttachment } from '@cowoo/shared'
-import { useRef, useState } from 'react'
+import type { Agent, DaemonRuntimeInfo, MessageAttachment } from '@cowoo/shared'
+import { useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLatestCallback } from '@/lib/use-latest-callback'
+import {
+  useComposerAttachmentsStore,
+  type PendingComposerAttachment
+} from '@/state/composer-attachments-store'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { clearSentDraft } from '@/state/composer-drafts'
 import { selectedReasoningByAgent } from '@/state/composer-reasoning'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import type { PendingComposerImage } from './use-composer-images'
+import { deleteAttachmentOrphans } from './composer-attachment-upload'
 
 export function useComposerSubmit(params: {
   readonly projectId: string
@@ -14,19 +19,22 @@ export function useComposerSubmit(params: {
   readonly draftKey: string
   readonly draft: string
   readonly recipients: readonly Agent[]
-  readonly images: readonly PendingComposerImage[]
+  readonly attachments: readonly PendingComposerAttachment[]
   readonly canSend: boolean
   uploadAll(
     daemon: DaemonRuntimeInfo,
     threadId: string,
-    items: readonly PendingComposerImage[]
-  ): Promise<MessageImageAttachment[]>
-  clearImages(sentImages: readonly PendingComposerImage[]): void
+    items: readonly PendingComposerAttachment[]
+  ): Promise<MessageAttachment[]>
+  clearAttachments(sent: readonly PendingComposerAttachment[]): void
   onResetPicker(): void
   onError(message: string): void
 }) {
   const opening = useRef(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { t } = useTranslation()
+  const isSubmitting = useComposerAttachmentsStore((s) =>
+    Boolean(s.submittingByDraft[params.draftKey])
+  )
 
   const submit = useLatestCallback(async () => {
     const trimmed = params.draft.trim()
@@ -36,21 +44,27 @@ export function useComposerSubmit(params: {
       return
     }
     opening.current = true
-    setIsSubmitting(true)
+    useComposerAttachmentsStore.getState().setSubmitting(params.draftKey, true)
     params.onError('')
+    useComposerAttachmentsStore.getState().setNotice(params.draftKey, null)
+    let threadId = params.threadId
+    let uploadedIds: string[] = []
     try {
       const diffRefs = useComposerDiffRefsStore.getState().refsByDraft[params.draftKey] ?? []
       params.onResetPicker()
-      const id =
-        params.threadId ||
-        (await useWorkspaceStore.getState().ensureDirectThread(params.projectId, primary.id)).id
-      const uploaded = await params.uploadAll(daemon, id, params.images)
+      if (!threadId) {
+        threadId = (
+          await useWorkspaceStore.getState().ensureDirectThread(params.projectId, primary.id)
+        ).id
+      }
+      const uploaded = await params.uploadAll(daemon, threadId, params.attachments)
+      uploadedIds = uploaded.map((item) => item.id)
       const targetAgentIds = params.recipients.map((agent) => agent.id)
       await useThreadMessagesStore
         .getState()
         .sendMessage(
           daemon,
-          id,
+          threadId,
           primary.id,
           trimmed,
           selectedReasoningByAgent(params.recipients, params.draftKey),
@@ -58,19 +72,32 @@ export function useComposerSubmit(params: {
           targetAgentIds,
           diffRefs
         )
-      if (!useThreadMessagesStore.getState().errorByThread[id]) {
+      if (!useThreadMessagesStore.getState().errorByThread[threadId]) {
         clearSentDraft(params.draftKey, params.draft)
-        params.clearImages(params.images)
+        params.clearAttachments(params.attachments)
         useComposerDiffRefsStore.getState().removeDiffRefs(
           params.draftKey,
           diffRefs.map((ref) => ref.id)
         )
+      } else if (uploadedIds.length > 0) {
+        await deleteAttachmentOrphans(daemon, threadId, uploadedIds)
       }
-    } catch (error) {
-      params.onError(error instanceof Error ? error.message : String(error))
+    } catch {
+      if (uploadedIds.length > 0 && threadId) {
+        await deleteAttachmentOrphans(daemon, threadId, uploadedIds)
+      }
+      const summary = t(
+        'attachments.errUploadFailed',
+        'Could not upload attachments. Your draft and files were kept—try sending again.'
+      )
+      params.onError(summary)
+      useComposerAttachmentsStore.getState().setNotice(params.draftKey, {
+        level: 'error',
+        summary
+      })
     } finally {
       opening.current = false
-      setIsSubmitting(false)
+      useComposerAttachmentsStore.getState().setSubmitting(params.draftKey, false)
     }
   })
 

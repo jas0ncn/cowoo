@@ -55,6 +55,7 @@ function isToolTab(value: unknown): value is WorkspaceToolTab {
     (!('workspacePath' in value) ||
       value.workspacePath === null ||
       typeof value.workspacePath === 'string') &&
+    (!('displayName' in value) || typeof value.displayName === 'string') &&
     (!('pinned' in value) || value.pinned === true) &&
     !('dirty' in value)
   )

@@ -17,6 +17,7 @@ import { registerBrowserIpc } from './browser/register-browser-ipc.js'
 import { DaemonSupervisor } from './daemon-lifecycle.js'
 import { registerDaemonLogExport } from './daemon-log-export.js'
 import { setMainUiLanguage } from './i18n/main-i18n.js'
+import { inspectLocalFiles } from './inspect-local-files.js'
 import { registerAppMenu } from './menu/register-app-menu.js'
 import { registerNotificationIpc } from './notifications/register-notification-ipc.js'
 import { AppUpdaterController } from './updater/app-updater.js'
@@ -144,6 +145,10 @@ function createMainWindow(): BrowserWindow {
   win.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
     writeDiagnosticLog(console.error, 'desktop', 'workspace_renderer_exited', { reason, exitCode })
   })
+  win.webContents.on('will-navigate', (event, url) => {
+    const current = win.webContents.getURL()
+    if (url !== current) event.preventDefault()
+  })
   const loadWorkspace = process.env['ELECTRON_RENDERER_URL']
     ? win.loadURL(process.env['ELECTRON_RENDERER_URL'])
     : win.loadFile(join(__dirname, '../renderer/index.html'))
@@ -244,9 +249,12 @@ ipcMain.handle('cowoo:open-external-url', async (_event, rawUrl: unknown) => {
 })
 
 ipcMain.handle('cowoo:reveal-in-file-manager', (_event, rawPath: unknown) => {
-  if (typeof rawPath !== 'string' || !isAbsolute(rawPath) || !existsSync(rawPath)) return
+  if (typeof rawPath !== 'string' || !isAbsolute(rawPath) || !existsSync(rawPath)) return false
   shell.showItemInFolder(rawPath)
+  return true
 })
+
+ipcMain.handle('cowoo:inspect-local-files', (_event, paths: unknown) => inspectLocalFiles(paths))
 
 registerBrowserIpc(browserViewManager, browserPolicyController)
 

@@ -37,6 +37,7 @@ export default function FileCodePreview({
   projectId,
   threadId,
   file,
+  displayName,
   blameRevision,
   line,
   lineRequest,
@@ -46,6 +47,7 @@ export default function FileCodePreview({
   projectId: string
   threadId?: string | null
   file: FilePreview
+  displayName?: string
   blameRevision: string
   line?: number
   lineRequest?: number
@@ -132,10 +134,8 @@ export default function FileCodePreview({
     })
     session.current.text = () => view.state.sliceDoc()
     editor.current = view
-    const description = LanguageDescription.matchFilename(
-      languages,
-      file.path.split(/[\\/]/).pop() ?? ''
-    )
+    const languageName = (displayName ?? file.path).split(/[\\/]/).pop() ?? ''
+    const description = LanguageDescription.matchFilename(languages, languageName)
     void description
       ?.load()
       .then((support) => {
@@ -159,7 +159,7 @@ export default function FileCodePreview({
       session.current.text = () => session.current.initial
       view.destroy()
     }
-  }, [file, session])
+  }, [file, displayName, session])
 
   useEffect(() => {
     editor.current?.dispatch({ effects: setGitBlameEffect.of(blameData) })

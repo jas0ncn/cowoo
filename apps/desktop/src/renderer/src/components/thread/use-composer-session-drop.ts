@@ -19,16 +19,12 @@ export function useComposerSessionDrop(params: {
   readonly draft: string
   readonly threadId: string
   readonly disabled: boolean
-  readonly imageHandlers: {
-    readonly onPasteCapture: (event: React.ClipboardEvent<HTMLDivElement>) => void
-    readonly onDragOver: (event: DragEvent<HTMLDivElement>) => void
-    readonly onDrop: (event: DragEvent<HTMLDivElement>) => void
-  }
+  readonly onPasteCapture?: (event: React.ClipboardEvent<HTMLDivElement>) => void
   readonly onChange: (nextText: string) => void
   readonly onNotice: (message: string) => void
 }) {
   const { t } = useTranslation()
-  const { editor, draft, threadId, disabled, imageHandlers, onChange, onNotice } = params
+  const { editor, draft, threadId, disabled, onPasteCapture, onChange, onNotice } = params
   const [sessionDragOver, setSessionDragOver] = useState(false)
 
   const insertPayload = useLatestCallback((payload: SessionDragPayload) => {
@@ -91,11 +87,9 @@ export function useComposerSessionDrop(params: {
         event.stopPropagation()
         event.dataTransfer.dropEffect = 'copy'
         setSessionDragOver(true)
-        return
       }
-      imageHandlers.onDragOver(event)
     },
-    [disabled, imageHandlers]
+    [disabled]
   )
 
   const onDragLeave = useCallback((event: DragEvent<HTMLDivElement>) => {
@@ -106,10 +100,7 @@ export function useComposerSessionDrop(params: {
 
   const onDropCapture = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
-      if (!hasSessionDragData(event.dataTransfer)) {
-        imageHandlers.onDrop(event)
-        return
-      }
+      if (!hasSessionDragData(event.dataTransfer)) return
       event.preventDefault()
       event.stopPropagation()
       setSessionDragOver(false)
@@ -117,14 +108,14 @@ export function useComposerSessionDrop(params: {
       clearSessionDragData()
       if (payload) insertPayload(payload)
     },
-    [imageHandlers, insertPayload]
+    [insertPayload]
   )
 
   return {
     sessionDragOver,
     containerHandlers: {
       'data-cowoo-session-drop-zone': 'true',
-      onPasteCapture: imageHandlers.onPasteCapture,
+      onPasteCapture,
       onDragOverCapture,
       onDragLeave,
       onDropCapture

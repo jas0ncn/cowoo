@@ -21,6 +21,7 @@ import { SessionResumeRetry } from './SessionResumeRetry'
 import { MessageTurnStatus } from './MessageTurnStatus'
 import { MessageAttachmentGallery } from './MessageAttachmentGallery'
 import { MessageDiffRefCards } from './MessageDiffRefCards'
+import { MessageFileAttachments } from './MessageFileAttachments'
 import { prepareUserMessageMarkdown } from './user-message-markdown'
 
 const MessageMarkdown = memo(Markdown)
@@ -122,13 +123,18 @@ export const MessageItem = memo(function MessageItem({
     return (
       <div data-message-id={message.id} className="flex flex-col items-end gap-1 py-2">
         {!isDirectChat && <MessageAssigneeRow agents={recipients} />}
-        <div className="chat-content min-w-0 max-w-[82%] rounded-2xl bg-muted/85 p-3 text-sm leading-relaxed text-foreground">
+        <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-muted/85 p-3 text-sm leading-relaxed text-foreground">
           <MessageDiffRefCards
             projectId={projectId}
             threadId={message.threadId}
             refs={message.diffReferences ?? []}
           />
           <MessageAttachmentGallery
+            threadId={message.threadId}
+            attachments={message.attachments ?? []}
+          />
+          <MessageFileAttachments
+            projectId={projectId}
             threadId={message.threadId}
             attachments={message.attachments ?? []}
           />

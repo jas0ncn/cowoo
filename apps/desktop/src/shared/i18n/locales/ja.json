@@ -930,5 +930,32 @@
     "openInFinder": "Finder で表示",
     "lockedDescription": "このフォルダはスレッド作成時に固定され変更できません。別フォルダで続ける場合は新しいスレッドを作成し @ で参照してください。",
     "deleteKeepsFolderHint": "プロジェクト内のローカルフォルダ「{{folder}}」は削除されません。"
+  },
+  "attachments": {
+    "attachFiles": "ファイルを添付",
+    "dropOverlayTitle": "ドロップして添付",
+    "dropOverlayHint": "画像は最大 {{imageMb}} MB · その他は最大 {{fileMb}} MB",
+    "removeFile": "{{name}} を削除",
+    "unavailable": "ファイルを利用できません",
+    "typeText": "TEXT",
+    "typeFile": "FILE",
+    "queueCount_one": "{{count}} 件のファイル",
+    "queueCount_other": "{{count}} 件のファイル",
+    "andMore": "他 {{count}} 件",
+    "revealMac": "Finder で表示",
+    "revealWindows": "エクスプローラーで表示",
+    "revealLinux": "ファイルマネージャーで表示",
+    "errFolder": "フォルダーのドロップには対応していません。個別のファイルをドロップするか、プロジェクト設定でフォルダーをマウントしてください。",
+    "errEmpty": "「{{name}}」は空（0 バイト）のため添付できません。",
+    "errTooLarge": "「{{name}}」は {{limitMb}} MB の上限を超えています。",
+    "errMaxCount": "メッセージごとに添付できるファイルは最大 {{max}} 個です。",
+    "errMaxImages": "メッセージごとに添付できる画像は最大 {{max}} 枚です。",
+    "errMaxTotalSize": "添付ファイルの合計サイズは {{limitMb}} MB 以下にしてください。",
+    "errUnreadable": "「{{name}}」を読み取れませんでした。権限を確認して再試行してください。",
+    "noticeDuplicate": "重複ファイルをスキップしました: {{name}}",
+    "noticePartialSummary_one": "{{added}} 件を追加し、{{skipped}} 件をスキップしました:",
+    "noticePartialSummary_other": "{{added}} 件を追加し、{{skipped}} 件をスキップしました:",
+    "errUploadFailed": "添付のアップロードに失敗しました。下書きとファイルは保持されています。もう一度送信してください。",
+    "dismissNotice": "通知を閉じる"
   }
 }

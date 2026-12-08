@@ -33,7 +33,8 @@ export function FileDocument({
   liveUpdate: WorkspaceFileLiveUpdate | undefined
 }) {
   const { t } = useTranslation()
-  const markdown = markdownPath.test(file.path)
+  const nameForKind = tab.displayName ?? file.path
+  const markdown = markdownPath.test(nameForKind)
   const [preview, setPreview] = useState(markdown && tab.line == null)
   useEffect(() => {
     if (tab.line != null) setPreview(false)
@@ -99,7 +100,11 @@ export function FileDocument({
   const action = t(preview ? 'files.source' : 'files.preview')
   return (
     <section ref={find.panelRef} className="flex h-full min-w-0 flex-col">
-      <FileAddressBar workspace={tab} file={stale ? { ...file, workspacePath: null } : file}>
+      <FileAddressBar
+        workspace={tab}
+        displayName={tab.displayName}
+        file={stale ? { ...file, workspacePath: null } : file}
+      >
         {markdown && (
           <Button
             variant="ghost"
@@ -165,6 +170,7 @@ export function FileDocument({
               projectId={tab.projectId}
               threadId={tab.threadId}
               file={file}
+              displayName={tab.displayName}
               blameRevision={savedRevision}
               line={tab.line}
               lineRequest={tab.lineRequest}

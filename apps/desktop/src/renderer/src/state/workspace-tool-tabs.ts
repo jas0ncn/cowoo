@@ -8,6 +8,7 @@ export type WorkspaceFileTab = {
   line?: number
   lineRequest?: number
   workspacePath?: string | null
+  displayName?: string
   dirty?: boolean
   pinned?: true
 }

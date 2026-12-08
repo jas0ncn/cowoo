@@ -930,5 +930,32 @@
     "openInFinder": "在 Finder 中開啟",
     "lockedDescription": "此目錄於建立對話時確定，不支援修改。若需於其他目錄繼續，請新建對話並 @ 引用本對話。",
     "deleteKeepsFolderHint": "不會刪除專案內的本機資料夾「{{folder}}」。"
+  },
+  "attachments": {
+    "attachFiles": "附加檔案",
+    "dropOverlayTitle": "放開以附加檔案",
+    "dropOverlayHint": "圖片 ≤ {{imageMb}} MB · 其他檔案 ≤ {{fileMb}} MB",
+    "removeFile": "移除 {{name}}",
+    "unavailable": "檔案無法使用",
+    "typeText": "TEXT",
+    "typeFile": "FILE",
+    "queueCount_one": "{{count}} 個檔案",
+    "queueCount_other": "{{count}} 個檔案",
+    "andMore": "等另外 {{count}} 項",
+    "revealMac": "在 Finder 中顯示",
+    "revealWindows": "在檔案總管中顯示",
+    "revealLinux": "在檔案管理員中顯示",
+    "errFolder": "暫不支援直接拖入資料夾。請拖入個別檔案，或在專案設定中掛載目錄。",
+    "errEmpty": "「{{name}}」為空檔案（0 位元組），無法附加。",
+    "errTooLarge": "「{{name}}」超過 {{limitMb}} MB 大小上限。",
+    "errMaxCount": "每則訊息最多可附加 {{max}} 個檔案。",
+    "errMaxImages": "每則訊息最多可附加 {{max}} 張圖片。",
+    "errMaxTotalSize": "單則訊息附件總大小不能超過 {{limitMb}} MB。",
+    "errUnreadable": "無法讀取「{{name}}」，請檢查檔案權限後重試。",
+    "noticeDuplicate": "已略過重複檔案：{{name}}",
+    "noticePartialSummary_one": "已附加 {{added}} 個檔案，略過 {{skipped}} 項：",
+    "noticePartialSummary_other": "已附加 {{added}} 個檔案，略過 {{skipped}} 項：",
+    "errUploadFailed": "附件上傳失敗，已保留你的文字與待傳送檔案，可直接重試。",
+    "dismissNotice": "關閉提示"
   }
 }

@@ -6,43 +6,41 @@ import { useLatestCallback } from '@/lib/use-latest-callback'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { composerDraftKey, useComposerDraft, writeComposerDraft } from '@/state/composer-drafts'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
+import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
 import { ComposerActionBar } from './ComposerActionBar'
+import { ComposerAttachmentStrip } from './ComposerAttachmentStrip'
 import { ComposerDiffRefStrip } from './ComposerDiffRefStrip'
 import { ComposerEditor } from './ComposerEditor'
-import { ComposerImageStrip, ComposerStatusBanners } from './ComposerImageStrip'
 import { ComposerQueueDock } from './ComposerQueueDock'
 import { ComposerRecipientRow } from './ComposerRecipientRow'
+import { ComposerStatusBanners } from './ComposerStatusBanners'
 import { handleComposerKeyDown } from './composer-key-handler'
 import { stripLeadingAgentMentions } from './composer-mention-parser'
 import { MentionPickerPopover } from './MentionPickerPopover'
 import { useComposerAgentOptions } from './use-composer-agent-options'
-import { useComposerImages } from './use-composer-images'
+import { useComposerAttachments } from './use-composer-attachments'
 import { useComposerRouting } from './use-composer-routing'
 import { useComposerSessionDrop } from './use-composer-session-drop'
 import { useComposerSubmit } from './use-composer-submit'
 import { useDefaultComposerAgent } from './use-composer-target'
 import { useThreadAbort } from './use-escape-abort'
-import { useUiShellStore } from '@/state/ui-shell-store'
-
-interface ThreadComposerProps {
-  readonly projectId: string
-  readonly directAgent?: Agent
-  readonly threadId: string
-}
 
 export const ThreadComposer = memo(function ThreadComposer({
   projectId,
   threadId,
   directAgent
-}: ThreadComposerProps) {
+}: {
+  readonly projectId: string
+  readonly directAgent?: Agent
+  readonly threadId: string
+}) {
   const { t } = useTranslation()
   const editor = useRef<EditorView | null>(null)
   const roster = useWorkspaceStore((s) => s.agentsByProject[projectId] ?? EMPTY_AGENTS)
   const agents = useMemo(() => roster.filter((agent) => agent.archivedAt == null), [roster])
   const isSending = useThreadMessagesStore((s) => Boolean(s.sendingByThread[threadId]))
   const errorMessage = useThreadMessagesStore((s) => s.errorByThread[threadId] ?? null)
-
   const draftKey = composerDraftKey(projectId, threadId, directAgent?.id)
   const hasDiffRefs = useComposerDiffRefsStore((s) => (s.refsByDraft[draftKey]?.length ?? 0) > 0)
   const mentionMode = useUiShellStore((s) => s.composerDispatchMode) === 'mention'
@@ -53,14 +51,7 @@ export const ThreadComposer = memo(function ThreadComposer({
     projectId,
     setSendError
   )
-  const {
-    images,
-    addFiles,
-    removeImage,
-    clearImages,
-    uploadAll,
-    containerHandlers: imageHandlers
-  } = useComposerImages(draftKey, setSendError)
+  const attachments = useComposerAttachments(draftKey)
   const { picker, recipients, activeTarget, addRecipient, removeRecipient } = useComposerRouting({
     mentionMode,
     draftKey,
@@ -77,37 +68,34 @@ export const ThreadComposer = memo(function ThreadComposer({
     draft,
     threadId,
     disabled: isSending || !activeTarget,
-    imageHandlers,
+    onPasteCapture: attachments.containerHandlers.onPasteCapture,
     onChange: (text) => writeComposerDraft(draftKey, text),
     onNotice: setSendError
   })
-
   const { isRunning, isAborting, escapeAbortArmed, handleAbort } = useThreadAbort({
     projectId,
     threadId,
     pickerOpen: picker.pickerOpen
   })
-
   const hasDraftContent = stripLeadingAgentMentions(draft, recipients).length > 0
   const canSend =
     !isSending &&
     !savingOptions &&
     recipients.length > 0 &&
-    (hasDraftContent || images.length > 0 || hasDiffRefs)
+    (hasDraftContent || attachments.items.length > 0 || hasDiffRefs)
   const { submit: handleSubmit, isSubmitting } = useComposerSubmit({
     projectId,
     threadId,
     draftKey,
     draft,
     recipients,
-    images,
+    attachments: attachments.items,
     canSend,
-    uploadAll,
-    clearImages,
+    uploadAll: attachments.uploadAll,
+    clearAttachments: attachments.clearAttachments,
     onResetPicker: picker.resetMentionPicker,
     onError: setSendError
   })
-
   const handleKeyDownCapture = useLatestCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     handleComposerKeyDown({
       event,
@@ -126,6 +114,10 @@ export const ThreadComposer = memo(function ThreadComposer({
   const handleDraftChange = useLatestCallback((text: string, pos: number) => {
     writeComposerDraft(draftKey, text)
     picker.syncMentionQuery(text, pos, true)
+  })
+  const handleDismiss = useLatestCallback(() => {
+    setSendError('')
+    attachments.dismissNotice()
   })
   const workspace = useMemo(
     () => ({ projectId, threadId: threadId || null }),
@@ -148,7 +140,9 @@ export const ThreadComposer = memo(function ThreadComposer({
         )}
         <ComposerStatusBanners
           escapeAbortArmed={escapeAbortArmed}
+          notice={attachments.notice}
           error={sendError || errorMessage}
+          onDismiss={handleDismiss}
         />
         <ComposerQueueDock
           threadId={threadId}
@@ -183,7 +177,11 @@ export const ThreadComposer = memo(function ThreadComposer({
             editor={editor}
             hidden={isSubmitting}
           />
-          {!isSubmitting && <ComposerImageStrip images={images} onRemove={removeImage} />}
+          <ComposerAttachmentStrip
+            items={attachments.items}
+            submitting={isSubmitting}
+            onRemove={attachments.removeAttachment}
+          />
           <div onKeyDownCapture={handleKeyDownCapture}>
             <ComposerEditor
               key={draftKey}
@@ -191,7 +189,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               agents={agents}
               projectId={projectId}
               threadId={threadId}
-              text={isSubmitting ? '' : draft}
+              text={draft}
               disabled={isSubmitting || isSending || !activeTarget}
               onChange={handleDraftChange}
               onCaret={(pos, text) => picker.syncMentionQuery(text, pos)}
@@ -209,7 +207,8 @@ export const ThreadComposer = memo(function ThreadComposer({
             canSend={canSend && !isSubmitting}
             isRunning={isRunning}
             isAborting={isAborting}
-            onPickImages={addFiles}
+            isSubmitting={isSubmitting}
+            onPickFiles={attachments.addFiles}
             onChangeModel={onChangeModel}
             onPermission={onPermission}
             onSend={handleSubmit}
