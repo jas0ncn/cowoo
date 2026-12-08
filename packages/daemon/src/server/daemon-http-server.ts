@@ -196,7 +196,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     return c.json({ status: 'ok', version: '0.0.1', pid: process.pid })
   })
 
-  registerProjectLifecycleRoutes(app, database.db, repository, turnRunner, options.log)
+  registerProjectLifecycleRoutes(app, database.db, repository, turnRunner, options.log, paths)
   const getEngineProbes = registerProjectAndSettingsRoutes(
     app,
     repository,

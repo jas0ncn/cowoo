@@ -19,11 +19,9 @@ import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { SessionContextService } from '../sessions/session-context-loader.js'
 import { withGitMutation } from '../workspace/git-command-runner.js'
 import { collectThreadGitDiff } from '../workspace/thread-git-diff.js'
-import {
-  readThreadImageAttachment,
-  saveThreadImageAttachment
-} from '../workspace/thread-image-attachments.js'
+import { threadAttachmentsDir } from '../paths/cowoo-paths.js'
 import { basename, join } from 'node:path'
+import { rm } from 'node:fs/promises'
 import {
   ensureLocalThreadWorkspace,
   removeLocalThreadWorkspace,
@@ -35,6 +33,7 @@ import {
 } from '../workspace/thread-worktree-manager.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 import { readJsonBody } from './daemon-route-helpers.js'
+import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-routes.js'
 
 export function registerThreadRoutes(
   app: Hono,
@@ -104,6 +103,9 @@ export function registerThreadRoutes(
       if (thread.localWorkspaceSubpath) {
         removeLocalThreadWorkspace(paths, thread.id)
       }
+      void rm(threadAttachmentsDir(paths, thread.id), { recursive: true, force: true }).catch(
+        () => undefined
+      )
       broadcast({ kind: 'thread_deleted', projectId: thread.projectId, threadId: thread.id })
       return c.json({ ok: true })
     })
@@ -254,43 +256,7 @@ export function registerThreadRoutes(
     }
   })
 
-  app.post('/api/threads/:threadId/attachments', async (c) => {
-    const threadId = c.req.param('threadId')
-    if (!repository.getThreadById(threadId)) {
-      return c.json({ error: 'Thread not found' }, 404)
-    }
-    const contentType = c.req.header('content-type') ?? ''
-    const name = c.req.query('name')
-    try {
-      const bytes = new Uint8Array(await c.req.arrayBuffer())
-      const attachment = await saveThreadImageAttachment(paths, threadId, {
-        name,
-        mimeType: contentType,
-        bytes
-      })
-      return c.json({ attachment }, 201)
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
-  })
-
-  app.get('/api/threads/:threadId/attachments/:attachmentId', async (c) => {
-    const threadId = c.req.param('threadId')
-    const attachmentId = c.req.param('attachmentId')
-    try {
-      const { bytes, mimeType } = await readThreadImageAttachment(paths, threadId, attachmentId)
-      return c.body(new Uint8Array(bytes), 200, {
-        'Content-Type': mimeType,
-        'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'private, max-age=31536000, immutable'
-      })
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return c.json({ error: 'Image not found' }, 404)
-      }
-      return c.json({ error: error instanceof Error ? error.message : 'Image unavailable' }, 400)
-    }
-  })
+  registerThreadAttachmentRoutes(app, { paths, db, repository, turnRunner })
 
   app.post('/api/threads/:threadId/messages/:messageId/:action{retry|fork}', (c) => {
     try {

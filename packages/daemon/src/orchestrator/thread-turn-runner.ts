@@ -13,10 +13,8 @@ import type {
   ThreadStatus,
   TransportKind
 } from '@cowoo/shared'
-import { hasUserMessagesInThread } from '../db/thread-title.js'
 import type { AgentEngineAdapter } from '@cowoo/agent-engine'
-import { buildLearnPrompt, extractLearnCommand } from '../prompts/learn-prompt.js'
-import { resolveTurnImageAttachments } from '../workspace/thread-image-attachments.js'
+import { cleanOrphanThreadAttachments } from './thread-attachment-orphans.js'
 import {
   abortActiveTurn,
   ActiveAgentTurns,
@@ -34,7 +32,6 @@ import {
   PendingInteractionRegistry,
   type LocalApprovalRequest
 } from './pending-interaction-registry.js'
-import { resolveMessageRecipients } from './thread-message-recipient.js'
 import {
   createStreamingAgentMessage,
   createUserMessage,
@@ -42,8 +39,10 @@ import {
   listThreadMessagesFromDb,
   reconcileOrphanedStreamingMessages
 } from './thread-message-store.js'
-import { resolveMessageReasoning, type ThreadTurnRequest } from './thread-turn-input.js'
-import { ThreadTurnQueue, type InternalQueuedTurn } from './thread-turn-queue.js'
+import type { ThreadTurnRequest } from './thread-turn-input.js'
+import { ThreadTurnQueue } from './thread-turn-queue.js'
+import { startQueuedTurn } from './thread-queued-turn-start.js'
+import { sendUserMessage as dispatchUserMessage } from './thread-turn-send-message.js'
 
 export class ThreadTurnRunner {
   private readonly adapters: Record<TransportKind, AgentEngineAdapter>
@@ -70,8 +69,18 @@ export class ThreadTurnRunner {
   }
 
   removeQueuedTurn(threadId: string, queueId: string): boolean {
-    if (!this.turnQueue.remove(threadId, queueId)) return false
+    const removed = this.turnQueue.remove(threadId, queueId)
+    if (!removed) return false
     this.broadcastQueue(threadId)
+    if (!removed.alreadyRecordedUserMessage) {
+      cleanOrphanThreadAttachments(
+        this.deps.paths,
+        this.deps.db,
+        threadId,
+        removed.attachments ?? [],
+        this.turnQueue.list(threadId)
+      )
+    }
     return true
   }
 
@@ -81,8 +90,10 @@ export class ThreadTurnRunner {
 
     const active = this.findActiveAgentTurn(threadId, item.targetAgentId)
     if (!active) {
-      this.removeQueuedTurn(threadId, queueId)
-      this.startQueuedTurn(item)
+      // Promote without orphan cleanup — attachments are about to be recorded/used.
+      this.turnQueue.remove(threadId, queueId)
+      this.broadcastQueue(threadId)
+      startQueuedTurn(this.queuedTurnHost(), item)
       return { steered: true }
     }
 
@@ -98,8 +109,19 @@ export class ThreadTurnRunner {
   }
 
   abortThread(threadId: string): boolean {
-    this.turnQueue.clearThread(threadId)
+    const cleared = this.turnQueue.clearThread(threadId)
     this.broadcastQueue(threadId)
+    for (const item of cleared) {
+      if (!item.alreadyRecordedUserMessage) {
+        cleanOrphanThreadAttachments(
+          this.deps.paths,
+          this.deps.db,
+          threadId,
+          item.attachments ?? [],
+          this.turnQueue.list(threadId)
+        )
+      }
+    }
     let aborted = false
     for (const id of this.activeTurns.keys()) aborted = this.abortTurn(threadId, id) || aborted
     return aborted
@@ -178,113 +200,32 @@ export class ThreadTurnRunner {
     return msg
   }
 
+  private queuedTurnHost() {
+    return {
+      deps: this.deps,
+      resolveThreadAndProject: (threadId: string) => this.resolveThreadAndProject(threadId),
+      recordUserMessage: this.recordUserMessage.bind(this),
+      startStreamingAgentMessage: (
+        request: Omit<ThreadTurnRequest, 'agentMessage'> & { readonly createdAt: number }
+      ) => this.startStreamingAgentMessage(request)
+    }
+  }
+
   sendUserMessage(input: SendMessageInput & { threadId: string }): {
     readonly userMessage: Message | null
     readonly agentMessage: Message | null
     readonly agentMessages: Message[]
     readonly queuedItems: QueuedTurnItem[]
   } {
-    const { thread, project } = this.resolveThreadAndProject(input.threadId)
-    const teammates = this.deps.repository.listProjectAgents(project.id)
-    const recipients = resolveMessageRecipients(
-      thread,
-      teammates,
-      input.targetAgentId,
-      input.targetAgentIds
+    return dispatchUserMessage(
+      {
+        ...this.queuedTurnHost(),
+        turnQueue: this.turnQueue,
+        findActiveAgentTurn: (threadId, agentId) => this.findActiveAgentTurn(threadId, agentId),
+        broadcastQueue: (threadId) => this.broadcastQueue(threadId)
+      },
+      input
     )
-
-    const reasoningByAgent = resolveMessageReasoning(this.deps, recipients, input)
-    const attachments = input.attachments ?? []
-    const diffReferences = input.diffReferences ?? []
-    const idleTargets = recipients.filter((a) => !this.findActiveAgentTurn(thread.id, a.id))
-    const busyTargets = recipients.filter((a) => Boolean(this.findActiveAgentTurn(thread.id, a.id)))
-    const isFirstUserMessage = !hasUserMessagesInThread(this.deps.db, thread.id)
-    const now = Date.now()
-    const touchedThread = this.deps.repository.touchThreadUserMessage(thread.id, now)
-    if (touchedThread) this.deps.broadcast({ kind: 'thread_updated', thread: touchedThread })
-    const userMessage = idleTargets.length
-      ? this.recordUserMessage(
-          thread.id,
-          idleTargets[0]!.id,
-          input.content,
-          attachments,
-          now,
-          diffReferences,
-          recipients.map((agent) => agent.id)
-        )
-      : null
-
-    const images = resolveTurnImageAttachments(this.deps.paths, thread.id, attachments)
-    const learnFocus = extractLearnCommand(
-      input.content,
-      teammates.map((agent) => agent.name)
-    )
-    const agentMessages = idleTargets.map((agent, idx) =>
-      this.startStreamingAgentMessage({
-        project,
-        thread,
-        teammates,
-        agent,
-        prompt: learnFocus ? buildLearnPrompt(agent.name, learnFocus) : input.content,
-        appendThreadTitlePrompt: isFirstUserMessage && idx === 0,
-        otherMentionedAgents:
-          recipients.length > 1
-            ? recipients.filter((r) => r.id !== agent.id).map((r) => r.name)
-            : undefined,
-        createdAt: now + 1 + idx,
-        reasoning: reasoningByAgent.get(agent.id),
-        images,
-        diffReferences
-      })
-    )
-
-    const queuedItems = busyTargets.map((agent) =>
-      this.turnQueue.enqueue({
-        threadId: thread.id,
-        targetAgentId: agent.id,
-        content: input.content,
-        reasoning: reasoningByAgent.get(agent.id),
-        attachments,
-        diffReferences,
-        alreadyRecordedUserMessage: Boolean(userMessage)
-      })
-    )
-    if (queuedItems.length > 0) this.broadcastQueue(thread.id)
-    return { userMessage, agentMessage: agentMessages[0] ?? null, agentMessages, queuedItems }
-  }
-
-  private startQueuedTurn(item: InternalQueuedTurn): void {
-    const { thread, project } = this.resolveThreadAndProject(item.threadId)
-    const teammates = this.deps.repository.listProjectAgents(project.id)
-    const agent = teammates.find((a) => a.id === item.targetAgentId)
-    if (!agent) return
-    const now = Date.now()
-    const attachments = item.attachments ?? []
-    if (!item.alreadyRecordedUserMessage) {
-      this.recordUserMessage(
-        thread.id,
-        agent.id,
-        item.content,
-        attachments,
-        now,
-        item.diffReferences ?? []
-      )
-    }
-    const learnFocus = extractLearnCommand(
-      item.content,
-      teammates.map((a) => a.name)
-    )
-    this.startStreamingAgentMessage({
-      project,
-      thread,
-      teammates,
-      agent,
-      prompt: learnFocus ? buildLearnPrompt(agent.name, learnFocus) : item.content,
-      createdAt: now + 1,
-      reasoning: item.reasoning,
-      images: resolveTurnImageAttachments(this.deps.paths, thread.id, attachments),
-      diffReferences: item.diffReferences
-    })
   }
 
   private handoffHost(): HandoffCoordinatorHost {
@@ -369,7 +310,7 @@ export class ThreadTurnRunner {
       const nextQueued = this.turnQueue.takeNextForAgent(threadId, agentId)
       if (nextQueued) {
         this.broadcastQueue(threadId)
-        this.startQueuedTurn(nextQueued)
+        startQueuedTurn(this.queuedTurnHost(), nextQueued)
         return
       }
     }

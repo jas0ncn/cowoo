@@ -3,7 +3,7 @@ import type {
   Agent,
   DiffQuoteReference,
   Message,
-  MessageImageAttachment,
+  MessageAttachment,
   ThreadMessageCursor,
   ThreadMessagesPage,
   TransportKind
@@ -17,7 +17,7 @@ export function createUserMessage(
   targetAgentId: string,
   content: string,
   now: number = Date.now(),
-  attachments: readonly MessageImageAttachment[] = [],
+  attachments: readonly MessageAttachment[] = [],
   diffReferences: readonly DiffQuoteReference[] = [],
   recipientAgentIds: readonly string[] = []
 ): Message {

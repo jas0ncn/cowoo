@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type {
   DiffQuoteReference,
-  MessageImageAttachment,
+  MessageAttachment,
   QueuedTurnItem,
   TurnReasoning
 } from '@cowoo/shared'
@@ -11,7 +11,7 @@ export interface EnqueueTurnInput {
   readonly targetAgentId: string
   readonly content: string
   readonly reasoning?: TurnReasoning
-  readonly attachments?: MessageImageAttachment[]
+  readonly attachments?: MessageAttachment[]
   readonly diffReferences?: DiffQuoteReference[]
   readonly alreadyRecordedUserMessage?: boolean
 }
@@ -89,7 +89,9 @@ export class ThreadTurnQueue {
     return item ?? null
   }
 
-  clearThread(threadId: string): void {
+  clearThread(threadId: string): InternalQueuedTurn[] {
+    const list = this.queues.get(threadId) ?? []
     this.queues.delete(threadId)
+    return list
   }
 }

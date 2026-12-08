@@ -1,8 +1,10 @@
+import { rm } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { withTransaction } from '../db/row-mappers.js'
 import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import { threadAttachmentsDir, type CowooPaths } from '../paths/cowoo-paths.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 
 export function registerProjectLifecycleRoutes(
@@ -10,7 +12,8 @@ export function registerProjectLifecycleRoutes(
   db: DatabaseSync,
   repository: ProjectRepository,
   runner: Pick<ThreadTurnRunner, 'listThreadQueue'>,
-  log?: DaemonLogWriter
+  log?: DaemonLogWriter,
+  paths?: CowooPaths
 ) {
   app.get('/api/settings/archived-projects', (c) =>
     c.json({ projects: repository.listProjects(true) })
@@ -19,7 +22,7 @@ export function registerProjectLifecycleRoutes(
   function change(id: string, action: 'archive' | 'restore' | 'delete') {
     return withTransaction(db, () => {
       const project = repository.getProjectById(id)
-      if (!project) return { error: 'not_found' } as const
+      if (!project) return { error: 'not_found' as const }
       if (action !== 'restore') {
         const busy = db
           .prepare(`SELECT 1 FROM threads t WHERE project_id = ? AND (
@@ -31,9 +34,13 @@ export function registerProjectLifecycleRoutes(
           busy ||
           repository.listProjectThreads(id).some((t) => runner.listThreadQueue(t.id).length)
         )
-          return { error: 'busy' } as const
+          return { error: 'busy' as const }
       }
+      let threadIds: string[] = []
       if (action === 'delete') {
+        threadIds = (
+          db.prepare('SELECT id FROM threads WHERE project_id = ?').all(id) as Array<{ id: string }>
+        ).map((row) => row.id)
         db.prepare('DELETE FROM projects WHERE id = ?').run(id)
         db.prepare("DELETE FROM agents WHERE project_id = ? AND scope != 'global'").run(id)
       } else {
@@ -42,7 +49,7 @@ export function registerProjectLifecycleRoutes(
           id
         )
       }
-      return { project }
+      return { project, threadIds }
     })
   }
   for (const action of ['archive', 'restore', 'delete'] as const) {
@@ -52,8 +59,21 @@ export function registerProjectLifecycleRoutes(
     app[method](path, (c) => {
       const projectId = c.req.param('projectId')!
       const result = change(projectId, action)
-      if (result.error !== 'not_found') {
-        log?.({ event: 'project_lifecycle', projectId, action, outcome: result.error ?? 'done' })
+      if (!('error' in result)) {
+        log?.({ event: 'project_lifecycle', projectId, action, outcome: 'done' })
+        if (action === 'delete' && paths && result.threadIds.length > 0) {
+          void Promise.all(
+            result.threadIds.map((threadId) =>
+              rm(threadAttachmentsDir(paths, threadId), { recursive: true, force: true }).catch(
+                () => undefined
+              )
+            )
+          )
+        }
+        return c.json({ project: result.project })
+      }
+      if (result.error === 'busy') {
+        log?.({ event: 'project_lifecycle', projectId, action, outcome: 'busy' })
       }
       return c.json(
         result,

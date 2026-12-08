@@ -48,6 +48,27 @@ export function inheritPiConsent(
   `).run(sourceThreadId, branchThreadId)
 }
 
+function formatHistoryText(content: string, attachmentsJson: string | null | undefined): string {
+  const base = content.slice(-8192)
+  if (!attachmentsJson || attachmentsJson === '[]') return base
+  try {
+    const parsed = JSON.parse(attachmentsJson) as Array<{ id?: unknown; name?: unknown }>
+    if (!Array.isArray(parsed) || parsed.length === 0) return base
+    const hints = parsed
+      .map((item) => {
+        const name = typeof item?.name === 'string' && item.name ? item.name : 'file'
+        const id = typeof item?.id === 'string' && item.id ? item.id : '?'
+        return `${name} (${id})`
+      })
+      .join(', ')
+    const suffix = `[Attached files: ${hints}]`
+    if (!base.trim()) return suffix
+    return `${base}\n${suffix}`
+  } catch {
+    return base
+  }
+}
+
 export function prependPiHistory(
   db: DatabaseSync,
   threadId: string,
@@ -56,22 +77,31 @@ export function prependPiHistory(
 ): string {
   const rows = db
     .prepare(`
-    SELECT m.sender_type AS role, substr(m.content, -8192) AS text FROM pi_history_anchors h
+    SELECT m.sender_type AS role, m.content AS content, m.attachments_json AS attachments_json
+    FROM pi_history_anchors h
     JOIN messages anchor ON anchor.id = h.message_id AND anchor.thread_id = h.thread_id
     JOIN messages m ON m.thread_id = h.thread_id
-    WHERE h.thread_id = ? AND h.agent_id = ? AND m.status = 'done' AND m.content <> ''
+    WHERE h.thread_id = ? AND h.agent_id = ? AND m.status = 'done'
+      AND (m.content <> '' OR (m.attachments_json IS NOT NULL AND m.attachments_json <> '[]'))
       AND ((m.sender_type = 'user' AND m.target_agent_id = h.agent_id)
         OR (m.sender_type = 'agent' AND m.sender_agent_id = h.agent_id))
       AND (m.created_at, m.rowid) <= (anchor.created_at, anchor.rowid)
     ORDER BY m.created_at DESC, m.rowid DESC LIMIT 100
   `)
-    .all(threadId, agentId) as Array<{ role: string; text: string }>
+    .all(threadId, agentId) as Array<{
+    role: string
+    content: string
+    attachments_json: string | null
+  }>
   if (!rows.length) return prompt
 
   const lines: string[] = []
   let remaining = 32_768
   for (const row of rows) {
-    const line = JSON.stringify(row)
+    const line = JSON.stringify({
+      role: row.role,
+      text: formatHistoryText(row.content, row.attachments_json)
+    })
     if (line.length > remaining) break
     lines.push(line)
     remaining -= line.length + 1

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir } from 'node:fs/promises'
+import { chmod, copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { MessageImageAttachment, Thread } from '@cowoo/shared'
+import type { MessageAttachment, Thread } from '@cowoo/shared'
 import { threadAttachmentsDir, type CowooPaths } from '../paths/cowoo-paths.js'
+import { SAFE_ATTACHMENT_ID } from '../workspace/thread-attachments.js'
 import { inheritPiConsent, recordPiBranchHistory } from './pi-history.js'
 import { rowToThread, withTransaction, type ThreadRow } from './row-mappers.js'
 
@@ -54,9 +55,9 @@ function collectAttachmentIds(messages: readonly BranchMessageRow[]): string[] {
   const ids = new Set<string>()
   for (const msg of messages) {
     try {
-      const parsed = JSON.parse(msg.attachments_json) as MessageImageAttachment[]
+      const parsed = JSON.parse(msg.attachments_json) as MessageAttachment[]
       for (const att of parsed) {
-        if (typeof att?.id === 'string' && att.id.length > 0) ids.add(att.id)
+        if (typeof att?.id === 'string' && SAFE_ATTACHMENT_ID.test(att.id)) ids.add(att.id)
       }
     } catch {
       // Ignore malformed attachment metadata.
@@ -197,7 +198,15 @@ export async function branchThreadFromMessage(
     const dstDir = threadAttachmentsDir(paths, newThreadId)
     await mkdir(dstDir, { recursive: true })
     await Promise.all(
-      attachmentIds.map((id) => copyFile(join(srcDir, id), join(dstDir, id)).catch(() => undefined))
+      attachmentIds.map(async (id) => {
+        const dst = join(dstDir, id)
+        try {
+          await copyFile(join(srcDir, id), dst)
+          await chmod(dst, 0o600)
+        } catch {
+          // Missing source snapshots are skipped; branch still succeeds.
+        }
+      })
     )
   }
 

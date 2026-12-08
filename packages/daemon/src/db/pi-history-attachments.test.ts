@@ -1,0 +1,76 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { CreateAgentInputSchema } from '@cowoo/shared'
+import {
+  createStreamingAgentMessage,
+  createUserMessage,
+  insertMessageRow
+} from '../orchestrator/thread-message-store.js'
+import { resolveCowooPaths } from '../paths/cowoo-paths.js'
+import { CowooDatabase } from './cowoo-database.js'
+import { prependPiHistory, recordPiBranchHistory } from './pi-history.js'
+import { ProjectRepository } from './project-repository.js'
+
+const tempDirs: string[] = []
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()
+    if (dir) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+describe('prependPiHistory attachments', () => {
+  it('includes attachment-only user messages with attached-file hints', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-pi-attach-'))
+    tempDirs.push(root)
+    const paths = resolveCowooPaths(join(root, '.cowoo'))
+    const db = new CowooDatabase(':memory:')
+    try {
+      const repo = new ProjectRepository(db.db, paths)
+      const project = repo.createProject({
+        name: 'Demo',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      })
+      const pi = repo.createAgent(
+        CreateAgentInputSchema.parse({
+          scope: 'project',
+          projectId: project.id,
+          name: 'Pi',
+          engine: 'pi'
+        })
+      )
+      const thread = repo.createThread({ projectId: project.id, workspaceMode: 'local' })
+      const user = createUserMessage(thread.id, pi.id, '', 100, [
+        {
+          id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.log',
+          kind: 'file',
+          name: 'crash.log',
+          mimeType: 'text/plain',
+          size: 4,
+          isText: true
+        }
+      ])
+      const agent = {
+        ...createStreamingAgentMessage(thread.id, pi.id, 101),
+        status: 'done' as const,
+        content: 'got it'
+      }
+      insertMessageRow(db.db, user)
+      insertMessageRow(db.db, agent)
+      recordPiBranchHistory(db.db, thread.id, agent.id)
+
+      const prompt = prependPiHistory(db.db, thread.id, pi.id, 'follow up')
+      expect(prompt).toContain(
+        '[Attached files: crash.log (aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.log)]'
+      )
+      expect(prompt).toContain('got it')
+      expect(prompt.endsWith('follow up')).toBe(true)
+    } finally {
+      db.close()
+    }
+  })
+})

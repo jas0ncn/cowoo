@@ -23,6 +23,7 @@ describe('thread-image-attachments', () => {
       })
       expect(saved.name).toBe('screenshot.png')
       expect(saved.mimeType).toBe('image/png')
+      expect(saved.kind).toBe('image')
       expect(saved.size).toBe(4)
 
       const loaded = await readThreadImageAttachment(paths, 'thread-1', saved.id)
@@ -30,7 +31,7 @@ describe('thread-image-attachments', () => {
       expect(Array.from(loaded.bytes)).toEqual([0x89, 0x50, 0x4e, 0x47])
 
       expect(() => resolveThreadImageAttachmentPath(paths, 'thread-1', '../escape.png')).toThrow(
-        'Invalid image attachment id'
+        'Invalid attachment id'
       )
       await expect(
         saveThreadImageAttachment(paths, 'thread-1', {

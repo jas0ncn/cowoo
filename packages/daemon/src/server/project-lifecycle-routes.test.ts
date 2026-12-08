@@ -32,7 +32,14 @@ it('archives and restores the roster and history, then deletes only project reco
     db.db.prepare('INSERT INTO project_global_agents VALUES (?, ?, 0)').run(project.id, global.id)
     const url = `/api/projects/${project.id}`
     const app = new Hono()
-    registerProjectLifecycleRoutes(app, db.db, repository, { listThreadQueue: () => [] })
+    registerProjectLifecycleRoutes(
+      app,
+      db.db,
+      repository,
+      { listThreadQueue: () => [] },
+      undefined,
+      paths
+    )
     app.patch('/api/projects/:id', (c) => c.json({ ok: true }))
     app.post('/api/threads/:id/messages', (c) => c.json({ ok: true }))
     const post = (path: string) => app.request(path, { method: 'POST' })

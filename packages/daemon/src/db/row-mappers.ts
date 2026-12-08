@@ -136,6 +136,24 @@ export function rowToThread(row: ThreadRow): Thread {
   }
 }
 
+function normalizeMessageAttachments(raw: string | undefined): NonNullable<Message['attachments']> {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.map((item) => {
+      if (!item || typeof item !== 'object') return item as never
+      const record = item as { kind?: unknown }
+      return {
+        ...record,
+        kind: record.kind === 'file' ? 'file' : 'image'
+      } as NonNullable<Message['attachments']>[number]
+    })
+  } catch {
+    return []
+  }
+}
+
 export function rowToMessage(row: MessageRow): Message {
   const retry =
     row.status === 'error' && row.resume_retry_json ? JSON.parse(row.resume_retry_json) : null
@@ -150,9 +168,7 @@ export function rowToMessage(row: MessageRow): Message {
     targetAgentId: row.target_agent_id,
     ...(recipientAgentIds.length > 0 ? { recipientAgentIds } : {}),
     content: row.content,
-    attachments: row.attachments_json
-      ? (JSON.parse(row.attachments_json) as Message['attachments'])
-      : [],
+    attachments: normalizeMessageAttachments(row.attachments_json),
     ...(row.diff_refs_json
       ? { diffReferences: JSON.parse(row.diff_refs_json) as Message['diffReferences'] }
       : {}),
