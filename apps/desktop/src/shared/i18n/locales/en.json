@@ -585,7 +585,10 @@
   "common": {
     "cancel": "Cancel",
     "save": "Save",
-    "close": "Close"
+    "close": "Close",
+    "default": "Default",
+    "copied": "Copied",
+    "loading": "Loading"
   },
   "avatarColors": {
     "blue": "Blue",
@@ -902,5 +905,30 @@
     "questionFallback": "{{agent}} asked a question",
     "detailFallback": "Open Cowoo to see the details.",
     "turnCompletedBatchCount": "{{total}} replies"
+  },
+  "localWorkspace": {
+    "createInProjectRoot": "New in project folder",
+    "pickProjectFolder": "Choose project folder",
+    "createNewFolder": "New working folder",
+    "pickDialogTitle": "Choose project folder",
+    "pickDialogDescription": "Choose an existing folder inside {{project}} for the new thread.",
+    "searchPlaceholder": "Search folders in project",
+    "noSubdirectories": "No matching subfolders found in this project.",
+    "itemCount": "{{count}} items",
+    "browseSystemPicker": "Browse in system picker",
+    "createThreadButton": "New thread",
+    "createDialogTitle": "New working folder",
+    "createDialogDescription": "Create a folder inside {{project}} and start a new thread there.",
+    "createPlaceholder": "e.g. research/video",
+    "willCreatePath": "Will create",
+    "invalidFolderName": "Enter a valid relative folder path without \"..\" or special characters.",
+    "createSafetyHint": "The working folder is locked once the thread is created. Deleting the thread only removes chat history and never deletes your folder.",
+    "createAndStartButton": "Create & start thread",
+    "popoverTitle": "Thread working folder",
+    "lockedBadge": "Locked",
+    "copyPath": "Copy path",
+    "openInFinder": "Show in Finder",
+    "lockedDescription": "This folder is locked when the thread is created. Start a new thread and @-mention this one to continue in another folder.",
+    "deleteKeepsFolderHint": "The local folder \"{{folder}}\" inside your project will not be deleted."
   }
 }

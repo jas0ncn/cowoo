@@ -585,7 +585,10 @@
   "common": {
     "cancel": "취소",
     "save": "저장",
-    "close": "닫기"
+    "close": "닫기",
+    "default": "기본",
+    "copied": "복사됨",
+    "loading": "불러오는 중"
   },
   "avatarColors": {
     "blue": "파랑",
@@ -902,5 +905,30 @@
     "questionFallback": "{{agent}}이(가) 질문했습니다",
     "detailFallback": "Cowoo에서 자세히 확인하세요.",
     "turnCompletedBatchCount": "답장 {{total}}개"
+  },
+  "localWorkspace": {
+    "createInProjectRoot": "프로젝트 폴더에서 새로 만들기",
+    "pickProjectFolder": "프로젝트 내 폴더 선택",
+    "createNewFolder": "새 작업 폴더 만들기",
+    "pickDialogTitle": "프로젝트 내 폴더 선택",
+    "pickDialogDescription": "{{project}} 내부의 기존 폴더를 새 스레드의 작업 폴더로 선택합니다.",
+    "searchPlaceholder": "프로젝트 내 폴더 검색",
+    "noSubdirectories": "일치하는 하위 폴더가 없습니다.",
+    "itemCount": "{{count}}개 항목",
+    "browseSystemPicker": "시스템 선택기 열기",
+    "createThreadButton": "새 스레드",
+    "createDialogTitle": "새 작업 폴더 만들기",
+    "createDialogDescription": "{{project}} 내부에 새 폴더를 만들고 해당 폴더에서 스레드를 시작합니다.",
+    "createPlaceholder": "예: research/video",
+    "willCreatePath": "생성 경로",
+    "invalidFolderName": "\"..\" 또는 특수 문자가 없는 올바른 상대 경로를 입력하세요.",
+    "createSafetyHint": "작업 폴더는 스레드 생성 후 고정됩니다. 스레드를 삭제해도 대화 기록만 삭제되며 로컬 폴더는 삭제되지 않습니다.",
+    "createAndStartButton": "생성 후 스레드 시작",
+    "popoverTitle": "스레드 작업 폴더",
+    "lockedBadge": "고정됨",
+    "copyPath": "경로 복사",
+    "openInFinder": "Finder에서 열기",
+    "lockedDescription": "이 폴더는 스레드 생성 시 고정되어 변경할 수 없습니다. 다른 폴더에서 이어가려면 새 스레드를 만들고 @로 이 스레드를 참조하세요.",
+    "deleteKeepsFolderHint": "프로젝트 내부의 로컬 폴더 \"{{folder}}\"는 삭제되지 않습니다."
   }
 }

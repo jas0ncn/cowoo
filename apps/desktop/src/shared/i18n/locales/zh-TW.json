@@ -585,7 +585,10 @@
   "common": {
     "cancel": "取消",
     "save": "儲存",
-    "close": "關閉"
+    "close": "關閉",
+    "default": "預設",
+    "copied": "已複製",
+    "loading": "載入中"
   },
   "avatarColors": {
     "blue": "藍色",
@@ -902,5 +905,30 @@
     "questionFallback": "{{agent}} 提出了問題",
     "detailFallback": "開啟 Cowoo 查看詳情。",
     "turnCompletedBatchCount": "{{total}} 則回覆"
+  },
+  "localWorkspace": {
+    "createInProjectRoot": "在專案目錄新建",
+    "pickProjectFolder": "選擇專案內目錄",
+    "createNewFolder": "新建工作目錄",
+    "pickDialogTitle": "選擇專案內目錄",
+    "pickDialogDescription": "在 {{project}} 內選擇一個現有資料夾作為新對話的工作目錄",
+    "searchPlaceholder": "搜尋專案內目錄",
+    "noSubdirectories": "在目前專案中找不到符合的子目錄。",
+    "itemCount": "{{count}} 項",
+    "browseSystemPicker": "系統選擇器瀏覽",
+    "createThreadButton": "新建對話",
+    "createDialogTitle": "新建工作目錄",
+    "createDialogDescription": "在 {{project}} 內建立新資料夾，並以此目錄開啟新對話",
+    "createPlaceholder": "例如 research/video",
+    "willCreatePath": "將建立",
+    "invalidFolderName": "請輸入有效的相對目錄路徑，不可包含 \"..\" 或特殊字元。",
+    "createSafetyHint": "工作目錄在建立對話後即鎖定，無法變更。刪除對話僅會移除聊天紀錄，不會刪除專案內的實體資料夾。",
+    "createAndStartButton": "建立並新建對話",
+    "popoverTitle": "對話工作目錄",
+    "lockedBadge": "建立後鎖定",
+    "copyPath": "複製路徑",
+    "openInFinder": "在 Finder 中開啟",
+    "lockedDescription": "此目錄於建立對話時確定，不支援修改。若需於其他目錄繼續，請新建對話並 @ 引用本對話。",
+    "deleteKeepsFolderHint": "不會刪除專案內的本機資料夾「{{folder}}」。"
   }
 }

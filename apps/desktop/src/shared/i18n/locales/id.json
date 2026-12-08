@@ -585,7 +585,10 @@
   "common": {
     "cancel": "Batal",
     "save": "Simpan",
-    "close": "Tutup"
+    "close": "Tutup",
+    "default": "Default",
+    "copied": "Disalin",
+    "loading": "Memuat"
   },
   "avatarColors": {
     "blue": "Biru",
@@ -902,5 +905,30 @@
     "questionFallback": "{{agent}} mengajukan pertanyaan",
     "detailFallback": "Buka Cowoo untuk melihat detail.",
     "turnCompletedBatchCount": "{{total}} balasan"
+  },
+  "localWorkspace": {
+    "createInProjectRoot": "Baru di folder proyek",
+    "pickProjectFolder": "Pilih folder proyek",
+    "createNewFolder": "Folder kerja baru",
+    "pickDialogTitle": "Pilih folder proyek",
+    "pickDialogDescription": "Pilih folder yang ada di dalam {{project}} untuk percakapan baru.",
+    "searchPlaceholder": "Cari folder di proyek",
+    "noSubdirectories": "Tidak ada subfolder yang cocok di proyek ini.",
+    "itemCount": "{{count}} item",
+    "browseSystemPicker": "Telusuri di pemilih sistem",
+    "createThreadButton": "Percakapan baru",
+    "createDialogTitle": "Folder kerja baru",
+    "createDialogDescription": "Buat folder baru di dalam {{project}} dan mulai percakapan di sana.",
+    "createPlaceholder": "mis. research/video",
+    "willCreatePath": "Akan dibuat",
+    "invalidFolderName": "Masukkan jalur folder relatif yang valid tanpa \"..\" atau karakter khusus.",
+    "createSafetyHint": "Folder kerja dikunci setelah percakapan dibuat. Menghapus percakapan hanya menghapus riwayat obrolan, bukan folder Anda.",
+    "createAndStartButton": "Buat & mulai percakapan",
+    "popoverTitle": "Folder kerja percakapan",
+    "lockedBadge": "Terkunci",
+    "copyPath": "Salin jalur",
+    "openInFinder": "Tampilkan di Finder",
+    "lockedDescription": "Folder ini dikunci saat percakapan dibuat. Buat percakapan baru lalu sebut dengan @ percakapan ini untuk lanjut di folder lain.",
+    "deleteKeepsFolderHint": "Folder lokal \"{{folder}}\" di dalam proyek Anda tidak akan dihapus."
   }
 }

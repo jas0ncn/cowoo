@@ -585,7 +585,10 @@
   "common": {
     "cancel": "ยกเลิก",
     "save": "บันทึก",
-    "close": "ปิด"
+    "close": "ปิด",
+    "default": "ค่าเริ่มต้น",
+    "copied": "คัดลอกแล้ว",
+    "loading": "กำลังโหลด"
   },
   "avatarColors": {
     "blue": "น้ำเงิน",
@@ -902,5 +905,30 @@
     "questionFallback": "{{agent}} ถามคำถาม",
     "detailFallback": "เปิด Cowoo เพื่อดูรายละเอียด",
     "turnCompletedBatchCount": "{{total}} การตอบกลับ"
+  },
+  "localWorkspace": {
+    "createInProjectRoot": "สร้างในโฟลเดอร์โปรเจกต์",
+    "pickProjectFolder": "เลือกโฟลเดอร์ในโปรเจกต์",
+    "createNewFolder": "สร้างโฟลเดอร์ทำงานใหม่",
+    "pickDialogTitle": "เลือกโฟลเดอร์ในโปรเจกต์",
+    "pickDialogDescription": "เลือกโฟลเดอร์ที่มีอยู่ภายใน {{project}} สำหรับเธรดใหม่",
+    "searchPlaceholder": "ค้นหาโฟลเดอร์ในโปรเจกต์",
+    "noSubdirectories": "ไม่พบโฟลเดอร์ย่อยที่ตรงกันในโปรเจกต์นี้",
+    "itemCount": "{{count}} รายการ",
+    "browseSystemPicker": "เลือกผ่านตัวเลือกของระบบ",
+    "createThreadButton": "สร้างเธรดใหม่",
+    "createDialogTitle": "สร้างโฟลเดอร์ทำงานใหม่",
+    "createDialogDescription": "สร้างโฟลเดอร์ใหม่ภายใน {{project}} และเริ่มเธรดในโฟลเดอร์นั้น",
+    "createPlaceholder": "เช่น research/video",
+    "willCreatePath": "จะสร้างที่",
+    "invalidFolderName": "กรุณากรอกเส้นทางโฟลเดอร์สัมพัทธ์ที่ถูกต้องโดยไม่มี \"..\" หรืออักขระพิเศษ",
+    "createSafetyHint": "โฟลเดอร์ทำงานจะถูกล็อกหลังสร้างเธรด การลบเธรดจะลบเฉพาะประวัติการแชทและไม่ลบโฟลเดอร์จริงของคุณ",
+    "createAndStartButton": "สร้างและเริ่มเธรด",
+    "popoverTitle": "โฟลเดอร์ทำงานของเธรด",
+    "lockedBadge": "ล็อกแล้ว",
+    "copyPath": "คัดลอกเส้นทาง",
+    "openInFinder": "เปิดใน Finder",
+    "lockedDescription": "โฟลเดอร์นี้ถูกล็อกตอนสร้างเธรดและไม่สามารถเปลี่ยนได้ หากต้องการทำต่อในโฟลเดอร์อื่น ให้สร้างเธรดใหม่แล้ว @ อ้างอิงเธรดนี้",
+    "deleteKeepsFolderHint": "โฟลเดอร์ \"{{folder}}\" ในโปรเจกต์ของคุณจะไม่ถูกลบ"
   }
 }

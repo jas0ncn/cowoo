@@ -585,7 +585,10 @@
   "common": {
     "cancel": "取消",
     "save": "保存",
-    "close": "关闭"
+    "close": "关闭",
+    "default": "默认",
+    "copied": "已复制",
+    "loading": "加载中"
   },
   "avatarColors": {
     "blue": "蓝色",
@@ -902,5 +905,30 @@
     "questionFallback": "{{agent}} 提出了问题",
     "detailFallback": "打开 Cowoo 查看详情。",
     "turnCompletedBatchCount": "{{total}} 条回复"
+  },
+  "localWorkspace": {
+    "createInProjectRoot": "在项目目录新建",
+    "pickProjectFolder": "选择项目内目录",
+    "createNewFolder": "新建工作目录",
+    "pickDialogTitle": "选择项目内目录",
+    "pickDialogDescription": "在 {{project}} 内选择一个已有文件夹作为新会话的工作目录",
+    "searchPlaceholder": "搜索项目内目录",
+    "noSubdirectories": "未在当前项目中找到匹配的子目录。",
+    "itemCount": "{{count}} 项",
+    "browseSystemPicker": "系统选择器浏览",
+    "createThreadButton": "新建会话",
+    "createDialogTitle": "新建工作目录",
+    "createDialogDescription": "在 {{project}} 内创建新文件夹，并以此目录开启新会话",
+    "createPlaceholder": "例如 research/video",
+    "willCreatePath": "将创建",
+    "invalidFolderName": "请输入合法的相对目录路径，不能包含 \"..\" 或特殊字符。",
+    "createSafetyHint": "工作目录在创建会话后锁定，不可更改。删除会话时仅移除聊天记录，不会删除项目内的真实文件夹。",
+    "createAndStartButton": "创建并新建会话",
+    "popoverTitle": "会话工作目录",
+    "lockedBadge": "创建后锁定",
+    "copyPath": "复制路径",
+    "openInFinder": "在 Finder 打开",
+    "lockedDescription": "此目录在创建会话时确定，不支持修改。如需在其他目录继续，可新建会话并 @ 引用本会话。",
+    "deleteKeepsFolderHint": "不会删除项目内的本地文件夹「{{folder}}」。"
   }
 }

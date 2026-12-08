@@ -593,7 +593,10 @@
   "common": {
     "cancel": "Отмена",
     "save": "Сохранить",
-    "close": "Закрыть"
+    "close": "Закрыть",
+    "default": "По умолчанию",
+    "copied": "Скопировано",
+    "loading": "Загрузка"
   },
   "avatarColors": {
     "blue": "Синий",
@@ -910,5 +913,30 @@
     "questionFallback": "{{agent}} задал вопрос",
     "detailFallback": "Откройте Cowoo, чтобы посмотреть подробности.",
     "turnCompletedBatchCount": "Ответов: {{total}}"
+  },
+  "localWorkspace": {
+    "createInProjectRoot": "Создать в папке проекта",
+    "pickProjectFolder": "Выбрать папку в проекте",
+    "createNewFolder": "Создать рабочую папку",
+    "pickDialogTitle": "Выбрать папку в проекте",
+    "pickDialogDescription": "Выберите существующую папку внутри {{project}} для новой ветки.",
+    "searchPlaceholder": "Поиск папок в проекте",
+    "noSubdirectories": "Подходящие подпапки не найдены.",
+    "itemCount": "{{count}} эл.",
+    "browseSystemPicker": "Выбрать через систему",
+    "createThreadButton": "Новая ветка",
+    "createDialogTitle": "Создать рабочую папку",
+    "createDialogDescription": "Создайте папку внутри {{project}} и начните в ней новую ветку.",
+    "createPlaceholder": "напр. research/video",
+    "willCreatePath": "Будет создана",
+    "invalidFolderName": "Введите корректный относительный путь без \"..\" и спецсимволов.",
+    "createSafetyHint": "Рабочая папка фиксируется после создания ветки. Удаление ветки удаляет только историю чата, но не вашу папку.",
+    "createAndStartButton": "Создать и начать",
+    "popoverTitle": "Рабочая папка ветки",
+    "lockedBadge": "Закреплено",
+    "copyPath": "Копировать путь",
+    "openInFinder": "Открыть в Finder",
+    "lockedDescription": "Папка фиксируется при создании ветки и не меняется. Чтобы продолжить в другой папке, создайте новую ветку и упомяните эту через @.",
+    "deleteKeepsFolderHint": "Локальная папка \"{{folder}}\" в проекте не будет удалена."
   }
 }

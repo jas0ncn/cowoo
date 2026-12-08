@@ -585,7 +585,10 @@
   "common": {
     "cancel": "キャンセル",
     "save": "保存",
-    "close": "閉じる"
+    "close": "閉じる",
+    "default": "デフォルト",
+    "copied": "コピー済み",
+    "loading": "読み込み中"
   },
   "avatarColors": {
     "blue": "青",
@@ -902,5 +905,30 @@
     "questionFallback": "{{agent}} が質問しました",
     "detailFallback": "Cowoo で詳細を確認してください。",
     "turnCompletedBatchCount": "{{total}} 件の返信"
+  },
+  "localWorkspace": {
+    "createInProjectRoot": "プロジェクトフォルダで新規作成",
+    "pickProjectFolder": "プロジェクト内のフォルダを選択",
+    "createNewFolder": "新しい作業フォルダを作成",
+    "pickDialogTitle": "プロジェクト内のフォルダを選択",
+    "pickDialogDescription": "{{project}} 内の既存フォルダを新しいスレッドの作業ディレクトリに選択します。",
+    "searchPlaceholder": "プロジェクト内のフォルダを検索",
+    "noSubdirectories": "一致するサブフォルダが見つかりませんでした。",
+    "itemCount": "{{count}} 項目",
+    "browseSystemPicker": "システムで選択",
+    "createThreadButton": "新しいスレッド",
+    "createDialogTitle": "新しい作業フォルダを作成",
+    "createDialogDescription": "{{project}} 内に新しいフォルダを作成してスレッドを開始します。",
+    "createPlaceholder": "例: research/video",
+    "willCreatePath": "作成先",
+    "invalidFolderName": "\"..\" や特殊文字を含まない有効な相対パスを入力してください。",
+    "createSafetyHint": "作業フォルダはスレッド作成後に固定されます。スレッドを削除しても会話履歴のみが削除され、フォルダは削除されません。",
+    "createAndStartButton": "作成してスレッド開始",
+    "popoverTitle": "スレッドの作業フォルダ",
+    "lockedBadge": "固定済み",
+    "copyPath": "パスをコピー",
+    "openInFinder": "Finder で表示",
+    "lockedDescription": "このフォルダはスレッド作成時に固定され変更できません。別フォルダで続ける場合は新しいスレッドを作成し @ で参照してください。",
+    "deleteKeepsFolderHint": "プロジェクト内のローカルフォルダ「{{folder}}」は削除されません。"
   }
 }
