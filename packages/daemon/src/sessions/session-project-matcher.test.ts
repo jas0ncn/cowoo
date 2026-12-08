@@ -1,9 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Project } from '@cowoo/shared'
 import { afterEach, describe, expect, it } from 'vitest'
-import { SessionProjectMatcher } from './session-project-matcher.js'
+import {
+  normalizeSessionPath,
+  resolveGitRepoInfo,
+  SessionProjectMatcher
+} from './session-project-matcher.js'
 
 const tempDirs: string[] = []
 
@@ -18,7 +22,7 @@ function makeProject(id: string, name: string, repoPaths: string[]): Project {
   return {
     id,
     name,
-    repos: repoPaths.map((p, idx) => ({ name: `repo-${idx}`, path: p, isGitRepo: true })),
+    repos: repoPaths.map((p, idx) => ({ name: `repo-${idx}`, path: p, isGit: true })),
     defaultWorkspaceMode: 'local',
     createdAt: now,
     updatedAt: now
@@ -83,5 +87,69 @@ describe('SessionProjectMatcher', () => {
     const match = matcher.matchProject([nestedPath])
     expect(match.projectIds).toEqual(['proj-worktree', 'proj-local'])
     expect(match.projectIds).not.toContain('proj-parent')
+  })
+
+  it('normalizeSessionPath accepts file:// and rejects remote URI schemes', () => {
+    const root = makeTempDir('cowoo-norm-path-')
+    mkdirSync(root, { recursive: true })
+    const normalized = normalizeSessionPath(`file://${root}`)
+    expect(normalized).toBe(normalizeSessionPath(root))
+    expect(normalizeSessionPath('vscode-remote://ssh-remote+host/work')).toBeNull()
+    expect(normalizeSessionPath('https://example.com/repo')).toBeNull()
+  })
+
+  it('resolveGitRepoInfo returns null for missing paths without walking parents', () => {
+    const root = makeTempDir('cowoo-missing-git-')
+    mkdirSync(join(root, '.git'), { recursive: true })
+    const missing = join(root, 'deleted-leaf')
+    expect(resolveGitRepoInfo(missing)).toBeNull()
+  })
+
+  it('resolveGitRepoInfo stops at homeDir and does not treat home as a repo root', () => {
+    const home = normalizeSessionPath(homedir())
+    expect(home).toBeTruthy()
+    expect(resolveGitRepoInfo(home!)).toBeNull()
+  })
+
+  it('resolveGitRepoInfo distinguishes worktree, submodule, and standard repos', () => {
+    const root = makeTempDir('cowoo-git-info-')
+    const mainRepo = join(root, 'main')
+    const mainGit = join(mainRepo, '.git')
+    const wtMeta = join(mainGit, 'worktrees', 'feat')
+    const worktree = join(root, 'wt')
+    mkdirSync(wtMeta, { recursive: true })
+    mkdirSync(worktree, { recursive: true })
+    writeFileSync(join(wtMeta, 'commondir'), '../..\n', 'utf8')
+    writeFileSync(join(worktree, '.git'), `gitdir: ${wtMeta}\n`, 'utf8')
+
+    const mainInfo = resolveGitRepoInfo(mainRepo)
+    expect(mainInfo?.repoRoot).toBe(normalizeSessionPath(mainRepo))
+    expect(mainInfo?.commonDir).toBe(normalizeSessionPath(mainGit))
+
+    const wtInfo = resolveGitRepoInfo(worktree)
+    expect(wtInfo?.repoRoot).toBe(normalizeSessionPath(mainRepo))
+    expect(wtInfo?.commonDir).toBe(normalizeSessionPath(mainGit))
+
+    const subRoot = join(root, 'submodule')
+    const subGitDir = join(root, 'modules', 'sub')
+    mkdirSync(subRoot, { recursive: true })
+    mkdirSync(subGitDir, { recursive: true })
+    writeFileSync(join(subRoot, '.git'), `gitdir: ${subGitDir}\n`, 'utf8')
+    const subInfo = resolveGitRepoInfo(subRoot)
+    expect(subInfo?.repoRoot).toBe(normalizeSessionPath(subRoot))
+    expect(subInfo?.commonDir).toBe(normalizeSessionPath(subGitDir))
+  })
+
+  it('inspectPath caches exists and gitInfo for reuse', () => {
+    const root = makeTempDir('cowoo-inspect-')
+    const repo = join(root, 'repo')
+    mkdirSync(join(repo, '.git'), { recursive: true })
+    const matcher = new SessionProjectMatcher([])
+    const path = normalizeSessionPath(repo)!
+    const first = matcher.inspectPath(path)
+    const second = matcher.inspectPath(path)
+    expect(first.exists).toBe(true)
+    expect(first.gitInfo?.repoRoot).toBe(path)
+    expect(second).toEqual(first)
   })
 })
