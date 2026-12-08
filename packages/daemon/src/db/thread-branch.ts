@@ -83,12 +83,14 @@ export async function branchThreadFromMessage(
   const now = Date.now()
   const title = buildBranchTitle(source.title)
   const workspaceMode = source.workspace_mode === 'worktree' ? 'local' : source.workspace_mode
+  const localWorkspaceSubpath =
+    workspaceMode === 'local' ? (source.local_workspace_subpath ?? null) : null
 
   const copiedMessages = withTransaction(db, () => {
     db.prepare(
-      `INSERT INTO threads (id, project_id, title, title_source, workspace_mode, worktrees_json, status, created_at, updated_at)
-       VALUES (?, ?, ?, 'manual', ?, '[]', 'idle', ?, ?)`
-    ).run(newThreadId, source.project_id, title, workspaceMode, now, now)
+      `INSERT INTO threads (id, project_id, title, title_source, workspace_mode, local_workspace_subpath, worktrees_json, status, created_at, updated_at)
+       VALUES (?, ?, ?, 'manual', ?, ?, '[]', 'idle', ?, ?)`
+    ).run(newThreadId, source.project_id, title, workspaceMode, localWorkspaceSubpath, now, now)
 
     const messages = db
       .prepare(

@@ -16,6 +16,7 @@ import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
 import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
 import { projectFamiliarizationPrompt } from '../prompts/project-manager.js'
 import { readJsonBody } from './daemon-route-helpers.js'
+import { listProjectSubdirectories } from '../workspace/thread-local-workspace.js'
 import { hasProjectContent } from '../workspace/workspace-provisioner.js'
 
 const UpdateAgentMemoryBodySchema = z.object({
@@ -38,6 +39,19 @@ export function registerWorkspaceRoutes(
 
   app.get('/api/projects', (c) => {
     return c.json({ projects: repository.listProjects() })
+  })
+
+  app.get('/api/projects/:projectId/subdirectories', (c) => {
+    const project = repository.getProjectById(c.req.param('projectId'))
+    if (!project) return c.json({ error: 'Project not found' }, 404)
+    const rootRepo = project.repos[0]
+    if (!rootRepo) return c.json({ error: 'Project has no linked folder.' }, 400)
+    const query = c.req.query('q') ?? undefined
+    return c.json({
+      rootPath: rootRepo.path,
+      rootName: rootRepo.name,
+      subdirectories: listProjectSubdirectories(rootRepo.path, query)
+    })
   })
 
   app.post('/api/projects', async (c) => {

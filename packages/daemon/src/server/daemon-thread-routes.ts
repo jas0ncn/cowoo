@@ -23,6 +23,12 @@ import {
   readThreadImageAttachment,
   saveThreadImageAttachment
 } from '../workspace/thread-image-attachments.js'
+import { basename, join } from 'node:path'
+import {
+  ensureLocalThreadWorkspace,
+  removeLocalThreadWorkspace,
+  resolveThreadCreateLocalSubpath
+} from '../workspace/thread-local-workspace.js'
 import {
   provisionThreadWorktrees,
   removeThreadWorktrees
@@ -55,10 +61,22 @@ export function registerThreadRoutes(
       ...body.data,
       projectId: c.req.param('projectId')
     })
-    if (!parsed.success) {
-      return c.json({ error: parsed.error.flatten() }, 400)
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    const project = repository.getProjectById(parsed.data.projectId)
+    if (!project) return c.json({ error: 'Project not found' }, 404)
+
+    let localWorkspaceSubpath: string | undefined
+    try {
+      localWorkspaceSubpath = resolveThreadCreateLocalSubpath(project, parsed.data)
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
     }
-    const thread = repository.createThread(parsed.data)
+
+    const thread = repository.createThread({ ...parsed.data, localWorkspaceSubpath })
+    if (localWorkspaceSubpath && project.repos[0]) {
+      const targetAbs = join(project.repos[0].path, localWorkspaceSubpath)
+      ensureLocalThreadWorkspace(paths, thread.id, targetAbs, basename(targetAbs))
+    }
     return c.json({ thread }, 201)
   })
 
@@ -83,6 +101,9 @@ export function registerThreadRoutes(
       if (!thread || thread.directAgentId) return c.json({ error: 'Task thread not found' }, 404)
       if (!repository.deleteTaskThread(thread.id))
         return c.json({ error: 'A turn is still running in this thread.' }, 409)
+      if (thread.localWorkspaceSubpath) {
+        removeLocalThreadWorkspace(paths, thread.id)
+      }
       broadcast({ kind: 'thread_deleted', projectId: thread.projectId, threadId: thread.id })
       return c.json({ ok: true })
     })
@@ -112,6 +133,14 @@ export function registerThreadRoutes(
     return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const thread = repository.getThreadById(c.req.param('threadId'))
       if (!thread) return c.json({ error: 'Thread not found' }, 404)
+      if (thread.localWorkspaceSubpath) {
+        return c.json(
+          {
+            error: 'Threads with a custom local working directory cannot switch to worktree mode.'
+          },
+          400
+        )
+      }
       const project = repository.getProjectById(thread.projectId)
       if (!project) return c.json({ error: 'Project not found' }, 404)
       const usage = {

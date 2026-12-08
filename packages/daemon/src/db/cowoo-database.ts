@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { migrateLocalThreadWorkspace } from './local-thread-workspace-migration.js'
 import { migratePiHistory } from './pi-history.js'
 import { migratePiRpc } from './pi-rpc-migration.js'
 import { migrateAssigneeRouting } from './migrate-assignee-routing.js'
@@ -266,37 +267,34 @@ export class CowooDatabase {
       }
       this.db.prepare('INSERT INTO schema_migrations VALUES (11, ?)').run(Date.now())
     })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 12').get()) return
-      this.db
-        .exec(`ALTER TABLE projects ADD COLUMN manager_agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL;
-        UPDATE projects SET manager_agent_id = (SELECT id FROM agents WHERE project_id = projects.id AND scope = 'builtin' AND archived_at IS NULL ORDER BY created_at, id LIMIT 1)`)
-      this.db.prepare('INSERT INTO schema_migrations VALUES (12, ?)').run(Date.now())
-    })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 13').get()) return
-      this.db.exec('ALTER TABLE messages ADD COLUMN resume_retry_json TEXT')
-      this.db.prepare('INSERT INTO schema_migrations VALUES (13, ?)').run(Date.now())
-    })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 14').get()) return
-      this.db.exec(`ALTER TABLE handoff_events ADD COLUMN dispatched_at INTEGER;
-        CREATE INDEX idx_messages_agent_completion ON messages(thread_id, completed_at) WHERE sender_type = 'agent' AND status = 'done'`)
-      this.db.prepare('INSERT INTO schema_migrations VALUES (14, ?)').run(Date.now())
-    })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 15').get()) return
-      this.db.exec(
+    for (const [version, sql] of [
+      [
+        12,
+        `ALTER TABLE projects ADD COLUMN manager_agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL;
+        UPDATE projects SET manager_agent_id = (SELECT id FROM agents WHERE project_id = projects.id AND scope = 'builtin' AND archived_at IS NULL ORDER BY created_at, id LIMIT 1)`
+      ],
+      [13, 'ALTER TABLE messages ADD COLUMN resume_retry_json TEXT'],
+      [
+        14,
+        `ALTER TABLE handoff_events ADD COLUMN dispatched_at INTEGER;
+        CREATE INDEX idx_messages_agent_completion ON messages(thread_id, completed_at) WHERE sender_type = 'agent' AND status = 'done'`
+      ],
+      [
+        15,
         "UPDATE threads SET workspace_mode = 'local' WHERE direct_agent_id IS NOT NULL AND workspace_mode = 'worktree' AND worktrees_json = '[]'"
-      )
-      this.db.prepare('INSERT INTO schema_migrations VALUES (15, ?)').run(Date.now())
-    })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 16').get()) return
-      this.db.exec('ALTER TABLE agents ADD COLUMN reasoning_json TEXT')
-      this.db.exec('ALTER TABLE automations ADD COLUMN reasoning_json TEXT')
-      this.db.prepare('INSERT INTO schema_migrations VALUES (16, ?)').run(Date.now())
-    })
+      ],
+      [
+        16,
+        'ALTER TABLE agents ADD COLUMN reasoning_json TEXT; ALTER TABLE automations ADD COLUMN reasoning_json TEXT'
+      ]
+    ] as const) {
+      withTransaction(this.db, () => {
+        if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = ?').get(version))
+          return
+        this.db.exec(sql)
+        this.db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(version, Date.now())
+      })
+    }
     withTransaction(this.db, () => {
       if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 17').get()) return
       this.db.exec(`
@@ -364,6 +362,7 @@ export class CowooDatabase {
     migratePiHistory(this.db)
     migrateAssigneeRouting(this.db)
     migrateThreadUserActivity(this.db)
+    migrateLocalThreadWorkspace(this.db)
   }
 
   close(): void {

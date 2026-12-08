@@ -354,25 +354,24 @@ export class ProjectRepository {
     return this.getThreadById(threadId)
   }
 
-  createThread(input: CreateThreadInput): Thread {
+  createThread(input: CreateThreadInput & { readonly localWorkspaceSubpath?: string }): Thread {
     const now = Date.now()
     const id = randomUUID()
     const project = this.getProjectById(input.projectId)
     const workspaceMode = input.workspaceMode ?? project?.defaultWorkspaceMode ?? 'local'
+    const subpath = workspaceMode === 'local' ? input.localWorkspaceSubpath : undefined
     const title = input.title ?? 'New Thread'
     const source = input.title === undefined ? 'pending' : 'manual'
+    const sql = `INSERT INTO threads (id, project_id, title, title_source, workspace_mode, local_workspace_subpath, worktrees_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '[]', 'idle', ?, ?)`
     this.db
-      .prepare(
-        `INSERT INTO threads (id, project_id, title, title_source, workspace_mode, worktrees_json, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, '[]', 'idle', ?, ?)`
-      )
-      .run(id, input.projectId, title, source, workspaceMode, now, now)
-
+      .prepare(sql)
+      .run(id, input.projectId, title, source, workspaceMode, subpath ?? null, now, now)
     return {
       id,
       projectId: input.projectId,
       title,
       workspaceMode,
+      ...(subpath ? { localWorkspaceSubpath: subpath } : {}),
       worktrees: [],
       pinned: false,
       status: 'idle',

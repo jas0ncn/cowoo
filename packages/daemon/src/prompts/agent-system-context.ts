@@ -1,5 +1,6 @@
 import type { Agent, Project, Thread } from '@cowoo/shared'
 import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import type { InheritedProjectInstruction } from '../workspace/thread-local-workspace.js'
 
 import { MANAGER_ROUTING_GUIDANCE } from './project-manager.js'
 
@@ -21,6 +22,7 @@ export async function buildAgentSystemContext(
     cwd: string
     mounts: readonly { name: string; path: string }[]
     mode: Thread['workspaceMode']
+    inheritedInstructions?: readonly InheritedProjectInstruction[]
   },
   directChat: boolean
 ): Promise<string> {
@@ -42,6 +44,16 @@ export async function buildAgentSystemContext(
       ? 'This is a direct conversation with the user. Handoffs are unavailable.'
       : `Project Roster (use handoff_to_agent to work with a teammate):\n${roster}\n\nIf the user's message addresses multiple agents, reply only to the part relevant to you—other mentioned agents are already responding independently. Do not speak on their behalf, add disclaimers about what they will answer, or hand off to them unless collaboration with another agent is actually needed.\n\nYour teammate cannot see your conversation history or tool results. Write each handoff so they can start from the handoff alone: explain what the user wants, the part you are asking this teammate to do, and what result would meet the request. Include the facts, decisions, and constraints they need.`
   ]
+
+  if (workspace.inheritedInstructions && workspace.inheritedInstructions.length > 0) {
+    const blocks = workspace.inheritedInstructions
+      .map((item) => `--- ${item.relativePath} ---\n${item.content}`)
+      .join('\n\n')
+    sections.push(
+      'Inherited Project Instructions (read-only from ancestor directories inside this project; more specific instructions inside your mounted working folder take precedence):\n\n' +
+        blocks
+    )
+  }
 
   if (!directChat && workspace.mode === 'worktree') {
     const unmountedRepos = project.repos

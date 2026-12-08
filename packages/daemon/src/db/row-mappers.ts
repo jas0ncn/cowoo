@@ -51,6 +51,7 @@ export interface ThreadRow {
   project_id: string
   title: string
   workspace_mode: WorkspaceMode
+  local_workspace_subpath?: string | null
   worktrees_json: string
   pinned: number
   status: Thread['status']
@@ -114,6 +115,7 @@ export function rowToThread(row: ThreadRow): Thread {
     ...(row.direct_agent_id ? { directAgentId: row.direct_agent_id } : {}),
     title: row.title,
     workspaceMode: row.workspace_mode,
+    ...(row.local_workspace_subpath ? { localWorkspaceSubpath: row.local_workspace_subpath } : {}),
     worktrees: JSON.parse(row.worktrees_json) as Thread['worktrees'],
     pinned: row.pinned === 1,
     ...(row.last_completed_at != null && { lastCompletedAt: row.last_completed_at }),

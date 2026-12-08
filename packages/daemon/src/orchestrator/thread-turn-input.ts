@@ -22,6 +22,10 @@ import { join } from 'node:path'
 import { threadNotesDir } from '../paths/cowoo-paths.js'
 import { mkdir } from 'node:fs/promises'
 import { fileWorkspace } from '../workspace/thread-workspace.js'
+import {
+  ensureLocalThreadWorkspace,
+  readInheritedProjectInstructions
+} from '../workspace/thread-local-workspace.js'
 import { ensureProjectWorkspace } from '../workspace/workspace-provisioner.js'
 import { appendTurnSystemNotes, buildAgentSystemContext } from '../prompts/agent-system-context.js'
 import { loadAgentSessionHandle } from './thread-message-store.js'
@@ -148,8 +152,18 @@ export async function buildThreadTurnInput(
 ): Promise<AgentTurnInput> {
   const { project, thread, teammates, agent } = params
   const { root: cwd, mounts } = fileWorkspace(deps.paths, project, thread)
-  if (thread.workspaceMode === 'worktree') await mkdir(cwd, { recursive: true })
-  else ensureProjectWorkspace(deps.paths, project.id, project.repos)
+  let inheritedInstructions
+  if (thread.workspaceMode === 'worktree') {
+    await mkdir(cwd, { recursive: true })
+  } else if (thread.localWorkspaceSubpath && project.repos[0] && mounts[0]) {
+    ensureLocalThreadWorkspace(deps.paths, thread.id, mounts[0].path, mounts[0].name)
+    inheritedInstructions = readInheritedProjectInstructions(
+      project.repos[0].path,
+      thread.localWorkspaceSubpath
+    )
+  } else {
+    ensureProjectWorkspace(deps.paths, project.id, project.repos)
+  }
 
   const openingRequest = openingRequestForTitle(deps.db, thread.id, agent.id)
   const diffContext = formatDiffReferencesPromptContext(params.diffReferences)
@@ -169,7 +183,7 @@ export async function buildThreadTurnInput(
     project,
     agent,
     teammates,
-    { cwd, mounts, mode: thread.workspaceMode },
+    { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
     Boolean(thread.directAgentId)
   )
   const resumeHandle = loadAgentSessionHandle(deps.db, thread.id, agent)
