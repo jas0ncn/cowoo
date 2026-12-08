@@ -86,16 +86,19 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
     scrollEndThreshold: 80,
     getItemKey
   })
-  const highlightedMessage = useComposerDiffRefsStore((s) => s.highlightedMessage)
+  const pendingJump = useComposerDiffRefsStore((s) => s.pendingMessageJump)
   useEffect(() => {
-    if (!highlightedMessage || highlightedMessage.threadId !== threadId) return
-    const idx = rows.findIndex((row) => row.id === highlightedMessage.messageId)
-    if (idx >= 0) virtualizer.scrollToIndex(idx, { align: 'center' })
-  }, [highlightedMessage, threadId, rows, virtualizer])
+    if (!pendingJump || pendingJump.threadId !== threadId) return
+    const idx = rows.findIndex((row) => row.id === pendingJump.messageId)
+    if (idx < 0 || !useComposerDiffRefsStore.getState().consumeMessageJump(pendingJump)) return
+    didScrollToHistory.current = true
+    virtualizer.scrollToIndex(idx, { align: 'center' })
+  }, [pendingJump, threadId, rows, virtualizer])
 
   useEffect(() => {
     if (isLoading || !hasRows || didScrollToHistory.current) return
     const frame = requestAnimationFrame(() => {
+      if (didScrollToHistory.current) return
       didScrollToHistory.current = true
       virtualizer.scrollToEnd({ behavior: 'instant' })
     })
