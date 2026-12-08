@@ -6,10 +6,21 @@ import {
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
 import type { ProjectRepository } from '../db/project-repository.js'
+import {
+  clampInt,
+  parseExpandGroupIds
+} from '../sessions/external-session-index-helpers.js'
 import type { SessionIndexService } from '../sessions/session-index-service.js'
 import type { SessionLiveWatcher } from '../sessions/session-live-watcher.js'
 import type { ExternalSessionSettingsStore } from '../settings/external-session-settings-store.js'
 import { readJsonBody } from './daemon-route-helpers.js'
+
+function parseExternalGroup(rawGroup: string | undefined) {
+  if (!rawGroup) return { ok: true as const, group: undefined }
+  const parsed = ExternalSessionGroupKeySchema.safeParse(rawGroup)
+  if (!parsed.success) return { ok: false as const }
+  return { ok: true as const, group: parsed.data }
+}
 
 export function registerSessionRoutes(
   app: Hono,
@@ -22,22 +33,51 @@ export function registerSessionRoutes(
 ): void {
   const { repository, indexService, liveWatcher, settingsStore } = deps
 
+  app.get('/api/sessions/external/grouped', async (c) => {
+    const parsedGroup = parseExternalGroup(c.req.query('group'))
+    if (!parsedGroup.ok) return c.json({ error: 'Invalid external session group' }, 400)
+    const result = await indexService.listGroupedExternalSessions({
+      group: parsedGroup.group,
+      query: c.req.query('q') ?? '',
+      groupLimit: clampInt(Number(c.req.query('groupLimit') ?? 20), 20, 1, 100),
+      groupOffset: clampInt(Number(c.req.query('groupOffset') ?? 0), 0, 0, 10_000),
+      sessionsPerGroup: clampInt(Number(c.req.query('sessionsPerGroup') ?? 6), 6, 1, 200),
+      expandGroupId: parseExpandGroupIds(c.req.queries('expandGroupId')),
+      activeSessionKey: c.req.query('activeSessionKey') || undefined,
+      projectOrder: c.req.query('projectOrder') || undefined,
+      refresh: c.req.query('refresh') === '1'
+    })
+    return c.json(result)
+  })
+
+  app.get('/api/sessions/external/group-sessions', async (c) => {
+    const groupId = (c.req.query('groupId') ?? '').trim()
+    if (!groupId) return c.json({ error: 'groupId is required' }, 400)
+    const parsedGroup = parseExternalGroup(c.req.query('group'))
+    if (!parsedGroup.ok) return c.json({ error: 'Invalid external session group' }, 400)
+    const result = await indexService.listExternalGroupSessions({
+      groupId,
+      group: parsedGroup.group,
+      query: c.req.query('q') ?? '',
+      limit: clampInt(Number(c.req.query('limit') ?? 200), 200, 1, 1000),
+      offset: clampInt(Number(c.req.query('offset') ?? 0), 0, 0, 10_000),
+      projectOrder: c.req.query('projectOrder') || undefined
+    })
+    return c.json(result)
+  })
+
   app.get('/api/sessions/external', async (c) => {
-    const rawGroup = c.req.query('group')
-    const parsedGroup = rawGroup ? ExternalSessionGroupKeySchema.safeParse(rawGroup) : null
-    if (parsedGroup && !parsedGroup.success) {
-      return c.json({ error: 'Invalid external session group' }, 400)
-    }
-    const query = c.req.query('q') ?? ''
+    const parsedGroup = parseExternalGroup(c.req.query('group'))
+    if (!parsedGroup.ok) return c.json({ error: 'Invalid external session group' }, 400)
     const limit = Number(c.req.query('limit') ?? 20)
     const offset = Number(c.req.query('offset') ?? 0)
-    const refresh = c.req.query('refresh') === '1'
     const result = await indexService.listExternalSessions({
-      group: parsedGroup?.data,
-      query,
+      group: parsedGroup.group,
+      query: c.req.query('q') ?? '',
       limit: Number.isFinite(limit) ? limit : 20,
       offset: Number.isFinite(offset) ? offset : 0,
-      refresh
+      refresh: c.req.query('refresh') === '1',
+      projectOrder: c.req.query('projectOrder') || undefined
     })
     return c.json(result)
   })

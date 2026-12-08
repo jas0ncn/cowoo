@@ -1,16 +1,19 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { homedir } from 'node:os'
 import {
   externalSourceToGroup,
   formatSessionRefKey,
   sessionSourceToGroup,
   type ExternalSessionGroupKey,
+  type ExternalSessionGroupSessionsResponse,
+  type ExternalSessionsGroupedResponse,
   type ExternalSessionsListResponse,
   type ExternalSessionSourceKind,
   type ExternalSessionSourceStatus,
+  type Project,
   type ProjectExternalSessionsResponse,
   type SessionMentionsResponse,
   type SessionSourceKind,
-  type SessionSummary,
   type SessionTranscriptPage
 } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -23,31 +26,29 @@ import { CodexSessionProvider } from './codex-session-provider.js'
 import { CowooInternalSessionProvider } from './cowoo-internal-session-provider.js'
 import { CowooOriginFilter } from './cowoo-origin-filter.js'
 import { CursorSessionProvider } from './cursor-session-provider.js'
-import { readFilePrefixUtf8 } from './safe-jsonl-reader.js'
+import {
+  attachProjectGroupBadges,
+  buildGroupedExternalSessions,
+  listSessionsForGroup,
+  type GroupableExternalSession
+} from './external-session-grouper.js'
+import { orderProjectsByIds, projectsSignature } from './external-session-index-helpers.js'
+import { ExternalSessionProviderIndex } from './external-session-provider-index.js'
 import { groupExternalSessions, rankSessionMentions } from './session-mention-ranker.js'
 import { SessionProjectMatcher } from './session-project-matcher.js'
-import { scanExternalSessionProvider } from './session-provider-scan.js'
 import {
   withTimeout,
   type ExternalSessionProvider,
-  type RawExternalSessionRecord,
   type ReadTranscriptOptions,
   type SessionSearchHit,
   type UnifiedSessionReader
 } from './session-provider-contract.js'
 
-const PROVIDER_CACHE_TTL_MS = 10_000
 const PROVIDER_QUERY_TIMEOUT_MS = 300
 
-interface IndexedSessionSummary {
-  readonly summary: SessionSummary
-  readonly matchedProjectIds: readonly string[]
-}
-
-interface ProviderCacheEntry {
-  readonly fetchedAt: number
-  readonly records: RawExternalSessionRecord[]
-  readonly error: string | null
+interface AttributionSnapshot {
+  readonly cacheKey: string
+  readonly sessions: GroupableExternalSession[]
 }
 
 export interface SessionIndexServiceDeps {
@@ -64,9 +65,9 @@ export class SessionIndexService implements UnifiedSessionReader {
   private readonly internalProvider: CowooInternalSessionProvider
   private readonly externalProviders: readonly ExternalSessionProvider[]
   private readonly originFilter: CowooOriginFilter
-  private readonly cache = new Map<ExternalSessionGroupKey, ProviderCacheEntry>()
-  private readonly inflight = new Map<ExternalSessionGroupKey, Promise<ProviderCacheEntry>>()
+  private readonly providerIndex: ExternalSessionProviderIndex
   private readonly timeoutMs: number
+  private attributedCache: AttributionSnapshot | null = null
 
   constructor(private readonly deps: SessionIndexServiceDeps) {
     this.internalProvider = new CowooInternalSessionProvider(deps.db)
@@ -78,6 +79,13 @@ export class SessionIndexService implements UnifiedSessionReader {
       new AntigravitySessionProvider(),
       new ClaudeSessionProvider()
     ]
+    this.providerIndex = new ExternalSessionProviderIndex(
+      this.externalProviders,
+      deps.settingsStore,
+      this.originFilter,
+      this.timeoutMs,
+      deps.log
+    )
   }
 
   recordOwnedNativeSession(nativeSessionId: string): void {
@@ -87,110 +95,50 @@ export class SessionIndexService implements UnifiedSessionReader {
   private getProviderForSource(
     source: ExternalSessionSourceKind
   ): ExternalSessionProvider | undefined {
-    const group = externalSourceToGroup(source)
-    return this.externalProviders.find((p) => p.group === group)
+    return this.externalProviders.find((p) => p.group === externalSourceToGroup(source))
   }
 
-  private refreshProvider(provider: ExternalSessionProvider): Promise<ProviderCacheEntry> {
-    const existing = this.inflight.get(provider.group)
-    if (existing) return existing
-
-    const promise = (async (): Promise<ProviderCacheEntry> => {
-      try {
-        const records = await scanExternalSessionProvider(provider, this.timeoutMs, this.deps.log)
-        const entry: ProviderCacheEntry = { fetchedAt: Date.now(), records, error: null }
-        this.cache.set(provider.group, entry)
-        return entry
-      } catch (error) {
-        const prev = this.cache.get(provider.group)
-        const entry: ProviderCacheEntry = {
-          fetchedAt: Date.now(),
-          records: prev?.records ?? [],
-          error: error instanceof Error ? error.message : String(error)
-        }
-        this.cache.set(provider.group, entry)
-        return entry
-      } finally {
-        this.inflight.delete(provider.group)
-      }
-    })()
-
-    this.inflight.set(provider.group, promise)
-    return promise
+  private activeProjects(projectOrder?: string | null): Project[] {
+    return orderProjectsByIds(this.deps.repository.listProjects(false), projectOrder)
   }
 
-  private async getProviderRecords(
-    provider: ExternalSessionProvider,
-    forceRefresh = false
-  ): Promise<ProviderCacheEntry> {
-    const cached = this.cache.get(provider.group)
-    if (!forceRefresh && cached) {
-      if (Date.now() - cached.fetchedAt > PROVIDER_CACHE_TTL_MS) {
-        void this.refreshProvider(provider)
-      }
-      return cached
-    }
-    const fresh = await withTimeout(this.refreshProvider(provider), this.timeoutMs)
-    return fresh ?? cached ?? { fetchedAt: 0, records: [], error: null }
+  private projectById(projects: readonly Project[]): Map<string, Project> {
+    return new Map(projects.map((p) => [p.id, p]))
   }
 
-  private async loadFilteredExternalSummaries(
-    forceRefresh = false
-  ): Promise<IndexedSessionSummary[]> {
-    const matcher = new SessionProjectMatcher(this.deps.repository.listProjects())
-    const enabledProviders = this.externalProviders.filter((p) =>
-      this.deps.settingsStore.isGroupEnabled(p.group)
-    )
-    const entries = await Promise.all(
-      enabledProviders.map((provider) => this.getProviderRecords(provider, forceRefresh))
-    )
-
-    const summaries: IndexedSessionSummary[] = []
-    for (const entry of entries) {
-      for (const raw of entry.records) {
-        if (
-          this.originFilter.isExcludedByMetadata({
-            nativeSessionId: raw.sessionId,
-            paths: raw.candidatePaths,
-            originator: raw.originator
-          })
-        ) {
-          continue
-        }
-        if (raw.transcriptPath) {
-          const sample = await readFilePrefixUtf8(raw.transcriptPath, 4096)
-          if (
-            sample &&
-            this.originFilter.hasCowooPromptFingerprint(
-              `${raw.source}:${raw.sessionId}:${raw.updatedAt}`,
-              sample
-            )
-          ) {
-            continue
-          }
-        }
-        const { projectId, projectIds, matchedCwd } = matcher.matchProject(raw.candidatePaths)
-        summaries.push({
-          matchedProjectIds: projectIds,
-          summary: {
-            source: raw.source,
-            group: raw.group,
-            sessionId: raw.sessionId,
-            sessionKey: formatSessionRefKey({ source: raw.source, sessionId: raw.sessionId }),
-            title: raw.title,
-            preview: raw.preview,
-            cwd: matchedCwd,
-            projectId,
-            updatedAt: raw.updatedAt,
-            createdAt: raw.createdAt,
-            turnCount: raw.turnCount,
-            hasArtifacts: raw.hasArtifacts,
-            available: true
-          }
-        })
+  private async getGroupableSessions(
+    forceRefresh: boolean,
+    projectOrder?: string | null
+  ): Promise<{
+    sessions: GroupableExternalSession[]
+    matcher: SessionProjectMatcher
+    projectById: Map<string, Project>
+    homeDir: string
+  }> {
+    const projects = this.activeProjects(projectOrder)
+    const indexed = await this.providerIndex.loadFiltered(projects, forceRefresh)
+    const cacheKey = [
+      this.providerIndex.providerTimestampsSig(),
+      this.providerIndex.enabledGroupsSig(),
+      projectsSignature(projects),
+      projectOrder ?? ''
+    ].join('||')
+    if (!forceRefresh && this.attributedCache?.cacheKey === cacheKey) {
+      return {
+        sessions: this.attributedCache.sessions,
+        matcher: new SessionProjectMatcher(projects),
+        projectById: this.projectById(projects),
+        homeDir: homedir()
       }
     }
-    return summaries.toSorted((a, b) => b.summary.updatedAt - a.summary.updatedAt)
+    const sessions = this.providerIndex.toGroupable(indexed)
+    this.attributedCache = { cacheKey, sessions }
+    return {
+      sessions,
+      matcher: new SessionProjectMatcher(projects),
+      projectById: this.projectById(projects),
+      homeDir: homedir()
+    }
   }
 
   async listExternalSessions(
@@ -200,13 +148,53 @@ export class SessionIndexService implements UnifiedSessionReader {
       readonly limit?: number
       readonly offset?: number
       readonly refresh?: boolean
+      readonly projectOrder?: string
     } = {}
   ): Promise<ExternalSessionsListResponse> {
-    const all = await this.loadFilteredExternalSummaries(Boolean(options.refresh))
+    const { sessions, matcher, projectById, homeDir } = await this.getGroupableSessions(
+      Boolean(options.refresh),
+      options.projectOrder
+    )
     return groupExternalSessions(
-      all.map((entry) => entry.summary),
+      attachProjectGroupBadges(sessions, matcher, projectById, homeDir),
       options
     )
+  }
+
+  async listGroupedExternalSessions(
+    options: {
+      readonly group?: ExternalSessionGroupKey
+      readonly query?: string
+      readonly groupLimit?: number
+      readonly groupOffset?: number
+      readonly sessionsPerGroup?: number
+      readonly expandGroupId?: readonly string[]
+      readonly activeSessionKey?: string
+      readonly projectOrder?: string
+      readonly refresh?: boolean
+    } = {}
+  ): Promise<ExternalSessionsGroupedResponse> {
+    const { sessions, matcher, projectById, homeDir } = await this.getGroupableSessions(
+      Boolean(options.refresh),
+      options.projectOrder
+    )
+    return buildGroupedExternalSessions(sessions, matcher, projectById, homeDir, options)
+  }
+
+  async listExternalGroupSessions(options: {
+    readonly groupId: string
+    readonly group?: ExternalSessionGroupKey
+    readonly query?: string
+    readonly limit?: number
+    readonly offset?: number
+    readonly projectOrder?: string
+    readonly refresh?: boolean
+  }): Promise<ExternalSessionGroupSessionsResponse> {
+    const { sessions, matcher, projectById, homeDir } = await this.getGroupableSessions(
+      Boolean(options.refresh),
+      options.projectOrder
+    )
+    return listSessionsForGroup(sessions, matcher, projectById, homeDir, options)
   }
 
   async listProjectExternalSessions(
@@ -218,7 +206,10 @@ export class SessionIndexService implements UnifiedSessionReader {
       readonly refresh?: boolean
     } = {}
   ): Promise<ProjectExternalSessionsResponse> {
-    const all = await this.loadFilteredExternalSummaries(Boolean(options.refresh))
+    const all = await this.providerIndex.loadFiltered(
+      this.activeProjects(),
+      Boolean(options.refresh)
+    )
     const projectSessions = all
       .filter((entry) => entry.matchedProjectIds.includes(projectId))
       .map((entry) => ({ ...entry.summary, projectId }))
@@ -251,9 +242,8 @@ export class SessionIndexService implements UnifiedSessionReader {
     const selfKey = activeThreadId
       ? formatSessionRefKey({ source: 'cowoo', sessionId: activeThreadId })
       : null
-
     const [externalAll, internalAll] = await Promise.all([
-      this.loadFilteredExternalSummaries(false),
+      this.providerIndex.loadFiltered(this.activeProjects(), false),
       Promise.resolve(this.internalProvider.listSummaries())
     ])
     const externalMapped = externalAll.map((entry) =>
@@ -271,7 +261,6 @@ export class SessionIndexService implements UnifiedSessionReader {
         if (set) for (const key of set) ftsMatches.add(key)
       }
     }
-
     return rankSessionMentions({
       combined,
       projectId,
@@ -302,7 +291,7 @@ export class SessionIndexService implements UnifiedSessionReader {
     ) {
       return null
     }
-    const matcher = new SessionProjectMatcher(this.deps.repository.listProjects())
+    const matcher = new SessionProjectMatcher(this.activeProjects())
     const { projectId, matchedCwd } = matcher.matchProject(
       page.summary.cwd ? [page.summary.cwd] : []
     )
@@ -334,21 +323,21 @@ export class SessionIndexService implements UnifiedSessionReader {
   }
 
   async getSourceStatuses(): Promise<ExternalSessionSourceStatus[]> {
-    const allFiltered = await this.loadFilteredExternalSummaries(true)
-    const statuses: ExternalSessionSourceStatus[] = []
-    for (const provider of this.externalProviders) {
-      const probe = await provider.probeStatus()
-      const cacheEntry = this.cache.get(provider.group)
-      statuses.push({
-        group: provider.group,
-        enabled: this.deps.settingsStore.isGroupEnabled(provider.group),
-        available: probe.available,
-        paths: [...probe.paths],
-        sessionCount: allFiltered.filter((s) => s.summary.group === provider.group).length,
-        error: cacheEntry?.error ?? probe.error
+    const allFiltered = await this.providerIndex.loadFiltered(this.activeProjects(), true)
+    return Promise.all(
+      this.externalProviders.map(async (provider) => {
+        const probe = await provider.probeStatus()
+        const cacheEntry = this.providerIndex.getCacheEntry(provider.group)
+        return {
+          group: provider.group,
+          enabled: this.deps.settingsStore.isGroupEnabled(provider.group),
+          available: probe.available,
+          paths: [...probe.paths],
+          sessionCount: allFiltered.filter((s) => s.summary.group === provider.group).length,
+          error: cacheEntry?.error ?? probe.error
+        }
       })
-    }
-    return statuses
+    )
   }
 
   async isSessionAccessibleForProjectSearch(
@@ -363,8 +352,7 @@ export class SessionIndexService implements UnifiedSessionReader {
     if (group !== 'cowoo' && !this.deps.settingsStore.isGroupEnabled(group)) return false
     const page = await this.readTranscript(source, sessionId, { limit: 1 })
     if (!page) return false
-    const matcher = new SessionProjectMatcher(this.deps.repository.listProjects())
-    return matcher
+    return new SessionProjectMatcher(this.activeProjects())
       .matchProject(page.summary.cwd ? [page.summary.cwd] : [])
       .projectIds.includes(projectId)
   }

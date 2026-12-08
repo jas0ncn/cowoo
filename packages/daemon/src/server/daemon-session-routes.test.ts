@@ -49,6 +49,33 @@ it('skips scanning for policy-only saves that request a compact response', async
     const globalList = await app.request('/api/sessions/external?q=test')
     expect(globalList.status).toBe(200)
     expect(await globalList.json()).toEqual({ total: 0, groups: [], sessions: [], hasMore: false })
+
+    const grouped = await app.request('/api/sessions/external/grouped')
+    expect(grouped.status).toBe(200)
+    expect(await grouped.json()).toMatchObject({
+      totalSessions: 0,
+      totalRegularGroups: 0,
+      hasMoreGroups: false,
+      remainingRegularGroups: 0,
+      availableSourceGroups: [],
+      groups: [],
+      ungrouped: null,
+      activeGroupId: null
+    })
+
+    const missingGroupId = await app.request('/api/sessions/external/group-sessions')
+    expect(missingGroupId.status).toBe(400)
+
+    const groupSessions = await app.request(
+      '/api/sessions/external/group-sessions?groupId=ungrouped'
+    )
+    expect(groupSessions.status).toBe(200)
+    expect(await groupSessions.json()).toEqual({
+      groupId: 'ungrouped',
+      total: 0,
+      hasMore: false,
+      sessions: []
+    })
   } finally {
     database.db.close()
     rmSync(root, { recursive: true, force: true })

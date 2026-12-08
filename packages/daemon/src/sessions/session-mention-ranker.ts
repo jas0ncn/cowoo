@@ -35,7 +35,9 @@ export function groupExternalSessions(
           item.preview.toLowerCase().includes(q) ||
           (item.cwd?.toLowerCase().includes(q) ?? false) ||
           item.group.includes(q) ||
-          item.sessionId.toLowerCase().startsWith(q)
+          item.sessionId.toLowerCase().startsWith(q) ||
+          (item.projectGroup?.label.toLowerCase().includes(q) ?? false) ||
+          (item.projectGroup?.disambiguator?.toLowerCase().includes(q) ?? false)
       )
     : sessions
   const limit = Math.max(1, Math.min(options.limit ?? DEFAULT_SIDEBAR_PAGE_SIZE, 100))
