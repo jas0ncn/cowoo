@@ -22,14 +22,19 @@ function WindowSegment({
   now: number
   displayMode: QuotaDisplayMode
 }) {
+  const { t } = useTranslation()
   const tone = quotaHealthTone(window.usedPercent)
   const percent = displayQuotaPercent(window.usedPercent, displayMode)
   const remaining = window.resetsAt !== null ? formatRemainingDuration(window.resetsAt, now) : null
+  const percentLabel =
+    displayMode === 'remaining'
+      ? t('statusBar.percentRemaining', { percent })
+      : t('statusBar.percentUsed', { percent })
 
   return (
     <span className="inline-flex items-center gap-1 tabular-nums">
       <span className="text-muted-foreground">{label}</span>
-      <span className={cn('font-medium', quotaTextClass(tone))}>{percent}%</span>
+      <span className={cn('font-medium', quotaTextClass(tone))}>{percentLabel}</span>
       {remaining ? (
         <span className="hidden text-muted-foreground/80 sm:inline">({remaining})</span>
       ) : null}
