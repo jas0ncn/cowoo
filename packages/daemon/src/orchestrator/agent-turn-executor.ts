@@ -195,7 +195,15 @@ export async function runStreamingAgentTurn(context: {
         deps.broadcast({ kind: 'interaction_requested', interaction: pendingInteraction })
       }
       if (event.type === 'error' && event.resumeFailure && turnInput.resumeHandle) {
-        const { prompt, images, reasoning, otherMentionedAgents, appendThreadTitlePrompt } = params
+        const {
+          prompt,
+          images,
+          fileAttachments,
+          reasoning,
+          otherMentionedAgents,
+          appendThreadTitlePrompt,
+          diffReferences
+        } = params
         deps.db.prepare('UPDATE messages SET resume_retry_json = ? WHERE id = ?').run(
           JSON.stringify({
             reason: event.resumeFailure,
@@ -204,6 +212,8 @@ export async function runStreamingAgentTurn(context: {
             sessionId,
             prompt,
             images,
+            fileAttachments,
+            diffReferences,
             reasoning,
             otherMentionedAgents,
             appendThreadTitlePrompt

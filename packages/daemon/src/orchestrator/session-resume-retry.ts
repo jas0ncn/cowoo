@@ -23,7 +23,13 @@ export function prepareResumeRetry(
   const agent = teammates.find((a) => a.id === row.sender_agent_id && a.archivedAt == null)
   const retry = JSON.parse(row.resume_retry_json) as Pick<
     ThreadTurnRequest,
-    'prompt' | 'images' | 'reasoning' | 'otherMentionedAgents' | 'appendThreadTitlePrompt'
+    | 'prompt'
+    | 'images'
+    | 'fileAttachments'
+    | 'diffReferences'
+    | 'reasoning'
+    | 'otherMentionedAgents'
+    | 'appendThreadTitlePrompt'
   > & { sessionId: string; engine?: string; canFork?: boolean }
   if (
     !agent ||

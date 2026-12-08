@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { buildCowooMcpStdioSpecs } from '../mcp/cowoo-mcp-launcher.js'
 import {
   defaultAgentPermission,
@@ -18,9 +21,7 @@ import {
   type AgentTurnImageAttachment,
   type AgentTurnInput
 } from '@cowoo/agent-engine'
-import { join } from 'node:path'
-import { threadNotesDir } from '../paths/cowoo-paths.js'
-import { mkdir } from 'node:fs/promises'
+import { threadAttachmentsDir, threadNotesDir } from '../paths/cowoo-paths.js'
 import { fileWorkspace } from '../workspace/thread-workspace.js'
 import {
   ensureLocalThreadWorkspace,
@@ -28,7 +29,9 @@ import {
 } from '../workspace/thread-local-workspace.js'
 import { ensureProjectWorkspace } from '../workspace/workspace-provisioner.js'
 import { appendTurnSystemNotes, buildAgentSystemContext } from '../prompts/agent-system-context.js'
+import type { ResolvedFileAttachment } from '../workspace/thread-attachments.js'
 import { loadAgentSessionHandle } from './thread-message-store.js'
+import { buildAttachmentPromptContext, composeTurnPromptParts } from './thread-attachment-prompt.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner.js'
 export interface ThreadTurnRequest {
   readonly project: Project
@@ -40,6 +43,7 @@ export interface ThreadTurnRequest {
   readonly appendThreadTitlePrompt?: boolean
   readonly otherMentionedAgents?: readonly string[]
   readonly images?: readonly AgentTurnImageAttachment[]
+  readonly fileAttachments?: readonly ResolvedFileAttachment[]
   readonly diffReferences?: readonly DiffQuoteReference[]
   readonly reasoning?: TurnReasoning
   readonly agentMessage: Message
@@ -167,16 +171,24 @@ export async function buildThreadTurnInput(
 
   const openingRequest = openingRequestForTitle(deps.db, thread.id, agent.id)
   const diffContext = formatDiffReferencesPromptContext(params.diffReferences)
-  const rawPrompt = diffContext
-    ? params.prompt
-      ? `${diffContext}\n\n${params.prompt}`
-      : diffContext
-    : params.prompt
+  const fileAttachments = params.fileAttachments ?? []
+  const attachmentContext = await buildAttachmentPromptContext(fileAttachments)
+  const rawPrompt = composeTurnPromptParts({
+    diffContext,
+    attachmentContext,
+    prompt: params.prompt,
+    hasFileAttachments: fileAttachments.length > 0
+  })
   const prompt = appendTurnSystemNotes(rawPrompt, {
     agentName: agent.name,
     includeThreadTitle: Boolean(params.appendThreadTitlePrompt && openingRequest),
     otherMentionedAgents: params.otherMentionedAgents
   })
+  const attachmentDir = threadAttachmentsDir(deps.paths, thread.id)
+  const readonlyAttachmentDir =
+    fileAttachments.length > 0 || (params.images?.length ?? 0) > 0 || existsSync(attachmentDir)
+      ? attachmentDir
+      : undefined
 
   const systemContext = await buildAgentSystemContext(
     deps.memoryStore,
@@ -217,6 +229,7 @@ export async function buildThreadTurnInput(
     workspaceMountPaths: mounts.map((mount) => mount.path),
     prompt,
     ...(params.images?.length ? { images: params.images } : {}),
+    ...(readonlyAttachmentDir ? { readonlyAttachmentDir } : {}),
     systemContext,
     resumeHandle,
     ...(agent.engine === 'pi' && {

@@ -256,3 +256,72 @@ export const COORDINATOR_WORK_AWARENESS_MCP_TOOLS: readonly CowooMcpToolDefiniti
     inputSchema: z.toJSONSchema(ReadAgentThreadWorkToolInputSchema, { io: 'input' })
   }
 ]
+
+export const THREAD_ATTACHMENT_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
+  {
+    name: COWOO_MCP_TOOL_NAMES.listThreadAttachments,
+    description:
+      'List file and image attachments referenced by messages in the current thread (id, name, kind, mimeType, size, path, messageId).',
+    inputSchema: {
+      type: 'object',
+      properties: {}
+    }
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.readThreadAttachment,
+    description:
+      'Read a UTF-8 thread attachment by id with line pagination. Hard-capped to 32 KB per response. attachment_id must belong to a message in this thread.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        attachment_id: {
+          type: 'string',
+          description: 'Attachment id from list_thread_attachments or the prompt XML.'
+        },
+        start_line: {
+          type: 'integer',
+          minimum: 1,
+          description: '1-based starting line (default 1).'
+        },
+        max_lines: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 500,
+          description: 'Maximum lines to return (default 200, max 500).'
+        }
+      },
+      required: ['attachment_id']
+    }
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.searchThreadAttachment,
+    description:
+      'Literal substring search inside a UTF-8 thread attachment. Returns matching lines with context; output hard-capped to 16 KB.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        attachment_id: {
+          type: 'string',
+          description: 'Attachment id referenced by a message in this thread.'
+        },
+        query: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+          description: 'Literal substring to find (not a regex).'
+        },
+        case_sensitive: {
+          type: 'boolean',
+          description: 'When true, match case exactly (default false).'
+        },
+        max_matches: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 50,
+          description: 'Maximum matches to return (default 20, max 50).'
+        }
+      },
+      required: ['attachment_id', 'query']
+    }
+  }
+]

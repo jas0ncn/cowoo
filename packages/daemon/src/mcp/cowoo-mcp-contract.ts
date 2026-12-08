@@ -70,6 +70,21 @@ export const ReadAgentThreadWorkToolInputSchema = z.object({
   limit: z.number().int().min(1).max(40).optional()
 })
 
+export const ListThreadAttachmentsToolInputSchema = z.object({})
+
+export const ReadThreadAttachmentToolInputSchema = z.object({
+  attachment_id: z.string().trim().min(1).max(80),
+  start_line: z.number().int().min(1).optional(),
+  max_lines: z.number().int().min(1).max(500).optional()
+})
+
+export const SearchThreadAttachmentToolInputSchema = z.object({
+  attachment_id: z.string().trim().min(1).max(80),
+  query: z.string().min(1).max(200),
+  case_sensitive: z.boolean().optional(),
+  max_matches: z.number().int().min(1).max(50).optional()
+})
+
 export const COWOO_MCP_TOOL_NAMES = {
   setThreadTitle: 'set_thread_title',
   updateIdentity: 'update_identity',
@@ -85,5 +100,8 @@ export const COWOO_MCP_TOOL_NAMES = {
   listMyWork: 'list_my_work',
   readMyThreadWork: 'read_my_thread_work',
   listProjectWork: 'list_project_work',
-  readAgentThreadWork: 'read_agent_thread_work'
+  readAgentThreadWork: 'read_agent_thread_work',
+  listThreadAttachments: 'list_thread_attachments',
+  readThreadAttachment: 'read_thread_attachment',
+  searchThreadAttachment: 'search_thread_attachment'
 } as const

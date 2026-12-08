@@ -102,6 +102,7 @@ export function registerMcpRoutes(
     const result = await executeCowooMcpToolAsync(
       {
         db,
+        paths,
         memoryStore,
         automationStore,
         onAutomationUpdated: (automation) => {

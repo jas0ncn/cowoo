@@ -34,12 +34,19 @@ import {
   CREATE_AGENT_COWOO_MCP_TOOL,
   SELF_WORK_AWARENESS_MCP_TOOLS,
   SESSION_CONTEXT_COWOO_MCP_TOOLS,
+  THREAD_ATTACHMENT_MCP_TOOLS,
   WORKTREE_COWOO_MCP_TOOL,
   type CowooMcpToolDefinition
 } from '../prompts/cowoo-mcp-tool-catalog.js'
 import { isDirectThread, isProjectManager } from './cowoo-mcp-caller.js'
 import { executeWorkAwarenessMcpTool } from './work-awareness-mcp-tools.js'
+import {
+  executeThreadAttachmentMcpTool,
+  isThreadAttachmentMcpTool
+} from './thread-attachment-mcp-tools.js'
 import type { SessionContextService } from '../sessions/session-context-loader.js'
+import type { CowooPaths } from '../paths/cowoo-paths.js'
+import { hasThreadAttachments } from '../workspace/thread-attachments.js'
 
 export type { CowooMcpToolDefinition } from '../prompts/cowoo-mcp-tool-catalog.js'
 
@@ -58,6 +65,7 @@ export interface CowooMcpToolResult {
 export interface CowooMcpExecutorDeps {
   readonly db: DatabaseSync
   readonly memoryStore: AgentMemoryStore
+  readonly paths?: CowooPaths
   readonly automationStore?: AutomationStore
   readonly onAutomationUpdated?: (automation: Automation) => void
   readonly onAutomationDeleted?: (automationId: string) => void
@@ -129,9 +137,12 @@ export function listCowooMcpToolsForCaller(
     : withAutomations
   const withWorktree = isDirect ? withSessionTools : [...withSessionTools, WORKTREE_COWOO_MCP_TOOL]
   const withSelfWork = [...withWorktree, ...SELF_WORK_AWARENESS_MCP_TOOLS]
-  return isProjectManager(db, caller)
-    ? [...withSelfWork, CREATE_AGENT_COWOO_MCP_TOOL, ...COORDINATOR_WORK_AWARENESS_MCP_TOOLS]
+  const withAttachments = hasThreadAttachments(db, caller.threadId)
+    ? [...withSelfWork, ...THREAD_ATTACHMENT_MCP_TOOLS]
     : withSelfWork
+  return isProjectManager(db, caller)
+    ? [...withAttachments, CREATE_AGENT_COWOO_MCP_TOOL, ...COORDINATOR_WORK_AWARENESS_MCP_TOOLS]
+    : withAttachments
 }
 
 export async function executeCowooMcpTool(
@@ -151,6 +162,10 @@ export async function executeCowooMcpTool(
   }
 
   try {
+    if (isThreadAttachmentMcpTool(toolName)) {
+      const attachmentResult = await executeThreadAttachmentMcpTool(deps, caller, toolName, rawArgs)
+      if (attachmentResult) return attachmentResult
+    }
     const workResult = executeWorkAwarenessMcpTool(deps, caller, toolName, rawArgs)
     if (workResult) return workResult
     if (isAutomationMcpTool(toolName)) {
