@@ -90,9 +90,9 @@ it('defaults first three groups and only-ungrouped on first visit', () => {
 it('seeds defaults on first manual toggle without collapsing earlier groups', () => {
   const seeded = seedDefaultGroupExpanded(['g0', 'g1', 'g2', 'g3'], false)
   expect(seeded).toEqual({ g0: true, g1: true, g2: true })
-  const afterToggle = { ...seeded, g3: true }
-  expect(afterToggle.g0).toBe(true)
-  expect(afterToggle.g3).toBe(true)
+  const afterToggle: Record<string, boolean> = { ...seeded, g3: true }
+  expect(afterToggle['g0']).toBe(true)
+  expect(afterToggle['g3']).toBe(true)
 })
 
 it('expands all groups while searching and restores persisted snapshot after clear', () => {
