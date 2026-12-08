@@ -51,16 +51,55 @@ export const ALLOWED_IMAGE_MIME_TYPES = [
   'image/gif'
 ] as const
 
+export const MAX_ATTACHMENTS_PER_MESSAGE = 10
+export const MAX_IMAGES_PER_MESSAGE = 8
+export const MAX_IMAGE_ATTACHMENT_BYTES = 8 * 1024 * 1024
+export const MAX_FILE_ATTACHMENT_BYTES = 20 * 1024 * 1024
+export const MAX_TOTAL_ATTACHMENTS_BYTES = 50 * 1024 * 1024
+
+export const MAX_INLINE_TEXT_FILE_BYTES = 32 * 1024
+export const MAX_INLINE_TEXT_TOTAL_BYTES = 100 * 1024
+export const LARGE_TEXT_PREVIEW_BYTES = 4 * 1024
+export const MAX_PREVIEWABLE_TEXT_BYTES = 2 * 1024 * 1024
+
 export const MessageImageMimeTypeSchema = z.enum(ALLOWED_IMAGE_MIME_TYPES)
 export type MessageImageMimeType = z.infer<typeof MessageImageMimeTypeSchema>
 
+export const MessageAttachmentKindSchema = z.enum(['image', 'file'])
+export type MessageAttachmentKind = z.infer<typeof MessageAttachmentKindSchema>
+
 export const MessageImageAttachmentSchema = z.object({
   id: z.string().min(1),
+  kind: z.literal('image').default('image'),
   name: z.string().min(1),
   mimeType: MessageImageMimeTypeSchema,
   size: z.number().int().nonnegative()
 })
 export type MessageImageAttachment = z.infer<typeof MessageImageAttachmentSchema>
+
+export const MessageFileAttachmentSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal('file'),
+  name: z.string().min(1),
+  mimeType: z.string().min(1).max(160),
+  size: z.number().int().nonnegative(),
+  isText: z.boolean().optional(),
+  // Present only when same-name files from different directories collide.
+  sourceHint: z.string().min(1).max(120).optional()
+})
+export type MessageFileAttachment = z.infer<typeof MessageFileAttachmentSchema>
+
+export const MessageAttachmentSchema = z.union([
+  MessageImageAttachmentSchema,
+  MessageFileAttachmentSchema
+])
+export type MessageAttachment = z.infer<typeof MessageAttachmentSchema>
+
+export function isImageAttachment(
+  attachment: MessageAttachment
+): attachment is MessageImageAttachment {
+  return attachment.kind !== 'file'
+}
 
 export const ResumeFailureSchema = z.enum(['busy', 'failed'])
 
@@ -72,7 +111,7 @@ export const MessageSchema = z.object({
   targetAgentId: z.string().nullable(),
   recipientAgentIds: z.array(z.string().min(1)).optional(),
   content: z.string(),
-  attachments: z.array(MessageImageAttachmentSchema).optional(),
+  attachments: z.array(MessageAttachmentSchema).optional(),
   diffReferences: z.array(DiffQuoteReferenceSchema).optional(),
   steps: z.array(MessageStepSchema),
   status: MessageStatusSchema,
@@ -97,6 +136,10 @@ export const ThreadMessagesPageSchema = z.object({
 })
 export type ThreadMessagesPage = z.infer<typeof ThreadMessagesPageSchema>
 
+function isImageLikeAttachment(attachment: MessageAttachment): boolean {
+  return isImageAttachment(attachment)
+}
+
 export const SendMessageInputSchema = z
   .object({
     targetAgentId: z.string().min(1),
@@ -107,18 +150,62 @@ export const SendMessageInputSchema = z
       .refine((entries) => Object.keys(entries).length <= 12)
       .optional(),
     content: z.string().trim(),
-    attachments: z.array(MessageImageAttachmentSchema).max(8).optional(),
+    attachments: z.array(MessageAttachmentSchema).max(MAX_ATTACHMENTS_PER_MESSAGE).optional(),
     diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional()
   })
-  .refine(
-    (data) =>
+  .superRefine((data, ctx) => {
+    const hasBody =
       data.content.length > 0 ||
       (data.attachments?.length ?? 0) > 0 ||
-      (data.diffReferences?.length ?? 0) > 0,
-    {
-      message: 'Message must contain text, an image, or a diff reference'
+      (data.diffReferences?.length ?? 0) > 0
+    if (!hasBody) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Message must contain text, an attachment, or a diff reference'
+      })
+      return
     }
-  )
+
+    const attachments = data.attachments ?? []
+    if (attachments.some((item) => item.size === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Attachments must be larger than 0 bytes'
+      })
+    }
+
+    const images = attachments.filter(isImageLikeAttachment)
+    if (images.length > MAX_IMAGES_PER_MESSAGE) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `At most ${MAX_IMAGES_PER_MESSAGE} images are allowed per message`
+      })
+    }
+
+    for (const attachment of attachments) {
+      if (isImageLikeAttachment(attachment)) {
+        if (attachment.size > MAX_IMAGE_ATTACHMENT_BYTES) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Image attachments cannot exceed 8 MB'
+          })
+        }
+      } else if (attachment.size > MAX_FILE_ATTACHMENT_BYTES) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'File attachments cannot exceed 20 MB'
+        })
+      }
+    }
+
+    const totalBytes = attachments.reduce((sum, item) => sum + item.size, 0)
+    if (totalBytes > MAX_TOTAL_ATTACHMENTS_BYTES) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Total attachment size cannot exceed 50 MB'
+      })
+    }
+  })
 export type SendMessageInput = z.infer<typeof SendMessageInputSchema>
 
 export const QueuedTurnItemSchema = z.object({
@@ -127,7 +214,7 @@ export const QueuedTurnItemSchema = z.object({
   targetAgentId: z.string().min(1),
   content: z.string(),
   reasoning: TurnReasoningSchema.optional(),
-  attachments: z.array(MessageImageAttachmentSchema).optional(),
+  attachments: z.array(MessageAttachmentSchema).optional(),
   createdAt: z.number().int()
 })
 export type QueuedTurnItem = z.infer<typeof QueuedTurnItemSchema>
