@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { useLatestCallback } from '@/lib/use-latest-callback'
 import { composerMarkdown } from './composer-markdown'
 import { composerDecorations } from './composer-decorations'
+import { wordSelectionClick, wordSelectionKeymap } from './composer-word-selection'
 
 const syncDraft = Annotation.define<boolean>()
 
@@ -48,7 +49,8 @@ export function ComposerEditor({
           EditorView.lineWrapping,
           history(),
           composerMarkdown,
-          keymap.of([...historyKeymap, ...defaultKeymap]),
+          wordSelectionClick,
+          keymap.of([...wordSelectionKeymap, ...historyKeymap, ...defaultKeymap]),
           EditorView.updateListener.of((u) => {
             const nextText = u.state.doc.toString()
             const head = u.state.selection.main.head
