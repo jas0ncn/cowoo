@@ -44,12 +44,13 @@ export async function runGitReadOnly(
 ): Promise<string | null> {
   try {
     const gitBinary = await resolveGitBinary()
-    const { stdout } = await execFileAsync(
+    const command = execFileAsync(
       gitBinary,
       ['--no-optional-locks', '--literal-pathspecs', '-C', repoPath, ...args],
       { encoding: 'utf8', maxBuffer }
     )
-    return stdout
+    command.child.stdin?.end()
+    return (await command).stdout
   } catch {
     return null
   }
@@ -57,12 +58,13 @@ export async function runGitReadOnly(
 
 export async function runGitChecked(repoPath: string, args: readonly string[]): Promise<string> {
   try {
-    const { stdout } = await execFileAsync(
+    const command = execFileAsync(
       await resolveGitBinary(),
       ['--literal-pathspecs', '-C', repoPath, ...args],
       { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }
     )
-    return stdout
+    command.child.stdin?.end()
+    return (await command).stdout
   } catch (error) {
     const err = error as { stderr?: string | Buffer; message?: string }
     const detail =

@@ -15,6 +15,7 @@ import {
   stageThreadGitFiles,
   unstageThreadGitFiles
 } from '../workspace/thread-git-review.js'
+import { withGitMutation } from '../workspace/git-command-runner.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 
 export function registerGitRoutes(
@@ -68,58 +69,66 @@ export function registerGitRoutes(
   })
 
   app.post('/api/threads/:threadId/git/stage', async (c) => {
-    const ctx = resolveContext(c.req.param('threadId'))
-    if ('error' in ctx) return c.json({ error: ctx.error }, 404)
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = GitStageFilesInputSchema.safeParse(body.data)
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    try {
-      return c.json(await stageThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
+    return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
+      const ctx = resolveContext(c.req.param('threadId'))
+      if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+      const body = await readJsonBody(c)
+      if (!body.ok) return body.response
+      const parsed = GitStageFilesInputSchema.safeParse(body.data)
+      if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+      try {
+        return c.json(await stageThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
+      } catch (error) {
+        return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    })
   })
 
   app.post('/api/threads/:threadId/git/unstage', async (c) => {
-    const ctx = resolveContext(c.req.param('threadId'))
-    if ('error' in ctx) return c.json({ error: ctx.error }, 404)
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = GitStageFilesInputSchema.safeParse(body.data)
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    try {
-      return c.json(await unstageThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
+    return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
+      const ctx = resolveContext(c.req.param('threadId'))
+      if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+      const body = await readJsonBody(c)
+      if (!body.ok) return body.response
+      const parsed = GitStageFilesInputSchema.safeParse(body.data)
+      if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+      try {
+        return c.json(await unstageThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
+      } catch (error) {
+        return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    })
   })
 
   app.post('/api/threads/:threadId/git/discard', async (c) => {
-    const ctx = resolveContext(c.req.param('threadId'))
-    if ('error' in ctx) return c.json({ error: ctx.error }, 404)
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = GitDiscardFilesInputSchema.safeParse(body.data)
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    try {
-      return c.json(await discardThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
+    return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
+      const ctx = resolveContext(c.req.param('threadId'))
+      if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+      const body = await readJsonBody(c)
+      if (!body.ok) return body.response
+      const parsed = GitDiscardFilesInputSchema.safeParse(body.data)
+      if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+      try {
+        return c.json(await discardThreadGitFiles(ctx.project, ctx.thread, parsed.data, db))
+      } catch (error) {
+        return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    })
   })
 
   app.post('/api/threads/:threadId/git/commit', async (c) => {
-    const ctx = resolveContext(c.req.param('threadId'))
-    if ('error' in ctx) return c.json({ error: ctx.error }, 404)
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = GitCommitInputSchema.safeParse(body.data)
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    try {
-      return c.json(await commitThreadGitRepo(ctx.project, ctx.thread, parsed.data, db))
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
+    return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
+      const ctx = resolveContext(c.req.param('threadId'))
+      if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+      const body = await readJsonBody(c)
+      if (!body.ok) return body.response
+      const parsed = GitCommitInputSchema.safeParse(body.data)
+      if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+      try {
+        return c.json(await commitThreadGitRepo(ctx.project, ctx.thread, parsed.data, db))
+      } catch (error) {
+        return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+      }
+    })
   })
 }
