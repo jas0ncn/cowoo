@@ -7,6 +7,7 @@ import { setRendererUiLanguage } from '@/i18n/renderer-i18n'
 
 export type SettingsSectionId =
   | 'appearance'
+  | 'chat'
   | 'notifications'
   | 'privacy'
   | 'engines'
@@ -29,6 +30,7 @@ export interface AgentEditorTarget {
 
 export type WorkspaceView = 'chat' | 'automations'
 export type SidebarTab = 'projects' | 'external'
+export type ComposerDispatchMode = 'assignee' | 'mention'
 
 export interface UiShellState extends SidebarTabsState {
   workspaceView: WorkspaceView
@@ -38,6 +40,8 @@ export interface UiShellState extends SidebarTabsState {
   sidebarOpen: boolean
   compactSidebar: boolean
   setCompactSidebar(enabled: boolean): void
+  composerDispatchMode: ComposerDispatchMode
+  setComposerDispatchMode(mode: ComposerDispatchMode): void
   welcomeOpen: boolean
   openWelcome(): void
   dismissWelcome(): void
@@ -63,6 +67,7 @@ export interface UiShellState extends SidebarTabsState {
 
 const LANGUAGE_STORAGE_KEY = 'cowoo.ui.language'
 const COMPACT_SIDEBAR_STORAGE_KEY = 'cowoo.ui.compactSidebar'
+const COMPOSER_DISPATCH_MODE_STORAGE_KEY = 'cowoo.ui.composerDispatchMode'
 
 export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   ...createSidebarTabs(set, get, store),
@@ -75,6 +80,12 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   setCompactSidebar: (compactSidebar) => {
     localStorage.setItem(COMPACT_SIDEBAR_STORAGE_KEY, String(compactSidebar))
     set({ compactSidebar })
+  },
+  composerDispatchMode:
+    localStorage.getItem(COMPOSER_DISPATCH_MODE_STORAGE_KEY) === 'mention' ? 'mention' : 'assignee',
+  setComposerDispatchMode: (composerDispatchMode) => {
+    localStorage.setItem(COMPOSER_DISPATCH_MODE_STORAGE_KEY, composerDispatchMode)
+    set({ composerDispatchMode })
   },
   welcomeOpen: localStorage.getItem('cowoo.welcome.seen') !== 'true',
   openWelcome: () => set({ welcomeOpen: true }),

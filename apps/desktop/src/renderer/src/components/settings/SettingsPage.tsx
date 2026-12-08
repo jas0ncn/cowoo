@@ -6,6 +6,7 @@ import { ArchivedAgentsSettingsSection } from './ArchivedAgentsSettingsSection'
 import { AboutSettingsSection } from './AboutSettingsSection'
 import { AgentAccountsSettingsSection } from './AgentAccountsSettingsSection'
 import { BrowserSettingsSection } from './BrowserSettingsSection'
+import { ChatSettingsSection } from './ChatSettingsSection'
 import { EnginesSettingsSection } from './EnginesSettingsSection'
 import { ExternalSessionsSettingsSection } from './ExternalSessionsSettingsSection'
 import { GeneralSettingsSection } from './GeneralSettingsSection'
@@ -54,6 +55,8 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
                 language={language}
                 onChangeLanguage={(next) => void setLanguage(next)}
               />
+            ) : activeSection === 'chat' ? (
+              <ChatSettingsSection />
             ) : activeSection === 'notifications' ? (
               <NotificationsSettingsSection />
             ) : activeSection === 'privacy' ? (

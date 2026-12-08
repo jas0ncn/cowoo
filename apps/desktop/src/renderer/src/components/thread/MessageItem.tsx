@@ -1,4 +1,4 @@
-import { containsAgentMention, type Agent, type Message } from '@cowoo/shared'
+import { type Agent, type Message } from '@cowoo/shared'
 import { Children, isValidElement, memo, useCallback, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import Markdown, { type Components } from 'react-markdown'
@@ -13,7 +13,8 @@ import {
 } from '@/components/markdown/markdown-math'
 import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
-import { AgentMentionLink, renderTextWithMentions } from './AgentMentionText'
+import { renderTextWithMentions } from './AgentMentionText'
+import { MessageAssigneeRow, resolveMessageRecipientAgents } from './MessageAssigneeRow'
 import { ReferenceLabel } from './ReferenceLabel'
 import { ExecutionTraceFold } from './ExecutionTraceFold'
 import { SessionResumeRetry } from './SessionResumeRetry'
@@ -116,13 +117,11 @@ export const MessageItem = memo(function MessageItem({
   )
 
   if (userMarkdown) {
-    const target =
-      !isDirectChat && message.targetAgentId ? agentsById.get(message.targetAgentId) : undefined
-    const hasInlineTarget =
-      target !== undefined && containsAgentMention(message.content, target.name)
+    const recipients = resolveMessageRecipientAgents(agentsById, message)
 
     return (
-      <div data-message-id={message.id} className="flex justify-end py-2">
+      <div data-message-id={message.id} className="flex flex-col items-end gap-1 py-2">
+        {!isDirectChat && <MessageAssigneeRow agents={recipients} />}
         <div className="chat-content min-w-0 max-w-[82%] rounded-2xl bg-muted/85 p-3 text-sm leading-relaxed text-foreground">
           <MessageDiffRefCards
             projectId={projectId}
@@ -133,10 +132,9 @@ export const MessageItem = memo(function MessageItem({
             threadId={message.threadId}
             attachments={message.attachments ?? []}
           />
-          {(userMarkdown.text || (target && !hasInlineTarget)) && (
+          {userMarkdown.text && (
             <div className="prose-cowoo select-text overflow-x-auto break-words">
-              {target && !hasInlineTarget && <AgentMentionLink agent={target} />}
-              {userMarkdown.text && renderReply(userMarkdown.text)}
+              {renderReply(userMarkdown.text)}
             </div>
           )}
         </div>

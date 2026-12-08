@@ -12,15 +12,17 @@ import { ComposerDiffRefStrip } from './ComposerDiffRefStrip'
 import { ComposerEditor } from './ComposerEditor'
 import { ComposerImageStrip, ComposerStatusBanners } from './ComposerImageStrip'
 import { ComposerQueueDock } from './ComposerQueueDock'
+import { ComposerRecipientRow } from './ComposerRecipientRow'
 import { handleComposerKeyDown } from './composer-key-handler'
 import { MentionPickerPopover } from './MentionPickerPopover'
 import { useComposerAgentOptions } from './use-composer-agent-options'
 import { useComposerImages } from './use-composer-images'
-import { useComposerMentionPicker } from './use-composer-mention-picker'
+import { useComposerRouting } from './use-composer-routing'
 import { useComposerSessionDrop } from './use-composer-session-drop'
 import { useComposerSubmit } from './use-composer-submit'
-import { useComposerTarget, useDefaultComposerAgent } from './use-composer-target'
+import { useDefaultComposerAgent } from './use-composer-target'
 import { useThreadAbort } from './use-escape-abort'
+import { useUiShellStore } from '@/state/ui-shell-store'
 
 interface ThreadComposerProps {
   readonly projectId: string
@@ -42,14 +44,14 @@ export const ThreadComposer = memo(function ThreadComposer({
 
   const draftKey = composerDraftKey(projectId, threadId, directAgent?.id)
   const hasDiffRefs = useComposerDiffRefsStore((s) => (s.refsByDraft[draftKey]?.length ?? 0) > 0)
+  const mentionMode = useUiShellStore((s) => s.composerDispatchMode) === 'mention'
   const preferred = useDefaultComposerAgent(projectId, threadId, agents, directAgent)
-  const draft = useComposerDraft(draftKey, preferred.mention)
+  const draft = useComposerDraft(draftKey, mentionMode ? preferred.mention : '')
   const [sendError, setSendError] = useState('')
   const { savingOptions, onChangeModel, onPermission } = useComposerAgentOptions(
     projectId,
     setSendError
   )
-  const [fallbackAgentId, setFallbackAgentId] = useState<string | null>(null)
   const {
     images,
     addFiles,
@@ -58,23 +60,17 @@ export const ThreadComposer = memo(function ThreadComposer({
     uploadAll,
     containerHandlers: imageHandlers
   } = useComposerImages(draftKey, setSendError)
-  const mentionAgents = directAgent ? EMPTY_AGENTS : agents
-  const picker = useComposerMentionPicker({
-    editor,
+  const { picker, recipients, activeTarget, addRecipient, removeRecipient } = useComposerRouting({
+    mentionMode,
+    draftKey,
     agents,
-    mentionAgents,
-    projectId,
-    threadId,
     draft,
-    onSelectAgent: setFallbackAgentId
-  })
-
-  const { pickerAgents, activeTarget } = useComposerTarget(
-    agents,
     directAgent,
-    draft,
-    fallbackAgentId ?? preferred.agent?.id ?? null
-  )
+    defaultAgent: preferred.agent,
+    editor,
+    projectId,
+    threadId
+  })
   const { sessionDragOver, containerHandlers } = useComposerSessionDrop({
     editor,
     draft,
@@ -94,23 +90,19 @@ export const ThreadComposer = memo(function ThreadComposer({
   const canSend =
     !isSending &&
     !savingOptions &&
-    Boolean(activeTarget) &&
-    ((Boolean(draft.trim()) && draft.trim() !== preferred.mention.trim()) ||
-      images.length > 0 ||
-      hasDiffRefs)
+    recipients.length > 0 &&
+    (draft.trim().length > 0 || images.length > 0 || hasDiffRefs)
   const { submit: handleSubmit, isSubmitting } = useComposerSubmit({
     projectId,
     threadId,
     draftKey,
     draft,
-    activeTarget,
-    pickerAgents,
+    recipients,
     images,
     canSend,
     uploadAll,
     clearImages,
     onResetPicker: picker.resetMentionPicker,
-    onSelectFallbackAgent: setFallbackAgentId,
     onError: setSendError
   })
 
@@ -174,6 +166,14 @@ export const ThreadComposer = memo(function ThreadComposer({
               {t('externalSessions.dropToMention', 'Drop to @-mention this session')}
             </div>
           )}
+          {!mentionMode && !directAgent && !isSubmitting && (
+            <ComposerRecipientRow
+              recipients={recipients}
+              agents={agents}
+              onAdd={addRecipient}
+              onRemove={removeRecipient}
+            />
+          )}
           <ComposerDiffRefStrip
             projectId={projectId}
             threadId={threadId}
@@ -202,7 +202,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           </div>
           <ComposerActionBar
             draftKey={draftKey}
-            pickerAgents={pickerAgents}
+            pickerAgents={recipients}
             savingOptions={savingOptions}
             canSend={canSend && !isSubmitting}
             isRunning={isRunning}

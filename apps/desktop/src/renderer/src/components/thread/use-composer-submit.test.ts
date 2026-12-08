@@ -47,14 +47,12 @@ it.each([true, false])(
       threadId,
       draftKey,
       draft: 'My message',
-      activeTarget: { id: 'agent' } as Agent,
-      pickerAgents: [],
+      recipients: [{ id: 'agent' } as Agent],
       images: [],
       canSend: true,
       uploadAll: async () => [],
       clearImages,
       onResetPicker: vi.fn(),
-      onSelectFallbackAgent: vi.fn(),
       onError: vi.fn()
     })
 

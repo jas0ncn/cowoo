@@ -13,8 +13,7 @@ export function useComposerSubmit(params: {
   readonly threadId: string
   readonly draftKey: string
   readonly draft: string
-  readonly activeTarget: Agent | null | undefined
-  readonly pickerAgents: readonly Agent[]
+  readonly recipients: readonly Agent[]
   readonly images: readonly PendingComposerImage[]
   readonly canSend: boolean
   uploadAll(
@@ -24,7 +23,6 @@ export function useComposerSubmit(params: {
   ): Promise<MessageImageAttachment[]>
   clearImages(sentImages: readonly PendingComposerImage[]): void
   onResetPicker(): void
-  onSelectFallbackAgent(agentId: string | null): void
   onError(message: string): void
 }) {
   const opening = useRef(false)
@@ -33,7 +31,8 @@ export function useComposerSubmit(params: {
   const submit = useLatestCallback(async () => {
     const trimmed = params.draft.trim()
     const daemon = useWorkspaceStore.getState().daemon
-    if (!params.activeTarget || !daemon || opening.current || !params.canSend) {
+    const primary = params.recipients[0]
+    if (!primary || !daemon || opening.current || !params.canSend) {
       return
     }
     opening.current = true
@@ -44,29 +43,22 @@ export function useComposerSubmit(params: {
       params.onResetPicker()
       const id =
         params.threadId ||
-        (
-          await useWorkspaceStore
-            .getState()
-            .ensureDirectThread(params.projectId, params.activeTarget.id)
-        ).id
+        (await useWorkspaceStore.getState().ensureDirectThread(params.projectId, primary.id)).id
       const uploaded = await params.uploadAll(daemon, id, params.images)
-      const recipients =
-        params.pickerAgents.length > 0 ? params.pickerAgents : [params.activeTarget]
-      const targetAgentIds = recipients.map((agent) => agent.id)
+      const targetAgentIds = params.recipients.map((agent) => agent.id)
       await useThreadMessagesStore
         .getState()
         .sendMessage(
           daemon,
           id,
-          params.activeTarget.id,
+          primary.id,
           trimmed,
-          selectedReasoningByAgent(recipients, params.draftKey),
+          selectedReasoningByAgent(params.recipients, params.draftKey),
           uploaded,
           targetAgentIds,
           diffRefs
         )
       if (!useThreadMessagesStore.getState().errorByThread[id]) {
-        params.onSelectFallbackAgent(null)
         clearSentDraft(params.draftKey, params.draft)
         params.clearImages(params.images)
         useComposerDiffRefsStore.getState().removeDiffRefs(

@@ -79,7 +79,10 @@ export function insertAgentMention(
 /** A renamed recipient can still be identified by the ID stored with the message. */
 export function lastAddressedAgent(
   agents: readonly Agent[],
-  messages: readonly Pick<Message, 'senderType' | 'targetAgentId' | 'content' | 'createdAt'>[],
+  messages: readonly Pick<
+    Message,
+    'senderType' | 'targetAgentId' | 'recipientAgentIds' | 'content' | 'createdAt'
+  >[],
   queue: readonly Pick<QueuedTurnItem, 'content' | 'targetAgentId' | 'createdAt'>[],
   handoffs: readonly Pick<
     HandoffEvent,
@@ -116,6 +119,9 @@ export function lastAddressedAgent(
     const message = messages[i]!
     if (message.createdAt <= time) break
     if (message.senderType === 'user') {
+      const explicitId = message.recipientAgentIds?.[0]
+      const explicit = explicitId ? agents.find((agent) => agent.id === explicitId) : undefined
+      if (explicit) return explicit
       const agent = recipient(message)
       if (agent) return agent
     }

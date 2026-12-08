@@ -4,7 +4,8 @@ import { expect, it } from 'vitest'
 import {
   createUserMessage,
   insertMessageRow,
-  listThreadMessagePage
+  listThreadMessagePage,
+  listThreadMessagesFromDb
 } from './thread-message-store.js'
 
 it('paginates messages without skipping rows with the same timestamp', () => {
@@ -13,7 +14,8 @@ it('paginates messages without skipping rows with the same timestamp', () => {
     db.exec(`
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, thread_id TEXT, sender_type TEXT, sender_agent_id TEXT,
-        target_agent_id TEXT, content TEXT, attachments_json TEXT, diff_refs_json TEXT,
+        target_agent_id TEXT, recipient_agent_ids_json TEXT, content TEXT,
+        attachments_json TEXT, diff_refs_json TEXT,
         steps_json TEXT, status TEXT, usage_json TEXT, created_at INTEGER, completed_at INTEGER
       );
       CREATE INDEX idx_messages_thread_time ON messages (thread_id, created_at);
@@ -43,6 +45,28 @@ it('paginates messages without skipping rows with the same timestamp', () => {
       [...first.messages, ...second.messages, ...last.messages].map((message) => message.id)
     ).toEqual(messages.map((message) => message.id))
     expect(last.nextCursor).toBeNull()
+  } finally {
+    db.close()
+  }
+})
+
+it('persists and reads back the explicit recipient list', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec(`
+      CREATE TABLE messages (
+        id TEXT PRIMARY KEY, thread_id TEXT, sender_type TEXT, sender_agent_id TEXT,
+        target_agent_id TEXT, recipient_agent_ids_json TEXT, content TEXT,
+        attachments_json TEXT, diff_refs_json TEXT,
+        steps_json TEXT, status TEXT, usage_json TEXT, created_at INTEGER, completed_at INTEGER
+      );
+    `)
+    insertMessageRow(
+      db,
+      createUserMessage('thread', 'agent-a', 'hi', 100, [], [], ['agent-a', 'agent-b'])
+    )
+    const [stored] = listThreadMessagesFromDb(db, 'thread')
+    expect(stored?.recipientAgentIds).toEqual(['agent-a', 'agent-b'])
   } finally {
     db.close()
   }

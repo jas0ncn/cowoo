@@ -3,6 +3,7 @@ import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { migratePiHistory } from './pi-history.js'
 import { migratePiRpc } from './pi-rpc-migration.js'
+import { migrateAssigneeRouting } from './migrate-assignee-routing.js'
 import { withTransaction } from './row-mappers.js'
 
 const INITIAL_SCHEMA_SQL = `
@@ -66,15 +67,13 @@ CREATE TABLE IF NOT EXISTS thread_agent_sessions (
 CREATE TABLE IF NOT EXISTS messages (
   id               TEXT PRIMARY KEY,
   thread_id        TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
-  sender_type      TEXT NOT NULL,
-  sender_agent_id  TEXT,
+  sender_type      TEXT NOT NULL, sender_agent_id TEXT,
   target_agent_id  TEXT,
   content          TEXT NOT NULL DEFAULT '',
   steps_json       TEXT NOT NULL DEFAULT '[]',
   status           TEXT NOT NULL DEFAULT 'done',
   usage_json       TEXT,
-  created_at       INTEGER NOT NULL,
-  completed_at     INTEGER
+  created_at       INTEGER NOT NULL, completed_at INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS handoff_events (
@@ -364,6 +363,7 @@ export class CowooDatabase {
     })
     migratePiRpc(this.db)
     migratePiHistory(this.db)
+    migrateAssigneeRouting(this.db)
   }
 
   close(): void {

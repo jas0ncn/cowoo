@@ -18,7 +18,8 @@ export function createUserMessage(
   content: string,
   now: number = Date.now(),
   attachments: readonly MessageImageAttachment[] = [],
-  diffReferences: readonly DiffQuoteReference[] = []
+  diffReferences: readonly DiffQuoteReference[] = [],
+  recipientAgentIds: readonly string[] = []
 ): Message {
   return {
     id: randomUUID(),
@@ -26,6 +27,7 @@ export function createUserMessage(
     senderType: 'user',
     senderAgentId: null,
     targetAgentId,
+    ...(recipientAgentIds.length > 0 ? { recipientAgentIds: [...recipientAgentIds] } : {}),
     content,
     attachments: [...attachments],
     ...(diffReferences.length > 0 ? { diffReferences: [...diffReferences] } : {}),
@@ -105,14 +107,15 @@ export function reconcileOrphanedStreamingMessages(db: DatabaseSync): void {
 export function insertMessageRow(db: DatabaseSync, message: Message): void {
   db.prepare(
     `INSERT INTO messages
-      (id, thread_id, sender_type, sender_agent_id, target_agent_id, content, attachments_json, diff_refs_json, steps_json, status, usage_json, created_at, completed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, steps_json, status, usage_json, created_at, completed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     message.id,
     message.threadId,
     message.senderType,
     message.senderAgentId,
     message.targetAgentId,
+    JSON.stringify(message.recipientAgentIds ?? []),
     message.content,
     JSON.stringify(message.attachments ?? []),
     message.diffReferences?.length ? JSON.stringify(message.diffReferences) : null,

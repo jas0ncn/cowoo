@@ -12,6 +12,7 @@ interface BranchMessageRow {
   readonly sender_type: string
   readonly sender_agent_id: string | null
   readonly target_agent_id: string | null
+  readonly recipient_agent_ids_json: string | null
   readonly content: string
   readonly attachments_json: string
   readonly steps_json: string
@@ -91,7 +92,7 @@ export async function branchThreadFromMessage(
 
     const messages = db
       .prepare(
-        `SELECT id, sender_type, sender_agent_id, target_agent_id, content, attachments_json, steps_json, status, usage_json, created_at, completed_at
+        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at
          FROM messages
          WHERE thread_id = ? AND (created_at < ? OR (created_at = ? AND rowid <= ?))
          ORDER BY created_at ASC, rowid ASC`
@@ -105,8 +106,8 @@ export async function branchThreadFromMessage(
 
     const insertMessage = db.prepare(
       `INSERT INTO messages
-        (id, thread_id, sender_type, sender_agent_id, target_agent_id, content, attachments_json, steps_json, status, usage_json, created_at, completed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     const messageIdMap = new Map<string, string>()
     for (const msg of messages) {
@@ -118,6 +119,7 @@ export async function branchThreadFromMessage(
         msg.sender_type,
         msg.sender_agent_id,
         msg.target_agent_id,
+        msg.recipient_agent_ids_json ?? '[]',
         msg.content,
         msg.attachments_json,
         msg.steps_json,

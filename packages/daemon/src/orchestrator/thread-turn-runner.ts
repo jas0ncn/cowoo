@@ -164,7 +164,8 @@ export class ThreadTurnRunner {
     content: string,
     attachments: Message['attachments'] = [],
     now = Date.now(),
-    diffReferences: Message['diffReferences'] = []
+    diffReferences: Message['diffReferences'] = [],
+    recipientAgentIds: readonly string[] = []
   ): Message {
     const msg = createUserMessage(
       threadId,
@@ -172,7 +173,8 @@ export class ThreadTurnRunner {
       content,
       now,
       attachments,
-      diffReferences
+      diffReferences,
+      recipientAgentIds
     )
     insertMessageRow(this.deps.db, msg)
     this.deps.broadcast({ kind: 'message_created', message: msg })
@@ -208,7 +210,8 @@ export class ThreadTurnRunner {
           input.content,
           attachments,
           now,
-          diffReferences
+          diffReferences,
+          recipients.map((agent) => agent.id)
         )
       : null
 
@@ -294,8 +297,7 @@ export class ThreadTurnRunner {
       resolveThreadAndProject: (threadId) => this.resolveThreadAndProject(threadId),
       hasActiveTurnsInThread: (threadId) => this.hasActiveTurnsInThread(threadId),
       setThreadStatus: (threadId, status) => this.setThreadStatus(threadId, status),
-      recordUserMessage: (threadId, targetAgentId, content, attachments, now) =>
-        this.recordUserMessage(threadId, targetAgentId, content, attachments, now),
+      recordUserMessage: this.recordUserMessage.bind(this),
       startAgentTurn: (params) => this.startStreamingAgentMessage(params)
     }
   }

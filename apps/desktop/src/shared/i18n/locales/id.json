@@ -160,6 +160,10 @@
     "installed": "Terpasang",
     "notInstalled": "Belum terpasang",
     "composerPlaceholder": "Ketik @ untuk menyebut agen, keterampilan, file, atau folder…",
+    "assignTo": "Tetapkan ke",
+    "addAssignee": "Tambah penerima",
+    "removeAssignee": "Hapus {{name}}",
+    "assignedTo": "Ditetapkan ke",
     "mentionHeader": "Sebut agen, keterampilan, file, atau folder",
     "mentionAgent": "Sebut agen (@)",
     "contextWindow": "Jendela konteks",
@@ -495,7 +499,14 @@
     "notifyMode": "Pengiriman",
     "notifyModeOff": "Nonaktif",
     "notifyModeWhenUnfocused": "Saat tidak fokus",
-    "notifyModeAlways": "Selalu"
+    "notifyModeAlways": "Selalu",
+    "composerDispatch": "Cara penetapan tugas",
+    "composerDispatchHint": "Pilih cara menyapa agen: baris penerima eksplisit, atau sebutan @ cepat di pesan.",
+    "composerDispatchAssignee": "Penerima eksplisit",
+    "composerDispatchMention": "Sebutan @ cepat",
+    "chatNav": "Obrolan",
+    "chat": "Obrolan",
+    "composerGroup": "Composer"
   },
   "updates": {
     "groupTitle": "Pembaruan",

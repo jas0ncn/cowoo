@@ -135,7 +135,7 @@ export function MentionPickerPopover({
               <span className="max-w-[62%] shrink-0 truncate font-semibold text-foreground">
                 {name}
               </span>
-              <span className="ml-auto truncate text-xs text-muted-foreground">{detail}</span>
+              <span className="truncate text-xs text-muted-foreground">{detail}</span>
             </button>
             {hasMoreSessionsHint && index === lastSessionIndex && (
               <div className="px-2 py-1 text-[11px] text-muted-foreground">

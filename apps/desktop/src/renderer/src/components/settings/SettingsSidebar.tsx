@@ -8,6 +8,7 @@ import {
   Globe,
   History,
   Info,
+  MessageSquare,
   Palette,
   Shield,
   Sparkles,
@@ -42,6 +43,7 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
 
   const generalItems: readonly NavItem[] = [
     { id: 'appearance', label: t('settings.appearance', 'Appearance'), icon: Palette },
+    { id: 'chat', label: t('settings.chatNav', 'Chat'), icon: MessageSquare },
     {
       id: 'notifications',
       label: t('settings.notificationsNav', 'Notifications'),

@@ -63,6 +63,7 @@ export interface MessageRow {
   sender_type: Message['senderType']
   sender_agent_id: string | null
   target_agent_id: string | null
+  recipient_agent_ids_json?: string | null
   content: string
   resume_retry_json?: string | null
   attachments_json?: string
@@ -134,12 +135,16 @@ export function rowToThread(row: ThreadRow): Thread {
 export function rowToMessage(row: MessageRow): Message {
   const retry =
     row.status === 'error' && row.resume_retry_json ? JSON.parse(row.resume_retry_json) : null
+  const recipientAgentIds = row.recipient_agent_ids_json
+    ? (JSON.parse(row.recipient_agent_ids_json) as string[])
+    : []
   return {
     id: row.id,
     threadId: row.thread_id,
     senderType: row.sender_type,
     senderAgentId: row.sender_agent_id,
     targetAgentId: row.target_agent_id,
+    ...(recipientAgentIds.length > 0 ? { recipientAgentIds } : {}),
     content: row.content,
     attachments: row.attachments_json
       ? (JSON.parse(row.attachments_json) as Message['attachments'])

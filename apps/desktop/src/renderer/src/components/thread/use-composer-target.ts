@@ -1,15 +1,15 @@
 import type { Agent } from '@cowoo/shared'
 import { useMemo } from 'react'
+import { EMPTY_MESSAGES, EMPTY_QUEUE, useThreadMessagesStore } from '@/state/thread-messages-store'
+import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { useThreadMessagesStore, EMPTY_MESSAGES, EMPTY_QUEUE } from '@/state/thread-messages-store'
 import {
   findMentionedAgents,
   insertAgentMention,
   lastAddressedAgent
 } from './composer-mention-parser'
 
-import { useThreadHandoffsStore, EMPTY_HANDOFFS } from '@/state/thread-handoffs-store'
-
+/** Legacy `@` quick-dispatch targeting: recipients are parsed from the draft text. */
 export function useComposerTarget(
   agents: readonly Agent[],
   directAgent: Agent | undefined,
@@ -35,12 +35,13 @@ export function useComposerTarget(
   return { pickerAgents, activeTarget }
 }
 
+/** Default assignee for a fresh composer: the most recently addressed agent, else the manager. */
 export function useDefaultComposerAgent(
   projectId: string,
   threadId: string,
   agents: readonly Agent[],
   direct?: Agent
-) {
+): { agent: Agent | undefined; mention: string } {
   const managerId = useWorkspaceStore(
     (s) => s.projects.find((p) => p.id === projectId)?.managerAgentId
   )
@@ -55,7 +56,11 @@ export function useDefaultComposerAgent(
         handoffs
       )
   )
-  const agent = recent ?? agents.find((a) => a.id === managerId)
+  const agent =
+    recent ??
+    agents.find((a) => a.id === managerId) ??
+    agents.find((a) => a.scope !== 'builtin') ??
+    agents[0]
   const mention =
     !direct && agent
       ? insertAgentMention('', agent.name, { start: 0, end: 0 }, agents).nextText

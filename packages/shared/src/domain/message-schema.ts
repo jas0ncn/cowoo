@@ -70,6 +70,7 @@ export const MessageSchema = z.object({
   senderType: MessageSenderTypeSchema,
   senderAgentId: z.string().nullable(),
   targetAgentId: z.string().nullable(),
+  recipientAgentIds: z.array(z.string().min(1)).optional(),
   content: z.string(),
   attachments: z.array(MessageImageAttachmentSchema).optional(),
   diffReferences: z.array(DiffQuoteReferenceSchema).optional(),

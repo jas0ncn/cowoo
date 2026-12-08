@@ -112,6 +112,7 @@ Archiving removes the agent from workspace rosters, mentions, and handoff target
 * The composer has an **Assign to** row above the editor (`Assign to: [Agent A ×] [Agent B ×] [+ Add]`). The agents listed there are the message's recipients — **only those explicit assignees receive the message and wake up**.
 * **Body `@` is a reference, not a dispatch.** An agent mentioned inside the message text (for example, asking another agent "why isn't `@Tool Module Expert` handling this?") is rendered as a reference and never wakes that agent. Recipients are always chosen from the assignee row, never inferred from prose.
 * **Multiple assignees run in parallel.** Selecting several agents produces one turn per idle recipient (busy recipients queue their turn), so parallel work no longer depends on how many `@` mentions appear in the text.
+* **Dispatch mode setting.** Settings → Chat → Composer exposes a **Composer dispatch** choice: **Explicit assignee** (default, the row above) or **Quick @ mention** (legacy: recipients are parsed from `@` mentions in the message and the row is hidden). The choice persists locally and applies to every task thread.
 * Direct chats hide the assignee row and keep a fixed single recipient.
 * Non-recipient agents never pay tokens to read another agent's prompts or intermediate tool logs.
 * Within a Thread, each `(Thread, Agent)` pair maintains its own persistent native session (`resume`), preserving continuity for that agent's work while staying insulated from teammates' noisy intermediate execution traces.

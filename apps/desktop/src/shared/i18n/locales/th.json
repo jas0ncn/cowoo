@@ -160,6 +160,10 @@
     "installed": "ติดตั้งแล้ว",
     "notInstalled": "ยังไม่ได้ติดตั้ง",
     "composerPlaceholder": "พิมพ์ @ เพื่อกล่าวถึงเอเจนต์ ทักษะ ไฟล์ หรือโฟลเดอร์…",
+    "assignTo": "มอบหมายให้",
+    "addAssignee": "เพิ่มผู้รับ",
+    "removeAssignee": "ลบ {{name}}",
+    "assignedTo": "มอบหมายให้",
     "mentionHeader": "กล่าวถึงเอเจนต์ ทักษะ ไฟล์ หรือโฟลเดอร์",
     "mentionAgent": "กล่าวถึงเอเจนต์ (@)",
     "contextWindow": "หน้าต่างบริบท",
@@ -495,7 +499,14 @@
     "notifyMode": "การส่ง",
     "notifyModeOff": "ปิด",
     "notifyModeWhenUnfocused": "เมื่อหน้าต่างไม่ถูกโฟกัส",
-    "notifyModeAlways": "เสมอ"
+    "notifyModeAlways": "เสมอ",
+    "composerDispatch": "วิธีการมอบหมายงาน",
+    "composerDispatchHint": "เลือกวิธีระบุเอเจนต์: แถวผู้รับที่ชัดเจน หรือการกล่าวถึง @ แบบเร็วในข้อความ",
+    "composerDispatchAssignee": "ผู้รับที่ชัดเจน",
+    "composerDispatchMention": "กล่าวถึง @ แบบเร็ว",
+    "chatNav": "แชต",
+    "chat": "แชต",
+    "composerGroup": "Composer"
   },
   "updates": {
     "groupTitle": "การอัปเดต",

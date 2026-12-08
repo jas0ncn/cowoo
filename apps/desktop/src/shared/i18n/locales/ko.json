@@ -160,6 +160,10 @@
     "installed": "설치됨",
     "notInstalled": "설치되지 않음",
     "composerPlaceholder": "@를 입력하여 에이전트, 스킬, 파일 또는 폴더 멘션…",
+    "assignTo": "할당 대상",
+    "addAssignee": "담당자 추가",
+    "removeAssignee": "{{name}} 제거",
+    "assignedTo": "할당됨",
     "mentionHeader": "에이전트, 스킬, 파일 또는 폴더 멘션",
     "mentionAgent": "에이전트 멘션(@)",
     "contextWindow": "컨텍스트 창",
@@ -495,7 +499,14 @@
     "notifyMode": "알림 방식",
     "notifyModeOff": "끔",
     "notifyModeWhenUnfocused": "창이 비활성일 때",
-    "notifyModeAlways": "항상"
+    "notifyModeAlways": "항상",
+    "composerDispatch": "작업 할당 방식",
+    "composerDispatchHint": "에이전트 지정 방식을 선택하세요: 명시적 담당자 행 또는 메시지에서 @로 빠르게 할당.",
+    "composerDispatchAssignee": "명시적 담당자",
+    "composerDispatchMention": "@ 빠른 할당",
+    "chatNav": "채팅",
+    "chat": "채팅",
+    "composerGroup": "Composer"
   },
   "updates": {
     "groupTitle": "업데이트",

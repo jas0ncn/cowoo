@@ -168,6 +168,10 @@
     "installed": "Установлен",
     "notInstalled": "Не установлен",
     "composerPlaceholder": "Введите @, чтобы упомянуть агента, навык, файл или папку…",
+    "assignTo": "Назначить",
+    "addAssignee": "Добавить получателя",
+    "removeAssignee": "Удалить {{name}}",
+    "assignedTo": "Назначено",
     "mentionHeader": "Упомянуть агента, навык, файл или папку",
     "mentionAgent": "Упомянуть агента (@)",
     "contextWindow": "Контекстное окно",
@@ -503,7 +507,14 @@
     "notifyMode": "Способ",
     "notifyModeOff": "Выкл.",
     "notifyModeWhenUnfocused": "Когда окно неактивно",
-    "notifyModeAlways": "Всегда"
+    "notifyModeAlways": "Всегда",
+    "composerDispatch": "Назначение задач",
+    "composerDispatchHint": "Выберите, как адресовать агентов: явная строка получателей или быстрые @-упоминания в сообщении.",
+    "composerDispatchAssignee": "Явный получатель",
+    "composerDispatchMention": "Быстрое @-упоминание",
+    "chatNav": "Чат",
+    "chat": "Чат",
+    "composerGroup": "Composer"
   },
   "updates": {
     "groupTitle": "Обновления",
