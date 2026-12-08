@@ -1,31 +1,60 @@
+import type {
+  DaemonRuntimeInfo,
+  ExternalSessionAccessPolicy,
+  ExternalSessionSettingsResponse,
+  SessionTranscriptPage,
+  UpdateExternalSessionSettingsInput
+} from '@cowoo/shared'
 import { create } from 'zustand'
-import { useUiShellStore } from './ui-shell-store'
 import {
   enqueueExternalSessionSettingsRequest,
-  fetchExternalSessions,
   fetchExternalSessionSettings,
   fetchExternalTranscript,
-  mergeExternalSessionsPage,
   patchExternalSessionSettings,
   setExternalSessionWatch,
-  type ActiveExternalSession,
-  type ExternalSessionsState
+  type ActiveExternalSession
 } from './external-sessions-client'
+import {
+  createExternalSessionsListSlice,
+  type ExternalSessionsListSlice
+} from './external-sessions-list-slice'
+import { useUiShellStore } from './ui-shell-store'
 
 export type { ActiveExternalSession }
 
-const PAGE_SIZE = 30
-const LIST_FRESH_MS = 10_000
-let policyRevision = 0
-let listRequestSeq = 0
-let listRequest = { key: '', freshUntil: 0 }
+export interface ExternalSessionsState extends ExternalSessionsListSlice {
+  activeExternalSession: ActiveExternalSession | null
+  transcript: SessionTranscriptPage | null
+  transcriptLoading: boolean
+  loadingOlder: boolean
+  transcriptError: string | null
+  hasUnseenUpdate: boolean
+  settingsResponse: ExternalSessionSettingsResponse | null
+  settingsScanStatus: 'idle' | 'scanning' | 'failed'
+  pendingAccessPolicy: ExternalSessionAccessPolicy | null
+  settingsSaveFailed: boolean
+  openExternalSession(daemon: DaemonRuntimeInfo, target: ActiveExternalSession): Promise<void>
+  closeExternalSession(daemon: DaemonRuntimeInfo | null): void
+  refreshActiveTranscript(daemon: DaemonRuntimeInfo, silent?: boolean): Promise<void>
+  loadOlderTurns(daemon: DaemonRuntimeInfo): Promise<void>
+  markUpdateSeen(): void
+  notifyExternalSessionUpdated(
+    daemon: DaemonRuntimeInfo | null,
+    source: ActiveExternalSession['source'],
+    sessionId: string,
+    atBottom: boolean
+  ): void
+  loadSettings(daemon: DaemonRuntimeInfo): Promise<void>
+  updateSettings(
+    daemon: DaemonRuntimeInfo,
+    patch: UpdateExternalSessionSettingsInput
+  ): Promise<boolean>
+}
 
-export const useExternalSessionsStore = create<ExternalSessionsState>((set, get) => ({
-  externalSessions: null,
-  externalLoading: false,
-  externalQuery: '',
-  selectedGroup: 'all',
-  availableGroups: [],
+let policyRevision = 0
+
+export const useExternalSessionsStore = create<ExternalSessionsState>((set, get, store) => ({
+  ...createExternalSessionsListSlice(set, get, store),
   activeExternalSession: null,
   transcript: null,
   transcriptLoading: false,
@@ -36,69 +65,6 @@ export const useExternalSessionsStore = create<ExternalSessionsState>((set, get)
   settingsScanStatus: 'idle',
   pendingAccessPolicy: null,
   settingsSaveFailed: false,
-
-  setSelectedGroup: (selectedGroup) => set({ selectedGroup }),
-
-  setExternalQuery: (externalQuery) => set({ externalQuery }),
-
-  async loadExternalSessions(daemon, options = {}) {
-    const filter = options.group ?? get().selectedGroup
-    const query = options.query ?? get().externalQuery
-    const key = JSON.stringify([daemon.pid, daemon.startedAt, daemon.port, filter, query])
-    if (
-      options.reuse &&
-      key === listRequest.key &&
-      (get().externalLoading || listRequest.freshUntil > Date.now())
-    )
-      return
-    const seq = ++listRequestSeq
-    listRequest = { key, freshUntil: 0 }
-    set({ externalLoading: true })
-    try {
-      const data = await fetchExternalSessions(daemon, {
-        group: filter === 'all' ? undefined : filter,
-        query,
-        limit: PAGE_SIZE,
-        refresh: options.refresh
-      })
-      if (seq !== listRequestSeq) return
-      if (data.sessions.length) listRequest.freshUntil = Date.now() + LIST_FRESH_MS
-      const responseGroups = data.groups.map((group) => group.group)
-      const prevGroups = get().availableGroups
-      const shouldUpdateGroups =
-        (filter === 'all' && !query.trim()) ||
-        (prevGroups.length === 0 && responseGroups.length > 0)
-      set({
-        externalSessions: data,
-        externalLoading: false,
-        ...(shouldUpdateGroups && { availableGroups: responseGroups })
-      })
-    } catch {
-      if (seq === listRequestSeq) set({ externalLoading: false })
-    }
-  },
-
-  async loadMoreExternalSessions(daemon) {
-    const current = get().externalSessions
-    if (!current || !current.hasMore) return
-    const filter = get().selectedGroup
-    const query = get().externalQuery
-    const seq = listRequestSeq
-    try {
-      const data = await fetchExternalSessions(daemon, {
-        group: filter === 'all' ? undefined : filter,
-        query,
-        limit: PAGE_SIZE,
-        offset: current.sessions.length
-      })
-      if (seq !== listRequestSeq) return
-      const latest = get().externalSessions
-      if (!latest) return
-      set({ externalSessions: mergeExternalSessionsPage(latest, data) })
-    } catch {
-      // Ignore pagination errors.
-    }
-  },
 
   async openExternalSession(daemon, target) {
     useUiShellStore.getState().setWorkspaceView('chat')
@@ -122,8 +88,10 @@ export const useExternalSessionsStore = create<ExternalSessionsState>((set, get)
           activeExternalSession: { ...target, title: page.summary.title }
         })
         setExternalSessionWatch(daemon, target.source, target.sessionId, true)
-        const usage = { name: 'external_session_opened', source: target.source } as const
-        globalThis.window?.cowooDesktop?.recordUsage(usage)
+        globalThis.window?.cowooDesktop?.recordUsage({
+          name: 'external_session_opened',
+          source: target.source
+        } as const)
       }
     } catch (error) {
       set({
@@ -167,7 +135,7 @@ export const useExternalSessionsStore = create<ExternalSessionsState>((set, get)
   async loadOlderTurns(daemon) {
     const active = get().activeExternalSession
     const current = get().transcript
-    if (!active || !current || !current.hasMoreOlder || current.oldestTurnIndex === null) return
+    if (!active || !current?.hasMoreOlder || current.oldestTurnIndex === null) return
     set({ loadingOlder: true })
     try {
       const older = await fetchExternalTranscript(daemon, active.source, active.sessionId, {
@@ -202,7 +170,15 @@ export const useExternalSessionsStore = create<ExternalSessionsState>((set, get)
     set({ settingsScanStatus: 'scanning' })
     return enqueueExternalSessionSettingsRequest(() =>
       fetchExternalSessionSettings(daemon).then(
-        (settingsResponse) => set({ settingsResponse, settingsScanStatus: 'idle' }),
+        (settingsResponse) => {
+          set({ settingsResponse, settingsScanStatus: 'idle' })
+          const state = get()
+          const hasCache =
+            state.viewMode === 'by_project'
+              ? state.groupedSessions != null
+              : state.externalSessions != null
+          if (hasCache) void state.loadExternalSessions(daemon, { refresh: false, silent: true })
+        },
         () => set({ settingsScanStatus: 'failed' })
       )
     )
@@ -217,19 +193,22 @@ export const useExternalSessionsStore = create<ExternalSessionsState>((set, get)
           const sources = updated.sources ?? state.settingsResponse?.sources
           return {
             settingsResponse: sources ? { settings: updated.settings, sources } : null,
-            ...(revision === policyRevision && { pendingAccessPolicy: null })
+            ...(revision === policyRevision ? { pendingAccessPolicy: null } : {})
           }
         })
         return true
       } catch {
         if (revision !== null && revision !== policyRevision) return false
-        set({ settingsSaveFailed: true, ...(revision !== null && { pendingAccessPolicy: null }) })
+        set({
+          settingsSaveFailed: true,
+          ...(revision !== null ? { pendingAccessPolicy: null } : {})
+        })
         return false
       }
     })
     set({
       settingsSaveFailed: false,
-      ...(patch.accessPolicy && { pendingAccessPolicy: patch.accessPolicy })
+      ...(patch.accessPolicy ? { pendingAccessPolicy: patch.accessPolicy } : {})
     })
     return request
   }
