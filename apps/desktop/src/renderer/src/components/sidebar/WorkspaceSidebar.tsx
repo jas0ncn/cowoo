@@ -42,7 +42,11 @@ export function WorkspaceSidebar({ open }: WorkspaceSidebarProps) {
     const idle = window.requestIdleCallback(
       () => {
         const sessions = useExternalSessionsStore.getState()
-        if (!sessions.externalSessions && !sessions.externalLoading) {
+        const missingCache =
+          sessions.viewMode === 'by_project'
+            ? !sessions.groupedSessions
+            : !sessions.externalSessions
+        if (missingCache && !sessions.externalLoading) {
           void sessions.loadExternalSessions(daemon, { refresh: true, reuse: true })
         }
       },

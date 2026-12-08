@@ -1,39 +1,32 @@
-import type { ExternalSessionGroupKey } from '@cowoo/shared'
-import { LoaderCircle, Search, X } from 'lucide-react'
+import { Inbox, SearchX } from 'lucide-react'
 import { memo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SessionSourceIcon, sessionGroupLabel } from '@/components/thread/SessionSourceIcon'
-import { cn } from '@/lib/class-names'
-import type { ExternalSessionFilter } from '@/state/external-sessions-client'
+import { Button } from '@/components/ui/button'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { SidebarExternalSessionControls } from './SidebarExternalSessionControls'
+import { SidebarExternalSessionGroupList } from './SidebarExternalSessionGroupList'
 import { SidebarExternalSessionItem } from './SidebarExternalSessionItem'
-
-function pillClass(active: boolean) {
-  return cn(
-    'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
-    active
-      ? 'border-primary/30 bg-brand-soft text-brand-text'
-      : 'border-border/70 bg-background/50 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'
-  )
-}
 
 export const SidebarExternalSessionSection = memo(function SidebarExternalSessionSection() {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
+  const openSettings = useUiShellStore((s) => s.openSettings)
   const isChatView = useUiShellStore((s) => s.workspaceView === 'chat')
-  const data = useExternalSessionsStore((s) => s.externalSessions)
+  const compact = useUiShellStore((s) => s.compactSidebar)
+  const viewMode = useExternalSessionsStore((s) => s.viewMode)
+  const grouped = useExternalSessionsStore((s) => s.groupedSessions)
+  const flat = useExternalSessionsStore((s) => s.externalSessions)
   const loading = useExternalSessionsStore((s) => s.externalLoading)
   const query = useExternalSessionsStore((s) => s.externalQuery)
   const selectedGroup = useExternalSessionsStore((s) => s.selectedGroup)
   const availableGroups = useExternalSessionsStore((s) => s.availableGroups)
   const activeExternal = useExternalSessionsStore((s) => s.activeExternalSession)
-  const setQuery = useExternalSessionsStore((s) => s.setExternalQuery)
   const setSelectedGroup = useExternalSessionsStore((s) => s.setSelectedGroup)
   const loadSessions = useExternalSessionsStore((s) => s.loadExternalSessions)
   const loadMore = useExternalSessionsStore((s) => s.loadMoreExternalSessions)
-
+  const resetFilters = useExternalSessionsStore((s) => s.resetExternalFilters)
   const mountedRef = useRef(false)
   const prevQueryRef = useRef(query)
 
@@ -53,90 +46,79 @@ export const SidebarExternalSessionSection = memo(function SidebarExternalSessio
       return () => window.clearTimeout(timer)
     }
     void loadSessions(daemon, { group: selectedGroup, query })
-  }, [daemon, selectedGroup, query, loadSessions])
+  }, [daemon, selectedGroup, query, viewMode, loadSessions])
 
-  const sessions = data?.sessions ?? []
-  const filterGroups: readonly ExternalSessionGroupKey[] =
-    availableGroups.length > 0 ? availableGroups : (data?.groups.map((g) => g.group) ?? [])
-
-  const handleSelectFilter = (next: ExternalSessionFilter) => {
-    if (next !== selectedGroup) setSelectedGroup(next)
-  }
+  const sessions = flat?.sessions ?? []
+  const filterGroups =
+    availableGroups.length > 0 ? availableGroups : (flat?.groups.map((g) => g.group) ?? [])
+  const hasFilters = query.trim().length > 0 || selectedGroup !== 'all'
+  const projectEmpty =
+    viewMode === 'by_project' &&
+    !loading &&
+    grouped != null &&
+    grouped.groups.length === 0 &&
+    !grouped.ungrouped
+  const timeEmpty = viewMode === 'by_time' && !loading && sessions.length === 0
+  const isEmpty = projectEmpty || timeEmpty
 
   return (
     <section className="space-y-2">
-      <div className="relative">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-        />
-        <input
-          type="text"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('externalSessions.searchPlaceholder', 'Search external sessions…')}
-          aria-label={t('externalSessions.searchPlaceholder', 'Search external sessions…')}
-          className="h-7.5 w-full rounded-lg border border-border/70 bg-background/70 pr-7 pl-7.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
-        />
-        {query && (
-          <button
-            type="button"
-            aria-label={t('common.clear', 'Clear')}
-            onClick={() => setQuery('')}
-            className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          >
-            <X className="size-3" />
-          </button>
-        )}
-      </div>
-
-      {filterGroups.length > 0 && (
-        <div
-          role="group"
-          aria-label={t('externalSessions.sidebarTitle', 'External Sessions')}
-          className="flex items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <button
-            type="button"
-            aria-pressed={selectedGroup === 'all'}
-            onClick={() => handleSelectFilter('all')}
-            className={pillClass(selectedGroup === 'all')}
-          >
-            {t('externalSessions.filterAll', 'All')}
-          </button>
-          {filterGroups.map((group) => (
-            <button
-              key={group}
-              type="button"
-              aria-pressed={selectedGroup === group}
-              onClick={() => handleSelectFilter(group)}
-              className={pillClass(selectedGroup === group)}
-            >
-              <SessionSourceIcon source={group} className="size-3" />
-              <span>{sessionGroupLabel(group)}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <SidebarExternalSessionControls
+        filterGroups={filterGroups}
+        selectedGroup={selectedGroup}
+        onSelectGroup={(next) => {
+          if (next !== selectedGroup) setSelectedGroup(next)
+        }}
+      />
 
       {loading ? (
-        <p
-          role="status"
-          className="flex items-center gap-2 px-2 py-2 text-xs text-muted-foreground"
-        >
-          <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 motion-safe:animate-spin" />
-          {t('common.loading', 'Loading…')}
-        </p>
-      ) : sessions.length === 0 ? (
-        <p className="px-2 py-2 text-xs text-muted-foreground">
-          {t('externalSessions.emptyGlobal', 'No external sessions found.')}
-        </p>
+        <div role="status" aria-busy="true" className="space-y-3 px-1 py-1">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="space-y-1.5">
+              <div className="h-5 rounded-md bg-muted/60 motion-safe:animate-pulse" />
+              <div className="ml-4 h-4 rounded-md bg-muted/60 motion-safe:animate-pulse" />
+              <div className="ml-4 h-4 w-4/5 rounded-md bg-muted/60 motion-safe:animate-pulse" />
+            </div>
+          ))}
+        </div>
+      ) : isEmpty ? (
+        <div className="flex flex-col items-center gap-2 px-2 py-6 text-center">
+          {hasFilters ? (
+            <>
+              <SearchX className="size-5 text-muted-foreground/50" />
+              <p className="text-xs text-muted-foreground">
+                {t('externalSessions.emptyFiltered', 'No matching external sessions.')}
+              </p>
+              <Button variant="outline" size="xs" onClick={() => resetFilters()}>
+                {t('externalSessions.resetFilters', 'Clear filters')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Inbox className="size-5 text-muted-foreground/50" />
+              <p className="text-xs text-muted-foreground">
+                {t('externalSessions.emptyGlobal', 'No external sessions found.')}
+              </p>
+              <Button
+                variant="link"
+                size="xs"
+                onClick={() => openSettings('externalSessions')}
+              >
+                {t('externalSessions.manageSources', 'Manage sources in Settings')}
+              </Button>
+            </>
+          )}
+        </div>
+      ) : viewMode === 'by_project' ? (
+        <SidebarExternalSessionGroupList />
       ) : (
         <ul className="space-y-0.5">
           {sessions.map((session) => (
             <SidebarExternalSessionItem
               key={session.sessionKey}
               session={session}
+              compact={compact}
+              showProjectSubtitle
               active={
                 isChatView &&
                 activeExternal?.source === session.source &&
@@ -144,7 +126,7 @@ export const SidebarExternalSessionSection = memo(function SidebarExternalSessio
               }
             />
           ))}
-          {data?.hasMore && daemon && (
+          {flat?.hasMore && daemon && (
             <li>
               <button
                 type="button"
