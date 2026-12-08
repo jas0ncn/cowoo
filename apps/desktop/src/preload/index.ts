@@ -14,6 +14,9 @@ import type {
   ClearBrowserDataInput,
   DaemonLogExportResult,
   DaemonRuntimeInfo,
+  DesktopNotificationPayload,
+  NotificationClick,
+  NotificationPermissionStatus,
   PickedBrowserElement,
   RecordBrowserHistoryInput,
   SupportedUiLocale,
@@ -44,6 +47,10 @@ export interface CowooDesktopBridge {
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void
+  showNotification(payload: DesktopNotificationPayload): Promise<void>
+  onNotificationClicked(listener: (payload: NotificationClick) => void): () => void
+  getNotificationPermission(): Promise<NotificationPermissionStatus>
+  requestNotificationPermission(): Promise<NotificationPermissionStatus>
   browser: {
     ensureTab(tabId: string, url: string): Promise<BrowserTabState | null>
     navigate(tabId: string, url: string): Promise<BrowserTabState | null>
@@ -125,6 +132,15 @@ const bridge: CowooDesktopBridge = {
     ipcRenderer.on('cowoo:update-state', wrapped)
     return () => ipcRenderer.off('cowoo:update-state', wrapped)
   },
+  showNotification: (payload) => ipcRenderer.invoke('cowoo:show-notification', payload),
+  onNotificationClicked: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, payload: NotificationClick) =>
+      listener(payload)
+    ipcRenderer.on('cowoo:notification-clicked', wrapped)
+    return () => ipcRenderer.off('cowoo:notification-clicked', wrapped)
+  },
+  getNotificationPermission: () => ipcRenderer.invoke('cowoo:get-notification-permission'),
+  requestNotificationPermission: () => ipcRenderer.invoke('cowoo:request-notification-permission'),
   browser: {
     ensureTab: (tabId, url) => ipcRenderer.invoke('cowoo:browser-ensure-tab', tabId, url),
     navigate: (tabId, url) => ipcRenderer.invoke('cowoo:browser-navigate', tabId, url),

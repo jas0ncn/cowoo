@@ -466,7 +466,26 @@
     "quotaDisplayRemaining": "可用额度",
     "quotaDisplayUsed": "已用额度",
     "detectedEngineAccounts": "已检测到的 Agent 账号与用量",
-    "noDetectedEngineAccounts": "暂未检测到支持额度查询的 Agent 引擎。"
+    "noDetectedEngineAccounts": "暂未检测到支持额度查询的 Agent 引擎。",
+    "notificationsNav": "通知",
+    "notificationsGeneral": "常规",
+    "notifyMaster": "桌面通知",
+    "notifyMasterHint": "在后台有 Cowoo 动态时显示系统原生通知。",
+    "notifySound": "通知声音",
+    "notifySoundHint": "每次提醒时播放系统通知音。",
+    "notifyGroupActivity": "任务动态",
+    "notifyGroupAttention": "需要你处理",
+    "notifyGroupFailures": "失败",
+    "notifyTurnCompleted": "任务完成",
+    "notifyAutomationFinished": "自动化完成",
+    "notifyApprovalRequired": "需要审批",
+    "notifyQuestionAsked": "提出问题",
+    "notifyHandoffConfirmation": "交接确认",
+    "notifyTurnFailed": "任务失败",
+    "notifyMode": "通知方式",
+    "notifyModeOff": "关闭",
+    "notifyModeWhenUnfocused": "窗口聚焦不通知",
+    "notifyModeAlways": "始终通知"
   },
   "updates": {
     "groupTitle": "更新",
@@ -630,7 +649,12 @@
     "fullDiskAccessHint": "隐私与安全性 → 完全磁盘访问权限 → Cowoo",
     "permissionGranted": "已授权",
     "permissionNeeded": "未授权",
-    "recheckPermission": "重新检查"
+    "recheckPermission": "重新检查",
+    "notificationsTitle": "桌面通知",
+    "notificationsDescription": "当 Agent 完成、需要审批、提出问题或自动化完成时，通过系统原生通知提醒你。",
+    "notificationBlocked": "已阻止",
+    "notificationNotRequested": "未请求",
+    "permissionUnsupported": "不支持"
   },
   "welcomeScene": {
     "thread": "登录流程审查",
@@ -847,5 +871,15 @@
     "error_unsupported_cli_version": "CLI 版本过低，无法安全查询用量，请先升级。",
     "error_network": "无法连接用量查询接口。",
     "error_unknown": "暂无法获取用量信息。"
+  },
+  "notifications": {
+    "someThread": "一个会话",
+    "anAgent": "某个 Agent",
+    "anAutomation": "某个自动化",
+    "agentFinished": "{{agent}} 已完成",
+    "agentFailed": "{{agent}} 失败",
+    "questionFallback": "{{agent}} 提出了问题",
+    "detailFallback": "打开 Cowoo 查看详情。",
+    "turnCompletedBatchCount": "{{total}} 条回复"
   }
 }

@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/class-names'
+import { NotificationPermissionRow } from './NotificationPermissionRow'
 
 interface RecommendedPermission {
   title: string
@@ -51,6 +52,7 @@ export function WelcomePermissions({
         )}
       </DialogDescription>
       <ul className="mt-5 divide-y divide-border rounded-xl border border-border bg-card">
+        <NotificationPermissionRow />
         {isMac && <PermissionRow permission={fullDiskAccess} />}
         {usage.settings?.available && (
           <li className="px-4 py-1.5">

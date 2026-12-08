@@ -2,6 +2,7 @@ import type { DaemonWsEvent } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
 import { BrowserSyncBridge } from '@/app-shell/BrowserSyncBridge'
 import { useDaemonWebSocket } from '@/app-shell/use-daemon-websocket'
+import { useNotificationDispatch } from '@/app-shell/use-notifications'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useAppUpdateStore } from '@/state/app-update-store'
 import { useAutomationsStore } from '@/state/automations-store'
@@ -29,6 +30,7 @@ export function DaemonSyncBridge() {
   const removeInteraction = useThreadInteractionsStore((s) => s.removeInteraction)
   const hydrateUpdateState = useAppUpdateStore((s) => s.hydrate)
   const setUpdateState = useAppUpdateStore((s) => s.setUpdateState)
+  const dispatchNotifications = useNotificationDispatch()
 
   useEffect(() => {
     void bootstrap()
@@ -45,6 +47,7 @@ export function DaemonSyncBridge() {
   const handleEventsBatch = useCallback(
     (events: readonly DaemonWsEvent[]) => {
       applyDaemonEventsBatch(events)
+      dispatchNotifications(events)
       for (const event of events) {
         if (event.kind === 'usage_event') {
           window.cowooDesktop?.recordUsage(event.event)
@@ -111,6 +114,7 @@ export function DaemonSyncBridge() {
       addInteraction,
       applyDaemonEventsBatch,
       applyHandoffUpdated,
+      dispatchNotifications,
       removeInteraction,
       updateThreadStatus,
       upsertAgent,

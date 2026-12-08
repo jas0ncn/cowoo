@@ -14,6 +14,9 @@ import type {
   ClearBrowserDataInput,
   DaemonLogExportResult,
   DaemonRuntimeInfo,
+  DesktopNotificationPayload,
+  NotificationClick,
+  NotificationPermissionStatus,
   PickedBrowserElement,
   RecordBrowserHistoryInput,
   SupportedUiLocale,
@@ -43,6 +46,10 @@ export interface CowooDesktopBridge {
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void
+  showNotification(payload: DesktopNotificationPayload): Promise<void>
+  onNotificationClicked(listener: (payload: NotificationClick) => void): () => void
+  getNotificationPermission(): Promise<NotificationPermissionStatus>
+  requestNotificationPermission(): Promise<NotificationPermissionStatus>
   browser: {
     ensureTab(tabId: string, url: string): Promise<BrowserTabState | null>
     navigate(tabId: string, url: string): Promise<BrowserTabState | null>

@@ -18,6 +18,7 @@ import { DaemonSupervisor } from './daemon-lifecycle.js'
 import { registerDaemonLogExport } from './daemon-log-export.js'
 import { setMainUiLanguage } from './i18n/main-i18n.js'
 import { registerAppMenu } from './menu/register-app-menu.js'
+import { registerNotificationIpc } from './notifications/register-notification-ipc.js'
 import { AppUpdaterController } from './updater/app-updater.js'
 import { UsageStatistics } from './usage-statistics.js'
 
@@ -44,6 +45,7 @@ const usageStatistics = new UsageStatistics(
 )
 let mainWindow: BrowserWindow | null = null
 registerDaemonLogExport(() => mainWindow)
+registerNotificationIpc(() => mainWindow)
 const browserViewManager = new BrowserViewManager(() => mainWindow)
 const browserPolicyController = new BrowserPolicyController(() => mainWindow)
 

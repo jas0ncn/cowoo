@@ -466,7 +466,26 @@
     "quotaDisplayRemaining": "Remaining",
     "quotaDisplayUsed": "Used",
     "detectedEngineAccounts": "Detected Engine Accounts",
-    "noDetectedEngineAccounts": "No quota-capable Agent engines detected."
+    "noDetectedEngineAccounts": "No quota-capable Agent engines detected.",
+    "notificationsNav": "通知",
+    "notificationsGeneral": "一般",
+    "notifyMaster": "デスクトップ通知",
+    "notifyMasterHint": "バックグラウンドで Cowoo のアクティビティがあると OS のネイティブ通知を表示します。",
+    "notifySound": "通知サウンド",
+    "notifySoundHint": "アラートごとにシステム通知音を再生します。",
+    "notifyGroupActivity": "タスクの状況",
+    "notifyGroupAttention": "確認が必要",
+    "notifyGroupFailures": "失敗",
+    "notifyTurnCompleted": "ターン完了",
+    "notifyAutomationFinished": "自動化の完了",
+    "notifyApprovalRequired": "承認が必要",
+    "notifyQuestionAsked": "質問あり",
+    "notifyHandoffConfirmation": "引き継ぎの確認",
+    "notifyTurnFailed": "ターン失敗",
+    "notifyMode": "通知方法",
+    "notifyModeOff": "オフ",
+    "notifyModeWhenUnfocused": "ウィンドウが非アクティブのとき",
+    "notifyModeAlways": "常に"
   },
   "updates": {
     "groupTitle": "アップデート",
@@ -630,7 +649,12 @@
     "fullDiskAccessHint": "プライバシーとセキュリティ → フルディスクアクセス → Cowoo",
     "permissionGranted": "Granted",
     "permissionNeeded": "Not granted",
-    "recheckPermission": "Check again"
+    "recheckPermission": "Check again",
+    "notificationsTitle": "デスクトップ通知",
+    "notificationsDescription": "エージェントの完了、承認の必要、質問、自動化の完了を OS のネイティブ通知で知らせます。",
+    "notificationBlocked": "ブロック中",
+    "notificationNotRequested": "未リクエスト",
+    "permissionUnsupported": "非対応"
   },
   "welcomeScene": {
     "thread": "ログイン機能のレビュー",
@@ -847,5 +871,15 @@
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage."
+  },
+  "notifications": {
+    "someThread": "ある会話",
+    "anAgent": "あるエージェント",
+    "anAutomation": "ある自動化",
+    "agentFinished": "{{agent}} が完了しました",
+    "agentFailed": "{{agent}} が失敗しました",
+    "questionFallback": "{{agent}} が質問しました",
+    "detailFallback": "Cowoo で詳細を確認してください。",
+    "turnCompletedBatchCount": "{{total}} 件の返信"
   }
 }

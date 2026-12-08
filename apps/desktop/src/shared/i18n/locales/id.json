@@ -466,7 +466,26 @@
     "quotaDisplayRemaining": "Remaining",
     "quotaDisplayUsed": "Used",
     "detectedEngineAccounts": "Detected Engine Accounts",
-    "noDetectedEngineAccounts": "No quota-capable Agent engines detected."
+    "noDetectedEngineAccounts": "No quota-capable Agent engines detected.",
+    "notificationsNav": "Notifikasi",
+    "notificationsGeneral": "Umum",
+    "notifyMaster": "Notifikasi desktop",
+    "notifyMasterHint": "Tampilkan notifikasi bawaan OS saat ada aktivitas Cowoo di latar belakang.",
+    "notifySound": "Suara notifikasi",
+    "notifySoundHint": "Putar suara notifikasi sistem pada setiap pemberitahuan.",
+    "notifyGroupActivity": "Aktivitas tugas",
+    "notifyGroupAttention": "Perlu perhatian Anda",
+    "notifyGroupFailures": "Kegagalan",
+    "notifyTurnCompleted": "Giliran selesai",
+    "notifyAutomationFinished": "Otomasi selesai",
+    "notifyApprovalRequired": "Perlu persetujuan",
+    "notifyQuestionAsked": "Mengajukan pertanyaan",
+    "notifyHandoffConfirmation": "Konfirmasi serah terima",
+    "notifyTurnFailed": "Giliran gagal",
+    "notifyMode": "Pengiriman",
+    "notifyModeOff": "Nonaktif",
+    "notifyModeWhenUnfocused": "Saat tidak fokus",
+    "notifyModeAlways": "Selalu"
   },
   "updates": {
     "groupTitle": "Pembaruan",
@@ -630,7 +649,12 @@
     "fullDiskAccessHint": "Privasi & Keamanan → Akses Disk Penuh → Cowoo",
     "permissionGranted": "Granted",
     "permissionNeeded": "Not granted",
-    "recheckPermission": "Check again"
+    "recheckPermission": "Check again",
+    "notificationsTitle": "Notifikasi Desktop",
+    "notificationsDescription": "Dapatkan pemberitahuan bawaan OS saat agen selesai, butuh persetujuan, mengajukan pertanyaan, atau otomasi selesai.",
+    "notificationBlocked": "Diblokir",
+    "notificationNotRequested": "Belum diminta",
+    "permissionUnsupported": "Tidak didukung"
   },
   "welcomeScene": {
     "thread": "Peninjauan alur masuk",
@@ -847,5 +871,15 @@
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage."
+  },
+  "notifications": {
+    "someThread": "sebuah percakapan",
+    "anAgent": "Seorang agen",
+    "anAutomation": "Sebuah otomasi",
+    "agentFinished": "{{agent}} selesai",
+    "agentFailed": "{{agent}} gagal",
+    "questionFallback": "{{agent}} mengajukan pertanyaan",
+    "detailFallback": "Buka Cowoo untuk melihat detail.",
+    "turnCompletedBatchCount": "{{total}} balasan"
   }
 }

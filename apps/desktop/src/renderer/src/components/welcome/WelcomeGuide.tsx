@@ -25,7 +25,7 @@ function GuidePages() {
   const { t } = useTranslation()
   const usage = useUsageStatistics()
   const isMac = window.cowooDesktop?.platform === 'darwin'
-  const guidePages = isMac || usage.settings?.available ? permissionPages : basePages
+  const guidePages = permissionPages
   const [index, setIndex] = useState(0)
   const page = guidePages[index]!
   const hasProject = useWorkspaceStore((s) => s.projects.length > 0)

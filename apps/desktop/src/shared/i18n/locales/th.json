@@ -466,7 +466,26 @@
     "quotaDisplayRemaining": "Remaining",
     "quotaDisplayUsed": "Used",
     "detectedEngineAccounts": "Detected Engine Accounts",
-    "noDetectedEngineAccounts": "No quota-capable Agent engines detected."
+    "noDetectedEngineAccounts": "No quota-capable Agent engines detected.",
+    "notificationsNav": "การแจ้งเตือน",
+    "notificationsGeneral": "ทั่วไป",
+    "notifyMaster": "การแจ้งเตือนบนเดสก์ท็อป",
+    "notifyMasterHint": "แสดงการแจ้งเตือนของระบบเมื่อมีกิจกรรม Cowoo อยู่เบื้องหลัง",
+    "notifySound": "เสียงแจ้งเตือน",
+    "notifySoundHint": "เล่นเสียงแจ้งเตือนของระบบทุกครั้งที่แจ้ง",
+    "notifyGroupActivity": "กิจกรรมงาน",
+    "notifyGroupAttention": "ต้องให้คุณดูแล",
+    "notifyGroupFailures": "ความล้มเหลว",
+    "notifyTurnCompleted": "รอบเสร็จสิ้น",
+    "notifyAutomationFinished": "ระบบอัตโนมัติเสร็จสิ้น",
+    "notifyApprovalRequired": "ต้องอนุมัติ",
+    "notifyQuestionAsked": "มีคำถาม",
+    "notifyHandoffConfirmation": "ยืนยันการส่งต่อ",
+    "notifyTurnFailed": "รอบล้มเหลว",
+    "notifyMode": "การส่ง",
+    "notifyModeOff": "ปิด",
+    "notifyModeWhenUnfocused": "เมื่อหน้าต่างไม่ถูกโฟกัส",
+    "notifyModeAlways": "เสมอ"
   },
   "updates": {
     "groupTitle": "การอัปเดต",
@@ -630,7 +649,12 @@
     "fullDiskAccessHint": "ความเป็นส่วนตัวและความปลอดภัย → การเข้าถึงดิสก์โดยสมบูรณ์ → Cowoo",
     "permissionGranted": "Granted",
     "permissionNeeded": "Not granted",
-    "recheckPermission": "Check again"
+    "recheckPermission": "Check again",
+    "notificationsTitle": "การแจ้งเตือนบนเดสก์ท็อป",
+    "notificationsDescription": "รับการแจ้งเตือนของระบบเมื่อเอเจนต์ทำงานเสร็จ ต้องการอนุมัติ ถามคำถาม หรือระบบอัตโนมัติเสร็จสิ้น",
+    "notificationBlocked": "ถูกบล็อก",
+    "notificationNotRequested": "ยังไม่ได้ขอ",
+    "permissionUnsupported": "ไม่รองรับ"
   },
   "welcomeScene": {
     "thread": "ตรวจสอบการเข้าสู่ระบบ",
@@ -847,5 +871,15 @@
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage."
+  },
+  "notifications": {
+    "someThread": "บทสนทนาหนึ่ง",
+    "anAgent": "เอเจนต์หนึ่ง",
+    "anAutomation": "ระบบอัตโนมัติหนึ่ง",
+    "agentFinished": "{{agent}} เสร็จสิ้น",
+    "agentFailed": "{{agent}} ล้มเหลว",
+    "questionFallback": "{{agent}} ถามคำถาม",
+    "detailFallback": "เปิด Cowoo เพื่อดูรายละเอียด",
+    "turnCompletedBatchCount": "{{total}} การตอบกลับ"
   }
 }

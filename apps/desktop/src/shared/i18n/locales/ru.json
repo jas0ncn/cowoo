@@ -474,7 +474,26 @@
     "quotaDisplayRemaining": "Remaining",
     "quotaDisplayUsed": "Used",
     "detectedEngineAccounts": "Detected Engine Accounts",
-    "noDetectedEngineAccounts": "No quota-capable Agent engines detected."
+    "noDetectedEngineAccounts": "No quota-capable Agent engines detected.",
+    "notificationsNav": "Уведомления",
+    "notificationsGeneral": "Общие",
+    "notifyMaster": "Уведомления на рабочем столе",
+    "notifyMasterHint": "Показывать системные уведомления об активности Cowoo в фоновом режиме.",
+    "notifySound": "Звук уведомлений",
+    "notifySoundHint": "Воспроизводить системный звук при каждом уведомлении.",
+    "notifyGroupActivity": "Активность задач",
+    "notifyGroupAttention": "Требует внимания",
+    "notifyGroupFailures": "Сбои",
+    "notifyTurnCompleted": "Ход завершён",
+    "notifyAutomationFinished": "Автоматизация завершена",
+    "notifyApprovalRequired": "Требуется одобрение",
+    "notifyQuestionAsked": "Задан вопрос",
+    "notifyHandoffConfirmation": "Подтверждение передачи",
+    "notifyTurnFailed": "Ход не удался",
+    "notifyMode": "Способ",
+    "notifyModeOff": "Выкл.",
+    "notifyModeWhenUnfocused": "Когда окно неактивно",
+    "notifyModeAlways": "Всегда"
   },
   "updates": {
     "groupTitle": "Обновления",
@@ -638,7 +657,12 @@
     "fullDiskAccessHint": "Конфиденциальность и безопасность → Полный доступ к диску → Cowoo",
     "permissionGranted": "Granted",
     "permissionNeeded": "Not granted",
-    "recheckPermission": "Check again"
+    "recheckPermission": "Check again",
+    "notificationsTitle": "Уведомления на рабочем столе",
+    "notificationsDescription": "Получайте системные уведомления, когда агент завершает работу, требует одобрения, задаёт вопрос или завершается автоматизация.",
+    "notificationBlocked": "Заблокировано",
+    "notificationNotRequested": "Не запрошено",
+    "permissionUnsupported": "Не поддерживается"
   },
   "welcomeScene": {
     "thread": "Проверка входа",
@@ -855,5 +879,15 @@
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage."
+  },
+  "notifications": {
+    "someThread": "беседа",
+    "anAgent": "Агент",
+    "anAutomation": "Автоматизация",
+    "agentFinished": "{{agent}} завершил",
+    "agentFailed": "{{agent}} ошибся",
+    "questionFallback": "{{agent}} задал вопрос",
+    "detailFallback": "Откройте Cowoo, чтобы посмотреть подробности.",
+    "turnCompletedBatchCount": "Ответов: {{total}}"
   }
 }

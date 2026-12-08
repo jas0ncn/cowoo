@@ -466,7 +466,26 @@
     "quotaDisplayRemaining": "Remaining",
     "quotaDisplayUsed": "Used",
     "detectedEngineAccounts": "Detected Engine Accounts",
-    "noDetectedEngineAccounts": "No quota-capable Agent engines detected."
+    "noDetectedEngineAccounts": "No quota-capable Agent engines detected.",
+    "notificationsNav": "Notifications",
+    "notificationsGeneral": "General",
+    "notifyMaster": "Desktop notifications",
+    "notifyMasterHint": "Show native OS notifications for Cowoo activity in the background.",
+    "notifySound": "Notification sound",
+    "notifySoundHint": "Play the system notification sound with each alert.",
+    "notifyGroupActivity": "Task activity",
+    "notifyGroupAttention": "Needs your attention",
+    "notifyGroupFailures": "Failures",
+    "notifyTurnCompleted": "Turn completed",
+    "notifyAutomationFinished": "Automation finished",
+    "notifyApprovalRequired": "Approval required",
+    "notifyQuestionAsked": "Question asked",
+    "notifyHandoffConfirmation": "Handoff confirmation",
+    "notifyTurnFailed": "Turn failed",
+    "notifyMode": "Delivery",
+    "notifyModeOff": "Off",
+    "notifyModeWhenUnfocused": "When unfocused",
+    "notifyModeAlways": "Always"
   },
   "updates": {
     "groupTitle": "Updates",
@@ -630,7 +649,12 @@
     "fullDiskAccessHint": "Privacy & Security → Full Disk Access → Cowoo",
     "permissionGranted": "Granted",
     "permissionNeeded": "Not granted",
-    "recheckPermission": "Check again"
+    "recheckPermission": "Check again",
+    "notificationsTitle": "Desktop Notifications",
+    "notificationsDescription": "Get native alerts when an agent finishes, needs approval, asks a question, or an automation completes.",
+    "notificationBlocked": "Blocked",
+    "notificationNotRequested": "Not requested",
+    "permissionUnsupported": "Unsupported"
   },
   "welcomeScene": {
     "thread": "Login review",
@@ -847,5 +871,15 @@
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage."
+  },
+  "notifications": {
+    "someThread": "a conversation",
+    "anAgent": "An agent",
+    "anAutomation": "An automation",
+    "agentFinished": "{{agent}} finished",
+    "agentFailed": "{{agent}} failed",
+    "questionFallback": "{{agent}} asked a question",
+    "detailFallback": "Open Cowoo to see the details.",
+    "turnCompletedBatchCount": "{{total}} replies"
   }
 }

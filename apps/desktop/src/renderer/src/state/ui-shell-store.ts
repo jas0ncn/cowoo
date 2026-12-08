@@ -7,6 +7,7 @@ import { setRendererUiLanguage } from '@/i18n/renderer-i18n'
 
 export type SettingsSectionId =
   | 'appearance'
+  | 'notifications'
   | 'privacy'
   | 'engines'
   | 'agentAccounts'

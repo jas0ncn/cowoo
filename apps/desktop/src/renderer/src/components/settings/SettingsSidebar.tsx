@@ -3,6 +3,7 @@ import { useSidebarResize } from '@/app-shell/use-sidebar-resize'
 import {
   Archive,
   ArrowLeft,
+  Bell,
   Cpu,
   Globe,
   History,
@@ -40,7 +41,12 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
   )
 
   const generalItems: readonly NavItem[] = [
-    { id: 'appearance', label: t('settings.appearance', 'Appearance'), icon: Palette }
+    { id: 'appearance', label: t('settings.appearance', 'Appearance'), icon: Palette },
+    {
+      id: 'notifications',
+      label: t('settings.notificationsNav', 'Notifications'),
+      icon: Bell
+    }
   ]
 
   const workspaceItems: readonly NavItem[] = [

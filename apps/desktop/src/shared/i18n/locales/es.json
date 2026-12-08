@@ -470,7 +470,26 @@
     "quotaDisplayRemaining": "Remaining",
     "quotaDisplayUsed": "Used",
     "detectedEngineAccounts": "Detected Engine Accounts",
-    "noDetectedEngineAccounts": "No quota-capable Agent engines detected."
+    "noDetectedEngineAccounts": "No quota-capable Agent engines detected.",
+    "notificationsNav": "Notificaciones",
+    "notificationsGeneral": "General",
+    "notifyMaster": "Notificaciones de escritorio",
+    "notifyMasterHint": "Mostrar notificaciones nativas del sistema cuando haya actividad de Cowoo en segundo plano.",
+    "notifySound": "Sonido de notificación",
+    "notifySoundHint": "Reproducir el sonido del sistema con cada aviso.",
+    "notifyGroupActivity": "Actividad de tareas",
+    "notifyGroupAttention": "Requiere tu atención",
+    "notifyGroupFailures": "Fallos",
+    "notifyTurnCompleted": "Turno completado",
+    "notifyAutomationFinished": "Automatización completada",
+    "notifyApprovalRequired": "Aprobación requerida",
+    "notifyQuestionAsked": "Pregunta realizada",
+    "notifyHandoffConfirmation": "Confirmación de traspaso",
+    "notifyTurnFailed": "Turno fallido",
+    "notifyMode": "Entrega",
+    "notifyModeOff": "Desactivado",
+    "notifyModeWhenUnfocused": "Cuando no está enfocado",
+    "notifyModeAlways": "Siempre"
   },
   "updates": {
     "groupTitle": "Actualizaciones",
@@ -634,7 +653,12 @@
     "fullDiskAccessHint": "Privacidad y seguridad → Acceso total al disco → Cowoo",
     "permissionGranted": "Granted",
     "permissionNeeded": "Not granted",
-    "recheckPermission": "Check again"
+    "recheckPermission": "Check again",
+    "notificationsTitle": "Notificaciones de escritorio",
+    "notificationsDescription": "Recibe alertas nativas cuando un agente termina, necesita aprobación, hace una pregunta o se completa una automatización.",
+    "notificationBlocked": "Bloqueado",
+    "notificationNotRequested": "No solicitado",
+    "permissionUnsupported": "No compatible"
   },
   "welcomeScene": {
     "thread": "Revisión del inicio de sesión",
@@ -851,5 +875,15 @@
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage."
+  },
+  "notifications": {
+    "someThread": "una conversación",
+    "anAgent": "Un agente",
+    "anAutomation": "Una automatización",
+    "agentFinished": "{{agent}} terminó",
+    "agentFailed": "{{agent}} falló",
+    "questionFallback": "{{agent}} hizo una pregunta",
+    "detailFallback": "Abre Cowoo para ver los detalles.",
+    "turnCompletedBatchCount": "{{total}} respuestas"
   }
 }

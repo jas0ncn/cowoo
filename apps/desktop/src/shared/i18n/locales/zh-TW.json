@@ -466,7 +466,26 @@
     "quotaDisplayRemaining": "可用額度",
     "quotaDisplayUsed": "已用額度",
     "detectedEngineAccounts": "已偵測到的 Agent 帳號與用量",
-    "noDetectedEngineAccounts": "尚未偵測到支援額度查詢的 Agent 引擎。"
+    "noDetectedEngineAccounts": "尚未偵測到支援額度查詢的 Agent 引擎。",
+    "notificationsNav": "通知",
+    "notificationsGeneral": "一般",
+    "notifyMaster": "桌面通知",
+    "notifyMasterHint": "在背景有 Cowoo 動態時顯示系統原生通知。",
+    "notifySound": "通知音效",
+    "notifySoundHint": "每次提醒時播放系統通知音效。",
+    "notifyGroupActivity": "任務動態",
+    "notifyGroupAttention": "需要你處理",
+    "notifyGroupFailures": "失敗",
+    "notifyTurnCompleted": "任務完成",
+    "notifyAutomationFinished": "自動化完成",
+    "notifyApprovalRequired": "需要核准",
+    "notifyQuestionAsked": "提出問題",
+    "notifyHandoffConfirmation": "交接確認",
+    "notifyTurnFailed": "任務失敗",
+    "notifyMode": "通知方式",
+    "notifyModeOff": "關閉",
+    "notifyModeWhenUnfocused": "視窗聚焦時不通知",
+    "notifyModeAlways": "一律通知"
   },
   "updates": {
     "groupTitle": "更新",
@@ -630,7 +649,12 @@
     "fullDiskAccessHint": "隱私權與安全性 → 完整磁碟取用權限 → Cowoo",
     "permissionGranted": "已授權",
     "permissionNeeded": "未授權",
-    "recheckPermission": "重新檢查"
+    "recheckPermission": "重新檢查",
+    "notificationsTitle": "桌面通知",
+    "notificationsDescription": "當 Agent 完成、需要核准、提出問題或自動化完成時，透過系統原生通知提醒你。",
+    "notificationBlocked": "已封鎖",
+    "notificationNotRequested": "未請求",
+    "permissionUnsupported": "不支援"
   },
   "welcomeScene": {
     "thread": "登入流程審查",
@@ -847,5 +871,15 @@
     "error_unsupported_cli_version": "CLI 版本過低，無法安全查詢用量，請先升級。",
     "error_network": "無法連線至用量查詢介面。",
     "error_unknown": "暫時無法取得用量資訊。"
+  },
+  "notifications": {
+    "someThread": "一個會話",
+    "anAgent": "某個 Agent",
+    "anAutomation": "某個自動化",
+    "agentFinished": "{{agent}} 已完成",
+    "agentFailed": "{{agent}} 失敗",
+    "questionFallback": "{{agent}} 提出了問題",
+    "detailFallback": "開啟 Cowoo 查看詳情。",
+    "turnCompletedBatchCount": "{{total}} 則回覆"
   }
 }
