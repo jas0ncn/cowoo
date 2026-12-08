@@ -126,6 +126,28 @@ describe('Codex workspace permissions', () => {
       })
     )
   })
+
+  it('never adds readonlyAttachmentDir to writable_roots', async () => {
+    const events = await Array.fromAsync(
+      new CodexAppServerAdapter().runTurn({
+        engine: 'codex',
+        cwd: '/workspace',
+        workspaceMountPaths: ['/repos/frontend'],
+        readonlyAttachmentDir: '/tmp/cowoo/threads/t1/attachments',
+        prompt: 'Read a PDF attachment',
+        systemContext: '',
+        signal: new AbortController().signal,
+        permissionMode: 'auto'
+      })
+    )
+    expect(events.at(-1)).toEqual({ type: 'turn_complete' })
+    expect(request).toHaveBeenCalledWith(
+      'thread/start',
+      expect.objectContaining({
+        config: { 'sandbox_workspace_write.writable_roots': ['/repos/frontend'] }
+      })
+    )
+  })
 })
 
 it.each([false, true])(

@@ -244,6 +244,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
                 ? 'workspace-write'
                 : 'read-only',
           // Local multi-repo mounts can point outside the symlink workspace.
+          // Intentionally never add input.readonlyAttachmentDir — attachment snapshots stay read-only.
           config: { 'sandbox_workspace_write.writable_roots': input.workspaceMountPaths ?? [] }
         }
         let threadId = input.resumeHandle?.nativeSessionId ?? ''

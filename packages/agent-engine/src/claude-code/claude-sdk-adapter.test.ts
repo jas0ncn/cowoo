@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildClaudeIsolationEnv,
   createClaudeNormalizerState,
-  normalizeClaudeSdkMessage
+  normalizeClaudeSdkMessage,
+  toolTargetsReadonlyAttachmentDir
 } from './claude-sdk-adapter.js'
 
 describe('ClaudeSdkAdapter normalization & isolation', () => {
@@ -176,5 +177,22 @@ describe('ClaudeSdkAdapter normalization & isolation', () => {
         costUsd: undefined
       }
     })
+  })
+
+  it('detects write tool targets inside the readonly attachment directory', () => {
+    const dir = '/Users/me/.cowoo/threads/t1/attachments'
+    expect(
+      toolTargetsReadonlyAttachmentDir({ file_path: `${dir}/uuid.txt` }, '/workspace', dir)
+    ).toBe(true)
+    expect(
+      toolTargetsReadonlyAttachmentDir(
+        { file_path: 'attachments/uuid.txt' },
+        '/Users/me/.cowoo/threads/t1',
+        dir
+      )
+    ).toBe(true)
+    expect(
+      toolTargetsReadonlyAttachmentDir({ file_path: '/workspace/src/a.ts' }, '/workspace', dir)
+    ).toBe(false)
   })
 })

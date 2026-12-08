@@ -60,6 +60,46 @@ it.each(['locked', 'fork', 'wrong-id', 'stderr-lock'] as const)(
   }
 )
 
+it('merges readonlyAttachmentDir into additionalDirectories and denies attachment writes', async () => {
+  let canUseTool:
+    | ((toolName: string, toolInput: unknown, context: unknown) => Promise<unknown>)
+    | undefined
+  query.mockReset().mockImplementation(({ options }) => {
+    canUseTool = options.canUseTool
+    return Object.assign(
+      (async function* () {
+        yield { type: 'system', subtype: 'init', session_id: 'sess' }
+        yield { type: 'result', is_error: false, session_id: 'sess' }
+      })(),
+      { close: vi.fn() }
+    )
+  })
+
+  const attachmentDir = '/tmp/cowoo/threads/t1/attachments'
+  await Array.fromAsync(
+    new ClaudeSdkAdapter().runTurn({
+      engine: 'claude',
+      cwd: '/workspace',
+      workspaceMountPaths: ['/repos/frontend'],
+      readonlyAttachmentDir: attachmentDir,
+      prompt: 'inspect attachment',
+      systemContext: '',
+      executableOverride: 'claude',
+      signal: new AbortController().signal
+    })
+  )
+
+  expect(query.mock.calls[0]?.[0].options.additionalDirectories).toEqual([
+    '/repos/frontend',
+    attachmentDir
+  ])
+  const denied = await canUseTool?.('Write', { file_path: `${attachmentDir}/a.txt` }, {})
+  expect(denied).toEqual({
+    behavior: 'deny',
+    message: 'Thread attachment snapshots are read-only.'
+  })
+})
+
 it('reports an OAuth refresh failure without logging the CLI stderr or profile path', async () => {
   query.mockReset().mockImplementation(({ options }) => {
     options.stderr(

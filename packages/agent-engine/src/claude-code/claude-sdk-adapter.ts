@@ -2,6 +2,7 @@ import { engineMentionInput } from '../engine-mention-input.js'
 import { buildClaudeIsolationEnv, buildClaudePromptInput } from '../engine-image-blocks.js'
 export { buildClaudeIsolationEnv }
 import { randomUUID } from 'node:crypto'
+import { isAbsolute, resolve, sep } from 'node:path'
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import type { InteractionResponseInput, UnifiedAgentEvent } from '@cowoo/shared'
 import { AsyncEventChannel } from '../async-event-channel.js'
@@ -25,6 +26,39 @@ import {
   formatClaudeApprovalTitle,
   parseClaudeAskUserQuestions
 } from '../engine-interaction-normalizer.js'
+
+const ATTACHMENT_WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
+
+function isAttachmentWriteTool(toolName: string): boolean {
+  return ATTACHMENT_WRITE_TOOLS.has(toolName)
+}
+
+function extractToolTargetPath(toolInput: unknown): string | null {
+  if (!toolInput || typeof toolInput !== 'object') return null
+  const record = toolInput as Record<string, unknown>
+  for (const key of ['file_path', 'path', 'notebook_path'] as const) {
+    const value = record[key]
+    if (typeof value === 'string' && value.trim()) return value
+  }
+  return null
+}
+
+function isPathInsideDir(targetPath: string, dir: string): boolean {
+  const resolvedTarget = resolve(targetPath)
+  const resolvedDir = resolve(dir)
+  return resolvedTarget === resolvedDir || resolvedTarget.startsWith(`${resolvedDir}${sep}`)
+}
+
+export function toolTargetsReadonlyAttachmentDir(
+  toolInput: unknown,
+  cwd: string,
+  readonlyAttachmentDir: string
+): boolean {
+  const rawPath = extractToolTargetPath(toolInput)
+  if (!rawPath) return false
+  const absolute = isAbsolute(rawPath) ? rawPath : resolve(cwd, rawPath)
+  return isPathInsideDir(absolute, readonlyAttachmentDir)
+}
 
 export class ClaudeSdkAdapter implements AgentEngineAdapter {
   readonly transport = 'claude-sdk' as const
@@ -89,12 +123,14 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
       : undefined
 
     const extraArgsRecord = input.extraArgs ? toSdkExtraArgsRecord(input.extraArgs) : {}
+    const additionalDirectories = [
+      ...(input.workspaceMountPaths ?? []),
+      ...(input.readonlyAttachmentDir ? [input.readonlyAttachmentDir] : [])
+    ].filter((dir, index, all) => all.indexOf(dir) === index)
 
     let lockReported = false
     const options: Options = {
-      ...(input.workspaceMountPaths?.length && {
-        additionalDirectories: [...input.workspaceMountPaths]
-      }),
+      ...(additionalDirectories.length > 0 ? { additionalDirectories } : {}),
       stderr: (text) => {
         diagnostics.stderr(text)
         if (sessionFailureReason(text) === 'busy') lockReported = true
@@ -135,6 +171,17 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
         : {}),
       ...(mcpServers ? { mcpServers } : {}),
       canUseTool: async (toolName, toolInput, context) => {
+        if (
+          input.readonlyAttachmentDir &&
+          isAttachmentWriteTool(toolName) &&
+          toolTargetsReadonlyAttachmentDir(toolInput, input.cwd, input.readonlyAttachmentDir)
+        ) {
+          return {
+            behavior: 'deny',
+            message: 'Thread attachment snapshots are read-only.'
+          }
+        }
+
         if (toolName === 'AskUserQuestion') {
           const questions = parseClaudeAskUserQuestions(toolInput)
           if (questions.length === 0) {
