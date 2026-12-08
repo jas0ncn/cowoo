@@ -26,6 +26,25 @@ export const ThreadActivitySchema = z.object({
 })
 export type ThreadActivity = z.infer<typeof ThreadActivitySchema>
 
+export const LocalThreadWorkspaceInputSchema = z.object({
+  mode: z.enum(['existing', 'create']),
+  path: z.string().trim().min(1).max(500)
+})
+export type LocalThreadWorkspaceInput = z.infer<typeof LocalThreadWorkspaceInputSchema>
+
+export const ProjectSubdirectorySchema = z.object({
+  subpath: z.string().min(1),
+  itemCount: z.number().int().nonnegative()
+})
+export type ProjectSubdirectory = z.infer<typeof ProjectSubdirectorySchema>
+
+export const ProjectSubdirectoriesResponseSchema = z.object({
+  rootPath: z.string().min(1),
+  rootName: z.string().min(1),
+  subdirectories: z.array(ProjectSubdirectorySchema)
+})
+export type ProjectSubdirectoriesResponse = z.infer<typeof ProjectSubdirectoriesResponseSchema>
+
 export const ThreadSchema = z.object({
   id: z.string().min(1),
   projectId: z.string().min(1),
@@ -33,6 +52,7 @@ export const ThreadSchema = z.object({
   title: z.string().min(1),
   pinned: z.boolean().default(false),
   workspaceMode: WorkspaceModeSchema,
+  localWorkspaceSubpath: z.string().min(1).optional(),
   worktrees: z.array(WorktreeRefSchema),
   status: ThreadStatusSchema,
   lastCompletedAt: z.number().int().optional(),
@@ -46,7 +66,8 @@ export type Thread = z.infer<typeof ThreadSchema>
 export const CreateThreadInputSchema = z.object({
   projectId: z.string().min(1),
   title: z.string().trim().min(1).max(120).optional(),
-  workspaceMode: WorkspaceModeSchema.optional()
+  workspaceMode: WorkspaceModeSchema.optional(),
+  localWorkspace: LocalThreadWorkspaceInputSchema.optional()
 })
 export type CreateThreadInput = z.infer<typeof CreateThreadInputSchema>
 
