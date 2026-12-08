@@ -549,7 +549,9 @@
   "common": {
     "cancel": "Cancelar",
     "save": "Guardar",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "clear": "Borrar",
+    "loading": "Cargando…"
   },
   "avatarColors": {
     "blue": "Azul",
@@ -825,9 +827,25 @@
     "cannotReferenceSelf": "Cannot reference the active thread itself.",
     "dropToMention": "Drop to @-mention this session",
     "mentionGroupTitle": "Sesiones",
-    "searchPlaceholder": "Buscar sesiones externas…",
+    "searchPlaceholder": "Buscar proyectos o sesiones…",
     "emptyGlobal": "No se encontraron sesiones externas.",
-    "filterAll": "Todos"
+    "filterAll": "Todos",
+    "viewByProject": "Agrupar por proyecto",
+    "viewByTime": "Ordenar por recientes",
+    "ungrouped": "Sin agrupar",
+    "ungroupedDescription": "Sesiones externas sin una ruta de espacio de trabajo válida",
+    "groupKindCowooProject": "Proyecto Cowoo",
+    "groupKindGitRepo": "Repositorio Git",
+    "groupKindDirectory": "Carpeta local",
+    "groupPathMissing": "El directorio ya no existe en el disco",
+    "groupMorePaths": "+{{count}} más",
+    "showAllInGroup": "Mostrar todo ({{count}})",
+    "collapseGroupList": "Mostrar menos",
+    "loadMoreProjects": "Cargar más proyectos…",
+    "loadMoreProjectsRemaining": "Cargar más proyectos ({{count}} más)…",
+    "emptyFiltered": "No hay sesiones externas coincidentes.",
+    "resetFilters": "Borrar filtros",
+    "manageSources": "Administrar fuentes en Ajustes"
   },
   "statusBar": {
     "usageTitle": "Usage",

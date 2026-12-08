@@ -553,7 +553,9 @@
   "common": {
     "cancel": "Отмена",
     "save": "Сохранить",
-    "close": "Закрыть"
+    "close": "Закрыть",
+    "clear": "Очистить",
+    "loading": "Загрузка…"
   },
   "avatarColors": {
     "blue": "Синий",
@@ -829,9 +831,25 @@
     "cannotReferenceSelf": "Cannot reference the active thread itself.",
     "dropToMention": "Drop to @-mention this session",
     "mentionGroupTitle": "Сессии",
-    "searchPlaceholder": "Поиск внешних сессий…",
+    "searchPlaceholder": "Поиск проектов или сессий…",
     "emptyGlobal": "Внешние сессии не найдены.",
-    "filterAll": "Все"
+    "filterAll": "Все",
+    "viewByProject": "Группировать по проекту",
+    "viewByTime": "Сортировать по времени",
+    "ungrouped": "Без группы",
+    "ungroupedDescription": "Внешние сессии без действительного пути рабочей области",
+    "groupKindCowooProject": "Проект Cowoo",
+    "groupKindGitRepo": "Git-репозиторий",
+    "groupKindDirectory": "Локальная папка",
+    "groupPathMissing": "Каталог больше не существует на диске",
+    "groupMorePaths": "+ ещё {{count}}",
+    "showAllInGroup": "Показать все ({{count}})",
+    "collapseGroupList": "Свернуть",
+    "loadMoreProjects": "Загрузить ещё проекты…",
+    "loadMoreProjectsRemaining": "Загрузить ещё проекты (ещё {{count}})…",
+    "emptyFiltered": "Нет подходящих внешних сессий.",
+    "resetFilters": "Сбросить фильтры",
+    "manageSources": "Управлять источниками в настройках"
   },
   "statusBar": {
     "usageTitle": "Usage",

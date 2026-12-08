@@ -545,7 +545,9 @@
   "common": {
     "cancel": "キャンセル",
     "save": "保存",
-    "close": "閉じる"
+    "close": "閉じる",
+    "clear": "クリア",
+    "loading": "読み込み中…"
   },
   "avatarColors": {
     "blue": "青",
@@ -821,9 +823,25 @@
     "cannotReferenceSelf": "Cannot reference the active thread itself.",
     "dropToMention": "Drop to @-mention this session",
     "mentionGroupTitle": "セッション",
-    "searchPlaceholder": "外部セッションを検索…",
+    "searchPlaceholder": "プロジェクトまたはセッションを検索…",
     "emptyGlobal": "外部セッションが見つかりません。",
-    "filterAll": "すべて"
+    "filterAll": "すべて",
+    "viewByProject": "プロジェクトでグループ化",
+    "viewByTime": "最近の順",
+    "ungrouped": "未分類",
+    "ungroupedDescription": "有効なワークスペースパスがない外部セッション",
+    "groupKindCowooProject": "Cowoo プロジェクト",
+    "groupKindGitRepo": "Git リポジトリ",
+    "groupKindDirectory": "ローカルフォルダ",
+    "groupPathMissing": "ディスク上にディレクトリが存在しません",
+    "groupMorePaths": "他 {{count}} 件",
+    "showAllInGroup": "すべて表示（{{count}}）",
+    "collapseGroupList": "折りたたむ",
+    "loadMoreProjects": "プロジェクトをさらに読み込む…",
+    "loadMoreProjectsRemaining": "プロジェクトをさらに読み込む（残り {{count}}）…",
+    "emptyFiltered": "一致する外部セッションはありません。",
+    "resetFilters": "フィルタをクリア",
+    "manageSources": "設定でソースを管理"
   },
   "statusBar": {
     "usageTitle": "Usage",

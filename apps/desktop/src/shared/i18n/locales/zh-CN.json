@@ -545,7 +545,9 @@
   "common": {
     "cancel": "取消",
     "save": "保存",
-    "close": "关闭"
+    "close": "关闭",
+    "clear": "清除",
+    "loading": "加载中…"
   },
   "avatarColors": {
     "blue": "蓝色",
@@ -821,9 +823,25 @@
     "cannotReferenceSelf": "不支持引用当前正在进行的会话自身。",
     "dropToMention": "松开以 @ 引用该会话",
     "mentionGroupTitle": "会话",
-    "searchPlaceholder": "搜索外部会话…",
+    "searchPlaceholder": "搜索项目或会话…",
     "emptyGlobal": "未找到外部会话。",
-    "filterAll": "全部"
+    "filterAll": "全部",
+    "viewByProject": "按项目分组",
+    "viewByTime": "按时间排序",
+    "ungrouped": "未归类",
+    "ungroupedDescription": "缺少有效工作区路径的外部会话",
+    "groupKindCowooProject": "Cowoo 项目",
+    "groupKindGitRepo": "Git 仓库",
+    "groupKindDirectory": "本地目录",
+    "groupPathMissing": "磁盘路径已不存在",
+    "groupMorePaths": "等 {{count}} 个目录",
+    "showAllInGroup": "展开全部（共 {{count}} 条）",
+    "collapseGroupList": "收起",
+    "loadMoreProjects": "加载更多项目…",
+    "loadMoreProjectsRemaining": "加载更多项目（还有 {{count}} 个）…",
+    "emptyFiltered": "没有匹配的外部会话。",
+    "resetFilters": "重置筛选",
+    "manageSources": "在设置中管理来源"
   },
   "statusBar": {
     "usageTitle": "用量",

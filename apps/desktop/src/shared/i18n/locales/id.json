@@ -545,7 +545,9 @@
   "common": {
     "cancel": "Batal",
     "save": "Simpan",
-    "close": "Tutup"
+    "close": "Tutup",
+    "clear": "Hapus",
+    "loading": "Memuat…"
   },
   "avatarColors": {
     "blue": "Biru",
@@ -821,9 +823,25 @@
     "cannotReferenceSelf": "Cannot reference the active thread itself.",
     "dropToMention": "Drop to @-mention this session",
     "mentionGroupTitle": "Sesi",
-    "searchPlaceholder": "Cari sesi eksternal…",
+    "searchPlaceholder": "Cari proyek atau sesi…",
     "emptyGlobal": "Tidak ada sesi eksternal ditemukan.",
-    "filterAll": "Semua"
+    "filterAll": "Semua",
+    "viewByProject": "Kelompokkan berdasarkan proyek",
+    "viewByTime": "Urutkan terbaru",
+    "ungrouped": "Tidak dikelompokkan",
+    "ungroupedDescription": "Sesi eksternal tanpa jalur ruang kerja yang valid",
+    "groupKindCowooProject": "Proyek Cowoo",
+    "groupKindGitRepo": "Repositori Git",
+    "groupKindDirectory": "Folder lokal",
+    "groupPathMissing": "Direktori tidak lagi ada di disk",
+    "groupMorePaths": "+{{count}} lagi",
+    "showAllInGroup": "Tampilkan semua ({{count}})",
+    "collapseGroupList": "Tampilkan lebih sedikit",
+    "loadMoreProjects": "Muat lebih banyak proyek…",
+    "loadMoreProjectsRemaining": "Muat lebih banyak proyek ({{count}} lagi)…",
+    "emptyFiltered": "Tidak ada sesi eksternal yang cocok.",
+    "resetFilters": "Hapus filter",
+    "manageSources": "Kelola sumber di Pengaturan"
   },
   "statusBar": {
     "usageTitle": "Usage",

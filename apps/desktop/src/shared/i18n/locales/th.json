@@ -545,7 +545,9 @@
   "common": {
     "cancel": "ยกเลิก",
     "save": "บันทึก",
-    "close": "ปิด"
+    "close": "ปิด",
+    "clear": "ล้าง",
+    "loading": "กำลังโหลด…"
   },
   "avatarColors": {
     "blue": "น้ำเงิน",
@@ -821,9 +823,25 @@
     "cannotReferenceSelf": "Cannot reference the active thread itself.",
     "dropToMention": "Drop to @-mention this session",
     "mentionGroupTitle": "เซสชัน",
-    "searchPlaceholder": "ค้นหาเซสชันภายนอก…",
+    "searchPlaceholder": "ค้นหาโปรเจกต์หรือเซสชัน…",
     "emptyGlobal": "ไม่พบเซสชันภายนอก",
-    "filterAll": "ทั้งหมด"
+    "filterAll": "ทั้งหมด",
+    "viewByProject": "จัดกลุ่มตามโปรเจกต์",
+    "viewByTime": "เรียงตามล่าสุด",
+    "ungrouped": "ไม่ได้จัดกลุ่ม",
+    "ungroupedDescription": "เซสชันภายนอกที่ไม่มีพาธพื้นที่ทำงานที่ถูกต้อง",
+    "groupKindCowooProject": "โปรเจกต์ Cowoo",
+    "groupKindGitRepo": "ที่เก็บ Git",
+    "groupKindDirectory": "โฟลเดอร์ในเครื่อง",
+    "groupPathMissing": "ไดเรกทอรีไม่มีอยู่บนดิสก์แล้ว",
+    "groupMorePaths": "+อีก {{count}}",
+    "showAllInGroup": "แสดงทั้งหมด ({{count}})",
+    "collapseGroupList": "แสดงน้อยลง",
+    "loadMoreProjects": "โหลดโปรเจกต์เพิ่ม…",
+    "loadMoreProjectsRemaining": "โหลดโปรเจกต์เพิ่ม (อีก {{count}})…",
+    "emptyFiltered": "ไม่พบเซสชันภายนอกที่ตรงกัน",
+    "resetFilters": "ล้างตัวกรอง",
+    "manageSources": "จัดการแหล่งที่มาในการตั้งค่า"
   },
   "statusBar": {
     "usageTitle": "Usage",

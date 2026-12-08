@@ -545,7 +545,9 @@
   "common": {
     "cancel": "取消",
     "save": "儲存",
-    "close": "關閉"
+    "close": "關閉",
+    "clear": "清除",
+    "loading": "載入中…"
   },
   "avatarColors": {
     "blue": "藍色",
@@ -821,9 +823,25 @@
     "cannotReferenceSelf": "無法引用目前正在進行的工作階段本身。",
     "dropToMention": "放開以 @ 引用此工作階段",
     "mentionGroupTitle": "工作階段",
-    "searchPlaceholder": "搜尋外部工作階段…",
+    "searchPlaceholder": "搜尋專案或工作階段…",
     "emptyGlobal": "找不到外部工作階段。",
-    "filterAll": "全部"
+    "filterAll": "全部",
+    "viewByProject": "依專案分組",
+    "viewByTime": "依時間排序",
+    "ungrouped": "未分類",
+    "ungroupedDescription": "缺少有效工作區路徑的外部工作階段",
+    "groupKindCowooProject": "Cowoo 專案",
+    "groupKindGitRepo": "Git 儲存庫",
+    "groupKindDirectory": "本機資料夾",
+    "groupPathMissing": "磁碟路徑已不存在",
+    "groupMorePaths": "等 {{count}} 個目錄",
+    "showAllInGroup": "展開全部（共 {{count}} 筆）",
+    "collapseGroupList": "收合",
+    "loadMoreProjects": "載入更多專案…",
+    "loadMoreProjectsRemaining": "載入更多專案（尚有 {{count}} 個）…",
+    "emptyFiltered": "沒有相符的外部工作階段。",
+    "resetFilters": "重設篩選",
+    "manageSources": "在設定中管理來源"
   },
   "statusBar": {
     "usageTitle": "用量",
