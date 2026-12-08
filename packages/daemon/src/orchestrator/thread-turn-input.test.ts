@@ -80,7 +80,7 @@ function setupHarness() {
 }
 
 describe('buildThreadTurnInput thread title prompt', () => {
-  it('appends set_thread_title instruction only for the first triggered agent on the opening message', () => {
+  it('appends set_thread_title instruction only for the first triggered agent on the opening message', async () => {
     const { db, repository, project, agentA, agentB, deps } = setupHarness()
     try {
       const thread = repository.createThread({
@@ -98,7 +98,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
       const teammates = [agentA, agentB]
       const signal = new AbortController().signal
 
-      const turnA = buildThreadTurnInput(
+      const turnA = await buildThreadTurnInput(
         deps,
         {
           project,
@@ -119,7 +119,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
         'Keep absolute workspace, checkout, and repository paths out of durable memory'
       )
 
-      const turnB = buildThreadTurnInput(
+      const turnB = await buildThreadTurnInput(
         deps,
         {
           project,
@@ -137,7 +137,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
       expect(turnB.prompt).toContain('also addresses "FE"')
       expect(turnB.prompt).not.toContain('set_thread_title')
 
-      const followUp = buildThreadTurnInput(
+      const followUp = await buildThreadTurnInput(
         deps,
         {
           project,
@@ -156,14 +156,14 @@ describe('buildThreadTurnInput thread title prompt', () => {
     }
   })
 
-  it('does not append set_thread_title instruction for direct chat threads', () => {
+  it('does not append set_thread_title instruction for direct chat threads', async () => {
     const { db, repository, project, agentA, deps } = setupHarness()
     try {
       const directThread = repository.getOrCreateDirectThread(project.id, agentA.id)!
       const userMsg = createUserMessage(directThread.id, agentA.id, 'hello', 100)
       insertMessageRow(db.db, userMsg)
 
-      const turn = buildThreadTurnInput(
+      const turn = await buildThreadTurnInput(
         deps,
         {
           project,
@@ -216,11 +216,11 @@ it('resolves tree paths from the same cwd used by private chats and task threads
         workspacePath: entry.path,
         content: target
       })
-      expect(realpathSync(join(build(currentThread).cwd, entry.path))).toBe(
+      expect(realpathSync(join((await build(currentThread)).cwd, entry.path))).toBe(
         realpathSync(join(target, 'example.txt'))
       )
     }
-    const empty = build()
+    const empty = await build()
     expect(empty.systemContext).toContain('No directories are mounted')
     const first = mkdtempSync(join(deps.paths.rootDir, 'first-'))
     const second = mkdtempSync(join(deps.paths.rootDir, 'second-'))
@@ -231,21 +231,21 @@ it('resolves tree paths from the same cwd used by private chats and task threads
     const local = repository.updateProject(project.id, { repoPaths: [first] })!
     const direct = repository.getOrCreateDirectThread(project.id, agentA.id)!
     rmSync(empty.cwd, { recursive: true })
-    expect(build().cwd).toBe(empty.cwd)
+    expect((await build()).cwd).toBe(empty.cwd)
     await expectSameFile(thread, local.repos[0]!.name, first)
     await expectSameFile(direct, local.repos[0]!.name, first)
     repository.updateProject(project.id, {
       repoPaths: [first, second],
       defaultWorkspaceMode: 'worktree'
     })
-    const multi = build()
+    const multi = await build()
     expect(multi.workspaceMountPaths).toEqual([first, second])
     expect(multi.cwd).toBe(empty.cwd)
     for (const mount of repository.getProjectById(project.id)!.repos) {
       expect(multi.systemContext).toContain(`./${mount.name}/ -> ${mount.path}`)
       await expectSameFile(direct, mount.name, mount.path)
     }
-    const isolated = build({ ...thread, workspaceMode: 'worktree', worktrees: [] })
+    const isolated = await build({ ...thread, workspaceMode: 'worktree', worktrees: [] })
     expect(isolated.systemContext).not.toContain(first)
     expect(isolated.workspaceMountPaths).toEqual([])
     expect(isolated.cwd).not.toBe(multi.cwd)
@@ -258,7 +258,10 @@ it('resolves tree paths from the same cwd used by private chats and task threads
       workspaceMode: 'worktree' as const,
       worktrees: [{ repoName: 'api', branch: 'feature', path }]
     }
-    expect(build(worktreeThread)).toMatchObject({ cwd: isolated.cwd, workspaceMountPaths: [path] })
+    expect(await build(worktreeThread)).toMatchObject({
+      cwd: isolated.cwd,
+      workspaceMountPaths: [path]
+    })
     await expectSameFile(worktreeThread, 'api', path)
     const uiWorktree = join(isolated.cwd, 'ui')
     mkdirSync(uiWorktree)
@@ -282,7 +285,7 @@ it('resolves tree paths from the same cwd used by private chats and task threads
       repoPaths: [second],
       defaultWorkspaceMode: 'local'
     })
-    expect(build().cwd).toBe(empty.cwd)
+    expect((await build()).cwd).toBe(empty.cwd)
   } finally {
     db.close()
   }
@@ -339,7 +342,7 @@ it('stops only the selected message and keeps queued work and other agents intac
   }
 })
 
-it('persists permissions per agent and clears the override on an engine change', () => {
+it('persists permissions per agent and clears the override on an engine change', async () => {
   const { repository, agentA, agentB, db } = setupHarness()
   try {
     repository.updateAgentConfig(agentA.id, { permissionMode: 'full-access' })
@@ -396,7 +399,7 @@ it('retries a persisted Codex resume failure on the original reply and session e
   }
 })
 
-it('guides agents to name worktrees on demand for unmounted repositories in the current thread', () => {
+it('guides agents to name worktrees on demand for unmounted repositories in the current thread', async () => {
   const { db, repository, project, agentA, deps } = setupHarness()
   try {
     const repoGit = join(deps.paths.rootDir, 'backend')
@@ -425,30 +428,32 @@ it('guides agents to name worktrees on demand for unmounted repositories in the 
         new AbortController().signal
       )
 
-    const leadTask = build(manager, taskThread).systemContext
+    const leadTask = (await build(manager, taskThread)).systemContext
     expect(leadTask).toContain('Workspace Isolation (Worktree Mode)')
     expect(leadTask).toContain('Git repositories available to mount: backend, frontend.')
     expect(leadTask).toContain('Choose a short branch_name describing the actual work.')
 
     // Worker directly @-mentioned in an unprovisioned worktree task thread also receives worktree guidance.
-    const workerTask = build(agentA, taskThread).systemContext
+    const workerTask = (await build(agentA, taskThread)).systemContext
     expect(workerTask).toContain('Workspace Isolation (Worktree Mode)')
     expect(workerTask).toContain('setup_thread_worktree')
 
-    const partiallyProvisioned = build(agentA, {
-      ...taskThread,
-      worktrees: [
-        { repoName: 'backend', branch: 'cowoo/test', path: join(deps.paths.rootDir, 'wt') }
-      ]
-    }).systemContext
+    const partiallyProvisioned = (
+      await build(agentA, {
+        ...taskThread,
+        worktrees: [
+          { repoName: 'backend', branch: 'cowoo/test', path: join(deps.paths.rootDir, 'wt') }
+        ]
+      })
+    ).systemContext
     expect(partiallyProvisioned).toContain('Git repositories available to mount: frontend.')
     expect(partiallyProvisioned).toContain(
       'Use separate calls when repositories need different names.'
     )
 
     // Direct chats use the local project workspace even when the project defaults to Worktree.
-    const leadDirectTurn = build(manager, directThread)
-    const workerDirectTurn = build(agentA, workerDirect)
+    const leadDirectTurn = await build(manager, directThread)
+    const workerDirectTurn = await build(agentA, workerDirect)
     const expectedWorkspace0 = join(deps.paths.projectsDir, project.id, 'workspace-0')
     expect(leadDirectTurn.cwd).toBe(expectedWorkspace0)
     expect(workerDirectTurn.cwd).toBe(expectedWorkspace0)
@@ -459,12 +464,12 @@ it('guides agents to name worktrees on demand for unmounted repositories in the 
       repoPaths: [repoGit],
       defaultWorkspaceMode: 'local'
     })!
-    expect(build(manager, taskThread, localProj).systemContext).toContain(
+    expect((await build(manager, taskThread, localProj)).systemContext).toContain(
       'Workspace Isolation (Worktree Mode)'
     )
-    expect(build(manager, { ...taskThread, workspaceMode: 'local' }).systemContext).not.toContain(
-      'Workspace Isolation (Worktree Mode)'
-    )
+    expect(
+      (await build(manager, { ...taskThread, workspaceMode: 'local' })).systemContext
+    ).not.toContain('Workspace Isolation (Worktree Mode)')
   } finally {
     db.close()
   }
@@ -511,6 +516,7 @@ it('requires consent before starting a native turn for a thread with a legacy Pi
         content: '@Pi Continue'
       })
     const first = send().agentMessage!
+    await vi.waitFor(() => expect(runner.listThreadInteractions(thread.id)).toHaveLength(1))
     const denied = runner.listThreadInteractions(thread.id)[0]!
     expect(denied).toMatchObject({ kind: 'approval', action: 'start_pi_rpc_session' })
     expect(run).not.toHaveBeenCalled()
@@ -523,6 +529,7 @@ it('requires consent before starting a native turn for a thread with a legacy Pi
     expect(run).not.toHaveBeenCalled()
 
     const second = send().agentMessage!
+    await vi.waitFor(() => expect(runner.listThreadInteractions(thread.id)).toHaveLength(1))
     const approved = runner.listThreadInteractions(thread.id)[0]!
     await runner.respondToInteraction(approved.requestId, {
       kind: 'approval',

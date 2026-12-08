@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 describe('AgentMemoryStore', () => {
-  it('preserves legacy identity content under the canonical filename', () => {
+  it('preserves legacy identity content under the canonical filename', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-identity-test-'))
     tempDirs.push(root)
     const paths = resolveCowooPaths(root)
@@ -26,13 +26,13 @@ describe('AgentMemoryStore', () => {
     const dir = agentRootDir(paths, agent.scope, agent.id, agent.projectId)
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'identity.md'), 'legacy')
-    expect(store.readIdentity(agent)).toBe('legacy')
-    store.writeIdentity(agent, 'updated')
+    expect(await store.readIdentity(agent)).toBe('legacy')
+    await store.writeIdentity(agent, 'updated')
     expect(readdirSync(dir)).toEqual(['IDENTITY.md'])
-    expect(store.readIdentity(agent)).toBe('updated')
+    expect(await store.readIdentity(agent)).toBe('updated')
   })
 
-  it('isolates memory per agent and rejects path traversal topic names', () => {
+  it('isolates memory per agent and rejects path traversal topic names', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-memory-test-'))
     tempDirs.push(root)
     const store = new AgentMemoryStore(resolveCowooPaths(root))
@@ -40,12 +40,12 @@ describe('AgentMemoryStore', () => {
     const feAgent = { id: 'fe', scope: 'project' as const, projectId: 'p1' }
     const beAgent = { id: 'be', scope: 'project' as const, projectId: 'p1' }
 
-    store.writeTopicMemory(feAgent, 'routing', 'Uses React Router')
-    expect(store.readTopicMemory(feAgent, 'routing')).toBe('Uses React Router')
-    expect(store.readTopicMemory(beAgent, 'routing')).toBeNull()
-    expect(store.listTopics(feAgent)).toEqual(['routing'])
+    await store.writeTopicMemory(feAgent, 'routing', 'Uses React Router')
+    expect(await store.readTopicMemory(feAgent, 'routing')).toBe('Uses React Router')
+    expect(await store.readTopicMemory(beAgent, 'routing')).toBeNull()
+    expect(await store.listTopics(feAgent)).toEqual(['routing'])
 
-    expect(() => store.writeTopicMemory(feAgent, '../be/routing', 'evil')).toThrow()
-    expect(() => store.readTopicMemory(feAgent, '../../etc/passwd')).toThrow()
+    await expect(store.writeTopicMemory(feAgent, '../be/routing', 'evil')).rejects.toThrow()
+    await expect(store.readTopicMemory(feAgent, '../../etc/passwd')).rejects.toThrow()
   })
 })

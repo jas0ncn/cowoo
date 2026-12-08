@@ -20,7 +20,7 @@ import {
 } from '@cowoo/agent-engine'
 import { join } from 'node:path'
 import { threadNotesDir } from '../paths/cowoo-paths.js'
-import { mkdirSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
 import { fileWorkspace } from '../workspace/thread-workspace.js'
 import { ensureProjectWorkspace } from '../workspace/workspace-provisioner.js'
 import { appendTurnSystemNotes, buildAgentSystemContext } from '../prompts/agent-system-context.js'
@@ -141,14 +141,14 @@ export function formatDiffReferencesPromptContext(
   return `Referenced Git Diff Context:\n\n${blocks.join('\n\n')}`
 }
 
-export function buildThreadTurnInput(
+export async function buildThreadTurnInput(
   deps: ThreadTurnRunnerDeps,
   params: ThreadTurnRequest,
   signal: AbortSignal
-): AgentTurnInput {
+): Promise<AgentTurnInput> {
   const { project, thread, teammates, agent } = params
   const { root: cwd, mounts } = fileWorkspace(deps.paths, project, thread)
-  if (thread.workspaceMode === 'worktree') mkdirSync(cwd, { recursive: true })
+  if (thread.workspaceMode === 'worktree') await mkdir(cwd, { recursive: true })
   else ensureProjectWorkspace(deps.paths, project.id, project.repos)
 
   const openingRequest = openingRequestForTitle(deps.db, thread.id, agent.id)
@@ -164,7 +164,7 @@ export function buildThreadTurnInput(
     otherMentionedAgents: params.otherMentionedAgents
   })
 
-  const systemContext = buildAgentSystemContext(
+  const systemContext = await buildAgentSystemContext(
     deps.memoryStore,
     project,
     agent,

@@ -12,7 +12,7 @@ function formatProjectRoster(agents: readonly Pick<Agent, 'name' | 'scopeSummary
     .join('\n')
 }
 
-export function buildAgentSystemContext(
+export async function buildAgentSystemContext(
   memoryStore: AgentMemoryStore,
   project: Project,
   agent: Agent,
@@ -23,9 +23,10 @@ export function buildAgentSystemContext(
     mode: Thread['workspaceMode']
   },
   directChat: boolean
-): string {
-  const identity = memoryStore.readIdentity(agent).trim()
-  const memoryIndex = memoryStore.readMemoryIndex(agent).trim()
+): Promise<string> {
+  const [identity, memoryIndex] = (
+    await Promise.all([memoryStore.readIdentity(agent), memoryStore.readMemoryIndex(agent)])
+  ).map((text) => text.trim())
   const { cwd, mounts } = workspace
   const layout =
     mounts.length === 0

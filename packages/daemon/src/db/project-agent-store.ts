@@ -63,7 +63,7 @@ export function createManagedAgents(
           definition.scope_summary
         )
         agents.push(agent)
-        memoryStore.writeIdentity(agent, definition.identity_md)
+        memoryStore.initializeIdentity(agent, definition.identity_md)
       }
       return agents
     })

@@ -155,16 +155,16 @@ export function registerWorkspaceRoutes(
     }
   })
 
-  app.get('/api/agents/:agentId/memory', (c) => {
+  app.get('/api/agents/:agentId/memory', async (c) => {
     const agent = repository.getAgentById(c.req.param('agentId'))
     if (!agent) {
       return c.json({ error: 'Agent not found' }, 404)
     }
     return c.json({
       agent,
-      identityMd: memoryStore.readIdentity(agent),
-      memoryIndexMd: memoryStore.readMemoryIndex(agent),
-      topics: memoryStore.listTopics(agent)
+      identityMd: await memoryStore.readIdentity(agent),
+      memoryIndexMd: await memoryStore.readMemoryIndex(agent),
+      topics: await memoryStore.listTopics(agent)
     })
   })
 
@@ -180,10 +180,10 @@ export function registerWorkspaceRoutes(
       return c.json({ error: parsed.error.flatten() }, 400)
     }
     if (parsed.data.identityMd !== undefined) {
-      memoryStore.writeIdentity(agent, parsed.data.identityMd)
+      await memoryStore.writeIdentity(agent, parsed.data.identityMd)
     }
     if (parsed.data.memoryIndexMd !== undefined) {
-      memoryStore.writeMemoryIndex(agent, parsed.data.memoryIndexMd)
+      await memoryStore.writeMemoryIndex(agent, parsed.data.memoryIndexMd)
     }
     if (parsed.data.scopeSummary !== undefined) {
       repository.updateAgentScopeSummary(agent.id, parsed.data.scopeSummary)
@@ -191,9 +191,9 @@ export function registerWorkspaceRoutes(
     const updated = repository.getAgentById(agent.id) ?? agent
     return c.json({
       agent: updated,
-      identityMd: memoryStore.readIdentity(updated),
-      memoryIndexMd: memoryStore.readMemoryIndex(updated),
-      topics: memoryStore.listTopics(updated)
+      identityMd: await memoryStore.readIdentity(updated),
+      memoryIndexMd: await memoryStore.readMemoryIndex(updated),
+      topics: await memoryStore.listTopics(updated)
     })
   })
 

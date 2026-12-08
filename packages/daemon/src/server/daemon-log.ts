@@ -1,12 +1,5 @@
-import {
-  closeSync,
-  constants,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { constants } from 'node:fs'
+import { mkdir, open, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   activeDaemonLog,
@@ -50,12 +43,12 @@ export function createDaemonLog(rootDir: string) {
   let active: ReturnType<typeof activeDaemonLog>
   let timer: ReturnType<typeof setTimeout> | undefined
   let reportedFailure = false
+  let pending = Promise.resolve()
+  let closed = false
 
-  function write({ event, ...fields }: DaemonLogEvent) {
-    const now = Date.now()
-    const entry = `${formatDiagnosticLine('daemon', event, fields, now)}\n`
-    const append = (name: string) => {
-      const file = openSync(
+  async function appendEntry(entry: string, now: number) {
+    const append = async (name: string) => {
+      const file = await open(
         join(directory, name),
         constants.O_APPEND |
           constants.O_CREAT |
@@ -65,37 +58,54 @@ export function createDaemonLog(rootDir: string) {
         0o600
       )
       try {
-        writeFileSync(file, entry)
+        await file.writeFile(entry)
       } finally {
-        closeSync(file)
+        await file.close()
       }
     }
 
     try {
       if (active && now >= active.startedAt && now - active.startedAt < DAEMON_LOG_WINDOW_MS) {
-        append(active.name)
+        await append(active.name)
         return
       }
 
-      mkdirSync(directory, { recursive: true, mode: 0o700 })
-      const names = readdirSync(directory)
+      await mkdir(directory, { recursive: true, mode: 0o700 })
+      const names = await readdir(directory)
       const next = activeDaemonLog(names, now) ?? { name: `daemon-${now}.log`, startedAt: now }
-      append(next.name)
+      await append(next.name)
       for (const name of names) {
         if (name !== next.name && DAEMON_LOG_FILENAME.test(name))
-          rmSync(join(directory, name), { force: true })
+          await rm(join(directory, name), { force: true })
       }
       active = next
       clearTimeout(timer)
-      timer = setTimeout(
-        () => write({ event: 'log_rotated' }),
-        next.startedAt + DAEMON_LOG_WINDOW_MS - now
-      ).unref()
+      if (!closed) {
+        timer = setTimeout(
+          () => void write({ event: 'log_rotated' }),
+          next.startedAt + DAEMON_LOG_WINDOW_MS - Date.now()
+        ).unref()
+      }
     } catch {
       if (!reportedFailure) writeDiagnosticLog(console.warn, 'daemon', 'log_write_failed')
       reportedFailure = true
     }
   }
 
-  return { write, close: () => clearTimeout(timer) }
+  function write({ event, ...fields }: DaemonLogEvent) {
+    if (closed) return pending
+    const now = Date.now()
+    const entry = `${formatDiagnosticLine('daemon', event, fields, now)}\n`
+    pending = pending.then(() => appendEntry(entry, now))
+    return pending
+  }
+
+  return {
+    write,
+    async close() {
+      closed = true
+      clearTimeout(timer)
+      await pending
+    }
+  }
 }

@@ -59,6 +59,7 @@ createInterface({input: process.stdin}).on('line', (line) => {
       expect(codexEvents.at(-1)).toMatchObject({ type: 'error', recoverable: false })
       expect(acpEvents.at(-1)).toMatchObject({ type: 'error', recoverable: false })
 
+      await log.close()
       const directory = join(root, 'logs')
       const [name] = readdirSync(directory)
       const contents = readFileSync(join(directory, name!), 'utf8')
@@ -96,7 +97,7 @@ createInterface({input: process.stdin}).on('line', (line) => {
       )
       expect(contents).not.toContain('private-')
     } finally {
-      log.close()
+      await log.close()
       rmSync(root, { recursive: true, force: true })
     }
   }

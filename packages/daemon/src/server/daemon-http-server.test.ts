@@ -241,6 +241,7 @@ it('starts Lead familiarization only after confirmation and only once for a proj
       startReview(existing.project.id)
     ])
     expect(confirmations.map((response) => response.status)).toEqual([200, 200])
+    await vi.waitFor(() => expect(runTurn).toHaveBeenCalledTimes(1))
     expect(runTurn).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         cwd: join(daemon.paths.projectsDir, existing.project.id, 'workspace-0'),
@@ -256,14 +257,16 @@ it('starts Lead familiarization only after confirmation and only once for a proj
     )
     expect(prompt).toContain('locale zh-CN')
     expect(systemContext).toContain('Cowoo project "Existing"')
-    expect(await messages(existing.thread.id)).toMatchObject([
-      {
-        senderType: 'agent',
-        content: expect.stringContaining('your project lead'),
-        status: 'done'
-      },
-      { senderType: 'agent', content: 'I found the project README.', status: 'done' }
-    ])
+    await vi.waitFor(async () =>
+      expect(await messages(existing.thread.id)).toMatchObject([
+        {
+          senderType: 'agent',
+          content: expect.stringContaining('your project lead'),
+          status: 'done'
+        },
+        { senderType: 'agent', content: 'I found the project README.', status: 'done' }
+      ])
+    )
   } finally {
     runTurn.mockRestore()
     await daemon.close()

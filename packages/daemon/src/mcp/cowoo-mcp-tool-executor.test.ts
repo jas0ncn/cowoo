@@ -110,7 +110,7 @@ describe('Cowoo MCP tool executor', () => {
         }
       )
       expect(idRes.isError).toBe(false)
-      expect(memoryStore.readIdentity(fe)).toContain('FE Agent')
+      expect(await memoryStore.readIdentity(fe)).toContain('FE Agent')
       const updated = cowooDb.db
         .prepare('SELECT scope_summary FROM agents WHERE id = ?')
         .get(fe.id) as { scope_summary: string }
@@ -129,8 +129,8 @@ describe('Cowoo MCP tool executor', () => {
         { topic: 'routing', content: 'Uses TanStack Router' }
       )
 
-      expect(memoryStore.readMemoryIndex(fe)).toContain('routing')
-      expect(memoryStore.readTopicMemory(be, 'routing')).toBeNull()
+      expect(await memoryStore.readMemoryIndex(fe)).toContain('routing')
+      expect(await memoryStore.readTopicMemory(be, 'routing')).toBeNull()
 
       const escapeRes = await executeCowooMcpTool(
         { db: cowooDb.db, memoryStore },
@@ -281,7 +281,7 @@ describe('Cowoo MCP tool executor', () => {
         engine: builtin.engine,
         scopeSummary: args.scope_summary
       })
-      expect(memoryStore.readIdentity(agent)).toBe(args.identity_md)
+      expect(await memoryStore.readIdentity(agent)).toBe(args.identity_md)
       expect(events).toEqual([{ kind: 'agent_updated', agent }])
       const batch = (agents: unknown[]) =>
         request('call', { caller, name: 'create_agent', arguments: { agents } })

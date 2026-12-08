@@ -123,8 +123,8 @@ export class AutomationScheduler {
 
       const { root: cwd, mounts } = fileWorkspace(this.deps.paths, project, null)
       ensureProjectWorkspace(this.deps.paths, project.id, project.repos)
-      const identity = this.deps.memoryStore.readIdentity(agent).trim()
-      const memoryIndex = this.deps.memoryStore.readMemoryIndex(agent).trim()
+      const identity = (await this.deps.memoryStore.readIdentity(agent)).trim()
+      const memoryIndex = (await this.deps.memoryStore.readMemoryIndex(agent)).trim()
       const systemContext = [
         `You are ${JSON.stringify(agent.name)}, assigned to run the Cowoo automation ${JSON.stringify(automation.name)} for project ${JSON.stringify(project.name)}.`,
         identity && `Role Identity:\n${identity}`,

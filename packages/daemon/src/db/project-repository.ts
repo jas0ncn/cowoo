@@ -141,7 +141,7 @@ export class ProjectRepository {
           manager,
           managerWelcome(hasContent, input.onboarding)
         )
-        this.memoryStore.writeIdentity(manager, projectManagerIdentity(project.name))
+        this.memoryStore.initializeIdentity(manager, projectManagerIdentity(project.name))
         this.db.prepare('UPDATE projects SET manager_agent_id = ? WHERE id = ?').run(manager.id, id)
         return { project: { ...project, managerAgentId: manager.id }, manager, thread, hasContent }
       })

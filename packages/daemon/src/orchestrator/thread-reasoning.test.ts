@@ -229,7 +229,7 @@ it('revalidates queued preferences against a changed model and inherits the matc
 
 it('uses the explicitly assigned agent and its latest settings for manual and scheduled runs', async () => {
   const { a, b, paths, repository, memoryStore, engineSettingsStore } = setup()
-  memoryStore.writeIdentity(a, 'I review changes for regressions.')
+  await memoryStore.writeIdentity(a, 'I review changes for regressions.')
   engineSettingsStore.update('codex', { defaultReasoning: high })
   repository.updateAgentConfig(a.id, { permissionMode: 'ask' })
   const store = new AutomationStore(database.db, repository)

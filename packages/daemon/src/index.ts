@@ -21,7 +21,7 @@ async function main(): Promise<void> {
   const shutdown = async (signal: 'SIGINT' | 'SIGTERM') => {
     log.write({ event: 'stopping', signal })
     await daemon.close()
-    log.close()
+    await log.close()
     process.exit(0)
   }
 
@@ -30,13 +30,15 @@ async function main(): Promise<void> {
 }
 
 process.on('uncaughtExceptionMonitor', (error) => {
-  log.write({ event: 'process_failed', code: diagnosticErrorCode(error) })
+  writeDiagnosticLog(console.error, 'daemon', 'process_failed', {
+    code: diagnosticErrorCode(error)
+  })
 })
 
-void main().catch((error) => {
+void main().catch(async (error) => {
   const code = diagnosticErrorCode(error)
   log.write({ event: 'startup_failed', code })
-  log.close()
+  await log.close()
   writeDiagnosticLog(console.error, 'daemon', 'startup_failed', { code })
   process.exit(1)
 })

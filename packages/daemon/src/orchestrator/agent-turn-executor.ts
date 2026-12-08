@@ -88,7 +88,6 @@ export async function runStreamingAgentTurn(context: {
   deps.log?.({ event: 'turn_started', turnKey, source: 'thread', transport: agent.transport })
 
   try {
-    const baseInput = buildThreadTurnInput(deps, params, abortController.signal)
     record = {
       threadId: thread.id,
       agentId: agent.id,
@@ -98,6 +97,8 @@ export async function runStreamingAgentTurn(context: {
     // Register activeTurns synchronously before any await so immediate abort/queue calls observe it.
     activeTurns.set(message.id, record)
     onRunning(thread.id)
+    const baseInput = await buildThreadTurnInput(deps, params, abortController.signal)
+    abortController.signal.throwIfAborted()
 
     if (agent.engine === 'pi' && !baseInput.resumeHandle) {
       const legacy = deps.db

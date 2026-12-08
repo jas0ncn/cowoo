@@ -179,7 +179,7 @@ export async function executeCowooMcpTool(
         if (!parsed.success) {
           return textResult(`Invalid arguments: ${parsed.error.message}`, true)
         }
-        deps.memoryStore.writeIdentity(callerAgent, parsed.data.identity_md)
+        await deps.memoryStore.writeIdentity(callerAgent, parsed.data.identity_md)
         deps.db
           .prepare('UPDATE agents SET scope_summary = ?, updated_at = ? WHERE id = ?')
           .run(parsed.data.scope_summary, Date.now(), callerAgent.id)
@@ -196,10 +196,10 @@ export async function executeCowooMcpTool(
         }
         const topic = parsed.data.topic.toLowerCase()
         if (topic === 'index' || topic === 'memory') {
-          deps.memoryStore.writeMemoryIndex(callerAgent, parsed.data.content)
+          await deps.memoryStore.writeMemoryIndex(callerAgent, parsed.data.content)
           return textResult(`Updated MEMORY.md index for "${callerAgent.name}".`)
         }
-        deps.memoryStore.writeTopicMemory(callerAgent, topic, parsed.data.content)
+        await deps.memoryStore.writeTopicMemory(callerAgent, topic, parsed.data.content)
         return textResult(`Saved memory topic "${topic}" for "${callerAgent.name}".`)
       }
 
@@ -211,8 +211,8 @@ export async function executeCowooMcpTool(
         const topic = parsed.data.topic.toLowerCase()
         const content =
           topic === 'index' || topic === 'memory'
-            ? deps.memoryStore.readMemoryIndex(callerAgent)
-            : deps.memoryStore.readTopicMemory(callerAgent, topic)
+            ? await deps.memoryStore.readMemoryIndex(callerAgent)
+            : await deps.memoryStore.readTopicMemory(callerAgent, topic)
         if (!content) {
           return textResult(`No memory found for topic "${topic}".`)
         }
@@ -220,8 +220,8 @@ export async function executeCowooMcpTool(
       }
 
       case COWOO_MCP_TOOL_NAMES.listMemories: {
-        const hasIndex = deps.memoryStore.readMemoryIndex(callerAgent).length > 0
-        const topics = deps.memoryStore.listTopics(callerAgent)
+        const hasIndex = (await deps.memoryStore.readMemoryIndex(callerAgent)).length > 0
+        const topics = await deps.memoryStore.listTopics(callerAgent)
         return textResult(JSON.stringify({ hasIndex, topics }))
       }
 
@@ -230,7 +230,7 @@ export async function executeCowooMcpTool(
         if (!parsed.success) {
           return textResult(`Invalid arguments: ${parsed.error.message}`, true)
         }
-        const removed = deps.memoryStore.deleteTopicMemory(callerAgent, parsed.data.topic)
+        const removed = await deps.memoryStore.deleteTopicMemory(callerAgent, parsed.data.topic)
         return textResult(
           removed
             ? `Deleted memory topic "${parsed.data.topic}".`
