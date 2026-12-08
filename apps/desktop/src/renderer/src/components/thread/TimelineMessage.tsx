@@ -25,6 +25,7 @@ export const TimelineMessage = memo(function TimelineMessage({
           projectId={props.projectId}
           message={message}
           isDirectChat={Boolean(props.isDirectChat)}
+          agent={props.agentsById.get(message.senderAgentId ?? '')}
         />
       )}
     </>

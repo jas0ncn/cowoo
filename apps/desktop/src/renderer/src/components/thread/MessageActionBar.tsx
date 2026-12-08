@@ -1,4 +1,4 @@
-import type { Message } from '@cowoo/shared'
+import type { Agent, Message } from '@cowoo/shared'
 import { Check, Copy, GitBranch, MessageSquarePlus } from 'lucide-react'
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,17 +7,20 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/class-names'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { formatFullMessageTimestamp, formatMessageTimestamp } from './message-timestamp'
+import { MessageModelBadge } from './MessageModelBadge'
 
 interface MessageActionBarProps {
   readonly projectId: string
   readonly message: Message
   readonly isDirectChat: boolean
+  readonly agent?: Agent
 }
 
 export const MessageActionBar = memo(function MessageActionBar({
   projectId,
   message,
-  isDirectChat
+  isDirectChat,
+  agent
 }: MessageActionBarProps) {
   const { t, i18n } = useTranslation()
   const [copied, setCopied] = useState(false)
@@ -93,7 +96,7 @@ export const MessageActionBar = memo(function MessageActionBar({
   return (
     <div
       className={cn(
-        'pointer-events-none flex items-center gap-1.5 pb-1 -mt-1 -ml-1 opacity-0 transition-opacity group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100',
+        'flex items-center gap-1.5 pb-1 -mt-1 -ml-1',
         isUser ? 'justify-end' : 'justify-start'
       )}
     >
@@ -160,6 +163,8 @@ export const MessageActionBar = memo(function MessageActionBar({
           <TooltipContent side="bottom">{taskLabel}</TooltipContent>
         </Tooltip>
       )}
+
+      {!isUser && agent && <MessageModelBadge agent={agent} />}
 
       {!isUser && timestampNode}
     </div>
