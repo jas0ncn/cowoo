@@ -54,7 +54,7 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
     return thread
   },
 
-  async createThread(projectId, title, draft) {
+  async createThread(projectId, title, draft, localWorkspace) {
     const daemon = get().daemon
     if (!daemon) return null
     const { thread } = await daemonFetch<{ thread: Thread }>(
@@ -62,7 +62,10 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
       `/api/projects/${projectId}/threads`,
       {
         method: 'POST',
-        body: JSON.stringify({ title })
+        body: JSON.stringify({
+          ...(title !== undefined ? { title } : {}),
+          ...(localWorkspace ? { localWorkspace } : {})
+        })
       }
     )
     if (draft) writeComposerDraft(composerDraftKey(projectId, thread.id), draft)

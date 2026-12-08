@@ -3,20 +3,12 @@ import { Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import { ContextMenu } from 'radix-ui'
 import { memo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/class-names'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { beginSessionPointerDrag } from '@/state/session-drag-data'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
+import { SidebarThreadActionDialog } from './SidebarThreadActionDialog'
 import { SidebarThreadDetails } from './SidebarThreadDetails'
 import { useThreadRowStatus } from './use-thread-row-status'
 
@@ -104,7 +96,11 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
             {iconLabel && <span className="sr-only">{iconLabel}</span>}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate">{thread.title}</span>
-              <SidebarThreadDetails threadId={thread.id} agentsById={agentsById} />
+              <SidebarThreadDetails
+                threadId={thread.id}
+                localWorkspaceSubpath={thread.localWorkspaceSubpath}
+                agentsById={agentsById}
+              />
             </span>
           </button>
         </ContextMenu.Trigger>
@@ -146,73 +142,17 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
         </ContextMenu.Portal>
       </ContextMenu.Root>
       {action && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open && !busy) setAction(null)
-          }}
-        >
-          <DialogContent
-            className="max-w-sm"
-            onCloseAutoFocus={(e) => {
-              e.preventDefault()
-              trigger.current?.focus()
-            }}
-          >
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void apply(action)
-              }}
-            >
-              <DialogTitle>
-                {t(action === 'rename' ? 'sidebar.renameThread' : 'sidebar.deleteThread')}
-              </DialogTitle>
-              {action === 'rename' ? (
-                <>
-                  <DialogDescription className="sr-only">
-                    {t('sidebar.renameThread')}
-                  </DialogDescription>
-                  <Input
-                    className="mt-3"
-                    aria-label={t('sidebar.renameThread')}
-                    value={title}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setTitle(e.target.value)}
-                    maxLength={120}
-                    required
-                  />
-                </>
-              ) : (
-                <DialogDescription className="mt-3">
-                  {t('sidebar.deleteThreadHint', { title: thread.title })}
-                </DialogDescription>
-              )}
-              {error && (
-                <p role="alert" className="mt-2 text-xs text-destructive">
-                  {error}
-                </p>
-              )}
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => setAction(null)}
-                >
-                  {t('common.cancel')}
-                </Button>
-                <Button
-                  type="submit"
-                  variant={action === 'delete' ? 'destructive' : 'default'}
-                  disabled={busy || (action === 'rename' && !title.trim())}
-                >
-                  {t(action === 'rename' ? 'common.save' : 'sidebar.deleteThread')}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <SidebarThreadActionDialog
+          thread={thread}
+          action={action}
+          title={title}
+          busy={busy}
+          error={error}
+          triggerRef={trigger}
+          onTitleChange={setTitle}
+          onClose={() => setAction(null)}
+          onConfirm={() => void apply(action)}
+        />
       )}
       {!action && error && (
         <p role="alert" className="px-2 text-xs text-destructive">

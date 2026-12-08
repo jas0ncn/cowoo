@@ -1,6 +1,6 @@
 import type { Project } from '@cowoo/shared'
-import { ChevronRight, MessageSquarePlus, Pencil } from 'lucide-react'
-import { memo, useMemo, type DragEventHandler } from 'react'
+import { ChevronRight, Pencil } from 'lucide-react'
+import { memo, useMemo, useState, type DragEventHandler } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -8,9 +8,12 @@ import { cn } from '@/lib/class-names'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
-import { ProjectThreadList } from './ProjectThreadList'
-import { ProjectContextMenu } from './ProjectContextMenu'
+import { CreateThreadDirectoryDialog } from './CreateThreadDirectoryDialog'
+import { NewThreadMenuButton } from './NewThreadMenuButton'
+import { PickThreadDirectoryDialog } from './PickThreadDirectoryDialog'
 import { ProjectAgentList } from './ProjectAgentList'
+import { ProjectContextMenu } from './ProjectContextMenu'
+import { ProjectThreadList } from './ProjectThreadList'
 
 interface SidebarProjectItemProps {
   readonly project: Project
@@ -32,6 +35,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
   onMove
 }: SidebarProjectItemProps) {
   const { t } = useTranslation()
+  const [dirDialog, setDirDialog] = useState<'pick' | 'create' | null>(null)
 
   // Scope subscriptions strictly to this project so sibling branches never re-render.
   const isChatView = useUiShellStore((s) => s.workspaceView === 'chat')
@@ -136,23 +140,25 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
                 {t('sidebar.editProject', 'Edit Project & Folders')}
               </TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost-sidebar"
-                  size="icon-sm"
-                  aria-label={t('sidebar.newThread', 'New Thread')}
-                  onClick={() => void createThread(project.id)}
-                  className="size-6"
-                >
-                  <MessageSquarePlus className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">{t('sidebar.newThread', 'New Thread')}</TooltipContent>
-            </Tooltip>
+            <NewThreadMenuButton
+              project={project}
+              onCreateDefault={() => void createThread(project.id)}
+              onPickExistingDir={() => setDirDialog('pick')}
+              onCreateNewDir={() => setDirDialog('create')}
+            />
           </div>
         </div>
       </ProjectContextMenu>
+      <PickThreadDirectoryDialog
+        project={project}
+        open={dirDialog === 'pick'}
+        onOpenChange={(open) => !open && setDirDialog(null)}
+      />
+      <CreateThreadDirectoryDialog
+        project={project}
+        open={dirDialog === 'create'}
+        onOpenChange={(open) => !open && setDirDialog(null)}
+      />
       {/* Smooth CSS Grid accordion animation for collapsing/expanding project branches. */}
       <div
         className={cn(

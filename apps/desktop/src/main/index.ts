@@ -185,12 +185,22 @@ ipcMain.handle('cowoo:get-daemon-connection', async () => {
   return supervisor.ensureRunning()
 })
 
-ipcMain.handle('cowoo:pick-folders', async (_event, options?: { multiple?: boolean }) => {
-  const properties: Array<'openDirectory' | 'multiSelections'> =
-    options?.multiple === false ? ['openDirectory'] : ['openDirectory', 'multiSelections']
-  const result = await dialog.showOpenDialog({ properties })
-  return result.canceled ? [] : result.filePaths
-})
+ipcMain.handle(
+  'cowoo:pick-folders',
+  async (_event, options?: { multiple?: boolean; defaultPath?: string }) => {
+    const properties: Array<'openDirectory' | 'multiSelections'> =
+      options?.multiple === false ? ['openDirectory'] : ['openDirectory', 'multiSelections']
+    const defaultPath =
+      typeof options?.defaultPath === 'string' && options.defaultPath.trim()
+        ? options.defaultPath
+        : undefined
+    const result = await dialog.showOpenDialog({
+      properties,
+      ...(defaultPath ? { defaultPath } : {})
+    })
+    return result.canceled ? [] : result.filePaths
+  }
+)
 
 ipcMain.handle('cowoo:set-language', async (_event, rawLanguage: unknown) => {
   const parsed = UiLanguageSchema.safeParse(rawLanguage)

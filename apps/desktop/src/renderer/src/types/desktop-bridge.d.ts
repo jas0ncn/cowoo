@@ -32,7 +32,7 @@ export interface CowooDesktopBridge {
   getUsageSettings(): Promise<UsageSettings>
   setUsageEnabled(enabled: boolean): Promise<UsageSettings>
   recordUsage(event: UsageEvent): void
-  pickFolders(options?: { multiple?: boolean }): Promise<string[]>
+  pickFolders(options?: { multiple?: boolean; defaultPath?: string }): Promise<string[]>
   setLanguage(language: UiLanguage): Promise<SupportedUiLocale>
   getUpdateState(): Promise<AppUpdateState>
   checkForUpdates(): Promise<AppUpdateState>

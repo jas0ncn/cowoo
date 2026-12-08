@@ -11,6 +11,7 @@ import { useGitReviewStore } from '@/state/git-review-store'
 import { sidebarDrawer } from '@/state/right-sidebar-session'
 import { useCurrentSidebarTabs, useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
+import { LocalWorkspaceBadgePopover } from './LocalWorkspaceBadgePopover'
 import { WorktreeControlPopover } from './WorktreeControlPopover'
 
 interface WorkspaceHeaderProps {
@@ -112,7 +113,11 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
         )}
         {thread && (
           <>
-            <WorktreeControlPopover project={project} thread={thread} />
+            {thread.localWorkspaceSubpath ? (
+              <LocalWorkspaceBadgePopover project={project} thread={thread} />
+            ) : (
+              <WorktreeControlPopover project={project} thread={thread} />
+            )}
 
             <Tooltip>
               <TooltipTrigger asChild>

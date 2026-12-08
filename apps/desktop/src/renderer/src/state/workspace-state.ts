@@ -4,6 +4,7 @@ import type {
   CreateProjectAgentInput,
   CreateProjectInput,
   CreateProjectResult,
+  LocalThreadWorkspaceInput,
   Project,
   Thread,
   ThreadStatus,
@@ -34,7 +35,12 @@ export interface WorkspaceState {
   selectThread(projectId: string, threadId: string): void
   createProject(input: CreateProjectInput): Promise<CreateProjectResult>
   updateProject(projectId: string, input: UpdateProjectInput): Promise<Project | null>
-  createThread(projectId: string, title?: string, draft?: string): Promise<Thread | null>
+  createThread(
+    projectId: string,
+    title?: string,
+    draft?: string,
+    localWorkspace?: LocalThreadWorkspaceInput
+  ): Promise<Thread | null>
   branchThread(sourceThreadId: string, sourceMessageId: string): Promise<Thread | null>
   deleteThread(thread: Thread): Promise<void>
   removeThread(projectId: string, threadId: string): void
