@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -7,11 +7,11 @@ import {
   type SessionTranscriptPage
 } from '@cowoo/shared'
 import {
-  decodeCursorFolderUri,
   encodeCursorProjectSlug,
   extractCursorJsonlTurns,
   readCursorDiskKvTurns
 } from './cursor-transcript-parser.js'
+import { resolveCursorWorkspacePaths } from './cursor-workspace-parser.js'
 import { sqliteTableColumns, sqliteTableExists, withReadonlySqlite } from './readonly-sqlite.js'
 import {
   deriveSessionTitle,
@@ -52,7 +52,7 @@ export class CursorSessionProvider implements ExternalSessionProvider {
   private readonly cursorProjectsDir: string
   private workspaceMapCache: {
     readonly loadedAt: number
-    readonly map: Map<string, string>
+    readonly map: Map<string, readonly string[]>
   } | null = null
 
   constructor(options: CursorProviderOptions = {}) {
@@ -68,24 +68,19 @@ export class CursorSessionProvider implements ExternalSessionProvider {
     return join(this.cursorUserDir, 'globalStorage', 'conversation-search.db')
   }
 
-  private loadWorkspaceFolderMap(): Map<string, string> {
+  private loadWorkspaceFolderMap(): Map<string, readonly string[]> {
     if (this.workspaceMapCache && Date.now() - this.workspaceMapCache.loadedAt < 15_000) {
       return this.workspaceMapCache.map
     }
-    const map = new Map<string, string>()
+    const map = new Map<string, readonly string[]>()
     const wsRoot = join(this.cursorUserDir, 'workspaceStorage')
     if (existsSync(wsRoot)) {
       try {
         for (const entry of readdirSync(wsRoot)) {
           const wsJson = join(wsRoot, entry, 'workspace.json')
           if (!existsSync(wsJson)) continue
-          try {
-            const parsed = JSON.parse(readFileSync(wsJson, 'utf8')) as { folder?: string }
-            const decoded = parsed.folder ? decodeCursorFolderUri(parsed.folder) : null
-            if (decoded) map.set(entry, decoded)
-          } catch {
-            // Skip unreadable workspace metadata.
-          }
+          const paths = resolveCursorWorkspacePaths(wsJson, this.cursorUserDir)
+          if (paths.length > 0) map.set(entry, paths)
         }
       } catch {
         // Ignore directory errors.
@@ -95,8 +90,11 @@ export class CursorSessionProvider implements ExternalSessionProvider {
     return map
   }
 
-  private findTranscriptJsonl(composerId: string, folderPath: string | null): string | null {
-    if (folderPath) {
+  private findTranscriptJsonl(
+    composerId: string,
+    candidatePaths: readonly string[]
+  ): string | null {
+    for (const folderPath of candidatePaths) {
       const slug = encodeCursorProjectSlug(folderPath)
       const direct = join(
         this.cursorProjectsDir,
@@ -153,7 +151,7 @@ export class CursorSessionProvider implements ExternalSessionProvider {
       const sessionId = String(row['composerId'] ?? '').trim()
       if (!sessionId) continue
       const workspaceId = typeof row['workspaceId'] === 'string' ? row['workspaceId'] : ''
-      const folderPath = workspaceId ? (workspaceMap.get(workspaceId) ?? null) : null
+      const candidatePaths = workspaceId ? (workspaceMap.get(workspaceId) ?? []) : []
       let parsedName = ''
       let subtitle = ''
       if (typeof row['value'] === 'string' && row['value'].trim()) {
@@ -167,7 +165,7 @@ export class CursorSessionProvider implements ExternalSessionProvider {
       }
       const updatedAt = Number(row['lastUpdatedAt'] ?? row['createdAt'] ?? 0)
       const createdAt = Number(row['createdAt'] ?? updatedAt)
-      if (!parsedName && !subtitle && !this.findTranscriptJsonl(sessionId, folderPath)) continue
+      if (!parsedName && !subtitle && !this.findTranscriptJsonl(sessionId, candidatePaths)) continue
 
       results.push({
         source: 'cursor',
@@ -175,7 +173,7 @@ export class CursorSessionProvider implements ExternalSessionProvider {
         sessionId,
         title: deriveSessionTitle(parsedName, subtitle, updatedAt),
         preview: sanitizeSessionText(subtitle).text.slice(0, 180),
-        candidatePaths: folderPath ? [folderPath] : [],
+        candidatePaths: [...candidatePaths],
         updatedAt,
         createdAt,
         turnCount: 1,
@@ -224,8 +222,8 @@ export class CursorSessionProvider implements ExternalSessionProvider {
     })
 
     const workspaceId = typeof header?.['workspaceId'] === 'string' ? header['workspaceId'] : ''
-    const folderPath = workspaceId ? (workspaceMap.get(workspaceId) ?? null) : null
-    const jsonlPath = this.findTranscriptJsonl(sessionId, folderPath)
+    const candidatePaths = workspaceId ? (workspaceMap.get(workspaceId) ?? []) : []
+    const jsonlPath = this.findTranscriptJsonl(sessionId, candidatePaths)
     const turns = jsonlPath
       ? extractCursorJsonlTurns(
           await readJsonlRecords(jsonlPath),
@@ -260,7 +258,7 @@ export class CursorSessionProvider implements ExternalSessionProvider {
         sessionKey: formatSessionRefKey({ source: 'cursor', sessionId }),
         title: deriveSessionTitle(explicitTitle, firstUser, updatedAt),
         preview: turns.at(-1)?.content.slice(0, 180) ?? '',
-        cwd: folderPath,
+        cwd: candidatePaths[0] ?? null,
         projectId: null,
         updatedAt,
         createdAt,
@@ -298,9 +296,11 @@ export class CursorSessionProvider implements ExternalSessionProvider {
         .prepare('SELECT workspaceId FROM composerHeaders WHERE composerId = ?')
         .get(sessionId) as { workspaceId?: string } | undefined
     })
-    const folderPath = header?.workspaceId ? (workspaceMap.get(header.workspaceId) ?? null) : null
+    const candidatePaths = header?.workspaceId
+      ? (workspaceMap.get(header.workspaceId) ?? [])
+      : []
     return (
-      this.findTranscriptJsonl(sessionId, folderPath) ??
+      this.findTranscriptJsonl(sessionId, candidatePaths) ??
       (existsSync(this.stateDbPath) ? this.stateDbPath : null)
     )
   }
