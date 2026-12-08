@@ -42,6 +42,34 @@ export const SearchSessionContextToolInputSchema = z.object({
   limit: z.number().int().min(1).max(25).optional()
 })
 
+export const WorkViewModeSchema = z.enum(['outline', 'recent', 'range'])
+
+export const ListMyWorkToolInputSchema = z.object({
+  limit: z.number().int().min(1).max(30).optional(),
+  include_archived: z.boolean().optional()
+})
+
+export const ReadMyThreadWorkToolInputSchema = z.object({
+  thread_id: z.string().trim().min(1).max(200),
+  mode: WorkViewModeSchema.default('recent'),
+  start_message: z.number().int().positive().optional(),
+  limit: z.number().int().min(1).max(40).optional()
+})
+
+export const ListProjectWorkToolInputSchema = z.object({
+  limit: z.number().int().min(1).max(50).optional(),
+  agent_id: z.string().trim().min(1).max(200).optional(),
+  include_archived: z.boolean().optional()
+})
+
+export const ReadAgentThreadWorkToolInputSchema = z.object({
+  thread_id: z.string().trim().min(1).max(200),
+  agent_id: z.string().trim().min(1).max(200),
+  mode: WorkViewModeSchema.default('recent'),
+  start_message: z.number().int().positive().optional(),
+  limit: z.number().int().min(1).max(40).optional()
+})
+
 export const COWOO_MCP_TOOL_NAMES = {
   setThreadTitle: 'set_thread_title',
   updateIdentity: 'update_identity',
@@ -53,5 +81,9 @@ export const COWOO_MCP_TOOL_NAMES = {
   createAgent: 'create_agent',
   setupThreadWorktree: 'setup_thread_worktree',
   readSessionContext: 'read_session_context',
-  searchSessionContext: 'search_session_context'
+  searchSessionContext: 'search_session_context',
+  listMyWork: 'list_my_work',
+  readMyThreadWork: 'read_my_thread_work',
+  listProjectWork: 'list_project_work',
+  readAgentThreadWork: 'read_agent_thread_work'
 } as const

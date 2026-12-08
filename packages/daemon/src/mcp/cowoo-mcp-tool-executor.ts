@@ -30,11 +30,15 @@ import {
 } from './cowoo-mcp-contract.js'
 import {
   BASE_COWOO_MCP_TOOLS,
+  COORDINATOR_WORK_AWARENESS_MCP_TOOLS,
   CREATE_AGENT_COWOO_MCP_TOOL,
+  SELF_WORK_AWARENESS_MCP_TOOLS,
   SESSION_CONTEXT_COWOO_MCP_TOOLS,
   WORKTREE_COWOO_MCP_TOOL,
   type CowooMcpToolDefinition
 } from '../prompts/cowoo-mcp-tool-catalog.js'
+import { isDirectThread, isProjectManager } from './cowoo-mcp-caller.js'
+import { executeWorkAwarenessMcpTool } from './work-awareness-mcp-tools.js'
 import type { SessionContextService } from '../sessions/session-context-loader.js'
 
 export type { CowooMcpToolDefinition } from '../prompts/cowoo-mcp-tool-catalog.js'
@@ -102,22 +106,6 @@ function textResult(text: string, isError = false): CowooMcpToolResult {
   }
 }
 
-function isProjectManager(db: DatabaseSync, caller: CowooMcpCallerContext): boolean {
-  return Boolean(
-    db
-      .prepare(
-        'SELECT 1 FROM projects JOIN threads ON threads.project_id = projects.id WHERE projects.id = ? AND manager_agent_id = ? AND threads.id = ?'
-      )
-      .get(caller.projectId, caller.agentId, caller.threadId)
-  )
-}
-
-function isDirectThread(db: DatabaseSync, threadId: string): boolean {
-  return Boolean(
-    db.prepare('SELECT 1 FROM threads WHERE id = ? AND direct_agent_id IS NOT NULL').get(threadId)
-  )
-}
-
 export function listCowooMcpToolsForCaller(
   db: DatabaseSync,
   caller: CowooMcpCallerContext,
@@ -140,9 +128,10 @@ export function listCowooMcpToolsForCaller(
     ? [...withAutomations, ...SESSION_CONTEXT_COWOO_MCP_TOOLS]
     : withAutomations
   const withWorktree = isDirect ? withSessionTools : [...withSessionTools, WORKTREE_COWOO_MCP_TOOL]
+  const withSelfWork = [...withWorktree, ...SELF_WORK_AWARENESS_MCP_TOOLS]
   return isProjectManager(db, caller)
-    ? [...withWorktree, CREATE_AGENT_COWOO_MCP_TOOL]
-    : withWorktree
+    ? [...withSelfWork, CREATE_AGENT_COWOO_MCP_TOOL, ...COORDINATOR_WORK_AWARENESS_MCP_TOOLS]
+    : withSelfWork
 }
 
 export async function executeCowooMcpTool(
@@ -162,6 +151,8 @@ export async function executeCowooMcpTool(
   }
 
   try {
+    const workResult = executeWorkAwarenessMcpTool(deps, caller, toolName, rawArgs)
+    if (workResult) return workResult
     if (isAutomationMcpTool(toolName)) {
       return executeAutomationMcpTool(deps, caller, toolName, rawArgs)
     }

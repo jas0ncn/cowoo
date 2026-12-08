@@ -1,6 +1,12 @@
 import { CreateAgentBatchInputSchema, CreateManagedAgentInputSchema } from '@cowoo/shared'
 import { z } from 'zod'
-import { COWOO_MCP_TOOL_NAMES } from '../mcp/cowoo-mcp-contract.js'
+import {
+  COWOO_MCP_TOOL_NAMES,
+  ListMyWorkToolInputSchema,
+  ListProjectWorkToolInputSchema,
+  ReadAgentThreadWorkToolInputSchema,
+  ReadMyThreadWorkToolInputSchema
+} from '../mcp/cowoo-mcp-contract.js'
 
 export interface CowooMcpToolDefinition {
   readonly name: string
@@ -220,3 +226,33 @@ export const WORKTREE_COWOO_MCP_TOOL: CowooMcpToolDefinition = {
     required: ['repos', 'branch_name']
   }
 }
+
+export const SELF_WORK_AWARENESS_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
+  {
+    name: COWOO_MCP_TOOL_NAMES.listMyWork,
+    description:
+      'Summarize your own work across threads in this project: last activity, latest reply, open handoffs, and files you changed. Derived from the timeline; use it to recall what you have done in other threads before acting.',
+    inputSchema: z.toJSONSchema(ListMyWorkToolInputSchema, { io: 'input' })
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.readMyThreadWork,
+    description:
+      'Read your own messages and tool steps inside one thread, paged. Returns only messages you authored or that were addressed to you (mode="outline" | "recent" | "range").',
+    inputSchema: z.toJSONSchema(ReadMyThreadWorkToolInputSchema, { io: 'input' })
+  }
+]
+
+export const COORDINATOR_WORK_AWARENESS_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
+  {
+    name: COWOO_MCP_TOOL_NAMES.listProjectWork,
+    description:
+      "As project coordinator, summarize every agent's work across all threads in this project: per-thread participants, last activity, latest reply, open handoffs, and changed files. Derived from the timeline; read-only and on demand.",
+    inputSchema: z.toJSONSchema(ListProjectWorkToolInputSchema, { io: 'input' })
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.readAgentThreadWork,
+    description:
+      "As project coordinator, read one agent's authored messages and tool steps inside a thread, paged, to inspect how a task progressed. Requires a specific thread and agent in this project.",
+    inputSchema: z.toJSONSchema(ReadAgentThreadWorkToolInputSchema, { io: 'input' })
+  }
+]
