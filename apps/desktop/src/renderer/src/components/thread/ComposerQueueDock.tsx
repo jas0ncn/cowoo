@@ -33,8 +33,8 @@ export function ComposerQueueDock({ threadId, agents, isDirectChat }: ComposerQu
   if (queue.length === 0) return null
 
   return (
-    <div className="mb-2 overflow-hidden rounded-xl border border-border/80 bg-muted/45">
-      <div className="flex items-center justify-between border-b border-border/60 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+    <div className="mb-2 overflow-hidden rounded-xl border border-border/65 bg-card">
+      <div className="flex items-center justify-between px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
         <span>{t('workspace.queuedHeader', { count: queue.length })}</span>
       </div>
       <div className="divide-y divide-border/50">
