@@ -3,8 +3,10 @@ import { Code, Eye, Save } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileAddressBar } from './FileAddressBar'
+import { FileFindBar } from './FileFindBar'
 import { FileMarkdown } from './FileMarkdown'
 import { markdownPath } from './file-preview-usage'
+import { useFileFind } from './use-file-find'
 import type { FileEditorSession } from './FileCodePreview'
 import { Button } from '@/components/ui/button'
 import { daemonFetch } from '@/lib/daemon-client'
@@ -50,6 +52,7 @@ export function FileDocument({
     change: () => {},
     save: () => {}
   })
+  const find = useFileFind(preview, rendered)
   function markDirty(value: boolean) {
     if (dirty.current === value) return
     dirty.current = value
@@ -95,7 +98,7 @@ export function FileDocument({
   session.current.save = () => void save()
   const action = t(preview ? 'files.source' : 'files.preview')
   return (
-    <section className="flex h-full min-w-0 flex-col">
+    <section ref={find.panelRef} className="flex h-full min-w-0 flex-col">
       <FileAddressBar workspace={tab} file={stale ? { ...file, workspacePath: null } : file}>
         {markdown && (
           <Button
@@ -124,6 +127,7 @@ export function FileDocument({
           </Button>
         )}
       </FileAddressBar>
+      {find.open && <FileFindBar {...find.bar} />}
       {stale && (
         <p role="status" className="p-2 text-xs text-muted-foreground">
           {t(
@@ -145,14 +149,16 @@ export function FileDocument({
           {error}
         </p>
       )}
-      <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+      <div ref={find.contentRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
         {preview ? (
-          <FileMarkdown
-            text={rendered}
-            path={file.path}
-            projectId={tab.projectId}
-            threadId={tab.threadId}
-          />
+          <div ref={find.markdownRef}>
+            <FileMarkdown
+              text={rendered}
+              path={file.path}
+              projectId={tab.projectId}
+              threadId={tab.threadId}
+            />
+          </div>
         ) : (
           <Suspense fallback={null}>
             <FileCodePreview
@@ -163,6 +169,7 @@ export function FileDocument({
               line={tab.line}
               lineRequest={tab.lineRequest}
               session={session}
+              find={find.open ? find.codeFind : undefined}
             />
           </Suspense>
         )}

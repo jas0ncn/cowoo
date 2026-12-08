@@ -100,7 +100,16 @@
     "blameCopyHash": "複製提交雜湊",
     "blameCopied": "已複製",
     "blameCopyMessage": "複製提交訊息",
-    "blameJustNow": "剛剛"
+    "blameJustNow": "剛剛",
+    "find": "在檔案中搜尋",
+    "findPlaceholder": "在檔案中搜尋",
+    "findPrevious": "上一個匹配",
+    "findNext": "下一個匹配",
+    "findMatchCase": "區分大小寫",
+    "findWholeWord": "全字匹配",
+    "findRegex": "使用正規表示式",
+    "findNoResults": "沒有結果",
+    "mermaidError": "無法渲染此圖表。"
   },
   "trace": {
     "workDuration": "耗時 {{duration}}",

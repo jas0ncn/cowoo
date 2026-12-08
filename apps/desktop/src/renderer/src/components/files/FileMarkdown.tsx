@@ -1,9 +1,10 @@
-import { memo, useMemo, type ComponentProps } from 'react'
+import { isValidElement, memo, useMemo, type ComponentProps, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import remarkFrontmatter from 'remark-frontmatter'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { MarkdownCode } from './MarkdownCode'
+import { MermaidDiagram } from './MermaidDiagram'
 import { WorkspaceImage } from './WorkspaceImage'
 import { markdownLinkUrl, WorkspaceLink } from './WorkspaceLink'
 import type { BrowserWorkspace } from './use-workspace-file-request'
@@ -15,6 +16,10 @@ import {
 } from '@/components/markdown/markdown-math'
 
 const plugins = [remarkFrontmatter, remarkGfm]
+function isMermaidBlock(children: ReactNode): boolean {
+  const list = Array.isArray(children) ? children : [children]
+  return list.some((child) => isValidElement(child) && child.type === MermaidDiagram)
+}
 export const FileMarkdown = memo(function FileMarkdown({
   text,
   path,
@@ -58,10 +63,15 @@ export const FileMarkdown = memo(function FileMarkdown({
       ),
       code: ({ className, children }) =>
         className?.startsWith('language-') && typeof children === 'string' ? (
-          <MarkdownCode key={children} text={children} language={className.slice(9)} />
+          className.slice(9) === 'mermaid' ? (
+            <MermaidDiagram code={children} />
+          ) : (
+            <MarkdownCode key={children} text={children} language={className.slice(9)} />
+          )
         ) : (
           <code>{children}</code>
         ),
+      pre: ({ children }) => (isMermaidBlock(children) ? <>{children}</> : <pre>{children}</pre>),
       img: ({ src, alt }) => (
         <WorkspaceImage
           workspace={workspace}

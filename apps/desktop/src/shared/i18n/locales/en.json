@@ -100,7 +100,16 @@
     "blameCopyHash": "Copy commit hash",
     "blameCopied": "Copied",
     "blameCopyMessage": "Copy commit message",
-    "blameJustNow": "just now"
+    "blameJustNow": "just now",
+    "find": "Search in file",
+    "findPlaceholder": "Search in file",
+    "findPrevious": "Previous match",
+    "findNext": "Next match",
+    "findMatchCase": "Match case",
+    "findWholeWord": "Match whole word",
+    "findRegex": "Use regular expression",
+    "findNoResults": "No results",
+    "mermaidError": "Unable to render this diagram."
   },
   "trace": {
     "workDuration": "Worked for {{duration}}",

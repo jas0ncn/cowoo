@@ -100,7 +100,16 @@
     "blameCopyHash": "คัดลอกแฮชคอมมิต",
     "blameCopied": "คัดลอกแล้ว",
     "blameCopyMessage": "คัดลอกข้อความคอมมิต",
-    "blameJustNow": "เมื่อสักครู่"
+    "blameJustNow": "เมื่อสักครู่",
+    "find": "ค้นหาในไฟล์",
+    "findPlaceholder": "ค้นหาในไฟล์",
+    "findPrevious": "รายการก่อนหน้า",
+    "findNext": "รายการถัดไป",
+    "findMatchCase": "ตรงตามตัวพิมพ์",
+    "findWholeWord": "ตรงทั้งคำ",
+    "findRegex": "ใช้นิพจน์ทั่วไป",
+    "findNoResults": "ไม่พบผลลัพธ์",
+    "mermaidError": "ไม่สามารถแสดงไดอะแกรมนี้ได้"
   },
   "trace": {
     "workDuration": "เวลาที่ใช้ทำงาน {{duration}}",

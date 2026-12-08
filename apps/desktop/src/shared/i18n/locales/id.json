@@ -100,7 +100,16 @@
     "blameCopyHash": "Salin hash commit",
     "blameCopied": "Disalin",
     "blameCopyMessage": "Salin pesan commit",
-    "blameJustNow": "baru saja"
+    "blameJustNow": "baru saja",
+    "find": "Cari di file",
+    "findPlaceholder": "Cari di file",
+    "findPrevious": "Kecocokan sebelumnya",
+    "findNext": "Kecocokan berikutnya",
+    "findMatchCase": "Bedakan huruf besar/kecil",
+    "findWholeWord": "Cocokkan kata utuh",
+    "findRegex": "Gunakan ekspresi reguler",
+    "findNoResults": "Tidak ada hasil",
+    "mermaidError": "Tidak dapat merender diagram ini."
   },
   "trace": {
     "workDuration": "Durasi kerja: {{duration}}",

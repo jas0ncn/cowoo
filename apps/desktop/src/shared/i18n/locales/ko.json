@@ -100,7 +100,16 @@
     "blameCopyHash": "커밋 해시 복사",
     "blameCopied": "복사됨",
     "blameCopyMessage": "커밋 메시지 복사",
-    "blameJustNow": "방금 전"
+    "blameJustNow": "방금 전",
+    "find": "파일에서 검색",
+    "findPlaceholder": "파일에서 검색",
+    "findPrevious": "이전 일치",
+    "findNext": "다음 일치",
+    "findMatchCase": "대/소문자 구분",
+    "findWholeWord": "단어 단위 일치",
+    "findRegex": "정규식 사용",
+    "findNoResults": "결과 없음",
+    "mermaidError": "이 다이어그램을 렌더링할 수 없습니다."
   },
   "trace": {
     "workDuration": "{{duration}} 동안 작업",

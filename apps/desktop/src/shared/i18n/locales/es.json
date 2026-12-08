@@ -100,7 +100,16 @@
     "blameCopyHash": "Copiar hash del commit",
     "blameCopied": "Copiado",
     "blameCopyMessage": "Copiar mensaje del commit",
-    "blameJustNow": "ahora mismo"
+    "blameJustNow": "ahora mismo",
+    "find": "Buscar en el archivo",
+    "findPlaceholder": "Buscar en el archivo",
+    "findPrevious": "Coincidencia anterior",
+    "findNext": "Coincidencia siguiente",
+    "findMatchCase": "Distinguir mayúsculas",
+    "findWholeWord": "Palabra completa",
+    "findRegex": "Usar expresión regular",
+    "findNoResults": "Sin resultados",
+    "mermaidError": "No se pudo renderizar este diagrama."
   },
   "trace": {
     "workDuration": "Tiempo de trabajo: {{duration}}",

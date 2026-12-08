@@ -100,7 +100,16 @@
     "blameCopyHash": "复制提交哈希",
     "blameCopied": "已复制",
     "blameCopyMessage": "复制提交说明",
-    "blameJustNow": "刚刚"
+    "blameJustNow": "刚刚",
+    "find": "在文件中搜索",
+    "findPlaceholder": "在文件中搜索",
+    "findPrevious": "上一个匹配",
+    "findNext": "下一个匹配",
+    "findMatchCase": "区分大小写",
+    "findWholeWord": "全字匹配",
+    "findRegex": "使用正则表达式",
+    "findNoResults": "无结果",
+    "mermaidError": "无法渲染此图表。"
   },
   "trace": {
     "workDuration": "耗时 {{duration}}",

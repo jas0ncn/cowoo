@@ -100,7 +100,16 @@
     "blameCopyHash": "Скопировать хеш коммита",
     "blameCopied": "Скопировано",
     "blameCopyMessage": "Скопировать сообщение коммита",
-    "blameJustNow": "только что"
+    "blameJustNow": "только что",
+    "find": "Искать в файле",
+    "findPlaceholder": "Искать в файле",
+    "findPrevious": "Предыдущее совпадение",
+    "findNext": "Следующее совпадение",
+    "findMatchCase": "Учитывать регистр",
+    "findWholeWord": "Слово целиком",
+    "findRegex": "Регулярное выражение",
+    "findNoResults": "Нет результатов",
+    "mermaidError": "Не удалось отобразить диаграмму."
   },
   "trace": {
     "workDuration": "Время работы: {{duration}}",

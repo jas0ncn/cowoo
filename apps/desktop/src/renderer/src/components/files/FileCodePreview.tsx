@@ -1,17 +1,18 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
-import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { LanguageDescription } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
-import { oneDark } from '@codemirror/theme-one-dark'
-import {
-  defaultSettingsGithubDark,
-  githubDarkInit,
-  githubLight
-} from '@uiw/codemirror-theme-github'
-import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from '@codemirror/view'
+import { highlightSelectionMatches } from '@codemirror/search'
+import { EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FilePreview } from '@cowoo/shared'
+import {
+  codeHighlighting,
+  editorTheme,
+  linkedLineHighlight,
+  setLinkedLine
+} from './code-editor-theme'
 import {
   createGitBlameExtension,
   setGitBlameEffect,
@@ -21,30 +22,9 @@ import {
 import { GitBlameHoverCard } from './GitBlameHoverCard'
 import { useFileGitBlame } from './use-file-git-blame'
 import { useGitBlameHover } from './use-git-blame-hover'
-
-const githubDark = githubDarkInit({
-  settings: { gutterBackground: defaultSettingsGithubDark.background }
-})
-
-const editorTheme = EditorView.theme({
-  '&': { height: '100%', fontSize: 'var(--code-size)' },
-  '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--code-font)', lineHeight: '1.6' },
-  '.cm-lineNumbers .cm-gutterElement': { opacity: '0.78' },
-  '.cm-content': { padding: '8px 0', cursor: 'text', userSelect: 'text' },
-  '.cm-linked-line': { backgroundColor: 'color-mix(in oklch, var(--brand) 24%, transparent)' }
-})
-
-const setLinkedLine = StateEffect.define<number | null>()
-const linkedLine = Decoration.line({ class: 'cm-linked-line' })
-const linkedLineHighlight = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(highlight, transaction) {
-    const effect = transaction.effects.find((item) => item.is(setLinkedLine))
-    if (!effect) return highlight.map(transaction.changes)
-    return effect.value == null ? Decoration.none : Decoration.set(linkedLine.range(effect.value))
-  },
-  provide: (field) => EditorView.decorations.from(field)
-})
+import { findExtension } from './code-find'
+import type { FileFindHandle, FileFindQuery, FileFindResult } from './file-find'
+import { useCodeFind } from './use-code-find'
 
 export interface FileEditorSession {
   initial: string
@@ -60,7 +40,8 @@ export default function FileCodePreview({
   blameRevision,
   line,
   lineRequest,
-  session
+  session,
+  find
 }: {
   projectId: string
   threadId?: string | null
@@ -69,6 +50,12 @@ export default function FileCodePreview({
   line?: number
   lineRequest?: number
   session: RefObject<FileEditorSession>
+  find?: {
+    enabled: boolean
+    query: FileFindQuery
+    handleRef: RefObject<FileFindHandle | null>
+    onResult(result: FileFindResult): void
+  }
 }) {
   const { t, i18n } = useTranslation()
   const parent = useRef<HTMLDivElement>(null)
@@ -94,19 +81,6 @@ export default function FileCodePreview({
     if (!parent.current) return
     const language = new Compartment(),
       colors = new Compartment()
-    const highlighting = () => {
-      const root = document.documentElement
-      switch (root.dataset.codeTheme) {
-        case 'githubLight':
-          return githubLight
-        case 'githubDark':
-          return githubDark
-        case 'oneDark':
-          return oneDark
-        default:
-          return root.classList.contains('dark') ? githubDark : githubLight
-      }
-    }
     const view = new EditorView({
       parent: parent.current,
       doc: session.current.initial,
@@ -141,13 +115,19 @@ export default function FileCodePreview({
         EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': file.path }),
         lineNumbers(),
         linkedLineHighlight,
+        findExtension,
+        highlightSelectionMatches({
+          highlightWordAroundCursor: true,
+          minSelectionLength: 2,
+          maxMatches: 200
+        }),
         createGitBlameExtension(labelsRef.current, {
           onPointerMove: (target, point) => hoverRef.current.handlePointerMove(target, point),
           onHoverLeave: () => hoverRef.current.scheduleHideHover()
         }),
         editorTheme,
         language.of([]),
-        colors.of(highlighting())
+        colors.of(codeHighlighting())
       ]
     })
     session.current.text = () => view.state.sliceDoc()
@@ -165,7 +145,7 @@ export default function FileCodePreview({
         /* Plain text remains available if a language chunk fails to load. */
       })
     const observer = new MutationObserver(() =>
-      view.dispatch({ effects: colors.reconfigure(highlighting()) })
+      view.dispatch({ effects: colors.reconfigure(codeHighlighting()) })
     )
     observer.observe(document.documentElement, {
       attributes: true,
@@ -188,6 +168,8 @@ export default function FileCodePreview({
   useEffect(() => {
     editor.current?.dispatch({ effects: setGitBlameLabelsEffect.of(blameLabels) })
   }, [blameLabels])
+
+  useCodeFind(editor, find, file)
 
   useEffect(() => {
     const view = editor.current
