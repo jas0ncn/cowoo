@@ -1,4 +1,4 @@
-import type { RepoGitStatus } from '@cowoo/shared'
+import type { GitFileAttributionSummary, RepoGitStatus } from '@cowoo/shared'
 import { ChevronRight, CornerDownLeft, MessageSquare, User } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,40 +12,75 @@ import {
 
 export const GitAgentChangesList = memo(function GitAgentChangesList({
   repos,
+  preferredAgentId = null,
   ...handlers
-}: AgentActionHandlers & { readonly repos: readonly RepoGitStatus[] }) {
-  const groups = useMemo(() => groupChangesByAgent(repos), [repos])
+}: AgentActionHandlers & {
+  readonly repos: readonly RepoGitStatus[]
+  readonly preferredAgentId?: string | null
+}) {
+  const groups = useMemo(
+    () => groupChangesByAgent(repos, { preferredAgentId }),
+    [repos, preferredAgentId]
+  )
 
   return (
     <>
       {groups.map((group) => (
-        <AgentGroupBlock key={group.key} group={group} {...handlers} />
+        <AgentGroupBlock
+          key={group.key}
+          group={group}
+          preferredAgentId={preferredAgentId}
+          {...handlers}
+        />
       ))}
     </>
   )
 })
 
 function sliceGroupByRepo(group: AgentChangeGroup): AgentRepoSlice[] {
-  const byRepo = new Map<string, AgentRepoSlice>()
+  const byRepo = new Map<
+    string,
+    {
+      repo: RepoGitStatus
+      staged: AgentRepoSlice['staged']
+      unstaged: AgentRepoSlice['unstaged']
+      attributionByFileKey: Map<string, GitFileAttributionSummary>
+    }
+  >()
   for (const entry of group.entries) {
     let slice = byRepo.get(entry.repo.repoId)
     if (!slice) {
-      slice = { repo: entry.repo, staged: [], unstaged: [] }
+      slice = {
+        repo: entry.repo,
+        staged: [],
+        unstaged: [],
+        attributionByFileKey: new Map()
+      }
       byRepo.set(entry.repo.repoId, slice)
     }
     if (entry.file.section === 'staged') slice.staged.push(entry.file)
     else slice.unstaged.push(entry.file)
+    if (entry.attribution) {
+      slice.attributionByFileKey.set(`${entry.file.section}:${entry.file.path}`, entry.attribution)
+    }
   }
   return Array.from(byRepo.values())
 }
 
 function AgentGroupBlock({
   group,
+  preferredAgentId,
   ...handlers
-}: AgentActionHandlers & { readonly group: AgentChangeGroup }) {
+}: AgentActionHandlers & {
+  readonly group: AgentChangeGroup
+  readonly preferredAgentId: string | null
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(true)
   const repoSlices = useMemo(() => sliceGroupByRepo(group), [group])
+  const isPreferred = Boolean(
+    preferredAgentId && group.kind === 'agent' && group.agentId === preferredAgentId
+  )
 
   const title =
     group.kind === 'agent'
@@ -60,8 +95,19 @@ function AgentGroupBlock({
   )
 
   return (
-    <div className="border-b border-border/70 py-1 last:border-b-0">
-      <div className="group flex h-6 w-full items-center justify-between gap-1 rounded-sm px-1 text-[11.5px] font-semibold text-foreground hover:bg-accent">
+    <div
+      className={cn(
+        isPreferred
+          ? 'mb-1 rounded-lg border border-brand/25 bg-brand-soft/40 p-1'
+          : 'border-b border-border/70 py-1 last:border-b-0'
+      )}
+    >
+      <div
+        className={cn(
+          'group flex h-6 w-full items-center justify-between gap-1 rounded-sm px-1 text-[11.5px] font-semibold text-foreground',
+          isPreferred ? 'bg-brand-soft hover:bg-brand-soft/90' : 'hover:bg-accent'
+        )}
+      >
         <button
           type="button"
           aria-expanded={open}
@@ -89,6 +135,11 @@ function AgentGroupBlock({
             )}
           </span>
           <span className="truncate">{title}</span>
+          {isPreferred && (
+            <span className="shrink-0 rounded-full border border-brand/25 bg-background/80 px-1.5 py-px text-[10px] leading-4 font-medium text-brand-text">
+              {t('diff.currentAgentBadge', 'Current')}
+            </span>
+          )}
         </button>
 
         <span className="flex shrink-0 items-center gap-0.5">

@@ -13,6 +13,7 @@ import { GitRepoTreeSection } from './GitRepoTreeSection'
 export function FloatingGitChangesList({
   projectId,
   threadId,
+  preferredAgentId = null,
   status,
   loading,
   groupMode,
@@ -29,6 +30,7 @@ export function FloatingGitChangesList({
 }: {
   readonly projectId: string
   readonly threadId: string
+  readonly preferredAgentId?: string | null
   readonly status: ThreadGitStatusResponse | undefined
   readonly loading: boolean
   readonly groupMode: ChangesGroupMode
@@ -161,6 +163,8 @@ export function FloatingGitChangesList({
     return (
       <GitAgentChangesList
         repos={status.repos}
+        preferredAgentId={preferredAgentId}
+        currentThreadId={threadId}
         treeMode={treeMode}
         activeDiff={activeDiff}
         selectedFileKeys={selectedFileKeys}

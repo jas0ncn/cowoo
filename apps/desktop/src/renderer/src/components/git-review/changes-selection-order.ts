@@ -26,11 +26,12 @@ function orderSectionFiles(files: readonly GitStatusFile[], treeMode: boolean): 
 export function flattenVisualScopedFiles(
   repos: readonly RepoGitStatus[],
   groupMode: ChangesGroupMode,
-  treeMode: boolean
+  treeMode: boolean,
+  preferredAgentId?: string | null
 ): ScopedChangedFile[] {
   const out: ScopedChangedFile[] = []
   if (groupMode === 'agent') {
-    for (const group of groupChangesByAgent(repos)) {
+    for (const group of groupChangesByAgent(repos, { preferredAgentId })) {
       const byRepo = new Map<
         string,
         { repo: RepoGitStatus; staged: GitStatusFile[]; unstaged: GitStatusFile[] }

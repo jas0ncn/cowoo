@@ -155,4 +155,63 @@ describe('changes-selection-order', () => {
     })
     expect(Array.from(dragged)).toEqual(['f1', 'dir/a', 'dir/b'])
   })
+
+  it('orders preferredAgentId files first in agent group mode so range selection matches visual order', () => {
+    const repo: RepoGitStatus = {
+      repoId: 'r1',
+      repoName: 'cowoo',
+      repoPath: '/tmp/cowoo',
+      workspacePrefix: 'cowoo',
+      branch: 'main',
+      ahead: 0,
+      behind: 0,
+      staged: [],
+      unstaged: [
+        {
+          ...makeFile('src/newer.ts'),
+          attributions: [
+            {
+              authorKind: 'agent',
+              agentId: 'ag-newer',
+              agentName: 'Newer',
+              threadId: 'th-1',
+              threadTitle: 'Task 1',
+              isDirectThread: false,
+              messageId: 'm-1',
+              linesChanged: 5,
+              updatedAt: 500
+            }
+          ]
+        },
+        {
+          ...makeFile('src/preferred.ts'),
+          attributions: [
+            {
+              authorKind: 'agent',
+              agentId: 'ag-pref',
+              agentName: 'Preferred',
+              threadId: 'th-dm',
+              threadTitle: 'Preferred',
+              isDirectThread: true,
+              messageId: 'm-2',
+              linesChanged: 2,
+              updatedAt: 100
+            }
+          ]
+        }
+      ]
+    }
+
+    const defaultVisual = flattenVisualScopedFiles([repo], 'agent', true)
+    expect(defaultVisual.map((item) => item.file.path)).toEqual([
+      'src/newer.ts',
+      'src/preferred.ts'
+    ])
+
+    const preferredVisual = flattenVisualScopedFiles([repo], 'agent', true, 'ag-pref')
+    expect(preferredVisual.map((item) => item.file.path)).toEqual([
+      'src/preferred.ts',
+      'src/newer.ts'
+    ])
+  })
 })

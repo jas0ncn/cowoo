@@ -28,6 +28,7 @@ export function useChangesScopeActions(params: {
   readonly status: ThreadGitStatusResponse | undefined
   readonly groupMode: ChangesGroupMode
   readonly treeMode: boolean
+  readonly preferredAgentId?: string | null
   readonly activeFileKey: string | null
   readonly visible: boolean
 }) {
@@ -35,8 +36,14 @@ export function useChangesScopeActions(params: {
   const anchorKeyRef = useRef<string | null>(null)
 
   const orderedFiles = useMemo<ScopedChangedFile[]>(
-    () => flattenVisualScopedFiles(params.status?.repos ?? [], params.groupMode, params.treeMode),
-    [params.status?.repos, params.groupMode, params.treeMode]
+    () =>
+      flattenVisualScopedFiles(
+        params.status?.repos ?? [],
+        params.groupMode,
+        params.treeMode,
+        params.preferredAgentId
+      ),
+    [params.status?.repos, params.groupMode, params.treeMode, params.preferredAgentId]
   )
 
   const orderedKeys = useMemo(
