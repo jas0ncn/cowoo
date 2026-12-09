@@ -66,7 +66,9 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('thread_status_changed'),
     threadId: z.string(),
-    status: ThreadStatusSchema
+    status: ThreadStatusSchema,
+    projectId: z.string().optional(),
+    directAgentId: z.string().optional()
   }),
   z.object({
     kind: z.literal('interaction_requested'),
