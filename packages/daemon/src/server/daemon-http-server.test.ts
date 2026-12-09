@@ -1,7 +1,11 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CreateProjectResultSchema, MessageSchema } from '@cowoo/shared'
+import {
+  CreateProjectResultSchema,
+  DirectThreadSummariesResponseSchema,
+  MessageSchema
+} from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { ClaudeSdkAdapter } from '@cowoo/agent-engine'
@@ -318,6 +322,69 @@ describe('daemon HTTP auth and loopback CORS', () => {
       })
       expect(authed.status).toBe(200)
       expect(authed.headers.get('access-control-allow-origin')).toBe('http://localhost:5173')
+    } finally {
+      await daemon.close()
+    }
+  })
+
+  it('enforces auth and query validation on GET /api/direct-threads/summary', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'cowoo-dm-summary-http-'))
+    tempDirs.push(home)
+    const daemon = await startDaemonServer({ cowooHome: home })
+
+    try {
+      const baseUrl = `http://${daemon.host}:${daemon.port}`
+      const authHeaders = {
+        Authorization: `Bearer ${daemon.token}`,
+        'Content-Type': 'application/json'
+      }
+
+      expect((await fetch(`${baseUrl}/api/direct-threads/summary`)).status).toBe(401)
+      expect(
+        (await fetch(`${baseUrl}/api/direct-threads/summary?since=abc`, { headers: authHeaders }))
+          .status
+      ).toBe(400)
+      expect(
+        (await fetch(`${baseUrl}/api/direct-threads/summary?since=-1`, { headers: authHeaders }))
+          .status
+      ).toBe(400)
+      expect(
+        (await fetch(`${baseUrl}/api/direct-threads/summary?since=1.5`, { headers: authHeaders }))
+          .status
+      ).toBe(400)
+      expect(
+        (await fetch(`${baseUrl}/api/direct-threads/summary?since=`, { headers: authHeaders }))
+          .status
+      ).toBe(400)
+
+      const created = CreateProjectResultSchema.parse(
+        await (
+          await fetch(`${baseUrl}/api/projects`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'SummaryProject',
+              repoPaths: [],
+              defaultWorkspaceMode: 'local'
+            })
+          })
+        ).json()
+      )
+
+      const okRes = await fetch(`${baseUrl}/api/direct-threads/summary?since=0`, {
+        headers: authHeaders
+      })
+      expect(okRes.status).toBe(200)
+      const payload = DirectThreadSummariesResponseSchema.parse(await okRes.json())
+      expect(payload.summaries).toEqual([
+        {
+          threadId: created.thread.id,
+          projectId: created.project.id,
+          agentId: created.manager.id,
+          status: 'idle',
+          recentCompletions: []
+        }
+      ])
     } finally {
       await daemon.close()
     }

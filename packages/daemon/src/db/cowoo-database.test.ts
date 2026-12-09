@@ -184,4 +184,44 @@ describe('CowooDatabase', () => {
       rmSync(directory, { recursive: true, force: true })
     }
   })
+
+  it('applies migration v25 idempotently to index terminal agent completions', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'cowoo-dm-index-migration-'))
+    const path = join(directory, 'cowoo.db')
+    try {
+      const first = new CowooDatabase(path)
+      try {
+        const idx = first.db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_messages_agent_terminal_completion'"
+          )
+          .get() as { name: string } | undefined
+        expect(idx?.name).toBe('idx_messages_agent_terminal_completion')
+        expect(
+          first.db.prepare('SELECT version FROM schema_migrations WHERE version = 25').get()
+        ).toEqual({ version: 25 })
+      } finally {
+        first.close()
+      }
+
+      // Reopen and also simulate re-running migration v25 when index already exists.
+      const second = new CowooDatabase(path)
+      try {
+        second.db.exec('DELETE FROM schema_migrations WHERE version = 25')
+      } finally {
+        second.close()
+      }
+
+      const third = new CowooDatabase(path)
+      try {
+        expect(
+          third.db.prepare('SELECT version FROM schema_migrations WHERE version = 25').get()
+        ).toEqual({ version: 25 })
+      } finally {
+        third.close()
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
 })

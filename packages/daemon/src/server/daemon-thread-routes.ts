@@ -10,6 +10,7 @@ import {
   usageRepositoryCount,
   type DaemonWsEvent
 } from '@cowoo/shared'
+import { z } from 'zod'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -48,6 +49,21 @@ export function registerThreadRoutes(
   }
 ): void {
   const { paths, db, repository, turnRunner, sessionContextService, broadcast } = deps
+
+  const DirectThreadSummaryQuerySchema = z.object({
+    since: z
+      .string()
+      .regex(/^\d+$/)
+      .transform(Number)
+      .refine((value) => Number.isSafeInteger(value), 'Invalid since timestamp')
+      .optional()
+  })
+
+  app.get('/api/direct-threads/summary', (c) => {
+    const parsed = DirectThreadSummaryQuerySchema.safeParse({ since: c.req.query('since') })
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    return c.json({ summaries: repository.listDirectThreadSummaries(parsed.data.since ?? 0) })
+  })
 
   app.get('/api/projects/:projectId/threads', (c) => {
     return c.json({ threads: repository.listProjectThreads(c.req.param('projectId')) })

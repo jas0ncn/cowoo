@@ -1,4 +1,8 @@
 import { insertAgent, listProjectAgents, updateStoredAgentConfig } from './project-agent-store.js'
+import {
+  getThreadRoutingMeta as queryThreadRoutingMeta,
+  listDirectThreadSummaries as queryDirectThreadSummaries
+} from './direct-thread-summary-store.js'
 import { assertUniqueProject } from './project-conflict.js'
 import { listArchivedAgents, setAgentArchived } from './agent-archive-store.js'
 import { randomInt, randomUUID } from 'node:crypto'
@@ -7,7 +11,7 @@ import { join } from 'node:path'
 import { openingRequestForTitle } from './thread-title.js'
 import { branchThreadFromMessage } from './thread-branch.js'
 import type { DatabaseSync } from 'node:sqlite'
-import { AVATAR_COLOR_KEYS, PROJECT_MANAGER_NAME, THREAD_PREVIEW_LENGTH } from '@cowoo/shared'
+import { AVATAR_COLOR_KEYS, PROJECT_MANAGER_NAME } from '@cowoo/shared'
 import type {
   Agent,
   CreateAgentInput,
@@ -48,26 +52,7 @@ import {
   type ThreadRow
 } from './row-mappers.js'
 
-const latestCompletion = `(SELECT MAX(completed_at) FROM messages WHERE thread_id = threads.id
-  AND sender_type = 'agent' AND status = 'done') AS last_completed_at`
-const trimmedMessage = 'trim(content, char(9, 10, 11, 12, 13, 32, 160, 12288))'
-const threadWithActivity = `SELECT threads.*, ${latestCompletion},
-  CASE WHEN direct_agent_id IS NULL THEN (
-    SELECT json_object('id', id, 'createdAt', created_at,
-      'text', substr(${trimmedMessage}, 1, ${THREAD_PREVIEW_LENGTH})) FROM messages
-    WHERE thread_id = threads.id AND sender_type IN ('user', 'agent') AND status IN ('done', 'aborted')
-      AND ${trimmedMessage} != ''
-    ORDER BY created_at DESC, id DESC LIMIT 1
-  ) END AS latest_text_message,
-  CASE WHEN direct_agent_id IS NULL THEN (
-    SELECT json_group_array(DISTINCT CASE sender_type
-      WHEN 'agent' THEN sender_agent_id ELSE target_agent_id END)
-    FROM messages WHERE thread_id = threads.id AND (
-      (sender_type = 'agent' AND sender_agent_id IS NOT NULL) OR
-      (sender_type = 'user' AND target_agent_id IS NOT NULL)
-    )
-  ) END AS participant_agent_ids
-  FROM threads`
+import { LATEST_COMPLETION_SQL, THREAD_WITH_ACTIVITY_SQL } from './thread-listing-sql.js'
 
 export class ProjectRepository {
   constructor(
@@ -263,7 +248,7 @@ export class ProjectRepository {
   }
 
   listProjectThreads(projectId: string): Thread[] {
-    const sql = `${threadWithActivity} WHERE project_id = ? ORDER BY pinned DESC, COALESCE(last_user_message_at, created_at) DESC, updated_at DESC`
+    const sql = `${THREAD_WITH_ACTIVITY_SQL} WHERE project_id = ? ORDER BY pinned DESC, COALESCE(last_user_message_at, created_at) DESC, updated_at DESC`
     const rows = this.db.prepare(sql).all(projectId) as unknown as ThreadRow[]
     return rows.map(rowToThread)
   }
@@ -275,9 +260,17 @@ export class ProjectRepository {
 
   getThreadById(threadId: string): Thread | null {
     const row = this.db
-      .prepare(`SELECT threads.*, ${latestCompletion} FROM threads WHERE id = ?`)
+      .prepare(`SELECT threads.*, ${LATEST_COMPLETION_SQL} FROM threads WHERE id = ?`)
       .get(threadId) as ThreadRow | undefined
     return row ? rowToThread(row) : null
+  }
+
+  getThreadRoutingMeta(threadId: string) {
+    return queryThreadRoutingMeta(this.db, threadId)
+  }
+
+  listDirectThreadSummaries(since = 0) {
+    return queryDirectThreadSummaries(this.db, since)
   }
 
   updateThread(threadId: string, patch: UpdateThreadInput): Thread | null {
@@ -327,7 +320,7 @@ export class ProjectRepository {
       sourceMessageId
     )
     if (!thread) return null
-    const row = this.db.prepare(`${threadWithActivity} WHERE id = ?`).get(thread.id) as
+    const row = this.db.prepare(`${THREAD_WITH_ACTIVITY_SQL} WHERE id = ?`).get(thread.id) as
       | ThreadRow
       | undefined
     return row ? rowToThread(row) : null

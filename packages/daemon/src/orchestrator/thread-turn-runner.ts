@@ -166,7 +166,14 @@ export class ThreadTurnRunner {
 
   private setThreadStatus(threadId: string, status: ThreadStatus): void {
     this.deps.repository.updateThreadStatus(threadId, status)
-    this.deps.broadcast({ kind: 'thread_status_changed', threadId, status })
+    const meta = this.deps.repository.getThreadRoutingMeta(threadId)
+    this.deps.broadcast({
+      kind: 'thread_status_changed',
+      threadId,
+      status,
+      ...(meta ? { projectId: meta.projectId } : {}),
+      ...(meta?.directAgentId ? { directAgentId: meta.directAgentId } : {})
+    })
   }
 
   private resolveThreadAndProject(threadId: string): { thread: Thread; project: Project } {
