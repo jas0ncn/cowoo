@@ -4,7 +4,8 @@ import {
   detectActiveMentionQuery,
   findMentionedAgents,
   lastAddressedAgent,
-  insertAgentMention
+  insertAgentMention,
+  stripLeadingAgentMentions
 } from './composer-mention-parser'
 
 const AGENTS = [
@@ -108,4 +109,13 @@ it('follows dispatched handoffs until a later explicit mention', () => {
       [handoff, { ...handoff, toAgentId: '1', dispatchedAt: 7 }]
     )
   ).toBe(AGENTS[0])
+})
+
+it('strips leading recipient mentions to reveal actual message body', () => {
+  expect(stripLeadingAgentMentions('@FE ', AGENTS)).toBe('')
+  expect(stripLeadingAgentMentions('@FE, @BE ', AGENTS)).toBe('')
+  expect(stripLeadingAgentMentions('@FEr review', AGENTS)).toBe('@FEr review')
+  expect(stripLeadingAgentMentions('@FE review this', AGENTS)).toBe('review this')
+  expect(stripLeadingAgentMentions('  @cowoo   @fe  take a look', AGENTS)).toBe('take a look')
+  expect(stripLeadingAgentMentions('ship it @FE', AGENTS)).toBe('ship it @FE')
 })

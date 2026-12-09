@@ -76,6 +76,17 @@ export function insertAgentMention(
   return { nextText, nextCaret }
 }
 
+/**
+ * Removes leading `@Agent` recipient mentions so the remaining text is the actual message body.
+ * Used to decide whether the composer holds user-authored content, ignoring the leading mentions.
+ */
+export function stripLeadingAgentMentions(text: string, agents: readonly Agent[]): string {
+  if (!agents.length) return text.trim()
+  const names = agents.map((agent) => agent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const leading = new RegExp(`^(?:\\s*@(?:${names.join('|')})(?=\\s|$|[.,!?;:)。，！？）])\\s*,?)+`, 'i')
+  return text.replace(leading, '').trim()
+}
+
 /** A renamed recipient can still be identified by the ID stored with the message. */
 export function lastAddressedAgent(
   agents: readonly Agent[],

@@ -14,6 +14,7 @@ import { ComposerImageStrip, ComposerStatusBanners } from './ComposerImageStrip'
 import { ComposerQueueDock } from './ComposerQueueDock'
 import { ComposerRecipientRow } from './ComposerRecipientRow'
 import { handleComposerKeyDown } from './composer-key-handler'
+import { stripLeadingAgentMentions } from './composer-mention-parser'
 import { MentionPickerPopover } from './MentionPickerPopover'
 import { useComposerAgentOptions } from './use-composer-agent-options'
 import { useComposerImages } from './use-composer-images'
@@ -87,11 +88,12 @@ export const ThreadComposer = memo(function ThreadComposer({
     pickerOpen: picker.pickerOpen
   })
 
+  const hasDraftContent = stripLeadingAgentMentions(draft, recipients).length > 0
   const canSend =
     !isSending &&
     !savingOptions &&
     recipients.length > 0 &&
-    (draft.trim().length > 0 || images.length > 0 || hasDiffRefs)
+    (hasDraftContent || images.length > 0 || hasDiffRefs)
   const { submit: handleSubmit, isSubmitting } = useComposerSubmit({
     projectId,
     threadId,

@@ -96,12 +96,12 @@ export const ComposerActionBar = memo(function ComposerActionBar({
             )}
           </fieldset>
         )}
-        {isRunning && (
+        {isRunning && !canSend ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
-                variant={canSend ? 'outline' : 'default'}
+                variant="default"
                 size="icon"
                 disabled={isAborting}
                 aria-label={t('workspace.stop', 'Stop')}
@@ -116,8 +116,7 @@ export const ComposerActionBar = memo(function ComposerActionBar({
               {t('workspace.stopTooltip', 'Stop response (press Esc twice)')}
             </TooltipContent>
           </Tooltip>
-        )}
-        {(!isRunning || canSend) && (
+        ) : (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
