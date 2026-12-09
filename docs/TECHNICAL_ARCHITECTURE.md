@@ -190,7 +190,7 @@ Authenticated `GET /api/projects/:projectId/files/mentions` searches mounted rep
 
 Task threads store a `pinned` flag in SQLite. Project thread lists place pinned threads first. Deleting an inactive task thread cascades to its conversation, handoffs, and session records, preserves files and Git worktrees, and emits `thread_deleted` to connected clients.
 
-SQLite enforces one direct thread per `(project_id, direct_agent_id)` with a partial unique index. `POST /api/projects/:projectId/agents/:agentId/direct-thread` verifies project membership and returns or creates that thread transactionally. Direct conversations use the project workspace policy, a fixed human-message recipient, and no MCP handoff tool. Agent avatar preferences live in `config_json.avatar` as text, an optional palette index, and an optional 128-pixel WebP thumbnail. Avatar text accepts up to four Unicode grapheme clusters. Palette indices remain stable as colors are added. Stored avatar strings and objects with longer text display their first four characters. Identity and memory remain agent-scoped Markdown files.
+SQLite enforces one direct thread per `(project_id, direct_agent_id)` with a partial unique index. `POST /api/projects/:projectId/agents/:agentId/direct-thread` verifies project membership and returns or creates that thread transactionally. Direct conversations use the project workspace policy, a fixed human-message recipient, and no MCP handoff tool. Authenticated `GET /api/direct-threads/summary?since=<ms>` returns active direct threads for non-archived projects and non-archived project/global members with up to `DIRECT_THREAD_COMPLETION_CAP` (`100`) recent terminal agent completions (`done`/`error`, `completed_at > since`), backed by schema migration v25 partial index `idx_messages_agent_terminal_completion`; `thread_status_changed` WebSocket events carry optional `projectId` and `directAgentId` routing metadata so collapsed projects and cross-project global agents update in real time without polling. Agent avatar preferences live in `config_json.avatar` as text, an optional palette index, and an optional 128-pixel WebP thumbnail. Avatar text accepts up to four Unicode grapheme clusters. Palette indices remain stable as colors are added. Stored avatar strings and objects with longer text display their first four characters. Identity and memory remain agent-scoped Markdown files.
 
 Cowoo stores the assigned coordinator in `projects.manager_agent_id`. `PATCH /api/projects/:projectId` accepts `managerAgentId` from the active project roster. Assignment, MCP tool access and prompt context are project-specific, including for shared global agents. Reassign the role before archiving a manager.
 
@@ -389,6 +389,9 @@ CREATE TABLE handoff_events (
 );
 
 CREATE INDEX idx_messages_thread_time ON messages(thread_id, created_at);
+CREATE INDEX idx_messages_agent_terminal_completion
+  ON messages(thread_id, completed_at DESC)
+  WHERE sender_type = 'agent' AND status IN ('done', 'error') AND completed_at IS NOT NULL;
 CREATE INDEX idx_handoff_guard ON handoff_events(thread_id, pair_key, created_at);
 ```
 
