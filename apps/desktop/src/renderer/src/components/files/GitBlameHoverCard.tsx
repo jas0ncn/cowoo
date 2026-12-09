@@ -55,14 +55,14 @@ export function GitBlameHoverCard({
         width: `${CARD_WIDTH}px`,
         transform: placeBelow ? undefined : 'translateY(-100%)'
       }}
-      className="fixed z-50 rounded-lg border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg"
+      className="fixed z-50 rounded-lg border border-border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-lg"
     >
       <div className="flex items-center gap-2">
         <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand/15 text-[10.5px] font-semibold text-brand">
           {authorInitials(commit.author)}
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <div className="flex min-w-0 flex-1 flex-col items-start text-left">
+          <div className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="truncate font-semibold text-foreground">{commit.author}</span>
             {!commit.uncommitted && (
               <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
@@ -73,40 +73,27 @@ export function GitBlameHoverCard({
             )}
           </div>
           {commit.authorEmail && !commit.uncommitted && (
-            <p className="truncate text-[10.5px] text-muted-foreground">{commit.authorEmail}</p>
+            <div className="w-full truncate text-[11px] leading-tight text-muted-foreground">
+              {commit.authorEmail}
+            </div>
           )}
         </div>
       </div>
 
-      <p className="mt-2 break-words text-[12px] leading-relaxed text-foreground">
+      <p className="mt-1.5 break-words text-[12px] leading-relaxed text-foreground">
         {commit.uncommitted
           ? t('files.blameUncommittedHint', 'This line has local changes not yet committed to Git.')
           : commit.summary}
       </p>
 
       {!commit.uncommitted && commit.shortHash && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/70 pt-2">
-          <button
-            type="button"
-            title={t('files.blameCopyHash', 'Copy commit hash')}
-            onClick={() => copyText(commit.hash, 'hash')}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] text-brand transition-colors hover:bg-accent"
-          >
-            <GitCommitHorizontal className="size-3.5" />
-            <span>{commit.shortHash}</span>
-            {copiedField === 'hash' ? (
-              <Check className="size-3 text-emerald-500" />
-            ) : (
-              <Copy className="size-3 opacity-70" />
-            )}
-          </button>
-
+        <div className="mt-1.5 flex items-center justify-between gap-2">
           {commit.summary && (
             <button
               type="button"
               title={t('files.blameCopyMessage', 'Copy commit message')}
               onClick={() => copyText(commit.summary, 'message')}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="-ml-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               {copiedField === 'message' ? (
                 <>
@@ -121,6 +108,21 @@ export function GitBlameHoverCard({
               )}
             </button>
           )}
+
+          <button
+            type="button"
+            title={t('files.blameCopyHash', 'Copy commit hash')}
+            onClick={() => copyText(commit.hash, 'hash')}
+            className="-mr-1.5 ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] text-brand transition-colors hover:bg-accent"
+          >
+            <GitCommitHorizontal className="size-3.5" />
+            <span>{commit.shortHash}</span>
+            {copiedField === 'hash' ? (
+              <Check className="size-3 text-emerald-500" />
+            ) : (
+              <Copy className="size-3 opacity-70" />
+            )}
+          </button>
         </div>
       )}
     </div>
