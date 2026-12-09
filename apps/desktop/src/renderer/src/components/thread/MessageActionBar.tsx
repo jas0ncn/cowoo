@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { formatMessageMarkdownForCopy } from './message-copy-markdown'
 import { formatFullMessageTimestamp, formatMessageTimestamp } from './message-timestamp'
 import { MessageModelBadge } from './MessageModelBadge'
 
@@ -47,7 +48,12 @@ export const MessageActionBar = memo(function MessageActionBar({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(message.content)
+      const ws = useWorkspaceStore.getState()
+      const project = ws.projects.find((item) => item.id === projectId)
+      const thread = ws.threadsByProject[projectId]?.find((item) => item.id === message.threadId)
+      await navigator.clipboard.writeText(
+        formatMessageMarkdownForCopy(message.content, { project, thread })
+      )
       setCopied(true)
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
       copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500)
