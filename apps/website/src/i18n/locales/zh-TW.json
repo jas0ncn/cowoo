@@ -1,6 +1,6 @@
 {
-  "meta.title": "Cowoo — 你的 AI 團隊，盡在一個對話中",
-  "meta.description": "適用於任何專案的 AI 代理程式專家團隊。它們並行作業、邊做邊學，並清楚呈現各自的成果。直接使用你現有的訂閱方案。",
+  "meta.title": "Cowoo — 事情來了，跟 AI 隊友一起搞定",
+  "meta.description": "手上的事可以分頭進行。合作幾次，隊友就越來越熟悉你的專案，寫程式、做研究，各有專長。",
 
   "a11y.skip": "跳到主要內容",
 
@@ -13,8 +13,8 @@
   "nav.pronounce.aria": "聆聽 Cowoo 的發音，唸作 KOH-woo",
   "nav.pronounce.title": "聽聽 Cowoo 怎麼唸：KOH-woo",
 
-  "hero.title": "你的 AI 團隊，<br>盡在一個對話中。",
-  "hero.lede": "為你的專案組一支各有專長的代理程式團隊。它們並行作業、邊做邊熟悉你的工作，並讓你看見各自的產出。",
+  "hero.title": "事情來了，<br>跟 AI 隊友一起搞定。",
+  "hero.lede": "手上的事可以分頭進行。合作幾次，隊友就越來越熟悉你的專案，寫程式、做研究，各有專長。",
   "hero.download": "下載 macOS 版",
   "hero.intel": "下載 Intel Mac 版",
   "hero.how": "看看如何運作",

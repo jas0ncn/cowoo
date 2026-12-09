@@ -1,6 +1,6 @@
 {
-  "meta.title": "Cowoo — Tim AI Anda, di satu obrolan",
-  "meta.description": "Tim agen AI spesialis untuk proyek apa pun. Mereka bekerja paralel, terus belajar, dan menunjukkan hasil kerjanya. Memakai langganan yang sudah Anda miliki.",
+  "meta.title": "Cowoo — Tuntaskan pekerjaan bersama tim AI Anda",
+  "meta.description": "Bagi tugas agar beberapa pekerjaan bisa berjalan sekaligus. Semakin sering bekerja bersama, setiap anggota tim makin mengenal proyek Anda dan makin mahir di bidangnya.",
 
   "a11y.skip": "Lewati ke konten",
 
@@ -13,8 +13,8 @@
   "nav.pronounce.aria": "Dengarkan Cowoo, dilafalkan KOH-woo",
   "nav.pronounce.title": "Dengarkan pelafalan Cowoo: KOH-woo",
 
-  "hero.title": "Tim AI Anda,<br>di satu obrolan.",
-  "hero.lede": "Beri proyek Anda satu tim agen spesialis. Mereka bekerja paralel, terus mempelajari pekerjaan Anda, dan memperlihatkan hasil kerja masing-masing agen.",
+  "hero.title": "Tuntaskan pekerjaan <br>bersama tim AI Anda.",
+  "hero.lede": "Bagi tugas agar beberapa pekerjaan bisa berjalan sekaligus. Semakin sering bekerja bersama, setiap anggota tim makin mengenal proyek Anda dan makin mahir di bidangnya.",
   "hero.download": "Unduh untuk macOS",
   "hero.intel": "Unduh untuk Mac Intel",
   "hero.how": "Lihat cara kerjanya",

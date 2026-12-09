@@ -1,6 +1,6 @@
 {
-  "meta.title": "Cowoo — 채팅 하나에 모인 나만의 AI 팀",
-  "meta.description": "어떤 프로젝트든 맡길 수 있는 전문 AI 에이전트 팀. 동시에 작업하고, 일할수록 배우고, 한 일을 투명하게 보여 줍니다. 이미 구독 중인 요금제를 그대로 사용합니다.",
+  "meta.title": "Cowoo — AI 팀과 함께 일을 끝내세요",
+  "meta.description": "조사와 개발처럼 서로 다른 일을 나눠 동시에 진행하세요. 함께 일할수록 팀원들은 프로젝트에 익숙해지고 맡은 일에도 능숙해집니다.",
 
   "a11y.skip": "본문으로 건너뛰기",
 
@@ -13,8 +13,8 @@
   "nav.pronounce.aria": "Cowoo 발음 듣기 (KOH-woo)",
   "nav.pronounce.title": "Cowoo 발음 들어보기 (KOH-woo)",
 
-  "hero.title": "채팅 하나에 모인<br>나만의 AI 팀.",
-  "hero.lede": "프로젝트에 전문 에이전트 팀을 만들어 보세요. 에이전트는 동시에 움직이고, 일할수록 내 작업 방식을 익히고, 각자 무엇을 만들었는지 보여 줍니다.",
+  "hero.title": "AI 팀과 함께 <br>일을 끝내세요.",
+  "hero.lede": "조사와 개발처럼 서로 다른 일을 나눠 동시에 진행하세요. 함께 일할수록 팀원들은 프로젝트에 익숙해지고 맡은 일에도 능숙해집니다.",
   "hero.download": "macOS용 다운로드",
   "hero.intel": "Intel Mac용 다운로드",
   "hero.how": "작동 방식 보기",

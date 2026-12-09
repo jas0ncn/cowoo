@@ -5,7 +5,9 @@
 </p>
 
 <h1 align="center">Cowoo</h1>
-<p align="center"><strong>Your AI team in one chat.</strong></p>
+<p align="center"><strong>Get work done with your AI team.</strong><br>
+  Move several tasks forward at once, with teammates who learn your project inside out.
+</p>
 <p align="center">
   Pronounced <strong>KOH-woo</strong> (/ˈkoʊ.wuː/), inspired by <em>coworker</em>.
   <a href="https://cowoo.dev/cowoo-pronunciation.mp3">🔊 Listen</a>

@@ -1,6 +1,6 @@
 {
-  "meta.title": "Cowoo — Tu equipo de IA, en un solo chat",
-  "meta.description": "Un equipo de agentes de IA especializados para cualquier proyecto. Trabajan en paralelo, aprenden sobre la marcha y muestran su trabajo. Usa las suscripciones que ya tienes.",
+  "meta.title": "Cowoo — Manos a la obra con tu equipo de IA",
+  "meta.description": "Reparte las tareas y avanza en varios frentes a la vez. Con cada encargo, tu equipo conoce mejor el proyecto y cada integrante afina su especialidad.",
 
   "a11y.skip": "Saltar al contenido",
 
@@ -13,8 +13,8 @@
   "nav.pronounce.aria": "Escuchar Cowoo, que se pronuncia KOH-woo",
   "nav.pronounce.title": "Escucha cómo se pronuncia Cowoo: KOH-woo",
 
-  "hero.title": "Tu equipo de IA,<br>en un solo chat.",
-  "hero.lede": "Dale a tu proyecto un equipo de agentes especializados. Trabajan en paralelo, aprenden tu forma de trabajar y te muestran lo que hizo cada uno.",
+  "hero.title": "Manos a la obra <br>con tu equipo de IA.",
+  "hero.lede": "Reparte las tareas y avanza en varios frentes a la vez. Con cada encargo, tu equipo conoce mejor el proyecto y cada integrante afina su especialidad.",
   "hero.download": "Descargar para macOS",
   "hero.intel": "Descargar para Mac con Intel",
   "hero.how": "Mira cómo funciona",

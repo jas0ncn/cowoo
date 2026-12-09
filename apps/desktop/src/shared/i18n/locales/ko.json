@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "모든 프로젝트를 위한 전문 AI 에이전트 팀.",
+    "tagline": "AI 팀과 함께 일을 끝내세요.",
     "loadingWorkspace": "작업 공간을 불러오는 중…"
   },
   "menu": {

@@ -1,6 +1,6 @@
 {
-  "meta.title": "Cowoo — Your AI team, in one chat",
-  "meta.description": "A team of specialist AI agents for any project. They work in parallel, learn as they go, and show their work. Uses the subscriptions you already have.",
+  "meta.title": "Cowoo — Get work done with your AI team",
+  "meta.description": "Move several tasks forward at once, with teammates who learn your project inside out.",
 
   "a11y.skip": "Skip to content",
 
@@ -13,8 +13,8 @@
   "nav.pronounce.aria": "Listen to Cowoo, pronounced KOH-woo",
   "nav.pronounce.title": "Hear Cowoo pronounced KOH-woo",
 
-  "hero.title": "Your AI team,<br>in one chat.",
-  "hero.lede": "Give your project a team of specialist agents. They work in parallel, learn your work as they go, and show you what each one produced.",
+  "hero.title": "Get work done <br>with your AI team.",
+  "hero.lede": "Move several tasks forward at once, with teammates who learn your project inside out.",
   "hero.download": "Download for macOS",
   "hero.intel": "Download for Intel Mac",
   "hero.how": "See how it works",

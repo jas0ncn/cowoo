@@ -1,6 +1,6 @@
 {
-  "meta.title": "Cowoo — 你的 AI 团队，就在一个对话里",
-  "meta.description": "为任何项目配备一支各有所长的 AI 智能体团队。它们并行工作，边做边学，每一步都看得见。沿用你已有的订阅。",
+  "meta.title": "Cowoo — 有活儿，和 AI 队友一起干",
+  "meta.description": "几件事能同时开工。做上几轮，你就有了懂项目的行家，写代码、做调研，各有拿手活。",
 
   "a11y.skip": "跳到主要内容",
 
@@ -13,8 +13,8 @@
   "nav.pronounce.aria": "试听 Cowoo 的发音，读作 KOH-woo",
   "nav.pronounce.title": "听听 Cowoo 怎么读：KOH-woo",
 
-  "hero.title": "你的 AI 团队，<br>就在一个对话里。",
-  "hero.lede": "为项目配备一支各有所长的智能体团队。它们并行工作，边做边熟悉你的工作方式，每个智能体的产出都一目了然。",
+  "hero.title": "有活儿，<br>和 AI 队友一起干。",
+  "hero.lede": "几件事能同时开工。做上几轮，你就有了懂项目的行家，写代码、做调研，各有拿手活。",
   "hero.download": "下载 macOS 版",
   "hero.intel": "下载 Intel Mac 版",
   "hero.how": "看看它如何运作",
