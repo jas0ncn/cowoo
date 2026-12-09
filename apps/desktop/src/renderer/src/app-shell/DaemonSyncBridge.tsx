@@ -24,6 +24,7 @@ export function DaemonSyncBridge() {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const bootstrap = useWorkspaceStore((s) => s.bootstrap)
   const upsertAgent = useWorkspaceStore((s) => s.upsertAgent)
+  const applyProjectAgentOrder = useWorkspaceStore((s) => s.applyProjectAgentOrder)
   const upsertThread = useWorkspaceStore((s) => s.upsertThread)
   const updateThreadStatus = useWorkspaceStore((s) => s.updateThreadStatus)
   const applyDaemonEventsBatch = useThreadMessagesStore((s) => s.applyDaemonEventsBatch)
@@ -70,6 +71,8 @@ export function DaemonSyncBridge() {
           useDirectThreadStatusStore
             .getState()
             .handleAgentUpdated(event.agent, useWorkspaceStore.getState().daemon)
+        } else if (event.kind === 'project_agents_reordered') {
+          applyProjectAgentOrder(event.projectId, event.agentIds)
         } else if (event.kind === 'engine_quota_updated') {
           useEngineQuotaStore.getState().setQuotas(event.quotas)
         } else if (event.kind === 'thread_updated') {
@@ -136,6 +139,7 @@ export function DaemonSyncBridge() {
       addInteraction,
       applyDaemonEventsBatch,
       applyHandoffUpdated,
+      applyProjectAgentOrder,
       dispatchNotifications,
       removeInteraction,
       updateThreadStatus,

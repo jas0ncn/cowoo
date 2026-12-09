@@ -104,7 +104,7 @@ export const AgentAvatar = memo(function AgentAvatar({
       style={{ backgroundImage: agentGradient(agent) }}
     >
       {avatar.image ? (
-        <img src={avatar.image} alt="" className="size-full object-cover" />
+        <img src={avatar.image} alt="" draggable={false} className="size-full object-cover" />
       ) : avatar.text ? (
         <span className="grid size-full content-center text-center [container-type:inline-size]">
           <span
