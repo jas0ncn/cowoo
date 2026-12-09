@@ -146,6 +146,16 @@
     "errorPermissionDenied": "이 경로에 접근할 권한이 없습니다. 시스템 권한을 확인하세요.",
     "errorOpenFailed": "파일 관리자에서 이 경로를 열 수 없습니다"
   },
+  "htmlPreview": {
+    "openInBrowser": "브라우저에서 열기",
+    "openInBrowserDirty": "브라우저에서 열기 (저장된 버전 표시)",
+    "linkTooltipHint": "클릭하여 미리 보기 · Shift+클릭으로 브라우저에서 열기",
+    "openedSavedToast": "저장되지 않은 변경 사항이 있어 디스크의 저장된 버전을 열었습니다",
+    "sandboxNotice": "안전한 샌드박스 미리 보기 중입니다. 외부 링크, 쿠키 또는 인쇄는 브라우저에서 이용하세요.",
+    "unavailableHint": "이 HTML 파일은 내장 미리 보기 제한을 초과했거나 직접 렌더링할 수 없습니다. 기본 브라우저에서 열어 확인하세요.",
+    "errorNotHtml": "로컬 HTML 파일만 브라우저에서 열 수 있습니다",
+    "errorOpenFailed": "브라우저에서 이 파일을 열 수 없습니다"
+  },
   "trace": {
     "workDuration": "{{duration}} 동안 작업",
     "commands_one": "명령 {{count}}개 실행",

@@ -17,6 +17,8 @@ import type {
   DesktopNotificationPayload,
   FileManagerOpenRequest,
   FileManagerOpenResult,
+  LocalHtmlBrowserOpenRequest,
+  LocalHtmlBrowserOpenResult,
   NotificationClick,
   NotificationPermissionStatus,
   PickedBrowserElement,
@@ -64,6 +66,7 @@ export interface CowooDesktopBridge {
   inspectLocalFiles(paths: readonly string[]): Promise<LocalFileInspection[]>
   revealInFileManager(path: string): Promise<boolean>
   openInFileManager(request: FileManagerOpenRequest): Promise<FileManagerOpenResult>
+  openHtmlInBrowser(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void
@@ -145,6 +148,7 @@ const bridge: CowooDesktopBridge = {
   inspectLocalFiles: (paths) => ipcRenderer.invoke('cowoo:inspect-local-files', paths),
   revealInFileManager: (path) => ipcRenderer.invoke('cowoo:reveal-in-file-manager', path),
   openInFileManager: (request) => ipcRenderer.invoke('cowoo:open-in-file-manager', request),
+  openHtmlInBrowser: (request) => ipcRenderer.invoke('cowoo:open-html-in-browser', request),
   onOpenSettings: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, section?: unknown) =>
       listener(typeof section === 'string' ? section : undefined)

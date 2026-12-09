@@ -1,15 +1,30 @@
-import type { FileManagerOpenErrorCode } from '@cowoo/shared'
+import type { FileManagerOpenErrorCode, LocalHtmlBrowserOpenErrorCode } from '@cowoo/shared'
 import { create } from 'zustand'
 
-export interface FileManagerErrorToastState {
-  readonly id: number
-  readonly code: FileManagerOpenErrorCode
-  readonly path: string
-}
+export type FileManagerToastPayload =
+  | {
+      readonly id: number
+      readonly kind: 'file_manager_error'
+      readonly code: FileManagerOpenErrorCode
+      readonly path: string
+    }
+  | {
+      readonly id: number
+      readonly kind: 'html_browser_error'
+      readonly code: LocalHtmlBrowserOpenErrorCode
+      readonly path: string
+    }
+  | {
+      readonly id: number
+      readonly kind: 'html_browser_dirty'
+      readonly path: string
+    }
 
 interface FileManagerToastStore {
-  toast: FileManagerErrorToastState | null
+  toast: FileManagerToastPayload | null
   showError: (code: FileManagerOpenErrorCode, path: string) => void
+  showHtmlBrowserError: (code: LocalHtmlBrowserOpenErrorCode, path: string) => void
+  showHtmlBrowserDirty: (path: string) => void
   dismiss: () => void
 }
 
@@ -25,19 +40,26 @@ function clearDismissTimer(): void {
   }
 }
 
-export const useFileManagerToastStore = create<FileManagerToastStore>((set) => ({
-  toast: null,
-  showError: (code, path) => {
+export const useFileManagerToastStore = create<FileManagerToastStore>((set) => {
+  function pushToast(build: (id: number) => FileManagerToastPayload) {
     clearDismissTimer()
     const id = ++nextToastId
-    set({ toast: { id, code, path } })
+    set({ toast: build(id) })
     dismissTimer = setTimeout(() => {
       dismissTimer = null
       set((state) => (state.toast?.id === id ? { toast: null } : state))
     }, AUTO_DISMISS_MS)
-  },
-  dismiss: () => {
-    clearDismissTimer()
-    set({ toast: null })
   }
-}))
+
+  return {
+    toast: null,
+    showError: (code, path) => pushToast((id) => ({ id, kind: 'file_manager_error', code, path })),
+    showHtmlBrowserError: (code, path) =>
+      pushToast((id) => ({ id, kind: 'html_browser_error', code, path })),
+    showHtmlBrowserDirty: (path) => pushToast((id) => ({ id, kind: 'html_browser_dirty', path })),
+    dismiss: () => {
+      clearDismissTimer()
+      set({ toast: null })
+    }
+  }
+})

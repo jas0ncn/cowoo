@@ -1,5 +1,5 @@
 import { ImagePreviewer } from './ImagePreviewer'
-import { FileQuestion, FolderOpen } from 'lucide-react'
+import { FileQuestion, FolderOpen, Globe } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -11,15 +11,23 @@ import type { BrowserWorkspace } from './use-workspace-file-request'
 export function FileUnavailable({
   name,
   missing,
+  hint,
+  onOpenInBrowser,
+  openBrowserLabel,
   onReveal,
   revealLabel
 }: {
   name: string
   missing?: boolean
+  hint?: string
+  onOpenInBrowser?: () => void
+  openBrowserLabel?: string
   onReveal?: () => void
   revealLabel?: string
 }) {
   const { t } = useTranslation()
+  const showOpenBrowser = !missing && Boolean(onOpenInBrowser && openBrowserLabel)
+  const showReveal = !missing && Boolean(onReveal && revealLabel)
   return (
     <div
       role="status"
@@ -28,11 +36,22 @@ export function FileUnavailable({
       <FileQuestion aria-hidden className="size-6" />
       <p className="text-sm">{t(missing ? 'files.missing' : 'files.unavailable')}</p>
       <span className="max-w-full truncate text-xs">{name.split(/[\\/]/).pop()}</span>
-      {!missing && onReveal && revealLabel && (
-        <Button variant="outline" size="sm" onClick={onReveal} className="mt-1">
-          <FolderOpen className="size-3.5 shrink-0" />
-          <span className="whitespace-nowrap">{revealLabel}</span>
-        </Button>
+      {!missing && hint && <p className="max-w-xs text-xs text-muted-foreground/85">{hint}</p>}
+      {(showOpenBrowser || showReveal) && (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          {showOpenBrowser && (
+            <Button variant="default" size="sm" onClick={onOpenInBrowser}>
+              <Globe className="size-3.5 shrink-0" />
+              <span className="whitespace-nowrap">{openBrowserLabel}</span>
+            </Button>
+          )}
+          {showReveal && (
+            <Button variant="outline" size="sm" onClick={onReveal}>
+              <FolderOpen className="size-3.5 shrink-0" />
+              <span className="whitespace-nowrap">{revealLabel}</span>
+            </Button>
+          )}
+        </div>
       )}
     </div>
   )

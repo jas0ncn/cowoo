@@ -146,6 +146,16 @@
     "errorPermissionDenied": "沒有權限存取此路徑，請檢查系統權限",
     "errorOpenFailed": "無法在檔案管理員中開啟此路徑"
   },
+  "htmlPreview": {
+    "openInBrowser": "在瀏覽器中開啟",
+    "openInBrowserDirty": "在瀏覽器中開啟（將預覽已儲存版本）",
+    "linkTooltipHint": "點擊在面板預覽 · Shift+點擊在瀏覽器中開啟",
+    "openedSavedToast": "存在未儲存修改，已預覽磁碟上的已儲存版本",
+    "sandboxNotice": "目前處於安全沙箱預覽，部分外部跳轉或系統列印功能請在瀏覽器中使用。",
+    "unavailableHint": "此 HTML 檔案超過內建預覽限制或無法內嵌算繪，可直接在系統預設瀏覽器中完整檢視。",
+    "errorNotHtml": "僅支援在瀏覽器中開啟本機 HTML 檔案",
+    "errorOpenFailed": "無法在瀏覽器中開啟此檔案"
+  },
   "trace": {
     "workDuration": "耗時 {{duration}}",
     "commands_one": "已執行 {{count}} 個命令",

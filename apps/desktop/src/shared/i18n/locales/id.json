@@ -146,6 +146,16 @@
     "errorPermissionDenied": "Tidak ada izin untuk mengakses jalur ini. Periksa izin sistem.",
     "errorOpenFailed": "Tidak dapat membuka jalur ini di manajer file"
   },
+  "htmlPreview": {
+    "openInBrowser": "Buka di browser",
+    "openInBrowserDirty": "Buka di browser (membuka versi tersimpan)",
+    "linkTooltipHint": "Klik untuk pratinjau · Shift+klik untuk buka di browser",
+    "openedSavedToast": "Ada perubahan yang belum disimpan; membuka versi tersimpan di disk",
+    "sandboxNotice": "Pratinjau sandbox aktif. Buka di browser untuk tautan eksternal, cookie, atau pencetakan.",
+    "unavailableHint": "File HTML ini melebihi batas pratinjau bawaan atau tidak dapat dirender langsung. Buka di browser default Anda.",
+    "errorNotHtml": "Hanya file HTML lokal yang dapat dibuka di browser",
+    "errorOpenFailed": "Tidak dapat membuka file ini di browser"
+  },
   "trace": {
     "workDuration": "Durasi kerja: {{duration}}",
     "commands_one": "Menjalankan {{count}} perintah",

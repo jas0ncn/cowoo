@@ -146,6 +146,16 @@
     "errorPermissionDenied": "没有权限访问该路径，请检查系统权限",
     "errorOpenFailed": "无法在文件管理器中打开该路径"
   },
+  "htmlPreview": {
+    "openInBrowser": "在浏览器中打开",
+    "openInBrowserDirty": "在浏览器中打开（将预览已保存版本）",
+    "linkTooltipHint": "点击在面板预览 · Shift+点击在浏览器中打开",
+    "openedSavedToast": "存在未保存修改，已预览磁盘上的已保存版本",
+    "sandboxNotice": "当前处于安全沙箱预览，部分外部跳转或系统打印功能请在浏览器中使用。",
+    "unavailableHint": "该 HTML 文件超过内置预览限制或无法内嵌渲染，可直接在系统默认浏览器中完整查看。",
+    "errorNotHtml": "仅支持在浏览器中打开本地 HTML 文件",
+    "errorOpenFailed": "无法在浏览器中打开该文件"
+  },
   "trace": {
     "workDuration": "耗时 {{duration}}",
     "commands_one": "运行了 {{count}} 条命令",

@@ -146,6 +146,16 @@
     "errorPermissionDenied": "このパスへのアクセス権限がありません。システム権限を確認してください。",
     "errorOpenFailed": "ファイルマネージャーでこのパスを開けませんでした"
   },
+  "htmlPreview": {
+    "openInBrowser": "ブラウザーで開く",
+    "openInBrowserDirty": "ブラウザーで開く（保存済み版を表示）",
+    "linkTooltipHint": "クリックでプレビュー · Shift+クリックでブラウザーで開く",
+    "openedSavedToast": "未保存の変更があります。ディスク上の保存済み版を開きました",
+    "sandboxNotice": "サンドボックスプレビューで表示中です。外部遷移や印刷はブラウザーをご利用ください。",
+    "unavailableHint": "この HTML ファイルは内蔵プレビュー上限を超えているか直接表示できません。既定のブラウザーで開いて確認してください。",
+    "errorNotHtml": "ブラウザーで開けるのはローカルの HTML ファイルのみです",
+    "errorOpenFailed": "ブラウザーでこのファイルを開けませんでした"
+  },
   "trace": {
     "workDuration": "作業時間 {{duration}}",
     "commands_one": "コマンドを {{count}} 件実行",

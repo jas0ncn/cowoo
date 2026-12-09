@@ -1,12 +1,15 @@
 import {
   isImageAttachment,
+  isLocalHtmlFilePath,
   MAX_PREVIEWABLE_TEXT_BYTES,
   type MessageAttachment,
   type MessageFileAttachment
 } from '@cowoo/shared'
-import { FileCode2, FileWarning, FolderOpen } from 'lucide-react'
+import { FileCode2, FileWarning } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isDesktopHtmlBrowserAvailable } from '@/components/files/html-browser-labels'
+import { useOpenHtmlInBrowser } from '@/components/files/use-open-html-in-browser'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -17,6 +20,7 @@ import {
   revealLabelKey,
   splitFileName
 } from './file-attachment-meta'
+import { MessageFileCardActions } from './MessageFileCardActions'
 
 type AttachmentMeta = { id: string; path: string; size: number }
 
@@ -44,14 +48,36 @@ const MessageFileCard = memo(function MessageFileCard({
   readonly attachment: MessageFileAttachment
 }) {
   const { t } = useTranslation()
+  const openHtmlInBrowser = useOpenHtmlInBrowser()
   const [missing, setMissing] = useState(false)
   const { stem, ext } = splitFileName(attachment.name)
   const TypeIcon = fileAttachmentIcon(attachment.name)
   const Icon = missing ? FileWarning : TypeIcon
   const previewable = attachment.isText === true && attachment.size <= MAX_PREVIEWABLE_TEXT_BYTES
+  const isHtml = isLocalHtmlFilePath(attachment.name)
+  const canOpenInBrowser = isHtml && isDesktopHtmlBrowserAvailable()
   const revealLabel = t(revealLabelKey(window.cowooDesktop?.platform), 'Reveal in Finder')
 
-  async function openOrReveal(): Promise<void> {
+  async function launchHtmlInBrowser(): Promise<void> {
+    const meta = await fetchAttachmentMeta(threadId, attachment.id)
+    if (!meta) {
+      setMissing(true)
+      return
+    }
+    const result = await openHtmlInBrowser({
+      workspace: { projectId, threadId },
+      path: meta.path,
+      localPath: meta.path,
+      displayPath: attachment.name
+    })
+    if (!result.ok && result.code === 'not_found') setMissing(true)
+  }
+
+  async function openOrReveal(event: React.MouseEvent): Promise<void> {
+    if (canOpenInBrowser && (!previewable || event.shiftKey)) {
+      await launchHtmlInBrowser()
+      return
+    }
     const meta = await fetchAttachmentMeta(threadId, attachment.id)
     if (!meta) {
       setMissing(true)
@@ -72,7 +98,7 @@ const MessageFileCard = memo(function MessageFileCard({
     if (!ok) setMissing(true)
   }
 
-  async function revealOnly(event: React.MouseEvent): Promise<void> {
+  async function revealOnly(event: React.MouseEvent | React.KeyboardEvent): Promise<void> {
     event.stopPropagation()
     const meta = await fetchAttachmentMeta(threadId, attachment.id)
     if (!meta) {
@@ -83,12 +109,19 @@ const MessageFileCard = memo(function MessageFileCard({
     if (!ok) setMissing(true)
   }
 
-  return (
+  function handleOpenInBrowserAction(event: React.MouseEvent | React.KeyboardEvent): void {
+    event.stopPropagation()
+    void launchHtmlInBrowser()
+  }
+
+  const card = (
     <button
       type="button"
       disabled={missing}
-      onClick={() => void openOrReveal()}
-      className={`group relative flex min-w-[176px] max-w-[260px] items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition focus-visible:outline-2 focus-visible:outline-ring ${
+      onClick={(event) => void openOrReveal(event)}
+      className={`group relative flex min-w-[176px] ${
+        previewable && isHtml ? 'max-w-[288px]' : 'max-w-[260px]'
+      } items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition focus-visible:outline-2 focus-visible:outline-ring ${
         missing
           ? 'cursor-not-allowed border-dashed border-border/80 bg-background/50 opacity-75'
           : 'border-border/80 bg-card/90 hover:border-border hover:bg-card'
@@ -116,36 +149,36 @@ const MessageFileCard = memo(function MessageFileCard({
             : `${fileTypeBadge(attachment.name, attachment.mimeType)} · ${formatFileSize(attachment.size)}`}
         </p>
       </div>
-      {!missing && previewable && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              role="button"
-              tabIndex={0}
-              aria-label={revealLabel}
-              onClick={(event) => void revealOnly(event)}
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground"
-            >
-              <FolderOpen className="size-3.5" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="top">{revealLabel}</TooltipContent>
-        </Tooltip>
-      )}
-      {!missing && !previewable && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="shrink-0 text-muted-foreground/70 transition group-hover:text-foreground">
-              <FolderOpen className="size-3.5" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="top">
-            {`${attachment.name} · ${formatFileSize(attachment.size)} — ${revealLabel}`}
-          </TooltipContent>
-        </Tooltip>
+      {!missing && (
+        <MessageFileCardActions
+          name={attachment.name}
+          size={attachment.size}
+          previewable={previewable}
+          isHtml={isHtml}
+          canOpenInBrowser={canOpenInBrowser}
+          revealLabel={revealLabel}
+          onOpenInBrowser={handleOpenInBrowserAction}
+          onRevealOnly={(event) => void revealOnly(event)}
+        />
       )}
     </button>
   )
+
+  if (!missing && previewable && canOpenInBrowser) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{card}</TooltipTrigger>
+        <TooltipContent side="top" className="max-w-[min(20rem,calc(100vw-1rem))] break-all">
+          <p>{attachment.name}</p>
+          <p className="mt-0.5 text-[11px] opacity-80">
+            {t('htmlPreview.linkTooltipHint', 'Click to preview · Shift-click to open in browser')}
+          </p>
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
+
+  return card
 })
 
 export const MessageFileAttachments = memo(function MessageFileAttachments({

@@ -9,6 +9,7 @@ import {
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import { RangeSetBuilder } from '@codemirror/state'
 import { createRoot, type Root } from 'react-dom/client'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { agentToneClass } from '@/components/sidebar/AgentAvatar'
 import type { BrowserWorkspace } from '@/components/files/use-workspace-file-request'
 import { ReferenceLabel } from './ReferenceLabel'
@@ -34,7 +35,11 @@ class ReferenceWidget extends WidgetType {
     const element = document.createElement('span')
     const root = createRoot(element)
     widgetRoots.set(element, root)
-    root.render(<ReferenceLabel mention={this.mention} workspace={this.workspace} />)
+    root.render(
+      <TooltipProvider>
+        <ReferenceLabel mention={this.mention} workspace={this.workspace} />
+      </TooltipProvider>
+    )
     return element
   }
   destroy(element: HTMLElement) {

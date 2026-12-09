@@ -1,4 +1,9 @@
-import { displayWorkspacePath, type FileBrowserPreview, type FileLocation } from '@cowoo/shared'
+import {
+  displayWorkspacePath,
+  isLocalHtmlFilePath,
+  type FileBrowserPreview,
+  type FileLocation
+} from '@cowoo/shared'
 import { recordFilePreview } from './file-preview-usage'
 import { memo, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +15,8 @@ import {
   isDesktopFileManagerAvailable,
   resolveFileManagerMode
 } from './file-manager-labels'
+import { isDesktopHtmlBrowserAvailable } from './html-browser-labels'
+import { useOpenHtmlInBrowser } from './use-open-html-in-browser'
 import { useOpenInFileManager } from './use-open-in-file-manager'
 import { useWorkspaceFileRequest } from './use-workspace-file-request'
 import { useWorkspaceFileWatch } from './use-workspace-file-watch'
@@ -26,6 +33,7 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
 }) {
   const { t } = useTranslation()
   const openInFileManager = useOpenInFileManager()
+  const openHtmlInBrowser = useOpenHtmlInBrowser()
   const liveKey = workspaceFileLiveKey(tab.projectId, tab.threadId, tab.path)
   const liveUpdate = useWorkspaceFileWatch(tab, tab.path)
   const liveSignal = useWorkspaceFileLiveStore((s) => s.signals[liveKey] ?? 0)
@@ -63,6 +71,12 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
     }
     const canRevealUnavailable = Boolean(file) && !missing && isDesktopFileManagerAvailable()
     const unavailableTargetPath = addressFile.workspacePath ?? addressFile.path
+    const canOpenUnavailableHtml =
+      Boolean(file) &&
+      !missing &&
+      !addressFile.isDirectory &&
+      isLocalHtmlFilePath(tab.displayName ?? unavailableTargetPath) &&
+      isDesktopHtmlBrowserAvailable()
     const unavailableMode = resolveFileManagerMode(
       unavailableTargetPath,
       Boolean(addressFile.isDirectory)
@@ -88,6 +102,29 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
           <FileUnavailable
             name={tab.path}
             missing={missing}
+            hint={
+              canOpenUnavailableHtml
+                ? t(
+                    'htmlPreview.unavailableHint',
+                    'This HTML file exceeds the inline preview limit or cannot be rendered inline. Open it in your default browser instead.'
+                  )
+                : undefined
+            }
+            openBrowserLabel={
+              canOpenUnavailableHtml ? t('htmlPreview.openInBrowser', 'Open in browser') : undefined
+            }
+            onOpenInBrowser={
+              canOpenUnavailableHtml
+                ? () => {
+                    void openHtmlInBrowser({
+                      workspace: tab,
+                      path: unavailableTargetPath,
+                      displayPath: unavailableDisplayPath,
+                      localPath: addressFile.localPath
+                    })
+                  }
+                : undefined
+            }
             revealLabel={
               canRevealUnavailable ? fileManagerActionLabel(t, unavailableMode) : undefined
             }

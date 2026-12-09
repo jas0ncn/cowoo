@@ -1,11 +1,14 @@
-import { parseThreadLink } from '@cowoo/shared'
+import { isLocalHtmlFilePath, parseThreadLink } from '@cowoo/shared'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { defaultUrlTransform } from 'react-markdown'
 import { ConversationThreadLink } from '@/components/thread/ConversationThreadLink'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useBrowserStore } from '@/state/browser-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
+import { isDesktopHtmlBrowserAvailable } from './html-browser-labels'
 import { messageLinkTarget, PLAIN_TEXT_LINK_RE } from './message-link-target'
+import { useOpenHtmlInBrowser } from './use-open-html-in-browser'
 import type { BrowserWorkspace } from './use-workspace-file-request'
 
 export function markdownLinkUrl(url: string, key: string) {
@@ -23,12 +26,42 @@ export function WorkspaceLink({
   sourceFile?: string
   children: ReactNode
 }) {
+  const { t } = useTranslation()
+  const openHtmlInBrowser = useOpenHtmlInBrowser()
   const target = messageLinkTarget(href ?? '', sourceFile)
   if (!target) return <>{children}</>
+
+  const address =
+    target.kind === 'web'
+      ? target.url
+      : `${target.path}${target.line != null ? `:${target.line}` : `${target.search ?? ''}${target.hash ?? ''}`}`
+  const isHtmlWithoutLine =
+    target.kind === 'file' && target.line == null && isLocalHtmlFilePath(target.path)
+  const canShiftOpenInBrowser = isHtmlWithoutLine && isDesktopHtmlBrowserAvailable()
+
   const open = (alternate = false) => {
-    if (target.kind === 'web') useBrowserStore.getState().openUrl(target.url, alternate)
-    else useUiShellStore.getState().openTool({ ...workspace, ...target })
+    if (target.kind === 'web') {
+      useBrowserStore.getState().openUrl(target.url, alternate)
+      return
+    }
+    if (alternate && canShiftOpenInBrowser) {
+      void openHtmlInBrowser({
+        workspace,
+        path: target.path,
+        displayPath: address,
+        search: target.search,
+        hash: target.hash
+      })
+      return
+    }
+    useUiShellStore.getState().openTool({
+      kind: 'file',
+      ...workspace,
+      path: target.path,
+      ...(target.line != null ? { line: target.line } : {})
+    })
   }
+
   const link = (
     <a
       href={href}
@@ -47,15 +80,24 @@ export function WorkspaceLink({
       {children}
     </a>
   )
-  const address =
-    target.kind === 'web'
-      ? target.url
-      : `${target.path}${target.line != null ? `:${target.line}` : ''}`
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>{link}</TooltipTrigger>
       <TooltipContent className="max-w-[min(20rem,calc(100vw-1rem))] break-all">
-        {address}
+        {canShiftOpenInBrowser ? (
+          <>
+            <p>{address}</p>
+            <p className="mt-0.5 text-[11px] opacity-80">
+              {t(
+                'htmlPreview.linkTooltipHint',
+                'Click to preview · Shift-click to open in browser'
+              )}
+            </p>
+          </>
+        ) : (
+          address
+        )}
       </TooltipContent>
     </Tooltip>
   )

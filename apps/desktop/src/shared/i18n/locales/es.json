@@ -146,6 +146,16 @@
     "errorPermissionDenied": "Sin permisos para acceder a esta ruta. Revisa los permisos del sistema.",
     "errorOpenFailed": "No se pudo abrir esta ruta en el administrador de archivos"
   },
+  "htmlPreview": {
+    "openInBrowser": "Abrir en el navegador",
+    "openInBrowserDirty": "Abrir en el navegador (abre la versión guardada)",
+    "linkTooltipHint": "Clic para previsualizar · Shift+clic para abrir en el navegador",
+    "openedSavedToast": "Hay cambios sin guardar; se abrió la versión guardada en disco",
+    "sandboxNotice": "Vista previa en sandbox activa. Abre en el navegador para enlaces externos, cookies o impresión.",
+    "unavailableHint": "Este archivo HTML supera el límite de vista previa integrada o no puede renderizarse aquí. Ábrelo en tu navegador predeterminado.",
+    "errorNotHtml": "Solo se pueden abrir archivos HTML locales en el navegador",
+    "errorOpenFailed": "No se pudo abrir este archivo en el navegador"
+  },
   "trace": {
     "workDuration": "Tiempo de trabajo: {{duration}}",
     "commands_one": "Se ejecutó {{count}} comando",

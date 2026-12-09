@@ -1,22 +1,20 @@
 import {
   displayWorkspacePath,
-  isThreadArchived,
+  isLocalHtmlFilePath,
   mentionName,
-  parseSessionRefKey,
-  type ExternalSessionSourceKind,
-  type SessionTranscriptPage,
   type WorkspaceMention
 } from '@cowoo/shared'
-import { Archive, FileCode2, Folder, Globe, Sparkles } from 'lucide-react'
+import { FileCode2, Folder, Globe, Sparkles } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { isDesktopHtmlBrowserAvailable } from '@/components/files/html-browser-labels'
+import { useOpenHtmlInBrowser } from '@/components/files/use-open-html-in-browser'
 import type { BrowserWorkspace } from '@/components/files/use-workspace-file-request'
 import { useSingleMountName } from '@/components/files/workspace-display-path'
-import { daemonFetch } from '@/lib/daemon-client'
-import { useExternalSessionsStore } from '@/state/external-sessions-store'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { useWorkspaceStore } from '@/state/workspace-store'
 import { toolTabId } from '@/state/workspace-tool-tabs'
-import { SessionSourceIcon } from './SessionSourceIcon'
+import { SessionReferenceChip } from './SessionReferenceChip'
 
 const mentionIcons = {
   file: { icon: FileCode2, tone: 'text-brand-text' },
@@ -43,6 +41,8 @@ export function ReferenceLabel({
   mention: WorkspaceMention
   workspace: BrowserWorkspace
 }) {
+  const { t } = useTranslation()
+  const openHtmlInBrowser = useOpenHtmlInBrowser()
   const mount = useSingleMountName(workspace)
   const scope = useSidebarKey()
   const matchedBrowserTab = useUiShellStore((s) =>
@@ -54,79 +54,10 @@ export function ReferenceLabel({
         )
       : undefined
   )
-  const isKnownArchivedSession = useWorkspaceStore((s) => {
-    if (mention.kind !== 'session') return false
-    const ref = parseSessionRefKey(mention.path)
-    if (!ref || ref.source !== 'cowoo') return false
-    for (const threads of Object.values(s.threadsByProject)) {
-      const match = threads.find((t) => t.id === ref.sessionId)
-      if (match) return isThreadArchived(match)
-    }
-    return false
-  })
   const label = mentionName(mention)
 
   if (mention.kind === 'session') {
-    const parsed = parseSessionRefKey(mention.path)
-    const source = mention.source ?? parsed?.source ?? 'cowoo'
-
-    const handleOpenSession = async () => {
-      if (!parsed) return
-      const wsStore = useWorkspaceStore.getState()
-      if (parsed.source === 'cowoo') {
-        useExternalSessionsStore.getState().closeExternalSession(wsStore.daemon)
-        const findProject = () =>
-          Object.entries(useWorkspaceStore.getState().threadsByProject).find(([, threads]) =>
-            threads.some((t) => t.id === parsed.sessionId)
-          )?.[0]
-        let targetProject = findProject()
-        if (!targetProject && !wsStore.threadsByProject[workspace.projectId]) {
-          await wsStore.loadProjectChildren(workspace.projectId)
-          targetProject = findProject()
-        }
-        if (!targetProject && wsStore.daemon) {
-          try {
-            const page = await daemonFetch<SessionTranscriptPage>(
-              wsStore.daemon,
-              `/api/sessions/cowoo/${encodeURIComponent(parsed.sessionId)}?limit=1`
-            )
-            if (page.summary.projectId) {
-              await wsStore.loadProjectChildren(page.summary.projectId)
-              targetProject = page.summary.projectId
-            }
-          } catch {
-            // Fall back to current workspace project if transcript lookup fails.
-          }
-        }
-        useWorkspaceStore
-          .getState()
-          .selectThread(targetProject ?? workspace.projectId, parsed.sessionId)
-        return
-      }
-      if (!wsStore.daemon) return
-      void useExternalSessionsStore.getState().openExternalSession(wsStore.daemon, {
-        source: parsed.source as ExternalSessionSourceKind,
-        sessionId: parsed.sessionId,
-        title: label
-      })
-    }
-
-    return (
-      <button
-        type="button"
-        title={label}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => void handleOpenSession()}
-        className="mx-0.5 inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 align-baseline text-[12px] font-medium text-foreground transition hover:bg-accent"
-      >
-        {isKnownArchivedSession ? (
-          <Archive className="size-3 text-muted-foreground" aria-hidden="true" />
-        ) : (
-          <SessionSourceIcon source={source} className="size-3 text-muted-foreground" />
-        )}
-        <span className="max-w-[200px] truncate">{label}</span>
-      </button>
-    )
+    return <SessionReferenceChip mention={mention} label={label} workspace={workspace} />
   }
 
   const faviconUrl =
@@ -159,18 +90,40 @@ export function ReferenceLabel({
   )
 
   if (mention.kind === 'file') {
-    return (
+    const canShiftOpenInBrowser =
+      isLocalHtmlFilePath(mention.path) && isDesktopHtmlBrowserAvailable()
+    const button = (
       <button
         type="button"
-        title={title}
+        title={canShiftOpenInBrowser ? undefined : title}
         className={className}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() =>
+        onClick={(e) => {
+          if (e.shiftKey && canShiftOpenInBrowser) {
+            void openHtmlInBrowser({
+              workspace,
+              path: mention.path,
+              displayPath: title
+            })
+            return
+          }
           useUiShellStore.getState().openTool({ kind: 'file', ...workspace, path: mention.path })
-        }
+        }}
       >
         {body}
       </button>
+    )
+    if (!canShiftOpenInBrowser) return button
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent className="max-w-[min(20rem,calc(100vw-1rem))] break-all">
+          <p>{title}</p>
+          <p className="mt-0.5 text-[11px] opacity-80">
+            {t('htmlPreview.linkTooltipHint', 'Click to preview · Shift-click to open in browser')}
+          </p>
+        </TooltipContent>
+      </Tooltip>
     )
   }
 
