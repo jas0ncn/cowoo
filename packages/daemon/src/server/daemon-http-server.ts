@@ -218,6 +218,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     database.db
   )
   registerWorkspaceRoutes(app, {
+    db: database.db,
     repository,
     memoryStore,
     turnRunner,

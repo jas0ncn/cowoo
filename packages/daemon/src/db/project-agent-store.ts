@@ -13,22 +13,18 @@ import { agentEngine, validateTurnReasoning } from '@cowoo/agent-engine'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
 import { projectAgentsDir, type CowooPaths } from '../paths/cowoo-paths.js'
-import { rowToAgent, withTransaction, type AgentRow } from './row-mappers.js'
+import {
+  appendProjectAgentOrderIfCustomized,
+  selectProjectAgents
+} from './project-agent-order-store.js'
+import { withTransaction } from './row-mappers.js'
 
 export function listProjectAgents(
   db: DatabaseSync,
   projectId: string,
   includeArchived = false
 ): Agent[] {
-  const rows = db
-    .prepare(
-      `SELECT * FROM agents
-         WHERE (project_id = ? OR id IN (SELECT agent_id FROM project_global_agents WHERE project_id = ?))
-           AND (? OR archived_at IS NULL)
-         ORDER BY CASE scope WHEN 'builtin' THEN 0 WHEN 'project' THEN 1 ELSE 2 END, name ASC`
-    )
-    .all(projectId, projectId, Number(includeArchived)) as unknown as AgentRow[]
-  return rows.map(rowToAgent)
+  return selectProjectAgents(db, projectId, includeArchived)
 }
 
 export function createManagedAgents(
@@ -113,6 +109,10 @@ export function insertAgent(
     now,
     now
   )
+
+  if (projectId && input.scope !== 'global') {
+    appendProjectAgentOrderIfCustomized(db, projectId, [id])
+  }
 
   return {
     id,

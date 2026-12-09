@@ -1,5 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Agent } from '@cowoo/shared'
+import {
+  appendRestoredAgentToCustomizedProjects,
+  removeAgentFromProjectOrders
+} from './project-agent-order-store.js'
 import { rowToAgent, withTransaction, type AgentRow } from './row-mappers.js'
 
 export function listArchivedAgents(db: DatabaseSync): Agent[] {
@@ -44,6 +48,11 @@ export function setAgentArchived(
       now,
       agentId
     )
+    if (archived) {
+      removeAgentFromProjectOrders(db, agentId)
+    } else {
+      appendRestoredAgentToCustomizedProjects(db, agent)
+    }
     return { agent: { ...agent, archivedAt, updatedAt: now } }
   })
 }

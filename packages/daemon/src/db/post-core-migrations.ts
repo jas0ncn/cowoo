@@ -1,0 +1,18 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { migrateLocalThreadWorkspace } from './local-thread-workspace-migration.js'
+import { migrateAssigneeRouting } from './migrate-assignee-routing.js'
+import { migrateDirectThreadCompletionsIndex } from './migrate-direct-thread-completions-index.js'
+import { migrateProjectAgentOrder } from './migrate-project-agent-order.js'
+import { migrateThreadUserActivity } from './migrate-thread-user-activity.js'
+import { migratePiHistory } from './pi-history.js'
+import { migratePiRpc } from './pi-rpc-migration.js'
+
+export function runPostCoreMigrations(db: DatabaseSync): void {
+  migratePiRpc(db)
+  migratePiHistory(db)
+  migrateAssigneeRouting(db)
+  migrateThreadUserActivity(db)
+  migrateLocalThreadWorkspace(db)
+  migrateDirectThreadCompletionsIndex(db)
+  migrateProjectAgentOrder(db)
+}
