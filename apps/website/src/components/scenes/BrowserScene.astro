@@ -1,5 +1,4 @@
 ---
-import Avatar from '../Avatar.astro'
 import Icon from '../Icon.astro'
 import { AGENTS } from '../../agents'
 import { useAppStrings } from '../../i18n/app-strings'
@@ -64,13 +63,6 @@ const HOST = 'pricing.example.com'
 
   <div class="panel bc" data-step style="--s: 2">
     <div class="w-comp">
-      <div class="w-assign">
-        <span>{a('workspace.assignTo')}</span>
-        <span class="w-chip">
-          <Avatar size="xs" tone="green" name={AGENTS.research} />{AGENTS.research}<i><Icon name="x" /></i>
-        </span>
-        <i class="w-add"><Icon name="plus" /></i>
-      </div>
       <div class="bc-thumbs">
         <span class="bc-thumb">
           <span class="plan"><b>Pro</b><strong>$12</strong></span>
@@ -83,13 +75,15 @@ const HOST = 'pricing.example.com'
         <p>Text: "Pro $12 per user"</p>
         <pre>&lt;div class="plan pro"&gt;&lt;b&gt;Pro&lt;/b&gt;&lt;strong&gt;$12&lt;/strong&gt; per user&lt;/div&gt;</pre>
         <p>
-          <span class="typing" style={`--n: ${graphemeCount(ask, locale)}; --delay: 2.2s`}
+          <span class="w-mention">@{AGENTS.research}</span>{' '}<span
+            class="typing"
+            style={`--n: ${graphemeCount(ask, locale)}; --delay: 2.2s`}
             >{ask}<span class="caret"></span></span
           >
         </p>
       </div>
       <div class="w-bar">
-        <i class="w-attach"><Icon name="image-plus" /></i>
+        <i class="w-attach"><Icon name="paperclip" /></i>
         <span class="w-bar-r">
           <span class="w-perm">{a('permissions.auto')}<Icon name="chev-down" /></span>
           <span class="w-model">Claude Sonnet (Default)<Icon name="chev-down" /></span>
