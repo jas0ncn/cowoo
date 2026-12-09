@@ -55,6 +55,7 @@ export const ThreadSchema = z.object({
   localWorkspaceSubpath: z.string().min(1).optional(),
   worktrees: z.array(WorktreeRefSchema),
   status: ThreadStatusSchema,
+  archivedAt: z.number().int().nullable().optional(),
   lastCompletedAt: z.number().int().optional(),
   lastUserMessageAt: z.number().int().optional(),
   activity: ThreadActivitySchema.optional(),
@@ -62,6 +63,23 @@ export const ThreadSchema = z.object({
   updatedAt: z.number().int()
 })
 export type Thread = z.infer<typeof ThreadSchema>
+
+export function isThreadArchived(
+  thread: Pick<Thread, 'status' | 'archivedAt'> | null | undefined
+): boolean {
+  return Boolean(thread && (thread.status === 'archived' || thread.archivedAt != null))
+}
+
+export const UnarchiveThreadInputSchema = z.object({
+  restorePinned: z.boolean().optional().default(false)
+})
+export type UnarchiveThreadInput = z.infer<typeof UnarchiveThreadInputSchema>
+
+export const ArchiveThreadResponseSchema = z.object({
+  thread: ThreadSchema,
+  previousPinned: z.boolean()
+})
+export type ArchiveThreadResponse = z.infer<typeof ArchiveThreadResponseSchema>
 
 export const CreateThreadInputSchema = z.object({
   projectId: z.string().min(1),

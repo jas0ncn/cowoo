@@ -74,7 +74,8 @@ export const SessionSummarySchema = z.object({
   createdAt: z.number().int(),
   turnCount: z.number().int().nonnegative(),
   hasArtifacts: z.boolean().default(false),
-  available: z.boolean().default(true)
+  available: z.boolean().default(true),
+  archived: z.boolean().default(false)
 })
 export type SessionSummary = z.infer<typeof SessionSummarySchema>
 
@@ -143,7 +144,8 @@ export type SessionMentionItem = z.infer<typeof SessionMentionItemSchema>
 
 export const SessionMentionsResponseSchema = z.object({
   items: z.array(SessionMentionItemSchema),
-  totalInProject: z.number().int().nonnegative()
+  totalInProject: z.number().int().nonnegative(),
+  hiddenArchivedCount: z.number().int().nonnegative().default(0)
 })
 export type SessionMentionsResponse = z.infer<typeof SessionMentionsResponseSchema>
 
