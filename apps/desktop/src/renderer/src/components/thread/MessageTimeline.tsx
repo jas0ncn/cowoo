@@ -1,5 +1,9 @@
 import { agentMentionPattern, isThreadArchived, type Agent } from '@cowoo/shared'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import {
+  observeElementRect,
+  useVirtualizer,
+  type VirtualizerOptions
+} from '@tanstack/react-virtual'
 import { ArrowDown, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +23,26 @@ interface MessageTimelineProps {
 
 function jumpToBottomBehavior() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+}
+
+const observeTimelineRect: VirtualizerOptions<
+  HTMLDivElement,
+  HTMLDivElement
+>['observeElementRect'] = (virtualizer, updateRect) => {
+  const element = virtualizer.scrollElement
+  let previousHeight: number | undefined
+  return observeElementRect(virtualizer, (rect) => {
+    // Composer growth can shrink the viewport without changing any message heights.
+    const keepAtBottom =
+      element &&
+      previousHeight !== undefined &&
+      rect.height < previousHeight &&
+      element.scrollHeight - element.scrollTop - previousHeight <= 1
+
+    previousHeight = rect.height
+    updateRect(rect)
+    if (keepAtBottom) virtualizer.scrollToEnd({ behavior: 'instant' })
+  })
 }
 
 export function MessageTimeline({ projectId, threadId, directAgent }: MessageTimelineProps) {
@@ -73,6 +97,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
+    observeElementRect: observeTimelineRect,
     estimateSize: () => 120,
     overscan: 6,
     paddingStart: 20,
