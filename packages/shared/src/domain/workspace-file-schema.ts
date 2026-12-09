@@ -8,7 +8,9 @@ export const WorkspaceFileEntrySchema = z.object({
 export const WorkspaceDirectorySchema = z.object({ entries: z.array(WorkspaceFileEntrySchema) })
 export const FileLocationSchema = z.object({
   path: z.string(),
-  workspacePath: z.string().nullable()
+  workspacePath: z.string().nullable(),
+  localPath: z.string().optional(),
+  isDirectory: z.boolean().optional()
 })
 export const FilePreviewSchema = FileLocationSchema.extend({
   revision: z.string(),
@@ -32,6 +34,35 @@ export type WorkspaceFileWatchResponse = z.infer<typeof WorkspaceFileWatchRespon
 export type FileBrowserPreview = z.infer<typeof FileBrowserPreviewSchema>
 export type FileLocation = z.infer<typeof FileLocationSchema>
 export type FilePreview = z.infer<typeof FilePreviewSchema>
+
+export const WorkspaceFileResolveResponseSchema = z.object({
+  localPath: z.string()
+})
+export type WorkspaceFileResolveResponse = z.infer<typeof WorkspaceFileResolveResponseSchema>
+
+export const FileManagerOpenModeSchema = z.enum(['reveal', 'open_dir'])
+export type FileManagerOpenMode = z.infer<typeof FileManagerOpenModeSchema>
+
+export const FileManagerOpenRequestSchema = z.object({
+  path: z.string().min(1),
+  mode: FileManagerOpenModeSchema
+})
+export type FileManagerOpenRequest = z.infer<typeof FileManagerOpenRequestSchema>
+
+export const FileManagerOpenErrorCodeSchema = z.enum([
+  'invalid_path',
+  'not_found',
+  'permission_denied',
+  'not_a_directory',
+  'open_failed'
+])
+export type FileManagerOpenErrorCode = z.infer<typeof FileManagerOpenErrorCodeSchema>
+
+export const FileManagerOpenResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), effectiveMode: FileManagerOpenModeSchema }),
+  z.object({ ok: z.literal(false), code: FileManagerOpenErrorCodeSchema })
+])
+export type FileManagerOpenResult = z.infer<typeof FileManagerOpenResultSchema>
 
 export function displayWorkspacePath(path: string, singleMount?: string) {
   const relative =
