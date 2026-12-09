@@ -51,6 +51,11 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     agent: AgentSchema
   }),
   z.object({
+    kind: z.literal('project_agents_reordered'),
+    projectId: z.string().min(1),
+    agentIds: z.array(z.string().min(1))
+  }),
+  z.object({
     kind: z.literal('engine_quota_updated'),
     quotas: z.array(EngineQuotaSnapshotSchema)
   }),
