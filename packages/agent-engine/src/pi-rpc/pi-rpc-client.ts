@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
+import { engineExecutableCommand } from '../engine-executable-command.js'
 
 const MAX_RECORD_LENGTH = 16 * 1024 * 1024
 const RecordSchema = z.looseObject({ type: z.string() })
@@ -34,7 +35,11 @@ export class PiRpcClient {
     onEvent?: (event: PiRecord) => void,
     onFailure?: (error: Error) => void
   ) {
-    const child = spawn(executable, args, { ...options, stdio: ['pipe', 'pipe', 'ignore'] })
+    const invocation = engineExecutableCommand(executable, args)
+    const child = spawn(invocation.command, invocation.args, {
+      ...options,
+      stdio: ['pipe', 'pipe', 'ignore']
+    })
     this.child = child
     this.exited = new Promise((resolve) => child.once('close', () => resolve()))
 

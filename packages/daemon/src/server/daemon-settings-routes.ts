@@ -17,6 +17,7 @@ import {
   UnsupportedReasoningError
 } from '@cowoo/agent-engine'
 import type { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
+import type { EngineInstaller } from '../engines/engine-installer.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { inspectRepoPaths } from '../workspace/workspace-provisioner.js'
 import { readJsonBody } from './daemon-route-helpers.js'
@@ -25,7 +26,8 @@ export function registerProjectAndSettingsRoutes(
   app: Hono,
   repository: ProjectRepository,
   engineSettingsStore: EngineSettingsStore,
-  engineQuotaService?: EngineQuotaService
+  engineQuotaService?: EngineQuotaService,
+  engineInstaller?: EngineInstaller
 ): () => ReturnType<typeof probeInstalledEngines> {
   type Probes = Awaited<ReturnType<typeof probeInstalledEngines>>
   const ordered = (list: Probes) => {
@@ -44,7 +46,10 @@ export function registerProjectAndSettingsRoutes(
         if (probes === pending) {
           engineSettingsStore.reorder(activeOrder(list))
         }
-        return ordered(list)
+        return ordered(list).map((probe) => ({
+          ...probe,
+          installable: engineInstaller?.supports(probe.engine) ?? false
+        }))
       })
       .catch((err) => {
         if (probes === pending) {
@@ -101,7 +106,12 @@ export function registerProjectAndSettingsRoutes(
     const parsed = EngineKindSchema.safeParse(c.req.param('engine'))
     if (!parsed.success) return c.json({ error: 'Invalid engine.' }, 400)
     try {
-      const catalog = await refreshEngineModels(parsed.data, engineSettingsStore.get(parsed.data))
+      const catalog = await refreshEngineModels(
+        parsed.data,
+        engineSettingsStore.get(parsed.data),
+        engineInstaller?.resolveNodeExecutable,
+        c.req.raw.signal
+      )
       return c.json({ catalog })
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 500)
@@ -127,6 +137,35 @@ export function registerProjectAndSettingsRoutes(
       return c.json({ error: 'An engine with this name already exists.' }, 409)
     const engines = await refreshProbes()
     return c.json({ settings: engineSettingsStore.getAll(), engines }, 201)
+  })
+
+  app.post('/api/settings/engines/:engine/install', async (c) => {
+    const engine = EngineKindSchema.safeParse(c.req.param('engine'))
+    if (!engine.success || !engineInstaller?.supports(engine.data)) {
+      return c.json(
+        { error: 'Automatic installation is unavailable for this engine on this platform.' },
+        400
+      )
+    }
+    try {
+      const before = await refreshProbes()
+      if (before.some((probe) => probe.engine === engine.data && probe.available)) {
+        return c.json({ settings: engineSettingsStore.getAll(), engines: before })
+      }
+      const previousOverride = engineSettingsStore.get(engine.data).executableOverride
+      const executableOverride = await engineInstaller.install(engine.data)
+      if (engineSettingsStore.get(engine.data).executableOverride === previousOverride) {
+        engineSettingsStore.update(engine.data, { executableOverride, enabled: true })
+      }
+      const engines = await refreshProbes()
+      engineQuotaService?.onSettingsChanged()
+      return c.json({ settings: engineSettingsStore.getAll(), engines })
+    } catch (error) {
+      return c.json(
+        { error: error instanceof Error ? error.message : 'Engine installation failed.' },
+        502
+      )
+    }
   })
 
   app.put('/api/settings/engines/order', async (c) => {

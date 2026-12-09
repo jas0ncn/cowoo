@@ -20,7 +20,9 @@ export function EngineModelsDialog({ probe, label }: { probe: EngineProbeStatus;
   const [loading, setLoading] = useState(false)
   const [catalog, setCatalog] = useState<EngineModelCatalog | null>(null)
   const [error, setError] = useState('')
-  const supported = ['claude', 'codex', 'antigravity', 'opencode', 'pi'].includes(probe.engine)
+  const supported =
+    probe.supportsModelDiscovery ??
+    ['claude', 'codex', 'antigravity', 'opencode', 'pi'].includes(probe.engine)
 
   const refresh = async () => {
     const daemon = useWorkspaceStore.getState().daemon

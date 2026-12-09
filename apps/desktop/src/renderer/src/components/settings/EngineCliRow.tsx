@@ -18,6 +18,7 @@ import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
+import { EngineInstallButton } from './EngineInstallButton'
 import { EngineVersionStatus } from './EngineVersionStatus'
 import { formatEnvLines, parseEnvLines } from './engine-cli-metadata'
 import { EngineModelsDialog } from './EngineModelsDialog'
@@ -101,6 +102,7 @@ export const EngineCliRow = memo(function EngineCliRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
+          {!probe.available && probe.installable && <EngineInstallButton engine={probe.engine} />}
           <EngineModelsDialog probe={probe} label={label} />
           <Button
             variant="ghost"

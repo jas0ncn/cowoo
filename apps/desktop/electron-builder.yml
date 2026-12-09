@@ -58,6 +58,6 @@ win:
       releaseType: release
 nsis:
   oneClick: false
-  allowToChangeInstallationDirectory: true
+  include: resources/windows-installer.nsh
 linux:
   icon: resources/icons/linux

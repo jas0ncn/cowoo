@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import {
   writeDiagnosticLog,
   DaemonRuntimeInfoSchema,
@@ -13,12 +13,16 @@ import { resolveMacDaemonEnvironment } from './mac-daemon-environment'
 
 const DAEMON_START_TIMEOUT_MS = 10_000
 
-export function resolveCowooHome(): string {
-  return resolve(process.env['COWOO_HOME'] ?? join(homedir(), '.cowoo'))
+export function windowsInstallDataDir(): string | undefined {
+  if (process.platform === 'win32' && app.isPackaged) {
+    return join(dirname(app.getPath('exe')), 'data')
+  }
 }
 
-function resolveRuntimeFilePath(): string {
-  return join(resolveCowooHome(), app.isPackaged ? 'daemon.json' : 'daemon-dev.json')
+export function resolveCowooHome(): string {
+  const installDataDir = windowsInstallDataDir()
+  if (installDataDir) return installDataDir
+  return resolve(process.env['COWOO_HOME'] ?? join(homedir(), '.cowoo'))
 }
 
 function readRuntimeInfo(filePath: string): DaemonRuntimeInfo | null {
@@ -60,7 +64,8 @@ export class DaemonSupervisor {
   private currentInfo: DaemonRuntimeInfo | null = null
 
   async ensureRunning(): Promise<DaemonRuntimeInfo> {
-    const runtimeFile = resolveRuntimeFilePath()
+    const installDataDir = windowsInstallDataDir()
+    const runtimeFile = join(resolveCowooHome(), app.isPackaged ? 'daemon.json' : 'daemon-dev.json')
     const existing = readRuntimeInfo(runtimeFile)
     if (existing && (await isDaemonHealthy(existing))) {
       this.currentInfo = existing
@@ -86,6 +91,7 @@ export class DaemonSupervisor {
         ...(app.isPackaged && process.platform === 'darwin'
           ? await resolveMacDaemonEnvironment()
           : {}),
+        ...(installDataDir ? { COWOO_HOME: installDataDir } : {}),
         COWOO_DAEMON_RUNTIME_FILE: runtimeFile,
         ELECTRON_RUN_AS_NODE: '1'
       },

@@ -10,16 +10,22 @@ import {
 
 import { hasNewerRelease } from './engine-releases.js'
 import { agentEngine } from './engine-registry.js'
+import { engineExecutableCommand, engineProcessEnvironment } from './engine-executable-command.js'
 import { resolveCliExecutable } from './resolve-cli-executable.js'
 
 const execFileAsync = promisify(execFile)
 
-async function readVersion(
+export async function readEngineVersion(
   executablePath: string,
-  args: readonly string[]
+  env?: Record<string, string>,
+  nodeExecutable?: string
 ): Promise<string | null> {
   try {
-    const { stdout, stderr } = await execFileAsync(executablePath, [...args], { timeout: 3_000 })
+    const invocation = engineExecutableCommand(executablePath, ['--version'], nodeExecutable)
+    const { stdout, stderr } = await execFileAsync(invocation.command, invocation.args, {
+      timeout: 10_000,
+      env: engineProcessEnvironment(env, nodeExecutable)
+    })
     const output = (stdout || stderr).trim().split(/\r?\n/)[0]?.trim()
     return output || null
   } catch {
@@ -55,17 +61,20 @@ export async function probeInstalledEngines(
     (Object.keys(settings) as EngineKind[])
       .filter((id) => id !== 'acp_custom' || settings[id].executableOverride.trim())
       .map(async (engine) => {
-        const { command, transport } = agentEngine(engine)
+        const { command, transport, models } = agentEngine(engine)
         const override = settings?.[engine]?.executableOverride?.trim() || ''
         const executablePath =
           command || override
             ? await resolveCliExecutable(command ?? '', override, settings[engine]?.env)
             : null
-        const version = executablePath ? await readVersion(executablePath, ['--version']) : null
+        const version = executablePath
+          ? await readEngineVersion(executablePath, settings[engine]?.env)
+          : null
         return {
           engine,
           transport,
           available: executablePath !== null,
+          supportsModelDiscovery: Boolean(models),
           executablePath,
           version
         }

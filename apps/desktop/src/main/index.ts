@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   writeDiagnosticLog,
@@ -23,7 +24,7 @@ import {
   configureBrowserWebAuthn
 } from './browser/browser-webauthn.js'
 import { registerBrowserIpc } from './browser/register-browser-ipc.js'
-import { DaemonSupervisor } from './daemon-lifecycle.js'
+import { DaemonSupervisor, windowsInstallDataDir } from './daemon-lifecycle.js'
 import { registerDaemonLogExport } from './daemon-log-export.js'
 import { registerFileManagerIpc } from './file-manager-ipc.js'
 import { registerHtmlBrowserIpc } from './html-browser-ipc.js'
@@ -42,6 +43,13 @@ const TRAFFIC_LIGHT_X = 14
 const TRAFFIC_LIGHT_RADIUS = 6
 
 app.setName(app.isPackaged ? 'Cowoo' : 'Cowoo Dev')
+const installDataDir = windowsInstallDataDir()
+if (installDataDir) {
+  const desktopDataDir = join(installDataDir, 'desktop')
+  mkdirSync(desktopDataDir, { recursive: true })
+  app.setPath('userData', desktopDataDir)
+  app.setPath('sessionData', desktopDataDir)
+}
 configureBrowserWebAuthn()
 
 const supervisor = new DaemonSupervisor()

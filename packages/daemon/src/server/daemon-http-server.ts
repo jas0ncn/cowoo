@@ -40,6 +40,7 @@ import {
 } from './daemon-runtime-file.js'
 import { registerSessionRoutes } from './daemon-session-routes.js'
 import { registerProjectAndSettingsRoutes } from './daemon-settings-routes.js'
+import { EngineInstaller } from '../engines/engine-installer.js'
 import { registerThreadRoutes } from './daemon-thread-routes.js'
 import { registerFileBrowserRoutes } from './daemon-file-browser-routes.js'
 import { registerGitRoutes } from './daemon-git-routes.js'
@@ -76,6 +77,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const database = new CowooDatabase(paths.dbFile)
   const memoryStore = new AgentMemoryStore(paths)
   const engineSettingsStore = new EngineSettingsStore(paths)
+  const engineInstaller = new EngineInstaller(paths)
   const repository = new ProjectRepository(database.db, paths, memoryStore, engineSettingsStore)
   const externalSessionSettingsStore = new ExternalSessionSettingsStore(paths)
   const skillSettingsStore = new SkillSettingsStore(paths)
@@ -108,6 +110,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     memoryStore,
     paths,
     engineSettingsStore,
+    resolveNodeExecutable: engineInstaller.resolveNodeExecutable,
     log: options.log,
     broadcast
   })
@@ -140,6 +143,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     repository,
     memoryStore,
     engineSettingsStore,
+    resolveNodeExecutable: engineInstaller.resolveNodeExecutable,
     engineQuotaService,
     browserStore,
     sessionContextService,
@@ -226,7 +230,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     app,
     repository,
     engineSettingsStore,
-    engineQuotaService
+    engineQuotaService,
+    engineInstaller
   )
   registerBrowserRoutes(app, browserStore, browserBridge)
   registerConnectorRoutes(app, connectorManager)

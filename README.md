@@ -54,6 +54,10 @@ For development setup, checks, and pull requests, see the [contribution guide](C
 
 To build an unsigned Windows x64 installer on Windows, install Node.js 24 or later and the pnpm version in `package.json`, then run `pnpm install` and `pnpm dist:win`. The installer and update metadata are written to `apps/desktop/dist/`. The Windows build workflow also uploads these files as GitHub Actions artifacts; publishing them is a separate step.
 
+On first install, Cowoo suggests `D:\Cowoo` when `D:` is a local fixed drive. In the setup wizard, you can choose a drive or parent folder, and setup installs into its `Cowoo` subdirectory. If you select a folder already named `Cowoo`, setup uses it directly. Installed Windows builds store their data in `<install directory>\data` and keep it during upgrades and uninstall.
+
+On Windows and macOS, use **Settings → Agent Engines → Install** to download a missing built-in CLI. Cowoo-managed engines are stored under `<install directory>\data\engines` on Windows and `~/.cowoo/engines` on macOS by default. Sign in to the engine separately if its provider requires an account.
+
 ## License
 
 Cowoo is released under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for copyright information.

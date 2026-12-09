@@ -53,6 +53,7 @@ interface EngineSettingsState {
   refreshing: boolean
 
   createCustomEngine(daemon: DaemonRuntimeInfo, input: CreateCustomEngineInput): Promise<void>
+  installEngine(daemon: DaemonRuntimeInfo, engine: EngineKind): Promise<void>
   reorderEngines(daemon: DaemonRuntimeInfo, order: EngineKind[]): Promise<void>
   loadFromDaemon(daemon: DaemonRuntimeInfo): Promise<void>
   updateEngineSettings(
@@ -104,6 +105,23 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
       engines: EngineProbeStatus[]
     }>(daemon, '/api/settings/engines', { method: 'POST', body: JSON.stringify(input) })
     set({ engineSettings: settings, engines })
+  },
+
+  async installEngine(daemon, engine) {
+    const { settings, engines } = await daemonFetch<{
+      settings: AllEngineCliSettings
+      engines: EngineProbeStatus[]
+    }>(daemon, '/api/settings/engines/' + encodeURIComponent(engine) + '/install', {
+      method: 'POST'
+    })
+    set((state) => ({
+      engineSettings: { ...state.engineSettings, [engine]: settings[engine]! },
+      engines: engines.map((probe) =>
+        probe.engine === engine
+          ? probe
+          : (state.engines.find((previous) => previous.engine === probe.engine) ?? probe)
+      )
+    }))
   },
 
   async updateEngineSettings(daemon, engine, patch) {

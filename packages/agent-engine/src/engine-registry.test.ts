@@ -9,8 +9,8 @@ const engines = [
   ['antigravity', 'acp', 'agy', ['acp'], true],
   ['pi', 'pi-rpc', 'pi', [], true],
   ['opencode', 'acp', 'opencode', ['acp'], true],
-  ['cursor', 'acp', 'agent', ['acp'], false],
-  ['deepseek_harness', 'acp', 'dsh', ['--profile', 'acp'], false],
+  ['cursor', 'acp', 'agent', ['acp'], true],
+  ['deepseek_harness', 'acp', 'dsh', ['--profile', 'acp'], true],
   ['codebuddy', 'acp', 'codebuddy', ['--acp'], false],
   ['acp_custom', 'acp', null, ['acp'], false],
   ['custom:Example', 'acp', null, [], false]

@@ -6,6 +6,14 @@ export interface ModelOption {
   readonly description?: string
 }
 
+function hasSeparateEngineDefault(catalog?: EngineModelCatalog): boolean {
+  return catalog?.engine === 'deepseek_harness' || catalog?.engine === 'cursor'
+}
+
+export function defaultModelOptionId(catalog?: EngineModelCatalog): string | null {
+  return hasSeparateEngineDefault(catalog) ? null : (catalog?.defaultModel ?? null)
+}
+
 export function modelOptions(
   value: string | null,
   catalog: EngineModelCatalog | undefined,
@@ -13,6 +21,7 @@ export function modelOptions(
 ): ModelOption[] {
   const models = catalog?.models ?? []
   const options: ModelOption[] = []
+  if (hasSeparateEngineDefault(catalog)) options.push({ value: null, label: defaultLabel })
   if (value && !models.some((model) => model.id === value)) {
     options.push({ value, label: value })
   }

@@ -10,6 +10,8 @@ import {
   type TurnReasoning
 } from '@cowoo/shared'
 import { loadAgyCatalog, refreshAntigravityModels } from './acp/antigravity-models.js'
+import { refreshCursorModels } from './acp/cursor-models.js'
+import { refreshDeepSeekHarnessModels } from './acp/deepseek-harness-models.js'
 import { refreshOpenCodeModels } from './acp/opencode-models.js'
 import { loadClaudeModelCatalog, refreshClaudeModels } from './claude-code/claude-models.js'
 import {
@@ -20,10 +22,15 @@ import {
 import { antigravityRelease, cursorRelease, npmRelease } from './engine-releases.js'
 import { refreshPiModels } from './pi-rpc/pi-models.js'
 import { resolveCliExecutable } from './resolve-cli-executable.js'
+import type { EngineNodeExecutableResolver } from './engine-adapter-contract.js'
 
 interface EngineModelProvider {
   readonly load?: (homeDir: string) => EngineModelCatalog | Promise<EngineModelCatalog>
-  readonly refresh: (executable: string, settings: EngineCliSettings) => Promise<EngineModelCatalog>
+  readonly refresh: (
+    executable: string,
+    settings: EngineCliSettings,
+    nodeExecutable?: string
+  ) => Promise<EngineModelCatalog>
 }
 
 interface AgentEngine {
@@ -48,7 +55,8 @@ const capabilities: Partial<
     latestVersion: npmRelease('@anthropic-ai/claude-code'),
     models: { load: loadClaudeModelCatalog, refresh: refreshClaudeModels }
   },
-  cursor: { latestVersion: cursorRelease },
+  cursor: { latestVersion: cursorRelease, models: { refresh: refreshCursorModels } },
+  deepseek_harness: { models: { refresh: refreshDeepSeekHarnessModels } },
   codex: {
     latestVersion: npmRelease('@openai/codex'),
     models: { load: loadCodexModelCatalog, refresh: refreshCodexModels },
@@ -99,7 +107,9 @@ export async function loadAllEngineModelCatalogs(
 
 export async function refreshEngineModels(
   engine: EngineKind,
-  settings: EngineCliSettings
+  settings: EngineCliSettings,
+  resolveNodeExecutable?: EngineNodeExecutableResolver,
+  signal?: AbortSignal
 ): Promise<EngineModelCatalog> {
   const { command, models } = agentEngine(engine)
   if (!command || !models) throw new Error('Model discovery is not supported for this engine.')
@@ -107,7 +117,8 @@ export async function refreshEngineModels(
   const executable = await resolveCliExecutable(command, settings.executableOverride, settings.env)
   if (!executable) throw new Error(`Executable not found: ${command}`)
 
-  const catalog = await models.refresh(executable, settings)
+  const nodeExecutable = await resolveNodeExecutable?.(engine, signal)
+  const catalog = await models.refresh(executable, settings, nodeExecutable)
   if (engine === 'pi') piCatalog = catalog
 
   return catalog

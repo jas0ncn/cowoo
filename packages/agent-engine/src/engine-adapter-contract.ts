@@ -13,6 +13,11 @@ export interface AgentTurnImageAttachment {
   readonly path: string
 }
 
+export type EngineNodeExecutableResolver = (
+  engine: EngineKind,
+  signal?: AbortSignal
+) => Promise<string | undefined>
+
 export interface SessionHandle {
   readonly transport: TransportKind
   readonly engine: EngineKind

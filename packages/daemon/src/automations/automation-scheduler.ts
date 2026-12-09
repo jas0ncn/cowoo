@@ -5,7 +5,12 @@ import {
   type DaemonWsEvent,
   type TransportKind
 } from '@cowoo/shared'
-import { createEngineAdapters, splitCliArgs, type AgentEngineAdapter } from '@cowoo/agent-engine'
+import {
+  createEngineAdapters,
+  splitCliArgs,
+  type AgentEngineAdapter,
+  type EngineNodeExecutableResolver
+} from '@cowoo/agent-engine'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import {
   currentAgentPermission,
@@ -25,6 +30,7 @@ export interface AutomationSchedulerDeps {
   readonly memoryStore: AgentMemoryStore
   readonly paths: CowooPaths
   readonly engineSettingsStore?: EngineSettingsStore
+  readonly resolveNodeExecutable?: EngineNodeExecutableResolver
   readonly broadcast: (event: DaemonWsEvent) => void
   readonly log?: DaemonLogWriter
   readonly adapters?: Record<TransportKind, AgentEngineAdapter>
@@ -38,7 +44,9 @@ export class AutomationScheduler {
   private timer: ReturnType<typeof setInterval> | null = null
 
   constructor(private readonly deps: AutomationSchedulerDeps) {
-    this.adapters = deps.adapters ?? createEngineAdapters({ log: deps.log })
+    this.adapters =
+      deps.adapters ??
+      createEngineAdapters({ log: deps.log, resolveNodeExecutable: deps.resolveNodeExecutable })
   }
 
   start(): void {

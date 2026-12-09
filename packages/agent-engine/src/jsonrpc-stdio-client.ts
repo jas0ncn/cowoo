@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { engineExecutableCommand, engineProcessEnvironment } from './engine-executable-command.js'
 
 export interface JsonRpcRequestMessage {
   readonly jsonrpc: '2.0'
@@ -62,12 +63,17 @@ export class JsonRpcStdioClient {
   constructor(
     command: string,
     args: readonly string[],
-    options: { readonly cwd: string; readonly env?: Record<string, string> },
+    options: {
+      readonly cwd: string
+      readonly env?: Record<string, string>
+      readonly nodeExecutable?: string
+    },
     private readonly handlers: JsonRpcStdioHandlers = {}
   ) {
-    this.child = spawn(command, [...args], {
+    const invocation = engineExecutableCommand(command, args, options.nodeExecutable)
+    this.child = spawn(invocation.command, invocation.args, {
       cwd: options.cwd,
-      env: { ...process.env, ...options.env },
+      env: engineProcessEnvironment(options.env, options.nodeExecutable),
       stdio: ['pipe', 'pipe', 'pipe']
     })
 

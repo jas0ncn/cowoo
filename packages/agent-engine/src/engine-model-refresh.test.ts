@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDefaultEngineCliSettings } from '@cowoo/shared'
@@ -20,6 +20,89 @@ it('reads OpenCode model variants as available thinking levels', () => {
     },
     { id: 'provider/other', label: 'Other' }
   ])
+})
+
+it('loads the Cursor CLI model list and preserves the current model and parameterized IDs', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-models-'))
+  const executable = join(directory, 'cursor.cjs')
+  try {
+    await writeFile(
+      executable,
+      `
+const assert = require('node:assert/strict')
+assert.deepEqual(process.argv.slice(2), ['--endpoint', 'https://example.test', 'models'])
+assert.equal(process.env.COWOO_TEST_CURSOR, 'yes')
+console.log('Available models\\r\\n\\r\\nauto - Auto (default)\\r\\n\\x1b[32mcomposer[fast=false]\\x1b[0m - Composer (current)\\r\\n\\r\\nTip: use --model to switch.')
+`
+    )
+    const catalog = await refreshEngineModels('cursor', {
+      ...createDefaultEngineCliSettings().cursor,
+      executableOverride: executable,
+      extraArgs: '--endpoint https://example.test',
+      env: { COWOO_TEST_CURSOR: 'yes' }
+    })
+    expect(catalog).toEqual({
+      engine: 'cursor',
+      defaultModel: 'composer[fast=false]',
+      models: [
+        { id: 'auto', label: 'Auto' },
+        { id: 'composer[fast=false]', label: 'Composer' }
+      ]
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+it('discovers grouped DeepSeek Harness options and closes the temporary session', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-models-'))
+  const executable = join(directory, 'dsh.cjs')
+  const log = join(directory, 'discovery.log')
+  const model = '["deepseek-official","deepseek-v4-flash"]'
+  try {
+    await writeFile(
+      executable,
+      `
+const { appendFileSync, readFileSync } = require('node:fs')
+const readline = require('node:readline')
+const assert = require('node:assert/strict')
+const args = process.argv.slice(2)
+assert.deepEqual(args.slice(0, -1), ['--profile', 'acp', '--extra', '--patch'])
+const patch = JSON.parse(readFileSync(args.at(-1), 'utf8'))
+assert.equal(patch[0].id, 'session-persistence-jsonl')
+const id = ${JSON.stringify(model)}
+readline.createInterface({ input: process.stdin }).on('line', line => {
+  const request = JSON.parse(line)
+  appendFileSync(process.env.COWOO_TEST_LOG, request.method + '\\n')
+  if (request.method === 'session/new') {
+    assert.deepEqual(request.params.mcpServers, [])
+    assert.equal(require('node:path').dirname(patch[0].config.root), request.params.cwd)
+  }
+  const result = request.method === 'initialize' ? { agentCapabilities: { sessionCapabilities: { close: {} } } }
+    : request.method === 'session/new' ? { sessionId: 's', configOptions: [
+      { id: 'model', category: 'model', currentValue: id, options: [
+        { group: 'deepseek-official', options: [{ value: id, name: 'DeepSeek Flash' }] }
+      ] }
+    ] } : {}
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }) + '\\n')
+})
+`
+    )
+    const catalog = await refreshEngineModels('deepseek_harness', {
+      ...createDefaultEngineCliSettings().deepseek_harness,
+      executableOverride: executable,
+      extraArgs: '--extra',
+      env: { COWOO_TEST_LOG: log }
+    })
+    expect(catalog).toEqual({
+      engine: 'deepseek_harness',
+      defaultModel: model,
+      models: [{ id: model, label: 'DeepSeek Flash', description: undefined }]
+    })
+    expect(await readFile(log, 'utf8')).toBe('initialize\nsession/new\nsession/close\n')
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 })
 
 it('loads every Codex model page and its supported reasoning levels', async () => {

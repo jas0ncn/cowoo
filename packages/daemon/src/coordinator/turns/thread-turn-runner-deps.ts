@@ -1,7 +1,8 @@
 import {
   createEngineAdapters,
   mapClaudeRateLimitEvent,
-  recordCodexLiveRateLimits
+  recordCodexLiveRateLimits,
+  type EngineNodeExecutableResolver
 } from '@cowoo/agent-engine'
 import type { TurnMcpCredentials } from '../../mcp/turn-mcp-credentials.js'
 import type { DaemonWsEvent, PendingConnectorAuthInteraction } from '@cowoo/shared'
@@ -26,6 +27,7 @@ export interface ThreadTurnRunnerDeps {
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
   readonly engineSettingsStore?: EngineSettingsStore
+  readonly resolveNodeExecutable?: EngineNodeExecutableResolver
   readonly engineQuotaService?: EngineQuotaService
   readonly browserStore?: BrowserStore
   readonly sessionContextService?: SessionContextService
@@ -42,6 +44,7 @@ export function createThreadEngineAdapters(deps: ThreadTurnRunnerDeps) {
 
   return createEngineAdapters({
     log: deps.log,
+    resolveNodeExecutable: deps.resolveNodeExecutable,
     ...(quota && {
       onClaudeRateLimits: (payload) => {
         const patch = mapClaudeRateLimitEvent(payload)

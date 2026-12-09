@@ -255,7 +255,9 @@ export const EngineProbeStatusSchema = z.object({
   transport: TransportKindSchema,
   available: z.boolean(),
   executablePath: z.string().nullable(),
-  version: z.string().nullable()
+  version: z.string().nullable(),
+  supportsModelDiscovery: z.boolean().optional(),
+  installable: z.boolean().optional()
 })
 export type EngineProbeStatus = z.infer<typeof EngineProbeStatusSchema>
 
