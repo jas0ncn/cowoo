@@ -27,7 +27,7 @@
 }
 .ch-mention {
   color: var(--brand-text);
-  font-weight: 500;
+  font-weight: 600;
 }
 .ch-bubble {
   max-width: 82%;

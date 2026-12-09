@@ -174,20 +174,15 @@ const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idl
 
     <div class="w-comp-wrap">
       <div class="w-comp">
-        <div class="w-assign">
-          <span>{a('workspace.assignTo')}</span>
-          <span class="w-chip">
-            <Avatar size="xs" tone="green" name={AGENTS.research} />{AGENTS.research}<i><Icon name="x" /></i>
-          </span>
-          <i class="w-add"><Icon name="plus" /></i>
-        </div>
         <p class="w-editor">
-          <span class="typing" style={`--n: ${graphemeCount(composerText, locale)}`}
+          <span class="w-mention">@{AGENTS.research}</span>{' '}<span
+            class="typing"
+            style={`--n: ${graphemeCount(composerText, locale)}`}
             >{composerText}<span class="caret"></span></span
           >
         </p>
         <div class="w-bar">
-          <i class="w-attach"><Icon name="image-plus" /></i>
+          <i class="w-attach"><Icon name="paperclip" /></i>
           <span class="w-bar-r">
             <span class="w-perm">{a('permissions.auto')}<Icon name="chev-down" /></span>
             <span class="w-model">Claude Sonnet (Default)<Icon name="chev-down" /></span>
