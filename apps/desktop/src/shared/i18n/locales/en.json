@@ -91,7 +91,24 @@
     "archiveDirtyHint": "\"{{title}}\" has {{count}} unsaved file tab(s) open. You can still view or unarchive it later. Archive anyway?",
     "archiveAnyway": "Archive anyway",
     "archivedToast": "Archived \"{{title}}\"",
-    "undoArchive": "Undo"
+    "undoArchive": "Undo",
+    "waitingForConfirmation": "Waiting for confirmation",
+    "waitingApproval": "Waiting for approval",
+    "waitingApprovalAction": "Waiting: {{title}}",
+    "waitingGuardPaused": "Waiting · guard paused",
+    "unreadCountLabel_one": "{{count}} unread message",
+    "unreadCountLabel_other": "{{count}} unread messages",
+    "dmWaiting": "{{name}} · Waiting",
+    "dmWaitingWithUnread": "{{name}} · Waiting ({{count}} unread)",
+    "hiddenThreadsWaiting_one": "{{count}} hidden thread waiting for confirmation",
+    "hiddenThreadsWaiting_other": "{{count}} hidden threads waiting for confirmation",
+    "hiddenThreadsUnread_one": "{{count}} unread in hidden threads",
+    "hiddenThreadsUnread_other": "{{count}} unread in hidden threads",
+    "hiddenThreadsWaitingAndUnread": "{{waiting}} waiting · {{unread}} unread in hidden threads",
+    "projectSummaryWaiting": "{{count}} waiting",
+    "projectSummaryRunning": "{{count}} running",
+    "projectSummaryUnread": "{{count}} unread",
+    "projectSummaryUnreadBreakdown": "{{total}} unread ({{task}} task, {{direct}} direct)"
   },
   "files": {
     "frontmatter": "Document metadata (YAML)",
@@ -249,7 +266,13 @@
     "retryTurn": "Retry",
     "sessionResumeBusy": "{{engine}} is holding this session open. Quit the {{engine}} app or CLI you opened, then retry.",
     "sessionResumeFailed": "Could not resume the {{engine}} session. You can retry this message.",
-    "forkAndContinue": "Copy context and continue"
+    "forkAndContinue": "Copy context and continue",
+    "newMessagesDivider_one": "{{displayCount}} new message",
+    "newMessagesDivider_other": "{{displayCount}} new messages",
+    "jumpToNewMessages_one": "{{displayCount}} new",
+    "jumpToNewMessages_other": "{{displayCount}} new",
+    "jumpToUnreadBottom_one": "{{displayCount}} unread",
+    "jumpToUnreadBottom_other": "{{displayCount}} unread"
   },
   "handoff": {
     "confirmTitle": "Handoff paused for confirmation",

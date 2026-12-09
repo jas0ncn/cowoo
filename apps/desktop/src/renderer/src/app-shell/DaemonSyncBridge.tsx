@@ -7,13 +7,12 @@ import { daemonFetch } from '@/lib/daemon-client'
 import { useAppUpdateStore } from '@/state/app-update-store'
 import { useAutomationsStore } from '@/state/automations-store'
 import { useEngineQuotaStore } from '@/state/engine-quota-store'
-import { useDirectThreadStatusStore } from '@/state/direct-thread-status-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { recordThreadMessageActivity } from '@/state/thread-activity-store'
 import { useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { useThreadInteractionsStore } from '@/state/thread-interactions-store'
-import { recordThreadCompletion } from '@/state/thread-read-state'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
+import { useThreadStatusStore } from '@/state/thread-status-store'
 import { executeThreadBrowserCommand } from '@/state/thread-browser-command'
 import { useWorkspaceFileLiveStore } from '@/state/workspace-file-live'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -57,19 +56,16 @@ export function DaemonSyncBridge() {
         } else if (event.kind === 'message_created' || event.kind === 'message_updated') {
           if (event.kind === 'message_updated' && event.message.turnId) continue
           recordThreadMessageActivity(event.message)
-          if (event.kind === 'message_updated') {
-            useDirectThreadStatusStore.getState().recordDirectMessageUpdate(event.message)
-            if (
-              event.message.senderType === 'agent' &&
-              event.message.status === 'done' &&
-              event.message.completedAt
-            ) {
-              recordThreadCompletion(event.message.threadId, event.message.completedAt)
-            }
+          if (event.kind === 'message_created' && event.message.senderType === 'user') {
+            useThreadStatusStore
+              .getState()
+              .recordUserMessageSent(event.message.threadId, event.message.createdAt)
+          } else if (event.kind === 'message_updated') {
+            useThreadStatusStore.getState().recordMessageUpdate(event.message)
           }
         } else if (event.kind === 'agent_updated') {
           upsertAgent(event.agent)
-          useDirectThreadStatusStore
+          useThreadStatusStore
             .getState()
             .handleAgentUpdated(event.agent, useWorkspaceStore.getState().daemon)
         } else if (event.kind === 'project_agents_reordered') {
@@ -82,7 +78,7 @@ export function DaemonSyncBridge() {
           useWorkspaceStore.getState().removeThread(event.projectId, event.threadId)
         } else if (event.kind === 'thread_status_changed') {
           updateThreadStatus(event.threadId, event.status)
-          useDirectThreadStatusStore
+          useThreadStatusStore
             .getState()
             .applyThreadStatusChanged(
               event.threadId,
@@ -92,6 +88,7 @@ export function DaemonSyncBridge() {
             )
         } else if (event.kind === 'handoff_updated') {
           applyHandoffUpdated(event.handoff, event.guardReason)
+          useThreadStatusStore.getState().applyHandoffUpdated(event.handoff)
         } else if (event.kind === 'interaction_requested') {
           addInteraction(event.interaction)
         } else if (event.kind === 'interaction_resolved') {

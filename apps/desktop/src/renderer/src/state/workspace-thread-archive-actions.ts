@@ -4,7 +4,8 @@ import { daemonFetch } from '@/lib/daemon-client'
 import { seedThreadActivity } from './thread-activity-store'
 import { useThreadArchiveToastStore } from './thread-archive-toast-store'
 import { nextActiveThreadAfterArchive } from './thread-focus-target'
-import { getLiveThreadCompletion, markThreadReadUpTo } from './thread-read-state'
+import { markThreadReadUpTo } from './thread-read-state'
+import { useThreadStatusStore } from './thread-status-store'
 import type { WorkspaceState } from './workspace-state'
 import { upsertById } from './workspace-store-helpers'
 
@@ -58,10 +59,10 @@ export const createThreadArchiveActions: StateCreator<
       { method: 'POST' }
     )
     if (archived.activity) seedThreadActivity([archived])
-    markThreadReadUpTo(
-      thread.id,
-      Math.max(Date.now(), thread.lastCompletedAt ?? 0, getLiveThreadCompletion(thread.id))
-    )
+    const liveCompletion =
+      useThreadStatusStore.getState().byThreadId[thread.id]?.recentCompletions[0]?.completedAt ?? 0
+    markThreadReadUpTo(thread.id, Math.max(Date.now(), thread.lastCompletedAt ?? 0, liveCompletion))
+    useThreadStatusStore.getState().removeThread(thread.id)
     const wasActive = get().activeThreadId === thread.id
     set((state) => {
       const current = state.threadsByProject[thread.projectId] ?? []

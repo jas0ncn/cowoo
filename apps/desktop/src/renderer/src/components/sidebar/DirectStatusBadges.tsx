@@ -1,8 +1,5 @@
-import { memo } from 'react'
-import { useTranslation } from 'react-i18next'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
-import { formatUnreadCount, useDirectGroupStatus } from '@/state/direct-thread-status-store'
+import { formatUnreadCount } from '@/state/thread-status-selectors'
 
 const BUBBLE_HAIRLINE = 'color-mix(in oklab, var(--foreground) 15%, transparent)'
 
@@ -160,48 +157,3 @@ export function DirectUnreadBadge({
     </span>
   )
 }
-
-export const CollapsedProjectDirectIndicator = memo(function CollapsedProjectDirectIndicator({
-  projectId
-}: {
-  readonly projectId: string
-}) {
-  const { t } = useTranslation()
-  const { mode, loadingCount, unreadCount } = useDirectGroupStatus(projectId, null)
-  if (mode === 'idle') return null
-
-  const label =
-    mode === 'loading'
-      ? t('sidebar.projectDmThinking', { count: loadingCount })
-      : t('sidebar.projectDmUnread', { count: unreadCount })
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {mode === 'loading' ? (
-          <span
-            aria-label={label}
-            className="ml-1 inline-flex h-[15px] shrink-0 items-center gap-[2.5px] rounded-full bg-brand-soft px-[5px]"
-          >
-            <span className="dm-thinking-dot dm-thinking-dot-1 size-[2.8px] rounded-full bg-brand-text" />
-            <span className="dm-thinking-dot dm-thinking-dot-2 size-[2.8px] rounded-full bg-brand-text" />
-            <span className="dm-thinking-dot dm-thinking-dot-3 size-[2.8px] rounded-full bg-brand-text" />
-          </span>
-        ) : (
-          <span
-            aria-label={label}
-            className={cn(
-              'dm-collapsed-unread-badge ml-1 inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-brand px-1 text-primary-foreground',
-              unreadCount > 99 && 'dm-collapsed-unread-badge-overflow'
-            )}
-          >
-            {formatUnreadCount(unreadCount)}
-          </span>
-        )}
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={8}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  )
-})

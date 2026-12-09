@@ -91,7 +91,24 @@
     "archiveDirtyHint": "「{{title}}」には未保存のファイルタブが {{count}} 件あります。アーカイブ後も閲覧や復元は可能です。このままアーカイブしますか？",
     "archiveAnyway": "このままアーカイブ",
     "archivedToast": "「{{title}}」をアーカイブしました",
-    "undoArchive": "元に戻す"
+    "undoArchive": "元に戻す",
+    "waitingForConfirmation": "確認待ち",
+    "waitingApproval": "承認待ち",
+    "waitingApprovalAction": "確認待ち: {{title}}",
+    "waitingGuardPaused": "確認待ち · ガード一時停止",
+    "unreadCountLabel_one": "未読 {{count}} 件",
+    "unreadCountLabel_other": "未読 {{count}} 件",
+    "dmWaiting": "{{name}} · 確認待ち",
+    "dmWaitingWithUnread": "{{name}} · 確認待ち（未読 {{count}} 件）",
+    "hiddenThreadsWaiting_one": "非表示スレッド {{count}} 件が確認待ち",
+    "hiddenThreadsWaiting_other": "非表示スレッド {{count}} 件が確認待ち",
+    "hiddenThreadsUnread_one": "非表示スレッドに未読 {{count}} 件",
+    "hiddenThreadsUnread_other": "非表示スレッドに未読 {{count}} 件",
+    "hiddenThreadsWaitingAndUnread": "非表示スレッド: 確認待ち {{waiting}} 件 · 未読 {{unread}} 件",
+    "projectSummaryWaiting": "確認待ち {{count}} 件",
+    "projectSummaryRunning": "実行中 {{count}} 件",
+    "projectSummaryUnread": "未読 {{count}} 件",
+    "projectSummaryUnreadBreakdown": "未読 {{total}} 件（タスク {{task}} 件、ダイレクト {{direct}} 件）"
   },
   "files": {
     "frontmatter": "ドキュメントのメタデータ（YAML）",
@@ -249,7 +266,13 @@
     "retryTurn": "再試行",
     "sessionResumeBusy": "{{engine}} セッションは使用中です。開いている {{engine}} アプリまたは CLI を終了して再試行してください。",
     "sessionResumeFailed": "{{engine}} セッションを再開できませんでした。再試行できます。",
-    "forkAndContinue": "コンテキストをコピーして続行"
+    "forkAndContinue": "コンテキストをコピーして続行",
+    "newMessagesDivider_one": "ここから新着 · {{displayCount}} 件",
+    "newMessagesDivider_other": "ここから新着 · {{displayCount}} 件",
+    "jumpToNewMessages_one": "新着 {{displayCount}} 件",
+    "jumpToNewMessages_other": "新着 {{displayCount}} 件",
+    "jumpToUnreadBottom_one": "未読 {{displayCount}} 件",
+    "jumpToUnreadBottom_other": "未読 {{displayCount}} 件"
   },
   "handoff": {
     "confirmTitle": "確認のため引き継ぎを一時停止しました",

@@ -21,6 +21,13 @@ import {
   upsertMessageByFreshness
 } from './thread-message-merge'
 
+type UserMessageSentListener = (threadId: string, createdAt: number) => void
+let onUserMessageSent: UserMessageSentListener | null = null
+
+export function setUserMessageSentListener(listener: UserMessageSentListener | null): void {
+  onUserMessageSent = listener
+}
+
 export const EMPTY_MESSAGES: readonly Message[] = []
 export const EMPTY_QUEUE: readonly QueuedTurnItem[] = []
 
@@ -189,6 +196,9 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
           sendingByThread
         }
       })
+      if (res.userMessage || res.queuedItems?.length) {
+        onUserMessageSent?.(threadId, res.userMessage?.createdAt ?? Date.now())
+      }
       return res.userMessage
     } catch (error) {
       set((state) => ({
@@ -216,26 +226,16 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
 
   async abortThread(daemon, threadId) {
     if (!threadId || get().abortingByThread[threadId]) return
-
-    set((state) => ({
-      abortingByThread: { ...state.abortingByThread, [threadId]: true }
-    }))
-
+    set((s) => ({ abortingByThread: { ...s.abortingByThread, [threadId]: true } }))
     try {
       await daemonFetch<{ aborted: boolean }>(daemon, `/api/threads/${threadId}/abort`, {
         method: 'POST'
       })
     } catch (error) {
-      set((state) => ({
-        errorByThread: {
-          ...state.errorByThread,
-          [threadId]: error instanceof Error ? error.message : String(error)
-        }
-      }))
+      const message = error instanceof Error ? error.message : String(error)
+      set((s) => ({ errorByThread: { ...s.errorByThread, [threadId]: message } }))
     } finally {
-      set((state) => ({
-        abortingByThread: { ...state.abortingByThread, [threadId]: false }
-      }))
+      set((s) => ({ abortingByThread: { ...s.abortingByThread, [threadId]: false } }))
     }
   },
 

@@ -91,7 +91,24 @@
     "archiveDirtyHint": "\"{{title}}\" มีแท็บไฟล์ที่ยังไม่ได้บันทึก {{count}} แท็บ คุณยังคงดูหรือเลิกเก็บถาวรได้ภายหลัง ต้องการเก็บถาวรต่อหรือไม่?",
     "archiveAnyway": "เก็บถาวรต่อไป",
     "archivedToast": "เก็บถาวร \"{{title}}\" แล้ว",
-    "undoArchive": "เลิกทำ"
+    "undoArchive": "เลิกทำ",
+    "waitingForConfirmation": "รอการยืนยัน",
+    "waitingApproval": "รอการอนุมัติ",
+    "waitingApprovalAction": "รอการยืนยัน: {{title}}",
+    "waitingGuardPaused": "รอการยืนยัน · หยุดชั่วคราวโดยตัวป้องกัน",
+    "unreadCountLabel_one": "ข้อความยังไม่ได้อ่าน {{count}} รายการ",
+    "unreadCountLabel_other": "ข้อความยังไม่ได้อ่าน {{count}} รายการ",
+    "dmWaiting": "{{name}} · รอการยืนยัน",
+    "dmWaitingWithUnread": "{{name}} · รอการยืนยัน (ยังไม่ได้อ่าน {{count}})",
+    "hiddenThreadsWaiting_one": "เธรดที่ซ่อน {{count}} รายการรอการยืนยัน",
+    "hiddenThreadsWaiting_other": "เธรดที่ซ่อน {{count}} รายการรอการยืนยัน",
+    "hiddenThreadsUnread_one": "ยังไม่ได้อ่าน {{count}} รายการในเธรดที่ซ่อน",
+    "hiddenThreadsUnread_other": "ยังไม่ได้อ่าน {{count}} รายการในเธรดที่ซ่อน",
+    "hiddenThreadsWaitingAndUnread": "เธรดที่ซ่อน: รอการยืนยัน {{waiting}} · ยังไม่ได้อ่าน {{unread}}",
+    "projectSummaryWaiting": "รอการยืนยัน {{count}}",
+    "projectSummaryRunning": "กำลังทำงาน {{count}}",
+    "projectSummaryUnread": "ยังไม่ได้อ่าน {{count}}",
+    "projectSummaryUnreadBreakdown": "ยังไม่ได้อ่าน {{total}} (งาน {{task}}, แชตส่วนตัว {{direct}})"
   },
   "files": {
     "frontmatter": "ข้อมูลเมตาของเอกสาร (YAML)",
@@ -249,7 +266,13 @@
     "retryTurn": "ลองอีกครั้ง",
     "sessionResumeBusy": "เซสชัน {{engine}} กำลังถูกใช้งาน ให้ออกจากแอปหรือ CLI ของ {{engine}} ที่เปิดไว้ แล้วลองอีกครั้ง",
     "sessionResumeFailed": "ไม่สามารถเปิดเซสชัน {{engine}} ต่อได้ คุณสามารถลองอีกครั้ง",
-    "forkAndContinue": "คัดลอกบริบทและดำเนินการต่อ"
+    "forkAndContinue": "คัดลอกบริบทและดำเนินการต่อ",
+    "newMessagesDivider_one": "ข้อความใหม่ · {{displayCount}} รายการ",
+    "newMessagesDivider_other": "ข้อความใหม่ · {{displayCount}} รายการ",
+    "jumpToNewMessages_one": "ใหม่ {{displayCount}}",
+    "jumpToNewMessages_other": "ใหม่ {{displayCount}}",
+    "jumpToUnreadBottom_one": "ยังไม่ได้อ่าน {{displayCount}}",
+    "jumpToUnreadBottom_other": "ยังไม่ได้อ่าน {{displayCount}}"
   },
   "handoff": {
     "confirmTitle": "พักการส่งต่องานไว้เพื่อรอการยืนยัน",

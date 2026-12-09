@@ -2,6 +2,7 @@ import { isThreadArchived, type Thread } from '@cowoo/shared'
 import type { TFunction } from 'i18next'
 import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { UnreadCountBadge } from '@/components/sidebar/SidebarStatusBadges'
 import { useThreadRowStatus } from '@/components/sidebar/use-thread-row-status'
 import { formatRelativeSessionTime } from '@/components/thread/SessionSourceIcon'
 import { cn } from '@/lib/class-names'
@@ -118,7 +119,8 @@ const DirectChatThreadRow = memo(function DirectChatThreadRow({
 }) {
   const { t } = useTranslation()
   const latestText = useThreadActivityStore((s) => s[thread.id]?.latestTextMessage?.text ?? '')
-  const { RowIcon, running, waiting, highlight, iconLabel } = useThreadRowStatus(thread)
+  const { RowIcon, running, waiting, unreadCount, waitingSummary, iconLabel } =
+    useThreadRowStatus(thread)
 
   return (
     <li>
@@ -133,11 +135,11 @@ const DirectChatThreadRow = memo(function DirectChatThreadRow({
           aria-hidden="true"
           className={cn(
             'mt-0.5 size-3.5 shrink-0',
-            running
-              ? 'motion-safe:animate-spin text-brand-text'
-              : waiting
-                ? 'text-status-attention'
-                : highlight
+            waiting
+              ? 'text-status-attention'
+              : running
+                ? 'motion-safe:animate-spin text-brand-text'
+                : unreadCount > 0
                   ? 'text-brand-text'
                   : 'text-muted-foreground'
           )}
@@ -148,22 +150,29 @@ const DirectChatThreadRow = memo(function DirectChatThreadRow({
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
               {thread.title}
             </span>
-            {running ? (
-              <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] leading-none font-medium text-brand-text">
-                {t('sidebar.threadStatusRunning', 'Running')}
-              </span>
-            ) : waiting ? (
-              <span className="shrink-0 rounded-full bg-status-attention/15 px-1.5 py-0.5 text-[10px] leading-none font-medium text-status-attention">
+            {waiting ? (
+              <span className="max-w-[72px] shrink-0 truncate whitespace-nowrap rounded-full bg-status-attention/15 px-1.5 py-0.5 text-[10px] leading-none font-medium text-status-attention">
                 {t('sidebar.threadStatusWaiting', 'Waiting')}
               </span>
+            ) : running ? (
+              <span className="max-w-[72px] shrink-0 truncate whitespace-nowrap rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] leading-none font-medium text-brand-text">
+                {t('sidebar.threadStatusRunning', 'Running')}
+              </span>
             ) : (
-              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                {formatRelativeSessionTime(thread.updatedAt)}
+              <span className="flex shrink-0 items-center gap-1.5">
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {formatRelativeSessionTime(thread.updatedAt)}
+                </span>
+                {unreadCount > 0 && <UnreadCountBadge count={unreadCount} />}
               </span>
             )}
           </span>
-          {latestText && (
-            <span className="truncate text-xs text-muted-foreground">{latestText}</span>
+          {waiting && waitingSummary ? (
+            <span className="truncate text-xs text-status-attention">{waitingSummary}</span>
+          ) : (
+            latestText && (
+              <span className="truncate text-xs text-muted-foreground">{latestText}</span>
+            )
           )}
         </span>
       </button>

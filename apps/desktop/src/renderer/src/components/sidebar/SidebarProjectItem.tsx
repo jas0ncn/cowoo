@@ -10,7 +10,7 @@ import { sortActiveTaskThreads, sortArchivedTaskThreads } from '@/state/thread-f
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { CreateThreadDirectoryDialog } from './CreateThreadDirectoryDialog'
-import { CollapsedProjectDirectIndicator } from './DirectStatusBadges'
+import { CollapsedProjectIndicator } from './SidebarStatusBadges'
 import { NewThreadMenuButton } from './NewThreadMenuButton'
 import { PickThreadDirectoryDialog } from './PickThreadDirectoryDialog'
 import { ProjectAgentList } from './ProjectAgentList'
@@ -118,7 +118,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
             <span className="truncate">{project.name}</span>
           </button>
 
-          {!expanded && <CollapsedProjectDirectIndicator projectId={project.id} />}
+          {!expanded && <CollapsedProjectIndicator projectId={project.id} />}
 
           <div className="flex shrink-0 items-center gap-0.5">
             <Tooltip>

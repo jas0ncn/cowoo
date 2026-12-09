@@ -91,7 +91,24 @@
     "archiveDirtyHint": "\"{{title}}\"에 저장되지 않은 파일 탭이 {{count}}개 있습니다. 보관 후에도 보거나 복원할 수 있습니다. 계속 보관할까요?",
     "archiveAnyway": "계속 보관",
     "archivedToast": "\"{{title}}\" 보관됨",
-    "undoArchive": "실행 취소"
+    "undoArchive": "실행 취소",
+    "waitingForConfirmation": "확인 대기 중",
+    "waitingApproval": "승인 대기 중",
+    "waitingApprovalAction": "확인 대기: {{title}}",
+    "waitingGuardPaused": "확인 대기 · 가드 일시중지",
+    "unreadCountLabel_one": "읽지 않은 메시지 {{count}}개",
+    "unreadCountLabel_other": "읽지 않은 메시지 {{count}}개",
+    "dmWaiting": "{{name}} · 확인 대기",
+    "dmWaitingWithUnread": "{{name}} · 확인 대기 (읽지 않음 {{count}}개)",
+    "hiddenThreadsWaiting_one": "숨겨진 스레드 {{count}}개 확인 대기 중",
+    "hiddenThreadsWaiting_other": "숨겨진 스레드 {{count}}개 확인 대기 중",
+    "hiddenThreadsUnread_one": "숨겨진 스레드에 읽지 않음 {{count}}개",
+    "hiddenThreadsUnread_other": "숨겨진 스레드에 읽지 않음 {{count}}개",
+    "hiddenThreadsWaitingAndUnread": "숨겨진 스레드: {{waiting}}개 확인 대기 · {{unread}}개 읽지 않음",
+    "projectSummaryWaiting": "{{count}}개 확인 대기",
+    "projectSummaryRunning": "{{count}}개 실행 중",
+    "projectSummaryUnread": "{{count}}개 읽지 않음",
+    "projectSummaryUnreadBreakdown": "{{total}}개 읽지 않음 (작업 {{task}}개, 1:1 {{direct}}개)"
   },
   "files": {
     "frontmatter": "문서 메타데이터(YAML)",
@@ -249,7 +266,13 @@
     "retryTurn": "다시 시도",
     "sessionResumeBusy": "{{engine}} 세션이 사용 중입니다. 열어 둔 {{engine}} 앱이나 CLI를 종료한 뒤 다시 시도하세요.",
     "sessionResumeFailed": "{{engine}} 세션을 재개할 수 없습니다. 다시 시도할 수 있습니다.",
-    "forkAndContinue": "컨텍스트 복사 후 계속"
+    "forkAndContinue": "컨텍스트 복사 후 계속",
+    "newMessagesDivider_one": "새 메시지 · {{displayCount}}개",
+    "newMessagesDivider_other": "새 메시지 · {{displayCount}}개",
+    "jumpToNewMessages_one": "새 메시지 {{displayCount}}개",
+    "jumpToNewMessages_other": "새 메시지 {{displayCount}}개",
+    "jumpToUnreadBottom_one": "읽지 않음 {{displayCount}}개",
+    "jumpToUnreadBottom_other": "읽지 않음 {{displayCount}}개"
   },
   "handoff": {
     "confirmTitle": "확인을 위해 인계를 일시 중지했습니다",

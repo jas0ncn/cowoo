@@ -1,10 +1,13 @@
 import type { Agent, Thread } from '@cowoo/shared'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { memo, useId } from 'react'
+import { memo, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useHiddenTaskThreadsStatus } from '@/state/thread-status-hooks'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { ArchivedThreadSection } from './ArchivedThreadSection'
+import { UnreadCountBadge, WaitingAlertBadge } from './SidebarStatusBadges'
 import { SidebarThreadItem } from './SidebarThreadItem'
 
 const COLLAPSED_THREAD_LIMIT = 6
@@ -28,7 +31,25 @@ export const ProjectThreadList = memo(function ProjectThreadList({
   const canCollapse = activeThreads.length > COLLAPSED_THREAD_LIMIT
   const visibleThreads =
     canCollapse && !expanded ? activeThreads.slice(0, COLLAPSED_THREAD_LIMIT) : activeThreads
+  const hiddenThreadIds = useMemo(
+    () =>
+      canCollapse && !expanded
+        ? new Set(activeThreads.slice(COLLAPSED_THREAD_LIMIT).map((thread) => thread.id))
+        : new Set<string>(),
+    [canCollapse, expanded, activeThreads]
+  )
+  const { waitingCount, unreadCount } = useHiddenTaskThreadsStatus(projectId, hiddenThreadIds)
   const Chevron = expanded ? ChevronUp : ChevronDown
+  const hasHiddenSignals = !expanded && (waitingCount > 0 || unreadCount > 0)
+
+  const hiddenTooltip =
+    waitingCount > 0 && unreadCount > 0
+      ? t('sidebar.hiddenThreadsWaitingAndUnread', { waiting: waitingCount, unread: unreadCount })
+      : waitingCount > 0
+        ? t('sidebar.hiddenThreadsWaiting', { count: waitingCount })
+        : unreadCount > 0
+          ? t('sidebar.hiddenThreadsUnread', { count: unreadCount })
+          : undefined
 
   if (activeThreads.length === 0 && archivedThreads.length === 0) {
     return (
@@ -60,15 +81,33 @@ export const ProjectThreadList = memo(function ProjectThreadList({
         <Button
           variant="ghost-sidebar"
           size="xs"
-          className="w-full text-muted-foreground/70 pl-0"
+          className="w-full justify-start pl-0 text-muted-foreground/70"
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => useWorkspaceStore.getState().toggleProjectThreadList(projectId)}
         >
-          <Chevron aria-hidden="true" className="size-3.5" />
-          {expanded
-            ? t('sidebar.collapseThreads', 'Collapse thread list')
-            : t('sidebar.expandThreads', 'Show all threads')}
+          <Chevron aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 truncate text-left">
+            {expanded
+              ? t('sidebar.collapseThreads', 'Collapse thread list')
+              : t('sidebar.expandThreads', 'Show all threads')}
+          </span>
+          {hasHiddenSignals && hiddenTooltip && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  aria-label={hiddenTooltip}
+                  className="ml-auto flex shrink-0 items-center gap-1"
+                >
+                  {waitingCount > 0 && <WaitingAlertBadge />}
+                  {unreadCount > 0 && <UnreadCountBadge count={unreadCount} variant="soft" />}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={8}>
+                {hiddenTooltip}
+              </TooltipContent>
+            </Tooltip>
+          )}
         </Button>
       )}
       <ArchivedThreadSection

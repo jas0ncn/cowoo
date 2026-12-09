@@ -91,7 +91,24 @@
     "archiveDirtyHint": "“{{title}}”有 {{count}} 个未保存的文件标签页。归档后仍可只读查看或恢复，确定继续归档？",
     "archiveAnyway": "仍然归档",
     "archivedToast": "已归档“{{title}}”",
-    "undoArchive": "撤销"
+    "undoArchive": "撤销",
+    "waitingForConfirmation": "等待确认",
+    "waitingApproval": "等待审批",
+    "waitingApprovalAction": "等待确认：{{title}}",
+    "waitingGuardPaused": "等待确认 · 护栏已暂停",
+    "unreadCountLabel_one": "{{count}} 条未读消息",
+    "unreadCountLabel_other": "{{count}} 条未读消息",
+    "dmWaiting": "{{name}} · 待确认",
+    "dmWaitingWithUnread": "{{name}} · 待确认（{{count}} 条未读）",
+    "hiddenThreadsWaiting_one": "{{count}} 个隐藏会话待确认",
+    "hiddenThreadsWaiting_other": "{{count}} 个隐藏会话待确认",
+    "hiddenThreadsUnread_one": "隐藏会话有 {{count}} 条未读",
+    "hiddenThreadsUnread_other": "隐藏会话有 {{count}} 条未读",
+    "hiddenThreadsWaitingAndUnread": "隐藏会话：{{waiting}} 个待确认 · {{unread}} 条未读",
+    "projectSummaryWaiting": "{{count}} 个待确认",
+    "projectSummaryRunning": "{{count}} 个运行中",
+    "projectSummaryUnread": "{{count}} 条未读",
+    "projectSummaryUnreadBreakdown": "{{total}} 条未读（{{task}} 条任务会话，{{direct}} 条单聊）"
   },
   "files": {
     "frontmatter": "文档元数据（YAML）",
@@ -249,7 +266,13 @@
     "retryTurn": "重试",
     "sessionResumeBusy": "{{engine}} 会话正被占用。请退出你打开的 {{engine}} 应用或命令行进程，然后点击「重试」。",
     "sessionResumeFailed": "未能恢复 {{engine}} 会话。你可以重试这条消息。",
-    "forkAndContinue": "复制上下文并继续"
+    "forkAndContinue": "复制上下文并继续",
+    "newMessagesDivider_one": "以下为新消息 · {{displayCount}} 条",
+    "newMessagesDivider_other": "以下为新消息 · {{displayCount}} 条",
+    "jumpToNewMessages_one": "{{displayCount}} 条新消息",
+    "jumpToNewMessages_other": "{{displayCount}} 条新消息",
+    "jumpToUnreadBottom_one": "{{displayCount}} 条未读",
+    "jumpToUnreadBottom_other": "{{displayCount}} 条未读"
   },
   "handoff": {
     "confirmTitle": "任务交接已暂停，等待确认",

@@ -91,7 +91,24 @@
     "archiveDirtyHint": "\"{{title}}\" memiliki {{count}} tab file yang belum disimpan. Anda tetap dapat melihat atau memulihkannya nanti. Tetap arsipkan?",
     "archiveAnyway": "Tetap arsipkan",
     "archivedToast": "Diarsipkan \"{{title}}\"",
-    "undoArchive": "Urungkan"
+    "undoArchive": "Urungkan",
+    "waitingForConfirmation": "Menunggu konfirmasi",
+    "waitingApproval": "Menunggu persetujuan",
+    "waitingApprovalAction": "Menunggu: {{title}}",
+    "waitingGuardPaused": "Menunggu · penjaga dijeda",
+    "unreadCountLabel_one": "{{count}} pesan belum dibaca",
+    "unreadCountLabel_other": "{{count}} pesan belum dibaca",
+    "dmWaiting": "{{name}} · Menunggu",
+    "dmWaitingWithUnread": "{{name}} · Menunggu ({{count}} belum dibaca)",
+    "hiddenThreadsWaiting_one": "{{count}} utas tersembunyi menunggu konfirmasi",
+    "hiddenThreadsWaiting_other": "{{count}} utas tersembunyi menunggu konfirmasi",
+    "hiddenThreadsUnread_one": "{{count}} belum dibaca di utas tersembunyi",
+    "hiddenThreadsUnread_other": "{{count}} belum dibaca di utas tersembunyi",
+    "hiddenThreadsWaitingAndUnread": "{{waiting}} menunggu · {{unread}} belum dibaca di utas tersembunyi",
+    "projectSummaryWaiting": "{{count}} menunggu",
+    "projectSummaryRunning": "{{count}} berjalan",
+    "projectSummaryUnread": "{{count}} belum dibaca",
+    "projectSummaryUnreadBreakdown": "{{total}} belum dibaca ({{task}} tugas, {{direct}} langsung)"
   },
   "files": {
     "frontmatter": "Metadata dokumen (YAML)",
@@ -249,7 +266,13 @@
     "retryTurn": "Coba lagi",
     "sessionResumeBusy": "Sesi {{engine}} sedang digunakan. Keluar dari aplikasi atau CLI {{engine}} yang Anda buka, lalu coba lagi.",
     "sessionResumeFailed": "Sesi {{engine}} gagal dilanjutkan. Anda dapat mencoba lagi.",
-    "forkAndContinue": "Salin konteks dan lanjutkan"
+    "forkAndContinue": "Salin konteks dan lanjutkan",
+    "newMessagesDivider_one": "{{displayCount}} pesan baru",
+    "newMessagesDivider_other": "{{displayCount}} pesan baru",
+    "jumpToNewMessages_one": "{{displayCount}} baru",
+    "jumpToNewMessages_other": "{{displayCount}} baru",
+    "jumpToUnreadBottom_one": "{{displayCount}} belum dibaca",
+    "jumpToUnreadBottom_other": "{{displayCount}} belum dibaca"
   },
   "handoff": {
     "confirmTitle": "Penyerahan tugas dijeda untuk konfirmasi",

@@ -91,7 +91,24 @@
     "archiveDirtyHint": "「{{title}}」有 {{count}} 個未儲存的檔案分頁。封存後仍可唯讀檢視或還原，確定繼續封存？",
     "archiveAnyway": "仍然封存",
     "archivedToast": "已封存「{{title}}」",
-    "undoArchive": "復原"
+    "undoArchive": "復原",
+    "waitingForConfirmation": "等待確認",
+    "waitingApproval": "等待審批",
+    "waitingApprovalAction": "等待確認：{{title}}",
+    "waitingGuardPaused": "等待確認 · 護欄已暫停",
+    "unreadCountLabel_one": "{{count}} 則未讀訊息",
+    "unreadCountLabel_other": "{{count}} 則未讀訊息",
+    "dmWaiting": "{{name}} · 待確認",
+    "dmWaitingWithUnread": "{{name}} · 待確認（{{count}} 則未讀）",
+    "hiddenThreadsWaiting_one": "{{count}} 個隱藏對話待確認",
+    "hiddenThreadsWaiting_other": "{{count}} 個隱藏對話待確認",
+    "hiddenThreadsUnread_one": "隱藏對話有 {{count}} 則未讀",
+    "hiddenThreadsUnread_other": "隱藏對話有 {{count}} 則未讀",
+    "hiddenThreadsWaitingAndUnread": "隱藏對話：{{waiting}} 個待確認 · {{unread}} 則未讀",
+    "projectSummaryWaiting": "{{count}} 個待確認",
+    "projectSummaryRunning": "{{count}} 個執行中",
+    "projectSummaryUnread": "{{count}} 則未讀",
+    "projectSummaryUnreadBreakdown": "{{total}} 則未讀（{{task}} 則任務對話，{{direct}} 則單聊）"
   },
   "files": {
     "frontmatter": "文件中繼資料（YAML）",
@@ -249,7 +266,13 @@
     "retryTurn": "重試",
     "sessionResumeBusy": "{{engine}} 工作階段使用中。請退出你開啟的 {{engine}} 應用程式或命令列程序，再按「重試」。",
     "sessionResumeFailed": "無法恢復 {{engine}} 工作階段。你可以重試這則訊息。",
-    "forkAndContinue": "複製上下文並繼續"
+    "forkAndContinue": "複製上下文並繼續",
+    "newMessagesDivider_one": "以下為新訊息 · {{displayCount}} 則",
+    "newMessagesDivider_other": "以下為新訊息 · {{displayCount}} 則",
+    "jumpToNewMessages_one": "{{displayCount}} 則新訊息",
+    "jumpToNewMessages_other": "{{displayCount}} 則新訊息",
+    "jumpToUnreadBottom_one": "{{displayCount}} 則未讀",
+    "jumpToUnreadBottom_other": "{{displayCount}} 則未讀"
   },
   "handoff": {
     "confirmTitle": "任務交接已暫停，等待確認",

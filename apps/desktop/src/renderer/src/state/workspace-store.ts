@@ -13,7 +13,7 @@ import { createThreadActions } from './workspace-thread-actions'
 import { daemonFetch, DaemonRequestError } from '@/lib/daemon-client'
 import { useEngineSettingsStore } from './engine-settings-store'
 import { useEngineQuotaStore } from './engine-quota-store'
-import { useDirectThreadStatusStore } from './direct-thread-status-store'
+import { useThreadStatusStore } from './thread-status-store'
 import { useExternalSessionsStore } from './external-sessions-store'
 import { useUiShellStore } from './ui-shell-store'
 import { seedThreadActivity } from './thread-activity-store'
@@ -55,7 +55,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
       const [, , , projectsRes] = await Promise.all([
         useEngineSettingsStore.getState().loadFromDaemon(daemon),
         useEngineQuotaStore.getState().loadFromDaemon(daemon),
-        useDirectThreadStatusStore.getState().syncFromDaemon(daemon),
+        useThreadStatusStore.getState().syncFromDaemon(daemon),
         daemonFetch<{ projects: Project[] }>(daemon, '/api/projects')
       ])
       await restoreWorkspaceState(projectsRes.projects, set, get)
@@ -79,7 +79,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
       daemonFetch<{ threads: Thread[] }>(daemon, `/api/projects/${projectId}/threads`)
     ])
     seedThreadActivity(threadsRes.threads)
-    useDirectThreadStatusStore.getState().registerDirectThreads(threadsRes.threads)
+    useThreadStatusStore.getState().registerThreads(threadsRes.threads)
     set((state) => ({
       agentsByProject: { ...state.agentsByProject, [projectId]: agentsRes.agents },
       threadsByProject: { ...state.threadsByProject, [projectId]: threadsRes.threads }
@@ -114,7 +114,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
     })
     useUiShellStore.getState().setWorkspaceView('chat')
     useExternalSessionsStore.getState().closeExternalSession(daemon)
-    useDirectThreadStatusStore.getState().registerDirectThreads([thread])
+    useThreadStatusStore.getState().registerThreads([thread])
     set((state) => ({
       projects: [project, ...state.projects],
       activeProjectId: project.id,
@@ -203,7 +203,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
 
   upsertThread(thread) {
     if (thread.activity) seedThreadActivity([thread])
-    if (thread.directAgentId) useDirectThreadStatusStore.getState().registerDirectThreads([thread])
+    useThreadStatusStore.getState().registerThreads([thread])
     set((state) => {
       const existing = state.threadsByProject[thread.projectId]
       return existing

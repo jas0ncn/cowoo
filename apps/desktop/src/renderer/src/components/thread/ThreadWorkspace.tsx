@@ -5,7 +5,6 @@ import { composerDraftKey } from '@/state/composer-drafts'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { useThreadInteractionsStore } from '@/state/thread-interactions-store'
-import { useMarkVisibleThreadRead } from '@/state/thread-read-state'
 import { ensureThreadHistory } from '@/state/thread-history-cache'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -24,7 +23,6 @@ export function ThreadWorkspace() {
   const activeProjectId = useWorkspaceStore((s) => s.activeProjectId)
   const activeThreadId = useWorkspaceStore((s) => s.activeThreadId)
   const activeExternalSession = useExternalSessionsStore((s) => s.activeExternalSession)
-  useMarkVisibleThreadRead(activeProjectId, activeExternalSession ? null : activeThreadId)
   const activeThread = useWorkspaceStore((s) =>
     activeProjectId && activeThreadId
       ? (s.threadsByProject[activeProjectId]?.find((thread) => thread.id === activeThreadId) ??
