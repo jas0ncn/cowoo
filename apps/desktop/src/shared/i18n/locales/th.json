@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "สภาพแวดล้อมการพัฒนาในเครื่องสำหรับนักพัฒนาที่ใช้ AI และทำงานร่วมกับเอเจนต์หลายตัว",
+    "tagline": "ทีมเอเจนต์ AI ผู้เชี่ยวชาญสำหรับทุกโปรเจกต์",
     "loadingWorkspace": "กำลังโหลดพื้นที่ทำงาน…"
   },
   "menu": {
@@ -58,10 +58,7 @@
     "noThreads": "ยังไม่มีเธรด",
     "agents": "เอเจนต์",
     "addAgent": "เอเจนต์ใหม่",
-    "agentCount": "เอเจนต์ {{count}} ตัว",
     "settings": "การตั้งค่า",
-    "connecting": "กำลังเชื่อมต่อ…",
-    "daemonConnected": "ดีมอน :{{port}}",
     "automations": "ระบบอัตโนมัติ",
     "waitingForReply": "กำลังรอคำตอบของคุณ",
     "unreadReply": "มีคำตอบที่ยังไม่ได้อ่าน",
@@ -164,7 +161,9 @@
     "toolRanCommand": "เรียกใช้คำสั่ง",
     "toolReadMemory": "อ่านความจำ",
     "toolHandedOffTo": "ส่งต่อให้",
-    "toolHandedOff": "ส่งต่องานแล้ว"
+    "toolHandedOff": "ส่งต่องานแล้ว",
+    "toolCreatedAgent": "สร้างเอเจนต์",
+    "toolBrowsed": "ใช้เบราว์เซอร์"
   },
   "reasoning": {
     "title": "ระดับการคิด",
@@ -305,7 +304,6 @@
     "agentGroupUnattributed": "โลคัล / ไม่ระบุผู้แก้",
     "originDirect": "แชทส่วนตัว",
     "originThread": "เธรด",
-    "sharedEditBadge": "แก้ร่วมกัน",
     "removeRef": "ลบการอ้างอิง diff",
     "jumpToDiff": "ไปยังตำแหน่ง",
     "selectionActions": "การทำงานกับส่วนที่เลือก",
@@ -347,7 +345,7 @@
     "pendingQueue": "รอดำเนินการ {{count}} รายการ",
     "approvalTitle": "คำขอสิทธิ์",
     "allowOnce": "อนุญาตครั้งเดียว",
-    "allowSession": "อนุญาตตลอดเซสชันนี้",
+    "allowSite": "อนุญาตไซต์นี้เสมอ",
     "deny": "ปฏิเสธ",
     "showDetails": "แสดงรายละเอียด",
     "hideDetails": "ซ่อนรายละเอียด",
@@ -426,7 +424,7 @@
     "language": "ภาษา",
     "languageSystem": "ค่าเริ่มต้นของระบบ",
     "languageEnglish": "English",
-    "engines": "เอนจินเขียนโค้ดที่ตรวจพบ",
+    "engines": "เอนจินที่ตรวจพบ",
     "refreshClis": "รีเฟรช",
     "skillsNav": "ทักษะ",
     "skillsScopeTabs": "ขอบเขตทักษะ",
@@ -570,9 +568,6 @@
     "modeLabel": "โหมดพื้นที่ทำงานเริ่มต้น",
     "modeLocalDesc": "เอเจนต์ทำงานในโฟลเดอร์ที่เชื่อมโยงโดยตรง",
     "modeWorktreeDesc": "แยกที่เก็บ Git เป็นเวิร์กทรีของแต่ละเธรด",
-    "foldersLabel": "โฟลเดอร์และที่เก็บ Git ที่เชื่อมโยง",
-    "addFolders": "เพิ่มโฟลเดอร์",
-    "emptyFolders": "เชื่อมโยงโฟลเดอร์ในเครื่องหรือที่เก็บ Git (ไม่บังคับ)",
     "removeFolder": "นำโฟลเดอร์ออก",
     "createButton": "เสร็จสิ้น",
     "welcomeTitle": "ยินดีต้อนรับสู่ {{projectName}}",
@@ -649,7 +644,6 @@
     "avatarTextLimit": "สูงสุด {{count}} อักขระ",
     "avatarFileError": "เลือกภาพ PNG, JPEG หรือ WebP ขนาดไม่เกิน 8 MB",
     "profileDocuments": "เอกสารของเอเจนต์",
-    "tasks": "เธรด",
     "scopeUnset": "ยังไม่ได้กำหนดหน้าที่รับผิดชอบ",
     "configure": "กำหนดค่า",
     "directChat": "แชตโดยตรง",
@@ -660,10 +654,9 @@
     "noEnabledEngine": "ไม่มี CLI ที่เปิดใช้งานให้เลือก",
     "createTitle": "สร้างเอเจนต์ของโปรเจกต์",
     "nameLabel": "ชื่อเอเจนต์",
-    "engineLabel": "เอนจินเขียนโค้ด",
+    "engineLabel": "เอนจิน",
     "modelLabel": "โมเดล",
     "defaultModel": "ค่าเริ่มต้นของเอนจิน",
-    "defaultModelNamed": "ค่าเริ่มต้น ({{model}})",
     "searchModels": "ค้นหาโมเดล",
     "noModelsFound": "ไม่พบโมเดล",
     "createDescription": "เลือกภาพแทนตัวและชื่อ แล้วกำหนดบทบาทของเอเจนต์ในแชตโดยตรง",
@@ -671,10 +664,7 @@
     "createOnly": "สร้างเอเจนต์",
     "inspectorSubtitle": "ดูหรือแก้ไขโปรไฟล์ของเอเจนต์และความจำในรูปแบบ Markdown",
     "scopeSummary": "หน้าที่ของเอเจนต์",
-    "runLearnTitle": "อัปเดตด้วย /learn",
-    "learnRefreshPlaceholder": "หัวข้อสำหรับ /learn…",
     "genericName": "เอเจนต์",
-    "scopePlaceholder": "สรุปหนึ่งบรรทัดให้เพื่อนร่วมทีมเห็น…",
     "projectManager": "ผู้จัดการโปรเจกต์"
   },
   "welcome": {

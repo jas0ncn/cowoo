@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "Lingkungan pengembangan lokal untuk kolaborasi dengan banyak agen bagi pengembang yang mengandalkan AI.",
+    "tagline": "Tim ahli agen AI untuk proyek apa pun.",
     "loadingWorkspace": "Memuat ruang kerja…"
   },
   "menu": {
@@ -58,10 +58,7 @@
     "noThreads": "Belum ada utas.",
     "agents": "Agen",
     "addAgent": "Agen baru",
-    "agentCount": "{{count}} agen",
     "settings": "Pengaturan",
-    "connecting": "Menghubungkan…",
-    "daemonConnected": "Daemon :{{port}}",
     "automations": "Otomatisasi",
     "waitingForReply": "Menunggu balasan Anda",
     "unreadReply": "Balasan belum dibaca",
@@ -164,7 +161,9 @@
     "toolRanCommand": "Menjalankan perintah",
     "toolReadMemory": "Membaca memori",
     "toolHandedOffTo": "Diserahkan ke",
-    "toolHandedOff": "Tugas diserahkan"
+    "toolHandedOff": "Tugas diserahkan",
+    "toolCreatedAgent": "Membuat agen",
+    "toolBrowsed": "Menggunakan browser"
   },
   "reasoning": {
     "title": "Tingkat penalaran",
@@ -305,7 +304,6 @@
     "agentGroupUnattributed": "Lokal / Tanpa atribusi",
     "originDirect": "Obrolan langsung",
     "originThread": "Utas",
-    "sharedEditBadge": "Bersama",
     "removeRef": "Hapus referensi diff",
     "jumpToDiff": "Lokasi",
     "selectionActions": "Tindakan pilihan diff",
@@ -347,7 +345,7 @@
     "pendingQueue": "{{count}} menunggu",
     "approvalTitle": "Permintaan izin",
     "allowOnce": "Izinkan sekali",
-    "allowSession": "Izinkan untuk sesi ini",
+    "allowSite": "Selalu izinkan situs ini",
     "deny": "Tolak",
     "showDetails": "Tampilkan detail",
     "hideDetails": "Sembunyikan detail",
@@ -426,7 +424,7 @@
     "language": "Bahasa",
     "languageSystem": "Bawaan sistem",
     "languageEnglish": "English",
-    "engines": "Mesin pemrograman yang terdeteksi",
+    "engines": "Mesin yang terdeteksi",
     "refreshClis": "Segarkan",
     "skillsNav": "Keterampilan",
     "skillsScopeTabs": "Cakupan keterampilan",
@@ -570,9 +568,6 @@
     "modeLabel": "Mode ruang kerja bawaan",
     "modeLocalDesc": "Agen bekerja langsung di folder yang ditautkan.",
     "modeWorktreeDesc": "Isolasi repositori Git dalam worktree terpisah untuk setiap utas.",
-    "foldersLabel": "Folder dan repositori Git yang ditautkan",
-    "addFolders": "Tambahkan folder",
-    "emptyFolders": "Tautkan folder lokal atau repositori Git (opsional)",
     "removeFolder": "Hapus folder",
     "createButton": "Selesai",
     "welcomeTitle": "Selamat datang di {{projectName}}",
@@ -649,7 +644,6 @@
     "avatarTextLimit": "Maksimal {{count}} karakter",
     "avatarFileError": "Pilih gambar PNG, JPEG, atau WebP dengan ukuran hingga 8 MB.",
     "profileDocuments": "Dokumen agen",
-    "tasks": "Utas",
     "scopeUnset": "Belum ada tanggung jawab yang ditetapkan.",
     "configure": "Atur",
     "directChat": "Obrolan langsung",
@@ -660,10 +654,9 @@
     "noEnabledEngine": "Tidak ada CLI aktif yang tersedia",
     "createTitle": "Buat agen proyek",
     "nameLabel": "Nama agen",
-    "engineLabel": "Mesin pemrograman",
+    "engineLabel": "Mesin",
     "modelLabel": "Model",
     "defaultModel": "Bawaan mesin",
-    "defaultModelNamed": "Bawaan ({{model}})",
     "searchModels": "Cari model",
     "noModelsFound": "Model tidak ditemukan",
     "createDescription": "Pilih avatar dan nama, lalu tentukan peran agen dalam obrolan langsung.",
@@ -671,10 +664,7 @@
     "createOnly": "Buat agen",
     "inspectorSubtitle": "Lihat atau edit profil agen dan memorinya dalam format Markdown.",
     "scopeSummary": "Tanggung jawab agen",
-    "runLearnTitle": "Perbarui lewat /learn",
-    "learnRefreshPlaceholder": "Topik untuk /learn…",
     "genericName": "Agen",
-    "scopePlaceholder": "Ringkasan satu baris yang dapat dilihat rekan satu tim…",
     "projectManager": "Manajer proyek"
   },
   "welcome": {

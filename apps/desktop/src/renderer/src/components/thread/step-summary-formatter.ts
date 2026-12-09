@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { MessageStep } from '@cowoo/shared'
+import { describeCowooToolStep } from './cowoo-tool-step-label'
 
 type ToolStep = Extract<MessageStep, { kind: 'tool' }>
 
@@ -71,24 +72,8 @@ export function describeToolStep(step: ToolStep, t: TFunction): ToolStepDescript
       ...(topic && { target: `(${topic})` })
     }
   }
-  if (name === 'mcp__cowoo__handoff_to_agent' || lower === 'handoff_to_agent') {
-    const target = readStringField(step.input, ['target_agent', 'to'])
-    return target
-      ? { kind: 'handoff', verb: t('trace.toolHandedOffTo'), target: `@${target}` }
-      : { kind: 'handoff', verb: t('trace.toolHandedOff') }
-  }
-  if (lower === 'read_session_context' || lower === 'mcp__cowoo__read_session_context') {
-    const mode = readStringField(step.input, ['mode'])
-    return { kind: 'read', verb: 'Read referenced session', ...(mode && { target: `(${mode})` }) }
-  }
-  if (lower === 'search_session_context' || lower === 'mcp__cowoo__search_session_context') {
-    const q = readStringField(step.input, ['query'])
-    return {
-      kind: 'search',
-      verb: 'Searched referenced session',
-      ...(q && { target: `"${q.slice(0, 32)}"` })
-    }
-  }
+  const cowoo = describeCowooToolStep(name, step.input, t)
+  if (cowoo) return cowoo
 
   if (lower === 'read' || lower === 'view_file' || lower === 'read_file') {
     const file = readStringField(step.input, ['file_path', 'path', 'filePath', 'filepath'])
@@ -126,7 +111,7 @@ export function describeToolStep(step: ToolStep, t: TFunction): ToolStepDescript
       ? { kind: 'command', verb: t('trace.toolRan'), target: cmd.replace(/\s+/g, ' ').slice(0, 48) }
       : { kind: 'command', verb: t('trace.toolRanCommand') }
   }
-  return { kind: 'other', verb: name.replace(/^mcp__[^_]+__/, '') }
+  return { kind: 'other', verb: name.replace(/^mcp__.+?__/, '') }
 }
 
 /** Formats a single tool call into a concise Codex / Claude Code style 1-line label. */

@@ -69,7 +69,7 @@ export function AgentContactPopover({
                 </p>
               )}
               <p className="mt-0.5 flex text-xs text-muted-foreground">
-                <span className="sr-only">{t('agent.engineLabel', 'Coding Engine')} </span>
+                <span className="sr-only">{t('agent.engineLabel', 'Engine')} </span>
                 <EngineLabel engine={agent.engine} />
               </p>
               <p className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">

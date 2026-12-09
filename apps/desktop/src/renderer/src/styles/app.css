@@ -37,6 +37,7 @@
   --color-status-working: var(--status-working);
   --color-status-attention: var(--status-attention);
   --color-destructive: var(--destructive);
+  --shadow-floating: 0 16px 40px -12px oklch(0 0 0 / 0.35), 0 4px 12px -4px oklch(0 0 0 / 0.2);
 }
 
 @utility text-* {

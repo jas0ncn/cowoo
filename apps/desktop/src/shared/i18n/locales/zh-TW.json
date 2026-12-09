@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "為開發者打造的本機多代理程式協作環境。",
+    "tagline": "為任何專案配備一支專家級 AI 代理程式團隊。",
     "loadingWorkspace": "正在載入工作區…"
   },
   "menu": {
@@ -58,10 +58,7 @@
     "noThreads": "目前沒有對話。",
     "agents": "代理程式",
     "addAgent": "新增代理程式",
-    "agentCount": "{{count}} 個代理程式",
     "settings": "設定",
-    "connecting": "正在連線…",
-    "daemonConnected": "背景服務 :{{port}}",
     "automations": "自動化",
     "waitingForReply": "等待你回覆",
     "unreadReply": "有未讀回覆",
@@ -164,7 +161,9 @@
     "toolRanCommand": "執行命令",
     "toolReadMemory": "讀取記憶",
     "toolHandedOffTo": "交接給",
-    "toolHandedOff": "已交接任務"
+    "toolHandedOff": "已交接任務",
+    "toolCreatedAgent": "建立了代理程式",
+    "toolBrowsed": "使用瀏覽器"
   },
   "reasoning": {
     "title": "思考強度",
@@ -255,7 +254,7 @@
   "diff": {
     "toggleButton": "變更",
     "toggleTooltip": "檢視目前對話的程式碼變更",
-    "title": "程式碼變更",
+    "title": "變更",
     "refresh": "重新整理變更",
     "loading": "正在掃描儲存庫…",
     "cleanTitle": "工作目錄很乾淨",
@@ -305,7 +304,6 @@
     "agentGroupUnattributed": "本機 / 未歸屬",
     "originDirect": "私聊",
     "originThread": "群聊",
-    "sharedEditBadge": "共改",
     "removeRef": "移除程式碼引用",
     "jumpToDiff": "定位",
     "selectionActions": "Diff 選區操作",
@@ -347,7 +345,7 @@
     "pendingQueue": "{{count}} 項待處理",
     "approvalTitle": "請求執行權限",
     "allowOnce": "允許本次",
-    "allowSession": "本次工作階段允許",
+    "allowSite": "一律允許此網站",
     "deny": "拒絕",
     "showDetails": "查看詳情",
     "hideDetails": "收合詳情",
@@ -426,7 +424,7 @@
     "language": "語言",
     "languageSystem": "跟隨系統",
     "languageEnglish": "English",
-    "engines": "偵測到的程式開發引擎",
+    "engines": "偵測到的引擎",
     "refreshClis": "重新整理",
     "skillsNav": "Skills",
     "skillsScopeTabs": "Skill 範圍",
@@ -570,9 +568,6 @@
     "modeLabel": "預設工作區模式",
     "modeLocalDesc": "智能體直接在你關聯的資料夾中工作。",
     "modeWorktreeDesc": "為每個對話建立獨立的 Git 工作樹。",
-    "foldersLabel": "連結的資料夾與 Git 儲存庫",
-    "addFolders": "新增資料夾",
-    "emptyFolders": "連結本機資料夾或 Git 儲存庫（選填）",
     "removeFolder": "移除資料夾",
     "createButton": "完成",
     "welcomeTitle": "歡迎來到 {{projectName}}",
@@ -649,7 +644,6 @@
     "avatarTextLimit": "最多 {{count}} 個字元",
     "avatarFileError": "請選擇 8 MB 以內的 PNG、JPEG 或 WebP 圖片。",
     "profileDocuments": "代理程式文件",
-    "tasks": "任務對話",
     "scopeUnset": "尚未設定職責。",
     "configure": "設定",
     "directChat": "私訊",
@@ -660,10 +654,9 @@
     "noEnabledEngine": "沒有已啟用的可用工具",
     "createTitle": "建立專案代理程式",
     "nameLabel": "代理程式名稱",
-    "engineLabel": "程式開發引擎",
+    "engineLabel": "引擎",
     "modelLabel": "模型",
     "defaultModel": "引擎預設值",
-    "defaultModelNamed": "預設 ({{model}})",
     "searchModels": "搜尋模型",
     "noModelsFound": "找不到模型",
     "createDescription": "選擇頭像並命名，接著在私聊中確認代理程式的角色。",
@@ -671,10 +664,7 @@
     "createOnly": "建立代理程式",
     "inspectorSubtitle": "查看或編輯此角色的身分與 Markdown 記憶。",
     "scopeSummary": "代理程式職責",
-    "runLearnTitle": "重新執行 /learn",
-    "learnRefreshPlaceholder": "輸入 /learn 要聚焦的內容…",
     "genericName": "代理程式",
-    "scopePlaceholder": "填寫一行團隊成員可見的簡介…",
     "projectManager": "專案 Manager"
   },
   "welcome": {

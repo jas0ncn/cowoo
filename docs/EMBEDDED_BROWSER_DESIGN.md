@@ -171,8 +171,8 @@ export type WorkspaceBrowserTab = {
 | Page | **Find in page** | Toggles inline `BrowserFindBar` backed by `webContents.findInPage()` / `stopFindInPage()` |
 | | **Print** | Calls `webContents.print()` |
 | | **Zoom** (`- \| 100% \| +` + reset) | Calls `webContents.setZoomFactor()` (25%–300%) |
-| | **Device toolbar `>`** | Presets: Desktop (responsive), Mobile (390×844), Tablet (768×1024), via viewport bounds / CDP `Emulation.setDeviceMetricsOverride` |
-| | **Capture screenshot** | Calls `webContents.capturePage()` (insert into Composer or copy to clipboard) |
+| | **Device toolbar `>`** | Presets: Desktop (responsive), Mobile (390×844), Tablet (768×1024), via `webContents.enableDeviceEmulation` |
+| | **Capture screenshot** | Calls `webContents.capturePage()` and inserts the image into the Composer |
 | Data & Tools | **Import cookies...** | Opens Chrome profile picker & cookie import dialog |
 | | **Downloads** | Opens downloads dialog (progress, cancel, reveal in Finder, open) |
 | | **History** | Opens paginated history dialog (shared with Settings) |
@@ -191,7 +191,7 @@ export type WorkspaceBrowserTab = {
 3. **Cropped Screenshot**: Main calls `webContents.capturePage(paddedClampedRect)` to produce a PNG data URL.
 4. **Composer Insertion**:
    * Attaches the cropped PNG via the existing draft image pipeline (`composer-draft-images.ts`).
-   * Inserts a concise structured element reference into the active Thread's Composer and focuses the input so the user can immediately type instructions for `@Agent`.
+   * Inserts a concise structured element reference into the active Thread's Composer.
 
 ---
 

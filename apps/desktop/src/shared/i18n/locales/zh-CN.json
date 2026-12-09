@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "面向开发者的本地多智能体协作环境。",
+    "tagline": "为任何项目配备一支专家级 AI 智能体团队。",
     "loadingWorkspace": "正在加载工作区…"
   },
   "menu": {
@@ -58,10 +58,7 @@
     "noThreads": "暂无会话。",
     "agents": "智能体",
     "addAgent": "新建智能体",
-    "agentCount": "{{count}} 个智能体",
     "settings": "设置",
-    "connecting": "正在连接…",
-    "daemonConnected": "后台服务 :{{port}}",
     "automations": "自动化",
     "waitingForReply": "等待你回复",
     "unreadReply": "有未读回复",
@@ -164,7 +161,9 @@
     "toolRanCommand": "运行命令",
     "toolReadMemory": "读取记忆",
     "toolHandedOffTo": "交接给",
-    "toolHandedOff": "已交接任务"
+    "toolHandedOff": "已交接任务",
+    "toolCreatedAgent": "创建了智能体",
+    "toolBrowsed": "使用浏览器"
   },
   "reasoning": {
     "title": "思考强度",
@@ -255,7 +254,7 @@
   "diff": {
     "toggleButton": "变更",
     "toggleTooltip": "查看当前会话的代码变更",
-    "title": "代码变更",
+    "title": "变更",
     "refresh": "刷新变更",
     "loading": "正在扫描仓库…",
     "cleanTitle": "工作区很干净",
@@ -305,7 +304,6 @@
     "agentGroupUnattributed": "本地 / 未归属",
     "originDirect": "私聊",
     "originThread": "群聊",
-    "sharedEditBadge": "共改",
     "removeRef": "移除代码引用",
     "jumpToDiff": "定位",
     "selectionActions": "Diff 选区操作",
@@ -347,7 +345,7 @@
     "pendingQueue": "{{count}} 项待处理",
     "approvalTitle": "请求执行权限",
     "allowOnce": "允许本次",
-    "allowSession": "本次会话允许",
+    "allowSite": "始终允许本站",
     "deny": "拒绝",
     "showDetails": "查看详情",
     "hideDetails": "收起详情",
@@ -426,7 +424,7 @@
     "language": "语言",
     "languageSystem": "跟随系统",
     "languageEnglish": "English",
-    "engines": "检测到的编程引擎",
+    "engines": "检测到的引擎",
     "refreshClis": "刷新",
     "skillsNav": "Skills",
     "skillsScopeTabs": "Skill 范围",
@@ -570,9 +568,6 @@
     "modeLabel": "默认工作区模式",
     "modeLocalDesc": "智能体直接在你关联的文件夹中工作。",
     "modeWorktreeDesc": "为每个会话创建独立的 Git 工作树。",
-    "foldersLabel": "关联的文件夹和 Git 仓库",
-    "addFolders": "添加文件夹",
-    "emptyFolders": "关联本地文件夹或 Git 仓库（可选）",
     "removeFolder": "移除文件夹",
     "createButton": "完成",
     "welcomeTitle": "欢迎来到 {{projectName}}",
@@ -649,7 +644,6 @@
     "avatarTextLimit": "最多 {{count}} 个字符",
     "avatarFileError": "请选择 8 MB 以内的 PNG、JPEG 或 WebP 图片。",
     "profileDocuments": "智能体文档",
-    "tasks": "任务会话",
     "scopeUnset": "尚未设置职责。",
     "configure": "配置",
     "directChat": "私聊",
@@ -660,10 +654,9 @@
     "noEnabledEngine": "没有已启用的可用工具",
     "createTitle": "创建项目智能体",
     "nameLabel": "智能体名称",
-    "engineLabel": "编程引擎",
+    "engineLabel": "引擎",
     "modelLabel": "模型",
     "defaultModel": "引擎默认值",
-    "defaultModelNamed": "默认 ({{model}})",
     "searchModels": "搜索模型",
     "noModelsFound": "未找到模型",
     "createDescription": "选择头像并命名，然后在私聊中确定智能体的角色。",
@@ -671,10 +664,7 @@
     "createOnly": "创建智能体",
     "inspectorSubtitle": "查看或编辑角色身份和 Markdown 记忆。",
     "scopeSummary": "智能体职责",
-    "runLearnTitle": "重新运行 /learn",
-    "learnRefreshPlaceholder": "输入 /learn 需要关注的内容…",
     "genericName": "智能体",
-    "scopePlaceholder": "填写团队成员可见的一句话简介…",
     "projectManager": "项目 Manager"
   },
   "welcome": {

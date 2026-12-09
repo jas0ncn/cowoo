@@ -156,16 +156,13 @@ export function ProjectLeadSetup({
               />
               {!validName && <p className="text-xs text-destructive">{t('agent.nameFormat')}</p>}
             </FormField>
-            <FormField label={t('agent.engineLabel', 'Coding Engine')}>
+            <FormField label={t('agent.engineLabel', 'Engine')}>
               <Select
                 value={selectedEngine ?? ''}
                 disabled={!availableEngines.length || saving}
                 onValueChange={(value) => setEngine(value as EngineKind)}
               >
-                <SelectTrigger
-                  aria-label={t('agent.engineLabel', 'Coding Engine')}
-                  className="w-full"
-                >
+                <SelectTrigger aria-label={t('agent.engineLabel', 'Engine')} className="w-full">
                   <SelectValue
                     placeholder={t('agent.noEnabledEngine', 'No enabled CLI available')}
                   />

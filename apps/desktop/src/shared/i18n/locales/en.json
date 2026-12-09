@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "A local multi-agents collaborative development environment for AI-native developers.",
+    "tagline": "A team of specialist AI agents for any project.",
     "loadingWorkspace": "Loading workspace..."
   },
   "menu": {
@@ -58,10 +58,7 @@
     "noThreads": "No threads yet.",
     "agents": "Agents",
     "addAgent": "New Agent",
-    "agentCount": "{{count}} agents",
     "settings": "Settings",
-    "connecting": "Connecting...",
-    "daemonConnected": "daemon :{{port}}",
     "automations": "Automations",
     "waitingForReply": "Waiting for your reply",
     "unreadReply": "Unread reply",
@@ -164,7 +161,9 @@
     "toolRanCommand": "Ran command",
     "toolReadMemory": "Read memory",
     "toolHandedOffTo": "Handed off to",
-    "toolHandedOff": "Handed off task"
+    "toolHandedOff": "Handed off task",
+    "toolCreatedAgent": "Created agent",
+    "toolBrowsed": "Used browser"
   },
   "reasoning": {
     "title": "Thinking level",
@@ -305,7 +304,6 @@
     "agentGroupUnattributed": "Local / Unattributed",
     "originDirect": "Direct chat",
     "originThread": "Thread",
-    "sharedEditBadge": "Shared",
     "removeRef": "Remove diff reference",
     "jumpToDiff": "Locate",
     "selectionActions": "Diff selection actions",
@@ -347,7 +345,7 @@
     "pendingQueue": "{{count}} pending",
     "approvalTitle": "Permission requested",
     "allowOnce": "Allow once",
-    "allowSession": "Allow for session",
+    "allowSite": "Always allow site",
     "deny": "Deny",
     "showDetails": "Show details",
     "hideDetails": "Hide details",
@@ -426,7 +424,7 @@
     "language": "Language",
     "languageSystem": "System Default",
     "languageEnglish": "English",
-    "engines": "Detected Coding Engines",
+    "engines": "Detected Engines",
     "refreshClis": "Refresh",
     "skillsNav": "Skills",
     "skillsScopeTabs": "Skill scope",
@@ -570,9 +568,6 @@
     "modeLabel": "Default Workspace Mode",
     "modeLocalDesc": "Agents work directly in your linked folder.",
     "modeWorktreeDesc": "Isolate Git repos in per-thread worktrees.",
-    "foldersLabel": "Linked Folders & Git Repositories",
-    "addFolders": "Add Folders",
-    "emptyFolders": "Link local folders or Git repositories (optional)",
     "removeFolder": "Remove folder",
     "createButton": "Done",
     "welcomeTitle": "Welcome to {{projectName}}",
@@ -649,7 +644,6 @@
     "avatarTextLimit": "Up to {{count}} characters",
     "avatarFileError": "Choose a PNG, JPEG or WebP image up to 8 MB.",
     "profileDocuments": "Agent documents",
-    "tasks": "Threads",
     "scopeUnset": "No responsibilities set yet.",
     "configure": "Configure",
     "directChat": "Direct chat",
@@ -660,10 +654,9 @@
     "noEnabledEngine": "No enabled CLI available",
     "createTitle": "Create Project Agent",
     "nameLabel": "Agent Name",
-    "engineLabel": "Coding Engine",
+    "engineLabel": "Engine",
     "modelLabel": "Model",
     "defaultModel": "Engine Default",
-    "defaultModelNamed": "Default ({{model}})",
     "searchModels": "Search models",
     "noModelsFound": "No models found",
     "createDescription": "Choose an avatar and name, then define the agent’s role in a direct chat.",
@@ -671,10 +664,7 @@
     "createOnly": "Create Agent",
     "inspectorSubtitle": "Inspect or edit this role identity and Markdown memory.",
     "scopeSummary": "Agent Responsibilities",
-    "runLearnTitle": "Trigger /learn Refresh",
-    "learnRefreshPlaceholder": "Focus area for /learn...",
     "genericName": "Agent",
-    "scopePlaceholder": "1-line summary visible to teammates...",
     "projectManager": "Project manager"
   },
   "welcome": {

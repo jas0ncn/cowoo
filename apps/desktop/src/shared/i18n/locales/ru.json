@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "Локальная среда совместной разработки с несколькими агентами для разработчиков, работающих с ИИ.",
+    "tagline": "Команда специализированных ИИ-агентов для любого проекта.",
     "loadingWorkspace": "Загрузка рабочего пространства…"
   },
   "menu": {
@@ -58,10 +58,7 @@
     "noThreads": "Пока нет веток обсуждения.",
     "agents": "Агенты",
     "addAgent": "Новый агент",
-    "agentCount": "Агенты: {{count}}",
     "settings": "Настройки",
-    "connecting": "Подключение…",
-    "daemonConnected": "Демон :{{port}}",
     "automations": "Автоматизация",
     "waitingForReply": "Ожидает вашего ответа",
     "unreadReply": "Непрочитанный ответ",
@@ -172,7 +169,9 @@
     "toolRanCommand": "Выполнена команда",
     "toolReadMemory": "Прочитана память",
     "toolHandedOffTo": "Передано",
-    "toolHandedOff": "Задача передана"
+    "toolHandedOff": "Задача передана",
+    "toolCreatedAgent": "Создан агент",
+    "toolBrowsed": "Использован браузер"
   },
   "reasoning": {
     "title": "Уровень рассуждений",
@@ -313,7 +312,6 @@
     "agentGroupUnattributed": "Локальные / Без автора",
     "originDirect": "Личный чат",
     "originThread": "Ветка",
-    "sharedEditBadge": "Общий",
     "removeRef": "Удалить ссылку на diff",
     "jumpToDiff": "Перейти",
     "selectionActions": "Действия с выделением diff",
@@ -355,7 +353,7 @@
     "pendingQueue": "Ожидают: {{count}}",
     "approvalTitle": "Запрос разрешения",
     "allowOnce": "Разрешить один раз",
-    "allowSession": "Разрешить на время сеанса",
+    "allowSite": "Всегда разрешать этот сайт",
     "deny": "Отклонить",
     "showDetails": "Показать подробности",
     "hideDetails": "Скрыть подробности",
@@ -434,7 +432,7 @@
     "language": "Язык",
     "languageSystem": "По умолчанию в системе",
     "languageEnglish": "English",
-    "engines": "Обнаруженные движки для программирования",
+    "engines": "Обнаруженные движки",
     "refreshClis": "Обновить",
     "skillsNav": "Навыки",
     "skillsScopeTabs": "Область действия навыка",
@@ -578,9 +576,6 @@
     "modeLabel": "Режим рабочего пространства по умолчанию",
     "modeLocalDesc": "Агенты работают непосредственно в связанных папках.",
     "modeWorktreeDesc": "Изолировать репозитории Git в рабочих деревьях для каждой ветки обсуждения.",
-    "foldersLabel": "Связанные папки и репозитории Git",
-    "addFolders": "Добавить папки",
-    "emptyFolders": "Свяжите локальные папки или репозитории Git (необязательно)",
     "removeFolder": "Убрать папку",
     "createButton": "Готово",
     "welcomeTitle": "Добро пожаловать в {{projectName}}",
@@ -657,7 +652,6 @@
     "avatarTextLimit": "Макс. {{count}} симв.",
     "avatarFileError": "Выберите изображение PNG, JPEG или WebP размером до 8 МБ.",
     "profileDocuments": "Документы агента",
-    "tasks": "Ветки обсуждения",
     "scopeUnset": "Обязанности пока не назначены.",
     "configure": "Настроить",
     "directChat": "Личный чат",
@@ -668,10 +662,9 @@
     "noEnabledEngine": "Нет доступных включённых CLI",
     "createTitle": "Создать агента проекта",
     "nameLabel": "Имя агента",
-    "engineLabel": "Движок для программирования",
+    "engineLabel": "Движок",
     "modelLabel": "Модель",
     "defaultModel": "По умолчанию для движка",
-    "defaultModelNamed": "По умолчанию ({{model}})",
     "searchModels": "Поиск моделей",
     "noModelsFound": "Модели не найдены",
     "createDescription": "Выберите аватар и имя, затем определите роль агента в личном чате.",
@@ -679,10 +672,7 @@
     "createOnly": "Создать агента",
     "inspectorSubtitle": "Просмотр и редактирование профиля агента и его памяти в Markdown.",
     "scopeSummary": "Обязанности агента",
-    "runLearnTitle": "Обновить через /learn",
-    "learnRefreshPlaceholder": "Тема для /learn…",
     "genericName": "Агент",
-    "scopePlaceholder": "Краткое описание в одну строку для команды…",
     "projectManager": "Менеджер проекта"
   },
   "welcome": {

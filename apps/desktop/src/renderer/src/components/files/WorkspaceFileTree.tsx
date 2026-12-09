@@ -92,7 +92,7 @@ const FileTreeRow = memo(function FileTreeRow({
           aria-expanded={entry.directory ? expanded : undefined}
           aria-current={selected === entry.path || undefined}
           title={entry.name}
-          className="grid h-7 w-full grid-cols-[0.75rem_0.875rem_minmax(0,1fr)] items-center gap-1 rounded-md px-1.5 text-left text-xs hover:bg-accent data-[state=open]:bg-accent aria-current:bg-accent aria-current:font-medium"
+          className="grid h-7 w-full grid-cols-[0.75rem_0.875rem_minmax(0,1fr)] items-center gap-1 rounded-md px-1.5 text-left text-xs hover:bg-accent data-[state=open]:bg-accent aria-[current=true]:bg-accent aria-[current=true]:font-medium"
           onClick={(event) =>
             entry.directory
               ? setExpanded(!expanded)

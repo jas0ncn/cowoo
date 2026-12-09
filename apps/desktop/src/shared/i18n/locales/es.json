@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "Un entorno local de desarrollo colaborativo con varios agentes para quienes programan con IA.",
+    "tagline": "Un equipo de agentes de IA especialistas para cualquier proyecto.",
     "loadingWorkspace": "Cargando el espacio de trabajo…"
   },
   "menu": {
@@ -58,10 +58,7 @@
     "noThreads": "Aún no hay hilos.",
     "agents": "Agentes",
     "addAgent": "Nuevo agente",
-    "agentCount": "Agentes: {{count}}",
     "settings": "Configuración",
-    "connecting": "Conectando…",
-    "daemonConnected": "Servicio local :{{port}}",
     "automations": "Automatizaciones",
     "waitingForReply": "Esperando tu respuesta",
     "unreadReply": "Respuesta sin leer",
@@ -168,7 +165,9 @@
     "toolRanCommand": "Ejecutó un comando",
     "toolReadMemory": "Leyó la memoria",
     "toolHandedOffTo": "Transfirió a",
-    "toolHandedOff": "Transfirió la tarea"
+    "toolHandedOff": "Transfirió la tarea",
+    "toolCreatedAgent": "Agente creado",
+    "toolBrowsed": "Usó el navegador"
   },
   "reasoning": {
     "title": "Nivel de razonamiento",
@@ -309,7 +308,6 @@
     "agentGroupUnattributed": "Local / Sin atribuir",
     "originDirect": "Chat directo",
     "originThread": "Hilo",
-    "sharedEditBadge": "Compartido",
     "removeRef": "Quitar referencia de diff",
     "jumpToDiff": "Ubicar",
     "selectionActions": "Acciones de selección de diff",
@@ -351,7 +349,7 @@
     "pendingQueue": "Pendientes: {{count}}",
     "approvalTitle": "Solicitud de permiso",
     "allowOnce": "Permitir una vez",
-    "allowSession": "Permitir durante la sesión",
+    "allowSite": "Permitir siempre este sitio",
     "deny": "Denegar",
     "showDetails": "Mostrar detalles",
     "hideDetails": "Ocultar detalles",
@@ -430,7 +428,7 @@
     "language": "Idioma",
     "languageSystem": "Predeterminado del sistema",
     "languageEnglish": "English",
-    "engines": "Motores de programación detectados",
+    "engines": "Motores detectados",
     "refreshClis": "Actualizar",
     "skillsNav": "Habilidades",
     "skillsScopeTabs": "Ámbito de las habilidades",
@@ -574,9 +572,6 @@
     "modeLabel": "Modo predeterminado del espacio de trabajo",
     "modeLocalDesc": "Los agentes trabajan directamente en las carpetas vinculadas.",
     "modeWorktreeDesc": "Aísla los repositorios Git en árboles de trabajo separados por hilo.",
-    "foldersLabel": "Carpetas y repositorios Git vinculados",
-    "addFolders": "Añadir carpetas",
-    "emptyFolders": "Vincula carpetas locales o repositorios Git (opcional)",
     "removeFolder": "Quitar carpeta",
     "createButton": "Listo",
     "welcomeTitle": "Te damos la bienvenida a {{projectName}}",
@@ -653,7 +648,6 @@
     "avatarTextLimit": "Hasta {{count}} caracteres",
     "avatarFileError": "Elige una imagen PNG, JPEG o WebP de hasta 8 MB.",
     "profileDocuments": "Documentos del agente",
-    "tasks": "Hilos",
     "scopeUnset": "Aún no se han asignado responsabilidades.",
     "configure": "Configurar",
     "directChat": "Chat directo",
@@ -664,10 +658,9 @@
     "noEnabledEngine": "No hay ninguna CLI activada disponible",
     "createTitle": "Crear agente del proyecto",
     "nameLabel": "Nombre del agente",
-    "engineLabel": "Motor de programación",
+    "engineLabel": "Motor",
     "modelLabel": "Modelo",
     "defaultModel": "Predeterminado del motor",
-    "defaultModelNamed": "Predeterminado ({{model}})",
     "searchModels": "Buscar modelos",
     "noModelsFound": "No se encontraron modelos",
     "createDescription": "Elige un avatar y un nombre. Luego define la función del agente en un chat directo.",
@@ -675,10 +668,7 @@
     "createOnly": "Crear agente",
     "inspectorSubtitle": "Consulta o edita el perfil y la memoria en Markdown de este agente.",
     "scopeSummary": "Responsabilidades del agente",
-    "runLearnTitle": "Actualizar mediante /learn",
-    "learnRefreshPlaceholder": "Tema para /learn…",
     "genericName": "Agente",
-    "scopePlaceholder": "Resumen de una línea visible para el equipo…",
     "projectManager": "Agente gestor del proyecto"
   },
   "welcome": {
