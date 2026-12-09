@@ -57,8 +57,10 @@ export async function probeInstalledEngines(
       .map(async (engine) => {
         const { command, transport } = agentEngine(engine)
         const override = settings?.[engine]?.executableOverride?.trim() || ''
-        const targetCommand = override || command
-        const executablePath = targetCommand ? await resolveCliExecutable(targetCommand) : null
+        const executablePath =
+          command || override
+            ? await resolveCliExecutable(command ?? '', override, settings[engine]?.env)
+            : null
         const version = executablePath ? await readVersion(executablePath, ['--version']) : null
         return {
           engine,

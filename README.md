@@ -52,6 +52,8 @@ pnpm dev:desktop
 
 For development setup, checks, and pull requests, see the [contribution guide](CONTRIBUTING.md).
 
+To build an unsigned Windows x64 installer on Windows, install Node.js 24 or later and the pnpm version in `package.json`, then run `pnpm install` and `pnpm dist:win`. The installer and update metadata are written to `apps/desktop/dist/`. The Windows build workflow also uploads these files as GitHub Actions artifacts; publishing them is a separate step.
+
 ## License
 
 Cowoo is released under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for copyright information.

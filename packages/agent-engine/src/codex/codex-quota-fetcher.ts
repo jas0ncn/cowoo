@@ -135,7 +135,7 @@ export async function fetchCodexQuota(
   const now = deps.now?.() ?? Date.now()
   const executable = await (deps.resolveExecutable
     ? deps.resolveExecutable()
-    : resolveCliExecutable('codex', deps.executableOverride))
+    : resolveCliExecutable('codex', deps.executableOverride, deps.env))
 
   if (!executable) {
     return makeQuotaError('codex', 'cli_unavailable', 'Codex CLI was not found in PATH.', now)

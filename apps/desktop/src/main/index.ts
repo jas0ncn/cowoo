@@ -130,12 +130,7 @@ function createMainWindow(): BrowserWindow {
     acceptFirstMouse: true,
     autoHideMenuBar: true,
     backgroundColor: isDark ? '#0e0f14' : '#ffffff',
-    titleBarStyle:
-      process.platform === 'darwin'
-        ? 'hiddenInset'
-        : process.platform === 'win32'
-          ? 'hidden'
-          : undefined,
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : undefined,
     ...(process.platform === 'linux' ? { frame: false } : {}),
     ...(process.platform === 'darwin'
       ? {

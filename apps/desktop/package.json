@@ -14,6 +14,7 @@
     "stage:daemon": "node scripts/stage-daemon-bundle.mjs",
     "pack:mac:dir": "pnpm run stage:daemon && node scripts/package-mac.mjs --config electron-builder.yml --mac --dir",
     "dist:mac": "pnpm run stage:daemon && node scripts/package-mac.mjs --config electron-builder.yml --mac --publish never",
+    "dist:win": "pnpm run stage:daemon && node scripts/package-win.mjs --config electron-builder.yml --win --publish never",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit"
   },
   "dependencies": {

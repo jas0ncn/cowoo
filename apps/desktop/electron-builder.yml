@@ -46,5 +46,18 @@ dmg:
   artifactName: Cowoo-${version}-${arch}.${ext}
 win:
   icon: resources/icons/cowoo.ico
+  artifactName: Cowoo-${version}-${arch}-Setup.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+  publish:
+    - provider: github
+      owner: jas0ncn
+      repo: cowoo
+      releaseType: release
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
 linux:
   icon: resources/icons/linux

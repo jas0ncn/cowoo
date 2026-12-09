@@ -22,6 +22,7 @@ import {
   parseCodexUserInputQuestions
 } from '../engine-interaction-normalizer.js'
 import { JsonRpcRequestError, JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
+import { resolveCliExecutable } from '../resolve-cli-executable.js'
 
 export class CodexAppServerAdapter implements AgentEngineAdapter {
   readonly transport = 'codex-app-server' as const
@@ -91,8 +92,9 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
       resolveTurnFinished = resolve
     })
 
+    const executable = await resolveCliExecutable('codex', input.executableOverride, input.env)
     const client = new JsonRpcStdioClient(
-      input.executableOverride?.trim() || 'codex',
+      executable ?? (input.executableOverride?.trim() || 'codex'),
       args,
       { cwd: input.cwd, env: input.env },
       {

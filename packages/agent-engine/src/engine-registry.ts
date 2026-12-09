@@ -104,7 +104,7 @@ export async function refreshEngineModels(
   const { command, models } = agentEngine(engine)
   if (!command || !models) throw new Error('Model discovery is not supported for this engine.')
 
-  const executable = await resolveCliExecutable(command, settings.executableOverride)
+  const executable = await resolveCliExecutable(command, settings.executableOverride, settings.env)
   if (!executable) throw new Error(`Executable not found: ${command}`)
 
   const catalog = await models.refresh(executable, settings)
