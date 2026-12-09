@@ -491,3 +491,70 @@ pre code {
   border: 0;
   border-top: 1px solid var(--border);
 }
+
+/* Sidebar DM status bubbles: explicit pixel typography bypasses @utility text-* UI scaling. */
+@keyframes dm-thinking-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.dm-thinking-dot {
+  animation: dm-thinking-pulse 1.2s ease-in-out infinite;
+}
+.dm-thinking-dot-1 {
+  animation-delay: 0ms;
+}
+.dm-thinking-dot-2 {
+  animation-delay: 200ms;
+}
+.dm-thinking-dot-3 {
+  animation-delay: 400ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-thinking-dot {
+    animation: none;
+  }
+  .dm-thinking-dot-1 {
+    opacity: 0.55;
+  }
+  .dm-thinking-dot-2 {
+    opacity: 0.8;
+  }
+  .dm-thinking-dot-3 {
+    opacity: 1;
+  }
+}
+
+.dm-bubble-cutout {
+  box-shadow: 0 0 0 1.75px var(--sidebar);
+}
+
+.dm-unread-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dm-unread-badge-overflow {
+  font-size: 8.5px;
+  letter-spacing: -0.04em;
+}
+
+.dm-collapsed-unread-badge {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dm-collapsed-unread-badge-overflow {
+  font-size: 9px;
+  letter-spacing: -0.04em;
+}

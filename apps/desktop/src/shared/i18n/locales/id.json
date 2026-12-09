@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "Belum ada utas tugas",
     "noParticipatedThreadsHint": "Sebut @{{name}} di utas tugas untuk mulai berkolaborasi.",
     "threadStatusRunning": "Berjalan",
-    "threadStatusWaiting": "Menunggu"
+    "threadStatusWaiting": "Menunggu",
+    "dmThinking": "{{name}} · Sedang berpikir…",
+    "dmThinkingWithUnread": "{{name}} · Sedang berpikir… ({{count}} belum dibaca)",
+    "dmUnread": "{{name}} · {{count}} belum dibaca",
+    "expandAgentsWithBoth": "Tampilkan semua agen · {{loading}} berpikir, {{unread}} belum dibaca",
+    "expandAgentsWithLoading": "Tampilkan semua agen · {{loading}} berpikir",
+    "expandAgentsWithUnread": "Tampilkan semua agen · {{unread}} belum dibaca",
+    "projectDmThinking": "{{count}} berpikir",
+    "projectDmUnread": "{{count}} belum dibaca"
   },
   "files": {
     "frontmatter": "Metadata dokumen (YAML)",

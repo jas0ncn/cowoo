@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "暂未参与任何任务 Thread",
     "noParticipatedThreadsHint": "可在任务中 @{{name}} 发起协作",
     "threadStatusRunning": "运行中",
-    "threadStatusWaiting": "待确认"
+    "threadStatusWaiting": "待确认",
+    "dmThinking": "{{name}} · 正在思考…",
+    "dmThinkingWithUnread": "{{name}} · 正在思考…（{{count}} 条未读）",
+    "dmUnread": "{{name}} · {{count}} 条未读",
+    "expandAgentsWithBoth": "展开全部智能体 · {{loading}} 个正在思考，{{unread}} 条未读",
+    "expandAgentsWithLoading": "展开全部智能体 · {{loading}} 个正在思考",
+    "expandAgentsWithUnread": "展开全部智能体 · {{unread}} 条未读",
+    "projectDmThinking": "{{count}} 个正在思考",
+    "projectDmUnread": "{{count}} 条未读"
   },
   "files": {
     "frontmatter": "文档元数据（YAML）",

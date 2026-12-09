@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "Пока нет веток задач",
     "noParticipatedThreadsHint": "Упомяните @{{name}} в ветке задачи, чтобы начать совместную работу.",
     "threadStatusRunning": "Выполняется",
-    "threadStatusWaiting": "Ожидает"
+    "threadStatusWaiting": "Ожидает",
+    "dmThinking": "{{name}} · Думает…",
+    "dmThinkingWithUnread": "{{name}} · Думает… (непрочитано: {{count}})",
+    "dmUnread": "{{name}} · Непрочитано: {{count}}",
+    "expandAgentsWithBoth": "Показать всех агентов · думают: {{loading}}, непрочитано: {{unread}}",
+    "expandAgentsWithLoading": "Показать всех агентов · думают: {{loading}}",
+    "expandAgentsWithUnread": "Показать всех агентов · непрочитано: {{unread}}",
+    "projectDmThinking": "Думают: {{count}}",
+    "projectDmUnread": "Непрочитано: {{count}}"
   },
   "files": {
     "frontmatter": "Метаданные документа (YAML)",

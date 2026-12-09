@@ -1,14 +1,16 @@
 import type { Agent } from '@cowoo/shared'
-import { ChevronUp, Plus } from 'lucide-react'
-import { memo, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useWorkspaceStore } from '@/state/workspace-store'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { AgentAvatar } from './AgentAvatar'
+import { ProjectAgentAvatarItem } from './ProjectAgentAvatarItem'
+import { ProjectAgentOverflowButton } from './ProjectAgentOverflowButton'
 
 const SLOT_SIZE_PX = 28
 const SLOT_GAP_PX = 6
+// Matches px-1.5 (6px left + 6px right) so slot calculation reflects inner content width.
+const HORIZONTAL_PADDING_PX = 12
 
 export const ProjectAgentList = memo(function ProjectAgentList({
   agents,
@@ -21,7 +23,7 @@ export const ProjectAgentList = memo(function ProjectAgentList({
 }) {
   const { t } = useTranslation()
   const openCreate = useUiShellStore((s) => s.openCreateAgent)
-  const roster = agents.filter((agent) => agent.archivedAt == null)
+  const roster = useMemo(() => agents.filter((agent) => agent.archivedAt == null), [agents])
   const listId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const [slots, setSlots] = useState(6)
@@ -31,9 +33,10 @@ export const ProjectAgentList = memo(function ProjectAgentList({
     const element = containerRef.current
     if (!element) return
     const measure = () => {
+      const availableWidth = Math.max(0, element.clientWidth - HORIZONTAL_PADDING_PX)
       const next = Math.max(
         2,
-        Math.floor((element.clientWidth + SLOT_GAP_PX) / (SLOT_SIZE_PX + SLOT_GAP_PX))
+        Math.floor((availableWidth + SLOT_GAP_PX) / (SLOT_SIZE_PX + SLOT_GAP_PX))
       )
       setSlots(next)
     }
@@ -48,35 +51,35 @@ export const ProjectAgentList = memo(function ProjectAgentList({
   const visibleLimit = overflows && !expanded ? Math.max(1, slots - 2) : roster.length
   const visibleAgents = roster.slice(0, visibleLimit)
   const hiddenCount = roster.length - visibleAgents.length
-  const toggleLabel = t(expanded ? 'sidebar.collapseAgents' : 'sidebar.expandAgents')
+  const hiddenAgentIds = useMemo(
+    () => new Set(roster.slice(visibleLimit).map((agent) => agent.id)),
+    [roster, visibleLimit]
+  )
+  const toggleExpanded = useCallback(() => setExpanded((prev) => !prev), [])
 
   return (
-    <div ref={containerRef} id={listId} className="flex flex-wrap items-center gap-1.5 px-1">
+    <div
+      ref={containerRef}
+      id={listId}
+      className="flex flex-wrap items-center gap-x-1.5 gap-y-2.5 px-1.5 pt-1"
+    >
       {visibleAgents.map((agent) => (
-        <button
+        <ProjectAgentAvatarItem
           key={agent.id}
-          type="button"
-          aria-label={agent.name}
-          title={agent.name}
-          aria-current={activeId === agent.id ? 'page' : undefined}
-          onClick={() => useWorkspaceStore.getState().openDirectChat(projectId, agent.id)}
-          className="inline-flex size-7 items-center justify-center rounded-[28%] hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring aria-current:ring-2 aria-current:ring-brand-text"
-        >
-          <AgentAvatar agent={agent} size="sm" className="size-6.5" />
-        </button>
+          agent={agent}
+          projectId={projectId}
+          isActive={activeId === agent.id}
+        />
       ))}
       {overflows && (
-        <button
-          type="button"
-          aria-label={toggleLabel}
-          title={toggleLabel}
-          aria-expanded={expanded}
-          aria-controls={listId}
-          onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex h-7 min-w-7 items-center justify-center rounded-[28%] bg-muted/80 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground transition hover:bg-sidebar-accent hover:text-foreground"
-        >
-          {expanded ? <ChevronUp className="size-3.5" /> : `+${hiddenCount}`}
-        </button>
+        <ProjectAgentOverflowButton
+          projectId={projectId}
+          hiddenAgentIds={hiddenAgentIds}
+          hiddenCount={hiddenCount}
+          expanded={expanded}
+          listId={listId}
+          onToggle={toggleExpanded}
+        />
       )}
       <Tooltip>
         <TooltipTrigger asChild>

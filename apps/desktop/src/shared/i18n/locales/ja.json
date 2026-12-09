@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "参加中のタスクスレッドはまだありません",
     "noParticipatedThreadsHint": "タスクスレッドで @{{name}} をメンションして協業を始めましょう。",
     "threadStatusRunning": "実行中",
-    "threadStatusWaiting": "確認待ち"
+    "threadStatusWaiting": "確認待ち",
+    "dmThinking": "{{name}} · 思考中…",
+    "dmThinkingWithUnread": "{{name}} · 思考中…（未読 {{count}} 件）",
+    "dmUnread": "{{name}} · 未読 {{count}} 件",
+    "expandAgentsWithBoth": "すべてのエージェントを表示 · 思考中 {{loading}} 件、未読 {{unread}} 件",
+    "expandAgentsWithLoading": "すべてのエージェントを表示 · 思考中 {{loading}} 件",
+    "expandAgentsWithUnread": "すべてのエージェントを表示 · 未読 {{unread}} 件",
+    "projectDmThinking": "思考中 {{count}} 件",
+    "projectDmUnread": "未読 {{count}} 件"
   },
   "files": {
     "frontmatter": "ドキュメントのメタデータ（YAML）",

@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "Aún no hay hilos de tareas",
     "noParticipatedThreadsHint": "Menciona a @{{name}} en un hilo de tarea para colaborar.",
     "threadStatusRunning": "En curso",
-    "threadStatusWaiting": "En espera"
+    "threadStatusWaiting": "En espera",
+    "dmThinking": "{{name}} · Pensando…",
+    "dmThinkingWithUnread": "{{name}} · Pensando… ({{count}} sin leer)",
+    "dmUnread": "{{name}} · {{count}} sin leer",
+    "expandAgentsWithBoth": "Mostrar todos los agentes · {{loading}} pensando, {{unread}} sin leer",
+    "expandAgentsWithLoading": "Mostrar todos los agentes · {{loading}} pensando",
+    "expandAgentsWithUnread": "Mostrar todos los agentes · {{unread}} sin leer",
+    "projectDmThinking": "{{count}} pensando",
+    "projectDmUnread": "{{count}} sin leer"
   },
   "files": {
     "frontmatter": "Metadatos del documento (YAML)",

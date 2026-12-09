@@ -2,6 +2,7 @@ import { writeDiagnosticLog } from '@cowoo/shared'
 import type { DaemonRuntimeInfo, DaemonWsEvent } from '@cowoo/shared'
 import { useEffect } from 'react'
 import { ensureThreadHistory, setHistoryConnection } from '@/state/thread-history-cache'
+import { useDirectThreadStatusStore } from '@/state/direct-thread-status-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
 export function useDaemonWebSocket(
@@ -52,7 +53,10 @@ export function useDaemonWebSocket(
         setHistoryConnection(daemon, true)
         const activeThread = useWorkspaceStore.getState().activeThreadId
         if (activeThread) void ensureThreadHistory(daemon, activeThread)
-        if (disconnected) writeDiagnosticLog(console.info, 'renderer', 'daemon_connection_restored')
+        if (disconnected) {
+          void useDirectThreadStatusStore.getState().syncFromDaemon(daemon)
+          writeDiagnosticLog(console.info, 'renderer', 'daemon_connection_restored')
+        }
         disconnected = false
       })
 

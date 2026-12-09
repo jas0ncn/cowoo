@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "No task threads yet",
     "noParticipatedThreadsHint": "Mention @{{name}} in a task thread to collaborate.",
     "threadStatusRunning": "Running",
-    "threadStatusWaiting": "Waiting"
+    "threadStatusWaiting": "Waiting",
+    "dmThinking": "{{name}} · Thinking…",
+    "dmThinkingWithUnread": "{{name}} · Thinking… ({{count}} unread)",
+    "dmUnread": "{{name}} · {{count}} unread",
+    "expandAgentsWithBoth": "Show all agents · {{loading}} thinking, {{unread}} unread",
+    "expandAgentsWithLoading": "Show all agents · {{loading}} thinking",
+    "expandAgentsWithUnread": "Show all agents · {{unread}} unread",
+    "projectDmThinking": "{{count}} thinking",
+    "projectDmUnread": "{{count}} unread"
   },
   "files": {
     "frontmatter": "Document metadata (YAML)",

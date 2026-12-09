@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "ยังไม่มีเธรดงาน",
     "noParticipatedThreadsHint": "กล่าวถึง @{{name}} ในเธรดงานเพื่อเริ่มทำงานร่วมกัน",
     "threadStatusRunning": "กำลังทำงาน",
-    "threadStatusWaiting": "รอการยืนยัน"
+    "threadStatusWaiting": "รอการยืนยัน",
+    "dmThinking": "{{name}} · กำลังคิด…",
+    "dmThinkingWithUnread": "{{name}} · กำลังคิด… (ยังไม่ได้อ่าน {{count}})",
+    "dmUnread": "{{name}} · ยังไม่ได้อ่าน {{count}}",
+    "expandAgentsWithBoth": "แสดงเอเจนต์ทั้งหมด · กำลังคิด {{loading}}, ยังไม่ได้อ่าน {{unread}}",
+    "expandAgentsWithLoading": "แสดงเอเจนต์ทั้งหมด · กำลังคิด {{loading}}",
+    "expandAgentsWithUnread": "แสดงเอเจนต์ทั้งหมด · ยังไม่ได้อ่าน {{unread}}",
+    "projectDmThinking": "กำลังคิด {{count}}",
+    "projectDmUnread": "ยังไม่ได้อ่าน {{count}}"
   },
   "files": {
     "frontmatter": "ข้อมูลเมตาของเอกสาร (YAML)",

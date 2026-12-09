@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "尚無參與的任務對話",
     "noParticipatedThreadsHint": "可在任務中 @{{name}} 發起協作",
     "threadStatusRunning": "執行中",
-    "threadStatusWaiting": "待確認"
+    "threadStatusWaiting": "待確認",
+    "dmThinking": "{{name}} · 正在思考…",
+    "dmThinkingWithUnread": "{{name}} · 正在思考…（{{count}} 則未讀）",
+    "dmUnread": "{{name}} · {{count}} 則未讀",
+    "expandAgentsWithBoth": "展開全部智能體 · {{loading}} 個正在思考，{{unread}} 則未讀",
+    "expandAgentsWithLoading": "展開全部智能體 · {{loading}} 個正在思考",
+    "expandAgentsWithUnread": "展開全部智能體 · {{unread}} 則未讀",
+    "projectDmThinking": "{{count}} 個正在思考",
+    "projectDmUnread": "{{count}} 則未讀"
   },
   "files": {
     "frontmatter": "文件中繼資料（YAML）",

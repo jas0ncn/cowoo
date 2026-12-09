@@ -73,7 +73,15 @@
     "noParticipatedThreadsTitle": "참여한 작업 스레드가 아직 없습니다",
     "noParticipatedThreadsHint": "작업 스레드에서 @{{name}} 을(를) 멘션하여 협업을 시작하세요.",
     "threadStatusRunning": "실행 중",
-    "threadStatusWaiting": "대기 중"
+    "threadStatusWaiting": "대기 중",
+    "dmThinking": "{{name}} · 생각 중…",
+    "dmThinkingWithUnread": "{{name}} · 생각 중… (읽지 않음 {{count}}개)",
+    "dmUnread": "{{name}} · 읽지 않음 {{count}}개",
+    "expandAgentsWithBoth": "모든 에이전트 표시 · 생각 중 {{loading}}개, 읽지 않음 {{unread}}개",
+    "expandAgentsWithLoading": "모든 에이전트 표시 · 생각 중 {{loading}}개",
+    "expandAgentsWithUnread": "모든 에이전트 표시 · 읽지 않음 {{unread}}개",
+    "projectDmThinking": "생각 중 {{count}}개",
+    "projectDmUnread": "읽지 않음 {{count}}개"
   },
   "files": {
     "frontmatter": "문서 메타데이터(YAML)",

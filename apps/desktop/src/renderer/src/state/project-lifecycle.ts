@@ -1,6 +1,7 @@
 import type { Project } from '@cowoo/shared'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from './workspace-store'
+import { useDirectThreadStatusStore } from './direct-thread-status-store'
 import { useUiShellStore } from './ui-shell-store'
 
 export async function changeProjectLifecycle(id: string, action: 'archive' | 'restore' | 'delete') {
@@ -16,8 +17,10 @@ export async function changeProjectLifecycle(id: string, action: 'archive' | 're
     useWorkspaceStore.setState((s) => ({
       projects: [project, ...s.projects.filter((p) => p.id !== id)]
     }))
+    void useDirectThreadStatusStore.getState().syncFromDaemon(daemon)
     return
   }
+  useDirectThreadStatusStore.getState().removeProject(id)
   useUiShellStore.getState().removeSidebarSessions(id)
   useWorkspaceStore.setState((s) => {
     const projects = s.projects.filter((p) => p.id !== id)
