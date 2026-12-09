@@ -2,6 +2,63 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.13.0] - 2026-12-09
+
+Changes since `v0.12.0`:
+
+### Features
+
+- implement thread conversations and agent routing (a26d8d0)
+- **desktop:** support drag-and-drop sorting for project agents (f7dac8b)
+- **daemon:** persist project agent order and expose reorder API (3019e36)
+- **shared:** add project agent order schemas and reorder event protocol (b46bf3b)
+- align desktop UI, copy, and docs with any-project positioning (eb06b60)
+- **desktop:** show loading and unread count bubbles on sidebar direct chats (55d877f)
+- **daemon:** expose direct thread status summaries and emit thread kind on turn updates (1646ac5)
+- **shared:** add direct thread status summary schemas and thread kind on turn events (2d83add)
+- **website:** rebuild the landing site as a multilingual Astro app (f1ce395)
+- **desktop:** support revealing and opening workspace files in file manager (c39db04)
+- **daemon:** expose resolved path in workspace file browser responses (c9f6899)
+- **shared:** add file manager open schemas and macOS package path detection (6be01c0)
+- **desktop:** support drag-drop file attachments in the composer (aa2c4f5)
+- **agent-engine:** add read-only thread attachment directory support (c14e82f)
+- **daemon:** inject attachment context and scoped MCP readers (a341d96)
+- **daemon:** host thread attachments with HTTP lifecycle cleanup (9527b7f)
+- **shared:** add unified message attachment schemas and quotas (9b248d1)
+- **desktop:** add i18n translations for local thread working directory (19f34be)
+- **desktop:** add hover new-thread folder menu, picker dialogs, and readonly badge (01370b3)
+- **daemon:** scope git review status and diffs to thread local subdirectory (84dcd3c)
+- **daemon:** support per-thread local symlink workspaces and ancestor rules (6beb795)
+- **shared:** add local thread workspace schemas and subdirectory types (23c017a)
+- **desktop:** merge composer stop and send buttons (ec303a0)
+- order sidebar threads by the latest user message (f39aaca)
+- **desktop:** refactor direct chat right sidebar home and participated threads (3f17f7b)
+- **desktop:** focus direct chat git changes by agent attribution and origin (017a64f)
+
+### Bug Fixes
+
+- **desktop:** load startup logo through vite (af0ab63)
+- **agent-engine,daemon:** pre-authorize read-only thread attachment tools in ask mode (035969e)
+
+### Documentation
+
+- document project agent drag-and-drop sorting contract and behavior (0abcff6)
+- document sidebar direct thread loading and unread status bubbles (a76e162)
+- broaden the README pitch and download notes (8ff15e8)
+- document workspace reveal-in-file-manager behavior and IPC contract (69819a4)
+- document unified thread file attachments (f605a40)
+- sync i18n catalogs and product design for direct chat right sidebar (353e9c1)
+
+### Tests
+
+- **daemon:** clear host runtime file env in dual-daemon test (d05d73e)
+
+### Other Changes
+
+- Merge remote-tracking branch 'origin/main' (6d752c4)
+- **website:** build the Astro site and deploy dist (62fcf35)
+- Merge branch 'cowoo/refine-right-sidebar-agents' into main (effe9fd)
+
 ## [v0.12.0] - 2026-12-08
 
 Changes since `v0.11.0`:
