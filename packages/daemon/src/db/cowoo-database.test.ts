@@ -105,6 +105,41 @@ describe('CowooDatabase', () => {
     }
   })
 
+  it('backfills each thread last user message time from existing messages', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'cowoo-user-activity-migration-'))
+    const path = join(directory, 'cowoo.db')
+    try {
+      const legacy = new CowooDatabase(path)
+      try {
+        legacy.db.exec(`
+          ALTER TABLE threads DROP COLUMN last_user_message_at;
+          DELETE FROM schema_migrations WHERE version = 23;
+          INSERT INTO projects (id, name, repos_json, default_workspace_mode, created_at, updated_at) VALUES ('p', 'Demo', '[]', 'local', 1, 1);
+          INSERT INTO threads (id, project_id, title, status, created_at, updated_at)
+          VALUES ('task', 'p', 'Task', 'idle', 1, 1), ('empty', 'p', 'Empty', 'idle', 1, 1);
+          INSERT INTO messages (id, thread_id, sender_type, created_at)
+          VALUES ('u1', 'task', 'user', 5), ('a1', 'task', 'agent', 9), ('u2', 'task', 'user', 7);
+        `)
+      } finally {
+        legacy.close()
+      }
+
+      const migrated = new CowooDatabase(path)
+      try {
+        expect(
+          migrated.db.prepare('SELECT id, last_user_message_at FROM threads ORDER BY id').all()
+        ).toEqual([
+          { id: 'empty', last_user_message_at: null },
+          { id: 'task', last_user_message_at: 7 }
+        ])
+      } finally {
+        migrated.close()
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
   it('requeues legacy manual handoffs and preserves pauses in automatic threads', () => {
     const directory = mkdtempSync(join(tmpdir(), 'cowoo-relay-migration-'))
     const path = join(directory, 'cowoo.db')

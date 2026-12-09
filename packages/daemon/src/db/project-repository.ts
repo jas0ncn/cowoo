@@ -263,10 +263,14 @@ export class ProjectRepository {
   }
 
   listProjectThreads(projectId: string): Thread[] {
-    const rows = this.db
-      .prepare(`${threadWithActivity} WHERE project_id = ? ORDER BY pinned DESC, updated_at DESC`)
-      .all(projectId) as unknown as ThreadRow[]
+    const sql = `${threadWithActivity} WHERE project_id = ? ORDER BY pinned DESC, COALESCE(last_user_message_at, created_at) DESC, updated_at DESC`
+    const rows = this.db.prepare(sql).all(projectId) as unknown as ThreadRow[]
     return rows.map(rowToThread)
+  }
+
+  touchThreadUserMessage(threadId: string, at: number = Date.now()): Thread | null {
+    this.db.prepare('UPDATE threads SET last_user_message_at = ? WHERE id = ?').run(at, threadId)
+    return this.getThreadById(threadId)
   }
 
   getThreadById(threadId: string): Thread | null {

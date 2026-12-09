@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { migratePiHistory } from './pi-history.js'
 import { migratePiRpc } from './pi-rpc-migration.js'
 import { migrateAssigneeRouting } from './migrate-assignee-routing.js'
+import { migrateThreadUserActivity } from './migrate-thread-user-activity.js'
 import { withTransaction } from './row-mappers.js'
 
 const INITIAL_SCHEMA_SQL = `
@@ -17,8 +18,7 @@ CREATE TABLE IF NOT EXISTS projects (
   name                   TEXT NOT NULL,
   repos_json             TEXT NOT NULL,
   default_workspace_mode TEXT NOT NULL DEFAULT 'local',
-  created_at             INTEGER NOT NULL,
-  updated_at             INTEGER NOT NULL
+  created_at             INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS agents (
@@ -31,8 +31,7 @@ CREATE TABLE IF NOT EXISTS agents (
   transport      TEXT NOT NULL,
   model          TEXT,
   config_json    TEXT NOT NULL DEFAULT '{}',
-  created_at     INTEGER NOT NULL,
-  updated_at     INTEGER NOT NULL
+  created_at     INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS project_global_agents (
@@ -364,6 +363,7 @@ export class CowooDatabase {
     migratePiRpc(this.db)
     migratePiHistory(this.db)
     migrateAssigneeRouting(this.db)
+    migrateThreadUserActivity(this.db)
   }
 
   close(): void {

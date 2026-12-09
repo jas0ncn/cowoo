@@ -70,8 +70,7 @@ export class ThreadTurnRunner {
   }
 
   removeQueuedTurn(threadId: string, queueId: string): boolean {
-    const removed = this.turnQueue.remove(threadId, queueId)
-    if (!removed) return false
+    if (!this.turnQueue.remove(threadId, queueId)) return false
     this.broadcastQueue(threadId)
     return true
   }
@@ -102,9 +101,7 @@ export class ThreadTurnRunner {
     this.turnQueue.clearThread(threadId)
     this.broadcastQueue(threadId)
     let aborted = false
-    for (const messageId of this.activeTurns.keys()) {
-      if (this.abortTurn(threadId, messageId)) aborted = true
-    }
+    for (const id of this.activeTurns.keys()) aborted = this.abortTurn(threadId, id) || aborted
     return aborted
   }
 
@@ -203,6 +200,8 @@ export class ThreadTurnRunner {
     const busyTargets = recipients.filter((a) => Boolean(this.findActiveAgentTurn(thread.id, a.id)))
     const isFirstUserMessage = !hasUserMessagesInThread(this.deps.db, thread.id)
     const now = Date.now()
+    const touchedThread = this.deps.repository.touchThreadUserMessage(thread.id, now)
+    if (touchedThread) this.deps.broadcast({ kind: 'thread_updated', thread: touchedThread })
     const userMessage = idleTargets.length
       ? this.recordUserMessage(
           thread.id,

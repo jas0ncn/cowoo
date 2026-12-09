@@ -57,7 +57,12 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
     () =>
       projectThreads
         .filter((thread) => !thread.directAgentId)
-        .toSorted((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt),
+        .toSorted(
+          (a, b) =>
+            Number(b.pinned) - Number(a.pinned) ||
+            (b.lastUserMessageAt ?? b.createdAt) - (a.lastUserMessageAt ?? a.createdAt) ||
+            b.updatedAt - a.updatedAt
+        ),
     [projectThreads]
   )
   const activeDirectAgentId = useMemo(

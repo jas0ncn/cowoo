@@ -187,6 +187,31 @@ describe('ProjectRepository', () => {
     }
   })
 
+  it('orders task threads by the most recent user message while pinning first', () => {
+    const db = new CowooDatabase(':memory:')
+    try {
+      const repo = new ProjectRepository(db.db, resolveCowooPaths())
+      db.db.exec(
+        "INSERT INTO projects (id, name, repos_json, default_workspace_mode, created_at, updated_at) VALUES ('p', 'Demo', '[]', 'local', 1, 1)"
+      )
+      const first = repo.createThread({ projectId: 'p' })
+      const second = repo.createThread({ projectId: 'p' })
+
+      repo.touchThreadUserMessage(first.id, 100)
+      repo.touchThreadUserMessage(second.id, 200)
+      expect(repo.listProjectThreads('p').map((thread) => thread.id)).toEqual([second.id, first.id])
+      expect(repo.getThreadById(first.id)?.lastUserMessageAt).toBe(100)
+
+      repo.touchThreadUserMessage(first.id, 300)
+      expect(repo.listProjectThreads('p').map((thread) => thread.id)).toEqual([first.id, second.id])
+
+      repo.updateThread(second.id, { pinned: true })
+      expect(repo.listProjectThreads('p').map((thread) => thread.id)).toEqual([second.id, first.id])
+    } finally {
+      db.close()
+    }
+  })
+
   it('lets only the first addressed session replace a provisional title and preserves explicit titles', () => {
     const db = new CowooDatabase(':memory:')
     try {
