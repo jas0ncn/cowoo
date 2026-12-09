@@ -36,6 +36,9 @@ export const ThreadComposer = memo(function ThreadComposer({
   const { t } = useTranslation()
   const editor = useRef<EditorView | null>(null)
   const roster = useWorkspaceStore((s) => s.agentsByProject[projectId] ?? EMPTY_AGENTS)
+  const thread = useWorkspaceStore((s) =>
+    threadId ? s.threadsByProject[projectId]?.find((item) => item.id === threadId) : undefined
+  )
   const agents = useMemo(() => roster.filter((agent) => agent.archivedAt == null), [roster])
   const isSending = useThreadMessagesStore((s) => Boolean(s.sendingByThread[threadId]))
   const errorMessage = useThreadMessagesStore((s) => s.errorByThread[threadId] ?? null)
@@ -46,17 +49,20 @@ export const ThreadComposer = memo(function ThreadComposer({
   const [sendError, setSendError] = useState('')
   const { savingOptions, onChangeModel, onPermission } = useComposerAgentOptions(
     projectId,
+    threadId,
+    directAgent,
     setSendError
   )
   const attachments = useComposerAttachments(draftKey)
-  const { picker, recipients, activeTarget, hasMention } = useComposerRouting({
+  const { picker, recipients, pickerAgents, activeTarget, hasMention } = useComposerRouting({
     agents,
     draft,
     directAgent,
     defaultAgent: preferred.agent,
     editor,
     projectId,
-    threadId
+    threadId,
+    thread
   })
   const { sessionDragOver, containerHandlers } = useComposerSessionDrop({
     editor,
@@ -193,7 +199,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           </div>
           <ComposerActionBar
             draftKey={draftKey}
-            pickerAgents={recipients}
+            pickerAgents={pickerAgents}
             savingOptions={savingOptions}
             canSend={canSend && !isSubmitting}
             isRunning={isRunning}

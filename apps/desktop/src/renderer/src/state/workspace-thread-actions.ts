@@ -23,6 +23,7 @@ type ThreadActions = Pick<
   | 'archiveThread'
   | 'unarchiveThread'
   | 'updateThread'
+  | 'updateThreadAgentOptions'
   | 'deleteThread'
   | 'removeThread'
 >
@@ -166,6 +167,21 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
       method: 'PATCH',
       body: JSON.stringify(patch)
     })
+    get().upsertThread(thread)
+    return thread
+  },
+
+  async updateThreadAgentOptions(threadId, patch) {
+    const daemon = get().daemon
+    if (!daemon) return null
+    const { thread } = await daemonFetch<{ thread: Thread }>(
+      daemon,
+      `/api/threads/${threadId}/agent-options`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(patch)
+      }
+    )
     get().upsertThread(thread)
     return thread
   }

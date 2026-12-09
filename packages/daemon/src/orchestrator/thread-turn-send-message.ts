@@ -1,5 +1,6 @@
 import {
   displayStructuredAgentMentions,
+  resolveThreadAgent,
   type Message,
   type Project,
   type QueuedTurnItem,
@@ -56,7 +57,11 @@ export function sendUserMessage(
 
   const otherMentionedAgents =
     mentions.length > 1 ? mentions.slice(1).map(({ name }) => name) : undefined
-  const reasoning = resolveMessageReasoning(host.deps, [agent], input).get(agent.id)
+  const reasoning = resolveMessageReasoning(
+    host.deps,
+    [resolveThreadAgent(agent, thread)],
+    input
+  ).get(agent.id)
   const attachments = input.attachments ?? []
   const diffReferences = input.diffReferences ?? []
   const busy = host.findActiveAgentTurn(thread.id, agent.id)

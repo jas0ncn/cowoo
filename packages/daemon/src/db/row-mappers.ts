@@ -1,4 +1,5 @@
 import {
+  ThreadAgentOverridesSchema,
   displayStructuredAgentMentions,
   summarizeTurnSteps,
   type ThreadActivity
@@ -58,6 +59,7 @@ export interface ThreadRow {
   workspace_mode: WorkspaceMode
   local_workspace_subpath?: string | null
   worktrees_json: string
+  agent_overrides_json?: string | null
   pinned: number
   status: Thread['status']
   archived_at?: number | null
@@ -121,10 +123,22 @@ export function rowToAgent(row: AgentRow): Agent {
   }
 }
 
+function parseThreadAgentOverrides(raw: string | null | undefined): Thread['agentOverrides'] {
+  if (!raw) return undefined
+  try {
+    const parsed = ThreadAgentOverridesSchema.safeParse(JSON.parse(raw))
+    if (!parsed.success || Object.keys(parsed.data).length === 0) return undefined
+    return parsed.data
+  } catch {
+    return undefined
+  }
+}
+
 export function rowToThread(row: ThreadRow): Thread {
   const preview = row.latest_text_message
     ? (JSON.parse(row.latest_text_message) as ThreadActivity['latestTextMessage'])
     : undefined
+  const agentOverrides = parseThreadAgentOverrides(row.agent_overrides_json)
 
   return {
     id: row.id,
@@ -134,6 +148,7 @@ export function rowToThread(row: ThreadRow): Thread {
     workspaceMode: row.workspace_mode,
     ...(row.local_workspace_subpath ? { localWorkspaceSubpath: row.local_workspace_subpath } : {}),
     worktrees: JSON.parse(row.worktrees_json) as Thread['worktrees'],
+    ...(agentOverrides && { agentOverrides }),
     pinned: row.pinned === 1,
     ...(row.last_completed_at != null && { lastCompletedAt: row.last_completed_at }),
     ...(row.last_user_message_at != null && { lastUserMessageAt: row.last_user_message_at }),

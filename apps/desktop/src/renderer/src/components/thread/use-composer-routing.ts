@@ -1,6 +1,7 @@
 import type { EditorView } from '@codemirror/view'
-import type { Agent } from '@cowoo/shared'
-import { messageAgentMentions } from '@cowoo/shared'
+import { resolveThreadAgent, type Agent, type Thread } from '@cowoo/shared'
+import { useMemo } from 'react'
+import { findMentionedAgents } from './composer-mention-parser'
 import { useComposerPicker } from './use-composer-picker'
 
 interface ComposerRoutingParams {
@@ -11,6 +12,7 @@ interface ComposerRoutingParams {
   readonly editor: React.RefObject<EditorView | null>
   readonly projectId: string
   readonly threadId: string
+  readonly thread?: Thread
 }
 
 export function useComposerRouting({
@@ -20,23 +22,34 @@ export function useComposerRouting({
   defaultAgent,
   editor,
   projectId,
-  threadId
+  threadId,
+  thread
 }: ComposerRoutingParams) {
   const picker = useComposerPicker({ editor, agents, directAgent, projectId, threadId, draft })
-  const first = messageAgentMentions(
-    draft,
-    agents.map(({ name }) => name)
-  )[0]
-  const activeTarget =
-    directAgent ??
-    (first
-      ? agents.find((agent) => agent.name.toLowerCase() === first.name.toLowerCase())
-      : defaultAgent)
+  const mentioned = directAgent ? [] : findMentionedAgents(draft, agents)
+  const first = mentioned[0]
+  const activeTarget = directAgent ?? first ?? defaultAgent
+  const rawPickerAgents = directAgent
+    ? [directAgent]
+    : mentioned.length > 0
+      ? mentioned
+      : activeTarget
+        ? [activeTarget]
+        : []
+  const recipients = useMemo(
+    () => (activeTarget ? [resolveThreadAgent(activeTarget, thread)] : []),
+    [activeTarget, thread]
+  )
+  const pickerAgents = useMemo(
+    () => rawPickerAgents.map((agent) => resolveThreadAgent(agent, thread)),
+    [rawPickerAgents, thread]
+  )
 
   return {
     picker,
     activeTarget,
     hasMention: Boolean(first),
-    recipients: activeTarget ? [activeTarget] : []
+    recipients,
+    pickerAgents
   }
 }

@@ -10,6 +10,7 @@ import type {
   ThreadStatus,
   UpdateAgentInput,
   UpdateProjectInput,
+  UpdateThreadAgentOptionsInput,
   UpdateThreadInput
 } from '@cowoo/shared'
 export interface WorkspaceState {
@@ -53,6 +54,10 @@ export interface WorkspaceState {
   deleteThread(thread: Thread): Promise<void>
   removeThread(projectId: string, threadId: string): void
   updateThread(threadId: string, patch: UpdateThreadInput): Promise<Thread | null>
+  updateThreadAgentOptions(
+    threadId: string,
+    patch: UpdateThreadAgentOptionsInput
+  ): Promise<Thread | null>
   createAgent(
     projectId: string,
     input: CreateProjectAgentInput & { welcomeMessage: string }

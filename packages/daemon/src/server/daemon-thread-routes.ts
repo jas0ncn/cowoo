@@ -6,6 +6,7 @@ import {
   SendMessageInputSchema,
   SetupThreadWorktreeInputSchema,
   ThreadMessageCursorSchema,
+  UpdateThreadAgentOptionsInputSchema,
   usageRepositoryCount,
   type DaemonWsEvent
 } from '@cowoo/shared'
@@ -13,6 +14,7 @@ import { z } from 'zod'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
+import { updateThreadAgentOptionsRow } from '../db/thread-agent-options-store.js'
 import { getHandoffById } from '../orchestrator/handoff-dispatcher.js'
 import { listThreadMessagePage } from '../orchestrator/thread-message-store.js'
 import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
@@ -94,6 +96,27 @@ export function registerThreadRoutes(
   })
 
   registerThreadLifecycleRoutes(app, { paths, db, repository, turnRunner, broadcast })
+
+  app.patch('/api/threads/:threadId/agent-options', async (c) => {
+    const body = await readJsonBody(c)
+    if (!body.ok) return body.response
+    const parsed = UpdateThreadAgentOptionsInputSchema.safeParse(body.data)
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    const thread = repository.getThreadById(c.req.param('threadId'))
+    if (!thread) return c.json({ error: 'Thread not found' }, 404)
+    if (isThreadArchived(thread)) return c.json({ error: 'Thread is archived.' }, 409)
+    const agent = repository
+      .listProjectAgents(thread.projectId)
+      .find((item) => item.id === parsed.data.agentId)
+    if (!agent) return c.json({ error: 'Agent not found in thread project' }, 404)
+    const ok = updateThreadAgentOptionsRow(db, thread, agent, parsed.data)
+    const updated = ok
+      ? (repository.getThreadWithActivityById(thread.id) ?? repository.getThreadById(thread.id))
+      : null
+    if (!updated) return c.json({ error: 'Thread not found' }, 404)
+    broadcast({ kind: 'thread_updated', thread: updated })
+    return c.json({ thread: updated })
+  })
 
   app.post('/api/threads/:threadId/worktrees', async (c) => {
     const body = await readJsonBody(c)

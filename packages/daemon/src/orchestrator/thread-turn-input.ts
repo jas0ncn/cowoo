@@ -5,6 +5,7 @@ import { buildCowooMcpStdioSpecs } from '../mcp/cowoo-mcp-launcher.js'
 import {
   defaultAgentPermission,
   engineDisplayName,
+  resolveThreadAgent,
   type Agent,
   type DiffQuoteReference,
   type Project,
@@ -246,6 +247,8 @@ export async function buildThreadTurnInput(
     bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal)
   }
 
+  const effectiveAgent = resolveThreadAgent(agent, thread)
+
   return {
     turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
     engine: agent.engine,
@@ -263,11 +266,11 @@ export async function buildThreadTurnInput(
     }),
     forkSession: forkAt ? true : params.forkSession,
     forkAt: forkAt?.tid,
-    ...currentAgentTurnModel(deps, agent, params.reasoning),
+    ...currentAgentTurnModel(deps, effectiveAgent, params.reasoning),
     executableOverride: engineCli?.executableOverride,
     extraArgs,
     env: extraEnv,
-    permissionMode: currentAgentPermission(deps, agent),
+    permissionMode: currentAgentPermission(deps, effectiveAgent),
     mcpServers: buildCowooMcpStdioSpecs({
       url: deps.getDaemonUrl(),
       bearerToken,

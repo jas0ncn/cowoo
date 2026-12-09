@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { WorkspaceModeSchema } from './project-schema.js'
-import { EngineKindSchema, TransportKindSchema } from './agent-schema.js'
+import {
+  AgentPermissionModeSchema,
+  EngineKindSchema,
+  TransportKindSchema,
+  type Agent
+} from './agent-schema.js'
 
 export const ThreadStatusSchema = z.enum(['idle', 'running', 'paused_guard', 'archived'])
 export type ThreadStatus = z.infer<typeof ThreadStatusSchema>
@@ -45,6 +50,26 @@ export const ProjectSubdirectoriesResponseSchema = z.object({
 })
 export type ProjectSubdirectoriesResponse = z.infer<typeof ProjectSubdirectoriesResponseSchema>
 
+export const ThreadAgentOverrideSchema = z.object({
+  model: z.string().nullable().optional(),
+  permissionMode: AgentPermissionModeSchema.nullable().optional()
+})
+export type ThreadAgentOverride = z.infer<typeof ThreadAgentOverrideSchema>
+
+export const ThreadAgentOverridesSchema = z.record(z.string().min(1), ThreadAgentOverrideSchema)
+export type ThreadAgentOverrides = z.infer<typeof ThreadAgentOverridesSchema>
+
+export const UpdateThreadAgentOptionsInputSchema = z
+  .object({
+    agentId: z.string().min(1),
+    model: z.string().nullable().optional(),
+    permissionMode: AgentPermissionModeSchema.nullable().optional()
+  })
+  .refine((data) => data.model !== undefined || data.permissionMode !== undefined, {
+    message: 'At least one option must be provided'
+  })
+export type UpdateThreadAgentOptionsInput = z.infer<typeof UpdateThreadAgentOptionsInputSchema>
+
 export const ThreadSchema = z.object({
   id: z.string().min(1),
   projectId: z.string().min(1),
@@ -54,6 +79,7 @@ export const ThreadSchema = z.object({
   workspaceMode: WorkspaceModeSchema,
   localWorkspaceSubpath: z.string().min(1).optional(),
   worktrees: z.array(WorktreeRefSchema),
+  agentOverrides: ThreadAgentOverridesSchema.optional(),
   status: ThreadStatusSchema,
   archivedAt: z.number().int().nullable().optional(),
   lastCompletedAt: z.number().int().optional(),
@@ -63,6 +89,22 @@ export const ThreadSchema = z.object({
   updatedAt: z.number().int()
 })
 export type Thread = z.infer<typeof ThreadSchema>
+
+export function resolveThreadAgent(
+  agent: Agent,
+  thread?: Pick<Thread, 'agentOverrides'> | null
+): Agent {
+  const override = thread?.agentOverrides?.[agent.id]
+  if (!override) return agent
+  const hasModel = Object.prototype.hasOwnProperty.call(override, 'model')
+  const hasPermission = Object.prototype.hasOwnProperty.call(override, 'permissionMode')
+  if (!hasModel && !hasPermission) return agent
+  return {
+    ...agent,
+    ...(hasModel ? { model: override.model ?? null } : {}),
+    ...(hasPermission ? { permissionMode: override.permissionMode ?? undefined } : {})
+  }
+}
 
 export function isThreadArchived(
   thread: Pick<Thread, 'status' | 'archivedAt'> | null | undefined
