@@ -128,6 +128,10 @@ export function registerFileBrowserRoutes(
         )
       if (c.req.param('operation') === 'tree')
         return c.json({ entries: await listWorkspaceDirectory(workspace, path) })
+      if (c.req.param('operation') === 'resolve' && path) {
+        if (path.includes('\0')) return c.json({ error: 'Invalid file path' }, 400)
+        return c.json({ localPath: resolveWorkspaceFileTargetPath(workspace, path) })
+      }
       if (c.req.param('operation') === 'preview' && path)
         return c.json(await previewFile(workspace, path))
       if (c.req.param('operation') === 'blame' && path)

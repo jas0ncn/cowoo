@@ -70,8 +70,15 @@ export async function listWorkspaceDirectory(
   )
 }
 
+function expandTilde(path: string): string {
+  if (path === '~') return homedir()
+  if (path.startsWith('~/') || path.startsWith('~\\')) return join(homedir(), path.slice(2))
+  return path
+}
+
 function resolveFilePath(workspace: FileWorkspace, path: string) {
-  const input = path.startsWith(`~${sep}`) ? join(homedir(), path.slice(2)) : path
+  if (path.includes('\0')) throw new Error('Invalid file path')
+  const input = expandTilde(path)
   const requested = resolve(workspace.root, input)
   const localPath = relative(workspace.root, requested)
   const [alias, ...parts] = localPath.split(sep)
@@ -154,6 +161,7 @@ export async function previewFile(
 ): Promise<FileBrowserPreview> {
   const { requested, target } = resolveFilePath(workspace, path)
   const canonical = await realpath(target)
+  const info = await stat(canonical)
   let logical: string | null = null
   for (const mount of workspace.mounts) {
     for (const base of [join(workspace.root, mount.name), mount.path]) {
@@ -167,9 +175,13 @@ export async function previewFile(
   }
   const location = {
     path: logical === null ? canonical : requested,
-    workspacePath: logical ?? (await workspacePath(workspace, canonical))
+    workspacePath: logical ?? (await workspacePath(workspace, canonical)),
+    localPath: target,
+    isDirectory: info.isDirectory()
   }
-  if (imageTypes[extname(canonical).toLowerCase()]) return { ...location, kind: 'image' }
+  if (!info.isDirectory() && imageTypes[extname(canonical).toLowerCase()]) {
+    return { ...location, kind: 'image' }
+  }
   try {
     const { content, revision } = await readTextFile(canonical)
     return { ...location, content, revision }

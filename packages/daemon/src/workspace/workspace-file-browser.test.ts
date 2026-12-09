@@ -1,11 +1,12 @@
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { expect, it } from 'vitest'
 import {
   listWorkspaceDirectory,
   previewFile,
   readPreviewImage,
+  resolveWorkspaceFileTargetPath,
   saveFile
 } from './workspace-file-browser.js'
 
@@ -129,6 +130,107 @@ it('uses configured mounts for files listed under a missing or stale workspace l
     await expect(previewFile(workspace, entry.path)).resolves.toMatchObject({
       content: 'enabled = false'
     })
+  } finally {
+    await rm(temp, { recursive: true, force: true })
+  }
+})
+
+it('resolves localPath and isDirectory accurately across local, subpath, worktree, symlink, and external targets', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'cowoo-file-localpath-'))
+  try {
+    const localRoot = join(temp, 'workspace-0')
+    const mainRepo = join(temp, 'main-repo')
+    const subpathDir = join(mainRepo, 'packages', 'daemon')
+    const worktreeRoot = join(temp, 'thread-wt-workspace')
+    const worktreeRepo = join(temp, 'wt-repo')
+    const externalDir = join(temp, 'external')
+    const appBundle = join(mainRepo, 'dist', 'mac-arm64', 'Cowoo.app')
+    await Promise.all([
+      mkdir(localRoot, { recursive: true }),
+      mkdir(subpathDir, { recursive: true }),
+      mkdir(worktreeRoot, { recursive: true }),
+      mkdir(worktreeRepo, { recursive: true }),
+      mkdir(externalDir, { recursive: true }),
+      mkdir(join(appBundle, 'Contents'), { recursive: true })
+    ])
+    await symlink(mainRepo, join(localRoot, 'cowoo'), 'dir')
+    await symlink(worktreeRepo, join(worktreeRoot, 'cowoo'), 'dir')
+    await writeFile(join(subpathDir, 'index.ts'), 'export const ok = true\n')
+    await writeFile(join(worktreeRepo, 'index.ts'), 'export const wt = true\n')
+    await writeFile(join(externalDir, 'ext.md'), '# External\n')
+    await symlink(join(externalDir, 'ext.md'), join(mainRepo, 'link-to-ext.md'))
+    await symlink(join(temp, 'missing-target.txt'), join(mainRepo, 'broken-link'))
+
+    const localWorkspace = { root: localRoot, mounts: [{ name: 'cowoo', path: mainRepo }] }
+    const localPreview = await previewFile(localWorkspace, './cowoo/packages/daemon/index.ts')
+    expect(localPreview).toMatchObject({
+      path: join(localRoot, 'cowoo', 'packages', 'daemon', 'index.ts'),
+      workspacePath: 'cowoo/packages/daemon/index.ts',
+      localPath: join(mainRepo, 'packages', 'daemon', 'index.ts'),
+      isDirectory: false
+    })
+
+    // User symlink inside the repository preserves its in-repo localPath for reveal.
+    const symlinkPreview = await previewFile(localWorkspace, 'cowoo/link-to-ext.md')
+    expect(symlinkPreview).toMatchObject({
+      workspacePath: 'cowoo/link-to-ext.md',
+      localPath: join(mainRepo, 'link-to-ext.md'),
+      isDirectory: false
+    })
+
+    // Bundle directory returns unsupported preview with isDirectory: true.
+    const bundlePreview = await previewFile(localWorkspace, './cowoo/dist/mac-arm64/Cowoo.app')
+    expect(bundlePreview).toMatchObject({
+      kind: 'unsupported',
+      workspacePath: 'cowoo/dist/mac-arm64/Cowoo.app',
+      localPath: appBundle,
+      isDirectory: true
+    })
+
+    // Local subpath mount resolves directly into the thread-locked subdirectory.
+    const subpathWorkspace = { root: localRoot, mounts: [{ name: 'daemon', path: subpathDir }] }
+    expect(await previewFile(subpathWorkspace, 'daemon/index.ts')).toMatchObject({
+      workspacePath: 'daemon/index.ts',
+      localPath: join(subpathDir, 'index.ts'),
+      isDirectory: false
+    })
+
+    // Worktree mount resolves strictly to the isolated worktree path, never the main repo.
+    const worktreeWorkspace = {
+      root: worktreeRoot,
+      mounts: [{ name: 'cowoo', path: worktreeRepo }]
+    }
+    expect(await previewFile(worktreeWorkspace, 'cowoo/index.ts')).toMatchObject({
+      workspacePath: 'cowoo/index.ts',
+      localPath: join(worktreeRepo, 'index.ts'),
+      isDirectory: false
+    })
+
+    // External absolute path keeps its local target outside workspace mounts.
+    const externalPreview = await previewFile(localWorkspace, join(externalDir, 'ext.md'))
+    expect(externalPreview).toMatchObject({
+      workspacePath: null,
+      localPath: join(externalDir, 'ext.md'),
+      isDirectory: false
+    })
+
+    // Target resolution expands tilde paths, preserves special characters and broken symlinks, and rejects null bytes.
+    expect(resolveWorkspaceFileTargetPath(localWorkspace, '~')).toBe(homedir())
+    expect(resolveWorkspaceFileTargetPath(localWorkspace, '~/Downloads/a #1 (2) %3.pdf')).toBe(
+      join(homedir(), 'Downloads', 'a #1 (2) %3.pdf')
+    )
+    expect(resolveWorkspaceFileTargetPath(localWorkspace, '~\\Downloads\\test.txt')).toBe(
+      join(homedir(), 'Downloads\\test.txt')
+    )
+    expect(resolveWorkspaceFileTargetPath(localWorkspace, 'cowoo/broken-link')).toBe(
+      join(mainRepo, 'broken-link')
+    )
+    expect(
+      resolveWorkspaceFileTargetPath(localWorkspace, 'cowoo/中文 文件夹 (1) #2 %3/file.txt')
+    ).toBe(join(mainRepo, '中文 文件夹 (1) #2 %3', 'file.txt'))
+    expect(() => resolveWorkspaceFileTargetPath(localWorkspace, 'cowoo/bad\0path')).toThrow(
+      'Invalid file path'
+    )
   } finally {
     await rm(temp, { recursive: true, force: true })
   }
