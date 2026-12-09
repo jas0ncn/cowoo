@@ -248,6 +248,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
           config: { 'sandbox_workspace_write.writable_roots': input.workspaceMountPaths ?? [] }
         }
         let threadId = input.resumeHandle?.nativeSessionId ?? ''
+        let sessionModel: string | undefined
         let nativeTitle: string | null | undefined
         if (threadId) {
           try {
@@ -263,6 +264,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
               input.forkSession
             )
             threadId = session.id
+            sessionModel = session.model
             nativeTitle = session.name
           } catch (error) {
             if (!input.signal.aborted) {
@@ -282,14 +284,17 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
                 : {})
             },
             input.signal
-          )) as { thread?: { id?: string; name?: string | null } }
+          )) as { model?: string; thread?: { id?: string; name?: string | null } }
           if (!started?.thread?.id) {
             throw new Error('Codex app-server did not return thread.id from thread/start.')
           }
+          sessionModel = started.model
           nativeTitle = started.thread.name
           threadId = started.thread.id
         }
 
+        if (!input.model && typeof sessionModel === 'string' && sessionModel)
+          channel.push({ type: 'turn_model', model: sessionModel })
         parentThreadId = threadId
         diagnostics.mark('session_ready')
         channel.push({ type: 'session_init', nativeSessionId: threadId })

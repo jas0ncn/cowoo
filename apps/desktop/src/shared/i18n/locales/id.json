@@ -179,6 +179,9 @@
     "ultra": "Ultra"
   },
   "workspace": {
+    "threadCreatedFrom": "Dibuat oleh {{agent}} dari <sourceLink>{{thread}}</sourceLink>.",
+    "threadCreatedFromDirect": "Dibuat dari obrolan pribadi dengan <sourceLink>{{agent}}</sourceLink>.",
+    "threadLinkUnavailable": "Utas ini tidak tersedia.",
     "welcomeTitle": "Ruang Kerja Cowoo",
     "localEngines": "Deteksi mesin lokal",
     "installed": "Terpasang",
@@ -187,7 +190,6 @@
     "assignTo": "Tetapkan ke",
     "addAssignee": "Tambah penerima",
     "removeAssignee": "Hapus {{name}}",
-    "assignedTo": "Ditetapkan ke",
     "mentionHeader": "Sebut agen, keterampilan, file, atau folder",
     "mentionAgent": "Sebut agen (@)",
     "contextWindow": "Jendela konteks",
@@ -527,11 +529,6 @@
     "notifyModeOff": "Nonaktif",
     "notifyModeWhenUnfocused": "Saat tidak fokus",
     "notifyModeAlways": "Selalu",
-    "composerDispatch": "Cara penetapan tugas",
-    "composerDispatchHint": "Pilih cara menyapa agen: baris penerima eksplisit, atau sebutan @ cepat di pesan.",
-    "composerDispatchAssignee": "Penerima eksplisit",
-    "composerDispatchMention": "Sebutan @ cepat",
-    "chatNav": "Obrolan",
     "chat": "Obrolan",
     "composerGroup": "Composer"
   },

@@ -24,7 +24,7 @@ export async function buildAgentSystemContext(
     mode: Thread['workspaceMode']
     inheritedInstructions?: readonly InheritedProjectInstruction[]
   },
-  directChat: boolean
+  thread: Thread
 ): Promise<string> {
   const [identity, memoryIndex] = (
     await Promise.all([memoryStore.readIdentity(agent), memoryStore.readMemoryIndex(agent)])
@@ -34,15 +34,19 @@ export async function buildAgentSystemContext(
     mounts.length === 0
       ? 'No directories are mounted in this workspace.'
       : `Cowoo assembled this workspace from the following directories. Search each listed directory explicitly; tools may skip symlinks. For Git operations, use git -C with the repository directory. Look for repository instructions and manifests inside each mount.\n${mounts.map((m) => `  ./${m.name}/ -> ${m.path}`).join('\n')}`
-  const roster = formatProjectRoster(teammates)
+  const directChat = Boolean(thread.directAgentId)
+  const roster = formatProjectRoster(teammates.filter((teammate) => teammate.id !== agent.id))
 
   const sections = [
     `You are "${agent.name}", a teammate in Cowoo project "${project.name}". Speak in your own name and take responsibility for your work.`,
-    'The Cowoo Manager handles project-level planning, staffing and workspace setup. The teammate assigned a task owns its implementation and verification. When delegation is requested for a subtask, use your own engine’s native subagent tool if available, then review its result yourself. If the tool is unavailable, carry out the work yourself or explain the limitation when the user specifically requires delegation. Do not launch a nested CLI or hand off to the Manager to obtain a temporary worker or cheaper model. Use Cowoo handoffs for work that belongs to another project teammate.',
+    'The Cowoo Manager handles project-level planning, staffing and workspace setup. The teammate assigned a task owns its implementation and verification. When delegation is requested for a subtask, use your own engine’s native subagent tool if available, then review its result yourself. If the tool is unavailable, carry out the work yourself or explain the limitation when the user specifically requires delegation. Do not launch a nested CLI or hand off to the Manager to obtain a temporary worker or cheaper model. Use send_message with an agent mention for work that belongs to another project teammate.',
     `Current working directory: ${cwd}\n${layout}`,
+    `You are working in the Cowoo thread "${thread.title || 'Untitled thread'}" (ID: ${thread.id}). Each agent has a separate session. If the user refers to earlier discussion, call read_current_thread_messages to read the shared conversation.`,
+    'The user sees only messages you publish with send_message. Cowoo does not deliver your native assistant text or final answer to the user. Whenever you owe the user a reply, call send_message with the complete user-facing answer before ending your turn. You may send multiple messages. Progress updates and relays do not replace the result. If the tool fails, the reply is undelivered. Once you have sent the complete answer, end your turn without repeating it.',
+    'Call create_thread only when the user explicitly asks to create a Cowoo thread. For each opening assignment, put <mention>@Agent Name<mention> first in a separate opening_messages entry. This also applies when you create a thread from a direct chat. A plain @Agent Name anywhere in the message also counts. Share the returned internal link in this conversation with send_message using [thread title](link), substituting the exact returned title and link.',
     directChat
-      ? 'This is a direct conversation with the user. Handoffs are unavailable.'
-      : `Project Roster (use handoff_to_agent to work with a teammate):\n${roster}\n\nIf the user's message addresses multiple agents, reply only to the part relevant to you—other mentioned agents are already responding independently. Do not speak on their behalf, add disclaimers about what they will answer, or hand off to them unless collaboration with another agent is actually needed.\n\nYour teammate cannot see your conversation history or tool results. Write each handoff so they can start from the handoff alone: explain what the user wants, the part you are asking this teammate to do, and what result would meet the request. Include the facts, decisions, and constraints they need.`
+      ? 'This is a direct conversation with the user. The thread cannot wake other agents.'
+      : `Teammates you can contact in this thread:\n${roster}\n\nTo wake a teammate, put their <mention>@Agent Name<mention> first in a send_message and explain their assignment. Send a separate message for each agent you need to wake. Delivery is asynchronous. Continue without waiting. To wake the sender with a reply, explicitly mention them in your own send_message. Both @Name and <mention>@Name<mention> address an agent. Write names without @ for context.`
   ]
 
   if (workspace.inheritedInstructions && workspace.inheritedInstructions.length > 0) {
@@ -119,7 +123,7 @@ export function appendTurnSystemNotes(
   if (options.otherMentionedAgents && options.otherMentionedAgents.length > 0) {
     const others = options.otherMentionedAgents.map((name) => `"${name}"`).join(', ')
     notes.push(
-      `This message also addresses ${others}, who are replying independently. Answer only for yourself ("${options.agentName}")—do not speak for them or comment on what they can or will answer, unless collaboration is needed.`
+      `Cowoo delivered this user message only to you, the first mentioned agent. The other mentioned agents (${others}) have not received it. First identify the work the user assigned to each teammate. As soon as you understand an assignment, relay it with a separate send_message naming only that recipient with <mention>@Agent Name<mention>. Include their specific task, constraints, dependencies and expected result. A reference to a person alone does not give them an assignment. Use names without @ for people mentioned as context and leave the rest of the request out of each relay. Send every assigned teammate their task before starting your own work. Then begin your part immediately without waiting for replies.`
     )
   }
   if (options.includeThreadTitle) {

@@ -1,11 +1,13 @@
+import { rowToMessage, withTransaction, type MessageRow } from '../db/row-mappers.js'
 import { prependPiHistory } from '../db/pi-history.js'
 import {
-  applyUnifiedAgentEventToMessage,
+  applyLiveTurnEvent,
   BuiltinEngineKindSchema,
   usageDuration,
   type Message,
   type TransportKind,
-  type UsageEvent
+  type UsageEvent,
+  type WorkingAgentItem
 } from '@cowoo/shared'
 import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import {
@@ -28,7 +30,11 @@ import type { ThreadTurnRunnerDeps } from './thread-turn-runner.js'
 export interface ActiveTurnRecord {
   readonly threadId: string
   readonly agentId: string
+  readonly agentName: string
+  readonly triggerMessageId?: string
+  engineStarted: boolean
   readonly controller: AbortController
+  snapshot: Message
   steered: boolean
 }
 
@@ -42,6 +48,29 @@ export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {
       () => this.tasks.delete(task),
       () => this.tasks.delete(task)
     )
+  }
+
+  listWorkingAgents(threadId: string, callerAgentId: string): WorkingAgentItem[] {
+    const working: WorkingAgentItem[] = []
+    for (const turn of this.values()) {
+      if (
+        turn.threadId !== threadId ||
+        turn.agentId === callerAgentId ||
+        !turn.engineStarted ||
+        turn.controller.signal.aborted ||
+        turn.snapshot.status !== 'streaming' ||
+        !turn.triggerMessageId
+      )
+        continue
+
+      working.push({
+        kind: 'agent_working',
+        agent_id: turn.agentId,
+        agent_name: turn.agentName,
+        trigger_message_id: turn.triggerMessageId
+      })
+    }
+    return working
   }
 
   async stop(): Promise<void> {
@@ -81,7 +110,6 @@ export async function runStreamingAgentTurn(context: {
   let workspaceSnapshot: WorkspaceGitSnapshot | null = null
   const startedAt = performance.now()
   const turnKey = `${thread.id}:${agent.id}:${message.id}`
-  let firstReplyTime: ReturnType<typeof usageDuration> | undefined
   let failureKind: Extract<UsageEvent, { name: 'agent_turn_finished' }>['failure_kind'] =
     'turn_setup_failed'
 
@@ -91,7 +119,11 @@ export async function runStreamingAgentTurn(context: {
     record = {
       threadId: thread.id,
       agentId: agent.id,
+      agentName: agent.name,
+      triggerMessageId: params.triggerMessageId,
+      engineStarted: false,
       controller: abortController,
+      snapshot: message,
       steered: false
     }
     // Register activeTurns synchronously before any await so immediate abort/queue calls observe it.
@@ -162,11 +194,15 @@ export async function runStreamingAgentTurn(context: {
     abortController.signal.throwIfAborted()
     const adapter = adapters[agent.transport]
     failureKind = 'engine_error'
+    if (turnInput.model) {
+      message.turnModel = turnInput.model
+      deps.db
+        .prepare('UPDATE messages SET turn_model = ? WHERE id = ?')
+        .run(turnInput.model, message.id)
+    }
+    record.engineStarted = true
     for await (const event of adapter.runTurn(turnInput)) {
       if (abortController.signal.aborted && event.type === 'error') break
-      if (event.type === 'message_delta' && event.text.trim() && !firstReplyTime) {
-        firstReplyTime = usageDuration(performance.now() - startedAt)
-      }
       if (event.type === 'error' && event.resumeFailure) failureKind = 'resume_failed'
       deps.broadcast({
         kind: 'agent_event',
@@ -175,6 +211,10 @@ export async function runStreamingAgentTurn(context: {
         agentId: agent.id,
         event
       })
+      if (event.type === 'turn_model')
+        deps.db
+          .prepare('UPDATE messages SET turn_model = ? WHERE id = ?')
+          .run(event.model, message.id)
       if (event.type === 'session_title') {
         const updated = deps.repository.applyThreadTitle(thread.id, event.title, agent.id)
         if (updated) deps.broadcast({ kind: 'thread_updated', thread: updated })
@@ -216,12 +256,14 @@ export async function runStreamingAgentTurn(context: {
             diffReferences,
             reasoning,
             otherMentionedAgents,
+            triggerMessageId: params.triggerMessageId,
             appendThreadTitlePrompt
           }),
           message.id
         )
       }
-      message = applyUnifiedAgentEventToMessage(message, event)
+      message = applyLiveTurnEvent(message, event)
+      record.snapshot = message
     }
     if (abortController.signal.aborted) {
       message.status = 'aborted'
@@ -237,7 +279,15 @@ export async function runStreamingAgentTurn(context: {
     }
     message.completedAt = Date.now()
   } finally {
-    if (agent.engine === 'pi') abortController.abort()
+    abortController.abort()
+    message.steps = []
+    const firstPublication = deps.db
+      .prepare('SELECT min(created_at) AS time FROM messages WHERE turn_id = ? AND thread_id = ?')
+      .get(message.id, message.threadId) as { time: number | null }
+    const firstReplyTime =
+      firstPublication.time === null
+        ? undefined
+        : usageDuration(firstPublication.time - message.createdAt)
     if (workspaceSnapshot) {
       try {
         await recordAgentTurnAttribution(deps.db, workspaceSnapshot, {
@@ -258,7 +308,13 @@ export async function runStreamingAgentTurn(context: {
         requestId: stale.requestId
       })
     }
-    updateMessageRow(deps.db, message)
+    const publications = withTransaction(deps.db, () => {
+      updateMessageRow(deps.db, message)
+      return deps.db
+        .prepare(`UPDATE messages SET turn_pending = 0, turn_model = ?
+      WHERE turn_id = ? AND turn_pending = 1 RETURNING *`)
+        .all(message.turnModel ?? null, message.id) as unknown as MessageRow[]
+    })
     deps.log?.({
       event: 'turn_finished',
       turnKey,
@@ -267,6 +323,9 @@ export async function runStreamingAgentTurn(context: {
       ...(message.status === 'error' && { failureKind })
     })
     deps.broadcast({ kind: 'message_updated', message })
+    for (const publication of publications) {
+      deps.broadcast({ kind: 'message_updated', message: rowToMessage(publication) })
+    }
     const engine = BuiltinEngineKindSchema.safeParse(agent.engine)
     deps.broadcast({
       kind: 'usage_event',

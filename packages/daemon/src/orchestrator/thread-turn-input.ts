@@ -41,6 +41,8 @@ export interface ThreadTurnRequest {
   readonly forkSession?: boolean
   readonly prompt: string
   readonly appendThreadTitlePrompt?: boolean
+  readonly relayId?: string
+  readonly triggerMessageId?: string
   readonly otherMentionedAgents?: readonly string[]
   readonly images?: readonly AgentTurnImageAttachment[]
   readonly fileAttachments?: readonly ResolvedFileAttachment[]
@@ -196,7 +198,7 @@ export async function buildThreadTurnInput(
     agent,
     teammates,
     { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
-    Boolean(thread.directAgentId)
+    thread
   )
   const resumeHandle = loadAgentSessionHandle(deps.db, thread.id, agent)
   const engineCli = deps.engineSettingsStore?.get(agent.engine)

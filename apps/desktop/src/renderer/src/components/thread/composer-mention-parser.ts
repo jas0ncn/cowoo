@@ -1,5 +1,6 @@
 import {
-  agentMentionPattern,
+  messageAgentMentions,
+  formatStructuredAgentMention,
   maskMarkdownCode,
   type HandoffEvent,
   type Message,
@@ -23,20 +24,21 @@ export function detectActiveMentionQuery(
   const beforeCaret = maskMarkdownCode(text).slice(0, safeCaret)
   const currentLine = beforeCaret.slice(beforeCaret.lastIndexOf('\n') + 1)
   if ((currentLine.match(/(?<!\\)`/g)?.length ?? 0) % 2 === 1) return null
-  const match = beforeCaret.match(/(?:^|[\s(\uff08])@([^@\n\r\t[\]]*)$/)
+  const match = beforeCaret.match(/(?:^|[\s(\uff08])@([^@<>\n\r\t[\]]*)$/)
   if (!match) {
     return null
   }
-  const query = match[1] ?? ''
+  const rawQuery = match[1] ?? ''
+  const query = rawQuery.trimEnd()
   const lower = query.toLowerCase()
-  if (query.endsWith(' ')) return null
+  if (query !== rawQuery && !agents.some(({ name }) => name.toLowerCase() === lower)) return null
   if (
     query.includes(' ') &&
     agents.some((a) => lower.startsWith(a.name.toLowerCase() + ' ')) &&
     !agents.some((a) => a.name.toLowerCase().startsWith(lower))
   )
     return null
-  const atIndex = safeCaret - query.length - 1
+  const atIndex = safeCaret - rawQuery.length - 1
   if (atIndex < 0 || text[atIndex] !== '@') {
     return null
   }
@@ -44,33 +46,36 @@ export function detectActiveMentionQuery(
 }
 
 export function findMentionedAgents(text: string, agents: readonly Agent[]): Agent[] {
-  const pattern = text && agentMentionPattern(agents.map((agent) => agent.name))
-  if (!pattern) return []
   const mentioned = new Set<Agent>()
-  for (const match of maskMarkdownCode(text).matchAll(pattern)) {
-    const agent = agents.find((item) => item.name.toLowerCase() === match[1]?.toLowerCase())
+  for (const { name } of messageAgentMentions(
+    text,
+    agents.map(({ name }) => name)
+  )) {
+    const agent = agents.find((item) => item.name.toLowerCase() === name.toLowerCase())
     if (agent) mentioned.add(agent)
   }
   return [...mentioned]
 }
 
-/** Replaces the active @query span (or inserts at caret) with "@AgentName ". */
+/** Replaces the active @query span (or inserts at caret) with a structured agent mention. */
 export function insertAgentMention(
   text: string,
   agentName: string,
-  range: { readonly start: number; readonly end: number },
-  agents: readonly Agent[] = []
+  range: { readonly start: number; readonly end: number }
+): { readonly nextText: string; readonly nextCaret: number } {
+  return insertMentionToken(text, formatStructuredAgentMention(agentName), range)
+}
+
+export function insertMentionToken(
+  text: string,
+  token: string,
+  range: { readonly start: number; readonly end: number }
 ): { readonly nextText: string; readonly nextCaret: number } {
   const prefix = text.slice(0, range.start)
   const suffix = text.slice(range.end)
   const needsLeadingSpace = prefix.length > 0 && !/[\s(\uff08]$/.test(prefix)
   const needsTrailingSpace = suffix.length === 0 || !/^\s/.test(suffix)
-  // End the selected name before prose can extend it into another roster entry.
-  const prefixName = `${agentName.toLowerCase()} `
-  const delimiter = agents.some((agent) => agent.name.toLowerCase().startsWith(prefixName))
-    ? ','
-    : ''
-  const insertion = `${needsLeadingSpace ? ' ' : ''}@${agentName}${delimiter}${needsTrailingSpace ? ' ' : ''}`
+  const insertion = `${needsLeadingSpace ? ' ' : ''}${token}${needsTrailingSpace ? ' ' : ''}`
   const nextText = `${prefix}${insertion}${suffix}`
   const nextCaret = prefix.length + insertion.length
   return { nextText, nextCaret }
@@ -81,10 +86,16 @@ export function insertAgentMention(
  * Used to decide whether the composer holds user-authored content, ignoring the leading mentions.
  */
 export function stripLeadingAgentMentions(text: string, agents: readonly Agent[]): string {
-  if (!agents.length) return text.trim()
-  const names = agents.map((agent) => agent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const leading = new RegExp(`^(?:\\s*@(?:${names.join('|')})(?=\\s|$|[.,!?;:)。，！？）])\\s*,?)+`, 'i')
-  return text.replace(leading, '').trim()
+  let end = 0
+  for (const mention of messageAgentMentions(
+    text,
+    agents.map(({ name }) => name)
+  )) {
+    if (text.slice(end, mention.index).trim()) break
+    if (!agents.some((agent) => agent.name.toLowerCase() === mention.name.toLowerCase())) break
+    end = mention.index + mention.length
+  }
+  return text.slice(end).trim()
 }
 
 /** A renamed recipient can still be identified by the ID stored with the message. */
@@ -100,18 +111,10 @@ export function lastAddressedAgent(
     'toAgentId' | 'createdAt' | 'status' | 'dispatchedAt'
   >[] = []
 ): Agent | undefined {
-  const pattern = agentMentionPattern(agents.map((agent) => agent.name))
-  if (!pattern) return undefined
   function recipient(item: { content: string; targetAgentId: string | null }) {
-    if (!item.content.includes('@')) return undefined
-    const name = Array.from(maskMarkdownCode(item.content).matchAll(pattern!))
-      .at(-1)?.[1]
-      ?.toLowerCase()
     return (
-      agents.find((agent) => agent.name.toLowerCase() === name) ??
-      (/^@[a-z0-9_-]/i.test(item.content)
-        ? agents.find((agent) => agent.id === item.targetAgentId)
-        : undefined)
+      agents.find(({ id }) => id === item.targetAgentId) ??
+      findMentionedAgents(item.content, agents)[0]
     )
   }
   const pending = queue.findLast((item) => recipient(item))
@@ -130,7 +133,7 @@ export function lastAddressedAgent(
     const message = messages[i]!
     if (message.createdAt <= time) break
     if (message.senderType === 'user') {
-      const explicitId = message.recipientAgentIds?.[0]
+      const explicitId = message.recipientAgentIds?.[0] ?? message.targetAgentId
       const explicit = explicitId ? agents.find((agent) => agent.id === explicitId) : undefined
       if (explicit) return explicit
       const agent = recipient(message)

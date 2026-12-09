@@ -179,6 +179,9 @@
     "ultra": "最高"
   },
   "workspace": {
+    "threadCreatedFrom": "{{agent}} が <sourceLink>{{thread}}</sourceLink> から作成しました。",
+    "threadCreatedFromDirect": "<sourceLink>{{agent}}</sourceLink> との個別チャットから作成しました。",
+    "threadLinkUnavailable": "このスレッドは利用できません。",
     "welcomeTitle": "Cowoo ワークスペース",
     "localEngines": "ローカルエンジンの検出",
     "installed": "インストール済み",
@@ -187,7 +190,6 @@
     "assignTo": "割り当て先",
     "addAssignee": "担当者を追加",
     "removeAssignee": "{{name}} を削除",
-    "assignedTo": "割り当て済み",
     "mentionHeader": "エージェント、スキル、ファイル、フォルダーに言及",
     "mentionAgent": "エージェントに言及（@）",
     "contextWindow": "コンテキストウィンドウ",
@@ -527,11 +529,6 @@
     "notifyModeOff": "オフ",
     "notifyModeWhenUnfocused": "ウィンドウが非アクティブのとき",
     "notifyModeAlways": "常に",
-    "composerDispatch": "タスクの割り当て方式",
-    "composerDispatchHint": "エージェントの指定方法を選択：明示的な担当者行、またはメッセージ内の @ で素早く割り当て。",
-    "composerDispatchAssignee": "明示的な担当者",
-    "composerDispatchMention": "@ で素早く割り当て",
-    "chatNav": "チャット",
     "chat": "チャット",
     "composerGroup": "Composer"
   },

@@ -80,6 +80,12 @@ describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
 
     expect(filter.hasCowooPromptFingerprint('codex:s1:100', cowooSample)).toBe(true)
     expect(filter.hasCowooPromptFingerprint('codex:s2:100', normalSample)).toBe(false)
+    expect(
+      filter.hasCowooPromptFingerprint(
+        'codex:s3:100',
+        'You are "FE", a teammate in Cowoo project "Shop".'
+      )
+    ).toBe(true)
     // Cached result is returned without recomputation for same revision key.
     expect(filter.hasCowooPromptFingerprint('codex:s1:100', 'unrelated text')).toBe(true)
     database.close()

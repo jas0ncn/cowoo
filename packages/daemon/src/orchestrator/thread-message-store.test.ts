@@ -16,7 +16,8 @@ it('paginates messages without skipping rows with the same timestamp', () => {
         id TEXT PRIMARY KEY, thread_id TEXT, sender_type TEXT, sender_agent_id TEXT,
         target_agent_id TEXT, recipient_agent_ids_json TEXT, content TEXT,
         attachments_json TEXT, diff_refs_json TEXT,
-        steps_json TEXT, status TEXT, usage_json TEXT, created_at INTEGER, completed_at INTEGER
+        steps_json TEXT, status TEXT, usage_json TEXT, created_at INTEGER, completed_at INTEGER,
+        turn_anchor INTEGER, turn_id TEXT, relay_id TEXT, turn_model TEXT, turn_pending INTEGER
       );
       CREATE INDEX idx_messages_thread_time ON messages (thread_id, created_at);
     `)
@@ -58,7 +59,8 @@ it('persists and reads back the explicit recipient list', () => {
         id TEXT PRIMARY KEY, thread_id TEXT, sender_type TEXT, sender_agent_id TEXT,
         target_agent_id TEXT, recipient_agent_ids_json TEXT, content TEXT,
         attachments_json TEXT, diff_refs_json TEXT,
-        steps_json TEXT, status TEXT, usage_json TEXT, created_at INTEGER, completed_at INTEGER
+        steps_json TEXT, status TEXT, usage_json TEXT, created_at INTEGER, completed_at INTEGER,
+        turn_anchor INTEGER, turn_id TEXT, relay_id TEXT, turn_model TEXT, turn_pending INTEGER
       );
     `)
     insertMessageRow(

@@ -17,6 +17,10 @@ interface BranchMessageRow {
   readonly content: string
   readonly attachments_json: string
   readonly steps_json: string
+  readonly turn_model: string | null
+  readonly turn_anchor: number
+  readonly turn_id: string | null
+  readonly activity_json: string | null
   readonly status: string
   readonly usage_json: string | null
   readonly created_at: number
@@ -95,7 +99,7 @@ export async function branchThreadFromMessage(
 
     const messages = db
       .prepare(
-        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at
+        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model
          FROM messages
          WHERE thread_id = ? AND (created_at < ? OR (created_at = ? AND rowid <= ?))
          ORDER BY created_at ASC, rowid ASC`
@@ -109,13 +113,13 @@ export async function branchThreadFromMessage(
 
     const insertMessage = db.prepare(
       `INSERT INTO messages
-        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    const messageIdMap = new Map<string, string>()
+
+    const messageIdMap = new Map(messages.map(({ id }) => [id, randomUUID()]))
     for (const msg of messages) {
-      const nextId = randomUUID()
-      messageIdMap.set(msg.id, nextId)
+      const nextId = messageIdMap.get(msg.id)!
       insertMessage.run(
         nextId,
         newThreadId,
@@ -129,7 +133,11 @@ export async function branchThreadFromMessage(
         msg.status,
         msg.usage_json,
         msg.created_at,
-        msg.completed_at
+        msg.completed_at,
+        msg.turn_anchor,
+        msg.turn_id ? (messageIdMap.get(msg.turn_id) ?? null) : null,
+        msg.activity_json,
+        msg.turn_model
       )
     }
 
@@ -144,6 +152,7 @@ export async function branchThreadFromMessage(
         (id, thread_id, source_message_id, from_agent_id, to_agent_id, pair_key, title, content, refs_json, status, created_at, dispatched_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
+
     for (const h of handoffs) {
       const mappedSourceId = messageIdMap.get(h.source_message_id)
       if (!mappedSourceId) continue
@@ -174,10 +183,12 @@ export async function branchThreadFromMessage(
          FROM thread_agent_sessions WHERE thread_id = ? AND engine <> 'pi'`
       )
       .all(sourceThreadId) as unknown as BranchSessionRow[]
+
     const insertSession = db.prepare(
       `INSERT INTO thread_agent_sessions (thread_id, agent_id, transport, engine, native_session_id, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`
     )
+
     for (const session of sessions) {
       insertSession.run(
         newThreadId,

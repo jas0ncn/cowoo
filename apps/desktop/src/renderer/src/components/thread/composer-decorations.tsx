@@ -1,6 +1,7 @@
 import {
   agentMentionPattern,
   maskMarkdownCode,
+  structuredAgentMentions,
   workspaceMentions,
   type Agent,
   type WorkspaceMention
@@ -50,16 +51,33 @@ export function composerDecorations(agents: readonly Agent[], workspace: Browser
     const text = view.state.doc.toString()
     const refs = new RangeSetBuilder<Decoration>()
     const marks = new RangeSetBuilder<Decoration>()
+    const tokens = new RangeSetBuilder<Decoration>()
+    const marksToAdd = []
     for (const { from, to, mention } of workspaceMentions(text))
       refs.add(from, to, Decoration.replace({ widget: new ReferenceWidget(mention, workspace) }))
-    if (pattern)
-      for (const m of maskMarkdownCode(text).matchAll(pattern))
-        marks.add(
-          m.index,
-          m.index + m[0].length,
-          Decoration.mark({ class: tones.get(m[1]!.toLowerCase()) })
-        )
-    return { refs: refs.finish(), marks: marks.finish() }
+    for (const { index, length, name } of structuredAgentMentions(text)) {
+      const delimiterLength = '<mention>'.length
+      tokens.add(index, index + delimiterLength, Decoration.replace({}))
+      tokens.add(index + length - delimiterLength, index + length, Decoration.replace({}))
+      marksToAdd.push({
+        from: index + delimiterLength,
+        to: index + length - delimiterLength,
+        tone: tones.get(name.toLowerCase())
+      })
+    }
+    if (pattern) {
+      for (const match of maskMarkdownCode(text).matchAll(pattern)) {
+        marksToAdd.push({
+          from: match.index,
+          to: match.index + match[0].length,
+          tone: tones.get(match[1]!.toLowerCase())
+        })
+      }
+    }
+    for (const { from, to, tone } of marksToAdd.toSorted((a, b) => a.from - b.from)) {
+      marks.add(from, to, Decoration.mark({ class: tone }))
+    }
+    return { refs: refs.finish(), marks: marks.finish(), tokens: tokens.finish() }
   }
   const plugin = ViewPlugin.define((view) => ({
     sets: build(view),
@@ -71,6 +89,8 @@ export function composerDecorations(agents: readonly Agent[], workspace: Browser
     plugin,
     EditorView.decorations.of((view) => view.plugin(plugin)!.sets.refs),
     EditorView.atomicRanges.of((view) => view.plugin(plugin)!.sets.refs),
+    EditorView.decorations.of((view) => view.plugin(plugin)!.sets.tokens),
+    EditorView.atomicRanges.of((view) => view.plugin(plugin)!.sets.tokens),
     EditorView.decorations.of((view) => view.plugin(plugin)!.sets.marks)
   ]
 }

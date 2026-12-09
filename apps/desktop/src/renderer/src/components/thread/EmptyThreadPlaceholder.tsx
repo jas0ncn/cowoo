@@ -8,6 +8,7 @@ import {
 } from '@/state/composer-drafts'
 import cowooLogo from '../../../../../resources/icons/cowoo-mac.png'
 import { AgentContactPopover } from './AgentContactPopover'
+import { insertAgentMention } from './composer-mention-parser'
 
 export function DirectChatEmptyPlaceholder({ agent }: { readonly agent: Agent }) {
   const { t } = useTranslation()
@@ -42,8 +43,9 @@ export function EmptyThreadPlaceholder({
     if (!projectId || !threadId) return
     const key = composerDraftKey(projectId, threadId)
     const current = readEditedComposerDraft(key) ?? ''
-    const spacer = current.length === 0 || /\s$/u.test(current) ? '' : ' '
-    writeComposerDraft(key, `${current}${spacer}@${agentName} `)
+    const end = current.length
+    const { nextText } = insertAgentMention(current, agentName, { start: end, end })
+    writeComposerDraft(key, nextText)
   }
 
   return (

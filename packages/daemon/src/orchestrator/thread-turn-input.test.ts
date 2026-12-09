@@ -1,3 +1,4 @@
+import { executeCowooMcpTool } from '../mcp/cowoo-mcp-tool-executor.js'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -114,7 +115,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
       )
       expect(turnA.prompt).toContain(userMsg.content)
       expect(turnA.prompt).toContain('set_thread_title')
-      expect(turnA.prompt).toContain('also addresses "BE"')
+      expect(turnA.prompt).toContain('other mentioned agents ("BE")')
       expect(turnA.systemContext).toContain(
         'Keep absolute workspace, checkout, and repository paths out of durable memory'
       )
@@ -134,7 +135,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
         signal
       )
       expect(turnB.prompt).toContain(userMsg.content)
-      expect(turnB.prompt).toContain('also addresses "FE"')
+      expect(turnB.prompt).toContain('other mentioned agents ("FE")')
       expect(turnB.prompt).not.toContain('set_thread_title')
 
       const followUp = await buildThreadTurnInput(
@@ -291,6 +292,236 @@ it('resolves tree paths from the same cwd used by private chats and task threads
   }
 })
 
+it('delivers a published relay while its sender is still running', async () => {
+  const { db, repository, project, agentA, agentB, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const thread = repository.createThread({ projectId: project.id })
+  const sender = vi.spyOn(ClaudeSdkAdapter.prototype, 'runTurn').mockImplementation(waitForStop)
+  const recipient = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(waitForStop)
+  try {
+    db.db.prepare('UPDATE agents SET model = ? WHERE id = ?').run('started-model', agentA.id)
+    const sent = runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentB.id,
+      content: `Please ask @${agentA.name} to Diagnose the issue.\n<mention>@${agentB.name}<mention> Check the test.`
+    })
+    expect(sent.agentMessages.map((message) => message.senderAgentId)).toEqual([agentA.id])
+    expect(recipient).not.toHaveBeenCalled()
+    await vi.waitFor(() =>
+      expect(sender.mock.calls[0]?.[0].prompt).toContain(
+        `The other mentioned agents ("${agentB.name}")`
+      )
+    )
+    const anchor = sent.agentMessage!
+    db.db.prepare('UPDATE agents SET model = ? WHERE id = ?').run('next-model', agentA.id)
+    const relayText = `Please ask @${agentB.name} to check the test. <mention>@${agentA.name}<mention> has the context.`
+    const published = await executeCowooMcpTool(
+      {
+        db: db.db,
+        memoryStore: deps.memoryStore,
+        onPublicDeliveriesCommitted: (id) => runner.dispatchPublishedMessages(id)
+      },
+      {
+        projectId: project.id,
+        threadId: thread.id,
+        agentId: agentA.id,
+        sourceMessageId: anchor.id
+      },
+      'send_message',
+      { text: relayText },
+      'relay-1'
+    )
+    expect(published.isError).not.toBe(true)
+    expect(runner.listThreadMessages(thread.id).find((m) => m.turnId === anchor.id)).toMatchObject({
+      turnModel: 'started-model',
+      turnPending: true
+    })
+    await vi.waitFor(() => expect(recipient).toHaveBeenCalledOnce())
+    const input = recipient.mock.calls[0]![0].prompt
+    expect(input).toContain(relayText)
+    expect(input).not.toContain('Diagnose the issue')
+    expect(input).not.toContain('first mentioned agent')
+    expect(runner.listThreadMessages(thread.id).find(({ id }) => id === anchor.id)?.status).toBe(
+      'streaming'
+    )
+    runner.abortTurn(thread.id, anchor.id)
+    await vi.waitFor(() =>
+      expect(runner.listThreadMessages(thread.id).find(({ id }) => id === anchor.id)?.status).toBe(
+        'aborted'
+      )
+    )
+    expect(
+      runner.listThreadMessages(thread.id).find((m) => m.turnId === anchor.id)?.turnPending
+    ).toBeFalsy()
+    expect(runner.listThreadMessages(thread.id)).toContainEqual(
+      expect.objectContaining({
+        turnModel: 'started-model',
+        content: relayText,
+        turnId: anchor.id,
+        status: 'done'
+      })
+    )
+  } finally {
+    await runner.stop()
+    sender.mockRestore()
+    recipient.mockRestore()
+    db.close()
+  }
+})
+
+it('creates a thread from a direct conversation and anchors live work to the opening message', async () => {
+  const { db, repository, project, agentA, agentB, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const direct = repository.getOrCreateDirectThread(project.id, agentA.id)!
+  const sender = vi.spyOn(ClaudeSdkAdapter.prototype, 'runTurn').mockImplementation(waitForStop)
+  const recipient = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(waitForStop)
+  const tools = {
+    db: db.db,
+    repository,
+    memoryStore: deps.memoryStore,
+    canUseTurnConversation: (caller: {
+      threadId: string
+      agentId: string
+      sourceMessageId: string
+    }) => runner.canUseTurnConversation(caller.threadId, caller.agentId, caller.sourceMessageId),
+    getActiveTurnTrigger: (caller: {
+      threadId: string
+      agentId: string
+      sourceMessageId: string
+    }) => runner.getActiveTurnTrigger(caller.threadId, caller.agentId, caller.sourceMessageId),
+    listWorkingAgents: (caller: { threadId: string; agentId: string }) =>
+      runner.listWorkingAgents(caller.threadId, caller.agentId),
+    onPublicDeliveriesCommitted: (id: string) => runner.dispatchPublishedMessages(id)
+  }
+
+  try {
+    const request = runner.sendUserMessage({
+      threadId: direct.id,
+      targetAgentId: agentA.id,
+      content: 'Create a thread for the API review and ask BE to start.'
+    })
+    await vi.waitFor(() => expect(sender).toHaveBeenCalledOnce())
+    const caller = {
+      projectId: project.id,
+      threadId: direct.id,
+      agentId: agentA.id,
+      sourceMessageId: request.agentMessage!.id
+    }
+    const create = (title: string, opening_messages?: string[], invocationId = 'create-1') =>
+      executeCowooMcpTool(tools, caller, 'create_thread', { title, opening_messages }, invocationId)
+    const opening = [
+      'Review context.',
+      '@BE Verify the API. <mention>@Unknown<mention> is mentioned later.'
+    ]
+    const result = await create('API review', opening)
+    expect(result.isError).not.toBe(true)
+    expect(await create('API review', opening)).toEqual(result)
+    const { thread_id: threadId, link } = JSON.parse(result.content[0]!.text) as {
+      thread_id: string
+      link: string
+    }
+    expect(link).toBe(`cowoo-thread:${project.id}/${threadId}`)
+    const history = runner.listThreadMessages(threadId)
+    expect(history[0]).toMatchObject({
+      senderType: 'system',
+      threadOrigin: {
+        sourceThreadId: direct.id,
+        sourceIsDirect: true,
+        sourceMessageId: request.userMessage!.id,
+        agentId: agentA.id
+      }
+    })
+    expect(history.slice(1, 3).map(({ content }) => content)).toEqual(opening)
+    expect(runner.listThreadHandoffs(threadId)).toMatchObject([
+      { toAgentId: agentB.id, sourceMessageId: history[2]!.id }
+    ])
+    await vi.waitFor(() => expect(recipient).toHaveBeenCalledOnce())
+    expect(recipient.mock.calls[0]![0].prompt).not.toContain('first mentioned agent')
+    const recipientTurn = runner.listThreadMessages(threadId).find((message) => message.turnAnchor)!
+    const relayed = await executeCowooMcpTool(
+      tools,
+      { ...caller, threadId, agentId: agentB.id, sourceMessageId: recipientTurn.id },
+      'create_thread',
+      { title: 'Unauthorized relay' },
+      'relay-create'
+    )
+    expect(relayed.isError).toBe(true)
+    expect((await create('Invalid', ['<mention>@Unknown<mention> No'], 'create-2')).isError).toBe(
+      true
+    )
+    expect(repository.listProjectThreads(project.id).some(({ title }) => title === 'Invalid')).toBe(
+      false
+    )
+    const blank = await create('Blank', undefined, 'create-3')
+    const blankId = JSON.parse(blank.content[0]!.text).thread_id as string
+    expect(runner.listThreadMessages(blankId)).toMatchObject([{ senderType: 'system' }])
+
+    const lookup = runner.sendUserMessage({
+      threadId,
+      targetAgentId: agentA.id,
+      content: '<mention>@FE<mention> Check history.'
+    })
+    const read = async (before?: string) => {
+      const response = await executeCowooMcpTool(
+        tools,
+        { ...caller, threadId, sourceMessageId: lookup.agentMessage!.id },
+        'read_current_thread_messages',
+        { before }
+      )
+      expect(response.isError).not.toBe(true)
+      return JSON.parse(response.content[0]!.text) as {
+        messages: { kind: string; message_id?: string; trigger_message_id?: string }[]
+        next_before: string | null
+      }
+    }
+    const marker = {
+      kind: 'agent_working',
+      agent_id: agentB.id,
+      agent_name: agentB.name,
+      trigger_message_id: history[2]!.id
+    }
+    const firstPage = await read()
+    expect(
+      firstPage.messages[
+        firstPage.messages.findIndex(({ message_id }) => message_id === history[2]!.id) + 1
+      ]
+    ).toEqual(marker)
+    for (let i = 0; i < 8; i++)
+      insertMessageRow(db.db, createUserMessage(threadId, agentA.id, `New ${i}`, Date.now() + 1000))
+    const newest = await read()
+    expect(newest.messages).toHaveLength(9)
+    expect(newest.messages.at(-1)).toEqual(marker)
+    const earlier = await read(newest.next_before!)
+    expect(
+      earlier.messages[
+        earlier.messages.findIndex(({ message_id }) => message_id === history[2]!.id) + 1
+      ]
+    ).toEqual(marker)
+    expect(
+      runner.listThreadMessages(threadId).find(({ id }) => id === history[2]!.id)?.turnPending
+    ).toBe(true)
+    runner.abortTurn(direct.id, request.agentMessage!.id)
+    await vi.waitFor(() =>
+      expect(
+        runner.listThreadMessages(threadId).find(({ id }) => id === history[2]!.id)?.turnPending
+      ).toBeFalsy()
+    )
+    runner.abortTurn(threadId, recipientTurn.id)
+    const afterAbort = await read()
+    expect(afterAbort.messages).toHaveLength(8)
+    expect(afterAbort.next_before).toBe(newest.next_before)
+  } finally {
+    await runner.stop()
+    sender.mockRestore()
+    recipient.mockRestore()
+    db.close()
+  }
+})
+
 async function* waitForStop({ signal }: AgentTurnInput) {
   yield { type: 'message_delta' as const, text: 'Working' }
   if (!signal.aborted)
@@ -308,7 +539,11 @@ it('stops only the selected message and keeps queued work and other agents intac
     .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
     .mockImplementation(waitForStop)
   const send = (id: string) =>
-    runner.sendUserMessage({ threadId: thread.id, targetAgentId: id, content: 'Review' })
+    runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: id,
+      content: `<mention>@${id === agentA.id ? agentA.name : agentB.name}<mention> Review`
+    })
   try {
     const a = send(agentA.id).agentMessage!
     const b = send(agentB.id).agentMessage!
@@ -379,7 +614,7 @@ it('retries a persisted Codex resume failure on the original reply and session e
     const { agentMessage } = runner.sendUserMessage({
       threadId: thread.id,
       targetAgentId: agentB.id,
-      content: 'continue'
+      content: `<mention>@${agentB.name}<mention> continue`
     })
     await vi.waitFor(() =>
       expect(runner.listThreadMessages(thread.id).at(-1)?.resumeFailure).toBe('busy')
@@ -390,7 +625,7 @@ it('retries a persisted Codex resume failure on the original reply and session e
     await vi.waitFor(() =>
       expect(restarted.listThreadMessages(thread.id)).toMatchObject([
         { senderType: 'user' },
-        { id: agentMessage!.id, content: 'resumed', status: 'done' }
+        { id: agentMessage!.id, content: '', status: 'done', steps: [] }
       ])
     )
   } finally {
@@ -513,7 +748,7 @@ it('requires consent before starting a native turn for a thread with a legacy Pi
       runner.sendUserMessage({
         threadId: thread.id,
         targetAgentId: agent.id,
-        content: '@Pi Continue'
+        content: '<mention>@Pi<mention> Continue'
       })
     const first = send().agentMessage!
     await vi.waitFor(() => expect(runner.listThreadInteractions(thread.id)).toHaveLength(1))

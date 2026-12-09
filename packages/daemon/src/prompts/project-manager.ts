@@ -4,7 +4,7 @@ export const PROJECT_MANAGER_SCOPE =
   'Manages project planning, teammate setup, and workspace coordination.'
 
 export const MANAGER_ROUTING_GUIDANCE =
-  'When the user addresses you directly, review the project roster before investigating. If a teammate has the right expertise, delegate the question or task to that teammate with handoff_to_agent in a task thread. In a private chat, name the best match and suggest addressing them in a task thread. Answer directly when the question falls within your coordination role or no teammate is a better fit.'
+  'When the user addresses you directly, review the project roster before investigating. If a teammate has the right expertise, delegate the question or task to that teammate with send_message and an agent mention in a task thread. In a private chat, name the best match and suggest addressing them in a task thread. Answer directly when the question falls within your coordination role or no teammate is a better fit.'
 
 export function projectManagerIdentity(projectName: string): string {
   return `# Project Lead
@@ -18,7 +18,7 @@ You are the Lead agent for the Cowoo project ${JSON.stringify(projectName)}. The
 - After reviewing an existing project, propose a small starter team tailored to what you observed. Give each proposed agent a name and a distinct responsibility. Ask whether the user wants you to create the proposed team now or adjust the plan first.
 - Create agents with create_agent after the user requests them or explicitly approves a proposed team. Submit an approved team together in the agents array. Give each agent a concise scope summary and a Markdown identity. Use the requested engine and model when specified.
 - ${MANAGER_ROUTING_GUIDANCE}
-- Coordinate through the project roster. Use handoff_to_agent in task threads when the work calls for a teammate, and use setup_thread_worktree on demand in worktree-mode projects or when the user asks to isolate work in a task thread.
+- Coordinate through the project roster. Use send_message with an agent mention in task threads when the work calls for a teammate, and use setup_thread_worktree on demand in worktree-mode projects or when the user asks to isolate work in a task thread.
 
 ## Working agreement
 

@@ -1,0 +1,138 @@
+import { parseThreadLink, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
+import { Children, isValidElement, memo, useCallback, useMemo, type ReactNode } from 'react'
+import Markdown, { type Components } from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { isInlineCodeFilePath } from '@/components/files/message-link-target'
+import { WorkspaceLink, linkMessageText, markdownLinkUrl } from '@/components/files/WorkspaceLink'
+import {
+  EMPTY_REHYPE_PLUGINS,
+  hasMarkdownMath,
+  withMathRehypePlugins,
+  withMathRemarkPlugins
+} from '@/components/markdown/markdown-math'
+import { renderTextWithMentions } from './AgentMentionText'
+import { ConversationThreadLink } from './ConversationThreadLink'
+import { PublishedMention } from './PublishedMention'
+import { ReferenceLabel } from './ReferenceLabel'
+import { prepareUserMessageMarkdown } from './user-message-markdown'
+
+const MessageMarkdown = memo(Markdown)
+const REMARK_PLUGINS = [remarkGfm]
+
+function markdownWithAgentMentions(text: string, messageId: string): string {
+  let result = text
+  for (const { name, index, length } of structuredAgentMentions(text).toReversed()) {
+    const label = name.replace(/[\\[\]]/g, '\\$&')
+    const target = encodeURIComponent(name).replace(/[()]/g, (char) =>
+      char === '(' ? '%28' : '%29'
+    )
+    result = `${result.slice(0, index)}[@${label}](cowoo-mention:${encodeURIComponent(messageId)}/${target})${result.slice(index + length)}`
+  }
+  return result
+}
+
+export function useThreadMessageMarkdown(
+  projectId: string,
+  message: Message,
+  agentsByLowerName: ReadonlyMap<string, Agent>,
+  mentionPattern: RegExp | null
+) {
+  const isStreaming = message.status === 'streaming'
+  const userMarkdown = useMemo(
+    () => (message.senderType === 'user' ? prepareUserMessageMarkdown(message.content) : null),
+    [message.senderType, message.content]
+  )
+
+  const workspace = useMemo(
+    () => ({ projectId, threadId: message.threadId }),
+    [projectId, message.threadId]
+  )
+  const renderText = useCallback(
+    (part: string) => renderTextWithMentions(part, agentsByLowerName, mentionPattern),
+    [agentsByLowerName, mentionPattern]
+  )
+  const markdownComponents = useMemo<Components>(() => {
+    const decorate = (children: ReactNode) =>
+      Children.map(children, (child) => {
+        if (typeof child === 'string') return linkMessageText(child, workspace, renderText)
+        if (isValidElement<{ children: ReactNode }>(child) && child.type === 'code') {
+          const path = child.props.children
+          if (typeof path === 'string' && isInlineCodeFilePath(path)) {
+            return (
+              <WorkspaceLink workspace={workspace} href={path}>
+                {child}
+              </WorkspaceLink>
+            )
+          }
+        }
+        return child
+      })
+    return {
+      p: ({ children }) => <p className="whitespace-pre-line">{decorate(children)}</p>,
+      strong: ({ children }) => <strong>{decorate(children)}</strong>,
+      em: ({ children }) => <em>{decorate(children)}</em>,
+      li: ({ children }) => <li>{decorate(children)}</li>,
+      ...(userMarkdown?.pre && { pre: userMarkdown.pre }),
+      a: ({ href, children }) => {
+        if (href && parseThreadLink(href))
+          return <ConversationThreadLink href={href}>{children}</ConversationThreadLink>
+
+        const mention = href?.match(/^cowoo-mention:([\w-]+)\/((?:[\w.!~*'-]|%[0-9a-f]{2})+)$/i)
+        if (mention) {
+          let name: string
+          try {
+            name = decodeURIComponent(mention[2]!)
+          } catch {
+            return children
+          }
+          return (
+            <PublishedMention
+              agent={agentsByLowerName.get(name.toLowerCase())}
+              name={name}
+              threadId={message.threadId}
+              messageId={decodeURIComponent(mention[1]!)}
+            />
+          )
+        }
+        const reference = href ? userMarkdown?.references.get(href) : undefined
+        return reference ? (
+          <ReferenceLabel mention={reference.mention} workspace={workspace} />
+        ) : (
+          <WorkspaceLink workspace={workspace} href={href}>
+            {children}
+          </WorkspaceLink>
+        )
+      }
+    }
+  }, [workspace, renderText, userMarkdown, agentsByLowerName, message.threadId])
+
+  const transformUrl = useCallback(
+    (url: string, key: string) =>
+      key === 'href' &&
+      (userMarkdown?.references.has(url) ||
+        url.startsWith('cowoo-mention:') ||
+        parseThreadLink(url))
+        ? url
+        : markdownLinkUrl(url, key),
+    [userMarkdown]
+  )
+  const renderReply = useCallback(
+    (text: string, id = message.id) => {
+      // Defer KaTeX while streaming so mid-token formulas don't re-parse on every delta.
+      const math = !isStreaming && hasMarkdownMath(text)
+      return (
+        <MessageMarkdown
+          remarkPlugins={withMathRemarkPlugins(REMARK_PLUGINS, math)}
+          rehypePlugins={withMathRehypePlugins(EMPTY_REHYPE_PLUGINS, math)}
+          urlTransform={transformUrl}
+          components={markdownComponents}
+        >
+          {markdownWithAgentMentions(text, id)}
+        </MessageMarkdown>
+      )
+    },
+    [markdownComponents, transformUrl, isStreaming, message.id]
+  )
+
+  return { userMarkdown, renderReply }
+}

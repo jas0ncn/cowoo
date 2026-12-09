@@ -5,12 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
-import { messageOrder } from '@/state/thread-message-order'
+import { groupTimelineMessages, messageOrder } from '@/state/thread-message-order'
 import { EMPTY_MESSAGES, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
-import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { DirectChatEmptyPlaceholder, EmptyThreadPlaceholder } from './EmptyThreadPlaceholder'
-import { HandoffTimelineItem } from './HandoffTimelineItem'
 import { TimelineMessage } from './TimelineMessage'
 
 interface MessageTimelineProps {
@@ -32,17 +30,8 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   const order = useThreadMessagesStore((s) =>
     messageOrder((threadId && s.messagesByThread[threadId]) || EMPTY_MESSAGES)
   )
-  const handoffs = useThreadHandoffsStore((s) =>
-    threadId && !directAgent ? (s.handoffsByThread[threadId] ?? EMPTY_HANDOFFS) : EMPTY_HANDOFFS
-  )
-  const rows = useMemo(
-    () =>
-      handoffs.length
-        ? [...handoffs, ...order].toSorted((a, b) => a.createdAt - b.createdAt)
-        : order,
-    [handoffs, order]
-  )
-  const getItemKey = useCallback((index: number) => rows[index]?.id ?? index, [rows])
+  const rows = useMemo(() => groupTimelineMessages(order), [order])
+  const getItemKey = useCallback((index: number) => rows[index]?.[0]?.id ?? index, [rows])
   const isLoading = useThreadMessagesStore((s) =>
     threadId ? Boolean(s.loadingByThread[threadId]) : false
   )
@@ -89,7 +78,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   const pendingJump = useComposerDiffRefsStore((s) => s.pendingMessageJump)
   useEffect(() => {
     if (!pendingJump || pendingJump.threadId !== threadId) return
-    const idx = rows.findIndex((row) => row.id === pendingJump.messageId)
+    const idx = rows.findIndex((row) => row.some((entry) => entry.id === pendingJump.messageId))
     if (idx < 0 || !useComposerDiffRefsStore.getState().consumeMessageJump(pendingJump)) return
     didScrollToHistory.current = true
     virtualizer.scrollToIndex(idx, { align: 'center' })
@@ -153,24 +142,15 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
                       transform: `translateY(${virtualRow.start}px)`
                     }}
                   >
-                    {'fromAgentId' in row ? (
-                      <HandoffTimelineItem
-                        projectId={projectId}
-                        handoff={row}
-                        agents={agentsById}
-                      />
-                    ) : (
-                      <TimelineMessage
-                        threadId={threadId}
-                        messageId={row.id}
-                        messageIndex={row.messageIndex}
-                        projectId={projectId}
-                        agentsById={agentsById}
-                        agentsByLowerName={agentsByLowerName}
-                        mentionPattern={mentionPattern}
-                        isDirectChat={Boolean(directAgent)}
-                      />
-                    )}
+                    <TimelineMessage
+                      threadId={threadId}
+                      entries={row}
+                      projectId={projectId}
+                      agentsById={agentsById}
+                      agentsByLowerName={agentsByLowerName}
+                      mentionPattern={mentionPattern}
+                      isDirectChat={Boolean(directAgent)}
+                    />
                   </div>
                 )
               })}

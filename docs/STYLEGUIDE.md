@@ -71,7 +71,7 @@ Sizes above are the declared `text-*` values; the UI applies a `--ui-type-scale`
   2. `border + shadow-xs` — composer box, embedded status cards.
   3. `shadow-floating` — floating popovers (`@mention` picker, dropdown menus, Settings modal).
 * **Execution Trace Fold**: Active agent turns stream steps live; completed turns auto-collapse into a single compact row with the fold chevron leading on the left.
-* **Handoff & Guard Cards**: Outgoing handoffs render as bordered cards (`@From -> @To`) with expandable Markdown detail. Rate-limit guard pauses and permission requests use `--status-attention` border tint and explicit `Continue` / `Cancel` controls.
+* **Mention confirmations**: Task-thread messages show inline approval and cancellation at mentions paused by the frequency guard. Live execution may expand while a turn runs. The finished activity summary remains one line and ends with elapsed time.
 * **Quiet Back-Out Path**: `Cancel`, `Close`, and `Dismiss` always use neutral ghost/secondary styling—never red `destructive`.
 * **Text Selection**: Keep desktop controls and navigation unselectable. Allow selection in editable fields, message bodies, code, and copyable paths. Use `select-text` on the content itself.
 * **Pointer Cursor Rule (Mandatory)**: Every interactive control (`button`, `[role="button"]`, `select`, `a[href]`, `summary`, clickable rows, toggles, and `label[for]`) MUST use `cursor: pointer` (enforced globally in `app.css`); disabled controls use `cursor: not-allowed`.

@@ -248,6 +248,14 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     settingsStore: externalSessionSettingsStore
   })
   registerMcpRoutes(app, {
+    getActiveTurnTrigger: (caller) =>
+      turnRunner.getActiveTurnTrigger(caller.threadId, caller.agentId, caller.sourceMessageId),
+    listWorkingAgents: (caller) => turnRunner.listWorkingAgents(caller.threadId, caller.agentId),
+    canUseTurnConversation: (caller) =>
+      turnRunner.canUseTurnConversation(caller.threadId, caller.agentId, caller.sourceMessageId),
+    onPublicDeliveriesCommitted: (threadId) => {
+      setImmediate(() => turnRunner.dispatchPublishedMessages(threadId))
+    },
     db: database.db,
     paths,
     repository,
@@ -310,6 +318,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
 
   const address = server.address() as AddressInfo
   boundPort = address.port
+  turnRunner.resumeConversation()
   writeDaemonRuntimeFile(paths.daemonRuntimeFile, {
     pid: process.pid,
     host,

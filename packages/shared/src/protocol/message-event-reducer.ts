@@ -8,6 +8,8 @@ export function applyUnifiedAgentEventToMessage(
   nowMs: number = Date.now()
 ): Message {
   switch (event.type) {
+    case 'turn_model':
+      return { ...message, turnModel: event.model ?? undefined }
     case 'message_delta': {
       const last = message.steps.at(-1)
       const continuing = last?.kind === 'text' && last.itemId === event.itemId

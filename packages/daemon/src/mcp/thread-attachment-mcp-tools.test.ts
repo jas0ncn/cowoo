@@ -192,7 +192,7 @@ describe('thread-attachment MCP tools', () => {
     const cowooSpec = specs.find((spec) => spec.name === 'cowoo')
     const browserSpec = specs.find((spec) => spec.name === 'cowoo_browser')
     expect(cowooSpec?.alwaysAutoApproveTools).toEqual([...ALWAYS_AUTO_APPROVE_COWOO_TOOLS])
-    expect(cowooSpec?.alwaysAutoApproveTools).not.toContain(COWOO_MCP_TOOL_NAMES.handoffToAgent)
+    expect(cowooSpec?.alwaysAutoApproveTools).not.toContain('handoff_to_agent')
     expect(browserSpec?.alwaysAutoApproveTools).toBeUndefined()
   })
 })

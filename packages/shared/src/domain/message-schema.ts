@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DiffQuoteReferenceSchema } from './git-diff-schema.js'
+import { ThreadOriginSchema } from './thread-conversation.js'
 import { TurnReasoningSchema } from './turn-reasoning-schema.js'
 
 export const MessageSenderTypeSchema = z.enum(['user', 'agent', 'system'])
@@ -103,6 +104,16 @@ export function isImageAttachment(
 
 export const ResumeFailureSchema = z.enum(['busy', 'failed'])
 
+export const TurnActivitySchema = z.object({
+  explored: z.number().int().nonnegative(),
+  edits: z.number().int().nonnegative(),
+  commands: z.number().int().nonnegative(),
+  memoryUpdated: z.boolean(),
+  memoryFailed: z.boolean(),
+  other: z.number().int().nonnegative()
+})
+export type TurnActivity = z.infer<typeof TurnActivitySchema>
+
 export const MessageSchema = z.object({
   id: z.string().min(1),
   threadId: z.string().min(1),
@@ -111,6 +122,12 @@ export const MessageSchema = z.object({
   targetAgentId: z.string().nullable(),
   recipientAgentIds: z.array(z.string().min(1)).optional(),
   content: z.string(),
+  threadOrigin: ThreadOriginSchema.optional(),
+  turnModel: z.string().optional(),
+  turnPending: z.boolean().optional(),
+  turnAnchor: z.boolean().optional(),
+  turnId: z.string().optional(),
+  activity: TurnActivitySchema.optional(),
   attachments: z.array(MessageAttachmentSchema).optional(),
   diffReferences: z.array(DiffQuoteReferenceSchema).optional(),
   steps: z.array(MessageStepSchema),

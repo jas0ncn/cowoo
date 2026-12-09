@@ -95,7 +95,7 @@ describe('ThreadTurnRunner thread_status_changed routing metadata', () => {
 
       runner.sendUserMessage({
         threadId: taskThread.id,
-        content: 'Hello Task',
+        content: `<mention>@${manager.name}<mention> Hello Task`,
         targetAgentId: manager.id
       })
       await vi.waitFor(() => {

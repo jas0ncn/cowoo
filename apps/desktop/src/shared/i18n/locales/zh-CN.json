@@ -179,6 +179,9 @@
     "ultra": "超高"
   },
   "workspace": {
+    "threadCreatedFrom": "由 {{agent}} 从 <sourceLink>{{thread}}</sourceLink> 创建",
+    "threadCreatedFromDirect": "从与 <sourceLink>{{agent}}</sourceLink> 的私聊中创建",
+    "threadLinkUnavailable": "这个 Thread 已不可用。",
     "welcomeTitle": "Cowoo 工作区",
     "localEngines": "本地引擎检测",
     "installed": "已安装",
@@ -187,7 +190,6 @@
     "assignTo": "指派给",
     "addAssignee": "添加指派对象",
     "removeAssignee": "移除 {{name}}",
-    "assignedTo": "已指派给",
     "mentionHeader": "提及智能体、技能、文件或文件夹",
     "mentionAgent": "提及智能体（@）",
     "contextWindow": "上下文窗口",
@@ -527,11 +529,6 @@
     "notifyModeOff": "关闭",
     "notifyModeWhenUnfocused": "窗口聚焦不通知",
     "notifyModeAlways": "始终通知",
-    "composerDispatch": "任务指派方式",
-    "composerDispatchHint": "选择如何指派任务：使用显式指派行，或在消息中用 @ 快速派发。",
-    "composerDispatchAssignee": "显式指派",
-    "composerDispatchMention": "@ 快速派发",
-    "chatNav": "聊天",
     "chat": "聊天",
     "composerGroup": "输入框"
   },

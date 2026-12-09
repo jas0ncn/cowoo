@@ -51,6 +51,9 @@ export function useMentionOptions(
       .filter(
         (a) => a.name.toLowerCase().includes(query) || a.scopeSummary.toLowerCase().includes(query)
       )
+      .toSorted(
+        (a, b) => Number(b.name.toLowerCase() === query) - Number(a.name.toLowerCase() === query)
+      )
       .map((agent) => ({ kind: 'agent', agent }))
 
     const sessionOptions: Array<{

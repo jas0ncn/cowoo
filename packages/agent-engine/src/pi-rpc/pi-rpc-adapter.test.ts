@@ -83,6 +83,7 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
       new PiRpcAdapter().runTurn({ ...input, prompt: 'incompatible' })
     )
     expect(events).toEqual([
+      { type: 'turn_model', model: 'first/same/path' },
       { type: 'error', message: expect.stringContaining('prompt disposition') }
     ])
   })
@@ -95,13 +96,14 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
     )
 
     expect(events.map(({ type }) => type)).toEqual([
+      'turn_model',
       'message_delta',
       'tool_start',
       'tool_end',
       'session_init',
       'turn_complete'
     ])
-    expect(events[0]).toEqual({ type: 'message_delta', text: 'Hi\u2028there\u2029!' })
+    expect(events[1]).toEqual({ type: 'message_delta', text: 'Hi\u2028there\u2029!' })
     const init = events.find((event) => event.type === 'session_init')!
     const resumeHandle = {
       transport: 'pi-rpc',
@@ -157,12 +159,18 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
 
     await expect(
       Array.fromAsync(adapter.runTurn({ ...input, prompt: 'handled' }))
-    ).resolves.toEqual([{ type: 'turn_complete' }])
+    ).resolves.toEqual([
+      { type: 'turn_model', model: 'first/same/path' },
+      { type: 'turn_complete' }
+    ])
   })
 
   it.each(['exit', 'malformed'])('returns a sanitized error after %s', async (prompt) => {
     const events = await Array.fromAsync(new PiRpcAdapter().runTurn({ ...input, prompt }))
-    expect(events).toEqual([expect.objectContaining({ type: 'error' })])
+    expect(events).toEqual([
+      { type: 'turn_model', model: 'first/same/path' },
+      expect.objectContaining({ type: 'error' })
+    ])
     expect(JSON.stringify(events)).not.toContain('secret invalid record')
   })
 
@@ -176,7 +184,7 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
         prompt: 'dialog',
         signal: cancel ? controller.signal : input.signal
       })) {
-        events.push(event)
+        if (event.type !== 'turn_model') events.push(event)
         if (event.type !== 'ask_user_request') continue
         if (cancel) controller.abort()
         else

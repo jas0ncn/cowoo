@@ -28,6 +28,7 @@ export function prepareResumeRetry(
     | 'fileAttachments'
     | 'diffReferences'
     | 'reasoning'
+    | 'triggerMessageId'
     | 'otherMentionedAgents'
     | 'appendThreadTitlePrompt'
   > & { sessionId: string; engine?: string; canFork?: boolean }
@@ -46,7 +47,7 @@ export function prepareResumeRetry(
   }
   const claimed = deps.db
     .prepare(
-      "UPDATE messages SET resume_retry_json = NULL, status = 'streaming', content = '', completed_at = NULL WHERE id = ? AND status = 'error' AND resume_retry_json IS NOT NULL"
+      "UPDATE messages SET resume_retry_json = NULL, turn_model = NULL, status = 'streaming', content = '', completed_at = NULL WHERE id = ? AND status = 'error' AND resume_retry_json IS NOT NULL"
     )
     .run(messageId)
   if (!claimed.changes) throw new Error('This turn has already been retried.')

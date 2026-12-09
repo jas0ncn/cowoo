@@ -10,7 +10,6 @@ interface ComposerPickerParams {
   readonly projectId: string
   readonly threadId: string
   readonly draft: string
-  onSelectAgent(agentId: string): void
 }
 
 /** Wraps the `@` picker so direct chats never offer agent mentions. */
@@ -22,7 +21,6 @@ export function useComposerPicker(params: ComposerPickerParams) {
     mentionAgents,
     projectId: params.projectId,
     threadId: params.threadId,
-    draft: params.draft,
-    onSelectAgent: params.onSelectAgent
+    draft: params.draft
   })
 }

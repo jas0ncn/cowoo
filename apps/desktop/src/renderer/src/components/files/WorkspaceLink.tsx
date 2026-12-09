@@ -1,5 +1,7 @@
+import { parseThreadLink } from '@cowoo/shared'
 import type { ReactNode } from 'react'
 import { defaultUrlTransform } from 'react-markdown'
+import { ConversationThreadLink } from '@/components/thread/ConversationThreadLink'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useBrowserStore } from '@/state/browser-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -71,9 +73,15 @@ export function linkMessageText(
     const href = match[2] ?? match[3]!.replace(/[.,;!?，。；！？)]+$/, '')
     parts.push(
       renderText(text.slice(end, match.index)),
-      <WorkspaceLink key={match.index} href={resolveHref(href)} workspace={workspace}>
-        {match[1] ?? href}
-      </WorkspaceLink>
+      parseThreadLink(href) ? (
+        <ConversationThreadLink key={match.index} href={href}>
+          {match[1]}
+        </ConversationThreadLink>
+      ) : (
+        <WorkspaceLink key={match.index} href={resolveHref(href)} workspace={workspace}>
+          {match[1] ?? href}
+        </WorkspaceLink>
+      )
     )
     end = match.index + (match[2] ? match[0].length : href.length)
   }

@@ -48,6 +48,7 @@ export function createStreamingAgentMessage(
     id: randomUUID(),
     threadId,
     senderType: 'agent',
+    turnAnchor: true,
     senderAgentId: agentId,
     targetAgentId: null,
     content: '',
@@ -101,14 +102,15 @@ export function reconcileOrphanedStreamingMessages(db: DatabaseSync): void {
      SET status = 'aborted', completed_at = COALESCE(completed_at, ?)
      WHERE status = 'streaming'`
   ).run(Date.now())
+  db.exec('UPDATE messages SET turn_pending = 0 WHERE turn_pending = 1')
   db.prepare("UPDATE threads SET status = 'idle' WHERE status = 'running'").run()
 }
 
-export function insertMessageRow(db: DatabaseSync, message: Message): void {
+export function insertMessageRow(db: DatabaseSync, message: Message, relayId?: string): void {
   db.prepare(
     `INSERT INTO messages
-      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, steps_json, status, usage_json, created_at, completed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     message.id,
     message.threadId,
@@ -123,14 +125,19 @@ export function insertMessageRow(db: DatabaseSync, message: Message): void {
     message.status,
     message.usage ? JSON.stringify(message.usage) : null,
     message.createdAt,
-    message.completedAt
+    message.completedAt,
+    Number(Boolean(message.turnAnchor)),
+    message.turnId ?? null,
+    relayId ?? null,
+    message.turnModel ?? null,
+    Number(Boolean(message.turnPending))
   )
 }
 
 export function updateMessageRow(db: DatabaseSync, message: Message): void {
   db.prepare(
     `UPDATE messages
-     SET content = ?, steps_json = ?, status = ?, usage_json = ?, completed_at = ?
+     SET content = ?, steps_json = ?, status = ?, usage_json = ?, completed_at = ?, activity_json = ?
      WHERE id = ?`
   ).run(
     message.content,
@@ -138,6 +145,7 @@ export function updateMessageRow(db: DatabaseSync, message: Message): void {
     message.status,
     message.usage ? JSON.stringify(message.usage) : null,
     message.completedAt,
+    message.activity ? JSON.stringify(message.activity) : null,
     message.id
   )
 }

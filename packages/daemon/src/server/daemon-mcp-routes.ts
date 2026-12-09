@@ -1,3 +1,4 @@
+import type { CowooMcpExecutorDeps } from '../mcp/cowoo-mcp-tool-executor.js'
 import { usageRepositoryCount, type DaemonWsEvent } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
@@ -41,6 +42,7 @@ const cowooToolNames = new Set<string>([
 const browserToolNames = new Set<string>(Object.values(BROWSER_MCP_TOOL_NAMES))
 
 const McpCallBodySchema = z.object({
+  invocationId: z.string().min(1).max(200).optional(),
   caller: McpCallerSchema,
   name: z.string().min(1),
   arguments: z.unknown().optional()
@@ -62,6 +64,10 @@ export function registerMcpRoutes(
       url: string
     ) => Promise<'allow_once' | 'allow_always' | 'deny'>
     readonly log?: DaemonLogWriter
+    readonly canUseTurnConversation?: (caller: CowooMcpCallerContext) => boolean
+    readonly getActiveTurnTrigger?: CowooMcpExecutorDeps['getActiveTurnTrigger']
+    readonly listWorkingAgents?: CowooMcpExecutorDeps['listWorkingAgents']
+    readonly onPublicDeliveriesCommitted?: (threadId: string) => void
     readonly broadcast: (event: DaemonWsEvent) => void
   }
 ): void {
@@ -119,6 +125,13 @@ export function registerMcpRoutes(
           if (thread) broadcast({ kind: 'thread_updated', thread })
           return Boolean(thread)
         },
+        repository,
+        getActiveTurnTrigger: deps.getActiveTurnTrigger,
+        listWorkingAgents: deps.listWorkingAgents,
+        onThreadCreated: (thread) => broadcast({ kind: 'thread_updated', thread }),
+        onMessagePublished: (message) => broadcast({ kind: 'message_created', message }),
+        onPublicDeliveriesCommitted: deps.onPublicDeliveriesCommitted,
+        canUseTurnConversation: deps.canUseTurnConversation,
         onHandoffQueued: (handoff) => {
           broadcast({ kind: 'handoff_updated', handoff })
         },
@@ -183,7 +196,8 @@ export function registerMcpRoutes(
       },
       parsed.data.caller,
       parsed.data.name,
-      parsed.data.arguments ?? {}
+      parsed.data.arguments ?? {},
+      parsed.data.invocationId
     )
     if (result.isError) {
       const tool = parsed.data.name

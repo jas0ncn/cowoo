@@ -179,6 +179,9 @@
     "ultra": "Ultra"
   },
   "workspace": {
+    "threadCreatedFrom": "Created by {{agent}} from <sourceLink>{{thread}}</sourceLink>.",
+    "threadCreatedFromDirect": "Created from a direct chat with <sourceLink>{{agent}}</sourceLink>.",
+    "threadLinkUnavailable": "This thread is unavailable.",
     "welcomeTitle": "Cowoo Workspace",
     "localEngines": "Local Engine Probes",
     "installed": "Installed",
@@ -187,7 +190,6 @@
     "assignTo": "Assign to",
     "addAssignee": "Add assignee",
     "removeAssignee": "Remove {{name}}",
-    "assignedTo": "Assigned to",
     "mentionHeader": "Mention an agent, skill, file or folder",
     "mentionAgent": "Mention agent (@)",
     "contextWindow": "Context Window",
@@ -527,11 +529,6 @@
     "notifyModeOff": "Off",
     "notifyModeWhenUnfocused": "When unfocused",
     "notifyModeAlways": "Always",
-    "composerDispatch": "Task assignment",
-    "composerDispatchHint": "Choose how agents are addressed: an explicit assignee row, or quick @ mentions in the message.",
-    "composerDispatchAssignee": "Explicit assignee",
-    "composerDispatchMention": "Quick @ mention",
-    "chatNav": "Chat",
     "chat": "Chat",
     "composerGroup": "Composer"
   },

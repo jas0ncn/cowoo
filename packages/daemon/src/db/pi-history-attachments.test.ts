@@ -57,6 +57,7 @@ describe('prependPiHistory attachments', () => {
       const agent = {
         ...createStreamingAgentMessage(thread.id, pi.id, 101),
         status: 'done' as const,
+        turnAnchor: false,
         content: 'got it'
       }
       insertMessageRow(db.db, user)

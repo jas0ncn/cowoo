@@ -13,13 +13,7 @@ export interface HandoffCoordinatorHost {
   resolveThreadAndProject(threadId: string): { thread: Thread; project: Project }
   hasActiveTurnsInThread(threadId: string): boolean
   setThreadStatus(threadId: string, status: Thread['status']): void
-  recordUserMessage(
-    threadId: string,
-    targetAgentId: string,
-    content: string,
-    attachments?: Message['attachments'],
-    now?: number
-  ): Message
+  isAgentBusy(threadId: string, agentId: string): boolean
   startAgentTurn(params: {
     readonly project: Project
     readonly thread: Thread
@@ -27,6 +21,8 @@ export interface HandoffCoordinatorHost {
     readonly agent: Agent
     readonly prompt: string
     readonly createdAt: number
+    readonly relayId?: string
+    readonly triggerMessageId?: string
   }): Message
 }
 
@@ -42,7 +38,7 @@ function requirePendingHandoff(db: DatabaseSync, handoffId: string): HandoffEven
 export function approvePendingHandoff(
   host: HandoffCoordinatorHost,
   handoffId: string
-): { readonly handoff: HandoffEvent; readonly agentMessage: Message } {
+): { readonly handoff: HandoffEvent; readonly agentMessage: Message | null } {
   const existing = requirePendingHandoff(host.db, handoffId)
   const { thread, project } = host.resolveThreadAndProject(existing.threadId)
   const teammates = host.repository.listProjectAgents(project.id)
@@ -54,26 +50,27 @@ export function approvePendingHandoff(
   }
 
   const now = Date.now()
-  host.recordUserMessage(
-    thread.id,
-    toAgent.id,
-    `Approved handoff to @${toAgent.name}: ${existing.title}`,
-    [],
-    now
-  )
-  const dispatched = setHandoffStatus(host.db, existing.id, 'dispatched') ?? {
-    ...existing,
-    status: 'dispatched' as const
-  }
+  const status = host.isAgentBusy(thread.id, toAgent.id) ? 'queued' : 'dispatched'
+  host.db
+    .prepare(
+      'UPDATE handoff_events SET confirmed_at = ?, status = ?, dispatched_at = ? WHERE id = ?'
+    )
+    .run(now, status, status === 'dispatched' ? now : null, existing.id)
+  const dispatched = getHandoffById(host.db, existing.id) ?? existing
   host.broadcast({ kind: 'handoff_updated', handoff: dispatched })
-  const agentMessage = host.startAgentTurn({
-    project,
-    thread,
-    teammates,
-    agent: toAgent,
-    prompt: buildHandoffPrompt(fromAgent?.name ?? 'Teammate', dispatched),
-    createdAt: now + 1
-  })
+  const agentMessage =
+    status === 'dispatched'
+      ? host.startAgentTurn({
+          project,
+          thread,
+          teammates,
+          agent: toAgent,
+          prompt: deliveryPrompt(host.db, fromAgent?.name ?? 'Teammate', dispatched),
+          createdAt: now + 1,
+          relayId: dispatched.id,
+          triggerMessageId: dispatched.sourceMessageId
+        })
+      : null
   return { handoff: dispatched, agentMessage }
 }
 
@@ -93,12 +90,34 @@ export function cancelPendingHandoff(
   return cancelled
 }
 
-export function drainNextThreadHandoff(host: HandoffCoordinatorHost, threadId: string): void {
+function deliveryPrompt(db: DatabaseSync, name: string, handoff: HandoffEvent): string {
+  const source = db
+    .prepare('SELECT turn_id FROM messages WHERE id = ?')
+    .get(handoff.sourceMessageId) as { turn_id: string | null } | undefined
+  if (!source?.turn_id) return buildHandoffPrompt(name, handoff)
+  return `Message from ${name} (message ID: ${handoff.sourceMessageId}):\n\n${handoff.content}`
+}
+
+export function drainNextThreadHandoff(host: HandoffCoordinatorHost, threadId: string): boolean {
   const { thread, project } = host.resolveThreadAndProject(threadId)
-  const decision = dequeueNextHandoff(host.db, { threadId: thread.id })
+  const queued = host.db
+    .prepare(
+      "SELECT id, to_agent_id FROM handoff_events WHERE thread_id = ? AND status = 'queued' ORDER BY created_at, rowid"
+    )
+    .all(thread.id) as { id: string; to_agent_id: string }[]
+  const next = queued.find((item) => !host.isAgentBusy(threadId, item.to_agent_id))
+  if (!next) {
+    const pending = host.db
+      .prepare("SELECT 1 FROM handoff_events WHERE thread_id = ? AND status = 'pending_confirm'")
+      .get(threadId)
+    if (!host.hasActiveTurnsInThread(threadId))
+      host.setThreadStatus(threadId, pending ? 'paused_guard' : 'idle')
+    return false
+  }
+
+  const decision = dequeueNextHandoff(host.db, { threadId: thread.id, handoffId: next.id })
   if (decision.action === 'none') {
-    if (!host.hasActiveTurnsInThread(thread.id)) host.setThreadStatus(thread.id, 'idle')
-    return
+    return false
   }
   if (decision.action === 'pause') {
     host.setThreadStatus(thread.id, 'paused_guard')
@@ -107,7 +126,7 @@ export function drainNextThreadHandoff(host: HandoffCoordinatorHost, threadId: s
       handoff: decision.handoff,
       guardReason: decision.guardReason
     })
-    return
+    return true
   }
   const teammates = host.repository.listProjectAgents(project.id)
   const toAgent = teammates.find((a) => a.id === decision.handoff.toAgentId)
@@ -119,15 +138,20 @@ export function drainNextThreadHandoff(host: HandoffCoordinatorHost, threadId: s
       handoffId: decision.handoff.id,
       threadId: thread.id
     })
+    const cancelled = setHandoffStatus(host.db, decision.handoff.id, 'cancelled')
+    if (cancelled) host.broadcast({ kind: 'handoff_updated', handoff: cancelled })
     if (!host.hasActiveTurnsInThread(thread.id)) host.setThreadStatus(thread.id, 'idle')
-    return
+    return true
   }
   host.startAgentTurn({
     project,
     thread,
     teammates,
     agent: toAgent,
-    prompt: buildHandoffPrompt(fromAgent?.name ?? 'Teammate', decision.handoff),
-    createdAt: Date.now()
+    prompt: deliveryPrompt(host.db, fromAgent?.name ?? 'Teammate', decision.handoff),
+    createdAt: Date.now(),
+    relayId: decision.handoff.id,
+    triggerMessageId: decision.handoff.sourceMessageId
   })
+  return true
 }

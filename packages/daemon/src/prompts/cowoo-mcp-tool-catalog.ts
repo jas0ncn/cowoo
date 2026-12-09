@@ -2,11 +2,17 @@ import { CreateAgentBatchInputSchema, CreateManagedAgentInputSchema } from '@cow
 import { z } from 'zod'
 import {
   COWOO_MCP_TOOL_NAMES,
+  CreateAgentThreadToolInputSchema,
   ListMyWorkToolInputSchema,
   ListProjectWorkToolInputSchema,
-  ReadAgentThreadWorkToolInputSchema,
   ReadMyThreadWorkToolInputSchema
 } from '../mcp/cowoo-mcp-contract.js'
+
+import {
+  CurrentThreadMessagesInput,
+  PublishMessageInput,
+  ThreadMessagesInput
+} from '../mcp/thread-conversation-mcp-tools.js'
 
 export interface CowooMcpToolDefinition {
   readonly name: string
@@ -101,33 +107,22 @@ export const BASE_COWOO_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
     }
   },
   {
-    name: COWOO_MCP_TOOL_NAMES.handoffToAgent,
+    name: COWOO_MCP_TOOL_NAMES.createThread,
     description:
-      'Give a task to a named teammate. Put the instructions, context, and references in the tool arguments. After success, conclude your turn with one short sentence in the user’s language: “I handed the task to @Name.” Omit queue mechanics and promises of a later reply. If the call fails, report the actual blocker.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        to: {
-          type: 'string',
-          description: 'Target teammate name from the Project Roster (e.g. "FE", "BE", "QA").'
-        },
-        title: {
-          type: 'string',
-          description: 'Short 1-line summary shown on the Thread handoff card.'
-        },
-        content: {
-          type: 'string',
-          description:
-            "Self-contained brief for the recipient. State the user's goal, the requested action and deliverable, and relevant constraints. Summarize what you already checked, what the evidence shows, and what remains uncertain. Put exact file paths, line numbers, or notes in refs and explain why they matter here."
-        },
-        refs: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Optional workspace file paths, line ranges, or thread note paths.'
-        }
-      },
-      required: ['to', 'title', 'content']
-    }
+      'Create a task thread only when the user explicitly asks. Opening Markdown messages publish in order and each wakes only its first @Name or <mention>@Name<mention>. Share the returned thread link in send_message using [thread title](link) with the returned title and link.',
+    inputSchema: z.toJSONSchema(CreateAgentThreadToolInputSchema)
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.sendMessage,
+    description:
+      'Publish Markdown to the user. Only the first @Name or <mention>@Name<mention> wakes a teammate in a task thread. Native final text is not delivered.',
+    inputSchema: z.toJSONSchema(PublishMessageInput)
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.readCurrentThreadMessages,
+    description:
+      'Read up to eight published messages and see which messages other agents are working on in the current thread.',
+    inputSchema: z.toJSONSchema(CurrentThreadMessagesInput)
   }
 ]
 
@@ -250,10 +245,9 @@ export const COORDINATOR_WORK_AWARENESS_MCP_TOOLS: readonly CowooMcpToolDefiniti
     inputSchema: z.toJSONSchema(ListProjectWorkToolInputSchema, { io: 'input' })
   },
   {
-    name: COWOO_MCP_TOOL_NAMES.readAgentThreadWork,
-    description:
-      "As project coordinator, read one agent's authored messages and tool steps inside a thread, paged, to inspect how a task progressed. Requires a specific thread and agent in this project.",
-    inputSchema: z.toJSONSchema(ReadAgentThreadWorkToolInputSchema, { io: 'input' })
+    name: COWOO_MCP_TOOL_NAMES.readThreadMessages,
+    description: 'Read up to eight published messages from a task thread in your project.',
+    inputSchema: z.toJSONSchema(ThreadMessagesInput)
   }
 ]
 

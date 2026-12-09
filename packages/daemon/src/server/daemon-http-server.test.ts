@@ -168,8 +168,31 @@ it('starts Lead familiarization only after confirmation and only once for a proj
   mkdirSync(join(secondRepoPath, '.git'), { recursive: true })
   const runTurn = vi
     .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
-    .mockImplementation(async function* () {
-      yield { type: 'message_delta', text: 'I found the project README.' }
+    .mockImplementation(async function* (input) {
+      const env = input.mcpServers?.find((server) => server.name === 'cowoo')?.env
+      if (!env) throw new Error('Cowoo MCP server missing')
+      const response = await fetch(`${env.COWOO_DAEMON_URL}/api/mcp/call`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.COWOO_DAEMON_TOKEN}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          caller: {
+            projectId: env.COWOO_PROJECT_ID,
+            threadId: env.COWOO_THREAD_ID,
+            agentId: env.COWOO_AGENT_ID,
+            sourceMessageId: env.COWOO_MESSAGE_ID
+          },
+          name: 'send_message',
+          arguments: { text: 'I found the project README.' },
+          invocationId: 'lead-familiarization'
+        })
+      })
+      expect(await response.json()).toMatchObject({
+        content: [{ text: expect.stringContaining('message_id') }]
+      })
+      yield { type: 'message_delta', text: 'Unpublished native final.' }
     })
   const daemon = await startDaemonServer({ cowooHome: home })
 
@@ -271,7 +294,13 @@ it('starts Lead familiarization only after confirmation and only once for a proj
           content: expect.stringContaining('your project lead'),
           status: 'done'
         },
-        { senderType: 'agent', content: 'I found the project README.', status: 'done' }
+        { senderType: 'agent', content: '', status: 'done', turnAnchor: true },
+        {
+          senderType: 'agent',
+          content: 'I found the project README.',
+          status: 'done',
+          turnId: expect.any(String)
+        }
       ])
     )
   } finally {

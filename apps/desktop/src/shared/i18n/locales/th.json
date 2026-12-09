@@ -179,6 +179,9 @@
     "ultra": "สูงสุดพิเศษ"
   },
   "workspace": {
+    "threadCreatedFrom": "สร้างโดย {{agent}} จาก <sourceLink>{{thread}}</sourceLink>",
+    "threadCreatedFromDirect": "สร้างจากแชทส่วนตัวกับ <sourceLink>{{agent}}</sourceLink>",
+    "threadLinkUnavailable": "ไม่สามารถเปิดเธรดนี้ได้",
     "welcomeTitle": "พื้นที่ทำงาน Cowoo",
     "localEngines": "ตรวจหาเอนจินในเครื่อง",
     "installed": "ติดตั้งแล้ว",
@@ -187,7 +190,6 @@
     "assignTo": "มอบหมายให้",
     "addAssignee": "เพิ่มผู้รับ",
     "removeAssignee": "ลบ {{name}}",
-    "assignedTo": "มอบหมายให้",
     "mentionHeader": "กล่าวถึงเอเจนต์ ทักษะ ไฟล์ หรือโฟลเดอร์",
     "mentionAgent": "กล่าวถึงเอเจนต์ (@)",
     "contextWindow": "หน้าต่างบริบท",
@@ -527,11 +529,6 @@
     "notifyModeOff": "ปิด",
     "notifyModeWhenUnfocused": "เมื่อหน้าต่างไม่ถูกโฟกัส",
     "notifyModeAlways": "เสมอ",
-    "composerDispatch": "วิธีการมอบหมายงาน",
-    "composerDispatchHint": "เลือกวิธีระบุเอเจนต์: แถวผู้รับที่ชัดเจน หรือการกล่าวถึง @ แบบเร็วในข้อความ",
-    "composerDispatchAssignee": "ผู้รับที่ชัดเจน",
-    "composerDispatchMention": "กล่าวถึง @ แบบเร็ว",
-    "chatNav": "แชต",
     "chat": "แชต",
     "composerGroup": "Composer"
   },

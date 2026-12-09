@@ -50,7 +50,7 @@
 │  ┌───────────┴──────────────────────┴────────────────────┴───────────┐  │
 │  │  Built-in Cowoo MCP Server (HTTP + stdio shim)                    │  │
 │  │  - update_identity / write_memory / read_memory / delete_memory   │  │
-│  │  - handoff_to_agent / coordinator tools (worktrees, agents)      │  │
+│  │  - send_message / coordinator tools (worktrees, agents)      │  │
 │  └───────────────────────────┬───────────────────────────────────────┘  │
 │                              ▼                                          │
 │  ┌───────────────────────────────────────────────────────────────────┐  │
@@ -124,6 +124,8 @@ The engine settings model dialog requests a fresh catalog through `POST /api/mod
 
 Agents store a nullable `reasoning` pair in SQLite (`reasoning_json`). Engine settings store the same pair in `defaultReasoning` in `engine-settings.json`. Omitting a setting in a patch preserves it unless the configured model or engine changes. An explicit `null` clears it. When changing the model and setting a new effort, send both fields in the same patch. An inherited model can still have an explicit effort paired with its current model ID.
 
+Each assistant turn records its launch model and any model reported by the engine in `messages.turn_model`. Publications retain the turn model across configuration changes and branches. `messages.turn_pending` keeps publication actions hidden until the originating turn finishes, including publications in another thread. Historical messages without a recorded model omit the badge.
+
 The effective model is the agent's configured model, followed by the engine setting and then the native model. For chat turns, the daemon resolves effort from the per-recipient send, the agent preference, and the engine setting in that order. Each pair must match the effective model and an advertised level. Codex provides the supported levels and accepts the effort through `turn/start`. Explicit unsupported writes and sends are rejected. Stale stored or queued choices fall through, and when no valid pair exists the daemon leaves effort unset so the engine uses its native default. The catalog's `defaultReasoning` on a model option is a display hint for the native default.
 
 Pi RPC uses provider-qualified model IDs and queries the selected model's reasoning levels before applying an explicit effort. A Pi branch opens a separate native session and seeds its first prompt with recent completed message text addressed to or authored by that agent. The seed is consumed when Cowoo saves the native session handle.
@@ -186,7 +188,7 @@ Authenticated `GET /api/projects/:projectId/files/tree`, `/files/preview`, and `
 
 Authenticated multi-repo Git review routes under `/api/threads/:threadId/git/` discover repositories recursively in local workspaces (pruning at `.git` boundaries and guarding symlink cycles) while strictly isolating worktree threads to `thread.worktrees`. `GET /git/status` returns staged and unstaged file inventories per repository along with Cowoo-owned per-file author attributions, `GET /git/diff` loads a single file's patch on demand (with symlink and 64 KiB truncation guards) plus line-range author attributions, and `POST /git/stage`, `/git/unstage`, `/git/discard`, and `/git/commit` execute path-validated `--literal-pathspecs` mutations with atomic pre-validation, rename-aware unstaging, and stale attribution cleanup. Cowoo stores per-file author attributions in `git_change_attributions` (keyed by `(repo_realpath, file_path)` with `head_sha`, `author_kind`, `agent_id`, `thread_id`, `message_id`, and line ranges captured via lightweight pre/post-turn workspace snapshots and editor saves) and structured diff quote cards in `messages.diff_refs_json` for prompt context expansion.
 
-Authenticated `GET /api/projects/:projectId/files/mentions` searches mounted repository or worktree paths and local skill catalogs. Selected file, folder, and skill references retain their kind and encoded full path in the message and draft. The composer and timeline display short names. Engine adapters expand references to paths, and Codex also receives UTF-8 text ranges and explicit `skill` inputs. Explicit recipients chosen in the composer's assignee row determine the message recipients; body agent mentions are references only and never wake an agent. Markdown code spans and fenced code blocks are excluded from agent and workspace mention recognition. The picker groups agents, skills, folders, and files in that order. An empty query lists direct repository children. A search descends into the workspace and returns up to 20 folders and 20 files separately. The daemon shares skill discovery with `GET /api/settings/skills`, which lists user skills alone or includes mounted project or worktree roots for an optional `projectId` and `threadId`. Each root contributes only direct children of `.agents/skills`, `.claude/skills`, and `.codex/skills` containing `SKILL.md`. Canonical file paths deduplicate symlinked installations. YAML frontmatter supplies the display name and description. Missing names fall back to the directory name.
+Authenticated `GET /api/projects/:projectId/files/mentions` searches mounted repository or worktree paths and local skill catalogs. Selected file, folder, and skill references retain their kind and encoded full path in the message and draft. The composer and timeline display short names. Engine adapters expand references to paths, and Codex also receives UTF-8 text ranges and explicit `skill` inputs. The daemon routes task-thread user messages to the first addressed agent in body order. User messages, agent publications and opening messages recognize both structured mentions and plain roster mentions anywhere in prose. Plain agent references render with the matching agent's color. Markdown code spans and fenced code blocks are excluded from agent and workspace mention recognition. The picker groups agents, skills, folders, and files in that order. An empty query lists direct repository children. A search descends into the workspace and returns up to 20 folders and 20 files separately. The daemon shares skill discovery with `GET /api/settings/skills`, which lists user skills alone or includes mounted project or worktree roots for an optional `projectId` and `threadId`. Each root contributes only direct children of `.agents/skills`, `.claude/skills`, and `.codex/skills` containing `SKILL.md`. Canonical file paths deduplicate symlinked installations. YAML frontmatter supplies the display name and description. Missing names fall back to the directory name.
 
 Task threads store a `pinned` flag in SQLite. Project thread lists place pinned threads first. Deleting an inactive task thread cascades to its conversation, handoffs, and session records, preserves files and Git worktrees, and emits `thread_deleted` to connected clients.
 
@@ -222,10 +224,10 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
   * Session Context (all agents, read-only & Depth = 1): `read_session_context`, `search_session_context` (scoped to `thread_referenced_sessions` whitelist by default, or enabled project sessions under `project_search`)
   * Thread Attachments (all agents, read-only, exposed only when the caller's thread already has message attachments): `list_thread_attachments`, `read_thread_attachment` (line-paged, 32 KiB response cap), `search_thread_attachment` (literal substring search, 16 KiB response cap). Each call requires the `attachment_id` to be referenced by a message in `caller.threadId`. Because these three tools are strictly read-only and scoped to attachments already shared in the active thread, `cowoo-mcp-launcher` marks them `alwaysAutoApproveTools` so all four transports (ACP, Claude SDK, Codex App Server, and Pi RPC) allow them without interactive approval stalls even in `ask` / `accept-edits` modes, while preserving normal approval gates for shell, file, and mutating MCP tools.
   * Work Awareness (all agents, derived read-only): `list_my_work` summarizes the caller's own threads with last activity, latest reply, open handoffs, and changed files; `read_my_thread_work` pages only the caller's authored or addressed messages inside one thread. Both are projections over `messages`, `handoff_events`, `thread_agent_sessions`, and `git_change_attributions`; they add no table, write path, or background push.
-  * Collaboration (all agents): `handoff_to_agent`
+  * Conversation (all agents): `read_current_thread_messages` reads the latest eight published records per page and overlays live work markers beside their trigger messages. `send_message` publishes Markdown and can queue delivery to its first agent mention. `create_thread` creates a task thread with attribution and ordered opening messages after an explicit user request.
   * Worktree task-thread agents: `setup_thread_worktree` accepts `repos` and a required `branch_name` describing the current work. Separate calls can use different branch names while checkouts stay at `workspace/{repoName}`. Already provisioned repositories keep their branches.
   * Current project manager: `create_agent`
-  * Current project manager (coordinator work views, derived read-only): `list_project_work` returns per-thread participants with last activity, latest reply, open handoffs, and changed files across the whole project; `read_agent_thread_work` pages one agent's authored messages in a thread. Both reuse the `manager_agent_id` gate that authorizes `create_agent` and stay scoped to the coordinator's project.
+  * Current project manager (coordinator work views, derived read-only): `list_project_work` returns per-thread participants with last activity, latest reply, open handoffs, and changed files across the whole project; `read_thread_messages` pages eight public records from a task thread in the coordinator's project. Both reuse the `manager_agent_id` gate that authorizes `create_agent` and stay scoped to the coordinator's project.
     * `create_agent` requires an active coordinator turn in the current project preceded by a user message in the same thread, which excludes the initial familiarization turn. It accepts `name`, `scope_summary`, `identity_md`, optional `engine`, and optional `model`. The same tool accepts `{ agents: [definition, ...] }` to create a team atomically. The batch response contains an `agents` array in request order. An invalid definition, conflicting name, or identity-write failure leaves the roster unchanged. The single-definition form returns one agent. Each definition creates a project-scoped agent with an identity, rejects duplicate names in the project roster, and broadcasts `agent_updated`. With no engine specified it uses the coordinator's engine.
 
 ### 3.4 Live Read-Only External Sessions & Unified Session Context
@@ -400,11 +402,10 @@ CREATE INDEX idx_handoff_guard ON handoff_events(thread_id, pair_key, created_at
 ## 6. Async Relay Queue & Sliding-Window Guard Algorithm
 
 ### 6.1 Async Relay Lifecycle
-1. Agent A calls MCP `handoff_to_agent(to: B, title, content, refs)`.
-2. Daemon persists a `queued` row in `handoff_events` and returns immediate acknowledgment so Agent A finishes its turn cleanly.
-3. Once Agent A completes successfully in a task thread, the Thread Orchestrator dequeues the next handoff and evaluates the sliding-window consecutive guard:
-   * **Allowed**: mark `dispatched`, assemble the prompt from `content` and `refs`, and wake Agent B, resuming its `(thread_id, B)` session if present.
-   * **Blocked**: mark `pending_confirm`, set Thread status to `paused_guard`, and emit a WebSocket guard event to the UI.
+1. Agent A calls `send_message` with Markdown containing a structured mention for B.
+2. Daemon commits the public message and the associated relay row before returning acknowledgment.
+3. Idle recipients may start while the sender is active. Busy recipients wait in the durable relay queue. The sliding-window guard pauses a delivery for inline confirmation when necessary.
+4. The agent receives the original publication and can read the public transcript for more context. Turn anchors retain summary metadata and resume state. Detailed engine events are cached only during the turn.
 
 ### 6.2 Sliding-Window Consecutive Guard
 For any unordered pair `pair_key = min(A, B) + ':' + max(A, B)` within a Thread:
@@ -413,7 +414,7 @@ For any unordered pair `pair_key = min(A, B) + ':' + max(A, B)` within a Thread:
    * Compute `windowFloorMs = Math.max(baselineMs, nowMs - rule.windowMs)`.
    * Count `dispatched` handoffs for `(thread_id, pair_key)` with `created_at > windowFloorMs && created_at <= nowMs`.
    * If `count >= rule.maxConsecutive`, block automatic dispatch and require human confirmation.
-3. Approving a paused handoff records human intervention and resumes dispatch cleanly.
+3. Approving a paused relay records confirmation on the delivery and resumes dispatch.
 
 ---
 
@@ -435,6 +436,8 @@ Modeled after Orca's dual-process `i18next` pattern so both Electron Main (nativ
 * **Main <-> Renderer Sync**: Changing the UI language in Settings updates Renderer immediately and notifies Electron Main via IPC (`cowoo:set-language`) to rebuild the native application menu in the active locale.
 
 ---
+
+Conversation migration 27 adds `thread_origin_json` and an invocation ledger for idempotent thread creation. Migration 26 adds `turn_anchor`, `turn_id`, `activity_json`, `publication_call_id` and `relay_id` to `messages`. It adds `confirmed_at` to `handoff_events`. A publication and its queued deliveries are committed together. A relay-linked turn anchor records that dispatch began. Startup requeues a dispatched publication when its relay anchor was never inserted. The detailed lifecycle is in [Thread Conversation Design](THREAD_CONVERSATION_DESIGN.md).
 
 ## 8. Security & Daemon Lifecycle
 

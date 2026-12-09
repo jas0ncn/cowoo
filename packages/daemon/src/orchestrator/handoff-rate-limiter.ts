@@ -46,8 +46,8 @@ export function evaluateConsecutiveHandoffGuard(
          WHERE thread_id = ?
            AND pair_key = ?
            AND status = 'dispatched'
-           AND created_at > ?
-           AND created_at <= ?`
+           AND COALESCE(dispatched_at, created_at) > ?
+           AND COALESCE(dispatched_at, created_at) <= ?`
       )
       .get(input.threadId, pairKey, windowFloorMs, nowMs) as { count: number }
 

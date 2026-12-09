@@ -59,7 +59,7 @@ export function buildNotificationCandidate(
   switch (event.kind) {
     case 'message_updated': {
       const message = event.message
-      if (message.senderType !== 'agent') return null
+      if (message.senderType !== 'agent' || message.turnId) return null
       if (message.status !== 'done' && message.status !== 'error') return null
       if (message.status === 'done' && !message.completedAt) return null
 

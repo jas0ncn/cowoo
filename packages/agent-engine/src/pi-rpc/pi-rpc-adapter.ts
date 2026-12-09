@@ -197,6 +197,16 @@ export class PiRpcAdapter implements AgentEngineAdapter {
 
       diagnostics.mark('session_configure')
       await configurePiModel(client, input.model, input.effort)
+      if (!input.model) {
+        const selected = z
+          .object({ model: z.object({ provider: z.string().min(1), id: z.string().min(1) }) })
+          .safeParse(state)
+        if (selected.success)
+          emit({
+            type: 'turn_model',
+            model: `${selected.data.model.provider}/${selected.data.model.id}`
+          })
+      }
       await bridge?.verify(client)
       const images = await Promise.all(
         (input.images ?? []).map(async ({ path, mimeType }) => ({

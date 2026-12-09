@@ -82,6 +82,7 @@ export function prependPiHistory(
     JOIN messages anchor ON anchor.id = h.message_id AND anchor.thread_id = h.thread_id
     JOIN messages m ON m.thread_id = h.thread_id
     WHERE h.thread_id = ? AND h.agent_id = ? AND m.status = 'done'
+      AND m.turn_anchor = 0
       AND (m.content <> '' OR (m.attachments_json IS NOT NULL AND m.attachments_json <> '[]'))
       AND ((m.sender_type = 'user' AND m.target_agent_id = h.agent_id)
         OR (m.sender_type = 'agent' AND m.sender_agent_id = h.agent_id))

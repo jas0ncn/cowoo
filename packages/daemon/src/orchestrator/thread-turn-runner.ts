@@ -1,3 +1,4 @@
+import { compactHistoricalTurnSteps } from '../db/migrate-thread-conversation.js'
 import { createThreadEngineAdapters, type ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 export type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import { prepareResumeRetry } from './session-resume-retry.js'
@@ -235,6 +236,60 @@ export class ThreadTurnRunner {
     )
   }
 
+  resumeConversation(): void {
+    const db = this.deps.db
+    db.exec(`UPDATE handoff_events SET status = 'queued', dispatched_at = NULL
+      WHERE status = 'dispatched'
+        AND EXISTS (SELECT 1 FROM messages WHERE id = source_message_id AND turn_id IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM messages WHERE relay_id = handoff_events.id)`)
+    const pending = db
+      .prepare(
+        "SELECT DISTINCT thread_id FROM handoff_events WHERE status IN ('queued', 'pending_confirm')"
+      )
+      .all() as { thread_id: string }[]
+    for (const { thread_id } of pending) this.dispatchPublishedMessages(thread_id)
+    this.compactHistory()
+  }
+
+  activeMessageSnapshot(message: Message): Message {
+    return this.activeTurns.get(message.id)?.snapshot ?? message
+  }
+
+  canUseTurnConversation(threadId: string, agentId: string, messageId: string): boolean {
+    const active = this.activeTurns.get(messageId)
+    return Boolean(
+      active &&
+      active.threadId === threadId &&
+      active.agentId === agentId &&
+      !active.controller.signal.aborted &&
+      active.snapshot.status === 'streaming'
+    )
+  }
+
+  getActiveTurnTrigger(threadId: string, agentId: string, messageId: string): string | undefined {
+    return this.canUseTurnConversation(threadId, agentId, messageId)
+      ? this.activeTurns.get(messageId)?.triggerMessageId
+      : undefined
+  }
+
+  listWorkingAgents(threadId: string, callerAgentId: string) {
+    return this.activeTurns.listWorkingAgents(threadId, callerAgentId)
+  }
+
+  private compactHistory(): void {
+    if (!this.activeTurns.stopping && compactHistoricalTurnSteps(this.deps.db)) {
+      const timer = setTimeout(() => this.compactHistory(), 100)
+      timer.unref()
+    }
+  }
+
+  dispatchPublishedMessages(threadId: string): void {
+    if (this.activeTurns.stopping || !this.deps.repository.getThreadById(threadId)) return
+    while (drainNextThreadHandoff(this.handoffHost(), threadId)) {
+      // Each successful drain advances one delivery.
+    }
+  }
+
   private handoffHost(): HandoffCoordinatorHost {
     return {
       db: this.deps.db,
@@ -244,14 +299,14 @@ export class ThreadTurnRunner {
       resolveThreadAndProject: (threadId) => this.resolveThreadAndProject(threadId),
       hasActiveTurnsInThread: (threadId) => this.hasActiveTurnsInThread(threadId),
       setThreadStatus: (threadId, status) => this.setThreadStatus(threadId, status),
-      recordUserMessage: this.recordUserMessage.bind(this),
+      isAgentBusy: (threadId, agentId) => Boolean(this.findActiveAgentTurn(threadId, agentId)),
       startAgentTurn: (params) => this.startStreamingAgentMessage(params)
     }
   }
 
   approveHandoff(handoffId: string): {
     readonly handoff: HandoffEvent
-    readonly agentMessage: Message
+    readonly agentMessage: Message | null
   } {
     return approvePendingHandoff(this.handoffHost(), handoffId)
   }
@@ -268,7 +323,7 @@ export class ThreadTurnRunner {
       request.agent.id,
       request.createdAt
     )
-    insertMessageRow(this.deps.db, agentMessage)
+    insertMessageRow(this.deps.db, agentMessage, request.relayId)
     this.deps.broadcast({ kind: 'message_created', message: agentMessage })
     this.runTurn({ ...request, agentMessage })
     return agentMessage
@@ -318,13 +373,8 @@ export class ThreadTurnRunner {
       if (nextQueued) {
         this.broadcastQueue(threadId)
         startQueuedTurn(this.queuedTurnHost(), nextQueued)
-        return
       }
     }
-    if (status === 'done') {
-      drainNextThreadHandoff(this.handoffHost(), threadId)
-    } else if (!this.hasActiveTurnsInThread(threadId)) {
-      this.setThreadStatus(threadId, 'idle')
-    }
+    this.dispatchPublishedMessages(threadId)
   }
 }

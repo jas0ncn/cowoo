@@ -29,3 +29,8 @@ export * from './i18n/ui-locale.js'
 export * from './i18n/cowoo-i18n-factory.js'
 export * from './domain/agent-mentions.js'
 export * from './domain/markdown-code.js'
+export * from './domain/structured-agent-mention.js'
+
+export * from './domain/turn-activity.js'
+export * from './protocol/live-turn-activity.js'
+export * from './domain/thread-conversation.js'

@@ -1,4 +1,9 @@
-import type { Message, Project, Thread } from '@cowoo/shared'
+import {
+  displayStructuredAgentMentions,
+  type Message,
+  type Project,
+  type Thread
+} from '@cowoo/shared'
 import { buildLearnPrompt, extractLearnCommand } from '../prompts/learn-prompt.js'
 import { resolveTurnAttachments } from '../workspace/thread-attachments.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
@@ -29,18 +34,19 @@ export function startQueuedTurn(host: QueuedTurnStartHost, item: InternalQueuedT
   if (!agent) return
   const now = Date.now()
   const attachments = item.attachments ?? []
+  let triggerMessageId = item.triggerMessageId
   if (!item.alreadyRecordedUserMessage) {
-    host.recordUserMessage(
+    triggerMessageId = host.recordUserMessage(
       thread.id,
       agent.id,
       item.content,
       attachments,
       now,
       item.diffReferences ?? []
-    )
+    ).id
   }
   const learnFocus = extractLearnCommand(
-    item.content,
+    displayStructuredAgentMentions(item.content),
     teammates.map((a) => a.name)
   )
   const { images, fileAttachments } = resolveTurnAttachments(
@@ -55,6 +61,9 @@ export function startQueuedTurn(host: QueuedTurnStartHost, item: InternalQueuedT
     agent,
     prompt: learnFocus ? buildLearnPrompt(agent.name, learnFocus) : item.content,
     createdAt: now + 1,
+    triggerMessageId,
+    otherMentionedAgents: item.otherMentionedAgents,
+    appendThreadTitlePrompt: item.appendThreadTitlePrompt,
     reasoning: item.reasoning,
     images,
     fileAttachments,

@@ -183,6 +183,9 @@
     "ultra": "Ultra"
   },
   "workspace": {
+    "threadCreatedFrom": "Creado por {{agent}} desde <sourceLink>{{thread}}</sourceLink>.",
+    "threadCreatedFromDirect": "Creado desde un chat privado con <sourceLink>{{agent}}</sourceLink>.",
+    "threadLinkUnavailable": "Este hilo no está disponible.",
     "welcomeTitle": "Espacio de trabajo de Cowoo",
     "localEngines": "Detección de motores locales",
     "installed": "Instalado",
@@ -191,7 +194,6 @@
     "assignTo": "Asignar a",
     "addAssignee": "Añadir destinatario",
     "removeAssignee": "Quitar a {{name}}",
-    "assignedTo": "Asignado a",
     "mentionHeader": "Mencionar un agente, una habilidad, un archivo o una carpeta",
     "mentionAgent": "Mencionar agente (@)",
     "contextWindow": "Ventana de contexto",
@@ -531,11 +533,6 @@
     "notifyModeOff": "Desactivado",
     "notifyModeWhenUnfocused": "Cuando no está enfocado",
     "notifyModeAlways": "Siempre",
-    "composerDispatch": "Asignación de tareas",
-    "composerDispatchHint": "Elige cómo dirigirte a los agentes: una fila de destinatarios explícita o menciones @ rápidas en el mensaje.",
-    "composerDispatchAssignee": "Destinatario explícito",
-    "composerDispatchMention": "Mención @ rápida",
-    "chatNav": "Chat",
     "chat": "Chat",
     "composerGroup": "Composer"
   },

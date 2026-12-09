@@ -27,8 +27,7 @@ export function useComposerMentionPicker({
   mentionAgents,
   projectId,
   threadId,
-  draft,
-  onSelectAgent
+  draft
 }: {
   editor: React.RefObject<EditorView | null>
   agents: readonly Agent[]
@@ -36,7 +35,6 @@ export function useComposerMentionPicker({
   projectId: string
   threadId: string
   draft: string
-  onSelectAgent: (agentId: string) => void
 }) {
   const caretRef = useRef(0)
   const [mentionUi, setMentionUi] = useState<MentionUiState>(INITIAL_MENTION_UI)
@@ -74,14 +72,12 @@ export function useComposerMentionPicker({
     const liveHead = view ? view.state.selection.main.head : caretRef.current
     const liveRange = detectActiveMentionQuery(liveDoc, liveHead, agents) ??
       activeMentionRange ?? { start: liveHead, end: liveHead }
-    const pickedAgentId = dispatchMentionSelection({
+    dispatchMentionSelection({
       view,
       option,
       draft: liveDoc,
-      range: liveRange,
-      agents
+      range: liveRange
     })
-    if (pickedAgentId) onSelectAgent(pickedAgentId)
     setMentionUi(INITIAL_MENTION_UI)
   })
 

@@ -144,42 +144,36 @@ describe('Cowoo MCP tool executor', () => {
     }
   })
 
-  it('queues async handoffs with unordered pair keys and restricts worktree setup to the project coordinator', async () => {
+  it('publishes once across MCP retries and queues the addressed teammate', async () => {
     const { cowooDb, memoryStore, fe, be, feCaller, builtinCaller } = createFixture()
     try {
+      cowooDb.db
+        .prepare("UPDATE messages SET turn_anchor = 1, status = 'streaming' WHERE id = ?")
+        .run(feCaller.sourceMessageId)
       const queued: string[] = []
-      const res = await executeCowooMcpTool(
-        {
-          db: cowooDb.db,
-          memoryStore,
-          onHandoffQueued: (h) => queued.push(h.id)
-        },
-        feCaller,
-        COWOO_MCP_TOOL_NAMES.handoffToAgent,
-        {
-          to: '@BE',
-          title: 'Add /api/points endpoint',
-          content: 'Please implement POST /api/points returning updated balance.',
-          refs: ['frontend/src/api/points.ts:12']
-        }
-      )
-      expect(res.isError).toBe(false)
-      expect(res.content).toEqual([{ type: 'text', text: 'Task handed to "BE".' }])
+      const deps = {
+        db: cowooDb.db,
+        memoryStore,
+        onHandoffQueued: (h: { id: string }) => queued.push(h.id)
+      }
+      const publish = (text: string, id: string) =>
+        executeCowooMcpTool(deps, feCaller, COWOO_MCP_TOOL_NAMES.sendMessage, { text }, id)
+      const text =
+        '<mention>@BE<mention> Please implement the endpoint. <mention>@FE<mention> is a later reference.'
+      const first = await publish(text, 'call-1')
+      expect(first.isError).not.toBe(true)
+      expect(await publish(text, 'call-1')).toEqual(first)
       expect(queued).toHaveLength(1)
+      expect(await publish(text, 'call-2')).not.toEqual(first)
+      expect(queued).toHaveLength(2)
 
       const row = cowooDb.db
         .prepare('SELECT from_agent_id, to_agent_id, status FROM handoff_events WHERE id = ?')
-        .get(queued[0]!) as { from_agent_id: string; to_agent_id: string; status: string }
-      expect(row).toEqual({ from_agent_id: fe.id, to_agent_id: be.id, status: 'queued' })
-
-      // Self-handoff rejected.
-      const selfRes = await executeCowooMcpTool(
-        { db: cowooDb.db, memoryStore },
-        feCaller,
-        COWOO_MCP_TOOL_NAMES.handoffToAgent,
-        { to: 'FE', title: 'Loop', content: 'Nope' }
-      )
-      expect(selfRes.isError).toBe(true)
+        .get(queued[0]!)
+      expect(row).toMatchObject({ from_agent_id: fe.id, to_agent_id: be.id, status: 'queued' })
+      expect((await publish('<mention>@FE<mention> Loop', 'call-3')).isError).toBe(true)
+      expect((await publish('Check with @BE', 'call-4')).isError).not.toBe(true)
+      expect(queued).toHaveLength(3)
 
       // Both task-thread specialists and the coordinator can provision worktrees on demand.
       expect(

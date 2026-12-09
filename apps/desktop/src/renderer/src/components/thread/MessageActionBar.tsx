@@ -1,4 +1,4 @@
-import type { Agent, Message } from '@cowoo/shared'
+import type { Message } from '@cowoo/shared'
 import { Check, Copy, GitBranch, MessageSquarePlus } from 'lucide-react'
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,14 +13,12 @@ interface MessageActionBarProps {
   readonly projectId: string
   readonly message: Message
   readonly isDirectChat: boolean
-  readonly agent?: Agent
 }
 
 export const MessageActionBar = memo(function MessageActionBar({
   projectId,
   message,
-  isDirectChat,
-  agent
+  isDirectChat
 }: MessageActionBarProps) {
   const { t, i18n } = useTranslation()
   const [copied, setCopied] = useState(false)
@@ -164,7 +162,7 @@ export const MessageActionBar = memo(function MessageActionBar({
         </Tooltip>
       )}
 
-      {!isUser && agent && <MessageModelBadge agent={agent} />}
+      {!isUser && message.turnModel && <MessageModelBadge label={message.turnModel} />}
 
       {!isUser && timestampNode}
     </div>

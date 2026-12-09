@@ -217,10 +217,10 @@ describe('agent work awareness tools', () => {
     expect(names(feCaller)).toContain(COWOO_MCP_TOOL_NAMES.listMyWork)
     expect(names(feCaller)).toContain(COWOO_MCP_TOOL_NAMES.readMyThreadWork)
     expect(names(feCaller)).not.toContain(COWOO_MCP_TOOL_NAMES.listProjectWork)
-    expect(names(feCaller)).not.toContain(COWOO_MCP_TOOL_NAMES.readAgentThreadWork)
+    expect(names(feCaller)).not.toContain(COWOO_MCP_TOOL_NAMES.readThreadMessages)
 
     expect(names(managerCaller)).toContain(COWOO_MCP_TOOL_NAMES.listProjectWork)
-    expect(names(managerCaller)).toContain(COWOO_MCP_TOOL_NAMES.readAgentThreadWork)
+    expect(names(managerCaller)).toContain(COWOO_MCP_TOOL_NAMES.readThreadMessages)
   })
 
   it('lists only the caller work with open handoffs and changed files', async () => {
@@ -282,7 +282,7 @@ describe('agent work awareness tools', () => {
     expect(result.content[0]!.text).toContain('Only the current project coordinator')
   })
 
-  it('lets the manager see every agent work and read one agent thread', async () => {
+  it('lets the Lead read the public conversation in a project thread', async () => {
     const { cowooDb, managerCaller, t2, be } = createFixture()
     const listed = await executeCowooMcpTool(
       { db: cowooDb.db, memoryStore: null as never },
@@ -299,17 +299,35 @@ describe('agent work awareness tools', () => {
     const participantIds = login.participants.map((p: { agent_id: string }) => p.agent_id)
     expect(participantIds).toContain(be.id)
 
-    const detail = await executeCowooMcpTool(
-      { db: cowooDb.db, memoryStore: null as never },
-      managerCaller,
-      COWOO_MCP_TOOL_NAMES.readAgentThreadWork,
-      { thread_id: t2.id, agent_id: be.id, mode: 'outline' }
+    const anchor = randomUUID()
+    cowooDb.db
+      .prepare(`INSERT INTO messages (id, thread_id, sender_type, sender_agent_id, content, status, created_at, turn_anchor)
+      VALUES (?, ?, 'agent', ?, '', 'streaming', ?, 1)`)
+      .run(anchor, managerCaller.threadId, managerCaller.agentId, Date.now())
+    const insert = cowooDb.db
+      .prepare(`INSERT INTO messages (id, thread_id, sender_type, content, status, created_at, steps_json)
+      VALUES (?, ?, 'user', ?, 'done', ?, '[{"kind":"text","text":"private draft"}]')`)
+    for (let n = 0; n < 9; n++) insert.run(randomUUID(), t2.id, `Extra ${n}`, Date.now() + 100)
+
+    const read = (before?: string) =>
+      executeCowooMcpTool(
+        { db: cowooDb.db, memoryStore: null as never },
+        { ...managerCaller, sourceMessageId: anchor },
+        COWOO_MCP_TOOL_NAMES.readThreadMessages,
+        { thread_id: t2.id, before }
+      )
+    const latest = await read()
+    expect(latest.isError).not.toBe(true)
+    const page = parseJson(latest)
+    expect(page.messages.map(({ text }: { text: string }) => text)).toEqual(
+      Array.from({ length: 8 }, (_, n) => `Extra ${n + 1}`)
     )
-    expect(detail.isError).toBe(false)
-    expect(detail.content[0]!.text).toContain('API endpoints are ready.')
+    const previous = await read(page.next_before)
+    expect(previous.content[0]!.text).toContain('API endpoints are ready.')
+    expect(previous.content[0]!.text).not.toContain('private draft')
   })
 
-  it('keeps coordinator reads inside the project boundary', async () => {
+  it('keeps Lead reads inside the project boundary', async () => {
     const { cowooDb, repo, managerCaller, root } = createFixture()
     const otherRepo = mkdtempSync(join(root, 'other-repo-'))
     const otherProject = repo.createProject({
@@ -318,14 +336,13 @@ describe('agent work awareness tools', () => {
       defaultWorkspaceMode: 'local'
     })
     const otherThread = repo.createThread({ projectId: otherProject.id, title: 'Secret' })
-
     const result = await executeCowooMcpTool(
       { db: cowooDb.db, memoryStore: null as never },
       managerCaller,
-      COWOO_MCP_TOOL_NAMES.readAgentThreadWork,
-      { thread_id: otherThread.id, agent_id: managerCaller.agentId }
+      COWOO_MCP_TOOL_NAMES.readThreadMessages,
+      { thread_id: otherThread.id }
     )
     expect(result.isError).toBe(true)
-    expect(result.content[0]!.text).toContain('Thread not found in this project')
+    expect(result.content[0]!.text).toContain('Thread is unavailable')
   })
 })

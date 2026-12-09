@@ -54,6 +54,7 @@ export function DaemonSyncBridge() {
         if (event.kind === 'usage_event') {
           window.cowooDesktop?.recordUsage(event.event)
         } else if (event.kind === 'message_created' || event.kind === 'message_updated') {
+          if (event.kind === 'message_updated' && event.message.turnId) continue
           recordThreadMessageActivity(event.message)
           if (event.kind === 'message_updated') {
             useDirectThreadStatusStore.getState().recordDirectMessageUpdate(event.message)

@@ -4,15 +4,10 @@ import {
   type Message,
   type SessionSummary,
   type SessionTranscriptPage,
-  type SessionTurn,
-  type SessionTurnStep
+  type SessionTurn
 } from '@cowoo/shared'
 import { rowToMessage, type MessageRow } from '../db/row-mappers.js'
-import {
-  deriveSessionTitle,
-  sanitizeSessionText,
-  truncateToolSummary
-} from './safe-jsonl-reader.js'
+import { deriveSessionTitle, sanitizeSessionText } from './safe-jsonl-reader.js'
 import {
   paginateTurns,
   searchTurnsInMemory,
@@ -32,46 +27,16 @@ interface ThreadMetaRow {
   last_content: string | null
 }
 
-function messageToTurn(
-  message: Message,
-  index: number,
-  includeToolOutput: boolean
-): SessionTurn | null {
-  const role = message.senderType === 'user' ? 'user' : 'assistant'
-  const steps: SessionTurnStep[] = []
-  for (const step of message.steps) {
-    if (step.kind === 'thinking') {
-      steps.push({
-        kind: 'thinking',
-        name: 'Thinking',
-        summary: truncateToolSummary(step.text, 240)
-      })
-    } else if (step.kind === 'tool') {
-      const detail =
-        includeToolOutput && step.output
-          ? truncateToolSummary(step.output)
-          : step.input
-            ? truncateToolSummary(
-                typeof step.input === 'string' ? step.input : JSON.stringify(step.input),
-                240
-              )
-            : ''
-      steps.push({
-        kind: 'tool',
-        name: step.name,
-        summary: detail,
-        status: step.status === 'error' ? 'error' : 'ok'
-      })
-    }
-  }
+function messageToTurn(message: Message, index: number): SessionTurn | null {
   const { text, truncated } = sanitizeSessionText(message.content)
-  if (!text && steps.length === 0) return null
+  if (!text) return null
+
   return {
     index,
-    role,
+    role: message.senderType === 'user' ? 'user' : 'assistant',
     content: text,
     timestamp: message.createdAt,
-    steps,
+    steps: [],
     truncated
   }
 }
@@ -89,11 +54,13 @@ export class CowooInternalSessionProvider {
            t.direct_agent_id,
            t.created_at,
            t.updated_at,
-           (SELECT COUNT(*) FROM messages m WHERE m.thread_id = t.id) AS message_count,
+           (SELECT COUNT(*) FROM messages m WHERE m.thread_id = t.id AND m.turn_anchor = 0 AND m.status = 'done'
+            AND m.sender_type IN ('user', 'agent')) AS message_count,
            (SELECT m.content FROM messages m WHERE m.thread_id = t.id AND m.sender_type = 'user'
             ORDER BY m.created_at ASC LIMIT 1) AS first_user_content,
-           (SELECT m.content FROM messages m WHERE m.thread_id = t.id
-            ORDER BY m.created_at DESC LIMIT 1) AS last_content
+           (SELECT m.content FROM messages m WHERE m.thread_id = t.id AND m.turn_anchor = 0
+            AND m.status = 'done' AND m.sender_type IN ('user', 'agent')
+            ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_content
          FROM threads t
          ORDER BY t.updated_at DESC`
       )
@@ -134,15 +101,15 @@ export class CowooInternalSessionProvider {
     if (!threadRow) return null
 
     const messageRows = this.db
-      .prepare('SELECT * FROM messages WHERE thread_id = ? ORDER BY created_at ASC')
+      .prepare(`SELECT * FROM messages WHERE thread_id = ? AND turn_anchor = 0 AND status = 'done'
+        AND sender_type IN ('user', 'agent') ORDER BY created_at, rowid`)
       .all(threadId) as unknown as MessageRow[]
-    const includeToolOutput = options?.includeToolOutput ?? false
     const turns: SessionTurn[] = []
     let firstUserText: string | null = null
     for (const row of messageRows) {
       const msg = rowToMessage(row)
       if (!firstUserText && msg.senderType === 'user') firstUserText = msg.content
-      const turn = messageToTurn(msg, turns.length, includeToolOutput)
+      const turn = messageToTurn(msg, turns.length)
       if (turn) turns.push(turn)
     }
     const page = paginateTurns(turns, options)

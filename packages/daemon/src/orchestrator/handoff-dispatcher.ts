@@ -25,11 +25,12 @@ export function getHandoffById(db: DatabaseSync, handoffId: string): HandoffEven
 export function setHandoffStatus(
   db: DatabaseSync,
   handoffId: string,
-  status: HandoffStatus
+  status: HandoffStatus,
+  now = Date.now()
 ): HandoffEvent | null {
   db.prepare('UPDATE handoff_events SET status = ?, dispatched_at = ? WHERE id = ?').run(
     status,
-    status === 'dispatched' ? Date.now() : null,
+    status === 'dispatched' ? now : null,
     handoffId
   )
   return getHandoffById(db, handoffId)
@@ -40,30 +41,34 @@ export function dequeueNextHandoff(
   input: {
     readonly threadId: string
     readonly nowMs?: number
+    readonly handoffId?: string
   }
 ): HandoffDequeueDecision {
   const nextRow = db
     .prepare(
       `SELECT * FROM handoff_events
-       WHERE thread_id = ? AND status = 'queued'
+       WHERE thread_id = ? AND status = 'queued' AND (? IS NULL OR id = ?)
        ORDER BY created_at ASC
        LIMIT 1`
     )
-    .get(input.threadId) as HandoffRow | undefined
+    .get(input.threadId, input.handoffId ?? null, input.handoffId ?? null) as HandoffRow | undefined
 
   if (!nextRow) {
     return { action: 'none' }
   }
 
   const next = rowToHandoff(nextRow)
-  const guard = evaluateConsecutiveHandoffGuard(db, {
-    threadId: input.threadId,
-    fromAgentId: next.fromAgentId,
-    toAgentId: next.toAgentId,
-    nowMs: input.nowMs
-  })
+  const guard =
+    nextRow.confirmed_at == null
+      ? evaluateConsecutiveHandoffGuard(db, {
+          threadId: input.threadId,
+          fromAgentId: next.fromAgentId,
+          toAgentId: next.toAgentId,
+          nowMs: input.nowMs
+        })
+      : undefined
 
-  if (!guard.allowed) {
+  if (guard && !guard.allowed) {
     const paused = setHandoffStatus(db, next.id, 'pending_confirm') ?? {
       ...next,
       status: 'pending_confirm' as const
@@ -75,7 +80,7 @@ export function dequeueNextHandoff(
     }
   }
 
-  const dispatched = setHandoffStatus(db, next.id, 'dispatched') ?? {
+  const dispatched = setHandoffStatus(db, next.id, 'dispatched', input.nowMs) ?? {
     ...next,
     status: 'dispatched' as const
   }

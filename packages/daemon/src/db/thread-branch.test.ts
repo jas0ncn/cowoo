@@ -119,6 +119,7 @@ describe('branchThreadFromMessage', () => {
       const anchor = {
         ...createStreamingAgentMessage(thread.id, pi!.id, 101),
         status: 'done' as const,
+        turnAnchor: false,
         content: 'visible answer'
       }
       insertMessageRow(db, createUserMessage(thread.id, other!.id, 'foreign text', 80))

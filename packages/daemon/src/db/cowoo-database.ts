@@ -5,6 +5,7 @@ import { migrateLocalThreadWorkspace } from './local-thread-workspace-migration.
 import { migrateDirectThreadCompletionsIndex } from './migrate-direct-thread-completions-index.js'
 import { migratePiHistory } from './pi-history.js'
 import { migratePiRpc } from './pi-rpc-migration.js'
+import { migrateThreadConversation } from './migrate-thread-conversation.js'
 import { migrateAssigneeRouting } from './migrate-assignee-routing.js'
 import { migrateThreadUserActivity } from './migrate-thread-user-activity.js'
 import { withTransaction } from './row-mappers.js'
@@ -359,6 +360,7 @@ export class CowooDatabase {
     migrateThreadUserActivity(this.db)
     migrateLocalThreadWorkspace(this.db)
     migrateDirectThreadCompletionsIndex(this.db)
+    migrateThreadConversation(this.db)
   }
 
   close(): void {

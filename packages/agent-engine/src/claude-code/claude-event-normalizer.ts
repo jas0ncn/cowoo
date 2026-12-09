@@ -30,6 +30,8 @@ export function normalizeClaudeSdkMessage(
     raw['subtype'] === 'init' &&
     typeof raw['session_id'] === 'string'
   ) {
+    if (typeof raw['model'] === 'string' && raw['model'])
+      events.push({ type: 'turn_model', model: raw['model'] })
     events.push({ type: 'session_init', nativeSessionId: raw['session_id'] })
     return events
   }

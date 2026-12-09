@@ -146,9 +146,9 @@ export function listMyWork(
           WHERE m.thread_id = t.id AND m.sender_agent_id = $agentId) AS my_last_activity_at,
         (SELECT COUNT(*) FROM messages m
           WHERE m.thread_id = t.id AND m.sender_agent_id = $agentId
-            AND m.sender_type = 'agent' AND m.status = 'done') AS my_completed_turns,
+            AND m.sender_type = 'agent' AND m.status = 'done' AND m.turn_id IS NULL) AS my_completed_turns,
         (SELECT m.content FROM messages m
-          WHERE m.thread_id = t.id AND m.sender_agent_id = $agentId AND trim(m.content) != ''
+          WHERE m.thread_id = t.id AND m.sender_agent_id = $agentId AND m.turn_anchor = 0 AND m.status = 'done' AND trim(m.content) != ''
           ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS my_latest_text,
         (SELECT COUNT(*) FROM handoff_events h
           WHERE h.thread_id = t.id AND h.to_agent_id = $agentId
@@ -253,9 +253,9 @@ function listThreadParticipants(db: DatabaseSync, threadId: string): ProjectWork
           WHERE m.thread_id = $threadId AND m.sender_agent_id = p.agent_id) AS last_activity_at,
         (SELECT COUNT(*) FROM messages m
           WHERE m.thread_id = $threadId AND m.sender_agent_id = p.agent_id
-            AND m.sender_type = 'agent' AND m.status = 'done') AS completed_turns,
+            AND m.sender_type = 'agent' AND m.status = 'done' AND m.turn_id IS NULL) AS completed_turns,
         (SELECT m.content FROM messages m
-          WHERE m.thread_id = $threadId AND m.sender_agent_id = p.agent_id AND trim(m.content) != ''
+          WHERE m.thread_id = $threadId AND m.sender_agent_id = p.agent_id AND m.turn_anchor = 0 AND m.status = 'done' AND trim(m.content) != ''
           ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS latest_text,
         (SELECT COUNT(*) FROM handoff_events h
           WHERE h.thread_id = $threadId AND h.to_agent_id = p.agent_id

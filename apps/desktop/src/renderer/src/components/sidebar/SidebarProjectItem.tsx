@@ -170,7 +170,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
         )}
       >
         <div className="overflow-hidden" inert={!expanded}>
-          <div className="space-y-2.5 px-1 py-1.5">
+          <div className="space-y-2.5 py-1.5">
             <ProjectAgentList
               projectId={project.id}
               agents={projectAgents}

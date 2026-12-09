@@ -56,7 +56,7 @@ flowchart LR
 
   subgraph Engine["Agent engine turn"]
     SelfTool["MCP: list_my_work /\nread_my_thread_work"]
-    CoordTool["MCP (manager): list_project_work /\nread_agent_thread_work"]
+    CoordTool["MCP (manager): list_project_work /\nread_thread_messages"]
   end
 
   SelfTool --> MCP --> Ledger
@@ -225,46 +225,19 @@ Rules:
 3. Fields match `list_my_work` but are computed per participant instead of for the caller; text fields share the same truncation budget.
 4. Archived projects and archived threads are excluded unless `include_archived` is set.
 
-### 5.4 `read_agent_thread_work` (coordinator only)
+### 5.4 `read_thread_messages` (coordinator only)
 
-Returns one agent's authored messages inside a thread in the coordinator's project, paged, so the coordinator can inspect how a task progressed when the derived index is not enough.
-
-Input schema:
-
-```jsonc
-{
-  "type": "object",
-  "properties": {
-    "thread_id": { "type": "string" },
-    "agent_id": { "type": "string" },
-    "mode": { "type": "string", "enum": ["outline", "recent", "range"] },
-    "start_message": { "type": "integer", "minimum": 1 },
-    "limit": { "type": "integer", "minimum": 1, "maximum": 40 }
-  },
-  "required": ["thread_id", "agent_id"]
-}
-```
-
-Rules:
-
-1. Results are filtered to `sender_agent_id = agent_id` within the given thread; the agent must be a participant of that thread and both must belong to the coordinator's project.
-2. Output formatting mirrors `read_my_thread_work`; the coordinator sees the target agent's messages and tool steps, not other threads' content.
-3. This is the one place where an agent's authored content is exposed to another agent. It is limited to the current project's coordinator, over the same timeline the human user already sees, and is gated by `isProjectManager`.
+Read the public conversation in a task thread in the current project, including human messages and published agent text. Pass `thread_id` and optionally `before` from the previous page. Page size is fixed at eight. Current-thread conversations are also available through `read_current_thread_messages`. See [Thread Conversation Design](THREAD_CONVERSATION_DESIGN.md).
 
 ### 5.5 Authorization and scoping
 
-* Self tools: `thread_id` must be a thread in the caller's project and one the caller participated in; otherwise the tool returns a scoped error such as `Thread is not part of your work history.`
-* Coordinator tools: require `isProjectManager`; all rows are scoped to the coordinator's `projectId`. A non-manager caller receives `Only the current project coordinator may inspect project-wide work.`
-* No cross-project reads. No reads of session references or external sessions through these tools; `read_session_context` and `search_session_context` retain their own authorization policy.
-* The self tools never return the user's messages addressed to other agents nor other agents' replies. The coordinator tools intentionally expose per-agent authored content for coordination, bounded to the project as described above.
-
----
+Self-work tools require a thread the caller participated in. Coordinator work tools check the current Lead role and project on each call. Public transcript tools use the caller's active turn and keep other agents' direct chats private. External session tools retain their own authorization rules.
 
 ## 6. Token & Prompt-Cache Considerations
 
 1. **Tool registration, not context injection.** Awareness is delivered through tool results so `buildAgentSystemContext` output does not change every turn. This preserves the prompt-cache stability the executor already maintains for task-thread tool schemas.
 2. **Bounded index.** `list_my_work` and `list_project_work` return fixed field sets with truncated text and an explicit limit, so cost is predictable regardless of project size.
-3. **Paged detail.** `read_my_thread_work` and `read_agent_thread_work` cap `limit` and require specific ids, so full history is never loaded implicitly.
+3. **Paged detail.** `read_my_thread_work` caps `limit`. `read_thread_messages` always returns at most eight records.
 4. **Optional single-line hint.** When the caller has actionable cross-thread items—an open incoming handoff, or another thread it is waiting on—the turn system notes may append one short line inviting a `list_my_work` call. The coordinator may receive a one-line count of active threads and open handoffs inviting `list_project_work`. Hints carry counts only, never transcript content, and are added by the existing `appendTurnSystemNotes` path outside the stable system context block.
 5. **No background cost.** Neither view is polled or pushed by the daemon. The coordinator pays tokens only when it chooses to inspect; the human user can always ask it to.
 

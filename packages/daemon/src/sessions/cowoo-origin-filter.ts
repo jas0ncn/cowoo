@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 
 const COWOO_FINGERPRINT_PATTERNS: readonly RegExp[] = [
-  /You are @[^\n]+, a teammate in Cowoo project "/,
+  /You are (?:@[^\n]+|"[^"\n]+"), a teammate in Cowoo project "/,
   /Before working on the task, call Cowoo MCP set_thread_title once\./,
   /Project Roster \(use handoff_to_agent to work with a teammate\):/
 ]

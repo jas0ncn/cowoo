@@ -7,7 +7,3 @@ export function buildHandoffPrompt(fromAgentName: string, handoff: HandoffEvent)
   }
   return sections.join('\n')
 }
-
-export function handoffConfirmation(targetName: string): string {
-  return `Task handed to "${targetName}".`
-}

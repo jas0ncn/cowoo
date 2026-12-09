@@ -1,15 +1,9 @@
 import type { EditorView } from '@codemirror/view'
 import type { Agent } from '@cowoo/shared'
-import { useState } from 'react'
+import { messageAgentMentions } from '@cowoo/shared'
 import { useComposerPicker } from './use-composer-picker'
-import { useComposerRecipients } from './use-composer-recipients'
-import { useComposerTarget } from './use-composer-target'
-
-const noop = () => {}
 
 interface ComposerRoutingParams {
-  readonly mentionMode: boolean
-  readonly draftKey: string
   readonly agents: readonly Agent[]
   readonly draft: string
   readonly directAgent?: Agent
@@ -19,13 +13,7 @@ interface ComposerRoutingParams {
   readonly threadId: string
 }
 
-/**
- * Wires the `@` picker and the message recipients for both dispatch modes:
- * explicit assignee row (default) or legacy `@` quick dispatch.
- */
 export function useComposerRouting({
-  mentionMode,
-  draftKey,
   agents,
   draft,
   directAgent,
@@ -34,35 +22,21 @@ export function useComposerRouting({
   projectId,
   threadId
 }: ComposerRoutingParams) {
-  const [fallbackAgentId, setFallbackAgentId] = useState<string | null>(null)
-  const picker = useComposerPicker({
-    editor,
-    agents,
-    directAgent,
-    projectId,
-    threadId,
+  const picker = useComposerPicker({ editor, agents, directAgent, projectId, threadId, draft })
+  const first = messageAgentMentions(
     draft,
-    onSelectAgent: mentionMode ? setFallbackAgentId : noop
-  })
-  const legacy = useComposerTarget(
-    agents,
-    directAgent,
-    draft,
-    fallbackAgentId ?? defaultAgent?.id ?? null
-  )
-  const assignee = useComposerRecipients({ draftKey, agents, defaultAgent, directAgent })
-  const recipients = mentionMode
-    ? legacy.pickerAgents.length > 0
-      ? legacy.pickerAgents
-      : legacy.activeTarget
-        ? [legacy.activeTarget]
-        : []
-    : assignee.recipients
+    agents.map(({ name }) => name)
+  )[0]
+  const activeTarget =
+    directAgent ??
+    (first
+      ? agents.find((agent) => agent.name.toLowerCase() === first.name.toLowerCase())
+      : defaultAgent)
+
   return {
     picker,
-    recipients,
-    activeTarget: recipients[0] ?? null,
-    addRecipient: assignee.addRecipient,
-    removeRecipient: assignee.removeRecipient
+    activeTarget,
+    hasMention: Boolean(first),
+    recipients: activeTarget ? [activeTarget] : []
   }
 }

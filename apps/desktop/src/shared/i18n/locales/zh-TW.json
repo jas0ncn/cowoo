@@ -179,6 +179,9 @@
     "ultra": "超高"
   },
   "workspace": {
+    "threadCreatedFrom": "由 {{agent}} 從 <sourceLink>{{thread}}</sourceLink> 建立",
+    "threadCreatedFromDirect": "從與 <sourceLink>{{agent}}</sourceLink> 的私聊中建立",
+    "threadLinkUnavailable": "這個 Thread 已無法使用。",
     "welcomeTitle": "Cowoo 工作區",
     "localEngines": "本機引擎偵測",
     "installed": "已安裝",
@@ -187,7 +190,6 @@
     "assignTo": "指派給",
     "addAssignee": "新增指派對象",
     "removeAssignee": "移除 {{name}}",
-    "assignedTo": "已指派給",
     "mentionHeader": "提及代理程式、技能、檔案或資料夾",
     "mentionAgent": "提及代理程式（@）",
     "contextWindow": "上下文視窗",
@@ -527,11 +529,6 @@
     "notifyModeOff": "關閉",
     "notifyModeWhenUnfocused": "視窗聚焦時不通知",
     "notifyModeAlways": "一律通知",
-    "composerDispatch": "任務指派方式",
-    "composerDispatchHint": "選擇如何指派任務：使用顯式指派列，或在訊息中用 @ 快速派發。",
-    "composerDispatchAssignee": "顯式指派",
-    "composerDispatchMention": "@ 快速派發",
-    "chatNav": "聊天",
     "chat": "聊天",
     "composerGroup": "輸入框"
   },

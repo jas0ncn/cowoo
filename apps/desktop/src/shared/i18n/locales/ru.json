@@ -187,6 +187,9 @@
     "ultra": "Сверхвысокий"
   },
   "workspace": {
+    "threadCreatedFrom": "Создано агентом {{agent}} из <sourceLink>{{thread}}</sourceLink>.",
+    "threadCreatedFromDirect": "Создано из личного чата с <sourceLink>{{agent}}</sourceLink>.",
+    "threadLinkUnavailable": "Эта ветка недоступна.",
     "welcomeTitle": "Рабочее пространство Cowoo",
     "localEngines": "Проверка локальных движков",
     "installed": "Установлен",
@@ -195,7 +198,6 @@
     "assignTo": "Назначить",
     "addAssignee": "Добавить получателя",
     "removeAssignee": "Удалить {{name}}",
-    "assignedTo": "Назначено",
     "mentionHeader": "Упомянуть агента, навык, файл или папку",
     "mentionAgent": "Упомянуть агента (@)",
     "contextWindow": "Контекстное окно",
@@ -535,11 +537,6 @@
     "notifyModeOff": "Выкл.",
     "notifyModeWhenUnfocused": "Когда окно неактивно",
     "notifyModeAlways": "Всегда",
-    "composerDispatch": "Назначение задач",
-    "composerDispatchHint": "Выберите, как адресовать агентов: явная строка получателей или быстрые @-упоминания в сообщении.",
-    "composerDispatchAssignee": "Явный получатель",
-    "composerDispatchMention": "Быстрое @-упоминание",
-    "chatNav": "Чат",
     "chat": "Чат",
     "composerGroup": "Composer"
   },

@@ -323,7 +323,15 @@ export function registerThreadRoutes(
   app.get('/api/threads/:threadId/messages', (c) => {
     const cursor = ThreadMessageCursorSchema.optional().safeParse(c.req.query('cursor'))
     if (!cursor.success) return c.json({ error: 'Invalid message cursor' }, 400)
-    return c.json(listThreadMessagePage(db, c.req.param('threadId'), cursor.data))
+    const page = listThreadMessagePage(db, c.req.param('threadId'), cursor.data)
+    return c.json({
+      ...page,
+      messages: page.messages.map((message) =>
+        message.status === 'streaming'
+          ? turnRunner.activeMessageSnapshot(message)
+          : { ...message, steps: [] }
+      )
+    })
   })
 
   app.post('/api/threads/:threadId/messages', async (c) => {

@@ -80,13 +80,13 @@ function setup() {
   return { a, b, thread, paths, repository, runner, engineSettingsStore, memoryStore }
 }
 
-it('passes per-recipient reasoning to idle and queued adapters and preserves the legacy single-recipient input', async () => {
+it('uses the first structured recipient and preserves its reasoning through queueing', async () => {
   const { runner, thread, a, b } = setup()
   const gates = new Map<string, () => void>()
   const adapter = vi
     .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
     .mockImplementation(async function* (input: AgentTurnInput) {
-      if (input.prompt.startsWith('Hold')) {
+      if (input.prompt.includes(' Hold')) {
         await new Promise<void>((resolve) => {
           gates.set(input.model!, resolve)
           input.signal.addEventListener('abort', () => resolve(), { once: true })
@@ -98,7 +98,7 @@ it('passes per-recipient reasoning to idle and queued adapters and preserves the
   const send = (targetAgentId: string, content: string) => ({
     threadId: thread.id,
     targetAgentId,
-    content
+    content: `<mention>@${targetAgentId === a.id ? a.name : b.name}<mention> ${content}`
   })
 
   try {
@@ -106,7 +106,7 @@ it('passes per-recipient reasoning to idle and queued adapters and preserves the
       runner.sendUserMessage({
         ...send(a.id, 'Reject'),
         targetAgentIds: [a.id, b.id],
-        reasoningByAgentId: { [a.id]: high, [b.id]: { model: secondModel, effort: 'low' } }
+        reasoningByAgentId: { [a.id]: secondHigh }
       })
     ).toThrow('no longer supports')
     expect(() =>
@@ -122,17 +122,22 @@ it('passes per-recipient reasoning to idle and queued adapters and preserves the
     await vi.waitFor(() => expect(gates.has(firstModel)).toBe(true))
     expect(adapter.mock.calls[0]?.[0]).toMatchObject(high)
     const result = runner.sendUserMessage({
-      ...send(a.id, 'Multi'),
+      ...send(a.id, `Multi <mention>@${b.name}<mention> check the result`),
       targetAgentIds: [a.id, b.id],
       reasoning: { model: 'ignored-legacy-model', effort: 'low' },
-      reasoningByAgentId: { [a.id]: low, [b.id]: secondHigh }
+      reasoningByAgentId: { [a.id]: low }
     })
-    expect(result.agentMessages.map((message) => message.senderAgentId)).toEqual([b.id])
+    expect(result.agentMessages.map((message) => message.senderAgentId)).toEqual([])
     expect(result.queuedItems).toMatchObject([{ targetAgentId: a.id, reasoning: low }])
-    await vi.waitFor(() => expect(adapter.mock.calls[1]?.[0]).toMatchObject(secondHigh))
+    expect(adapter).toHaveBeenCalledTimes(1)
 
     await runner.steerQueuedTurn(thread.id, result.queuedItems[0]!.id)
-    await vi.waitFor(() => expect(adapter.mock.calls[2]?.[0]).toMatchObject(low))
+    await vi.waitFor(() => {
+      expect(adapter.mock.calls[1]?.[0]).toMatchObject(low)
+      expect(adapter.mock.calls[1]?.[0].prompt).toContain(
+        `The other mentioned agents ("${b.name}")`
+      )
+    })
     expect(steer).not.toHaveBeenCalled()
 
     expect(() => runner.sendUserMessage({ ...send(b.id, 'Wrong model'), reasoning: high })).toThrow(
@@ -146,7 +151,7 @@ it('passes per-recipient reasoning to idle and queued adapters and preserves the
   }
 })
 
-it('keeps a Codex reply intact and resumes in a new message after steering', async () => {
+it('discards native draft text and resumes in a new turn after steering', async () => {
   const { runner, thread, a } = setup()
   vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue(true)
   const adapter = vi
@@ -165,7 +170,11 @@ it('keeps a Codex reply intact and resumes in a new message after steering', asy
       yield { type: 'turn_complete' }
     })
   const send = (content: string) =>
-    runner.sendUserMessage({ threadId: thread.id, targetAgentId: a.id, content })
+    runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: a.id,
+      content: `<mention>@${a.name}<mention> ${content}`
+    })
 
   try {
     const firstReply = send('Start').agentMessage!
@@ -176,15 +185,15 @@ it('keeps a Codex reply intact and resumes in a new message after steering', asy
     await vi.waitFor(() => {
       const messages = runner.listThreadMessages(thread.id)
       expect(messages).toMatchObject([
-        { senderType: 'user', content: 'Start' },
-        { id: firstReply.id, content: 'Before steering', status: 'aborted' },
-        { senderType: 'user', content: 'Guide' },
-        { senderType: 'agent', content: 'After steering', status: 'done' }
+        { senderType: 'user', content: `<mention>@${a.name}<mention> Start` },
+        { id: firstReply.id, content: '', status: 'aborted' },
+        { senderType: 'user', content: `<mention>@${a.name}<mention> Guide` },
+        { senderType: 'agent', content: '', status: 'done' }
       ])
       expect(messages[3]?.id).not.toBe(firstReply.id)
     })
     expect(adapter.mock.calls[1]?.[0]).toMatchObject({
-      prompt: 'Guide',
+      prompt: `<mention>@${a.name}<mention> Guide`,
       resumeHandle: { nativeSessionId: 'original-session' }
     })
   } finally {
@@ -201,7 +210,7 @@ it('revalidates queued preferences against a changed model and inherits the matc
   const adapter = vi
     .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
     .mockImplementation(async function* (input) {
-      if (input.prompt.startsWith('Hold')) {
+      if (input.prompt.includes(' Hold')) {
         await new Promise<void>((resolve) => {
           finish = resolve
           input.signal.addEventListener('abort', () => resolve(), { once: true })
@@ -209,7 +218,11 @@ it('revalidates queued preferences against a changed model and inherits the matc
       }
       yield { type: 'turn_complete' }
     })
-  const send = (content: string) => ({ threadId: thread.id, targetAgentId: a.id, content })
+  const send = (content: string) => ({
+    threadId: thread.id,
+    targetAgentId: a.id,
+    content: `<mention>@${a.name}<mention> ${content}`
+  })
   try {
     engineSettingsStore.update('codex', { defaultModel: secondModel, defaultReasoning: secondHigh })
     runner.sendUserMessage(send('Hold'))

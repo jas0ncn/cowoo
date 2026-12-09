@@ -1,9 +1,16 @@
-import type { Message, Project, QueuedTurnItem, SendMessageInput, Thread } from '@cowoo/shared'
+import {
+  displayStructuredAgentMentions,
+  type Message,
+  type Project,
+  type QueuedTurnItem,
+  type SendMessageInput,
+  type Thread
+} from '@cowoo/shared'
 import { hasUserMessagesInThread } from '../db/thread-title.js'
 import { buildLearnPrompt, extractLearnCommand } from '../prompts/learn-prompt.js'
 import { resolveTurnAttachments } from '../workspace/thread-attachments.js'
 import type { ActiveTurnRecord } from './agent-turn-executor.js'
-import { resolveMessageRecipients } from './thread-message-recipient.js'
+import { resolveHumanMessageRecipients } from './agent-message-recipients.js'
 import { resolveMessageReasoning, type ThreadTurnRequest } from './thread-turn-input.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import type { ThreadTurnQueue } from './thread-turn-queue.js'
@@ -39,33 +46,49 @@ export function sendUserMessage(
 } {
   const { thread, project } = host.resolveThreadAndProject(input.threadId)
   const teammates = host.deps.repository.listProjectAgents(project.id)
-  const recipients = resolveMessageRecipients(
-    thread,
-    teammates,
-    input.targetAgentId,
-    input.targetAgentIds
-  )
+  const mentions = thread.directAgentId
+    ? []
+    : resolveHumanMessageRecipients(input.content, teammates)
+  const agent = thread.directAgentId
+    ? teammates.find((item) => item.id === thread.directAgentId)
+    : mentions[0]
+  if (!agent) throw new Error('Select an available agent with @ before sending.')
 
-  const reasoningByAgent = resolveMessageReasoning(host.deps, recipients, input)
+  const otherMentionedAgents =
+    mentions.length > 1 ? mentions.slice(1).map(({ name }) => name) : undefined
+  const reasoning = resolveMessageReasoning(host.deps, [agent], input).get(agent.id)
   const attachments = input.attachments ?? []
   const diffReferences = input.diffReferences ?? []
-  const idleTargets = recipients.filter((a) => !host.findActiveAgentTurn(thread.id, a.id))
-  const busyTargets = recipients.filter((a) => Boolean(host.findActiveAgentTurn(thread.id, a.id)))
+  const busy = host.findActiveAgentTurn(thread.id, agent.id)
   const isFirstUserMessage = !hasUserMessagesInThread(host.deps.db, thread.id)
   const now = Date.now()
+  const userMessage = host.recordUserMessage(
+    thread.id,
+    agent.id,
+    input.content,
+    attachments,
+    now,
+    diffReferences
+  )
   const touchedThread = host.deps.repository.touchThreadUserMessage(thread.id, now)
   if (touchedThread) host.deps.broadcast({ kind: 'thread_updated', thread: touchedThread })
-  const userMessage = idleTargets.length
-    ? host.recordUserMessage(
-        thread.id,
-        idleTargets[0]!.id,
-        input.content,
-        attachments,
-        now,
-        diffReferences,
-        recipients.map((agent) => agent.id)
-      )
-    : null
+
+  if (busy) {
+    const item = host.turnQueue.enqueue({
+      threadId: thread.id,
+      targetAgentId: agent.id,
+      content: input.content,
+      reasoning,
+      attachments,
+      diffReferences,
+      alreadyRecordedUserMessage: true,
+      triggerMessageId: userMessage.id,
+      otherMentionedAgents,
+      appendThreadTitlePrompt: isFirstUserMessage
+    })
+    host.broadcastQueue(thread.id)
+    return { userMessage, agentMessage: null, agentMessages: [], queuedItems: [item] }
+  }
 
   const { images, fileAttachments } = resolveTurnAttachments(
     host.deps.paths,
@@ -73,40 +96,23 @@ export function sendUserMessage(
     attachments
   )
   const learnFocus = extractLearnCommand(
-    input.content,
-    teammates.map((agent) => agent.name)
+    displayStructuredAgentMentions(input.content),
+    teammates.map(({ name }) => name)
   )
-  const agentMessages = idleTargets.map((agent, idx) =>
-    host.startStreamingAgentMessage({
-      project,
-      thread,
-      teammates,
-      agent,
-      prompt: learnFocus ? buildLearnPrompt(agent.name, learnFocus) : input.content,
-      appendThreadTitlePrompt: isFirstUserMessage && idx === 0,
-      otherMentionedAgents:
-        recipients.length > 1
-          ? recipients.filter((r) => r.id !== agent.id).map((r) => r.name)
-          : undefined,
-      createdAt: now + 1 + idx,
-      reasoning: reasoningByAgent.get(agent.id),
-      images,
-      fileAttachments,
-      diffReferences
-    })
-  )
-
-  const queuedItems = busyTargets.map((agent) =>
-    host.turnQueue.enqueue({
-      threadId: thread.id,
-      targetAgentId: agent.id,
-      content: input.content,
-      reasoning: reasoningByAgent.get(agent.id),
-      attachments,
-      diffReferences,
-      alreadyRecordedUserMessage: Boolean(userMessage)
-    })
-  )
-  if (queuedItems.length > 0) host.broadcastQueue(thread.id)
-  return { userMessage, agentMessage: agentMessages[0] ?? null, agentMessages, queuedItems }
+  const agentMessage = host.startStreamingAgentMessage({
+    project,
+    thread,
+    teammates,
+    agent,
+    prompt: learnFocus ? buildLearnPrompt(agent.name, learnFocus) : input.content,
+    appendThreadTitlePrompt: isFirstUserMessage,
+    triggerMessageId: userMessage.id,
+    otherMentionedAgents,
+    createdAt: now + 1,
+    reasoning,
+    images,
+    fileAttachments,
+    diffReferences
+  })
+  return { userMessage, agentMessage, agentMessages: [agentMessage], queuedItems: [] }
 }

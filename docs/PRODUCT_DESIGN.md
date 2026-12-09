@@ -36,7 +36,7 @@ Project (mounts zero or more local folders or Git repositories)
  └── Threads (group-chat sessions—one per feature, bug, or investigation)
       ├── Workspace Mode: Local (default) | Worktree (isolated branches)
       ├── Roster: all Project Agents + attached Global Agents + @Lead
-      └── Timeline: explicit @mentions, auto-collapsed execution traces, collapsed handoff entries
+      └── Timeline: structured @mentions, live execution activity, lasting turn summaries
 ```
 
 ### 2.1 Project
@@ -108,45 +108,23 @@ Archiving removes the agent from workspace rosters, mentions, and handoff target
 
 ## 5. Group-Chat Routing & Context Handoff
 
-### 5.1 Explicit Assignee Routing
-* The composer has an **Assign to** row above the editor (`Assign to: [Agent A ×] [Agent B ×] [+ Add]`). The agents listed there are the message's recipients — **only those explicit assignees receive the message and wake up**.
-* **Body `@` is a reference, not a dispatch.** An agent mentioned inside the message text (for example, asking another agent "why isn't `@Tool Module Expert` handling this?") is rendered as a reference and never wakes that agent. Recipients are always chosen from the assignee row, never inferred from prose.
-* **Multiple assignees run in parallel.** Selecting several agents produces one turn per idle recipient (busy recipients queue their turn), so parallel work no longer depends on how many `@` mentions appear in the text.
-* **Dispatch mode setting.** Settings → Chat → Composer exposes a **Composer dispatch** choice: **Explicit assignee** (default, the row above) or **Quick @ mention** (legacy: recipients are parsed from `@` mentions in the message and the row is hidden). The choice persists locally and applies to every task thread.
-* Direct chats hide the assignee row and keep a fixed single recipient.
-* Non-recipient agents never pay tokens to read another agent's prompts or intermediate tool logs.
-* Within a Thread, each `(Thread, Agent)` pair maintains its own persistent native session (`resume`), preserving continuity for that agent's work while staying insulated from teammates' noisy intermediate execution traces.
+### 5.1 Structured Agent Mentions
 
-### 5.2 Live Execution Trace → Auto-Collapsed Summary
-Each agent turn in the Thread renders in three structured parts:
-1. **Header**: Agent name, status, duration, and changed-file count.
-2. **Execution Trace (Auto-Collapsible)**:
-   * **While running**: Streams reasoning snippets, file operations, command runs, and permission prompts live.
-   * **Upon completion**: Automatically collapses into a single compact line (e.g., `▸ 7 steps · 3 files modified`), expandable anytime.
-3. **Final Reply & Handoff**: The latest assistant text stays visible. Earlier text and tool calls appear in order in the execution trace. Each handoff appears once as a collapsed system entry at its creation time, with its current status and confirmation actions inside.
+The task-thread composer uses `@` to select an agent. The first addressed mention in body order receives the human message. Users can address an agent through the picker or by typing a known `@Name` anywhere in prose. Plain mentions in prose retain their agent color. Direct chats have a fixed recipient. Busy recipients queue work while the human's message appears immediately.
 
-### 5.3 Teammate Awareness & Async Relay Handoffs
-* **Roster Injection**: Every agent turn receives a compact Project Roster (`@name: scope_summary`) in system context so teammates know who owns what without wasting extra tool calls.
-* **Async Relay (Non-Blocking)**:
-  * Example: `@QA` discovers a frontend bug and calls Cowoo MCP's `handoff_to_agent` targeting `FE`.
-  * After a successful handoff, the sender tells the user who received the task in one short sentence. The recipient receives a self-contained brief covering the user's goal, the requested work and deliverable, relevant findings and constraints, and any supporting file references. The sender's conversation history and tool results are private to its session.
-  * Cowoo immediately enqueues the handoff and returns confirmation so `@QA` concludes its turn cleanly—preventing suspended processes and nested deadlocks.
-  * Cowoo inserts a collapsed timeline entry (`QA → FE`) and dispatches `@FE` next.
-* **Unified Context Passing (3 Modes in One Tool)**:
-  1. **Inline Markdown Query (Default)**: Pass structured Markdown directly in `content`; Cowoo delivers it as the receiving agent's next prompt without dirtying the user's Git tree.
-  2. **Workspace File References (`refs`)**: Point to existing code paths, line ranges, or repo docs so the receiver reads source directly instead of duplicating tokens.
-  3. **External Thread Notes**: For large specs, API contracts, or QA reports, write Markdown into `~/.cowoo/threads/{thread_id}/notes/` (outside user Git repos) and reference it via `refs`.
+### 5.2 Agent Publications and Activity
 
-### 5.4 Automatic Relay & Sliding-Window Consecutive Handoff Guard
-* **Async Relay** automatically dispatches queued handoffs after a successful turn in a task thread.
-* **Sliding-Window Guard** (evaluated per unordered agent pair `(A, B)` since the most recent human message):
-  * `1 minute`: max **4** consecutive handoffs
-  * `10 minutes`: max **8** consecutive handoffs
-  * `1 hour`: max **16** consecutive handoffs
-* **Human Reset**: Any user message in the Thread resets the consecutive baseline.
-* **Tripped Behavior**: Reaching any window limit pauses the handoff and displays an interactive confirmation card (`Continue`, `Edit & Send`, or `Cancel`).
+Agents publish user-visible Markdown with `send_message`. Consecutive messages from one turn share an avatar and name. While a turn is active, its summary shows the current activity and elapsed time, and its header offers Stop. The finished summary retains counts and duration after detailed tool activity expires.
 
----
+### 5.3 Asynchronous Collaboration
+
+The first recipient of a human message with at least two distinct agent mentions relays each other agent's assignment before beginning its own work. Each relay is a visible `send_message` publication. Agents can continue while their teammates work. Mentions that trip the frequency guard offer inline confirmation. Each agent has its own thread session and can retrieve eight messages at a time from the shared conversation.
+
+### 5.4 Creating threads from a conversation
+
+A user can ask an agent in a task thread or direct chat to open a new task thread. The agent can carry over several opening messages in order. Each message can wake the first mentioned recipient. The new thread links back to its origin and the agent can share the new thread's link in the source conversation. Current-thread history marks which public messages other agents are actively working on.
+
+See [Thread Conversation Design](THREAD_CONVERSATION_DESIGN.md) for contracts, access rules and compatibility.
 
 ## 6. UI Layout Principles
 
@@ -156,8 +134,8 @@ Cowoo stays visually calm and focused with a three-region desktop layout:
 * **File previews**: The folder button in the right toolbar opens a floating workspace tree. File tabs share one italicized preview tab for single-click navigation. Double-clicking the file or its tab keeps it open, and editing also keeps the tab open. File tabs display workspace-relative paths or full external paths and provide an editable CodeMirror view with explicit save. Markdown opens rendered, resolves local images relative to its source, and offers a source toggle. Image tabs render common image formats. The tree supports resizing and a pinned column. Fenced code blocks with recognized language tags load highlighting on approach to the viewport. Images open in a centered, inset viewer over the workspace with zoom, rotation, and download controls. The address bar offers browsable workspace breadcrumbs, a desktop file manager action button next to Copy path (disabled with a reason tooltip when the file is missing), and copies the displayed path, including the `./` prefix and mount name for workspace files. Unpreviewable existing items (such as `.app` bundles or binary artifacts) also show an inline button to reveal or open them in the OS file manager, and workspace file tree rows (floating, pinned, and breadcrumb popovers) provide a context menu with file manager reveal/open and Copy path. Regular files and macOS bundles reveal in their parent directory without launching, while ordinary folders open directly against the real local repository, subpath, or isolated worktree path; failures surface a non-blocking auto-dismissing error toast. Chat file links open a file tab, including external files without a tree. HTTP and HTTPS links open in the default browser.
 * **Right Sidebar**: For task threads (and no-project or external session views), the sidebar home offers the URL address bar, three quick-entry cards (`Changes`, `Files`, and `New Agent`), and the current project's agents roster, which opens the agent dialog for creation or editing (retaining avatar, name, engine, model, scope, identity, and memory). For direct chats (both persisted and pending before the first message), the sidebar home keeps the URL address bar, narrows quick entries to two cards (`Changes` with an uncommitted file counter badge, disabled with an explanatory tooltip before the first message; and `Files`), and replaces the project agents roster with a live-updating **Participated Threads** list scoped to the current project's task threads (`pinned DESC, updatedAt DESC`). In direct chats, the Changes panel retains the full workspace uncommitted Git diff scope while defaulting to `By Agent` on first open when the active direct-chat agent has attributed changes—pinning and highlighting that agent's group with a `Current` badge, surfacing per-file origin labels (`This direct chat` vs. source task thread title), and preserving manual `By Repo / By Agent` toggles within the session. Each thread owns its file previews, Git diffs, browser tabs, and selected tab. Switching threads restores the selected tab and preserves unsaved file edits. File panels load on selection and stay mounted while they have unsaved edits. A browser tab releases its native view after ten continuous minutes in the background. Selecting it again reloads its last URL. The file tree and Git status use the selected thread's project and workspace mode. External sessions have their own browser tabs. Browser MCP commands operate on the calling thread's tabs. A direct message can become an editable project task draft.
 * **Agent contact**: Selecting a mention, sender name, or sender avatar opens a compact profile with the agent's responsibilities and actions for direct chat and configuration. Unnamed task threads receive a short summary of the opening request in its language.
-* **Composer file attachments**: Users can drag local files onto the conversation main pane, paste Finder/Explorer files or screenshots, or use **Attach files**. Images and other files share one pending strip (images above, files below) with partial-accept notices for folders, empty files, duplicates, and quota limits (10 total, 8 images, 8 MB/image, 20 MB/file, 50 MB total). Attachment-only messages are allowed. Sent bubbles keep the same image-then-file order; text files up to 2 MB open a read-only right-sidebar preview, while larger or binary files reveal in the OS file manager. Queued turns show compact attachment pills. Only the explicit assignees receive the attachment context.
-* **Center Main Pane**: Minimalist group-chat Thread with workspace mode control (`Local` / `Worktree (N)`), auto-collapsing execution blocks, and a bottom composer supporting an **Assign to** row, `@` references, and `/learn`. The composer prefills the assignee row with the most recently addressed agent in that task thread, or the assigned project manager in a new thread. Direct chats keep a fixed recipient and hide the assignee row. The assignee list is persisted with unsent drafts so switching threads restores it. Saved drafts, including an explicitly cleared input, take precedence. Agent profiles allow a user to transfer the project manager role. Unsent text is stored locally per thread. A direct chat uses its project and agent as its draft key even before its first message. In task threads the model picker lists each assignee once, in assignee order. With multiple assignees, opening the picker shows an agent menu. Each agent has a Permissions submenu for its supported approval modes. The menu marks the effective mode. A mode different from the engine default persists across conversations as an override. Selecting the engine’s current default mode restores inheritance. Direct chats display the effective permission mode beside the model. Each agent's model choices use a searchable picker that marks the selected option. For a single agent, the same picker contains the supported reasoning levels; the multi-agent menu retains its separate Reasoning submenu. The assignee row determines the message recipients; body `@` mentions never change routing. Each user message stores its recipient list and shows it as an assignee chip row above the bubble. Direct chats always show the recipient's model picker. The model picker offers the reasoning levels advertised by the selected Codex model. An explicit choice applies to subsequent sends in that conversation for that agent and model during the desktop session.
+* **Composer file attachments**: Users can drag local files onto the conversation main pane, paste Finder/Explorer files or screenshots, or use **Attach files**. Images and other files share one pending strip (images above, files below) with partial-accept notices for folders, empty files, duplicates, and quota limits (10 total, 8 images, 8 MB/image, 20 MB/file, 50 MB total). Attachment-only messages are allowed. Sent bubbles keep the same image-then-file order; text files up to 2 MB open a read-only right-sidebar preview, while larger or binary files reveal in the OS file manager. Queued turns show compact attachment pills. The first addressed agent receives the attachment context.
+* **Center Main Pane**: Task threads provide workspace controls, live activity, and a composer with structured `@` selection and `/learn`. The composer proposes the most recently addressed agent or the project Lead and stores unsent text per thread. The selected recipient's model picker exposes the engine's supported reasoning and permission options. Direct chats use their fixed agent and retain a project-and-agent draft key.
 * **Right Collapsible Drawer (Hidden by Default)**: On-demand repository-grouped Git Diff summary and pending permission approvals for the active Thread.
 
 ---

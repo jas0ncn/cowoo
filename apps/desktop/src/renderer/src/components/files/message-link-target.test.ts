@@ -60,3 +60,10 @@ it('does not treat model or version slugs as plain or inline-code file links', (
     expect(isInlineCodeFilePath(filePath)).toBe(true)
   }
 })
+
+it('recognizes a bare thread link without consuming surrounding punctuation', () => {
+  const href = 'cowoo-thread:project-id/thread-id'
+  expect(
+    Array.from(`Created: ${href}。`.matchAll(PLAIN_TEXT_LINK_RE), (match) => match[3])
+  ).toEqual([href])
+})
