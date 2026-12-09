@@ -71,7 +71,7 @@ class AgentMentionWidget extends WidgetType {
   toDOM() {
     const element = document.createElement('span')
     element.dataset.composerMention = 'true'
-    if (this.tone) element.className = this.tone
+    element.className = this.tone ? `font-semibold ${this.tone}` : 'font-semibold'
     element.textContent = `@${this.name}`
     return element
   }
@@ -112,9 +112,8 @@ export function buildComposerMentionDecorations(
   if (pattern) {
     for (const match of maskMarkdownCode(text).matchAll(pattern)) {
       const tone = tones.get(match[1]!.toLowerCase())
-      if (tone) {
-        marks.add(match.index, match.index + match[0].length, Decoration.mark({ class: tone }))
-      }
+      const className = tone ? `font-semibold ${tone}` : 'font-semibold'
+      marks.add(match.index, match.index + match[0].length, Decoration.mark({ class: className }))
     }
   }
   return { mentions: mentions.finish(), marks: marks.finish() }
