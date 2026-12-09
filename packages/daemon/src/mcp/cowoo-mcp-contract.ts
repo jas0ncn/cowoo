@@ -87,7 +87,7 @@ export const CreateAgentThreadToolInputSchema = z.strictObject({
     .max(20)
     .optional()
     .describe(
-      'Ordered Markdown messages. Each wakes only the first agent mentioned with @Name or <mention>@Name<mention>. Example: @Next Say hi.'
+      'Ordered Markdown messages. Each wakes only the first agent mentioned with @Name or <mention>@Name</mention>. Example: @Next Say hi.'
     )
 })
 

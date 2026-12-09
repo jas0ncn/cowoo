@@ -2,14 +2,14 @@ import { agentMentionPattern } from './agent-mentions.js'
 import { maskMarkdownCode } from './markdown-code.js'
 
 export function formatStructuredAgentMention(name: string): string {
-  return `<mention>@${name}<mention>`
+  return `<mention>@${name}</mention>`
 }
 
 export function structuredAgentMentions(
   text: string
 ): { name: string; index: number; length: number }[] {
   return Array.from(
-    maskMarkdownCode(text).matchAll(/(?<!\\)<mention>@([^<>\r\n]+)<mention>/g),
+    maskMarkdownCode(text).matchAll(/(?<!\\)<mention>@([^<>\r\n]+)<\/?mention>/g),
     (match) => ({ name: match[1]!, index: match.index, length: match[0].length })
   )
 }
@@ -29,7 +29,7 @@ export function messageAgentMentions(text: string, agentNames: Iterable<string>)
     plain.push({ name: match[1]!, index, length: match[0].length })
   }
 
-  return mentions.concat(plain).sort((a, b) => a.index - b.index)
+  return mentions.concat(plain).toSorted((a, b) => a.index - b.index)
 }
 
 export function displayStructuredAgentMentions(text: string): string {

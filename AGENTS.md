@@ -31,7 +31,7 @@ This document is for Coding Agents working on the Cowoo repository. Read these r
      * Codex: pass `-c features.memories=false` on launch.
      * Preserve repository-level `CLAUDE.md` / `AGENTS.md` files (shared project conventions).
 5. **Structured Mention Routing & Async Relay**
-   * In a task thread, a human message wakes the first recipient in body order. Both a structured `<mention>@Agent Name<mention>` and a known `@Agent Name` anywhere in prose can address an agent. The same rule applies to agent publications and opening messages. Send separate messages for separate assignments. Direct chats keep a fixed recipient.
+   * In a task thread, a human message wakes the first recipient in body order. Both a structured `<mention>@Agent Name</mention>` (plus legacy `<mention>@Agent Name<mention>`) and a known `@Agent Name` anywhere in prose can address an agent. The same rule applies to agent publications and opening messages. Send separate messages for separate assignments. Direct chats keep a fixed recipient.
    * Inter-agent handoffs must use **Async Relay** (enqueue handoff, return confirmation immediately so the caller finishes its turn cleanly). Never block an active agent waiting for another agent to finish.
    * Automatic handoffs must pass the **sliding-window consecutive handoff guard** for any unordered agent pair `(A, B)` since the most recent human message (`1m <= 4`, `10m <= 8`, `1h <= 16`). When tripped, pause and surface a human confirmation card—never silently drop or bypass the guard.
 6. **Workspace & Git Safety Boundaries**

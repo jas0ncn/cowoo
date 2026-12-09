@@ -34,7 +34,7 @@ Select the eight public records and compute `next_before` before adding working 
 
 ## Composer and human dispatch
 
-1. Selecting an agent from the composer picker inserts a structured mention. Show `@Agent Name` in the editor and timeline. Serialize it exactly as `<mention>@Agent Name<mention>` using the same delimiter at both ends. A known plain `@Name` anywhere in prose also addresses an agent. Both forms count in body order for user messages, agent publications and opening messages. Support names with spaces. Use a shared parser for the editor, daemon and renderer. Ignore mention examples inside Markdown inline code and fenced blocks. Render structured mentions safely within Markdown. In user and agent messages, also match plain `@Name` references in prose against the roster and reuse the existing [agent mention renderer](../apps/desktop/src/renderer/src/components/thread/AgentMentionText.tsx) to display the matched text in that agent's color with its contact popover. Apply this display rule to live and historical messages. Unknown names and code spans retain their usual formatting. This rendering leaves stored text and dispatch inputs intact.
+1. Selecting an agent from the composer picker inserts a structured mention. Show `@Agent Name` in the editor and timeline. Serialize it as `<mention>@Agent Name</mention>` (the shared parser also accepts legacy unclosed `<mention>@Agent Name<mention>` for backwards compatibility). A known plain `@Name` anywhere in prose also addresses an agent. Both forms count in body order for user messages, agent publications and opening messages. Support names with spaces. Use a shared parser for the editor, daemon and renderer. Ignore mention examples inside Markdown inline code and fenced blocks. Render structured mentions safely within Markdown. In user and agent messages, also match plain `@Name` references in prose against the roster and reuse the existing [agent mention renderer](../apps/desktop/src/renderer/src/components/thread/AgentMentionText.tsx) to display the matched text in that agent's color with its contact popover. Apply this display rule to live and historical messages. Unknown names and code spans retain their usual formatting. This rendering leaves stored text and dispatch inputs intact.
 2. For a task thread, derive the recipient on the daemon from the **first addressed mention in body order**. Validate the targets against the active routable roster and resolve names to stable agent IDs at acceptance. Reject unknown, ambiguous or archived targets with an actionable error. Repeated mentions of the same agent count once when determining distinct agents. Legacy target arrays must never cause extra dispatches.
 3. For a follow-up without an addressed mention, let the composer propose its current default recipient as a visible structured mention before submission. Users can change or remove it. Require a selected recipient when no default exists. Text such as `ask @Bob about it` addresses Bob. A direct chat always addresses its fixed agent and accepts ordinary messages without a mention. It cannot wake a third party.
 4. Persist the complete user message once when accepted, including when the first recipient is busy. Start or queue exactly one turn referencing that message. Preserve the resolved first recipient, ordered distinct additional mentions, attachments, and turn options through queueing and resume retry. Reloading or reading history never replays routing.
@@ -58,7 +58,7 @@ not deliver your native assistant text or final answer to the user. Whenever
 you owe the user a reply, call send_message with the complete user-facing
 answer before ending your turn. You may send multiple messages. If you have
 already sent the complete answer, you can end your turn without repeating it.
-To wake a teammate, put their <mention>@Agent Name<mention> first and explain
+To wake a teammate, put their <mention>@Agent Name</mention> first and explain
 their assignment. Send a separate message for each teammate you need to wake.
 Delivery is asynchronous. Continue without waiting. To wake the sender with
 a reply, explicitly mention them first in your own send_message.
@@ -84,7 +84,7 @@ Send all assigned teammates their tasks before starting your own work.
 Then begin your part immediately without waiting for their replies.
 ```
 
-For example, the user asks Alice to implement pagination, Bob to test timestamp ties, and Carol to check Bob's previous test notes. Only Alice starts. Alice sends `<mention>@Bob<mention> Test older-page retrieval when messages share a timestamp. Check for omissions and duplicates.` She separately sends `<mention>@Carol<mention> Check whether @Bob's previous pagination test notes still apply and identify any updates.` The second send wakes Carol alone. After both sends, Alice starts implementing pagination while Bob and Carol handle their assignments. Each recipient gets the sender, source message ID and that send's complete body. They can read the public thread if more context is needed.
+For example, the user asks Alice to implement pagination, Bob to test timestamp ties, and Carol to check Bob's previous test notes. Only Alice starts. Alice sends `<mention>@Bob</mention> Test older-page retrieval when messages share a timestamp. Check for omissions and duplicates.` She separately sends `<mention>@Carol</mention> Check whether @Bob's previous pagination test notes still apply and identify any updates.` The second send wakes Carol alone. After both sends, Alice starts implementing pagination while Bob and Carol handle their assignments. Each recipient gets the sender, source message ID and that send's complete body. They can read the public thread if more context is needed.
 
 ## Publishing and asynchronous delivery
 
@@ -106,8 +106,8 @@ Apply the `send_message` routing rule independently to each opening message in t
   "title": "Validate thread pagination",
   "opening_messages": [
     "Each history page contains up to eight records.",
-    "<mention>@Bob<mention> Verify pagination when several messages share a timestamp.",
-    "<mention>@Carol<mention> Review coverage for reloads and page boundaries."
+    "<mention>@Bob</mention> Verify pagination when several messages share a timestamp.",
+    "<mention>@Carol</mention> Review coverage for reloads and page boundaries."
   ]
 }
 ```

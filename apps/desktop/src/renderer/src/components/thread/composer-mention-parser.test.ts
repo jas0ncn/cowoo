@@ -55,7 +55,7 @@ describe('composer-mention-parser', () => {
         agents[0]!.id
       )
       const picked = insertAgentMention('@sk', 'Skill', { start: 0, end: 3 })
-      expect(picked.nextText).toBe('<mention>@Skill<mention> ')
+      expect(picked.nextText).toBe('<mention>@Skill</mention> ')
       expect(findMentionedAgents(`${picked.nextText}Expert mode`, roster)[0]?.id).toBe(
         agents[0]!.id
       )
@@ -71,12 +71,12 @@ describe('composer-mention-parser', () => {
 
   it('inserts @AgentName cleanly replacing active query', () => {
     expect(insertAgentMention('hello @f', 'FE', { start: 6, end: 8 })).toEqual({
-      nextText: 'hello <mention>@FE<mention> ',
-      nextCaret: 28
+      nextText: 'hello <mention>@FE</mention> ',
+      nextCaret: 29
     })
     expect(insertAgentMention('hello @f world', 'FE', { start: 6, end: 8 })).toEqual({
-      nextText: 'hello <mention>@FE<mention> world',
-      nextCaret: 27
+      nextText: 'hello <mention>@FE</mention> world',
+      nextCaret: 28
     })
   })
 })
