@@ -338,6 +338,14 @@ CREATE TABLE project_global_agents (
   PRIMARY KEY (project_id, agent_id)
 );
 
+CREATE TABLE project_agent_orders (
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  agent_id   TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  position   INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (project_id, agent_id)
+);
+
 CREATE TABLE threads (
   id              TEXT PRIMARY KEY,
   project_id      TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -390,12 +398,15 @@ CREATE TABLE handoff_events (
   created_at         INTEGER NOT NULL
 );
 
+CREATE INDEX idx_project_agent_orders_project_pos ON project_agent_orders(project_id, position, agent_id);
 CREATE INDEX idx_messages_thread_time ON messages(thread_id, created_at);
 CREATE INDEX idx_messages_agent_terminal_completion
   ON messages(thread_id, completed_at DESC)
   WHERE sender_type = 'agent' AND status IN ('done', 'error') AND completed_at IS NOT NULL;
 CREATE INDEX idx_handoff_guard ON handoff_events(thread_id, pair_key, created_at);
 ```
+
+Project-scoped agent display order is persisted lazily in `project_agent_orders` via `PUT /api/projects/:projectId/agents/order` (returning normalized `{ agents, agentIds }` and broadcasting `{ kind: 'project_agents_reordered', projectId, agentIds }` over WebSocket). Projects without custom rows preserve the default `builtin -> project -> global`, `name ASC` ordering; newly created or restored agents append to the tail of customized rosters, and archiving removes an agent's rank row while preserving remaining relative order.
 
 ---
 

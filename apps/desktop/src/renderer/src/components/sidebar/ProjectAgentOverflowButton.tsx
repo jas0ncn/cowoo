@@ -1,5 +1,5 @@
 import { ChevronUp } from 'lucide-react'
-import { memo } from 'react'
+import { memo, type DragEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useDirectGroupStatus } from '@/state/direct-thread-status-store'
@@ -12,6 +12,13 @@ interface ProjectAgentOverflowButtonProps {
   readonly expanded: boolean
   readonly listId: string
   readonly onToggle: () => void
+  readonly buttonRef?: RefObject<HTMLButtonElement | null>
+  readonly isDraggingAny?: boolean
+}
+
+function preventNativeDrag(event: DragEvent<HTMLButtonElement>): void {
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 export const ProjectAgentOverflowButton = memo(function ProjectAgentOverflowButton({
@@ -20,7 +27,9 @@ export const ProjectAgentOverflowButton = memo(function ProjectAgentOverflowButt
   hiddenCount,
   expanded,
   listId,
-  onToggle
+  onToggle,
+  buttonRef,
+  isDraggingAny
 }: ProjectAgentOverflowButtonProps) {
   const { t } = useTranslation()
   const { mode, loadingCount, unreadCount } = useDirectGroupStatus(projectId, hiddenAgentIds)
@@ -36,10 +45,13 @@ export const ProjectAgentOverflowButton = memo(function ProjectAgentOverflowButt
           : t('sidebar.expandAgents')
 
   return (
-    <Tooltip>
+    <Tooltip open={isDraggingAny ? false : undefined}>
       <TooltipTrigger asChild>
         <button
+          ref={buttonRef}
           type="button"
+          draggable={false}
+          onDragStart={preventNativeDrag}
           aria-label={label}
           aria-expanded={expanded}
           aria-controls={listId}

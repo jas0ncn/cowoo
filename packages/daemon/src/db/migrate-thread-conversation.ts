@@ -5,7 +5,8 @@ import { withTransaction } from './row-mappers.js'
 
 export function migrateThreadConversation(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 26').get()) return
+    if (db.prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'turn_anchor'").get())
+      return
 
     db.exec(`
       ALTER TABLE messages ADD COLUMN turn_anchor INTEGER NOT NULL DEFAULT 0;
@@ -28,7 +29,7 @@ export function migrateThreadConversation(db: DatabaseSync): void {
           AND h.dispatched_at BETWEEN messages.created_at AND messages.created_at + 1000
           AND substr(messages.content, 1, 21) = 'Approved handoff to @'
           AND substr(messages.content, -length(h.title) - 2) = ': ' || h.title);
-      INSERT INTO schema_migrations (version, applied_at) VALUES (26, unixepoch() * 1000);
+      INSERT INTO schema_migrations (version, applied_at) VALUES (29, unixepoch() * 1000);
     `)
   })
   migrateAgentCreatedThreads(db)

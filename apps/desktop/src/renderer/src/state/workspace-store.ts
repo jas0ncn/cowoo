@@ -8,6 +8,7 @@ import type {
 } from '@cowoo/shared'
 import type { WorkspaceState } from './workspace-state'
 import { create } from 'zustand'
+import { createProjectAgentOrderActions } from './project-agent-order'
 import { createThreadActions } from './workspace-thread-actions'
 import { daemonFetch, DaemonRequestError } from '@/lib/daemon-client'
 import { useEngineSettingsStore } from './engine-settings-store'
@@ -28,6 +29,7 @@ export const EMPTY_THREADS: readonly Thread[] = []
 
 export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
   ...createThreadActions(set, get, api),
+  ...createProjectAgentOrderActions(set, get),
   bootstrapped: false,
   daemon: null,
   connectionError: null,

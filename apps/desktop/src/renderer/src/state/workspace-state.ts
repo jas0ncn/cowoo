@@ -55,6 +55,8 @@ export interface WorkspaceState {
     patch: Pick<UpdateAgentInput, 'model' | 'permissionMode'>
   ): Promise<void>
   setAgentArchived(agentId: string, archived: boolean): Promise<Agent>
+  reorderProjectAgents(projectId: string, activeAgentIds: readonly string[]): Promise<void>
+  applyProjectAgentOrder(projectId: string, agentIds: readonly string[]): void
   upsertAgent(agent: Agent): void
   upsertThread(thread: Thread): void
   updateThreadStatus(threadId: string, status: ThreadStatus): void
