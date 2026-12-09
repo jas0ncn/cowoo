@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "Show all agents · {{loading}} thinking",
     "expandAgentsWithUnread": "Show all agents · {{unread}} unread",
     "projectDmThinking": "{{count}} thinking",
-    "projectDmUnread": "{{count}} unread"
+    "projectDmUnread": "{{count}} unread",
+    "archiveThread": "Archive",
+    "unarchiveThread": "Unarchive",
+    "archivedThreadsCount": "Archived ({{count}})",
+    "noActiveThreads": "No active threads",
+    "archiveDisabledBusy": "Thread is running. Wait until it finishes to archive.",
+    "archiveDirtyTitle": "Unsaved file edits",
+    "archiveDirtyHint": "\"{{title}}\" has {{count}} unsaved file tab(s) open. You can still view or unarchive it later. Archive anyway?",
+    "archiveAnyway": "Archive anyway",
+    "archivedToast": "Archived \"{{title}}\"",
+    "undoArchive": "Undo"
   },
   "files": {
     "frontmatter": "Document metadata (YAML)",
@@ -254,7 +264,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "Provision Worktrees",
     "updateButton": "Update Worktrees",
-    "switchToLocal": "Switch to Local & Remove Worktrees"
+    "switchToLocal": "Switch to Local & Remove Worktrees",
+    "archivedReadOnlyHint": "This thread is archived. Worktrees are preserved on disk and locked in read-only mode. Unarchive to modify."
   },
   "diff": {
     "toggleButton": "Diff",
@@ -890,7 +901,8 @@
     "mentionGroupTitle": "Sessions",
     "searchPlaceholder": "Search external sessions…",
     "emptyGlobal": "No external sessions found.",
-    "filterAll": "All"
+    "filterAll": "All",
+    "archivedHiddenHint": "Unreferenced archived sessions are hidden. Type a keyword to search all sessions…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -976,5 +988,10 @@
     "noticePartialSummary_other": "Added {{added}} files; skipped {{skipped}}:",
     "errUploadFailed": "Could not upload attachments. Your draft and files were kept—try sending again.",
     "dismissNotice": "Dismiss notice"
+  },
+  "thread": {
+    "archivedBadge": "Archived",
+    "archivedBannerTitle": "This thread is archived (read-only)",
+    "archivedBannerDescription": "Messages, attachments, and Git worktrees are preserved. Unarchive to resume chatting."
   }
 }

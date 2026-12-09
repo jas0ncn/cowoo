@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "展開全部智能體 · {{loading}} 個正在思考",
     "expandAgentsWithUnread": "展開全部智能體 · {{unread}} 則未讀",
     "projectDmThinking": "{{count}} 個正在思考",
-    "projectDmUnread": "{{count}} 則未讀"
+    "projectDmUnread": "{{count}} 則未讀",
+    "archiveThread": "封存",
+    "unarchiveThread": "取消封存",
+    "archivedThreadsCount": "已封存 ({{count}})",
+    "noActiveThreads": "尚無進行中的對話",
+    "archiveDisabledBusy": "對話執行中，完成後才可封存。",
+    "archiveDirtyTitle": "尚有未儲存的檔案變更",
+    "archiveDirtyHint": "「{{title}}」有 {{count}} 個未儲存的檔案分頁。封存後仍可唯讀檢視或還原，確定繼續封存？",
+    "archiveAnyway": "仍然封存",
+    "archivedToast": "已封存「{{title}}」",
+    "undoArchive": "復原"
   },
   "files": {
     "frontmatter": "文件中繼資料（YAML）",
@@ -254,7 +264,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "建立工作樹",
     "updateButton": "更新工作樹",
-    "switchToLocal": "切回本機並移除工作樹"
+    "switchToLocal": "切回本機並移除工作樹",
+    "archivedReadOnlyHint": "此對話已封存，Git Worktree 保留於磁碟並鎖定為唯讀模式。取消封存後即可修改。"
   },
   "diff": {
     "toggleButton": "變更",
@@ -890,7 +901,8 @@
     "mentionGroupTitle": "工作階段",
     "searchPlaceholder": "搜尋外部工作階段…",
     "emptyGlobal": "找不到外部工作階段。",
-    "filterAll": "全部"
+    "filterAll": "全部",
+    "archivedHiddenHint": "未引用的已封存對話已自動隱藏；輸入關鍵字即可搜尋所有對話…"
   },
   "statusBar": {
     "usageTitle": "用量",
@@ -976,5 +988,10 @@
     "noticePartialSummary_other": "已附加 {{added}} 個檔案，略過 {{skipped}} 項：",
     "errUploadFailed": "附件上傳失敗，已保留你的文字與待傳送檔案，可直接重試。",
     "dismissNotice": "關閉提示"
+  },
+  "thread": {
+    "archivedBadge": "已封存",
+    "archivedBannerTitle": "此對話已封存，目前為唯讀模式",
+    "archivedBannerDescription": "訊息、附件與 Git Worktree 均完整保留；取消封存後即可恢復對話。"
   }
 }

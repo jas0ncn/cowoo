@@ -29,12 +29,14 @@ export function EmptyThreadPlaceholder({
   projectId,
   threadId,
   heading,
-  agents
+  agents,
+  readOnly = false
 }: {
   readonly projectId: string | null
   readonly threadId: string | null
   readonly heading: string
   readonly agents: readonly Agent[]
+  readonly readOnly?: boolean
 }) {
   const { t } = useTranslation()
   const activeAgents = agents.filter((agent) => agent.archivedAt == null)
@@ -60,7 +62,7 @@ export function EmptyThreadPlaceholder({
           )}
         </p>
       </div>
-      {activeAgents.length > 0 && (
+      {!readOnly && activeAgents.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           {activeAgents.map((agent) => (
             <button

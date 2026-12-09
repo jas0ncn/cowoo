@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "Показать всех агентов · думают: {{loading}}",
     "expandAgentsWithUnread": "Показать всех агентов · непрочитано: {{unread}}",
     "projectDmThinking": "Думают: {{count}}",
-    "projectDmUnread": "Непрочитано: {{count}}"
+    "projectDmUnread": "Непрочитано: {{count}}",
+    "archiveThread": "Архивировать",
+    "unarchiveThread": "Из архива",
+    "archivedThreadsCount": "В архиве ({{count}})",
+    "noActiveThreads": "Нет активных веток",
+    "archiveDisabledBusy": "Ветка выполняется. Дождитесь завершения перед архивацией.",
+    "archiveDirtyTitle": "Несохранённые изменения файлов",
+    "archiveDirtyHint": "В «{{title}}» открыто несохранённых вкладок: {{count}}. Вы сможете просмотреть или вернуть ветку позже. Всё равно архивировать?",
+    "archiveAnyway": "Всё равно архивировать",
+    "archivedToast": "В архиве «{{title}}»",
+    "undoArchive": "Отменить"
   },
   "files": {
     "frontmatter": "Метаданные документа (YAML)",
@@ -262,7 +272,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "Создать рабочие деревья",
     "updateButton": "Обновить рабочие деревья",
-    "switchToLocal": "Перейти в локальный режим и удалить рабочие деревья"
+    "switchToLocal": "Перейти в локальный режим и удалить рабочие деревья",
+    "archivedReadOnlyHint": "Ветка в архиве. Worktree сохранены на диске и заблокированы для чтения. Верните из архива для изменений."
   },
   "diff": {
     "toggleButton": "Различия",
@@ -898,7 +909,8 @@
     "mentionGroupTitle": "Сессии",
     "searchPlaceholder": "Поиск внешних сессий…",
     "emptyGlobal": "Внешние сессии не найдены.",
-    "filterAll": "Все"
+    "filterAll": "Все",
+    "archivedHiddenHint": "Неупомянутые архивные сессии скрыты. Введите ключевое слово для поиска по всем сессиям…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -988,5 +1000,10 @@
     "queueCount_many": "{{count}} файлов",
     "noticePartialSummary_few": "Добавлено {{added}} файла; пропущено {{skipped}}:",
     "noticePartialSummary_many": "Добавлено {{added}} файлов; пропущено {{skipped}}:"
+  },
+  "thread": {
+    "archivedBadge": "В архиве",
+    "archivedBannerTitle": "Ветка в архиве (только чтение)",
+    "archivedBannerDescription": "Сообщения, вложения и Git worktree сохранены. Верните ветку из архива, чтобы продолжить общение."
   }
 }

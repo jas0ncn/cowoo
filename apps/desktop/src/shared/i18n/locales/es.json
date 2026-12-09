@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "Mostrar todos los agentes · {{loading}} pensando",
     "expandAgentsWithUnread": "Mostrar todos los agentes · {{unread}} sin leer",
     "projectDmThinking": "{{count}} pensando",
-    "projectDmUnread": "{{count}} sin leer"
+    "projectDmUnread": "{{count}} sin leer",
+    "archiveThread": "Archivar",
+    "unarchiveThread": "Desarchivar",
+    "archivedThreadsCount": "Archivados ({{count}})",
+    "noActiveThreads": "Sin hilos activos",
+    "archiveDisabledBusy": "El hilo está en ejecución. Espera a que termine para archivarlo.",
+    "archiveDirtyTitle": "Cambios de archivo sin guardar",
+    "archiveDirtyHint": "\"{{title}}\" tiene {{count}} pestaña(s) de archivo sin guardar. Podrás verlo o desarchivarlo después. ¿Archivar de todos modos?",
+    "archiveAnyway": "Archivar de todos modos",
+    "archivedToast": "Archivado \"{{title}}\"",
+    "undoArchive": "Deshacer"
   },
   "files": {
     "frontmatter": "Metadatos del documento (YAML)",
@@ -258,7 +268,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "Crear árboles de trabajo",
     "updateButton": "Actualizar árboles de trabajo",
-    "switchToLocal": "Cambiar a modo local y eliminar los árboles de trabajo"
+    "switchToLocal": "Cambiar a modo local y eliminar los árboles de trabajo",
+    "archivedReadOnlyHint": "Este hilo está archivado. Los worktrees se conservan en disco en modo de solo lectura. Desarchívalo para modificarlos."
   },
   "diff": {
     "toggleButton": "Diferencias",
@@ -894,7 +905,8 @@
     "mentionGroupTitle": "Sesiones",
     "searchPlaceholder": "Buscar sesiones externas…",
     "emptyGlobal": "No se encontraron sesiones externas.",
-    "filterAll": "Todos"
+    "filterAll": "Todos",
+    "archivedHiddenHint": "Las sesiones archivadas no referenciadas están ocultas. Escribe una palabra clave para buscar en todas…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -982,5 +994,10 @@
     "dismissNotice": "Cerrar aviso",
     "queueCount_many": "{{count}} archivos",
     "noticePartialSummary_many": "Se añadieron {{added}} archivos; se omitieron {{skipped}}:"
+  },
+  "thread": {
+    "archivedBadge": "Archivado",
+    "archivedBannerTitle": "Este hilo está archivado (solo lectura)",
+    "archivedBannerDescription": "Los mensajes, archivos adjuntos y worktrees de Git se conservan. Desarchívalo para continuar chateando."
   }
 }

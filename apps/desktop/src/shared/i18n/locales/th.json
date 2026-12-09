@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "แสดงเอเจนต์ทั้งหมด · กำลังคิด {{loading}}",
     "expandAgentsWithUnread": "แสดงเอเจนต์ทั้งหมด · ยังไม่ได้อ่าน {{unread}}",
     "projectDmThinking": "กำลังคิด {{count}}",
-    "projectDmUnread": "ยังไม่ได้อ่าน {{count}}"
+    "projectDmUnread": "ยังไม่ได้อ่าน {{count}}",
+    "archiveThread": "เก็บถาวร",
+    "unarchiveThread": "เลิกเก็บถาวร",
+    "archivedThreadsCount": "เก็บถาวรแล้ว ({{count}})",
+    "noActiveThreads": "ไม่มีเธรดที่ใช้งานอยู่",
+    "archiveDisabledBusy": "เธรดกำลังทำงาน กรุณารอให้เสร็จสิ้นก่อนเก็บถาวร",
+    "archiveDirtyTitle": "มีการแก้ไขไฟล์ที่ยังไม่ได้บันทึก",
+    "archiveDirtyHint": "\"{{title}}\" มีแท็บไฟล์ที่ยังไม่ได้บันทึก {{count}} แท็บ คุณยังคงดูหรือเลิกเก็บถาวรได้ภายหลัง ต้องการเก็บถาวรต่อหรือไม่?",
+    "archiveAnyway": "เก็บถาวรต่อไป",
+    "archivedToast": "เก็บถาวร \"{{title}}\" แล้ว",
+    "undoArchive": "เลิกทำ"
   },
   "files": {
     "frontmatter": "ข้อมูลเมตาของเอกสาร (YAML)",
@@ -254,7 +264,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "สร้างเวิร์กทรี",
     "updateButton": "อัปเดตเวิร์กทรี",
-    "switchToLocal": "เปลี่ยนเป็นโหมดในเครื่องและลบเวิร์กทรี"
+    "switchToLocal": "เปลี่ยนเป็นโหมดในเครื่องและลบเวิร์กทรี",
+    "archivedReadOnlyHint": "เธรดนี้ถูกเก็บถาวรแล้ว Worktree ยังคงอยู่บนดิสก์และถูกล็อกเป็นโหมดอ่านอย่างเดียว เลิกเก็บถาวรเพื่อแก้ไข"
   },
   "diff": {
     "toggleButton": "ส่วนต่าง",
@@ -890,7 +901,8 @@
     "mentionGroupTitle": "เซสชัน",
     "searchPlaceholder": "ค้นหาเซสชันภายนอก…",
     "emptyGlobal": "ไม่พบเซสชันภายนอก",
-    "filterAll": "ทั้งหมด"
+    "filterAll": "ทั้งหมด",
+    "archivedHiddenHint": "ซ่อนเซสชันที่เก็บถาวรซึ่งไม่ได้อ้างอิงไว้ พิมพ์คำค้นหาเพื่อค้นหาเซสชันทั้งหมด…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -976,5 +988,10 @@
     "noticePartialSummary_other": "เพิ่ม {{added}} ไฟล์ ข้าม {{skipped}} รายการ:",
     "errUploadFailed": "อัปโหลดไฟล์แนบไม่สำเร็จ ร่างและไฟล์ยังคงอยู่—ลองส่งอีกครั้ง",
     "dismissNotice": "ปิดการแจ้งเตือน"
+  },
+  "thread": {
+    "archivedBadge": "เก็บถาวรแล้ว",
+    "archivedBannerTitle": "เธรดนี้ถูกเก็บถาวรแล้ว (อ่านอย่างเดียว)",
+    "archivedBannerDescription": "ข้อความ ไฟล์แนบ และ Git worktree ยังคงอยู่ เลิกเก็บถาวรเพื่อกลับมาสนทนาต่อ"
   }
 }

@@ -1,14 +1,26 @@
-import type { Agent } from '@cowoo/shared'
+import { isThreadArchived, type Agent } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { AgentMentionLink } from './AgentMentionText'
 
-export function PendingMentionDelivery({ id }: { readonly id: string }) {
+export function PendingMentionDelivery({
+  id,
+  threadId
+}: {
+  readonly id: string
+  readonly threadId: string
+}) {
   const { t } = useTranslation()
   const busy = useThreadHandoffsStore((s) => s.busyHandoffId === id)
   const reason = useThreadHandoffsStore((s) => s.guardReasonByHandoff[id])
+  const threadArchived = useWorkspaceStore((s) =>
+    Object.values(s.threadsByProject).some((list) =>
+      list.some((item) => item.id === threadId && isThreadArchived(item))
+    )
+  )
+  if (threadArchived) return null
 
   function respond(approve: boolean) {
     const daemon = useWorkspaceStore.getState().daemon
@@ -57,7 +69,7 @@ export function PublishedMention({
   return (
     <>
       {agent ? <AgentMentionLink agent={agent} /> : `@${name}`}
-      {pending && <PendingMentionDelivery id={pending.id} />}
+      {pending && <PendingMentionDelivery id={pending.id} threadId={threadId} />}
     </>
   )
 }

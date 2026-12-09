@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "모든 에이전트 표시 · 생각 중 {{loading}}개",
     "expandAgentsWithUnread": "모든 에이전트 표시 · 읽지 않음 {{unread}}개",
     "projectDmThinking": "생각 중 {{count}}개",
-    "projectDmUnread": "읽지 않음 {{count}}개"
+    "projectDmUnread": "읽지 않음 {{count}}개",
+    "archiveThread": "보관",
+    "unarchiveThread": "보관 해제",
+    "archivedThreadsCount": "보관됨 ({{count}})",
+    "noActiveThreads": "활성 스레드 없음",
+    "archiveDisabledBusy": "스레드가 실행 중입니다. 완료된 후 보관할 수 있습니다.",
+    "archiveDirtyTitle": "저장되지 않은 파일 변경 사항",
+    "archiveDirtyHint": "\"{{title}}\"에 저장되지 않은 파일 탭이 {{count}}개 있습니다. 보관 후에도 보거나 복원할 수 있습니다. 계속 보관할까요?",
+    "archiveAnyway": "계속 보관",
+    "archivedToast": "\"{{title}}\" 보관됨",
+    "undoArchive": "실행 취소"
   },
   "files": {
     "frontmatter": "문서 메타데이터(YAML)",
@@ -254,7 +264,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "워크트리 생성",
     "updateButton": "워크트리 업데이트",
-    "switchToLocal": "로컬로 전환하고 워크트리 제거"
+    "switchToLocal": "로컬로 전환하고 워크트리 제거",
+    "archivedReadOnlyHint": "이 스레드는 보관되었습니다. Worktree는 디스크에 유지되며 읽기 전용으로 잠겨 있습니다. 수정하려면 보관을 해제하세요."
   },
   "diff": {
     "toggleButton": "차이",
@@ -890,7 +901,8 @@
     "mentionGroupTitle": "세션",
     "searchPlaceholder": "외부 세션 검색…",
     "emptyGlobal": "외부 세션을 찾을 수 없습니다.",
-    "filterAll": "전체"
+    "filterAll": "전체",
+    "archivedHiddenHint": "참조되지 않은 보관 세션은 숨겨집니다. 키워드를 입력해 전체 세션을 검색하세요…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -976,5 +988,10 @@
     "noticePartialSummary_other": "{{added}}개 추가, {{skipped}}개 건너뜀:",
     "errUploadFailed": "첨부 업로드에 실패했습니다. 초안과 파일은 유지되었습니다. 다시 보내 보세요.",
     "dismissNotice": "알림 닫기"
+  },
+  "thread": {
+    "archivedBadge": "보관됨",
+    "archivedBannerTitle": "이 스레드는 보관되었습니다 (읽기 전용)",
+    "archivedBannerDescription": "메시지, 첨부 파일 및 Git Worktree가 유지됩니다. 대화를 재개하려면 보관을 해제하세요."
   }
 }

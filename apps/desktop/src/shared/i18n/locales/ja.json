@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "すべてのエージェントを表示 · 思考中 {{loading}} 件",
     "expandAgentsWithUnread": "すべてのエージェントを表示 · 未読 {{unread}} 件",
     "projectDmThinking": "思考中 {{count}} 件",
-    "projectDmUnread": "未読 {{count}} 件"
+    "projectDmUnread": "未読 {{count}} 件",
+    "archiveThread": "アーカイブ",
+    "unarchiveThread": "アーカイブ解除",
+    "archivedThreadsCount": "アーカイブ ({{count}})",
+    "noActiveThreads": "アクティブなスレッドはありません",
+    "archiveDisabledBusy": "スレッドが実行中です。完了してからアーカイブしてください。",
+    "archiveDirtyTitle": "未保存のファイル変更",
+    "archiveDirtyHint": "「{{title}}」には未保存のファイルタブが {{count}} 件あります。アーカイブ後も閲覧や復元は可能です。このままアーカイブしますか？",
+    "archiveAnyway": "このままアーカイブ",
+    "archivedToast": "「{{title}}」をアーカイブしました",
+    "undoArchive": "元に戻す"
   },
   "files": {
     "frontmatter": "ドキュメントのメタデータ（YAML）",
@@ -254,7 +264,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "ワークツリーを作成",
     "updateButton": "ワークツリーを更新",
-    "switchToLocal": "ローカルに切り替えてワークツリーを削除"
+    "switchToLocal": "ローカルに切り替えてワークツリーを削除",
+    "archivedReadOnlyHint": "このスレッドはアーカイブ済みです。Worktree はディスク上に保持され、読み取り専用でロックされています。変更するにはアーカイブを解除してください。"
   },
   "diff": {
     "toggleButton": "差分",
@@ -890,7 +901,8 @@
     "mentionGroupTitle": "セッション",
     "searchPlaceholder": "外部セッションを検索…",
     "emptyGlobal": "外部セッションが見つかりません。",
-    "filterAll": "すべて"
+    "filterAll": "すべて",
+    "archivedHiddenHint": "未参照のアーカイブ済みセッションは非表示です。キーワードを入力して全セッションを検索…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -976,5 +988,10 @@
     "noticePartialSummary_other": "{{added}} 件を追加し、{{skipped}} 件をスキップしました:",
     "errUploadFailed": "添付のアップロードに失敗しました。下書きとファイルは保持されています。もう一度送信してください。",
     "dismissNotice": "通知を閉じる"
+  },
+  "thread": {
+    "archivedBadge": "アーカイブ済み",
+    "archivedBannerTitle": "このスレッドはアーカイブ済みです（読み取り専用）",
+    "archivedBannerDescription": "メッセージ、添付ファイル、Git Worktree は保持されます。アーカイブ解除すると会話を再開できます。"
   }
 }

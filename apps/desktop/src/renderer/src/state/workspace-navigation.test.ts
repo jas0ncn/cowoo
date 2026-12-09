@@ -102,3 +102,86 @@ it('restores collapsed and expanded projects and validates saved thread selectio
     vi.unstubAllGlobals()
   }
 })
+
+it('keeps archived sections collapsed on restart unless saved active thread is archived (AC-11e)', async () => {
+  const data = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value)
+  } as unknown as Storage
+  vi.stubGlobal('localStorage', storage)
+  try {
+    const activeThread = {
+      id: 't-active',
+      projectId: 'p1',
+      title: 'Active',
+      pinned: false,
+      workspaceMode: 'local',
+      worktrees: [],
+      status: 'idle',
+      archivedAt: null,
+      createdAt: 100,
+      updatedAt: 100
+    } as Thread
+    const archivedThread = {
+      id: 't-arch',
+      projectId: 'p1',
+      title: 'Archived',
+      pinned: false,
+      workspaceMode: 'local',
+      worktrees: [],
+      status: 'archived',
+      archivedAt: 200,
+      createdAt: 50,
+      updatedAt: 50
+    } as Thread
+
+    // Case 1: saved active thread is archived -> opens archived readonly view & expands archived group.
+    saveWorkspaceNavigation(storage, {
+      projectOrder: ['p1'],
+      expandedProjectIds: [],
+      expandedThreadListProjectIds: [],
+      activeProjectId: 'p1',
+      activeThreadId: 't-arch',
+      pendingDirectAgentId: null
+    })
+    const state = {
+      agentsByProject: {},
+      threadsByProject: {},
+      expandedProjectIds: new Set<string>(),
+      expandedArchivedProjectIds: new Set<string>(),
+      loadProjectChildren: vi.fn(async (id: string) => {
+        state.threadsByProject[id] = [archivedThread, activeThread]
+        state.agentsByProject[id] = [agent('lead')]
+      })
+    } as unknown as WorkspaceState
+
+    await restoreWorkspaceState(
+      [project('p1')],
+      (patch) => Object.assign(state, patch),
+      () => state
+    )
+    expect(state.activeThreadId).toBe('t-arch')
+    expect(state.expandedProjectIds.has('p1')).toBe(true)
+    expect(state.expandedArchivedProjectIds.has('p1')).toBe(true)
+
+    // Case 2: saved active thread was deleted -> falls back to active task thread & keeps archived collapsed.
+    saveWorkspaceNavigation(storage, {
+      projectOrder: ['p1'],
+      expandedProjectIds: ['p1'],
+      expandedThreadListProjectIds: [],
+      activeProjectId: 'p1',
+      activeThreadId: 'gone',
+      pendingDirectAgentId: null
+    })
+    await restoreWorkspaceState(
+      [project('p1')],
+      (patch) => Object.assign(state, patch),
+      () => state
+    )
+    expect(state.activeThreadId).toBe('t-active')
+    expect(state.expandedArchivedProjectIds.size).toBe(0)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

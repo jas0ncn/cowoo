@@ -63,7 +63,7 @@ export function useComposerMentionPicker({
 
   const query = activeMentionRange?.query.toLowerCase() ?? ''
   const mentionState = useMentionOptions(mentionAgents, projectId, threadId, query, pickerOpen)
-  const { options, totalSessionsInProject, hasMoreSessionsHint } = mentionState
+  const { options, totalSessionsInProject, hasMoreSessionsHint, hiddenArchivedCount } = mentionState
   const clampedIndex = Math.max(0, Math.min(mentionUi.activeIndex, options.length - 1))
 
   const handleSelectMention = useLatestCallback((option: MentionOption) => {
@@ -104,6 +104,7 @@ export function useComposerMentionPicker({
     options,
     totalSessionsInProject,
     hasMoreSessionsHint,
+    hiddenArchivedCount,
     clampedIndex,
     syncMentionQuery,
     handleSelectMention,

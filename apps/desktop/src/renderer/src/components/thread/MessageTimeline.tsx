@@ -1,4 +1,4 @@
-import { agentMentionPattern, type Agent } from '@cowoo/shared'
+import { agentMentionPattern, isThreadArchived, type Agent } from '@cowoo/shared'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ArrowDown, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -37,6 +37,13 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   )
   const agents = useWorkspaceStore((s) =>
     projectId ? (s.agentsByProject[projectId] ?? EMPTY_AGENTS) : EMPTY_AGENTS
+  )
+  const threadArchived = useWorkspaceStore((s) =>
+    projectId && threadId
+      ? isThreadArchived(
+          (s.threadsByProject[projectId] ?? EMPTY_THREADS).find((item) => item.id === threadId)
+        )
+      : false
   )
   const heading = useWorkspaceStore((s) => {
     if (projectId && threadId) {
@@ -121,6 +128,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
                 threadId={threadId}
                 heading={heading}
                 agents={agents}
+                readOnly={threadArchived}
               />
             )
           ) : (

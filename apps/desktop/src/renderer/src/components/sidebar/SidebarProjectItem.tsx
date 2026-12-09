@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
+import { sortActiveTaskThreads, sortArchivedTaskThreads } from '@/state/thread-focus-target'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { CreateThreadDirectoryDialog } from './CreateThreadDirectoryDialog'
@@ -58,16 +59,9 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
   const pendingDirectAgentId = useWorkspaceStore((s) =>
     s.activeProjectId === project.id ? s.pendingDirectAgentId : null
   )
-  const taskThreads = useMemo(
-    () =>
-      projectThreads
-        .filter((thread) => !thread.directAgentId)
-        .toSorted(
-          (a, b) =>
-            Number(b.pinned) - Number(a.pinned) ||
-            (b.lastUserMessageAt ?? b.createdAt) - (a.lastUserMessageAt ?? a.createdAt) ||
-            b.updatedAt - a.updatedAt
-        ),
+  const activeTaskThreads = useMemo(() => sortActiveTaskThreads(projectThreads), [projectThreads])
+  const archivedTaskThreads = useMemo(
+    () => sortArchivedTaskThreads(projectThreads),
     [projectThreads]
   )
   const activeDirectAgentId = useMemo(
@@ -178,7 +172,8 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
             />
             <ProjectThreadList
               projectId={project.id}
-              threads={taskThreads}
+              activeThreads={activeTaskThreads}
+              archivedThreads={archivedTaskThreads}
               agentsById={agentsById}
               activeThreadId={isChatView && !hasActiveExternal ? activeThreadId : null}
             />

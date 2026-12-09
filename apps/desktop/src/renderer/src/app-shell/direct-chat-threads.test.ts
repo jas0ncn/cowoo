@@ -49,6 +49,31 @@ describe('selectParticipatedTaskThreads', () => {
     expect(result.map((t) => t.id)).toEqual(['t-live', 't-fallback'])
   })
 
+  it('excludes archived task threads from participated threads (AC-11b)', () => {
+    const threads: Thread[] = [
+      makeThread({
+        id: 't-active',
+        updatedAt: 200,
+        activity: { participantAgentIds: ['ag-fe'] }
+      }),
+      makeThread({
+        id: 't-archived-status',
+        status: 'archived',
+        archivedAt: 300,
+        updatedAt: 500,
+        activity: { participantAgentIds: ['ag-fe'] }
+      }),
+      makeThread({
+        id: 't-archived-ts',
+        archivedAt: 400,
+        updatedAt: 600,
+        activity: { participantAgentIds: ['ag-fe'] }
+      })
+    ]
+    const result = selectParticipatedTaskThreads(threads, {}, 'ag-fe')
+    expect(result.map((t) => t.id)).toEqual(['t-active'])
+  })
+
   it('sorts strictly by pinned DESC then updatedAt DESC', () => {
     const threads: Thread[] = [
       makeThread({

@@ -129,7 +129,13 @@ export const MessageItem = memo(function MessageItem({
               (handoff) =>
                 handoff.sourceMessageId === message.id && handoff.status === 'pending_confirm'
             )
-            .map((handoff) => <PendingMentionDelivery key={handoff.id} id={handoff.id} />)}
+            .map((handoff) => (
+              <PendingMentionDelivery
+                key={handoff.id}
+                id={handoff.id}
+                threadId={message.threadId}
+              />
+            ))}
 
         {message.content && (!message.turnAnchor || message.status === 'error') && (
           <div

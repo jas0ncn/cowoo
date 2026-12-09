@@ -1,9 +1,10 @@
-import type {
-  Agent,
-  DiffQuoteReference,
-  GitChangeSection,
-  GitDiffLineAttribution,
-  Thread
+import {
+  isThreadArchived,
+  type Agent,
+  type DiffQuoteReference,
+  type GitChangeSection,
+  type GitDiffLineAttribution,
+  type Thread
 } from '@cowoo/shared'
 import type { DiffHunk, DiffLine } from './diff-patch-parser'
 import { findLineAttribution } from './diff-attribution-helpers'
@@ -53,7 +54,8 @@ export function resolveDiffRoutingOptions(params: {
 }): DiffRoutingOption[] {
   const activeAgents = params.agents.filter((a) => a.archivedAt == null)
   const agentsById = new Map(activeAgents.map((a) => [a.id, a]))
-  const threadsById = new Map(params.threads.map((t) => [t.id, t]))
+  const writableThreads = params.threads.filter((t) => !isThreadArchived(t))
+  const threadsById = new Map(writableThreads.map((t) => [t.id, t]))
   const currentThread = threadsById.get(params.currentThreadId)
 
   const matched = new Map<string, DiffRoutingOption>()

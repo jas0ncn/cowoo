@@ -46,6 +46,27 @@ export function browserTabOwner(sessions: SidebarTabsState['sessions'], tabId: s
   )
 }
 
+export function countDirtyFileTabsForThread(
+  sessions: SidebarTabsState['sessions'],
+  projectId: string,
+  threadId: string
+): number {
+  let count = 0
+  for (const session of Object.values(sessions)) {
+    for (const tab of session.toolTabs) {
+      if (
+        tab.kind === 'file' &&
+        tab.projectId === projectId &&
+        tab.threadId === threadId &&
+        tab.dirty === true
+      ) {
+        count += 1
+      }
+    }
+  }
+  return count
+}
+
 export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsState> = (
   set,
   get

@@ -61,6 +61,10 @@ export function recordThreadCompletion(threadId: string, at: number) {
     useLiveCompletion.setState({ [threadId]: at })
 }
 
+export function getLiveThreadCompletion(threadId: string): number {
+  return useLiveCompletion.getState()[threadId] ?? 0
+}
+
 export function useUnreadCompletion(threadId: string, savedCompletion = 0) {
   const latest = useLiveCompletion((s) => Math.max(savedCompletion, s[threadId] ?? 0))
   return useReadThrough((s) => latest > readWatermark(s, threadId))

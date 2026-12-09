@@ -99,7 +99,8 @@ function makeSessionSummary(id: string, updatedAt: number) {
     createdAt: updatedAt,
     turnCount: 1,
     hasArtifacts: false,
-    available: true
+    available: true,
+    archived: false
   }
 }
 

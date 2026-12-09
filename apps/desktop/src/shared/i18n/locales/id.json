@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "Tampilkan semua agen · {{loading}} berpikir",
     "expandAgentsWithUnread": "Tampilkan semua agen · {{unread}} belum dibaca",
     "projectDmThinking": "{{count}} berpikir",
-    "projectDmUnread": "{{count}} belum dibaca"
+    "projectDmUnread": "{{count}} belum dibaca",
+    "archiveThread": "Arsipkan",
+    "unarchiveThread": "Batal arsip",
+    "archivedThreadsCount": "Diarsipkan ({{count}})",
+    "noActiveThreads": "Tidak ada utas aktif",
+    "archiveDisabledBusy": "Utas sedang berjalan. Tunggu hingga selesai untuk mengarsipkan.",
+    "archiveDirtyTitle": "Perubahan file belum disimpan",
+    "archiveDirtyHint": "\"{{title}}\" memiliki {{count}} tab file yang belum disimpan. Anda tetap dapat melihat atau memulihkannya nanti. Tetap arsipkan?",
+    "archiveAnyway": "Tetap arsipkan",
+    "archivedToast": "Diarsipkan \"{{title}}\"",
+    "undoArchive": "Urungkan"
   },
   "files": {
     "frontmatter": "Metadata dokumen (YAML)",
@@ -254,7 +264,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "Buat worktree",
     "updateButton": "Perbarui worktree",
-    "switchToLocal": "Beralih ke mode lokal dan hapus worktree"
+    "switchToLocal": "Beralih ke mode lokal dan hapus worktree",
+    "archivedReadOnlyHint": "Utas ini diarsipkan. Worktree tetap tersimpan di disk dalam mode hanya baca. Batalkan arsip untuk mengubah."
   },
   "diff": {
     "toggleButton": "Perbedaan",
@@ -890,7 +901,8 @@
     "mentionGroupTitle": "Sesi",
     "searchPlaceholder": "Cari sesi eksternal…",
     "emptyGlobal": "Tidak ada sesi eksternal ditemukan.",
-    "filterAll": "Semua"
+    "filterAll": "Semua",
+    "archivedHiddenHint": "Sesi arsip yang tidak direferensikan disembunyikan. Ketik kata kunci untuk mencari semua sesi…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -976,5 +988,10 @@
     "noticePartialSummary_other": "Menambahkan {{added}} file; melewati {{skipped}}:",
     "errUploadFailed": "Gagal mengunggah lampiran. Draf dan file Anda disimpan—coba kirim lagi.",
     "dismissNotice": "Tutup pemberitahuan"
+  },
+  "thread": {
+    "archivedBadge": "Diarsipkan",
+    "archivedBannerTitle": "Utas ini diarsipkan (hanya baca)",
+    "archivedBannerDescription": "Pesan, lampiran, dan Git worktree tetap disimpan. Batalkan arsip untuk melanjutkan percakapan."
   }
 }

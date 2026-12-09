@@ -36,6 +36,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
   projects: [],
   expandedProjectIds: new Set<string>(),
   expandedThreadListProjectIds: new Set<string>(),
+  expandedArchivedProjectIds: new Set<string>(),
   activeProjectId: null,
   agentsByProject: {},
   threadsByProject: {},
@@ -96,15 +97,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get, api) => ({
     else next.delete(projectId)
     set({ expandedProjectIds: next })
     if (willExpand) await get().loadProjectChildren(projectId)
-  },
-
-  toggleProjectThreadList(projectId) {
-    set((state) => {
-      const expandedThreadListProjectIds = new Set(state.expandedThreadListProjectIds)
-      if (!expandedThreadListProjectIds.delete(projectId))
-        expandedThreadListProjectIds.add(projectId)
-      return { expandedThreadListProjectIds }
-    })
   },
 
   async createProject(input) {

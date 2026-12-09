@@ -16,6 +16,7 @@ export interface MentionOptionsResult {
   readonly options: MentionOption[]
   readonly totalSessionsInProject: number
   readonly hasMoreSessionsHint: boolean
+  readonly hiddenArchivedCount: number
 }
 
 export function useMentionOptions(
@@ -101,7 +102,8 @@ export function useMentionOptions(
     return {
       options,
       totalSessionsInProject: sessionsRes.totalInProject,
-      hasMoreSessionsHint: !filtering && sessionsRes.totalInProject > sessionsRes.items.length
+      hasMoreSessionsHint: !filtering && sessionsRes.totalInProject > sessionsRes.items.length,
+      hiddenArchivedCount: !filtering ? (sessionsRes.hiddenArchivedCount ?? 0) : 0
     }
   }, [agents, query, matches, sessionsRes, filtering, root, toolTabs])
 }

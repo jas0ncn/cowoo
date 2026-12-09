@@ -1,11 +1,12 @@
-import type {
-  Agent,
-  DaemonRuntimeInfo,
-  DiffQuoteReference,
-  GitStatusFile,
-  RepoGitStatus,
-  Thread,
-  ThreadGitFileDiffResponse
+import {
+  isThreadArchived,
+  type Agent,
+  type DaemonRuntimeInfo,
+  type DiffQuoteReference,
+  type GitStatusFile,
+  type RepoGitStatus,
+  type Thread,
+  type ThreadGitFileDiffResponse
 } from '@cowoo/shared'
 import { daemonFetch } from '../../lib/daemon-client'
 import { resolveDiffRoutingOptions, type DiffRoutingOption } from './diff-selection-routing'
@@ -29,7 +30,8 @@ export function resolveFilesRoutingOptions(params: {
 }): DiffRoutingOption[] {
   const activeAgents = params.agents.filter((a) => a.archivedAt == null)
   const agentsById = new Map(activeAgents.map((a) => [a.id, a]))
-  const threadsById = new Map(params.threads.map((t) => [t.id, t]))
+  const writableThreads = params.threads.filter((t) => !isThreadArchived(t))
+  const threadsById = new Map(writableThreads.map((t) => [t.id, t]))
   const currentThread = threadsById.get(params.currentThreadId)
 
   const matched = new Map<string, DiffRoutingOption>()
@@ -40,7 +42,7 @@ export function resolveFilesRoutingOptions(params: {
       if (!agent) continue
       const targetThread =
         (attr.threadId ? threadsById.get(attr.threadId) : null) ??
-        params.threads.find((t) => t.directAgentId === agent.id) ??
+        writableThreads.find((t) => t.directAgentId === agent.id) ??
         currentThread
       if (!targetThread) continue
       const key = `${targetThread.id}:${agent.id}`

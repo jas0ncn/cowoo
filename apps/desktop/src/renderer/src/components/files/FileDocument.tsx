@@ -1,4 +1,4 @@
-import type { FilePreview } from '@cowoo/shared'
+import { isThreadArchived, type FilePreview } from '@cowoo/shared'
 import { Code, Eye, Save } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -33,6 +33,13 @@ export function FileDocument({
   liveUpdate: WorkspaceFileLiveUpdate | undefined
 }) {
   const { t } = useTranslation()
+  const threadArchived = useWorkspaceStore((s) =>
+    tab.threadId
+      ? isThreadArchived(
+          s.threadsByProject[tab.projectId]?.find((item) => item.id === tab.threadId)
+        )
+      : false
+  )
   const nameForKind = tab.displayName ?? file.path
   const markdown = markdownPath.test(nameForKind)
   const [preview, setPreview] = useState(markdown && tab.line == null)
@@ -61,7 +68,7 @@ export function FileDocument({
   }
   async function save() {
     const daemon = useWorkspaceStore.getState().daemon
-    if (!daemon || !dirty.current || busy.current || stale) return
+    if (!daemon || !dirty.current || busy.current || stale || threadArchived) return
     busy.current = true
     setSaving(true)
     setError('')
@@ -125,7 +132,7 @@ export function FileDocument({
             size="icon-sm"
             title={t('common.save')}
             aria-label={t('common.save')}
-            disabled={!tab.dirty || saving || stale}
+            disabled={!tab.dirty || saving || stale || threadArchived}
             onClick={() => void save()}
           >
             <Save />

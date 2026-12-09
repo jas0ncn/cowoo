@@ -1,13 +1,16 @@
 import {
   displayWorkspacePath,
+  isThreadArchived,
   mentionName,
   parseSessionRefKey,
   type ExternalSessionSourceKind,
+  type SessionTranscriptPage,
   type WorkspaceMention
 } from '@cowoo/shared'
-import { FileCode2, Folder, Globe, Sparkles } from 'lucide-react'
+import { Archive, FileCode2, Folder, Globe, Sparkles } from 'lucide-react'
 import type { BrowserWorkspace } from '@/components/files/use-workspace-file-request'
 import { useSingleMountName } from '@/components/files/workspace-display-path'
+import { daemonFetch } from '@/lib/daemon-client'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -51,22 +54,53 @@ export function ReferenceLabel({
         )
       : undefined
   )
+  const isKnownArchivedSession = useWorkspaceStore((s) => {
+    if (mention.kind !== 'session') return false
+    const ref = parseSessionRefKey(mention.path)
+    if (!ref || ref.source !== 'cowoo') return false
+    for (const threads of Object.values(s.threadsByProject)) {
+      const match = threads.find((t) => t.id === ref.sessionId)
+      if (match) return isThreadArchived(match)
+    }
+    return false
+  })
   const label = mentionName(mention)
 
   if (mention.kind === 'session') {
     const parsed = parseSessionRefKey(mention.path)
     const source = mention.source ?? parsed?.source ?? 'cowoo'
 
-    const handleOpenSession = () => {
+    const handleOpenSession = async () => {
       if (!parsed) return
       const wsStore = useWorkspaceStore.getState()
       if (parsed.source === 'cowoo') {
         useExternalSessionsStore.getState().closeExternalSession(wsStore.daemon)
-        const targetProject =
-          Object.entries(wsStore.threadsByProject).find(([, threads]) =>
+        const findProject = () =>
+          Object.entries(useWorkspaceStore.getState().threadsByProject).find(([, threads]) =>
             threads.some((t) => t.id === parsed.sessionId)
-          )?.[0] ?? workspace.projectId
-        wsStore.selectThread(targetProject, parsed.sessionId)
+          )?.[0]
+        let targetProject = findProject()
+        if (!targetProject && !wsStore.threadsByProject[workspace.projectId]) {
+          await wsStore.loadProjectChildren(workspace.projectId)
+          targetProject = findProject()
+        }
+        if (!targetProject && wsStore.daemon) {
+          try {
+            const page = await daemonFetch<SessionTranscriptPage>(
+              wsStore.daemon,
+              `/api/sessions/cowoo/${encodeURIComponent(parsed.sessionId)}?limit=1`
+            )
+            if (page.summary.projectId) {
+              await wsStore.loadProjectChildren(page.summary.projectId)
+              targetProject = page.summary.projectId
+            }
+          } catch {
+            // Fall back to current workspace project if transcript lookup fails.
+          }
+        }
+        useWorkspaceStore
+          .getState()
+          .selectThread(targetProject ?? workspace.projectId, parsed.sessionId)
         return
       }
       if (!wsStore.daemon) return
@@ -82,10 +116,14 @@ export function ReferenceLabel({
         type="button"
         title={label}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={handleOpenSession}
+        onClick={() => void handleOpenSession()}
         className="mx-0.5 inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 align-baseline text-[12px] font-medium text-foreground transition hover:bg-accent"
       >
-        <SessionSourceIcon source={source} className="size-3 text-muted-foreground" />
+        {isKnownArchivedSession ? (
+          <Archive className="size-3 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <SessionSourceIcon source={source} className="size-3 text-muted-foreground" />
+        )}
         <span className="max-w-[200px] truncate">{label}</span>
       </button>
     )

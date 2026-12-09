@@ -29,9 +29,12 @@ export function ConversationThreadLink({
     setError(false)
     setLoading(true)
     try {
-      let thread = workspace.threadsByProject[target.projectId]?.find(
-        ({ id }) => id === target.threadId
-      )
+      if (!workspace.threadsByProject[target.projectId]) {
+        await workspace.loadProjectChildren(target.projectId)
+      }
+      let thread = useWorkspaceStore
+        .getState()
+        .threadsByProject[target.projectId]?.find(({ id }) => id === target.threadId)
       if (!thread && workspace.daemon) {
         const { threads } = await daemonFetch<{ threads: Thread[] }>(
           workspace.daemon,

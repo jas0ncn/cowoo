@@ -1,4 +1,5 @@
-import type { Project } from '@cowoo/shared'
+import { isThreadArchived, type Project } from '@cowoo/shared'
+import { sortActiveTaskThreads } from './thread-focus-target'
 import type { WorkspaceState } from './workspace-state'
 
 const STORAGE_KEY = 'cowoo.workspace.navigation'
@@ -115,7 +116,8 @@ export async function restoreWorkspaceState(
     projects,
     activeProjectId,
     expandedProjectIds,
-    expandedThreadListProjectIds: new Set(saved?.expandedThreadListProjectIds)
+    expandedThreadListProjectIds: new Set(saved?.expandedThreadListProjectIds),
+    expandedArchivedProjectIds: new Set<string>()
   })
   const toLoad = new Set(expandedProjectIds)
   if (activeProjectId) toLoad.add(activeProjectId)
@@ -123,12 +125,15 @@ export async function restoreWorkspaceState(
   if (activeProjectId) {
     const threads = get().threadsByProject[activeProjectId] ?? []
     const sameProject = activeProjectId === saved?.activeProjectId
-    const activeThreadId =
-      sameProject && saved?.activeThreadId && threads.some((t) => t.id === saved.activeThreadId)
-        ? saved.activeThreadId
-        : sameProject && !saved?.activeThreadId
-          ? null
-          : (threads[0]?.id ?? null)
+    const savedThread =
+      sameProject && saved?.activeThreadId
+        ? threads.find((t) => t.id === saved.activeThreadId)
+        : undefined
+    const activeThreadId = savedThread
+      ? savedThread.id
+      : sameProject && !saved?.activeThreadId
+        ? null
+        : (sortActiveTaskThreads(threads)[0]?.id ?? null)
     const pendingDirectAgentId =
       sameProject &&
       !activeThreadId &&
@@ -136,6 +141,14 @@ export async function restoreWorkspaceState(
       get().agentsByProject[activeProjectId]?.some((a) => a.id === saved.pendingDirectAgentId)
         ? saved.pendingDirectAgentId
         : null
-    set({ activeThreadId, pendingDirectAgentId })
+    const savedIsArchived = Boolean(savedThread && isThreadArchived(savedThread))
+    set({
+      activeThreadId,
+      pendingDirectAgentId,
+      ...(savedIsArchived && {
+        expandedProjectIds: new Set([...get().expandedProjectIds, activeProjectId]),
+        expandedArchivedProjectIds: new Set([activeProjectId])
+      })
+    })
   }
 }

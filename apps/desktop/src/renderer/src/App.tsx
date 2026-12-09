@@ -4,6 +4,7 @@ import { DaemonSyncBridge } from '@/app-shell/DaemonSyncBridge'
 import { useDesktopMenuEvents } from '@/app-shell/use-desktop-menu-events'
 import { useDocumentTheme } from '@/app-shell/use-document-theme'
 import { FileManagerErrorToast } from '@/components/files/FileManagerErrorToast'
+import { ThreadArchiveToast } from '@/components/sidebar/ThreadArchiveToast'
 import { AppUpdateDialog } from '@/components/settings/AppUpdateDialog'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { AppStatusBar } from '@/components/status-bar/AppStatusBar'
@@ -47,6 +48,7 @@ export function App() {
       <WelcomeGuide />
       <AppUpdateDialog />
       <FileManagerErrorToast />
+      <ThreadArchiveToast />
       <div className="flex h-screen w-screen flex-col overflow-hidden">
         <div className="min-h-0 flex-1 overflow-hidden">
           <Activity mode={settingsOpen ? 'hidden' : 'visible'}>

@@ -81,7 +81,17 @@
     "expandAgentsWithLoading": "展开全部智能体 · {{loading}} 个正在思考",
     "expandAgentsWithUnread": "展开全部智能体 · {{unread}} 条未读",
     "projectDmThinking": "{{count}} 个正在思考",
-    "projectDmUnread": "{{count}} 条未读"
+    "projectDmUnread": "{{count}} 条未读",
+    "archiveThread": "归档",
+    "unarchiveThread": "取消归档",
+    "archivedThreadsCount": "已归档 ({{count}})",
+    "noActiveThreads": "暂无活跃会话",
+    "archiveDisabledBusy": "会话运行中，完成后才可归档。",
+    "archiveDirtyTitle": "存在未保存的文件更改",
+    "archiveDirtyHint": "“{{title}}”有 {{count}} 个未保存的文件标签页。归档后仍可只读查看或恢复，确定继续归档？",
+    "archiveAnyway": "仍然归档",
+    "archivedToast": "已归档“{{title}}”",
+    "undoArchive": "撤销"
   },
   "files": {
     "frontmatter": "文档元数据（YAML）",
@@ -254,7 +264,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "创建工作树",
     "updateButton": "更新工作树",
-    "switchToLocal": "切回本地并移除工作树"
+    "switchToLocal": "切回本地并移除工作树",
+    "archivedReadOnlyHint": "此会话已归档，Git Worktree 已保留在磁盘并锁定为只读状态。取消归档后可修改。"
   },
   "diff": {
     "toggleButton": "变更",
@@ -890,7 +901,8 @@
     "mentionGroupTitle": "会话",
     "searchPlaceholder": "搜索外部会话…",
     "emptyGlobal": "未找到外部会话。",
-    "filterAll": "全部"
+    "filterAll": "全部",
+    "archivedHiddenHint": "未引用的已归档会话自动隐藏；输入关键词即可检索全部会话…"
   },
   "statusBar": {
     "usageTitle": "用量",
@@ -976,5 +988,10 @@
     "noticePartialSummary_other": "已添加 {{added}} 个文件，跳过 {{skipped}} 项：",
     "errUploadFailed": "附件上传失败，已保留你的正文和待发送文件，可直接重试。",
     "dismissNotice": "关闭提示"
+  },
+  "thread": {
+    "archivedBadge": "已归档",
+    "archivedBannerTitle": "此会话已归档，当前为只读模式",
+    "archivedBannerDescription": "对话、附件与 Git Worktree 均完整保留；取消归档后可立即恢复输入与协作。"
   }
 }

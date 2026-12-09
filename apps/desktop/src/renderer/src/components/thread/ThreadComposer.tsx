@@ -132,6 +132,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             activeIndex={picker.clampedIndex}
             totalSessionsInProject={picker.totalSessionsInProject}
             hasMoreSessionsHint={picker.hasMoreSessionsHint}
+            hiddenArchivedCount={picker.hiddenArchivedCount}
             onSelect={picker.handleSelectMention}
             onHover={picker.setActiveMentionIndex}
           />
