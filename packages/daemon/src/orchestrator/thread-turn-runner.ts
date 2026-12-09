@@ -2,17 +2,18 @@ import { compactHistoricalTurnSteps } from '../db/migrate-thread-conversation.js
 import { createThreadEngineAdapters, type ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 export type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import { prepareResumeRetry } from './session-resume-retry.js'
-import type {
-  HandoffEvent,
-  InteractionResponseInput,
-  Message,
-  PendingInteraction,
-  Project,
-  QueuedTurnItem,
-  SendMessageInput,
-  Thread,
-  ThreadStatus,
-  TransportKind
+import {
+  isThreadArchived,
+  type HandoffEvent,
+  type InteractionResponseInput,
+  type Message,
+  type PendingInteraction,
+  type Project,
+  type QueuedTurnItem,
+  type SendMessageInput,
+  type Thread,
+  type ThreadStatus,
+  type TransportKind
 } from '@cowoo/shared'
 import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import { cleanOrphanThreadAttachments } from './thread-attachment-orphans.js'
@@ -64,6 +65,9 @@ export class ThreadTurnRunner {
   }
   listThreadInteractions(threadId: string): PendingInteraction[] {
     return this.interactionRegistry.listForThread(threadId)
+  }
+  getInteractionThreadId(requestId: string): string | null {
+    return this.interactionRegistry.peekThreadId(requestId)
   }
   listThreadQueue(threadId: string): QueuedTurnItem[] {
     return this.turnQueue.list(threadId)
@@ -284,7 +288,8 @@ export class ThreadTurnRunner {
   }
 
   dispatchPublishedMessages(threadId: string): void {
-    if (this.activeTurns.stopping || !this.deps.repository.getThreadById(threadId)) return
+    const thread = this.deps.repository.getThreadById(threadId)
+    if (this.activeTurns.stopping || !thread || isThreadArchived(thread)) return
     while (drainNextThreadHandoff(this.handoffHost(), threadId)) {
       // Each successful drain advances one delivery.
     }

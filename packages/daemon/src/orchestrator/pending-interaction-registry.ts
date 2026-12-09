@@ -135,6 +135,10 @@ export class PendingInteractionRegistry {
     return results.toSorted((a, b) => a.createdAt - b.createdAt)
   }
 
+  peekThreadId(requestId: string): string | null {
+    return this.entries.get(requestId)?.interaction.threadId ?? null
+  }
+
   take(requestId: string): RegisteredInteraction | null {
     const existing = this.entries.get(requestId) ?? null
     if (existing) {

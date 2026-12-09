@@ -5,6 +5,12 @@ import {
 } from './direct-thread-summary-store.js'
 import { assertUniqueProject } from './project-conflict.js'
 import { listArchivedAgents, setAgentArchived } from './agent-archive-store.js'
+import {
+  archiveTaskThreadRow,
+  deleteTaskThreadRow,
+  getThreadWithActivityById as queryThreadWithActivityById,
+  unarchiveTaskThreadRow
+} from './thread-archive-store.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -265,6 +271,18 @@ export class ProjectRepository {
     return row ? rowToThread(row) : null
   }
 
+  getThreadWithActivityById(threadId: string): Thread | null {
+    return queryThreadWithActivityById(this.db, threadId)
+  }
+
+  archiveTaskThread(threadId: string, now = Date.now()) {
+    return archiveTaskThreadRow(this.db, this.getThreadById(threadId), threadId, now)
+  }
+
+  unarchiveTaskThread(threadId: string, restorePinned = false) {
+    return unarchiveTaskThreadRow(this.db, this.getThreadById(threadId), threadId, restorePinned)
+  }
+
   getThreadRoutingMeta(threadId: string) {
     return queryThreadRoutingMeta(this.db, threadId)
   }
@@ -293,12 +311,7 @@ export class ProjectRepository {
   }
 
   deleteTaskThread(threadId: string): boolean {
-    return Boolean(
-      this.db
-        .prepare(`DELETE FROM threads WHERE id = ? AND direct_agent_id IS NULL
-      AND NOT EXISTS (SELECT 1 FROM messages WHERE thread_id = threads.id AND status = 'streaming')`)
-        .run(threadId).changes
-    )
+    return deleteTaskThreadRow(this.db, threadId)
   }
 
   applyThreadTitle(threadId: string, candidate: string, agentId: string): Thread | null {
@@ -319,11 +332,7 @@ export class ProjectRepository {
       sourceThreadId,
       sourceMessageId
     )
-    if (!thread) return null
-    const row = this.db.prepare(`${THREAD_WITH_ACTIVITY_SQL} WHERE id = ?`).get(thread.id) as
-      | ThreadRow
-      | undefined
-    return row ? rowToThread(row) : null
+    return thread ? this.getThreadWithActivityById(thread.id) : null
   }
 
   updateThreadStatus(threadId: string, status: ThreadStatus): void {
@@ -368,6 +377,7 @@ export class ProjectRepository {
       worktrees: [],
       pinned: false,
       status: 'idle',
+      archivedAt: null,
       createdAt: now,
       updatedAt: now
     }

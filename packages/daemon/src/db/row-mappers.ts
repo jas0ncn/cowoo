@@ -60,6 +60,7 @@ export interface ThreadRow {
   worktrees_json: string
   pinned: number
   status: Thread['status']
+  archived_at?: number | null
   created_at: number
   updated_at: number
 }
@@ -144,6 +145,7 @@ export function rowToThread(row: ThreadRow): Thread {
       }
     }),
     status: row.status,
+    archivedAt: row.archived_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }

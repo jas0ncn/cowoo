@@ -345,4 +345,96 @@ describe('agent work awareness tools', () => {
     expect(result.isError).toBe(true)
     expect(result.content[0]!.text).toContain('Thread is unavailable')
   })
+
+  it('excludes archived task threads by default, includes them with include_archived, and keeps reads working', async () => {
+    const { cowooDb, repo, feCaller, managerCaller, t1, t2 } = createFixture()
+    const archived = repo.archiveTaskThread(t1.id)
+    expect('thread' in archived).toBe(true)
+
+    const myDefault = parseJson(
+      await executeCowooMcpTool(
+        { db: cowooDb.db, memoryStore: null as never },
+        feCaller,
+        COWOO_MCP_TOOL_NAMES.listMyWork,
+        {}
+      )
+    )
+    expect(myDefault.returned_threads).toBe(0)
+
+    const myWithArchived = parseJson(
+      await executeCowooMcpTool(
+        { db: cowooDb.db, memoryStore: null as never },
+        feCaller,
+        COWOO_MCP_TOOL_NAMES.listMyWork,
+        { include_archived: true }
+      )
+    )
+    expect(myWithArchived.returned_threads).toBe(1)
+    expect(myWithArchived.threads[0].thread_id).toBe(t1.id)
+    expect(myWithArchived.threads[0].thread_status).toBe('archived')
+
+    const projectDefault = parseJson(
+      await executeCowooMcpTool(
+        { db: cowooDb.db, memoryStore: null as never },
+        managerCaller,
+        COWOO_MCP_TOOL_NAMES.listProjectWork,
+        { limit: 20 }
+      )
+    )
+    const projectDefaultIds = projectDefault.threads.map((t: { thread_id: string }) => t.thread_id)
+    expect(projectDefaultIds).toContain(t2.id)
+    expect(projectDefaultIds).not.toContain(t1.id)
+
+    const projectWithArchived = parseJson(
+      await executeCowooMcpTool(
+        { db: cowooDb.db, memoryStore: null as never },
+        managerCaller,
+        COWOO_MCP_TOOL_NAMES.listProjectWork,
+        { include_archived: true, limit: 20 }
+      )
+    )
+    const archivedEntry = projectWithArchived.threads.find(
+      (t: { thread_id: string }) => t.thread_id === t1.id
+    )
+    expect(archivedEntry?.thread_status).toBe('archived')
+
+    const myRead = await executeCowooMcpTool(
+      { db: cowooDb.db, memoryStore: null as never },
+      feCaller,
+      COWOO_MCP_TOOL_NAMES.readMyThreadWork,
+      { thread_id: t1.id, mode: 'outline' }
+    )
+    expect(myRead.isError).toBe(false)
+    expect(myRead.content[0]!.text).toContain('Fixed the redirect')
+
+    // Coordinator reading archived t1 from an active turn in t2 succeeds via read_thread_messages.
+    const activeAnchor = randomUUID()
+    cowooDb.db
+      .prepare(`INSERT INTO messages (id, thread_id, sender_type, sender_agent_id, content, status, created_at, turn_anchor)
+      VALUES (?, ?, 'agent', ?, '', 'streaming', ?, 1)`)
+      .run(activeAnchor, t2.id, managerCaller.agentId, Date.now())
+    const coordRead = await executeCowooMcpTool(
+      { db: cowooDb.db, memoryStore: null as never },
+      { ...managerCaller, threadId: t2.id, sourceMessageId: activeAnchor },
+      COWOO_MCP_TOOL_NAMES.readThreadMessages,
+      { thread_id: t1.id }
+    )
+    expect(coordRead.isError).not.toBe(true)
+    expect(coordRead.content[0]!.text).toContain('Fixed the redirect')
+
+    // Defensively block publishing messages into an archived thread.
+    const archivedAnchor = randomUUID()
+    cowooDb.db
+      .prepare(`INSERT INTO messages (id, thread_id, sender_type, sender_agent_id, content, status, created_at, turn_anchor)
+      VALUES (?, ?, 'agent', ?, '', 'streaming', ?, 1)`)
+      .run(archivedAnchor, t1.id, feCaller.agentId, Date.now())
+    const archivedSend = await executeCowooMcpTool(
+      { db: cowooDb.db, memoryStore: null as never },
+      { ...feCaller, sourceMessageId: archivedAnchor },
+      COWOO_MCP_TOOL_NAMES.sendMessage,
+      { text: 'Should be blocked' }
+    )
+    expect(archivedSend.isError).toBe(true)
+    expect(archivedSend.content[0]!.text).toContain('Thread is archived.')
+  })
 })

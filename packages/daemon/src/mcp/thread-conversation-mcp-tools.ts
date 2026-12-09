@@ -41,14 +41,24 @@ export function executeThreadConversationTool(
   const input = crossThread ? ThreadMessagesInput.parse(args) : undefined
   const threadId = input?.thread_id ?? caller.threadId
   const thread = deps.db
-    .prepare('SELECT direct_agent_id FROM threads WHERE id = ? AND project_id = ?')
-    .get(threadId, caller.projectId) as { direct_agent_id: string | null } | undefined
+    .prepare(
+      'SELECT direct_agent_id, status, archived_at FROM threads WHERE id = ? AND project_id = ?'
+    )
+    .get(threadId, caller.projectId) as
+    | { direct_agent_id: string | null; status: string; archived_at: number | null }
+    | undefined
   if (
     !thread ||
     (crossThread && thread.direct_agent_id) ||
     (thread.direct_agent_id && thread.direct_agent_id !== caller.agentId)
   ) {
     throw new Error('Thread is unavailable to this agent.')
+  }
+  if (
+    (tool === names.sendMessage || tool === names.createThread) &&
+    (thread.status === 'archived' || thread.archived_at != null)
+  ) {
+    throw new Error('Thread is archived.')
   }
 
   const active = deps.db

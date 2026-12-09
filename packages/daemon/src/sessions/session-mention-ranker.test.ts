@@ -1,12 +1,13 @@
-import type { SessionSummary } from '@cowoo/shared'
+import type { Project, SessionSummary } from '@cowoo/shared'
 import { describe, expect, it } from 'vitest'
-import { groupExternalSessions } from './session-mention-ranker.js'
+import { groupExternalSessions, rankSessionMentions } from './session-mention-ranker.js'
 
 function makeSession(
   id: string,
-  group: 'codex' | 'cursor' | 'antigravity' | 'claude',
+  group: 'cowoo' | 'codex' | 'cursor' | 'antigravity' | 'claude',
   updatedAt: number,
-  title = `Session ${id}`
+  title = `Session ${id}`,
+  overrides: Partial<SessionSummary> = {}
 ): SessionSummary {
   const source = group === 'antigravity' ? 'antigravity-ide' : group
   return {
@@ -16,13 +17,15 @@ function makeSession(
     sessionId: id,
     title,
     preview: `Preview for ${title}`,
-    cwd: '/tmp/repo',
+    cwd: group === 'cowoo' ? null : '/tmp/repo',
     projectId: null,
     updatedAt,
     createdAt: updatedAt - 1000,
     turnCount: 2,
     hasArtifacts: false,
-    available: true
+    available: true,
+    archived: false,
+    ...overrides
   }
 }
 
@@ -57,5 +60,71 @@ describe('groupExternalSessions', () => {
     const byQuery = groupExternalSessions(sample, { query: 'sqlite', limit: 10 })
     expect(byQuery.total).toBe(1)
     expect(byQuery.sessions.map((s) => s.sessionId)).toEqual(['a1'])
+  })
+})
+
+describe('rankSessionMentions archive semantics', () => {
+  const projects: Project[] = [
+    {
+      id: 'proj-1',
+      name: 'Cowoo',
+      repos: [],
+      defaultWorkspaceMode: 'local',
+      createdAt: 1,
+      updatedAt: 1
+    }
+  ]
+
+  it('hides unreferenced archived sessions on empty query while retaining referenced ones', () => {
+    const active = makeSession('t-active', 'cowoo', 1000, 'Architecture review', {
+      projectId: 'proj-1',
+      archived: false
+    })
+    const archivedHidden = makeSession('t-arch-hidden', 'cowoo', 5000, 'Architecture legacy', {
+      projectId: 'proj-1',
+      archived: true
+    })
+    const archivedReferenced = makeSession('t-arch-ref', 'cowoo', 2000, 'Architecture baseline', {
+      projectId: 'proj-1',
+      archived: true
+    })
+
+    const res = rankSessionMentions({
+      combined: [active, archivedHidden, archivedReferenced],
+      projectId: 'proj-1',
+      projects,
+      rawQuery: '',
+      referencedMap: new Map([['cowoo:t-arch-ref', 9000]]),
+      ftsMatches: new Set()
+    })
+
+    expect(res.hiddenArchivedCount).toBe(1)
+    expect(res.items.map((item) => item.sessionId)).toEqual(['t-arch-ref', 't-active'])
+    expect(res.items[0]?.archived).toBe(true)
+    expect(res.items[0]?.referencedInThread).toBe(true)
+  })
+
+  it('surfaces archived sessions on keyword search and ranks active ahead of archived on equal score', () => {
+    const activeOlder = makeSession('t-active', 'cowoo', 1000, 'Architecture notes', {
+      projectId: 'proj-1',
+      archived: false
+    })
+    const archivedNewer = makeSession('t-arch', 'cowoo', 9000, 'Architecture design', {
+      projectId: 'proj-1',
+      archived: true
+    })
+
+    const res = rankSessionMentions({
+      combined: [archivedNewer, activeOlder],
+      projectId: 'proj-1',
+      projects,
+      rawQuery: 'architecture',
+      referencedMap: new Map(),
+      ftsMatches: new Set()
+    })
+
+    expect(res.hiddenArchivedCount).toBe(0)
+    expect(res.items.map((item) => item.sessionId)).toEqual(['t-active', 't-arch'])
+    expect(res.items[1]?.archived).toBe(true)
   })
 })

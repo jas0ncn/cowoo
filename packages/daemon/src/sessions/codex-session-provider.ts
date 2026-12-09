@@ -230,7 +230,8 @@ export class CodexSessionProvider implements ExternalSessionProvider {
         createdAt: meta.createdAt || turns[0]?.timestamp || Date.now(),
         turnCount: turns.length,
         hasArtifacts: false,
-        available: true
+        available: true,
+        archived: false
       },
       turns: page.slice,
       totalTurns: page.totalTurns,

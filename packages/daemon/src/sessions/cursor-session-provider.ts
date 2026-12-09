@@ -266,7 +266,8 @@ export class CursorSessionProvider implements ExternalSessionProvider {
         createdAt,
         turnCount: turns.length,
         hasArtifacts: false,
-        available: true
+        available: true,
+        archived: false
       },
       turns: page.slice,
       totalTurns: page.totalTurns,

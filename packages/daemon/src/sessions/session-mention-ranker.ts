@@ -100,7 +100,11 @@ export function rankSessionMentions(params: {
     })
 
   if (!rawQuery) {
-    const localSorted = sortEmpty(projectSessions)
+    const visibleProjectSessions = projectSessions.filter(
+      (item) => !item.archived || referencedMap.has(item.sessionKey)
+    )
+    const hiddenArchivedCount = projectSessions.length - visibleProjectSessions.length
+    const localSorted = sortEmpty(visibleProjectSessions)
     const localItems: SessionMentionItem[] = localSorted
       .slice(0, EMPTY_QUERY_MENTION_LIMIT)
       .map((item) => ({
@@ -110,7 +114,7 @@ export function rankSessionMentions(params: {
         workspaceLabel: item.source !== 'cowoo' && item.cwd ? basename(item.cwd) : null
       }))
     if (localItems.length >= EMPTY_QUERY_MENTION_LIMIT) {
-      return { items: localItems, totalInProject: combined.length }
+      return { items: localItems, totalInProject: combined.length, hiddenArchivedCount }
     }
     const localKeys = new Set(localItems.map((i) => i.sessionKey))
     const externalFill = sortEmpty(
@@ -123,7 +127,11 @@ export function rankSessionMentions(params: {
         crossProject: true,
         workspaceLabel: item.cwd ? basename(item.cwd) : null
       }))
-    return { items: [...localItems, ...externalFill], totalInProject: combined.length }
+    return {
+      items: [...localItems, ...externalFill],
+      totalInProject: combined.length,
+      hiddenArchivedCount
+    }
   }
 
   const aliasSources = new Set<SessionSourceKind>()
@@ -152,7 +160,12 @@ export function rankSessionMentions(params: {
     list
       .map((item) => ({ item, score: scoreCandidate(item) }))
       .filter((entry) => entry.score > 0)
-      .toSorted((a, b) => b.score - a.score || b.item.updatedAt - a.item.updatedAt)
+      .toSorted(
+        (a, b) =>
+          b.score - a.score ||
+          Number(Boolean(a.item.archived)) - Number(Boolean(b.item.archived)) ||
+          b.item.updatedAt - a.item.updatedAt
+      )
       .map(({ item }) => ({
         ...item,
         referencedInThread: referencedMap.has(item.sessionKey),
@@ -165,7 +178,7 @@ export function rankSessionMentions(params: {
 
   const inProject = rankList(projectSessions, false).slice(0, FILTERED_MENTION_LIMIT)
   if (inProject.length >= CROSS_PROJECT_FALLBACK_THRESHOLD) {
-    return { items: inProject, totalInProject: projectSessions.length }
+    return { items: inProject, totalInProject: projectSessions.length, hiddenArchivedCount: 0 }
   }
 
   const otherSessions = combined.filter((item) => item.projectId !== projectId)
@@ -173,6 +186,7 @@ export function rankSessionMentions(params: {
   const crossHits = rankList(otherSessions, true).slice(0, remaining)
   return {
     items: [...inProject, ...crossHits],
-    totalInProject: projectSessions.length
+    totalInProject: projectSessions.length,
+    hiddenArchivedCount: 0
   }
 }

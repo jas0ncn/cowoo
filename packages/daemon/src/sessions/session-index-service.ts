@@ -183,7 +183,8 @@ export class SessionIndexService implements UnifiedSessionReader {
             createdAt: raw.createdAt,
             turnCount: raw.turnCount,
             hasArtifacts: raw.hasArtifacts,
-            available: true
+            available: true,
+            archived: false
           }
         })
       }

@@ -20,6 +20,8 @@ interface ThreadMetaRow {
   project_id: string
   title: string
   direct_agent_id: string | null
+  status: string
+  archived_at: number | null
   created_at: number
   updated_at: number
   message_count: number
@@ -52,6 +54,8 @@ export class CowooInternalSessionProvider {
            t.project_id,
            t.title,
            t.direct_agent_id,
+           t.status,
+           t.archived_at,
            t.created_at,
            t.updated_at,
            (SELECT COUNT(*) FROM messages m WHERE m.thread_id = t.id AND m.turn_anchor = 0 AND m.status = 'done'
@@ -86,7 +90,8 @@ export class CowooInternalSessionProvider {
         createdAt: row.created_at,
         turnCount: row.message_count,
         hasArtifacts: false,
-        available: true
+        available: true,
+        archived: row.status === 'archived' || row.archived_at != null
       })
     }
     return results
@@ -94,9 +99,19 @@ export class CowooInternalSessionProvider {
 
   readTranscript(threadId: string, options?: ReadTranscriptOptions): SessionTranscriptPage | null {
     const threadRow = this.db
-      .prepare('SELECT id, project_id, title, created_at, updated_at FROM threads WHERE id = ?')
+      .prepare(
+        'SELECT id, project_id, title, status, archived_at, created_at, updated_at FROM threads WHERE id = ?'
+      )
       .get(threadId) as
-      | { id: string; project_id: string; title: string; created_at: number; updated_at: number }
+      | {
+          id: string
+          project_id: string
+          title: string
+          status: string
+          archived_at: number | null
+          created_at: number
+          updated_at: number
+        }
       | undefined
     if (!threadRow) return null
 
@@ -130,7 +145,8 @@ export class CowooInternalSessionProvider {
         createdAt: threadRow.created_at,
         turnCount: turns.length,
         hasArtifacts: false,
-        available: true
+        available: true,
+        archived: threadRow.status === 'archived' || threadRow.archived_at != null
       },
       turns: page.slice,
       totalTurns: page.totalTurns,

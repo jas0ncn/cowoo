@@ -262,7 +262,8 @@ export class AntigravitySessionProvider implements ExternalSessionProvider {
         createdAt: turns[0]?.timestamp ?? updatedAt,
         turnCount: turns.length,
         hasArtifacts: artifacts.length > 0,
-        available: true
+        available: true,
+        archived: false
       },
       turns: page.slice,
       totalTurns: page.totalTurns,

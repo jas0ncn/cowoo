@@ -151,7 +151,8 @@ describe('SessionIndexService and SessionContextService', () => {
           createdAt: r.createdAt,
           turnCount: 1,
           hasArtifacts: false,
-          available: true
+          available: true,
+          archived: false
         },
         turns: [
           {
@@ -235,7 +236,8 @@ describe('SessionIndexService and SessionContextService', () => {
         createdAt: Date.now(),
         turnCount: 1,
         hasArtifacts: false,
-        available: true
+        available: true,
+        archived: false
       },
       turns: [
         {
@@ -338,6 +340,108 @@ describe('SessionIndexService and SessionContextService', () => {
       { session_ref: 'codex:unreferenced', mode: 'recent' }
     )
     expect(projectSearchRes.ok).toBe(true)
+    database.close()
+  })
+
+  it('allows reading and referencing archived Cowoo threads while rejecting deleted threads', async () => {
+    const dir = makeTempDir('cowoo-arch-ctx-')
+    const repoA = join(dir, 'repo-a')
+    mkdirSync(repoA, { recursive: true })
+    const paths = resolveCowooPaths(join(dir, '.cowoo'))
+    const database = new CowooDatabase(paths.dbFile)
+    const repository = new ProjectRepository(database.db, paths)
+    const settingsStore = new ExternalSessionSettingsStore(paths)
+    const proj = repository.createProject({
+      name: 'Demo',
+      repoPaths: [repoA],
+      defaultWorkspaceMode: 'local'
+    })
+    const agent = repository.listProjectAgents(proj.id)[0]!
+    const activeThread = repository.createThread({ projectId: proj.id, title: 'Active' })
+    const archivedThread = repository.createThread({
+      projectId: proj.id,
+      title: 'Archived Knowledge'
+    })
+    const deletedThread = repository.createThread({
+      projectId: proj.id,
+      title: 'Deleted Knowledge'
+    })
+    insertMessageRow(
+      database.db,
+      createUserMessage(archivedThread.id, agent.id, 'Important decision: use WAL mode', 2000)
+    )
+    insertMessageRow(
+      database.db,
+      createUserMessage(deletedThread.id, agent.id, 'Temporary draft', 2100)
+    )
+
+    const archivedOutcome = repository.archiveTaskThread(archivedThread.id, 3000)
+    expect('thread' in archivedOutcome).toBe(true)
+    expect(repository.deleteTaskThread(deletedThread.id)).toBe(true)
+
+    const indexService = new SessionIndexService({
+      db: database.db,
+      paths,
+      repository,
+      settingsStore,
+      externalProviders: []
+    })
+    const contextService = new SessionContextService(database.db, indexService, settingsStore)
+
+    const transcript = await indexService.readTranscript('cowoo', archivedThread.id)
+    expect(transcript?.summary.archived).toBe(true)
+    expect(transcript?.turns[0]?.content).toContain('WAL mode')
+
+    const emptyMentions = await indexService.searchSessionMentions(proj.id, {
+      query: '',
+      threadId: activeThread.id
+    })
+    expect(emptyMentions.items.some((i) => i.sessionId === archivedThread.id)).toBe(false)
+    expect(emptyMentions.hiddenArchivedCount).toBe(1)
+
+    const searchMentions = await indexService.searchSessionMentions(proj.id, {
+      query: 'Archived Knowledge',
+      threadId: activeThread.id
+    })
+    expect(searchMentions.items).toHaveLength(1)
+    expect(searchMentions.items[0]?.sessionId).toBe(archivedThread.id)
+    expect(searchMentions.items[0]?.archived).toBe(true)
+
+    const archivedToken = mentionToken({
+      kind: 'session',
+      path: `cowoo:${archivedThread.id}`,
+      name: 'Archived Knowledge'
+    })
+    const refs = await contextService.validateAndRecordThreadReferences(
+      activeThread.id,
+      `Follow ${archivedToken}`
+    )
+    expect(refs).toHaveLength(1)
+
+    const injected = await contextService.buildPromptContextForMessage(
+      activeThread.id,
+      `Follow ${archivedToken}`
+    )
+    expect(injected).toContain('WAL mode')
+
+    // Once referenced in activeThread, empty query now keeps it visible.
+    const afterRefMentions = await indexService.searchSessionMentions(proj.id, {
+      query: '',
+      threadId: activeThread.id
+    })
+    expect(afterRefMentions.items[0]?.sessionId).toBe(archivedThread.id)
+    expect(afterRefMentions.hiddenArchivedCount).toBe(0)
+
+    // Deleted Cowoo thread fails validation with unavailable error (mapped to 422 in route).
+    const deletedToken = mentionToken({
+      kind: 'session',
+      path: `cowoo:${deletedThread.id}`,
+      name: 'Deleted Knowledge'
+    })
+    await expect(
+      contextService.validateAndRecordThreadReferences(activeThread.id, `Check ${deletedToken}`)
+    ).rejects.toThrow(/no longer available on disk/i)
+
     database.close()
   })
 })
