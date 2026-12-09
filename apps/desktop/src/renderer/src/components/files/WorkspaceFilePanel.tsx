@@ -1,10 +1,16 @@
-import type { FileBrowserPreview } from '@cowoo/shared'
+import { displayWorkspacePath, type FileBrowserPreview, type FileLocation } from '@cowoo/shared'
 import { recordFilePreview } from './file-preview-usage'
 import { memo, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileAddressBar } from './FileAddressBar'
 import { FileDocument } from './FileDocument'
 import { WorkspaceImage, FileUnavailable } from './WorkspaceImage'
+import {
+  fileManagerActionLabel,
+  isDesktopFileManagerAvailable,
+  resolveFileManagerMode
+} from './file-manager-labels'
+import { useOpenInFileManager } from './use-open-in-file-manager'
 import { useWorkspaceFileRequest } from './use-workspace-file-request'
 import { useWorkspaceFileWatch } from './use-workspace-file-watch'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -19,6 +25,7 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
   scope: string
 }) {
   const { t } = useTranslation()
+  const openInFileManager = useOpenInFileManager()
   const liveKey = workspaceFileLiveKey(tab.projectId, tab.threadId, tab.path)
   const liveUpdate = useWorkspaceFileWatch(tab, tab.path)
   const liveSignal = useWorkspaceFileLiveStore((s) => s.signals[liveKey] ?? 0)
@@ -48,13 +55,28 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
       : file !== undefined && (!('revision' in file) || file.revision === liveUpdate.revision)
     if (consumed) useWorkspaceFileLiveStore.getState().clearUpdate(liveKey)
   }, [file, result, liveUpdate, liveKey])
-  if (!file || 'kind' in file)
+  if (!file || 'kind' in file) {
+    const missing = Boolean(result?.error?.includes('Daemon 404'))
+    const addressFile: FileLocation = file ?? {
+      path: tab.path,
+      workspacePath: tab.workspacePath ?? null
+    }
+    const canRevealUnavailable = Boolean(file) && !missing && isDesktopFileManagerAvailable()
+    const unavailableTargetPath = addressFile.workspacePath ?? addressFile.path
+    const unavailableMode = resolveFileManagerMode(
+      unavailableTargetPath,
+      Boolean(addressFile.isDirectory)
+    )
+    const unavailableDisplayPath = addressFile.workspacePath
+      ? displayWorkspacePath(addressFile.workspacePath)
+      : addressFile.path
     return (
       <section className="flex h-full flex-col">
         <FileAddressBar
           workspace={tab}
           displayName={tab.displayName}
-          file={file ?? { path: tab.path, workspacePath: tab.workspacePath ?? null }}
+          file={addressFile}
+          missing={missing}
         />
         {!result ? (
           <p className="p-3 text-xs text-muted-foreground">{t('files.loading')}</p>
@@ -63,10 +85,30 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
             <WorkspaceImage workspace={tab} src={file.path} alt={file.path.split(/[\\/]/).pop()} />
           </div>
         ) : (
-          <FileUnavailable name={tab.path} missing={result.error?.includes('Daemon 404')} />
+          <FileUnavailable
+            name={tab.path}
+            missing={missing}
+            revealLabel={
+              canRevealUnavailable ? fileManagerActionLabel(t, unavailableMode) : undefined
+            }
+            onReveal={
+              canRevealUnavailable
+                ? () => {
+                    void openInFileManager({
+                      workspace: tab,
+                      path: unavailableTargetPath,
+                      displayPath: unavailableDisplayPath,
+                      mode: unavailableMode,
+                      localPath: addressFile.localPath
+                    })
+                  }
+                : undefined
+            }
+          />
         )}
       </section>
     )
+  }
   return (
     <FileDocument
       key={`${file.path}:${file.revision}`}

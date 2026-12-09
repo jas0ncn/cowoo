@@ -63,11 +63,34 @@
   max-height: min(20rem, var(--radix-popper-available-height, calc(100dvh - 1rem)));
 }
 
+@property --scroll-fade-right {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade-right {
+  from,
+  95% {
+    --scroll-fade-right: 20px;
+  }
+  to {
+    --scroll-fade-right: 0px;
+  }
+}
+
 /* Fades the bottom edge only while more content is below; a non-scrollable box has an inactive timeline, so no fade. */
 @utility scroll-fade-bottom {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--scroll-fade-bottom)), transparent);
   animation: scroll-fade-bottom linear both;
   animation-timeline: scroll(self);
+}
+
+/* Fades the right edge only while more horizontal content overflows; a non-scrollable box has an inactive timeline. */
+@utility scroll-fade-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--scroll-fade-right)), transparent);
+  animation: scroll-fade-right linear both;
+  animation-timeline: scroll(self inline);
 }
 
 :root {

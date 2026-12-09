@@ -116,6 +116,18 @@
     "findNoResults": "結果なし",
     "mermaidError": "この図をレンダリングできません。"
   },
+  "fileManager": {
+    "revealMac": "Finder で表示",
+    "revealWindows": "エクスプローラーで表示",
+    "revealLinux": "ファイルマネージャーで表示",
+    "openFolderMac": "Finder で開く",
+    "openFolderWindows": "エクスプローラーで開く",
+    "openFolderLinux": "ファイルマネージャーで開く",
+    "copyPath": "パスをコピー",
+    "errorNotFound": "パスが存在しないか、移動されました",
+    "errorPermissionDenied": "このパスへのアクセス権限がありません。システム権限を確認してください。",
+    "errorOpenFailed": "ファイルマネージャーでこのパスを開けませんでした"
+  },
   "trace": {
     "workDuration": "作業時間 {{duration}}",
     "commands_one": "コマンドを {{count}} 件実行",

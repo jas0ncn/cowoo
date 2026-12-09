@@ -116,6 +116,18 @@
     "findNoResults": "沒有結果",
     "mermaidError": "無法渲染此圖表。"
   },
+  "fileManager": {
+    "revealMac": "在 Finder 中顯示",
+    "revealWindows": "在檔案總管中顯示",
+    "revealLinux": "在檔案管理員中顯示",
+    "openFolderMac": "在 Finder 中開啟",
+    "openFolderWindows": "在檔案總管中開啟",
+    "openFolderLinux": "在檔案管理員中開啟",
+    "copyPath": "複製路徑",
+    "errorNotFound": "路徑不存在或已被移動",
+    "errorPermissionDenied": "沒有權限存取此路徑，請檢查系統權限",
+    "errorOpenFailed": "無法在檔案管理員中開啟此路徑"
+  },
   "trace": {
     "workDuration": "耗時 {{duration}}",
     "commands_one": "已執行 {{count}} 個命令",

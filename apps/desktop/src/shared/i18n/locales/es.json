@@ -116,6 +116,18 @@
     "findNoResults": "Sin resultados",
     "mermaidError": "No se pudo renderizar este diagrama."
   },
+  "fileManager": {
+    "revealMac": "Mostrar en Finder",
+    "revealWindows": "Mostrar en el Explorador",
+    "revealLinux": "Mostrar en el administrador de archivos",
+    "openFolderMac": "Abrir en Finder",
+    "openFolderWindows": "Abrir en el Explorador",
+    "openFolderLinux": "Abrir en el administrador de archivos",
+    "copyPath": "Copiar ruta",
+    "errorNotFound": "La ruta no existe o se ha movido",
+    "errorPermissionDenied": "Sin permisos para acceder a esta ruta. Revisa los permisos del sistema.",
+    "errorOpenFailed": "No se pudo abrir esta ruta en el administrador de archivos"
+  },
   "trace": {
     "workDuration": "Tiempo de trabajo: {{duration}}",
     "commands_one": "Se ejecutó {{count}} comando",

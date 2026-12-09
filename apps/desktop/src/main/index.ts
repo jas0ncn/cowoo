@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import {
   writeDiagnosticLog,
   diagnosticErrorCode,
@@ -16,6 +15,7 @@ import {
 import { registerBrowserIpc } from './browser/register-browser-ipc.js'
 import { DaemonSupervisor } from './daemon-lifecycle.js'
 import { registerDaemonLogExport } from './daemon-log-export.js'
+import { registerFileManagerIpc } from './file-manager-ipc.js'
 import { setMainUiLanguage } from './i18n/main-i18n.js'
 import { inspectLocalFiles } from './inspect-local-files.js'
 import { registerAppMenu } from './menu/register-app-menu.js'
@@ -46,6 +46,7 @@ const usageStatistics = new UsageStatistics(
 )
 let mainWindow: BrowserWindow | null = null
 registerDaemonLogExport(() => mainWindow)
+registerFileManagerIpc(() => mainWindow)
 registerNotificationIpc(() => mainWindow)
 const browserViewManager = new BrowserViewManager(() => mainWindow)
 const browserPolicyController = new BrowserPolicyController(() => mainWindow)
@@ -246,12 +247,6 @@ ipcMain.handle('cowoo:open-external-url', async (_event, rawUrl: unknown) => {
   } catch {
     return
   }
-})
-
-ipcMain.handle('cowoo:reveal-in-file-manager', (_event, rawPath: unknown) => {
-  if (typeof rawPath !== 'string' || !isAbsolute(rawPath) || !existsSync(rawPath)) return false
-  shell.showItemInFolder(rawPath)
-  return true
 })
 
 ipcMain.handle('cowoo:inspect-local-files', (_event, paths: unknown) => inspectLocalFiles(paths))

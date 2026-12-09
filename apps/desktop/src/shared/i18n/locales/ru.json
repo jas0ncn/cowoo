@@ -116,6 +116,18 @@
     "findNoResults": "Нет результатов",
     "mermaidError": "Не удалось отобразить диаграмму."
   },
+  "fileManager": {
+    "revealMac": "Показать в Finder",
+    "revealWindows": "Показать в проводнике",
+    "revealLinux": "Показать в файловом менеджере",
+    "openFolderMac": "Открыть в Finder",
+    "openFolderWindows": "Открыть в проводнике",
+    "openFolderLinux": "Открыть в файловом менеджере",
+    "copyPath": "Скопировать путь",
+    "errorNotFound": "Путь не существует или был перемещён",
+    "errorPermissionDenied": "Нет прав доступа к этому пути. Проверьте системные разрешения.",
+    "errorOpenFailed": "Не удалось открыть этот путь в файловом менеджере"
+  },
   "trace": {
     "workDuration": "Время работы: {{duration}}",
     "commands_one": "Выполнена {{count}} команда",

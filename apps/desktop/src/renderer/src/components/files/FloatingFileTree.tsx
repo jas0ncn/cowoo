@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { WorkspaceFileTab } from '@/state/workspace-tool-tabs'
+import { FILE_TREE_CONTEXT_MENU_SLOT } from './FileTreeRowContextMenu'
 import { WorkspaceFileTree } from './WorkspaceFileTree'
 
 export const FLOATING_FILE_TREE_ID = 'floating-file-tree'
@@ -49,13 +50,18 @@ export function FloatingFileTree({
       if (!(target instanceof Element)) return
       if (
         container.current?.contains(target) ||
-        target.closest(`[aria-controls="${FLOATING_FILE_TREE_ID}"]`)
+        target.closest(`[aria-controls="${FLOATING_FILE_TREE_ID}"]`) ||
+        target.closest(`[data-slot="${FILE_TREE_CONTEXT_MENU_SLOT}"]`)
       )
         return
       onOpenChange(false)
     }
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector(`[data-slot="${FILE_TREE_CONTEXT_MENU_SLOT}"]`)
+      ) {
         onOpenChange(false)
         const returnTarget = opener.current
         if (returnTarget?.getClientRects().length) returnTarget.focus()

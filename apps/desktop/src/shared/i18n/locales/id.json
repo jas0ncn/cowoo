@@ -116,6 +116,18 @@
     "findNoResults": "Tidak ada hasil",
     "mermaidError": "Tidak dapat merender diagram ini."
   },
+  "fileManager": {
+    "revealMac": "Tampilkan di Finder",
+    "revealWindows": "Tampilkan di File Explorer",
+    "revealLinux": "Tampilkan di Manajer File",
+    "openFolderMac": "Buka di Finder",
+    "openFolderWindows": "Buka di File Explorer",
+    "openFolderLinux": "Buka di Manajer File",
+    "copyPath": "Salin jalur",
+    "errorNotFound": "Jalur tidak ada atau telah dipindahkan",
+    "errorPermissionDenied": "Tidak ada izin untuk mengakses jalur ini. Periksa izin sistem.",
+    "errorOpenFailed": "Tidak dapat membuka jalur ini di manajer file"
+  },
   "trace": {
     "workDuration": "Durasi kerja: {{duration}}",
     "commands_one": "Menjalankan {{count}} perintah",

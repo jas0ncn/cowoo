@@ -116,6 +116,18 @@
     "findNoResults": "결과 없음",
     "mermaidError": "이 다이어그램을 렌더링할 수 없습니다."
   },
+  "fileManager": {
+    "revealMac": "Finder에서 보기",
+    "revealWindows": "파일 탐색기에서 보기",
+    "revealLinux": "파일 관리자에서 보기",
+    "openFolderMac": "Finder에서 열기",
+    "openFolderWindows": "파일 탐색기에서 열기",
+    "openFolderLinux": "파일 관리자에서 열기",
+    "copyPath": "경로 복사",
+    "errorNotFound": "경로가 존재하지 않거나 이동되었습니다",
+    "errorPermissionDenied": "이 경로에 접근할 권한이 없습니다. 시스템 권한을 확인하세요.",
+    "errorOpenFailed": "파일 관리자에서 이 경로를 열 수 없습니다"
+  },
   "trace": {
     "workDuration": "{{duration}} 동안 작업",
     "commands_one": "명령 {{count}}개 실행",

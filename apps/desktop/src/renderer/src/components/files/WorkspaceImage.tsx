@@ -1,13 +1,24 @@
 import { ImagePreviewer } from './ImagePreviewer'
-import { FileQuestion } from 'lucide-react'
+import { FileQuestion, FolderOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import { daemonResponse } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { messageLinkTarget } from './message-link-target'
 import type { BrowserWorkspace } from './use-workspace-file-request'
 
-export function FileUnavailable({ name, missing }: { name: string; missing?: boolean }) {
+export function FileUnavailable({
+  name,
+  missing,
+  onReveal,
+  revealLabel
+}: {
+  name: string
+  missing?: boolean
+  onReveal?: () => void
+  revealLabel?: string
+}) {
   const { t } = useTranslation()
   return (
     <div
@@ -17,6 +28,12 @@ export function FileUnavailable({ name, missing }: { name: string; missing?: boo
       <FileQuestion aria-hidden className="size-6" />
       <p className="text-sm">{t(missing ? 'files.missing' : 'files.unavailable')}</p>
       <span className="max-w-full truncate text-xs">{name.split(/[\\/]/).pop()}</span>
+      {!missing && onReveal && revealLabel && (
+        <Button variant="outline" size="sm" onClick={onReveal} className="mt-1">
+          <FolderOpen className="size-3.5 shrink-0" />
+          <span className="whitespace-nowrap">{revealLabel}</span>
+        </Button>
+      )}
     </div>
   )
 }

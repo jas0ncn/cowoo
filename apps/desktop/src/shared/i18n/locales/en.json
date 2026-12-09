@@ -116,6 +116,18 @@
     "findNoResults": "No results",
     "mermaidError": "Unable to render this diagram."
   },
+  "fileManager": {
+    "revealMac": "Reveal in Finder",
+    "revealWindows": "Show in File Explorer",
+    "revealLinux": "Show in File Manager",
+    "openFolderMac": "Open in Finder",
+    "openFolderWindows": "Open in File Explorer",
+    "openFolderLinux": "Open in File Manager",
+    "copyPath": "Copy path",
+    "errorNotFound": "Path does not exist or has been moved",
+    "errorPermissionDenied": "No permission to access this path. Check system permissions.",
+    "errorOpenFailed": "Unable to open this path in file manager"
+  },
   "trace": {
     "workDuration": "Worked for {{duration}}",
     "commands_one": "Ran {{count}} command",

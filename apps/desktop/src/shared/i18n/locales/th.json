@@ -116,6 +116,18 @@
     "findNoResults": "ไม่พบผลลัพธ์",
     "mermaidError": "ไม่สามารถแสดงไดอะแกรมนี้ได้"
   },
+  "fileManager": {
+    "revealMac": "แสดงใน Finder",
+    "revealWindows": "แสดงใน File Explorer",
+    "revealLinux": "แสดงในตัวจัดการไฟล์",
+    "openFolderMac": "เปิดใน Finder",
+    "openFolderWindows": "เปิดใน File Explorer",
+    "openFolderLinux": "เปิดในตัวจัดการไฟล์",
+    "copyPath": "คัดลอกเส้นทาง",
+    "errorNotFound": "ไม่พบเส้นทางนี้หรือถูกย้ายแล้ว",
+    "errorPermissionDenied": "ไม่มีสิทธิ์เข้าถึงเส้นทางนี้ โปรดตรวจสอบสิทธิ์ของระบบ",
+    "errorOpenFailed": "ไม่สามารถเปิดเส้นทางนี้ในตัวจัดการไฟล์ได้"
+  },
   "trace": {
     "workDuration": "เวลาที่ใช้ทำงาน {{duration}}",
     "commands_one": "เรียกใช้ {{count}} คำสั่ง",

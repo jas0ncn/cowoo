@@ -1,22 +1,32 @@
-import { displayWorkspacePath } from '@cowoo/shared'
+import { displayWorkspacePath, type FileLocation } from '@cowoo/shared'
 import { Check, Copy, X } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { FileLocation } from '@cowoo/shared'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { FileManagerRevealButton } from './FileManagerRevealButton'
+import { FILE_TREE_CONTEXT_MENU_SLOT } from './FileTreeRowContextMenu'
 import { WorkspaceFileTree } from './WorkspaceFileTree'
 import type { BrowserWorkspace } from './use-workspace-file-request'
+
+function isInsideFileTreeContextMenu(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(`[data-slot="${FILE_TREE_CONTEXT_MENU_SLOT}"]`) !== null
+  )
+}
 
 export function FileAddressBar({
   file,
   workspace,
   displayName,
+  missing = false,
   children
 }: {
   file: FileLocation
   workspace: BrowserWorkspace
   displayName?: string
+  missing?: boolean
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -26,12 +36,13 @@ export function FileAddressBar({
   const parts = relative ? address.split('/') : []
   const [directory, setDirectory] = useState<string | null>(null)
   const [copied, setCopied] = useState<'idle' | 'ok' | 'error'>('idle')
+
   return (
     <header className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-2">
       <nav
         aria-label={address}
         title={address}
-        className="flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap text-[13px] [scrollbar-width:none]"
+        className="scroll-fade-right flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap text-[13px] [scrollbar-width:none]"
       >
         {relative ? (
           parts.map((part, i) => {
@@ -61,12 +72,31 @@ export function FileAddressBar({
                     <PopoverContent
                       align="start"
                       className="max-h-72 w-72 overflow-auto p-1"
+                      onPointerDownOutside={(event) => {
+                        if (isInsideFileTreeContextMenu(event.target)) event.preventDefault()
+                      }}
+                      onFocusOutside={(event) => {
+                        if (isInsideFileTreeContextMenu(event.target)) event.preventDefault()
+                      }}
+                      onEscapeKeyDown={(event) => {
+                        if (document.querySelector(`[data-slot="${FILE_TREE_CONTEXT_MENU_SLOT}"]`))
+                          event.preventDefault()
+                      }}
                       onClick={(e) => {
-                        if ((e.target as HTMLElement).closest('button[aria-expanded]') === null)
+                        const target = e.target as HTMLElement
+                        if (
+                          target.closest('button[aria-expanded]') === null &&
+                          !isInsideFileTreeContextMenu(target)
+                        )
                           setDirectory(null)
                       }}
                     >
-                      <WorkspaceFileTree {...workspace} path={path} selected={relative} />
+                      <WorkspaceFileTree
+                        {...workspace}
+                        path={path}
+                        selected={relative}
+                        onContextActionComplete={() => setDirectory(null)}
+                      />
                     </PopoverContent>
                   </Popover>
                 )}
@@ -78,9 +108,16 @@ export function FileAddressBar({
         )}
       </nav>
       {children}
+      <FileManagerRevealButton
+        file={file}
+        workspace={workspace}
+        address={address}
+        missing={missing}
+      />
       <Button
         variant="ghost"
         size="icon-sm"
+        className="shrink-0"
         title={t('files.copyPath')}
         aria-label={t('files.copyPath')}
         onBlur={() => setCopied('idle')}

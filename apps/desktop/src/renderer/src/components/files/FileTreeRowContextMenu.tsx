@@ -1,0 +1,76 @@
+import { displayWorkspacePath, type WorkspaceFileEntry } from '@cowoo/shared'
+import { Copy, FolderOpen } from 'lucide-react'
+import { ContextMenu } from 'radix-ui'
+import type { ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  fileManagerActionLabel,
+  isDesktopFileManagerAvailable,
+  resolveFileManagerMode
+} from './file-manager-labels'
+import { useOpenInFileManager } from './use-open-in-file-manager'
+import type { BrowserWorkspace } from './use-workspace-file-request'
+
+export const FILE_TREE_CONTEXT_MENU_SLOT = 'file-tree-context-menu'
+
+const MENU_ITEM_CLASS =
+  'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent'
+
+export function FileTreeRowContextMenu({
+  entry,
+  workspace,
+  onActionComplete,
+  children
+}: {
+  entry: WorkspaceFileEntry
+  workspace: BrowserWorkspace
+  onActionComplete?: () => void
+  children: ReactElement
+}) {
+  const { t } = useTranslation()
+  const openInFileManager = useOpenInFileManager()
+  const desktopAvailable = isDesktopFileManagerAvailable()
+  const mode = resolveFileManagerMode(entry.name, entry.directory)
+  const displayPath = displayWorkspacePath(entry.path)
+
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content
+          data-slot={FILE_TREE_CONTEXT_MENU_SLOT}
+          collisionPadding={8}
+          className="z-50 min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
+        >
+          {desktopAvailable && (
+            <ContextMenu.Item
+              className={MENU_ITEM_CLASS}
+              onSelect={() => {
+                onActionComplete?.()
+                void openInFileManager({
+                  workspace,
+                  path: entry.path,
+                  displayPath,
+                  mode
+                })
+              }}
+            >
+              <FolderOpen className="size-3.5 shrink-0" />
+              <span className="whitespace-nowrap">{fileManagerActionLabel(t, mode)}</span>
+            </ContextMenu.Item>
+          )}
+          <ContextMenu.Item
+            className={MENU_ITEM_CLASS}
+            onSelect={() => {
+              onActionComplete?.()
+              void navigator.clipboard.writeText(displayPath).catch(() => {})
+            }}
+          >
+            <Copy className="size-3.5 shrink-0" />
+            <span className="whitespace-nowrap">{t('fileManager.copyPath', 'Copy path')}</span>
+          </ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  )
+}
