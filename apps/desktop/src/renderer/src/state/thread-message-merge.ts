@@ -104,6 +104,8 @@ function sameTerminalSnapshot(a: Message, b: Message): boolean {
     a.content === b.content &&
     a.steps.length === b.steps.length &&
     a.resumeFailure === b.resumeFailure &&
+    a.nativeTurnId === b.nativeTurnId &&
+    a.turnPending === b.turnPending &&
     a.canFork === b.canFork
   )
 }

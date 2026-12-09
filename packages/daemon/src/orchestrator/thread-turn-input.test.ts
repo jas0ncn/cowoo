@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CreateAgentInputSchema } from '@cowoo/shared'
+import { migrateBranchSessions } from '../db/migrate-branch-sessions.js'
 import { migratePiHistory } from '../db/pi-history.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
@@ -710,6 +711,79 @@ it('guides agents to name worktrees on demand for unmounted repositories in the 
   }
 })
 
+it('forks each agent at its own turn and resumes only the branch session thereafter', async () => {
+  const { db, repository, project, deps, agentA, agentB } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const run = vi
+    .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* () {
+      yield { type: 'session_init', nativeSessionId: 'branch-session' }
+      yield { type: 'turn_complete', nativeTurnId: 'new-turn' }
+    })
+  try {
+    const parent = repository.createThread({ projectId: project.id, workspaceMode: 'local' })
+    const anchor = {
+      ...createStreamingAgentMessage(parent.id, agentA.id, 100),
+      status: 'done' as const,
+      turnAnchor: false,
+      content: 'Use SQLite'
+    }
+    insertMessageRow(db.db, anchor)
+    db.db
+      .prepare(
+        "UPDATE messages SET native_turn_id = 'turn-one', checkpoint_sid = 'parent-session', checkpoint_engine = 'claude' WHERE id = ?"
+      )
+      .run(anchor.id)
+    saveAgentSessionHandle(db.db, parent.id, agentA, 'parent-session')
+    const selected = { ...anchor, id: 'codex-answer', senderAgentId: agentB.id, createdAt: 101 }
+    insertMessageRow(db.db, selected)
+    db.db
+      .prepare(
+        "UPDATE messages SET native_turn_id = 'B-turn', checkpoint_sid = 'B-session', checkpoint_engine = 'codex' WHERE id = ?"
+      )
+      .run(selected.id)
+    insertMessageRow(db.db, createUserMessage(parent.id, agentA.id, 'Switch to Postgres', 102))
+    const branch = (await repository.branchThread(parent.id, selected.id))!
+    const inputB = await buildThreadTurnInput(
+      deps,
+      {
+        project,
+        thread: branch,
+        teammates: [agentA, agentB],
+        agent: agentB,
+        prompt: 'continue',
+        agentMessage: createStreamingAgentMessage(branch.id, agentB.id)
+      },
+      new AbortController().signal
+    )
+    expect(inputB).toMatchObject({
+      forkSession: true,
+      forkAt: 'B-turn',
+      resumeHandle: { nativeSessionId: 'B-session' }
+    })
+
+    for (const content of ['@FE continue', '@FE review']) {
+      const message = runner.sendUserMessage({ threadId: branch.id, content }).agentMessage!
+      await vi.waitFor(() =>
+        expect(runner.listThreadMessages(branch.id).find((m) => m.id === message.id)?.status).toBe(
+          'done'
+        )
+      )
+    }
+    const [first, next] = run.mock.calls.map(([input]) => input)
+    expect(first!.resumeHandle?.nativeSessionId).toBe('parent-session')
+    expect(first!.forkAt).toBe('turn-one')
+    expect(first!.forkSession).toBe(true)
+    expect(first!.prompt).not.toContain('Postgres')
+    expect(next!.resumeHandle?.nativeSessionId).toBe('branch-session')
+    expect(next!.prompt).not.toContain('Use SQLite')
+    expect(runner.listThreadMessages(branch.id).at(-1)?.nativeTurnId).toBe('new-turn')
+  } finally {
+    run.mockRestore()
+    db.close()
+  }
+})
+
 it('requires consent before starting a native turn for a thread with a legacy Pi session', async () => {
   const { db, repository, project, deps } = setupHarness()
   const runner = new ThreadTurnRunner({ ...deps, turnMcpCredentials: new TurnMcpCredentials() })
@@ -741,8 +815,11 @@ it('requires consent before starting a native turn for a thread with a legacy Pi
       db.db,
       createUserMessage(thread.id, agent.id, 'Remember the legacy conversation', 100)
     )
-    db.db.exec('DROP TABLE pi_history_anchors; DELETE FROM schema_migrations WHERE version = 21')
+    db.db.exec(
+      'DROP TABLE session_history_anchors; DELETE FROM schema_migrations WHERE version IN (21, 32)'
+    )
     migratePiHistory(db.db)
+    migrateBranchSessions(db.db)
 
     const send = () =>
       runner.sendUserMessage({
@@ -780,7 +857,7 @@ it('requires consent before starting a native turn for a thread with a legacy Pi
     )
     expect(run.mock.calls[0]?.[0].prompt).toContain('Remember the legacy conversation')
     expect(run.mock.calls[0]?.[0].permissionMode).toBe('ask')
-    expect(db.db.prepare('SELECT * FROM pi_history_anchors').all()).toEqual([])
+    expect(db.db.prepare('SELECT * FROM session_history_anchors').all()).toEqual([])
     expect(run.mock.calls[0]?.[0].mcpServers?.[0]?.env.COWOO_DAEMON_TOKEN).not.toBe(
       deps.daemonToken
     )

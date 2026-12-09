@@ -261,7 +261,8 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
                 ...(input.forkSession && input.model && { model: input.model })
               },
               input.signal,
-              input.forkSession
+              input.forkSession,
+              input.forkAt
             )
             threadId = session.id
             sessionModel = session.model

@@ -1,3 +1,4 @@
+import { migrateBranchSessions } from './migrate-branch-sessions.js'
 import { migrateThreadConversation } from './migrate-thread-conversation.js'
 import type { DatabaseSync } from 'node:sqlite'
 import { migrateLocalThreadWorkspace } from './local-thread-workspace-migration.js'
@@ -19,4 +20,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateProjectAgentOrder(db)
   migrateThreadConversation(db)
   migrateThreadArchive(db)
+  migrateBranchSessions(db)
 }

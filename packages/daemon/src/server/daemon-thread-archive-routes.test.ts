@@ -238,6 +238,17 @@ describe('thread archive HTTP routes, busy guard, and 409 matrix', () => {
     try {
       const userMsg = createUserMessage(thread.id, agent.id, 'saved context', 1000)
       insertMessageRow(database.db, userMsg)
+      const reply = {
+        ...createStreamingAgentMessage(thread.id, agent.id, 1001),
+        status: 'done' as const,
+        content: 'Saved reply'
+      }
+      insertMessageRow(database.db, reply)
+      database.db
+        .prepare(
+          "UPDATE messages SET native_turn_id = 'turn', checkpoint_sid = 'native-123', checkpoint_engine = 'claude' WHERE id = ?"
+        )
+        .run(reply.id)
       const savedAttachment = await saveThreadAttachment(paths, thread.id, {
         name: 'spec.txt',
         mimeType: 'text/plain',
@@ -386,7 +397,7 @@ describe('thread archive HTTP routes, busy guard, and 409 matrix', () => {
       const branchRes = await app.request(`/api/threads/${thread.id}/branch`, {
         method: 'POST',
         headers: jsonHeaders,
-        body: JSON.stringify({ sourceMessageId: userMsg.id })
+        body: JSON.stringify({ sourceMessageId: reply.id })
       })
       expect(branchRes.status).toBe(201)
       const branched = (await branchRes.json()).thread

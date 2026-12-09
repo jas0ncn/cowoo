@@ -2,6 +2,7 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { UnifiedAgentEvent } from '@cowoo/shared'
 import { claudeTurnUsage } from './claude-turn-usage.js'
 export interface ClaudeNormalizerState {
+  lastTranscriptId?: string
   streamMessageId?: string
   sawStreamTextDelta: boolean
   seenToolUseIds: Set<string>
@@ -24,6 +25,9 @@ export function normalizeClaudeSdkMessage(
   const raw = msg as Record<string, unknown>
 
   if (raw['parent_tool_use_id'] != null) return events
+  if (raw['type'] === 'assistant' || raw['type'] === 'user') {
+    state.lastTranscriptId = typeof raw['uuid'] === 'string' ? raw['uuid'] : undefined
+  }
 
   if (
     raw['type'] === 'system' &&
@@ -166,7 +170,11 @@ export function normalizeClaudeSdkMessage(
       (typeof raw['usage'] === 'object' && raw['usage'] !== null
         ? (raw['usage'] as Record<string, unknown>)
         : undefined)
-    events.push({ type: 'turn_complete', usage: claudeTurnUsage(usage, raw['total_cost_usd']) })
+    events.push({
+      type: 'turn_complete',
+      ...(state.lastTranscriptId && { nativeTurnId: state.lastTranscriptId }),
+      usage: claudeTurnUsage(usage, raw['total_cost_usd'])
+    })
   }
 
   return events

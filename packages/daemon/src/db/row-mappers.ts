@@ -78,6 +78,7 @@ export interface MessageRow {
   diff_refs_json?: string | null
   thread_origin_json?: string | null
   turn_model?: string | null
+  native_turn_id?: string | null
   turn_pending?: number
   turn_anchor?: number
   turn_id?: string | null
@@ -195,6 +196,7 @@ export function rowToMessage(row: MessageRow): Message {
     ...(row.thread_origin_json && {
       threadOrigin: JSON.parse(row.thread_origin_json) as Message['threadOrigin']
     }),
+    ...(row.native_turn_id && { nativeTurnId: row.native_turn_id }),
     ...(row.turn_model && { turnModel: row.turn_model }),
     ...(row.turn_pending === 1 && { turnPending: true }),
     ...(row.turn_anchor === 1 && { turnAnchor: true }),

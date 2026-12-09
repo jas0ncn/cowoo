@@ -161,7 +161,7 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
       ...(input.resumeHandle?.nativeSessionId
         ? {
             resume: input.resumeHandle.nativeSessionId,
-            ...(input.forkSession && { forkSession: true })
+            ...(input.forkSession && { forkSession: true, resumeSessionAt: input.forkAt })
           }
         : {}),
       ...(input.systemContext.trim().length > 0

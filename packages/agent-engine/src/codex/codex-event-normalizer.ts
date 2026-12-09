@@ -139,7 +139,13 @@ export function normalizeCodexNotification(method: string, params: unknown): Uni
         }
       ]
     }
-    return [{ type: 'turn_complete' }]
+    return [
+      {
+        type: 'turn_complete',
+        ...(turn['status'] === 'completed' &&
+          typeof turn['id'] === 'string' && { nativeTurnId: turn['id'] })
+      }
+    ]
   }
 
   if (method === 'error') {

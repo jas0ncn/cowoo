@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MessageAttachment, Thread } from '@cowoo/shared'
 import { threadAttachmentsDir, type CowooPaths } from '../paths/cowoo-paths.js'
 import { SAFE_ATTACHMENT_ID } from '../workspace/thread-attachments.js'
-import { inheritPiConsent, recordPiBranchHistory } from './pi-history.js'
+import { inheritPiConsent, recordBranchHistory } from './pi-history.js'
 import { rowToThread, withTransaction, type ThreadRow } from './row-mappers.js'
 
 interface BranchMessageRow {
@@ -17,6 +17,9 @@ interface BranchMessageRow {
   readonly content: string
   readonly attachments_json: string
   readonly steps_json: string
+  readonly native_turn_id: string | null
+  readonly checkpoint_sid: string | null
+  readonly checkpoint_engine: string | null
   readonly turn_model: string | null
   readonly turn_anchor: number
   readonly turn_id: string | null
@@ -38,14 +41,6 @@ interface BranchHandoffRow {
   readonly refs_json: string
   readonly status: string
   readonly created_at: number
-}
-
-interface BranchSessionRow {
-  readonly agent_id: string
-  readonly transport: string
-  readonly engine: string
-  readonly native_session_id: string
-  readonly updated_at: number
 }
 
 function buildBranchTitle(sourceTitle: string): string {
@@ -80,8 +75,14 @@ export async function branchThreadFromMessage(
     | ThreadRow
     | undefined
   const anchor = db
-    .prepare('SELECT rowid, created_at FROM messages WHERE id = ? AND thread_id = ?')
-    .get(sourceMessageId, sourceThreadId) as { rowid: number; created_at: number } | undefined
+    .prepare(`SELECT m.rowid, m.created_at, m.id FROM messages selected JOIN messages m
+      ON m.thread_id = selected.thread_id AND (m.id = selected.id OR m.turn_id = selected.turn_id OR m.turn_id = selected.id)
+      WHERE selected.id = ? AND selected.thread_id = ? AND selected.native_turn_id IS NOT NULL
+        AND selected.status = 'done' AND selected.turn_pending = 0
+      ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1`)
+    .get(sourceMessageId, sourceThreadId) as
+    | { rowid: number; created_at: number; id: string }
+    | undefined
   if (!source || !anchor) return null
 
   const newThreadId = randomUUID()
@@ -99,7 +100,7 @@ export async function branchThreadFromMessage(
 
     const messages = db
       .prepare(
-        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model
+        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine
          FROM messages
          WHERE thread_id = ? AND (created_at < ? OR (created_at = ? AND rowid <= ?))
          ORDER BY created_at ASC, rowid ASC`
@@ -113,13 +114,22 @@ export async function branchThreadFromMessage(
 
     const insertMessage = db.prepare(
       `INSERT INTO messages
-        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
 
+    // An overlapping turn may have more publications beyond this branch's timeline.
+    const partialTurns = new Set(
+      db
+        .prepare(`SELECT DISTINCT turn_id FROM messages
+      WHERE thread_id = ? AND turn_id IS NOT NULL AND (created_at, rowid) > (?, ?)`)
+        .all(sourceThreadId, anchor.created_at, anchor.rowid)
+        .map((row) => row.turn_id)
+    )
     const messageIdMap = new Map(messages.map(({ id }) => [id, randomUUID()]))
     for (const msg of messages) {
       const nextId = messageIdMap.get(msg.id)!
+      const completeTurn = !partialTurns.has(msg.turn_id ?? msg.id)
       insertMessage.run(
         nextId,
         newThreadId,
@@ -137,7 +147,10 @@ export async function branchThreadFromMessage(
         msg.turn_anchor,
         msg.turn_id ? (messageIdMap.get(msg.turn_id) ?? null) : null,
         msg.activity_json,
-        msg.turn_model
+        msg.turn_model,
+        completeTurn ? msg.native_turn_id : null,
+        completeTurn ? msg.checkpoint_sid : null,
+        completeTurn ? msg.checkpoint_engine : null
       )
     }
 
@@ -172,33 +185,9 @@ export async function branchThreadFromMessage(
       )
     }
 
-    const branchAnchor = messageIdMap.get(sourceMessageId)!
-    recordPiBranchHistory(db, newThreadId, branchAnchor)
+    const branchAnchor = messageIdMap.get(anchor.id)!
+    recordBranchHistory(db, newThreadId, branchAnchor)
     inheritPiConsent(db, sourceThreadId, newThreadId)
-
-    // Pi branches start independent sessions seeded from the copied transcript.
-    const sessions = db
-      .prepare(
-        `SELECT agent_id, transport, engine, native_session_id, updated_at
-         FROM thread_agent_sessions WHERE thread_id = ? AND engine <> 'pi'`
-      )
-      .all(sourceThreadId) as unknown as BranchSessionRow[]
-
-    const insertSession = db.prepare(
-      `INSERT INTO thread_agent_sessions (thread_id, agent_id, transport, engine, native_session_id, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    )
-
-    for (const session of sessions) {
-      insertSession.run(
-        newThreadId,
-        session.agent_id,
-        session.transport,
-        session.engine,
-        session.native_session_id,
-        session.updated_at
-      )
-    }
 
     return messages
   })

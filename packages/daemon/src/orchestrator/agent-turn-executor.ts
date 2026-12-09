@@ -1,5 +1,5 @@
 import { rowToMessage, withTransaction, type MessageRow } from '../db/row-mappers.js'
-import { prependPiHistory } from '../db/pi-history.js'
+import { prependSessionHistory } from '../db/pi-history.js'
 import {
   applyLiveTurnEvent,
   BuiltinEngineKindSchema,
@@ -106,6 +106,7 @@ export async function runStreamingAgentTurn(context: {
   const { thread, agent } = params
   let message: Message = { ...params.agentMessage, steps: [...params.agentMessage.steps] }
   const abortController = new AbortController()
+  let checkpoint: { sid: string; tid: string } | undefined
   let record: ActiveTurnRecord | undefined
   let workspaceSnapshot: WorkspaceGitSnapshot | null = null
   const startedAt = performance.now()
@@ -171,13 +172,12 @@ export async function runStreamingAgentTurn(context: {
     const enrichedInput = deps.sessionContextService
       ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
       : baseInput
-    const turnInput =
-      agent.engine === 'pi' && !enrichedInput.resumeHandle
-        ? {
-            ...enrichedInput,
-            prompt: prependPiHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
-          }
-        : enrichedInput
+    const turnInput = !enrichedInput.resumeHandle
+      ? {
+          ...enrichedInput,
+          prompt: prependSessionHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
+        }
+      : enrichedInput
 
     if (abortController.signal.aborted) {
       message.status = 'aborted'
@@ -201,7 +201,12 @@ export async function runStreamingAgentTurn(context: {
         .run(turnInput.model, message.id)
     }
     record.engineStarted = true
-    for await (const event of adapter.runTurn(turnInput)) {
+    for await (const rawEvent of adapter.runTurn(turnInput)) {
+      // The retry UI resumes a saved handle. A failed historical fork has no branch handle yet.
+      const event =
+        turnInput.forkAt && rawEvent.type === 'error' && rawEvent.resumeFailure
+          ? { type: 'error' as const, message: rawEvent.message, recoverable: false }
+          : rawEvent
       if (abortController.signal.aborted && event.type === 'error') break
       if (event.type === 'error' && event.resumeFailure) failureKind = 'resume_failed'
       deps.broadcast({
@@ -225,6 +230,8 @@ export async function runStreamingAgentTurn(context: {
         saveAgentSessionHandle(deps.db, thread.id, agent, event.nativeSessionId)
         deps.onNativeSessionRecorded?.(event.nativeSessionId)
       }
+      if (event.type === 'turn_complete' && event.nativeTurnId && sessionId)
+        checkpoint = { sid: sessionId, tid: event.nativeTurnId }
       const pendingInteraction = eventToPendingInteraction(event, {
         threadId: thread.id,
         messageId: message.id,
@@ -309,6 +316,13 @@ export async function runStreamingAgentTurn(context: {
       })
     }
     const publications = withTransaction(deps.db, () => {
+      if (checkpoint && message.status === 'done') {
+        message.nativeTurnId = checkpoint.tid
+        deps.db
+          .prepare(`UPDATE messages SET native_turn_id = ?, checkpoint_sid = ?, checkpoint_engine = ?
+          WHERE thread_id = ? AND (id = ? OR turn_id = ?)`)
+          .run(checkpoint.tid, checkpoint.sid, agent.engine, thread.id, message.id, message.id)
+      }
       updateMessageRow(deps.db, message)
       return deps.db
         .prepare(`UPDATE messages SET turn_pending = 0, turn_model = ?

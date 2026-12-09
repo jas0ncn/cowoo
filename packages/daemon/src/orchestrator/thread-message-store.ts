@@ -190,12 +190,10 @@ export function saveAgentSessionHandle(
        native_session_id = excluded.native_session_id,
        updated_at = excluded.updated_at`
   ).run(threadId, agent.id, agent.transport, agent.engine, nativeSessionId, now)
-  if (agent.engine === 'pi') {
-    db.prepare('DELETE FROM pi_history_anchors WHERE thread_id = ? AND agent_id = ?').run(
-      threadId,
-      agent.id
-    )
-  }
+  db.prepare('DELETE FROM session_history_anchors WHERE thread_id = ? AND agent_id = ?').run(
+    threadId,
+    agent.id
+  )
 
   db.prepare(
     `INSERT OR IGNORE INTO owned_native_sessions (engine, native_session_id, created_at)

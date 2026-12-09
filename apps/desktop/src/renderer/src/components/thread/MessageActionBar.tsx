@@ -124,7 +124,7 @@ export const MessageActionBar = memo(function MessageActionBar({
         </Tooltip>
       )}
 
-      {!isUser && (
+      {message.nativeTurnId && !message.turnPending && message.status === 'done' && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

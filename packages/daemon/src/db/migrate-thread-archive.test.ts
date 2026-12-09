@@ -6,7 +6,11 @@ import { isThreadArchived } from '@cowoo/shared'
 import { CowooDatabase } from './cowoo-database.js'
 import { migrateThreadArchive } from './migrate-thread-archive.js'
 import { ProjectRepository } from './project-repository.js'
-import { createUserMessage, insertMessageRow } from '../orchestrator/thread-message-store.js'
+import {
+  createStreamingAgentMessage,
+  createUserMessage,
+  insertMessageRow
+} from '../orchestrator/thread-message-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 
 const tempDirs: string[] = []
@@ -135,12 +139,21 @@ describe('migrateThreadArchive & ProjectRepository archive invariants', () => {
         projectId: project.id,
         title: 'Archived Child'
       })
-      const userMsg = createUserMessage(archivedThread.id, manager.id, 'source prompt', 5000)
-      insertMessageRow(database.db, userMsg)
+      const reply = {
+        ...createStreamingAgentMessage(archivedThread.id, manager.id, 5000),
+        status: 'done' as const,
+        content: 'Ready'
+      }
+      insertMessageRow(database.db, reply)
+      database.db
+        .prepare(
+          "UPDATE messages SET native_turn_id = 'turn', checkpoint_sid = 'session', checkpoint_engine = 'claude' WHERE id = ?"
+        )
+        .run(reply.id)
       repository.archiveTaskThread(archivedThread.id, 6000)
 
       // Branch from archived thread creates an active thread without mutating source (AC-07).
-      const branched = await repository.branchThread(archivedThread.id, userMsg.id)
+      const branched = await repository.branchThread(archivedThread.id, reply.id)
       expect(branched).not.toBeNull()
       expect(branched?.status).toBe('idle')
       expect(branched?.archivedAt).toBeNull()

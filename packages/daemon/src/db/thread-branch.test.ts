@@ -14,7 +14,7 @@ import {
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { CowooDatabase } from './cowoo-database.js'
 import { ProjectRepository } from './project-repository.js'
-import { prependPiHistory } from './pi-history.js'
+import { prependSessionHistory } from './pi-history.js'
 import { branchThreadFromMessage } from './thread-branch.js'
 
 const tempDirs: string[] = []
@@ -27,7 +27,7 @@ afterEach(() => {
 })
 
 describe('branchThreadFromMessage', () => {
-  it('copies messages up to the anchor and preserves Claude and Codex session handles', async () => {
+  it('starts independent Claude and Codex sessions from each agent’s history through the selected reply', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-branch-'))
     tempDirs.push(root)
     const paths = resolveCowooPaths(join(root, '.cowoo'))
@@ -63,13 +63,21 @@ describe('branchThreadFromMessage', () => {
       })
       const m1 = createUserMessage(thread.id, fe.id, 'First question', 100)
       const m2 = {
-        ...createStreamingAgentMessage(thread.id, fe.id, 101),
+        ...createStreamingAgentMessage(thread.id, be.id, 101),
+        turnAnchor: false,
         status: 'done' as const,
-        content: 'FE answer'
+        content: 'BE answer'
       }
-      const m3 = createUserMessage(thread.id, be.id, 'Later question', 200)
+      const m3 = createUserMessage(thread.id, fe.id, 'Later question', 101)
       insertMessageRow(db.db, m1)
       insertMessageRow(db.db, m2)
+      const sibling = { ...m2, id: `${m2.id}-last`, content: 'Same turn follow-up', turnId: m2.id }
+      insertMessageRow(db.db, sibling)
+      db.db
+        .prepare(
+          "UPDATE messages SET native_turn_id = 'T', checkpoint_sid = 'codex-sess-2', checkpoint_engine = 'codex' WHERE id IN (?, ?)"
+        )
+        .run(m2.id, sibling.id)
       insertMessageRow(db.db, m3)
 
       saveAgentSessionHandle(db.db, thread.id, fe, 'claude-sess-1')
@@ -82,10 +90,24 @@ describe('branchThreadFromMessage', () => {
       expect(branched!.directAgentId).toBeUndefined()
 
       const branchedMessages = listThreadMessagesFromDb(db.db, branched!.id)
-      expect(branchedMessages.map((m) => m.content)).toEqual(['First question', 'FE answer'])
-
-      expect(loadAgentSessionHandle(db.db, branched!.id, fe)?.nativeSessionId).toBe('claude-sess-1')
-      expect(loadAgentSessionHandle(db.db, branched!.id, be)?.nativeSessionId).toBe('codex-sess-2')
+      expect(branchedMessages.map((m) => m.content)).toEqual([
+        'First question',
+        'BE answer',
+        'Same turn follow-up'
+      ])
+      for (const [agent, own, other, parentSid] of [
+        [fe, 'First question', 'BE answer', 'claude-sess-1'],
+        [be, 'BE answer', 'First question', 'codex-sess-2']
+      ] as const) {
+        expect(loadAgentSessionHandle(db.db, branched!.id, agent)).toBeUndefined()
+        const seed = prependSessionHistory(db.db, branched!.id, agent.id, 'continue')
+        expect(seed).toContain(own)
+        expect(seed).not.toContain(other)
+        expect(seed).not.toContain('Later question')
+        saveAgentSessionHandle(db.db, branched!.id, agent, `new-${parentSid}`)
+        expect(prependSessionHistory(db.db, branched!.id, agent.id, 'next')).toBe('next')
+        expect(loadAgentSessionHandle(db.db, thread.id, agent)?.nativeSessionId).toBe(parentSid)
+      }
     } finally {
       db.close()
     }
@@ -111,7 +133,7 @@ describe('branchThreadFromMessage', () => {
             scope: 'project',
             projectId: project.id,
             name,
-            engine: 'pi'
+            engine: name === 'Pi' ? 'pi' : 'codex'
           })
         )
       )
@@ -133,12 +155,22 @@ describe('branchThreadFromMessage', () => {
         '[{"type":"tool","output":"private tool result"}]',
         anchor.id
       )
+      const selected = {
+        ...anchor,
+        id: 'codex-publication',
+        senderAgentId: other!.id,
+        content: 'Codex reply'
+      }
+      insertMessageRow(db, selected)
+      db.prepare(
+        "UPDATE messages SET native_turn_id = 'T', checkpoint_sid = 'sid', checkpoint_engine = 'codex' WHERE id = ?"
+      ).run(selected.id)
       insertMessageRow(db, createUserMessage(thread.id, pi!.id, 'late text', 101))
       saveAgentSessionHandle(db, thread.id, pi!, 'parent')
 
-      const branch = (await branchThreadFromMessage(db, paths, thread.id, anchor.id))!
+      const branch = (await branchThreadFromMessage(db, paths, thread.id, selected.id))!
       insertMessageRow(db, createUserMessage(branch.id, pi!.id, 'after branch', 102))
-      const input = prependPiHistory(db, branch.id, pi!.id, 'current request')
+      const input = prependSessionHistory(db, branch.id, pi!.id, 'current request')
       expect(input).toContain('visible question')
       expect(input).toContain('visible answer')
       expect(input).not.toMatch(
@@ -146,10 +178,12 @@ describe('branchThreadFromMessage', () => {
       )
       expect(input.endsWith('current request')).toBe(true)
       expect(loadAgentSessionHandle(db, branch.id, pi!)).toBeUndefined()
-      expect(prependPiHistory(db, branch.id, other!.id, 'next')).not.toContain('visible answer')
+      expect(prependSessionHistory(db, branch.id, other!.id, 'next')).not.toContain(
+        'visible answer'
+      )
 
       saveAgentSessionHandle(db, branch.id, pi!, 'independent')
-      expect(prependPiHistory(db, branch.id, pi!.id, 'next')).toBe('next')
+      expect(prependSessionHistory(db, branch.id, pi!.id, 'next')).toBe('next')
       expect(loadAgentSessionHandle(db, thread.id, pi!)?.nativeSessionId).toBe('parent')
     } finally {
       database.close()
@@ -181,10 +215,21 @@ describe('branchThreadFromMessage', () => {
       insertMessageRow(db.db, m1)
       saveAgentSessionHandle(db.db, direct.id, fe, 'direct-sess-1')
 
-      const branched = await branchThreadFromMessage(db.db, paths, direct.id, m1.id)
-      expect(branched).not.toBeNull()
-      expect(branched!.directAgentId).toBeUndefined()
-      expect(loadAgentSessionHandle(db.db, branched!.id, fe)?.nativeSessionId).toBe('direct-sess-1')
+      expect(await branchThreadFromMessage(db.db, paths, direct.id, m1.id)).toBeNull()
+      const reply = {
+        ...createStreamingAgentMessage(direct.id, fe.id, 101),
+        status: 'done' as const,
+        content: 'Draft ready'
+      }
+      insertMessageRow(db.db, reply)
+      db.db
+        .prepare(
+          "UPDATE messages SET native_turn_id = 'T', checkpoint_sid = 'direct-sess-1', checkpoint_engine = 'claude' WHERE id = ?"
+        )
+        .run(reply.id)
+      const branched = (await branchThreadFromMessage(db.db, paths, direct.id, reply.id))!
+      expect(branched.directAgentId).toBeUndefined()
+      expect(loadAgentSessionHandle(db.db, branched.id, fe)).toBeUndefined()
     } finally {
       db.close()
     }

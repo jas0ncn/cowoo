@@ -53,6 +53,7 @@ export const UnifiedAgentEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('turn_complete'),
+    nativeTurnId: z.string().min(1).optional(),
     usage: TokenUsageSchema.optional()
   }),
   z.object({

@@ -124,6 +124,7 @@ export const MessageSchema = z.object({
   content: z.string(),
   threadOrigin: ThreadOriginSchema.optional(),
   turnModel: z.string().optional(),
+  nativeTurnId: z.string().optional(),
   turnPending: z.boolean().optional(),
   turnAnchor: z.boolean().optional(),
   turnId: z.string().optional(),

@@ -3,7 +3,12 @@ import { withTransaction } from './row-mappers.js'
 
 export function migrateThreadArchive(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 30').get()) return
+    // Development builds also used version 30 for session history.
+    if (
+      db.prepare('SELECT 1 FROM schema_migrations WHERE version = 30').get() &&
+      db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'idx_threads_project_archived'").get()
+    )
+      return
     if (
       !db.prepare("SELECT 1 FROM pragma_table_info('threads') WHERE name = 'archived_at'").get()
     ) {
@@ -18,6 +23,6 @@ export function migrateThreadArchive(db: DatabaseSync): void {
         ON threads(project_id, archived_at DESC)
         WHERE archived_at IS NOT NULL;
     `)
-    db.prepare('INSERT INTO schema_migrations VALUES (30, ?)').run(Date.now())
+    db.prepare('INSERT OR IGNORE INTO schema_migrations VALUES (30, ?)').run(Date.now())
   })
 }

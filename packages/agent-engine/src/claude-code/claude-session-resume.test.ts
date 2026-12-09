@@ -26,6 +26,7 @@ it.each(['locked', 'fork', 'wrong-id', 'stderr-lock'] as const)(
           }
           const session_id = scenario === 'fork' ? 'copy' : 'old'
           yield { type: 'system', subtype: 'init', session_id }
+          yield { type: 'assistant', uuid: 'reply-uuid', message: { content: [] } }
           yield { type: 'result', is_error: false, session_id }
         })(),
         { close: vi.fn() }
@@ -42,17 +43,18 @@ it.each(['locked', 'fork', 'wrong-id', 'stderr-lock'] as const)(
         executableOverride: 'claude',
         resumeHandle: { engine: 'claude', transport: 'claude-sdk', nativeSessionId: 'old' },
         forkSession,
+        forkAt: forkSession ? 'cutoff' : undefined,
         signal: new AbortController().signal
       })
     )
     expect(query.mock.calls[0]?.[0].options).toMatchObject({
       resume: 'old',
       additionalDirectories: ['/repos/frontend'],
-      ...(forkSession && { forkSession: true })
+      ...(forkSession && { forkSession: true, resumeSessionAt: 'cutoff' })
     })
     if (scenario === 'fork') {
       expect(events[0]).toEqual({ type: 'session_init', nativeSessionId: 'copy' })
-      expect(events.at(-1)?.type).toBe('turn_complete')
+      expect(events.at(-1)).toMatchObject({ type: 'turn_complete', nativeTurnId: 'reply-uuid' })
     } else
       expect(events).toMatchObject([
         { type: 'error', resumeFailure: scenario === 'wrong-id' ? 'failed' : 'busy', canFork: true }

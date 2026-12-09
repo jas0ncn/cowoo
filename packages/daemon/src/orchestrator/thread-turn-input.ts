@@ -201,6 +201,28 @@ export async function buildThreadTurnInput(
     thread
   )
   const resumeHandle = loadAgentSessionHandle(deps.db, thread.id, agent)
+  const checkpoint = resumeHandle
+    ? undefined
+    : deps.db
+        .prepare(`
+    SELECT m.native_turn_id AS tid, m.checkpoint_sid AS sid, m.checkpoint_engine AS engine
+    FROM session_history_anchors h
+    JOIN messages cutoff ON cutoff.id = h.message_id
+    JOIN messages m ON m.thread_id = h.thread_id AND m.status = 'done'
+      AND (m.turn_anchor = 0 OR m.id = cutoff.id OR m.completed_at <= cutoff.created_at)
+    WHERE h.thread_id = ? AND h.agent_id = ?
+      AND ((m.sender_type = 'agent' AND m.sender_agent_id = h.agent_id)
+        OR (m.sender_type = 'user' AND m.target_agent_id = h.agent_id))
+      AND (m.created_at, m.rowid) <= (cutoff.created_at, cutoff.rowid)
+    ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1
+  `)
+        .get(thread.id, agent.id)
+  const forkAt =
+    checkpoint?.engine === agent.engine &&
+    typeof checkpoint.tid === 'string' &&
+    typeof checkpoint.sid === 'string'
+      ? { tid: checkpoint.tid, sid: checkpoint.sid }
+      : undefined
   const engineCli = deps.engineSettingsStore?.get(agent.engine)
   const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
   const extraArgs = engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
@@ -233,11 +255,14 @@ export async function buildThreadTurnInput(
     ...(params.images?.length ? { images: params.images } : {}),
     ...(readonlyAttachmentDir ? { readonlyAttachmentDir } : {}),
     systemContext,
-    resumeHandle,
+    resumeHandle: forkAt
+      ? { engine: agent.engine, transport: agent.transport, nativeSessionId: forkAt.sid }
+      : resumeHandle,
     ...(agent.engine === 'pi' && {
       nativeSessionDirectory: join(threadNotesDir(deps.paths, thread.id), 'pi-sessions', agent.id)
     }),
-    forkSession: params.forkSession,
+    forkSession: forkAt ? true : params.forkSession,
+    forkAt: forkAt?.tid,
     ...currentAgentTurnModel(deps, agent, params.reasoning),
     executableOverride: engineCli?.executableOverride,
     extraArgs,

@@ -10,7 +10,7 @@ import {
 } from '../orchestrator/thread-message-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { CowooDatabase } from './cowoo-database.js'
-import { prependPiHistory, recordPiBranchHistory } from './pi-history.js'
+import { prependSessionHistory, recordBranchHistory } from './pi-history.js'
 import { ProjectRepository } from './project-repository.js'
 
 const tempDirs: string[] = []
@@ -22,7 +22,7 @@ afterEach(() => {
   }
 })
 
-describe('prependPiHistory attachments', () => {
+describe('prependSessionHistory attachments', () => {
   it('includes attachment-only user messages with attached-file hints', () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-pi-attach-'))
     tempDirs.push(root)
@@ -62,9 +62,9 @@ describe('prependPiHistory attachments', () => {
       }
       insertMessageRow(db.db, user)
       insertMessageRow(db.db, agent)
-      recordPiBranchHistory(db.db, thread.id, agent.id)
+      recordBranchHistory(db.db, thread.id, agent.id)
 
-      const prompt = prependPiHistory(db.db, thread.id, pi.id, 'follow up')
+      const prompt = prependSessionHistory(db.db, thread.id, pi.id, 'follow up')
       expect(prompt).toContain(
         '[Attached files: crash.log (aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.log)]'
       )

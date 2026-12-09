@@ -128,7 +128,9 @@ Each assistant turn records its launch model and any model reported by the engin
 
 The effective model is the agent's configured model, followed by the engine setting and then the native model. For chat turns, the daemon resolves effort from the per-recipient send, the agent preference, and the engine setting in that order. Each pair must match the effective model and an advertised level. Codex provides the supported levels and accepts the effort through `turn/start`. Explicit unsupported writes and sends are rejected. Stale stored or queued choices fall through, and when no valid pair exists the daemon leaves effort unset so the engine uses its native default. The catalog's `defaultReasoning` on a model option is a display hint for the native default.
 
-Pi RPC uses provider-qualified model IDs and queries the selected model's reasoning levels before applying an explicit effort. A Pi branch opens a separate native session and seeds its first prompt with recent completed message text addressed to or authored by that agent. The seed is consumed when Cowoo saves the native session handle.
+Pi RPC uses provider-qualified model IDs and queries the selected model's reasoning levels before applying an explicit effort.
+
+Completed Claude and Codex turns record their native session and turn checkpoints. Selecting a publication branches through the end of its turn. Each agent forks its own session at its recorded checkpoint, or seeds a new session from its recent completed messages when it lacks a checkpoint. Migration 32 preserves pending Pi history seeds and adds any missing checkpoint columns without backfilling old messages.
 
 ### Project Automations
 
