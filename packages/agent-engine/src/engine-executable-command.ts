@@ -42,16 +42,18 @@ export function engineProcessEnvironment(
   nodeExecutable?: string
 ): NodeJS.ProcessEnv {
   const env = { ...process.env, ...overrides }
-  if (!nodeExecutable) return env
-  let searchPath = ''
+  const windows = process.platform === 'win32'
+  if (!nodeExecutable && !windows) return env
+  const isPath = (key: string) => (windows ? key.toUpperCase() : key) === 'PATH'
+  const overriddenPath = Object.entries(overrides ?? {}).find(([key]) => isPath(key))?.[1]
+  const inheritedPath = Object.entries(process.env).find(([key]) => isPath(key))?.[1]
   for (const key of Object.keys(env)) {
-    const name = process.platform === 'win32' ? key.toUpperCase() : key
-    if (name === 'PATH') {
-      searchPath = env[key] ?? ''
-      delete env[key]
-    }
-    if (name === 'ELECTRON_RUN_AS_NODE') delete env[key]
+    const name = windows ? key.toUpperCase() : key
+    if (name === 'PATH' || (nodeExecutable && name === 'ELECTRON_RUN_AS_NODE')) delete env[key]
   }
-  env.PATH = [dirname(nodeExecutable), searchPath].filter(Boolean).join(delimiter)
+  const searchPath = overriddenPath ?? inheritedPath
+  if (nodeExecutable)
+    env.PATH = [dirname(nodeExecutable), searchPath].filter(Boolean).join(delimiter)
+  else if (searchPath !== undefined) env.PATH = searchPath
   return env
 }

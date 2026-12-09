@@ -2,7 +2,8 @@
   "app": {
     "name": "Cowoo",
     "tagline": "Manos a la obra con tu equipo de IA.",
-    "loadingWorkspace": "Cargando el espacio de trabajo…"
+    "loadingWorkspace": "Cargando el espacio de trabajo…",
+    "windowsDataUnavailable": "Cowoo necesita una carpeta privada con permiso de escritura. Comprueba que puedes escribir en la carpeta de datos locales de la aplicación. Si configuraste COWOO_HOME, elige una carpeta a la que solo tengan acceso tu cuenta y los administradores del sistema."
   },
   "menu": {
     "about": "Acerca de Cowoo",
@@ -421,6 +422,44 @@
     "submitAll": "Enviar ({{answered}}/{{total}})",
     "submitAnswer": "Enviar"
   },
+  "engineManagement": {
+    "update": "Actualizar",
+    "uninstall": "Desinstalar",
+    "installTitle": "¿Instalar {{name}}?",
+    "updateTitle": "¿Actualizar {{name}}?",
+    "uninstallTitle": "¿Desinstalar {{name}}?",
+    "installDescription": "Puedes volver al espacio de trabajo mientras Cowoo instala este motor.",
+    "updateDescription": "Cowoo descarga y verifica en segundo plano la nueva versión gestionada. Las tareas en curso conservan su versión actual.",
+    "uninstallDescription": "Se eliminará la versión instalada por Cowoo. Se conservarán las instalaciones externas y la sesión con el proveedor.",
+    "previewFailed": "No se pudieron cargar los detalles de instalación.",
+    "previewLoading": "Cargando los detalles de instalación…",
+    "npmSourceWithPackage": "Registro de npm ({{packageName}})",
+    "npmSource": "Registro de npm",
+    "antigravitySource": "Google Antigravity",
+    "cursorSource": "Cursor",
+    "downloadSource": "Origen de la descarga",
+    "installDirectory": "Tu carpeta de motores de Cowoo",
+    "downloadRuntime": "Cowoo también instalará Node.js para este motor.",
+    "selectAfterInstall": "Tras verificarla, Cowoo usará esta versión para las tareas nuevas.",
+    "keepSelection": "Cowoo seguirá usando la versión seleccionada.",
+    "providerSignIn": "Si se te solicita, inicia sesión desde la CLI del proveedor.",
+    "updating": "Actualizando…",
+    "uninstalling": "Desinstalando…",
+    "inUse": "Termina las tareas que usan este motor antes de desinstalarlo.",
+    "downloadFailed": "No se pudo descargar el motor. Inténtalo de nuevo.",
+    "operationFailed": "La operación del motor falló. Inténtalo de nuevo.",
+    "notInstalled": "Cowoo no tiene una versión gestionada de este motor.",
+    "alreadyInstalled": "Cowoo ya gestiona una versión de este motor.",
+    "requestFailed": "No se pudo iniciar la operación del motor. Inténtalo de nuevo.",
+    "installed": "Versión gestionada instalada.",
+    "updated": "Versión gestionada actualizada.",
+    "uninstalled": "Versión gestionada desinstalada.",
+    "overrideSelection": "El ejecutable que especificaste tiene prioridad. Borra ese ajuste para elegir otra versión.",
+    "engineSource": "Versión del motor para las tareas nuevas",
+    "externalVersion": "Detectar CLI externa",
+    "managedVersion": "Gestionada por Cowoo ({{version}})",
+    "selectionFailed": "No se pudo cambiar la versión del motor. Inténtalo de nuevo."
+  },
   "engineNames": {
     "claude": "Claude Code",
     "codex": "Codex",
@@ -597,6 +636,9 @@
     "connectorsNav": "Conectores"
   },
   "updates": {
+    "windowsSignatureUnverified": "No se pudo verificar la firma del instalador de Windows.",
+    "windowsDaemonRunning": "Cowoo no pudo detener correctamente su servicio en segundo plano. Cierra las demás ventanas de Cowoo y vuelve a intentarlo.",
+    "windowsSignerUnrecognized": "No se reconoce al firmante del instalador de Windows.",
     "groupTitle": "Actualizaciones",
     "title": "Actualización de software",
     "currentVersion": "Versión actual: v{{version}}",

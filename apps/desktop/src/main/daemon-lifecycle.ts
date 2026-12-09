@@ -1,28 +1,62 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
   writeDiagnosticLog,
   DaemonRuntimeInfoSchema,
   diagnosticErrorCode,
   type DaemonRuntimeInfo
 } from '@cowoo/shared'
+import {
+  ensureWindowsPrivateData,
+  WINDOWS_PRIVATE_DATA_EXIT_CODE,
+  WindowsPrivateDataError
+} from '@cowoo/shared/windows-private-data'
 import { app } from 'electron'
 import { resolveMacDaemonEnvironment } from './mac-daemon-environment'
+import { stopWindowsDaemonChild, type WindowsDaemonShutdown } from './windows-daemon-shutdown.js'
 
 const DAEMON_START_TIMEOUT_MS = 10_000
 
-export function windowsInstallDataDir(): string | undefined {
+function windowsUserDataRoot(): string | undefined {
   if (process.platform === 'win32' && app.isPackaged) {
-    return join(dirname(app.getPath('exe')), 'data')
+    return join(process.env['LOCALAPPDATA'] || join(homedir(), 'AppData', 'Local'), 'Cowoo')
   }
 }
 
 export function resolveCowooHome(): string {
-  const installDataDir = windowsInstallDataDir()
-  if (installDataDir) return installDataDir
-  return resolve(process.env['COWOO_HOME'] ?? join(homedir(), '.cowoo'))
+  const windowsRoot = windowsUserDataRoot()
+  const defaultRoot = windowsRoot ? join(windowsRoot, 'daemon') : join(homedir(), '.cowoo')
+  return resolve(process.env['COWOO_HOME'] || defaultRoot)
+}
+
+function runtimeFilePath(cowooHome: string): string {
+  return join(cowooHome, app.isPackaged ? 'daemon.json' : 'daemon-dev.json')
+}
+
+export function configureWindowsDesktopData(): void {
+  if (process.platform !== 'win32') return
+  const cowooHome = resolveCowooHome()
+  const windowsRoot = windowsUserDataRoot()
+  if (!windowsRoot) {
+    ensureWindowsPrivateData([cowooHome], [runtimeFilePath(cowooHome)])
+    return
+  }
+  const desktopData = join(windowsRoot, 'desktop')
+  const defaultDaemonData = join(windowsRoot, 'daemon')
+  const ownsNewDesktopData = !existsSync(desktopData)
+  const ownsNewDaemonData =
+    cowooHome.toLowerCase() === defaultDaemonData.toLowerCase() && !existsSync(cowooHome)
+  ensureWindowsPrivateData([windowsRoot, desktopData, cowooHome], [runtimeFilePath(cowooHome)])
+  if (ownsNewDesktopData) {
+    writeFileSync(join(desktopData, '.cowoo-owned'), 'cowoo-desktop-data-v1', { flag: 'wx' })
+  }
+  if (ownsNewDaemonData) {
+    writeFileSync(join(cowooHome, '.cowoo-owned'), 'cowoo-daemon-data-v1', { flag: 'wx' })
+  }
+  app.setPath('userData', desktopData)
+  app.setPath('sessionData', desktopData)
 }
 
 function readRuntimeInfo(filePath: string): DaemonRuntimeInfo | null {
@@ -31,7 +65,7 @@ function readRuntimeInfo(filePath: string): DaemonRuntimeInfo | null {
   }
   try {
     const parsed = DaemonRuntimeInfoSchema.safeParse(JSON.parse(readFileSync(filePath, 'utf8')))
-    return parsed.success ? parsed.data : null
+    return parsed.success && parsed.data.host === '127.0.0.1' ? parsed.data : null
   } catch {
     return null
   }
@@ -62,10 +96,20 @@ function resolveDaemonEntryScript(): string {
 export class DaemonSupervisor {
   private spawnedChild: ChildProcess | null = null
   private currentInfo: DaemonRuntimeInfo | null = null
+  private starting: Promise<DaemonRuntimeInfo> | null = null
+  private windowsShutdown: Promise<WindowsDaemonShutdown> | null = null
+  private windowsDaemonExitedUncleanly = false
 
-  async ensureRunning(): Promise<DaemonRuntimeInfo> {
-    const installDataDir = windowsInstallDataDir()
-    const runtimeFile = join(resolveCowooHome(), app.isPackaged ? 'daemon.json' : 'daemon-dev.json')
+  ensureRunning(): Promise<DaemonRuntimeInfo> {
+    if (this.windowsShutdown) return Promise.reject(new Error('Cowoo is shutting down.'))
+    return (this.starting ??= this.start().finally(() => {
+      this.starting = null
+    }))
+  }
+
+  private async start(): Promise<DaemonRuntimeInfo> {
+    const cowooHome = resolveCowooHome()
+    const runtimeFile = runtimeFilePath(cowooHome)
     const existing = readRuntimeInfo(runtimeFile)
     if (existing && (await isDaemonHealthy(existing))) {
       this.currentInfo = existing
@@ -91,11 +135,14 @@ export class DaemonSupervisor {
         ...(app.isPackaged && process.platform === 'darwin'
           ? await resolveMacDaemonEnvironment()
           : {}),
-        ...(installDataDir ? { COWOO_HOME: installDataDir } : {}),
+        ...(process.platform === 'win32' ? { COWOO_HOME: cowooHome } : {}),
         COWOO_DAEMON_RUNTIME_FILE: runtimeFile,
         ELECTRON_RUN_AS_NODE: '1'
       },
-      stdio: ['ignore', 'pipe', 'pipe']
+      stdio:
+        process.platform === 'win32'
+          ? ['ignore', 'pipe', 'pipe', 'ipc']
+          : ['ignore', 'pipe', 'pipe']
     })
     this.spawnedChild = child
     let spawnError: Error | undefined
@@ -109,7 +156,8 @@ export class DaemonSupervisor {
       })
     })
     child.once('exit', (code, signal) => {
-      if (this.spawnedChild === child) {
+      if (process.platform === 'win32' && code !== 0) this.windowsDaemonExitedUncleanly = true
+      if (this.spawnedChild === child && !this.windowsShutdown) {
         writeDiagnosticLog(console.warn, 'desktop', 'daemon_exited_unexpectedly', { code, signal })
       }
     })
@@ -125,6 +173,9 @@ export class DaemonSupervisor {
     while (Date.now() < deadline) {
       if (spawnError) throw spawnError
       if (child.exitCode !== null || child.signalCode !== null) {
+        if (process.platform === 'win32' && child.exitCode === WINDOWS_PRIVATE_DATA_EXIT_CODE) {
+          throw new WindowsPrivateDataError()
+        }
         throw new Error('cowoo-daemon exited before becoming healthy')
       }
       const candidate = readRuntimeInfo(runtimeFile)
@@ -144,6 +195,32 @@ export class DaemonSupervisor {
 
   getConnectionInfo(): DaemonRuntimeInfo | null {
     return this.currentInfo
+  }
+
+  stopOwnedWindowsDaemon(): Promise<WindowsDaemonShutdown> {
+    return (this.windowsShutdown ??= this.shutdownWindowsChild())
+  }
+
+  resumeAfterWindowsShutdown(): void {
+    this.windowsShutdown = null
+  }
+
+  private async shutdownWindowsChild(): Promise<WindowsDaemonShutdown> {
+    await this.starting?.catch(() => {})
+    const child = this.spawnedChild
+    const info = this.currentInfo
+    if (info && child?.pid !== info.pid && (await isDaemonHealthy(info))) {
+      return 'attached'
+    }
+    if (!child) return this.windowsDaemonExitedUncleanly ? 'forced' : 'stopped'
+    const result = await stopWindowsDaemonChild(child)
+    if (result === 'forced') this.windowsDaemonExitedUncleanly = true
+    if (result === 'stopped' && child.exitCode === 0) this.windowsDaemonExitedUncleanly = false
+    if (result !== 'running') {
+      this.spawnedChild = null
+      this.currentInfo = null
+    }
+    return result === 'stopped' && this.windowsDaemonExitedUncleanly ? 'forced' : result
   }
 
   stopOwnedDaemon(): void {

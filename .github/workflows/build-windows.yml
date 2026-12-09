@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the selected stable tag to R2'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,9 +18,24 @@ jobs:
   build-windows:
     runs-on: windows-2022
     timeout-minutes: 30
+    env:
+      COWOO_WINDOWS_PRODUCTION: ${{ (startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)) && '1' || '0' }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF_NAME: ${{ github.ref_name }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("x-access-token:$env:GH_TOKEN"))
+          Write-Host "::add-mask::$basic"
+          $env:GIT_CONFIG_COUNT = '1'
+          $env:GIT_CONFIG_KEY_0 = 'http.https://github.com/.extraheader'
+          $env:GIT_CONFIG_VALUE_0 = "AUTHORIZATION: basic $basic"
+          git clone --depth 1 --branch $env:REF_NAME "https://github.com/$env:REPO_SLUG.git" .
+          if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $env:GITHUB_SHA) {
+            throw 'Could not check out the requested commit.'
+          }
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -34,25 +54,49 @@ jobs:
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
+          if ($env:TAG_NAME -notmatch '^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$') {
+            throw 'Windows releases require a stable vX.Y.Z tag.'
+          }
           node -e "const fs = require('node:fs'); const p = 'apps/desktop/package.json'; const pkg = JSON.parse(fs.readFileSync(p, 'utf8')); pkg.version = process.env.TAG_NAME.replace(/^v/, ''); fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n');"
 
       - name: Build Windows installer
         env:
           COWOO_COMMIT_HASH: ${{ github.sha }}
           COWOO_APTABASE_APP_KEY: ${{ vars.COWOO_APTABASE_APP_KEY }}
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          COWOO_WINDOWS_UPDATE_SIGNERS: ${{ env.COWOO_WINDOWS_PRODUCTION == '1' && vars.COWOO_WINDOWS_UPDATE_SIGNERS || '' }}
+          WIN_CSC_LINK: ${{ env.COWOO_WINDOWS_PRODUCTION == '1' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ env.COWOO_WINDOWS_PRODUCTION == '1' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
         run: |
           $env:COWOO_COMMIT_HASH = $env:COWOO_COMMIT_HASH.Substring(0, 7)
           $env:COWOO_BUILD_TIME = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
           pnpm dist:win
 
+      - name: Verify production signatures and update metadata
+        if: env.COWOO_WINDOWS_PRODUCTION == '1'
+        env:
+          COWOO_WINDOWS_UPDATE_SIGNERS: ${{ vars.COWOO_WINDOWS_UPDATE_SIGNERS }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: ./scripts/publish-windows-r2.ps1 -Tag $env:TAG_NAME -VerifyOnly
+
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: cowoo-windows-${{ github.ref_name }}
+          name: cowoo-windows-${{ github.sha }}
           path: |
             apps/desktop/dist/*.exe
             apps/desktop/dist/*.exe.blockmap
             apps/desktop/dist/latest.yml
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish signed Windows release to R2
+        if: env.COWOO_WINDOWS_PRODUCTION == '1'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'cowoo-downloads' }}
+          COWOO_WINDOWS_UPDATE_SIGNERS: ${{ vars.COWOO_WINDOWS_UPDATE_SIGNERS }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: ./scripts/publish-windows-r2.ps1 -Tag $env:TAG_NAME

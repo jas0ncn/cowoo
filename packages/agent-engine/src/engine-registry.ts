@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import {
   agentPermissionModes,
+  configuredEngineExecutable,
   enginePreset,
   mapEngineKinds,
   type EngineCliSettings,
@@ -114,7 +115,11 @@ export async function refreshEngineModels(
   const { command, models } = agentEngine(engine)
   if (!command || !models) throw new Error('Model discovery is not supported for this engine.')
 
-  const executable = await resolveCliExecutable(command, settings.executableOverride, settings.env)
+  const executable = await resolveCliExecutable(
+    command,
+    configuredEngineExecutable(settings),
+    settings.env
+  )
   if (!executable) throw new Error(`Executable not found: ${command}`)
 
   const nodeExecutable = await resolveNodeExecutable?.(engine, signal)

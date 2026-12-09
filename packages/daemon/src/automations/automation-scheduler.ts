@@ -1,8 +1,10 @@
 import {
+  configuredEngineExecutable,
   engineDisplayName,
   type Automation,
   type AutomationRun,
   type DaemonWsEvent,
+  type EngineKind,
   type TransportKind
 } from '@cowoo/shared'
 import {
@@ -30,6 +32,7 @@ export interface AutomationSchedulerDeps {
   readonly memoryStore: AgentMemoryStore
   readonly paths: CowooPaths
   readonly engineSettingsStore?: EngineSettingsStore
+  readonly acquireEngineUse?: (engine: EngineKind) => () => void
   readonly resolveNodeExecutable?: EngineNodeExecutableResolver
   readonly broadcast: (event: DaemonWsEvent) => void
   readonly log?: DaemonLogWriter
@@ -114,6 +117,7 @@ export class AutomationScheduler {
 
     let output = ''
     let errorMessage: string | null = null
+    let releaseEngine: (() => void) | undefined
     let failureKind: 'turn_setup_failed' | 'engine_error' | 'human_input_required' =
       'turn_setup_failed'
     const turnKey = `automation:${automation.id}:${run.id}`
@@ -125,6 +129,7 @@ export class AutomationScheduler {
         automation.projectId,
         automation.agentId
       )
+      releaseEngine = this.deps.acquireEngineUse?.(agent.engine)
       const engineCli = this.deps.engineSettingsStore?.get(agent.engine)
       if (engineCli && !engineCli.enabled) {
         throw new Error(
@@ -161,7 +166,7 @@ export class AutomationScheduler {
         prompt: automation.prompt,
         systemContext,
         ...currentAgentTurnModel(this.deps, agent),
-        executableOverride: engineCli?.executableOverride,
+        executableOverride: configuredEngineExecutable(engineCli),
         extraArgs,
         env: extraEnv,
         permissionMode: currentAgentPermission(this.deps, agent),
@@ -182,6 +187,7 @@ export class AutomationScheduler {
     } catch (error) {
       errorMessage = error instanceof Error ? error.message : String(error)
     } finally {
+      releaseEngine?.()
       this.runningIds.delete(automation.id)
       this.abortControllers.delete(automation.id)
       const finished = this.deps.store.finishRun(run.id, automation.id, {

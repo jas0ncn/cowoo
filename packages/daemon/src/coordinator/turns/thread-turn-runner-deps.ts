@@ -5,7 +5,7 @@ import {
   type EngineNodeExecutableResolver
 } from '@cowoo/agent-engine'
 import type { TurnMcpCredentials } from '../../mcp/turn-mcp-credentials.js'
-import type { DaemonWsEvent, PendingConnectorAuthInteraction } from '@cowoo/shared'
+import type { DaemonWsEvent, EngineKind, PendingConnectorAuthInteraction } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { compactHistoricalTurnSteps } from '../../db/migrate-thread-conversation.js'
 import type { ProjectRepository } from '../../db/project-repository.js'
@@ -27,6 +27,7 @@ export interface ThreadTurnRunnerDeps {
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
   readonly engineSettingsStore?: EngineSettingsStore
+  readonly acquireEngineUse?: (engine: EngineKind) => () => void
   readonly resolveNodeExecutable?: EngineNodeExecutableResolver
   readonly engineQuotaService?: EngineQuotaService
   readonly browserStore?: BrowserStore

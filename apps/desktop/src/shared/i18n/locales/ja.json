@@ -2,7 +2,8 @@
   "app": {
     "name": "Cowoo",
     "tagline": "AI チームと、仕事を前へ。",
-    "loadingWorkspace": "ワークスペースを読み込み中…"
+    "loadingWorkspace": "ワークスペースを読み込み中…",
+    "windowsDataUnavailable": "Cowoo には書き込み可能なプライベートフォルダーが必要です。ローカルアプリデータフォルダーに書き込めることを確認してください。COWOO_HOME を設定した場合は、自分のアカウントとシステム管理者のみがアクセスできるフォルダーを選んでください。"
   },
   "menu": {
     "about": "Cowoo について",
@@ -411,6 +412,44 @@
     "submitAll": "送信（{{answered}}/{{total}}）",
     "submitAnswer": "送信"
   },
+  "engineManagement": {
+    "update": "更新",
+    "uninstall": "アンインストール",
+    "installTitle": "{{name}} をインストールしますか？",
+    "updateTitle": "{{name}} を更新しますか？",
+    "uninstallTitle": "{{name}} をアンインストールしますか？",
+    "installDescription": "Cowoo がこのエンジンをインストールしている間もワークスペースに戻れます。",
+    "updateDescription": "Cowoo は新しい管理対象バージョンをバックグラウンドでダウンロードして検証します。実行中のタスクは現在のバージョンを引き続き使用します。",
+    "uninstallDescription": "Cowoo がインストールしたバージョンを削除します。外部インストールとプロバイダーへのログイン状態は保持されます。",
+    "previewFailed": "インストールの詳細を読み込めませんでした。",
+    "previewLoading": "インストールの詳細を読み込み中…",
+    "npmSourceWithPackage": "npm レジストリ（{{packageName}}）",
+    "npmSource": "npm レジストリ",
+    "antigravitySource": "Google Antigravity",
+    "cursorSource": "Cursor",
+    "downloadSource": "ダウンロード元",
+    "installDirectory": "Cowoo のエンジンフォルダー",
+    "downloadRuntime": "Cowoo はこのエンジン用の Node.js もインストールします。",
+    "selectAfterInstall": "検証後、Cowoo は新しいタスクでこのバージョンを使用します。",
+    "keepSelection": "Cowoo は現在選択されているバージョンを引き続き使用します。",
+    "providerSignIn": "求められた場合は、プロバイダーの CLI でログインしてください。",
+    "updating": "更新中…",
+    "uninstalling": "アンインストール中…",
+    "inUse": "アンインストールする前に、このエンジンを使用しているタスクを終了してください。",
+    "downloadFailed": "エンジンをダウンロードできませんでした。もう一度お試しください。",
+    "operationFailed": "エンジンの操作に失敗しました。もう一度お試しください。",
+    "notInstalled": "Cowoo が管理するこのエンジンのバージョンはありません。",
+    "alreadyInstalled": "Cowoo はすでにこのエンジンのバージョンを管理しています。",
+    "requestFailed": "エンジンの操作を開始できませんでした。もう一度お試しください。",
+    "installed": "管理対象バージョンをインストールしました。",
+    "updated": "管理対象バージョンを更新しました。",
+    "uninstalled": "管理対象バージョンをアンインストールしました。",
+    "overrideSelection": "指定した実行ファイルが優先されます。別のバージョンを選ぶには指定を解除してください。",
+    "engineSource": "新しいタスクで使用するエンジンのバージョン",
+    "externalVersion": "外部 CLI を検出",
+    "managedVersion": "Cowoo 管理（{{version}}）",
+    "selectionFailed": "エンジンのバージョンを変更できませんでした。もう一度お試しください。"
+  },
   "engineNames": {
     "claude": "Claude Code",
     "codex": "Codex",
@@ -587,6 +626,9 @@
     "connectorsNav": "コネクタ"
   },
   "updates": {
+    "windowsSignatureUnverified": "Windows インストーラーの署名を検証できませんでした。",
+    "windowsDaemonRunning": "Cowoo のバックグラウンドサービスを正常に停止できませんでした。他の Cowoo ウィンドウを閉じてから、もう一度お試しください。",
+    "windowsSignerUnrecognized": "Windows インストーラーの署名者を認識できません。",
     "groupTitle": "アップデート",
     "title": "ソフトウェアアップデート",
     "currentVersion": "現在のバージョン：v{{version}}",

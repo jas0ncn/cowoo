@@ -9,6 +9,7 @@ import {
   type AllEngineCliSettings,
   type EngineCliSettings,
   type EngineKind,
+  type EngineManagedInstallation,
   type UpdateEngineCliSettingsInput
 } from '@cowoo/shared'
 import { validateTurnReasoning } from '@cowoo/agent-engine'
@@ -126,6 +127,25 @@ export class EngineSettingsStore {
     return structuredClone(this.cached[engine])
   }
 
+  setManagedInstallation(
+    engine: EngineKind,
+    installation: EngineManagedInstallation | undefined,
+    select: boolean
+  ): void {
+    const current = this.get(engine)
+    const settings = {
+      ...this.cached,
+      [engine]: {
+        ...current,
+        managedInstallation: installation,
+        preferredSource: installation ? (select ? 'managed' : current.preferredSource) : 'external',
+        enabled: select || current.enabled
+      }
+    } satisfies AllEngineCliSettings
+    this.persist(settings)
+    this.cached = settings
+  }
+
   update(engine: EngineKind, patch: UpdateEngineCliSettingsInput): EngineCliSettings {
     const current = this.cached[engine]
     const defaultModel =
@@ -141,6 +161,7 @@ export class EngineSettingsStore {
       ...(patch.executableOverride !== undefined
         ? { executableOverride: patch.executableOverride }
         : {}),
+      ...(patch.preferredSource !== undefined ? { preferredSource: patch.preferredSource } : {}),
       ...(patch.extraArgs !== undefined ? { extraArgs: patch.extraArgs } : {}),
       defaultModel,
       defaultReasoning,

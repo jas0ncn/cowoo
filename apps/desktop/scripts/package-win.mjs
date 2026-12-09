@@ -13,6 +13,17 @@ writeFileSync(
 )
 
 const cli = fileURLToPath(import.meta.resolve('electron-builder/cli.js'))
-const result = spawnSync(process.execPath, [cli, ...process.argv.slice(2)], { stdio: 'inherit' })
+const args = process.argv.slice(2)
+if (process.env.COWOO_WINDOWS_PRODUCTION === '1') {
+  const signers = process.env.COWOO_WINDOWS_UPDATE_SIGNERS?.split(',') ?? []
+  if (!signers.length || !signers.every((value) => /^[a-f0-9]{64}$/i.test(value.trim()))) {
+    throw new Error('Set COWOO_WINDOWS_UPDATE_SIGNERS to the release certificate fingerprints.')
+  }
+  if (!process.env.WIN_CSC_LINK || !process.env.WIN_CSC_KEY_PASSWORD) {
+    throw new Error('Set the Windows signing certificate and password for production packaging.')
+  }
+  args.push('--config.win.forceCodeSigning=true')
+}
+const result = spawnSync(process.execPath, [cli, ...args], { stdio: 'inherit' })
 if (result.error) throw result.error
 process.exitCode = result.status ?? 1

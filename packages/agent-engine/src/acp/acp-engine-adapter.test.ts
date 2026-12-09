@@ -14,6 +14,9 @@ const { launch, request, processOptions } = vi.hoisted(() => ({
   request: vi.fn(),
   processOptions: vi.fn()
 }))
+vi.mock('../resolve-cli-executable.js', () => ({
+  resolveCliExecutable: async (command: string, override?: string) => override || command
+}))
 vi.mock('../jsonrpc-stdio-client.js', () => ({
   JsonRpcStdioClient: class {
     constructor(command: string, args: string[], opts: unknown, callbacks: Handlers) {

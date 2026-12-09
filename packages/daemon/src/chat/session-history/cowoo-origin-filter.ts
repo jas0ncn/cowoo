@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
 
 const COWOO_FINGERPRINT_PATTERNS: readonly RegExp[] = [
@@ -15,9 +16,11 @@ function normalizeFsPath(raw: string): string {
   let pathStr = trimmed
   if (pathStr.startsWith('file://')) {
     try {
-      pathStr = decodeURIComponent(new URL(pathStr).pathname)
+      const url = new URL(pathStr)
+      if (url.hostname) return ''
+      pathStr = fileURLToPath(url)
     } catch {
-      pathStr = pathStr.replace(/^file:\/\//, '')
+      return ''
     }
   }
   const resolved = resolve(pathStr)

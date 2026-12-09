@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import electronUpdater, { type UpdateInfo } from 'electron-updater'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppUpdaterController } from './app-updater.js'
+import { configureWindowsUpdater } from './windows-update-signature.js'
 
 vi.mock('electron', () => ({ app: { isPackaged: true, getVersion: () => '0.10.0' } }))
+vi.mock('./windows-update-signature.js', () => ({ configureWindowsUpdater: vi.fn(() => null) }))
 vi.mock('electron-updater', async () => {
   const { EventEmitter } = await import('node:events')
   const autoUpdater = Object.assign(new EventEmitter(), {
@@ -29,7 +31,7 @@ const updateInfo: UpdateInfo = {
 }
 let directory: string
 let controller: AppUpdaterController
-let onBeforeInstall: () => void
+let onBeforeInstall: () => void | Promise<void>
 
 function startController() {
   controller = new AppUpdaterController({
@@ -87,7 +89,7 @@ it('shows release notes on manual check and waits for approval before downloadin
   expect(download).toHaveBeenCalledOnce()
   expect(updater.autoInstallOnAppQuit).toBe(false)
   expect(controller.getState()).toMatchObject({ phase: 'downloaded', showUpdatePrompt: false })
-  controller.quitAndInstall()
+  await controller.quitAndInstall()
   expect(onBeforeInstall).toHaveBeenCalledOnce()
   expect(updater.quitAndInstall).toHaveBeenCalledOnce()
 })
@@ -116,4 +118,84 @@ it('downloads by default and stages installation on quit without opening a promp
   expect(download).toHaveBeenCalledOnce()
   expect(updater.autoInstallOnAppQuit).toBe(true)
   expect(controller.getState()).toMatchObject({ phase: 'downloaded', showUpdatePrompt: false })
+})
+
+it('disables installation on quit after an automatic download finishes', async () => {
+  await controller.checkForUpdates()
+  expect(updater.autoInstallOnAppQuit).toBe(true)
+  controller.setAutoUpdate(false)
+  expect(updater.autoInstallOnAppQuit).toBe(false)
+})
+
+it('waits for verification of a cached Windows installer before installing on quit', async () => {
+  controller.stop()
+  updater.removeAllListeners()
+  let finish!: (result: string | null) => void
+  const verify = vi.fn(() => new Promise<string | null>((resolve) => (finish = resolve)))
+  vi.mocked(configureWindowsUpdater).mockReturnValueOnce(verify)
+  startController()
+  await controller.checkForUpdates()
+
+  expect(verify).toHaveBeenCalledWith('Cowoo.zip')
+  expect(updater.autoInstallOnAppQuit).toBe(false)
+  await controller.installOnQuit()
+  expect(updater.quitAndInstall).not.toHaveBeenCalled()
+
+  finish(null)
+  await vi.waitFor(() => expect(controller.getState().phase).toBe('downloaded'))
+  await controller.installOnQuit()
+  expect(updater.quitAndInstall).toHaveBeenCalledWith(true, false)
+})
+
+it('rejects a cached Windows installer with an invalid signature', async () => {
+  controller.stop()
+  updater.removeAllListeners()
+  vi.mocked(configureWindowsUpdater).mockReturnValueOnce(async () => 'Invalid signature.')
+  startController()
+  await controller.checkForUpdates()
+  await vi.waitFor(() => expect(controller.getState().phase).toBe('error'))
+
+  await controller.installOnQuit()
+  await controller.quitAndInstall()
+  expect(updater.quitAndInstall).not.toHaveBeenCalled()
+})
+
+it('waits for the owned daemon and coalesces update requests', async () => {
+  controller.stop()
+  updater.removeAllListeners()
+  const stopped = Promise.withResolvers<void>()
+  onBeforeInstall = vi.fn(() => stopped.promise)
+  vi.mocked(configureWindowsUpdater).mockReturnValueOnce(async () => null)
+  startController()
+  await controller.checkForUpdates()
+  await vi.waitFor(() => expect(controller.getState().phase).toBe('downloaded'))
+
+  const manual = controller.quitAndInstall()
+  const quit = controller.installOnQuit()
+  expect(onBeforeInstall).toHaveBeenCalledOnce()
+  expect(updater.quitAndInstall).not.toHaveBeenCalled()
+
+  stopped.resolve()
+  await Promise.all([manual, quit])
+  expect(updater.quitAndInstall).toHaveBeenCalledExactlyOnceWith(false, true)
+})
+
+it('leaves a verified installer unapplied when daemon shutdown fails', async () => {
+  controller.stop()
+  updater.removeAllListeners()
+  onBeforeInstall = vi.fn(async () => {
+    throw new Error('The background service is still running.')
+  })
+  vi.mocked(configureWindowsUpdater).mockReturnValueOnce(async () => null)
+  startController()
+  await controller.checkForUpdates()
+  await vi.waitFor(() => expect(controller.getState().phase).toBe('downloaded'))
+
+  await controller.quitAndInstall()
+
+  expect(updater.quitAndInstall).not.toHaveBeenCalled()
+  expect(controller.getState()).toMatchObject({
+    phase: 'error',
+    errorMessage: 'The background service is still running.'
+  })
 })

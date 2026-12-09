@@ -2,7 +2,8 @@
   "app": {
     "name": "Cowoo",
     "tagline": "За дело вместе с командой ИИ.",
-    "loadingWorkspace": "Загрузка рабочего пространства…"
+    "loadingWorkspace": "Загрузка рабочего пространства…",
+    "windowsDataUnavailable": "Cowoo нужна закрытая папка с разрешением на запись. Проверьте разрешения на запись в локальную папку данных приложений. Если задана переменная COWOO_HOME, выберите папку, доступную только вашей учётной записи и администраторам системы."
   },
   "menu": {
     "about": "О Cowoo",
@@ -431,6 +432,44 @@
     "submitAll": "Отправить ({{answered}}/{{total}})",
     "submitAnswer": "Отправить"
   },
+  "engineManagement": {
+    "update": "Обновить",
+    "uninstall": "Удалить",
+    "installTitle": "Установить {{name}}?",
+    "updateTitle": "Обновить {{name}}?",
+    "uninstallTitle": "Удалить {{name}}?",
+    "installDescription": "Пока Cowoo устанавливает этот движок, вы можете вернуться в рабочую область.",
+    "updateDescription": "Cowoo скачает и проверит новую управляемую версию в фоне. Выполняемые задачи продолжат работу с текущей версией.",
+    "uninstallDescription": "Будет удалена версия, установленная Cowoo. Внешние установки и вход в учётную запись поставщика сохранятся.",
+    "previewFailed": "Не удалось загрузить сведения об установке.",
+    "previewLoading": "Загрузка сведений об установке…",
+    "npmSourceWithPackage": "Реестр npm ({{packageName}})",
+    "npmSource": "Реестр npm",
+    "antigravitySource": "Google Antigravity",
+    "cursorSource": "Cursor",
+    "downloadSource": "Источник загрузки",
+    "installDirectory": "Папка движков Cowoo",
+    "downloadRuntime": "Cowoo также установит Node.js для этого движка.",
+    "selectAfterInstall": "После проверки Cowoo будет использовать эту версию для новых задач.",
+    "keepSelection": "Cowoo продолжит использовать выбранную версию.",
+    "providerSignIn": "При необходимости войдите через CLI поставщика.",
+    "updating": "Обновление…",
+    "uninstalling": "Удаление…",
+    "inUse": "Завершите задачи, использующие этот движок, прежде чем удалять его.",
+    "downloadFailed": "Не удалось скачать движок. Повторите попытку.",
+    "operationFailed": "Операция с движком завершилась ошибкой. Повторите попытку.",
+    "notInstalled": "У Cowoo нет управляемой версии этого движка.",
+    "alreadyInstalled": "Cowoo уже управляет версией этого движка.",
+    "requestFailed": "Не удалось начать операцию с движком. Повторите попытку.",
+    "installed": "Управляемая версия установлена.",
+    "updated": "Управляемая версия обновлена.",
+    "uninstalled": "Управляемая версия удалена.",
+    "overrideSelection": "Указанный исполняемый файл имеет приоритет. Очистите это поле, чтобы выбрать другую версию.",
+    "engineSource": "Версия движка для новых задач",
+    "externalVersion": "Обнаруживать внешний CLI",
+    "managedVersion": "Под управлением Cowoo ({{version}})",
+    "selectionFailed": "Не удалось изменить версию движка. Повторите попытку."
+  },
   "engineNames": {
     "claude": "Claude Code",
     "codex": "Codex",
@@ -607,6 +646,9 @@
     "connectorsNav": "Коннекторы"
   },
   "updates": {
+    "windowsSignatureUnverified": "Не удалось проверить подпись установщика Windows.",
+    "windowsDaemonRunning": "Cowoo не удалось корректно остановить фоновую службу. Закройте другие окна Cowoo и повторите попытку.",
+    "windowsSignerUnrecognized": "Подписант установщика Windows не распознан.",
     "groupTitle": "Обновления",
     "title": "Обновление программы",
     "currentVersion": "Текущая версия: v{{version}}",

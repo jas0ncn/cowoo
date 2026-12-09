@@ -87,12 +87,14 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
     let lastUsage: TokenUsage | null = null
     let turnSettled = false
     let streaming = false
-    let resolveTurnFinished: (() => void) | null = null
-    const turnFinished = new Promise<void>((resolve) => {
-      resolveTurnFinished = resolve
-    })
+    const { promise: turnFinished, resolve: resolveTurnFinished } = Promise.withResolvers<void>()
 
     const executable = await resolveCliExecutable('codex', input.executableOverride, input.env)
+    if (!executable && process.platform === 'win32') {
+      const error = new Error('The configured Codex executable could not be resolved.')
+      diagnostics.failed(error, 'executable_not_found')
+      throw error
+    }
     const client = new JsonRpcStdioClient(
       executable ?? (input.executableOverride?.trim() || 'codex'),
       args,

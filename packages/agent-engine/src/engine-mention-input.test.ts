@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mentionName, mentionToken, workspaceMentions, type WorkspaceMention } from '@cowoo/shared'
 import { engineMentionInput } from './engine-mention-input.js'
@@ -15,7 +16,7 @@ describe('engine mention input', () => {
     expect(mentionName(refs[0]!)).toBe('登录 1].ts')
     const input = engineMentionInput(prompt, '/workspace')
     expect(input.codex.slice(1)).toEqual([
-      { type: 'skill', name: 'review', path: '/skills/review/SKILL.md' }
+      { type: 'skill', name: 'review', path: resolve('/skills/review/SKILL.md') }
     ])
     const text = input.codex[0]!
     if (text.type !== 'text') throw new Error('Expected text input')

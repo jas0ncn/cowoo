@@ -33,11 +33,11 @@ Cowoo brings AI agents like Claude Code and Codex into a shared workspace on you
 
 ## Get started
 
-1. Download Cowoo for your Mac from the [official website](https://cowoo.dev/).
+1. Download Cowoo for [macOS](https://cowoo.dev/) or [Windows 10/11 x64](https://download.cowoo.dev/latest/Cowoo-Windows-x64-Setup.exe).
 2. Install a supported AI agent app and sign in if it requires an account. Cowoo works with Claude Code, Codex, Antigravity, Cursor CLI, OpenCode, and other supported tools. Check what Cowoo detects under **Settings → Agent Engines**.
 3. Create a project, link the folders you want to work in, and start with the project Lead or an agent of your choice.
 
-Cowoo keeps project settings, conversation history, and agent memory on your Mac. Your agent apps use their existing sign-ins. Usage statistics are optional and off by default.
+Cowoo keeps project settings, conversation history, and agent memory on your device. Your agent apps use their existing sign-ins. Usage statistics are optional and off by default.
 
 ## Contributing
 
@@ -52,11 +52,11 @@ pnpm dev:desktop
 
 For development setup, checks, and pull requests, see the [contribution guide](CONTRIBUTING.md).
 
-To build an unsigned Windows x64 installer on Windows, install Node.js 24 or later and the pnpm version in `package.json`, then run `pnpm install` and `pnpm dist:win`. The installer and update metadata are written to `apps/desktop/dist/`. The Windows build workflow also uploads these files as GitHub Actions artifacts; publishing them is a separate step.
+To build an unsigned internal Windows x64 installer on Windows, install Node.js 24 or later and the pnpm version in `package.json`, then run `pnpm install` and `pnpm dist:win`. The output is in `apps/desktop/dist/`. See the [Windows release procedure](docs/WINDOWS_RELEASE.md) for signing and update distribution.
 
-On first install, Cowoo suggests `D:\Cowoo` when `D:` is a local fixed drive. In the setup wizard, you can choose a drive or parent folder, and setup installs into its `Cowoo` subdirectory. If you select a folder already named `Cowoo`, setup uses it directly. Installed Windows builds store their data in `<install directory>\data` and keep it during upgrades and uninstall.
+The Windows setup wizard lets you choose the program location. Cowoo uses `%LOCALAPPDATA%\Cowoo\desktop` and `%LOCALAPPDATA%\Cowoo\daemon` for user data. `COWOO_HOME` can override the daemon folder. Upgrades and silent uninstalls preserve data. Interactive uninstall offers separate confirmation to remove the default user data after verifying ownership. Cleanup preserves Git repositories and worktrees while removing other Cowoo data.
 
-On Windows and macOS, use **Settings → Agent Engines → Install** to download a missing built-in CLI. Cowoo-managed engines are stored under `<install directory>\data\engines` on Windows and `~/.cowoo/engines` on macOS by default. Sign in to the engine separately if its provider requires an account.
+On Windows and macOS, use **Settings → Agent Engines → Install** to download a built-in CLI. Cowoo stores managed engines in the `engines` subdirectory of the daemon data directory. Sign in to the engine separately if its provider requires an account.
 
 ## License
 

@@ -268,6 +268,12 @@ export const EngineVersionUpdateSchema = z.object({
 })
 export type EngineVersionUpdate = z.infer<typeof EngineVersionUpdateSchema>
 
+export const EngineVersionUpdatesResponseSchema = z.object({
+  updates: z.array(EngineVersionUpdateSchema),
+  managedUpdates: z.array(EngineVersionUpdateSchema)
+})
+export type EngineVersionUpdatesResponse = z.infer<typeof EngineVersionUpdatesResponseSchema>
+
 export const EngineModelOptionSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),

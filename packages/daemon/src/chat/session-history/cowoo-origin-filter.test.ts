@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
@@ -8,19 +9,22 @@ import { saveAgentSessionHandle } from '../../coordinator/turns/agent-session-st
 import { resolveCowooPaths } from '../../paths/cowoo-paths.js'
 import { CowooOriginFilter } from './cowoo-origin-filter.js'
 
-const tempDirs: string[] = []
+const fixtures: Array<{ dir: string; database?: CowooDatabase }> = []
 
 function createTempCowoo() {
   const dir = mkdtempSync(join(tmpdir(), 'cowoo-origin-filter-'))
-  tempDirs.push(dir)
-  const paths = resolveCowooPaths(dir)
+  const fixture: (typeof fixtures)[number] = { dir }
+  fixtures.push(fixture)
+  const paths = resolveCowooPaths(join(dir, 'cowoo'))
   const database = new CowooDatabase(paths.dbFile)
+  fixture.database = database
   const repository = new ProjectRepository(database.db, paths)
   return { dir, paths, database, repository }
 }
 
 afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
+  for (const { dir, database } of fixtures.splice(0)) {
+    database?.close()
     rmSync(dir, { recursive: true, force: true })
   }
 })
@@ -31,11 +35,11 @@ describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
     const filter = new CowooOriginFilter(database.db, paths)
 
     expect(filter.isCowooWorkspacePath(join(paths.projectsDir, 'p1', 'workspace'))).toBe(true)
-    expect(filter.isCowooWorkspacePath(`file://${join(paths.threadsDir, 't1', 'workspace')}`)).toBe(
-      true
-    )
-    expect(filter.isCowooWorkspacePath('/Users/example/code/my-app')).toBe(false)
-    database.close()
+    const workspaceUrl = pathToFileURL(join(paths.threadsDir, 't1', 'workspace with spaces'))
+    expect(filter.isCowooWorkspacePath(workspaceUrl.href)).toBe(true)
+    workspaceUrl.hostname = 'remote.invalid'
+    expect(filter.isCowooWorkspacePath(workspaceUrl.href)).toBe(false)
+    expect(filter.isCowooWorkspacePath(`${paths.rootDir}-sibling`)).toBe(false)
   })
 
   it('excludes sessions carrying the cowoo protocol originator (Layer 2)', () => {
@@ -45,7 +49,6 @@ describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
     expect(filter.isCowooOriginator('cowoo')).toBe(true)
     expect(filter.isCowooOriginator('Cowoo')).toBe(true)
     expect(filter.isCowooOriginator('codex_cli_rs')).toBe(false)
-    database.close()
   })
 
   it('retains owned native session IDs even after the Cowoo thread is deleted (Layer 3)', () => {
@@ -67,7 +70,6 @@ describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
     expect(filter.isOwnedNativeSessionId('native-codex-999')).toBe(true)
     expect(filter.isExcludedByMetadata({ nativeSessionId: 'native-codex-999' })).toBe(true)
     expect(filter.isOwnedNativeSessionId('external-codex-123')).toBe(false)
-    database.close()
   })
 
   it('detects Cowoo system-context fingerprints and caches results (Layer 4)', () => {
@@ -88,6 +90,5 @@ describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
     ).toBe(true)
     // Cached result is returned without recomputation for same revision key.
     expect(filter.hasCowooPromptFingerprint('codex:s1:100', 'unrelated text')).toBe(true)
-    database.close()
   })
 })

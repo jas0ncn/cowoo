@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { resolveCliExecutable } from '../resolve-cli-executable.js'
+import { engineProcessEnvironment } from '../engine-executable-command.js'
 import type { InteractionResponseInput, UnifiedAgentEvent } from '@cowoo/shared'
 import { z } from 'zod'
 import { AsyncEventChannel } from '../async-event-channel.js'
@@ -145,8 +147,12 @@ export class PiRpcAdapter implements AgentEngineAdapter {
       if (input.forkSession) throw new Error('Pi session forks are unavailable.')
 
       const cwd = await realpath(input.cwd)
-      const options = { cwd, env: { ...process.env, ...input.env } }
-      const executable = input.executableOverride?.trim() || 'pi'
+      const options = { cwd, env: engineProcessEnvironment(input.env) }
+      const executable =
+        process.platform === 'win32'
+          ? await resolveCliExecutable('pi', input.executableOverride, input.env)
+          : input.executableOverride?.trim() || 'pi'
+      if (!executable) throw new Error('The configured Pi executable could not be resolved.')
       temp = await mkdtemp(join(tmpdir(), 'cowoo-pi-'))
       const context = join(temp, 'context.md')
       await writeFile(context, input.systemContext, { mode: 0o600, signal })

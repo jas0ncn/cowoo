@@ -2,7 +2,8 @@
   "app": {
     "name": "Cowoo",
     "tagline": "ลุยงานไปด้วยกันกับทีม AI ของคุณ",
-    "loadingWorkspace": "กำลังโหลดพื้นที่ทำงาน…"
+    "loadingWorkspace": "กำลังโหลดพื้นที่ทำงาน…",
+    "windowsDataUnavailable": "Cowoo ต้องใช้โฟลเดอร์ส่วนตัวที่เขียนข้อมูลได้ ตรวจสอบว่าโฟลเดอร์ข้อมูลแอปในเครื่องสามารถเขียนข้อมูลได้ หากคุณตั้งค่า COWOO_HOME ให้เลือกโฟลเดอร์ที่เข้าถึงได้เฉพาะบัญชีของคุณและผู้ดูแลระบบ"
   },
   "menu": {
     "about": "เกี่ยวกับ Cowoo",
@@ -411,6 +412,44 @@
     "submitAll": "ส่ง ({{answered}}/{{total}})",
     "submitAnswer": "ส่ง"
   },
+  "engineManagement": {
+    "update": "อัปเดต",
+    "uninstall": "ถอนการติดตั้ง",
+    "installTitle": "ติดตั้ง {{name}} หรือไม่",
+    "updateTitle": "อัปเดต {{name}} หรือไม่",
+    "uninstallTitle": "ถอนการติดตั้ง {{name}} หรือไม่",
+    "installDescription": "คุณกลับไปยังพื้นที่ทำงานได้ระหว่างที่ Cowoo ติดตั้งเอนจินนี้",
+    "updateDescription": "Cowoo จะดาวน์โหลดและตรวจสอบเวอร์ชันที่จัดการใหม่ในเบื้องหลัง งานที่กำลังทำอยู่จะใช้เวอร์ชันเดิมต่อไป",
+    "uninstallDescription": "การดำเนินการนี้จะลบเวอร์ชันที่ Cowoo ติดตั้ง การติดตั้งภายนอกและสถานะการลงชื่อเข้าใช้กับผู้ให้บริการจะยังคงอยู่",
+    "previewFailed": "ไม่สามารถโหลดรายละเอียดการติดตั้งได้",
+    "previewLoading": "กำลังโหลดรายละเอียดการติดตั้ง…",
+    "npmSourceWithPackage": "รีจิสทรี npm ({{packageName}})",
+    "npmSource": "รีจิสทรี npm",
+    "antigravitySource": "Google Antigravity",
+    "cursorSource": "Cursor",
+    "downloadSource": "แหล่งดาวน์โหลด",
+    "installDirectory": "โฟลเดอร์เอนจิน Cowoo ของคุณ",
+    "downloadRuntime": "Cowoo จะติดตั้ง Node.js สำหรับเอนจินนี้ด้วย",
+    "selectAfterInstall": "เมื่อตรวจสอบแล้ว Cowoo จะใช้เวอร์ชันนี้กับงานใหม่",
+    "keepSelection": "Cowoo จะใช้เวอร์ชันที่คุณเลือกอยู่ต่อไป",
+    "providerSignIn": "หากระบบแจ้ง ให้ลงชื่อเข้าใช้ผ่าน CLI ของผู้ให้บริการ",
+    "updating": "กำลังอัปเดต…",
+    "uninstalling": "กำลังถอนการติดตั้ง…",
+    "inUse": "ทำงานที่ใช้เอนจินนี้ให้เสร็จก่อนถอนการติดตั้ง",
+    "downloadFailed": "ดาวน์โหลดเอนจินไม่ได้ โปรดลองอีกครั้ง",
+    "operationFailed": "การดำเนินการกับเอนจินล้มเหลว โปรดลองอีกครั้ง",
+    "notInstalled": "Cowoo ไม่มีเวอร์ชันที่จัดการสำหรับเอนจินนี้",
+    "alreadyInstalled": "Cowoo จัดการเวอร์ชันหนึ่งของเอนจินนี้อยู่แล้ว",
+    "requestFailed": "เริ่มการดำเนินการกับเอนจินไม่ได้ โปรดลองอีกครั้ง",
+    "installed": "ติดตั้งเวอร์ชันที่จัดการแล้ว",
+    "updated": "อัปเดตเวอร์ชันที่จัดการแล้ว",
+    "uninstalled": "ถอนการติดตั้งเวอร์ชันที่จัดการแล้ว",
+    "overrideSelection": "ไฟล์ปฏิบัติการที่คุณกำหนดจะถูกใช้ก่อน ล้างการตั้งค่านี้เพื่อเลือกเวอร์ชันอื่น",
+    "engineSource": "เวอร์ชันเอนจินสำหรับงานใหม่",
+    "externalVersion": "ตรวจหา CLI ภายนอก",
+    "managedVersion": "จัดการโดย Cowoo ({{version}})",
+    "selectionFailed": "เปลี่ยนเวอร์ชันเอนจินไม่ได้ โปรดลองอีกครั้ง"
+  },
   "engineNames": {
     "claude": "Claude Code",
     "codex": "Codex",
@@ -587,6 +626,9 @@
     "connectorsNav": "ตัวเชื่อมต่อ"
   },
   "updates": {
+    "windowsSignatureUnverified": "ไม่สามารถตรวจสอบลายเซ็นของโปรแกรมติดตั้ง Windows ได้",
+    "windowsDaemonRunning": "Cowoo ไม่สามารถหยุดบริการเบื้องหลังได้อย่างสมบูรณ์ ปิดหน้าต่าง Cowoo อื่นแล้วลองอีกครั้ง",
+    "windowsSignerUnrecognized": "ไม่รู้จักผู้ลงนามของโปรแกรมติดตั้ง Windows",
     "groupTitle": "การอัปเดต",
     "title": "อัปเดตซอฟต์แวร์",
     "currentVersion": "เวอร์ชันปัจจุบัน v{{version}}",

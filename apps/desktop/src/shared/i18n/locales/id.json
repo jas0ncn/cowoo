@@ -2,7 +2,8 @@
   "app": {
     "name": "Cowoo",
     "tagline": "Tuntaskan pekerjaan bersama tim AI Anda.",
-    "loadingWorkspace": "Memuat ruang kerja…"
+    "loadingWorkspace": "Memuat ruang kerja…",
+    "windowsDataUnavailable": "Cowoo memerlukan folder privat yang dapat ditulisi. Pastikan folder data aplikasi lokal dapat ditulisi. Jika Anda mengatur COWOO_HOME, pilih folder yang hanya dapat diakses oleh akun Anda dan administrator sistem."
   },
   "menu": {
     "about": "Tentang Cowoo",
@@ -411,6 +412,44 @@
     "submitAll": "Kirim ({{answered}}/{{total}})",
     "submitAnswer": "Kirim"
   },
+  "engineManagement": {
+    "update": "Perbarui",
+    "uninstall": "Copot pemasangan",
+    "installTitle": "Pasang {{name}}?",
+    "updateTitle": "Perbarui {{name}}?",
+    "uninstallTitle": "Copot pemasangan {{name}}?",
+    "installDescription": "Anda dapat kembali ke ruang kerja saat Cowoo memasang mesin ini.",
+    "updateDescription": "Cowoo mengunduh dan memverifikasi versi terkelola baru di latar belakang. Tugas yang sedang berjalan tetap memakai versi saat ini.",
+    "uninstallDescription": "Tindakan ini menghapus versi yang dipasang oleh Cowoo. Pemasangan eksternal dan status masuk ke penyedia tetap dipertahankan.",
+    "previewFailed": "Detail pemasangan tidak dapat dimuat.",
+    "previewLoading": "Memuat detail pemasangan…",
+    "npmSourceWithPackage": "Registri npm ({{packageName}})",
+    "npmSource": "Registri npm",
+    "antigravitySource": "Google Antigravity",
+    "cursorSource": "Cursor",
+    "downloadSource": "Sumber unduhan",
+    "installDirectory": "Folder mesin Cowoo Anda",
+    "downloadRuntime": "Cowoo juga akan memasang Node.js untuk mesin ini.",
+    "selectAfterInstall": "Setelah diverifikasi, Cowoo akan menggunakan versi ini untuk tugas baru.",
+    "keepSelection": "Cowoo akan tetap menggunakan versi yang Anda pilih saat ini.",
+    "providerSignIn": "Jika diminta, masuk melalui CLI penyedia.",
+    "updating": "Memperbarui…",
+    "uninstalling": "Mencopot pemasangan…",
+    "inUse": "Selesaikan tugas yang menggunakan mesin ini sebelum mencopot pemasangannya.",
+    "downloadFailed": "Mesin tidak dapat diunduh. Coba lagi.",
+    "operationFailed": "Operasi mesin gagal. Coba lagi.",
+    "notInstalled": "Cowoo tidak memiliki versi terkelola untuk mesin ini.",
+    "alreadyInstalled": "Cowoo sudah mengelola satu versi mesin ini.",
+    "requestFailed": "Operasi mesin tidak dapat dimulai. Coba lagi.",
+    "installed": "Versi terkelola telah dipasang.",
+    "updated": "Versi terkelola telah diperbarui.",
+    "uninstalled": "Versi terkelola telah dicopot.",
+    "overrideSelection": "Berkas eksekusi yang Anda tentukan diutamakan. Hapus pengaturan itu untuk memilih versi lain.",
+    "engineSource": "Versi mesin untuk tugas baru",
+    "externalVersion": "Deteksi CLI eksternal",
+    "managedVersion": "Dikelola Cowoo ({{version}})",
+    "selectionFailed": "Versi mesin tidak dapat diubah. Coba lagi."
+  },
   "engineNames": {
     "claude": "Claude Code",
     "codex": "Codex",
@@ -587,6 +626,9 @@
     "connectorsNav": "Konektor"
   },
   "updates": {
+    "windowsSignatureUnverified": "Tanda tangan penginstal Windows tidak dapat diverifikasi.",
+    "windowsDaemonRunning": "Cowoo tidak dapat menghentikan layanan latar belakangnya dengan benar. Tutup jendela Cowoo lain dan coba lagi.",
+    "windowsSignerUnrecognized": "Penanda tangan penginstal Windows tidak dikenali.",
     "groupTitle": "Pembaruan",
     "title": "Pembaruan perangkat lunak",
     "currentVersion": "Versi saat ini: v{{version}}",

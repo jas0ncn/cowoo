@@ -156,7 +156,7 @@ export async function fetchAntigravityQuota(
   const now = deps.now?.() ?? Date.now()
   const executable = await (deps.resolveExecutable
     ? deps.resolveExecutable()
-    : resolveCliExecutable('agy', deps.executableOverride))
+    : resolveCliExecutable('agy', deps.executableOverride, deps.env))
 
   if (!executable) {
     return makeQuotaError(

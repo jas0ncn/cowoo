@@ -59,10 +59,28 @@
 !macroend
 
 !macro customRemoveFiles
-  # The install directory also holds user data. Only remove the program payload.
+  # Preserve any experimental data beside the installed program.
   SetOutPath $TEMP
-  !include "${BUILD_RESOURCES_DIR}/../build/windows-uninstall-files.nsh"
+  !include "${PROJECT_DIR}\build\windows-uninstall-files.nsh"
   Delete "$INSTDIR\${UNINSTALL_FILENAME}"
   Delete "$INSTDIR\uninstallerIcon.ico"
   RMDir "$INSTDIR"
+!macroend
+
+!macro customUnInstall
+  ${IfNot} ${Silent}
+  ${AndIfNot} ${isUpdated}
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete Cowoo data for this Windows account? This removes project settings, conversations, and Cowoo-managed engines in the default data folder. Git repositories and worktrees will be kept." IDNO cowoo_keep_data
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File /oname=cowoo-remove-data.ps1 "${BUILD_RESOURCES_DIR}\windows-remove-data.ps1"
+    nsExec::ExecToLog /TIMEOUT=300000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "& ([ScriptBlock]::Create([IO.File]::ReadAllText([IO.Path]::GetFullPath($\'cowoo-remove-data.ps1$\'))))"'
+    Pop $0
+    ${If} $0 == "2"
+      MessageBox MB_OK|MB_ICONINFORMATION "Cowoo removed its local data and kept Git repositories or worktrees in your Local AppData Cowoo folder."
+    ${ElseIf} $0 != "0"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Cowoo could not remove all local data. Review the data in your Local AppData Cowoo folder."
+    ${EndIf}
+    cowoo_keep_data:
+  ${EndIf}
 !macroend

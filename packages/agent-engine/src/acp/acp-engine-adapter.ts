@@ -63,9 +63,17 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
 
     const nodeExecutable = await this.resolveNodeExecutable?.(input.engine, input.signal)
     if (input.signal.aborted) return
-    const executable = nodeExecutable
-      ? ((await resolveCliExecutable(command, undefined, input.env)) ?? command)
-      : command
+    const executable =
+      nodeExecutable || process.platform === 'win32'
+        ? await resolveCliExecutable(preset.command ?? '', input.executableOverride, input.env)
+        : command
+    if (!executable) {
+      const error = new Error(
+        `The configured ${engineDisplayName(input.engine)} executable could not be resolved.`
+      )
+      diagnostics.failed(error, 'executable_not_found')
+      throw error
+    }
     const client = new JsonRpcStdioClient(
       executable,
       [

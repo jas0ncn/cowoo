@@ -13,20 +13,22 @@ import {
   type CowooMcpCallerContext
 } from './cowoo-mcp-tool-executor.js'
 
-const tempDirs: string[] = []
+const fixtures: Array<{ root: string; database?: CowooDatabase }> = []
 
 afterEach(() => {
-  while (tempDirs.length > 0) {
-    const dir = tempDirs.pop()
-    if (dir) rmSync(dir, { recursive: true, force: true })
+  for (const { root, database } of fixtures.splice(0)) {
+    database?.close()
+    rmSync(root, { recursive: true, force: true })
   }
 })
 
 function createFixture() {
   const root = mkdtempSync(join(tmpdir(), 'cowoo-work-awareness-'))
-  tempDirs.push(root)
+  const fixture: (typeof fixtures)[number] = { root }
+  fixtures.push(fixture)
   const paths = resolveCowooPaths(join(root, '.cowoo'))
   const cowooDb = new CowooDatabase(paths.dbFile)
+  fixture.database = cowooDb
   const repo = new ProjectRepository(cowooDb.db, paths)
   const repoPath = mkdtempSync(join(root, 'repo-'))
   const project = repo.createProject({

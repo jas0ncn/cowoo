@@ -19,7 +19,7 @@ export type DaemonLogEvent =
   | { event: 'starting' | 'log_rotated' }
   | { event: 'listening'; port: number }
   | { event: 'startup_failed' | 'process_failed'; code?: string }
-  | { event: 'stopping'; signal: 'SIGINT' | 'SIGTERM' }
+  | { event: 'stopping'; signal: 'SIGINT' | 'SIGTERM' | 'desktop_disconnect' }
   | { event: 'request_failed'; status: number; route: string; code?: string }
   | {
       event: 'turn_started'

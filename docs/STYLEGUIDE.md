@@ -36,14 +36,14 @@ Never hardcode hex or raw Tailwind palette classes (`bg-zinc-900`, `text-blue-50
 
 ## 3. Typography Scale
 
-General settings accept separate interface and code font family lists and independent interface, message, and code sizes (13px, 14px, and 12px by default). Empty font input uses the system font. Keep window controls at native size and code monospace. macOS users can choose native font smoothing.
+General settings accept separate interface and code font family lists and independent interface, message, and code sizes. The defaults are 16px, 16px, and 14px on Windows, and 13px, 14px, and 12px on other platforms. Empty font input uses the system font. Keep window controls at native size and code monospace. macOS users can choose native font smoothing.
 
 System UI sans (`-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif`) for chrome and prose; monospace (`SF Mono, ui-monospace, Menlo, Consolas, monospace`) strictly for code, file paths, branch names, and command output.
 
 | Step | Size | Usage |
 | :--- | :--- | :--- |
 | Heading | `18px` (`text-lg`) | Empty-state and dialog titles (`font-semibold tracking-tight`) |
-| Body / Chat | `13px` (`text-[13px]`) | Composer input and primary buttons. Primary sidebar navigation rows inherit the configured UI font size (default `13px`). Thread messages use the configured content font size. |
+| Body / Chat | `13px` (`text-[13px]`) | Composer input and primary buttons. Primary sidebar navigation rows inherit the configured UI font size (default `16px` on Windows and `13px` elsewhere). Thread messages use the configured content font size. |
 | Secondary / Code | `12px` (`text-xs`) | Descriptions, timestamps, inline code blocks, tool output |
 | Meta / Section | `11px` (`text-[11px]`) | Sidebar section headers (`font-semibold tracking-wider`), pills |
 | Micro Badge | `10px` (`text-[10px]`) | Engine tags (`claude`, `codex`, `antigravity`), compact counters |

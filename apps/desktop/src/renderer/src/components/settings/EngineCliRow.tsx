@@ -1,5 +1,4 @@
-import { engineDisplayName } from '@cowoo/shared'
-import { agentPermissionModes, enginePreset } from '@cowoo/shared'
+import { agentPermissionModes, engineDisplayName, enginePreset } from '@cowoo/shared'
 import type {
   EngineCliSettings,
   EngineModelCatalog,
@@ -18,13 +17,14 @@ import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
-import { EngineInstallButton } from './EngineInstallButton'
+import { EngineManagement } from './EngineManagement'
 import { EngineVersionStatus } from './EngineVersionStatus'
 import { formatEnvLines, parseEnvLines } from './engine-cli-metadata'
 import { EngineModelsDialog } from './EngineModelsDialog'
 
 interface EngineCliRowProps {
   readonly latestVersion?: string
+  readonly latestManagedVersion?: string
   readonly grip?: ReactNode
   readonly probe: EngineProbeStatus
   readonly settings: EngineCliSettings
@@ -35,6 +35,7 @@ interface EngineCliRowProps {
 export const EngineCliRow = memo(function EngineCliRow({
   grip,
   latestVersion,
+  latestManagedVersion,
   probe,
   settings,
   catalog,
@@ -102,7 +103,6 @@ export const EngineCliRow = memo(function EngineCliRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          {!probe.available && probe.installable && <EngineInstallButton engine={probe.engine} />}
           <EngineModelsDialog probe={probe} label={label} />
           <Button
             variant="ghost"
@@ -124,104 +124,105 @@ export const EngineCliRow = memo(function EngineCliRow({
         </div>
       </div>
 
-      <div id={`${baseId}-settings`}>
-        <FoldContent open={expanded}>
-          <div className="mt-2.5 -mx-4 space-y-3 border-t border-border/70 bg-muted/30 px-4 py-3">
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                label={t('settings.cliExecutable', 'Executable Override')}
-                htmlFor={`${baseId}-exec`}
-              >
-                <Input
-                  id={`${baseId}-exec`}
-                  value={draft.executableOverride}
-                  onChange={(event) =>
-                    setDraft((prev) => ({ ...prev, executableOverride: event.target.value }))
-                  }
-                  placeholder={probe.executablePath ?? preset.command ?? 'custom-acp'}
-                  className="font-mono text-xs"
-                />
-              </FormField>
-
-              <FormField label={t('settings.cliDefaultModel', 'Default Model')}>
-                <ModelSelect
-                  value={settings.defaultModel}
-                  catalog={catalog}
-                  reasoning={modelReasoningControl(
-                    probe.engine,
-                    settings.defaultModel,
-                    catalog,
-                    settings.defaultReasoning,
-                    [],
-                    (defaultReasoning) => void onUpdate({ defaultReasoning })
-                  )}
-                  onChange={(model) =>
-                    void onUpdate({ defaultModel: model, defaultReasoning: null })
-                  }
-                  triggerClassName="text-xs"
-                />
-              </FormField>
-            </div>
-
+      <EngineManagement
+        name={label}
+        probe={probe}
+        settings={settings}
+        latestVersion={latestManagedVersion}
+        onUpdate={onUpdate}
+      />
+      <FoldContent id={`${baseId}-settings`} open={expanded}>
+        <div className="mt-2.5 -mx-4 space-y-3 border-t border-border/70 bg-muted/30 px-4 py-3">
+          <div className="grid grid-cols-2 gap-4">
             <FormField
-              label={t('settings.cliExtraArgs', 'Extra Launch Arguments')}
-              htmlFor={`${baseId}-args`}
+              label={t('settings.cliExecutable', 'Executable Override')}
+              htmlFor={`${baseId}-exec`}
             >
               <Input
-                id={`${baseId}-args`}
-                value={draft.extraArgs}
+                id={`${baseId}-exec`}
+                value={draft.executableOverride}
                 onChange={(event) =>
-                  setDraft((prev) => ({ ...prev, extraArgs: event.target.value }))
+                  setDraft((prev) => ({ ...prev, executableOverride: event.target.value }))
                 }
-                placeholder="--verbose"
+                placeholder={probe.executablePath ?? preset.command ?? 'custom-acp'}
                 className="font-mono text-xs"
               />
             </FormField>
 
-            {agentPermissionModes(probe.engine).includes('auto') && (
-              <div className="flex items-center justify-between gap-4 rounded-lg border border-border/70 bg-card px-3.5 py-2.5">
-                <div className="space-y-0.5">
-                  <div className="text-[13px] font-medium text-foreground">
-                    {t('settings.cliAutoApprove', 'Use Auto mode by default')}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      'settings.cliAutoApproveDesc',
-                      'Let the engine review requests unless the agent has its own permission mode.'
-                    )}
-                  </p>
-                </div>
-                <Switch
-                  checked={settings.autoApprove}
-                  onCheckedChange={(checked) => void onUpdate({ autoApprove: checked })}
-                />
-              </div>
-            )}
-
-            <FormField
-              label={t('settings.cliEnvVars', 'Environment Variables (KEY=VALUE per line)')}
-              htmlFor={`${baseId}-env`}
-            >
-              <textarea
-                id={`${baseId}-env`}
-                rows={2}
-                value={draft.env}
-                onChange={(event) => setDraft((prev) => ({ ...prev, env: event.target.value }))}
-                placeholder="HTTP_PROXY=http://127.0.0.1:7890"
-                className="w-full rounded-md border border-input bg-muted/45 px-2.5 py-1.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <FormField label={t('settings.cliDefaultModel', 'Default Model')}>
+              <ModelSelect
+                value={settings.defaultModel}
+                catalog={catalog}
+                reasoning={modelReasoningControl(
+                  probe.engine,
+                  settings.defaultModel,
+                  catalog,
+                  settings.defaultReasoning,
+                  [],
+                  (defaultReasoning) => void onUpdate({ defaultReasoning })
+                )}
+                onChange={(model) => void onUpdate({ defaultModel: model, defaultReasoning: null })}
+                triggerClassName="text-xs"
               />
             </FormField>
-
-            {dirty && (
-              <div className="flex justify-end">
-                <Button size="sm" disabled={saving} onClick={() => void handleSaveFields()}>
-                  {t('common.save', 'Save')}
-                </Button>
-              </div>
-            )}
           </div>
-        </FoldContent>
-      </div>
+
+          <FormField
+            label={t('settings.cliExtraArgs', 'Extra Launch Arguments')}
+            htmlFor={`${baseId}-args`}
+          >
+            <Input
+              id={`${baseId}-args`}
+              value={draft.extraArgs}
+              onChange={(event) => setDraft((prev) => ({ ...prev, extraArgs: event.target.value }))}
+              placeholder="--verbose"
+              className="font-mono text-xs"
+            />
+          </FormField>
+
+          {agentPermissionModes(probe.engine).includes('auto') && (
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border/70 bg-card px-3.5 py-2.5">
+              <div className="space-y-0.5">
+                <div className="text-[13px] font-medium text-foreground">
+                  {t('settings.cliAutoApprove', 'Use Auto mode by default')}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    'settings.cliAutoApproveDesc',
+                    'Let the engine review requests unless the agent has its own permission mode.'
+                  )}
+                </p>
+              </div>
+              <Switch
+                checked={settings.autoApprove}
+                onCheckedChange={(checked) => void onUpdate({ autoApprove: checked })}
+              />
+            </div>
+          )}
+
+          <FormField
+            label={t('settings.cliEnvVars', 'Environment Variables (KEY=VALUE per line)')}
+            htmlFor={`${baseId}-env`}
+          >
+            <textarea
+              id={`${baseId}-env`}
+              rows={2}
+              value={draft.env}
+              onChange={(event) => setDraft((prev) => ({ ...prev, env: event.target.value }))}
+              placeholder="HTTP_PROXY=http://127.0.0.1:7890"
+              className="w-full rounded-md border border-input bg-muted/45 px-2.5 py-1.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </FormField>
+
+          {dirty && (
+            <div className="flex justify-end">
+              <Button size="sm" disabled={saving} onClick={() => void handleSaveFields()}>
+                {t('common.save', 'Save')}
+              </Button>
+            </div>
+          )}
+        </div>
+      </FoldContent>
     </div>
   )
 })

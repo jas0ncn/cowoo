@@ -7,6 +7,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { buildCowooMcpStdioSpecs } from '../../mcp/cowoo-mcp-launcher.js'
 import {
+  configuredEngineExecutable,
   engineDisplayName,
   resolveThreadAgent,
   type Agent,
@@ -132,6 +133,7 @@ export async function buildThreadTurnInput(
   signal: AbortSignal
 ): Promise<AgentTurnInput> {
   const { project, thread, teammates, agent } = params
+  const engineCli = deps.engineSettingsStore?.get(agent.engine)
   const { root: cwd, mounts } = fileWorkspace(deps.paths, project, thread)
   let inheritedInstructions
   if (thread.workspaceMode === 'worktree') {
@@ -185,7 +187,6 @@ export async function buildThreadTurnInput(
     typeof checkpoint.sid === 'string'
       ? { tid: checkpoint.tid, sid: checkpoint.sid }
       : undefined
-  const engineCli = deps.engineSettingsStore?.get(agent.engine)
   const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
   const extraArgs = engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
 
@@ -228,7 +229,7 @@ export async function buildThreadTurnInput(
     forkSession: forkAt ? true : params.forkSession,
     forkAt: forkAt?.tid,
     ...currentAgentTurnModel(deps, effectiveAgent, params.reasoning),
-    executableOverride: engineCli?.executableOverride,
+    executableOverride: configuredEngineExecutable(engineCli),
     extraArgs,
     env: extraEnv,
     permissionMode: currentAgentPermission(deps, effectiveAgent),

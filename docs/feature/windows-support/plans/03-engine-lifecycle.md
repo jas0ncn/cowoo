@@ -1,0 +1,16 @@
+# 03. Engine discovery and lifecycle
+
+Give probing and launch a consistent view of Windows native executables and supported npm shims. Keep user overrides and external CLIs authoritative where applicable. Define shared operation and install preview contracts with the settings agent. Give the daemon ownership of background install/update status, duplicate requests, staging, version selection, and in-use uninstall protection. Verify vendor sources and preserve the prior usable engine on failure.
+
+**Acceptance:** A supported external CLI can be detected and launched. The operation status is readable after the initiating client disconnects. A repeat request reuses the operation. Failed activation leaves the previous version usable. Active work retains its engine version. Uninstall only touches Cowoo-managed files and refuses while active.
+
+**Progress:** Delivered by `engine`. The coordinator accepted the code and automated checks.
+
+- Agreed with the coordinator on a daemon-owned install preview, an async operation response, and a query for the latest state per engine. Managed selection is separate from the user's executable override.
+- The coordinator reran 47 targeted tests for npm shims, adapters, installation, and operation state on Windows. The agent's final 55-test run also covered HTTP acceptance and disconnect behavior, engine settings, quota, and managed file cleanup. Workspace build, typecheck, and lint passed after the Codex adapter line limit was fixed.
+- The agent verified vendor release metadata for Windows x64 and macOS x64 and ARM64. The initial install and launch checks used local fixtures. Old managed versions are retained until managed uninstall to keep all pinned tasks safe.
+- An isolated staged Windows daemon accepted authenticated preview and status queries over loopback, rejected the same preview query without its token, and cleaned up its runtime file on shutdown.
+- A follow-up separates managed update results from the selected external CLI, uses the managed installer release source, and refreshes probes and quota state on environment changes. The agent passed 20 focused tests for those cases and related engine behavior.
+- Desktop navigation leaves operations running. On daemon shutdown, the installer now aborts supported network and subprocess work, cleans up staged files, and waits for jobs to settle. The agent passed 15 operation and installer tests covering this follow-up.
+- A cold Windows DSH install exceeded the daemon's npm process deadline while still receiving dependencies. The installer keeps npm's per-request timeout and daemon shutdown cancellation. DSH dependencies on Windows and macOS prefer the npm mirror at `registry.npmmirror.com` and retry against the official registry with a clean staged dependency tree. The DSH release and its integrity still come from the official registry.
+- An isolated mirror-backed Windows install completed the npm dependency step in about 13 minutes, downloaded the verified Node.js runtime, and installed DSH `0.2.2-rc.5` after its version check passed. Automated fallback checks cover Windows x64 and macOS x64 and ARM64. Live macOS installation and live installation of the other engines remain unverified.

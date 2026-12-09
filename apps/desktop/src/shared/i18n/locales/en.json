@@ -2,7 +2,8 @@
   "app": {
     "name": "Cowoo",
     "tagline": "Get work done with your AI team.",
-    "loadingWorkspace": "Loading workspace..."
+    "loadingWorkspace": "Loading workspace...",
+    "windowsDataUnavailable": "Cowoo needs a private folder it can write to. Check that your local app data folder is writable. If you set COWOO_HOME, choose a folder only your account and system administrators can access."
   },
   "menu": {
     "about": "About Cowoo",
@@ -411,6 +412,44 @@
     "submitAll": "Submit ({{answered}}/{{total}})",
     "submitAnswer": "Submit"
   },
+  "engineManagement": {
+    "update": "Update",
+    "uninstall": "Uninstall",
+    "installTitle": "Install {{name}}?",
+    "updateTitle": "Update {{name}}?",
+    "uninstallTitle": "Uninstall {{name}}?",
+    "installDescription": "You can return to the workspace while Cowoo installs this engine.",
+    "updateDescription": "Cowoo downloads and verifies the new managed version in the background. Running tasks keep their current version.",
+    "uninstallDescription": "This removes the version installed by Cowoo. Your external installations and provider sign-in are kept.",
+    "previewFailed": "Installation details could not be loaded.",
+    "previewLoading": "Loading installation details…",
+    "npmSourceWithPackage": "npm registry ({{packageName}})",
+    "npmSource": "npm registry",
+    "antigravitySource": "Google Antigravity",
+    "cursorSource": "Cursor",
+    "downloadSource": "Download source",
+    "installDirectory": "Your Cowoo engine folder",
+    "downloadRuntime": "Cowoo will also install Node.js for this engine.",
+    "selectAfterInstall": "After verification, Cowoo will use this version for new tasks.",
+    "keepSelection": "Cowoo will keep using your currently selected version.",
+    "providerSignIn": "Sign in through the provider’s CLI if prompted.",
+    "updating": "Updating…",
+    "uninstalling": "Uninstalling…",
+    "inUse": "Finish tasks using this engine before uninstalling it.",
+    "downloadFailed": "Could not download the engine. Try again.",
+    "operationFailed": "The engine operation failed. Try again.",
+    "notInstalled": "Cowoo does not have a managed version of this engine.",
+    "alreadyInstalled": "Cowoo already manages a version of this engine.",
+    "requestFailed": "Could not start the engine operation. Try again.",
+    "installed": "Managed version installed.",
+    "updated": "Managed version updated.",
+    "uninstalled": "Managed version uninstalled.",
+    "overrideSelection": "Your executable override takes priority. Clear it to choose a different version.",
+    "engineSource": "Engine version for new tasks",
+    "externalVersion": "Detect external CLI",
+    "managedVersion": "Cowoo managed ({{version}})",
+    "selectionFailed": "Could not change the engine version. Try again."
+  },
   "engineNames": {
     "claude": "Claude Code",
     "codex": "Codex",
@@ -587,6 +626,9 @@
     "connectorsNav": "Connectors"
   },
   "updates": {
+    "windowsSignatureUnverified": "The Windows installer signature could not be verified.",
+    "windowsDaemonRunning": "Cowoo could not shut down its background service cleanly. Close any other Cowoo windows and try again.",
+    "windowsSignerUnrecognized": "The Windows installer signer is not recognized.",
     "groupTitle": "Updates",
     "title": "Software Update",
     "currentVersion": "Current version: v{{version}}",

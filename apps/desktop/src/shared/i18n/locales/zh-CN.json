@@ -2,7 +2,8 @@
   "app": {
     "name": "Cowoo",
     "tagline": "有活儿，和 AI 队友一起干。",
-    "loadingWorkspace": "正在加载工作区…"
+    "loadingWorkspace": "正在加载工作区…",
+    "windowsDataUnavailable": "Cowoo 需要一个可写入的私有文件夹。请检查本地应用数据文件夹是否可写入。如果设置了 COWOO_HOME，请选择只有你的账户和系统管理员可以访问的文件夹。"
   },
   "menu": {
     "about": "关于 Cowoo",
@@ -411,6 +412,44 @@
     "submitAll": "提交全部 ({{answered}}/{{total}})",
     "submitAnswer": "提交回答"
   },
+  "engineManagement": {
+    "update": "更新",
+    "uninstall": "卸载",
+    "installTitle": "安装 {{name}}？",
+    "updateTitle": "更新 {{name}}？",
+    "uninstallTitle": "卸载 {{name}}？",
+    "installDescription": "Cowoo 安装此引擎时，你可以返回工作区。",
+    "updateDescription": "Cowoo 会在后台下载并验证新的托管版本。正在运行的任务会继续使用当前版本。",
+    "uninstallDescription": "此操作会移除 Cowoo 安装的版本。外部安装和提供方的登录状态会保留。",
+    "previewFailed": "无法加载安装详情。",
+    "previewLoading": "正在加载安装详情…",
+    "npmSourceWithPackage": "npm 软件包仓库（{{packageName}}）",
+    "npmSource": "npm 软件包仓库",
+    "antigravitySource": "Google Antigravity",
+    "cursorSource": "Cursor",
+    "downloadSource": "下载来源",
+    "installDirectory": "你的 Cowoo 引擎文件夹",
+    "downloadRuntime": "Cowoo 还会为此引擎安装 Node.js。",
+    "selectAfterInstall": "验证通过后，Cowoo 会将此版本用于新任务。",
+    "keepSelection": "Cowoo 会继续使用你当前选择的版本。",
+    "providerSignIn": "如果出现登录提示，请通过提供方的 CLI 登录。",
+    "updating": "正在更新…",
+    "uninstalling": "正在卸载…",
+    "inUse": "请先结束使用此引擎的任务，再卸载。",
+    "downloadFailed": "无法下载引擎。请重试。",
+    "operationFailed": "引擎操作失败。请重试。",
+    "notInstalled": "Cowoo 没有此引擎的托管版本。",
+    "alreadyInstalled": "Cowoo 已在管理此引擎的一个版本。",
+    "requestFailed": "无法启动引擎操作。请重试。",
+    "installed": "托管版本已安装。",
+    "updated": "托管版本已更新。",
+    "uninstalled": "托管版本已卸载。",
+    "overrideSelection": "你指定的可执行文件优先生效。清除该设置后可以选择其他版本。",
+    "engineSource": "新任务使用的引擎版本",
+    "externalVersion": "检测外部 CLI",
+    "managedVersion": "Cowoo 托管（{{version}}）",
+    "selectionFailed": "无法更改引擎版本。请重试。"
+  },
   "engineNames": {
     "claude": "Claude Code",
     "codex": "Codex",
@@ -587,6 +626,9 @@
     "connectorsNav": "连接器"
   },
   "updates": {
+    "windowsSignatureUnverified": "无法验证 Windows 安装程序的签名。",
+    "windowsDaemonRunning": "Cowoo 未能正常关闭后台服务。请关闭其他 Cowoo 窗口后重试。",
+    "windowsSignerUnrecognized": "无法识别 Windows 安装程序的签名者。",
     "groupTitle": "更新",
     "title": "更新",
     "currentVersion": "当前版本：v{{version}}",

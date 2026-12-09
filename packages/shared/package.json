@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./windows-private-data": {
+      "types": "./dist/platform/windows-private-data.d.ts",
+      "import": "./dist/platform/windows-private-data.js"
     }
   },
   "scripts": {

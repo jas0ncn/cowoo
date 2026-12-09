@@ -1,9 +1,13 @@
+import { isDeepStrictEqual } from 'node:util'
 import {
   CreateCustomEngineSchema,
+  configuredEngineExecutable,
   EngineKindSchema,
   EngineOrderInputSchema,
   EngineQuotaRefreshInputSchema,
+  type EngineVersionUpdatesResponse,
   InspectPathsInputSchema,
+  StartEngineOperationSchema,
   UpdateEngineCliSettingsInputSchema,
   UpdateProjectInputSchema
 } from '@cowoo/shared'
@@ -18,6 +22,8 @@ import {
 } from '@cowoo/agent-engine'
 import type { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
 import type { EngineInstaller } from '../engines/engine-installer.js'
+import type { EngineOperations } from '../engines/engine-operations.js'
+import { checkManagedEngineUpdates } from '../engines/managed-engine-updates.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { inspectRepoPaths } from '../workspace/workspace-provisioner.js'
 import { readJsonBody } from './daemon-route-helpers.js'
@@ -27,7 +33,8 @@ export function registerProjectAndSettingsRoutes(
   repository: ProjectRepository,
   engineSettingsStore: EngineSettingsStore,
   engineQuotaService?: EngineQuotaService,
-  engineInstaller?: EngineInstaller
+  engineInstaller?: EngineInstaller,
+  engineOperations?: EngineOperations
 ): () => ReturnType<typeof probeInstalledEngines> {
   type Probes = Awaited<ReturnType<typeof probeInstalledEngines>>
   const ordered = (list: Probes) => {
@@ -41,7 +48,10 @@ export function registerProjectAndSettingsRoutes(
       .map((p) => p.engine)
   let probes: ReturnType<typeof probeInstalledEngines> | undefined
   const refreshProbes = () => {
-    const pending: Promise<Probes> = probeInstalledEngines(engineSettingsStore.getAll())
+    const pending: Promise<Probes> = probeInstalledEngines(
+      engineSettingsStore.getAll(),
+      engineInstaller?.resolveInstalledNode
+    )
       .then((list) => {
         if (probes === pending) {
           engineSettingsStore.reorder(activeOrder(list))
@@ -119,8 +129,20 @@ export function registerProjectAndSettingsRoutes(
   })
 
   app.get('/api/settings/engines/updates', async (c) => {
-    const updates = await checkEngineUpdates(await (probes ?? refreshProbes()))
-    return c.json({ updates })
+    const detected = await (probes ?? refreshProbes())
+    const settings = engineSettingsStore.getAll()
+    const external = detected.filter((probe) => {
+      const engine = settings[probe.engine]
+      return (
+        !engine?.managedInstallation ||
+        configuredEngineExecutable(engine) !== engine.managedInstallation.executablePath
+      )
+    })
+    const [updates, managedUpdates] = await Promise.all([
+      checkEngineUpdates(external),
+      checkManagedEngineUpdates(settings)
+    ])
+    return c.json({ updates, managedUpdates } satisfies EngineVersionUpdatesResponse)
   })
 
   app.get('/api/settings/engines', async (c) => {
@@ -139,33 +161,42 @@ export function registerProjectAndSettingsRoutes(
     return c.json({ settings: engineSettingsStore.getAll(), engines }, 201)
   })
 
-  app.post('/api/settings/engines/:engine/install', async (c) => {
+  app.get('/api/settings/engines/operations', (c) => {
+    return c.json({ operations: engineOperations?.list() ?? [] })
+  })
+
+  app.get('/api/settings/engines/:engine/install-preview', async (c) => {
     const engine = EngineKindSchema.safeParse(c.req.param('engine'))
     if (!engine.success || !engineInstaller?.supports(engine.data)) {
-      return c.json(
-        { error: 'Automatic installation is unavailable for this engine on this platform.' },
-        400
-      )
+      return c.json({ error: 'Managed installation is unavailable for this engine.' }, 400)
     }
-    try {
-      const before = await refreshProbes()
-      if (before.some((probe) => probe.engine === engine.data && probe.available)) {
-        return c.json({ settings: engineSettingsStore.getAll(), engines: before })
-      }
-      const previousOverride = engineSettingsStore.get(engine.data).executableOverride
-      const executableOverride = await engineInstaller.install(engine.data)
-      if (engineSettingsStore.get(engine.data).executableOverride === previousOverride) {
-        engineSettingsStore.update(engine.data, { executableOverride, enabled: true })
-      }
-      const engines = await refreshProbes()
-      engineQuotaService?.onSettingsChanged()
-      return c.json({ settings: engineSettingsStore.getAll(), engines })
-    } catch (error) {
-      return c.json(
-        { error: error instanceof Error ? error.message : 'Engine installation failed.' },
-        502
-      )
+    const preview = await engineOperations?.preview(engine.data)
+    if (!preview)
+      return c.json({ error: 'Managed installation is unavailable for this engine.' }, 400)
+    return c.json({ preview })
+  })
+
+  app.post('/api/settings/engines/:engine/operations', async (c) => {
+    const engine = EngineKindSchema.safeParse(c.req.param('engine'))
+    if (!engine.success || !engineOperations || !engineInstaller?.supports(engine.data)) {
+      return c.json({ error: 'Managed installation is unavailable for this engine.' }, 400)
     }
+    const body = await readJsonBody(c)
+    if (!body.ok) return body.response
+    const input = StartEngineOperationSchema.safeParse(body.data)
+    if (!input.success) return c.json({ error: 'Unknown engine operation.' }, 400)
+    const operation = engineOperations.start(
+      engine.data,
+      input.data.kind,
+      () => {
+        probes = undefined
+        engineQuotaService?.onSettingsChanged()
+      },
+      input.data.requestId
+    )
+    if (!operation)
+      return c.json({ error: 'An operation is already running for this engine.' }, 409)
+    return c.json({ operation }, 202)
   })
 
   app.put('/api/settings/engines/order', async (c) => {
@@ -196,16 +227,18 @@ export function registerProjectAndSettingsRoutes(
     if (!engineSettingsStore.getAll()[engineParsed.data])
       return c.json({ error: 'Unknown engine' }, 404)
     const previous = engineSettingsStore.get(engineParsed.data)
+    if (bodyParsed.data.preferredSource === 'managed' && !previous.managedInstallation)
+      return c.json({ error: 'This engine has no managed installation.' }, 409)
     try {
       const updated = engineSettingsStore.update(engineParsed.data, bodyParsed.data)
-      const engines = await (previous.executableOverride !== updated.executableOverride || !probes
+      const executableChanged =
+        configuredEngineExecutable(previous) !== configuredEngineExecutable(updated)
+      const environmentChanged = !isDeepStrictEqual(previous.env, updated.env)
+      const engines = await (executableChanged || environmentChanged || !probes
         ? refreshProbes()
         : probes)
       if (previous.enabled !== updated.enabled) engineSettingsStore.reorder(activeOrder(engines))
-      if (
-        previous.enabled !== updated.enabled ||
-        previous.executableOverride !== updated.executableOverride
-      ) {
+      if (previous.enabled !== updated.enabled || executableChanged || environmentChanged) {
         engineQuotaService?.onSettingsChanged()
       }
       return c.json({ settings: engineSettingsStore.getAll(), engines: ordered(engines) })

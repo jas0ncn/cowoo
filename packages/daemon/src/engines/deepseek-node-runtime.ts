@@ -1,7 +1,7 @@
 import { chmod, mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readEngineVersion } from '@cowoo/agent-engine'
-import { downloadFile, unpackTarball } from './engine-install-sources.js'
+import { downloadFile, unpackTarball } from './engine-download.js'
 
 const version = 'v24.18.1'
 const checksums = {
@@ -18,48 +18,78 @@ async function isFile(path: string): Promise<boolean> {
   )
 }
 
-export async function prepareDeepSeekNodeRuntime(
-  engineDir: string,
-  platform = process.platform,
-  arch = process.arch
-): Promise<string | undefined> {
+function runtimeInstallation(engineDir: string, platform: NodeJS.Platform, arch: string) {
   if ((platform !== 'darwin' && platform !== 'win32') || (arch !== 'arm64' && arch !== 'x64'))
     return
   const windows = platform === 'win32'
   const runtime = `node-${version}-${platform}-${arch}`
-  const archive = windows ? `win-${arch}/node.exe` : `${runtime}.tar.gz`
-  const target = join(engineDir, runtime)
   const executableName = windows ? 'node.exe' : 'node'
-  const executable = join(target, executableName)
-  if (await isFile(executable)) return executable
+  const target = join(engineDir, runtime)
+  return {
+    windows,
+    runtime,
+    archive: windows ? `win-${arch}/node.exe` : `${runtime}.tar.gz`,
+    checksum: checksums[`${platform}-${arch}`],
+    target,
+    executableName,
+    executable: join(target, executableName)
+  }
+}
+
+export async function installedDeepSeekNodeRuntime(engineDir: string): Promise<string | undefined> {
+  const installation = runtimeInstallation(engineDir, process.platform, process.arch)
+  if (installation && (await isFile(installation.executable))) return installation.executable
+}
+
+export async function prepareDeepSeekNodeRuntime(
+  engineDir: string,
+  signal?: AbortSignal,
+  platform = process.platform,
+  arch = process.arch
+): Promise<string | undefined> {
+  const installation = runtimeInstallation(engineDir, platform, arch)
+  if (!installation) return
+  signal?.throwIfAborted()
+  const { windows, runtime, archive, target, executableName, executable, checksum } = installation
+  if (await isFile(executable)) {
+    signal?.throwIfAborted()
+    return executable
+  }
 
   await mkdir(engineDir, { recursive: true })
   const stage = await mkdtemp(join(engineDir, '.node-'))
+  let promoted = false
   try {
     const payload = join(stage, windows ? executableName : 'node.tar.gz')
     await downloadFile(
       `https://nodejs.org/dist/${version}/${archive}`,
       payload,
-      { algorithm: 'sha256', digest: checksums[`${platform}-${arch}`] },
-      120_000
+      { algorithm: 'sha256', digest: checksum },
+      120_000,
+      signal
     )
     const candidate = join(stage, executableName)
     if (!windows) {
-      await unpackTarball(payload, stage, [`${runtime}/bin/node`])
+      await unpackTarball(payload, stage, [`${runtime}/bin/node`], signal)
       await rename(join(stage, runtime, 'bin', 'node'), candidate)
       await chmod(candidate, 0o755)
       await rm(join(stage, runtime), { recursive: true, force: true })
       await rm(payload)
     }
-    if ((await readEngineVersion(candidate)) !== version)
+    const downloadedVersion = await readEngineVersion(candidate, undefined, undefined, signal)
+    signal?.throwIfAborted()
+    if (downloadedVersion !== version)
       throw new Error('The downloaded Node.js runtime for DeepSeek Harness could not start.')
     try {
       await rename(stage, target)
+      promoted = true
     } catch (error) {
       if (!(await isFile(executable))) throw error
     }
-    return executable
   } finally {
     await rm(stage, { recursive: true, force: true })
   }
+  if (signal?.aborted && promoted) await rm(target, { recursive: true, force: true })
+  signal?.throwIfAborted()
+  return executable
 }

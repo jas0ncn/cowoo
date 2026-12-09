@@ -1,19 +1,20 @@
 import {
   existsSync,
-  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
-  readlinkSync,
   realpathSync,
   rmSync,
-  statSync,
-  symlinkSync,
-  unlinkSync
+  statSync
 } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { ProjectSubdirectory } from '@cowoo/shared'
 import { threadWorkspaceDir, type CowooPaths } from '../paths/cowoo-paths.js'
+import {
+  checkWorkspaceDirectory,
+  ensureWorkspaceMount,
+  removeStaleWorkspaceMounts
+} from './workspace-mount.js'
 
 const IGNORED_SUBDIRS = new Set([
   '.git',
@@ -172,27 +173,10 @@ export function ensureLocalThreadWorkspace(
   mountName?: string
 ): string {
   const workspaceRoot = threadWorkspaceDir(paths, threadId)
-  mkdirSync(workspaceRoot, { recursive: true })
-
+  checkWorkspaceDirectory(paths.rootDir, workspaceRoot, true)
   const linkName = mountName || basename(targetAbsPath)
-  const linkPath = join(workspaceRoot, linkName)
-  const resolvedTarget = resolve(targetAbsPath)
-
-  for (const entry of readdirSync(workspaceRoot)) {
-    if (entry === linkName) continue
-    const entryPath = join(workspaceRoot, entry)
-    if (lstatSync(entryPath).isSymbolicLink()) unlinkSync(entryPath)
-  }
-
-  const info = lstatSync(linkPath, { throwIfNoEntry: false })
-  if (info) {
-    if (!info.isSymbolicLink()) {
-      throw new Error(`Workspace mount path already exists: ${linkPath}`)
-    }
-    if (resolve(workspaceRoot, readlinkSync(linkPath)) === resolvedTarget) return workspaceRoot
-    unlinkSync(linkPath)
-  }
-  symlinkSync(resolvedTarget, linkPath, 'dir')
+  ensureWorkspaceMount(paths.rootDir, workspaceRoot, linkName, targetAbsPath)
+  removeStaleWorkspaceMounts(workspaceRoot, [linkName])
   return workspaceRoot
 }
 
@@ -202,7 +186,8 @@ export function ensureLocalThreadWorkspace(
  */
 export function removeLocalThreadWorkspace(paths: CowooPaths, threadId: string): void {
   const workspaceRoot = threadWorkspaceDir(paths, threadId)
-  if (existsSync(workspaceRoot)) {
+  if (checkWorkspaceDirectory(paths.rootDir, workspaceRoot)) {
+    removeStaleWorkspaceMounts(workspaceRoot, [])
     rmSync(workspaceRoot, { recursive: true, force: true })
   }
 }
