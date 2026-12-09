@@ -2,6 +2,26 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.13.1] - 2026-12-09
+
+Changes since `v0.13.0`:
+
+### Features
+
+- **desktop:** add thread archive UI, readonly view, undo toast, and 9-locale copy (cdbddd7)
+- **daemon:** add thread archive lifecycle, busy guard, write protection, and mention ranking (a441b39)
+- **shared:** add thread archive schemas and archived session mention fields (36455c8)
+- refresh the AI team tagline across locales (881c265)
+
+### Bug Fixes
+
+- fork agent sessions at completed turn checkpoints (4b82674)
+- **website:** render inline mentions in chat previews (253bf05)
+
+### Documentation
+
+- document task thread archiving semantics and daemon contract (b21ffda)
+
 ## [v0.13.0] - 2026-12-09
 
 Changes since `v0.12.0`:
