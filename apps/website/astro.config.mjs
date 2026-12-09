@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, LOCALES, SITE_URL } from './src/i18n/config.ts'
 
 export default defineConfig({
   site: SITE_URL,
+  server: { port: 4322 },
   build: { format: 'directory' },
   devToolbar: { enabled: false },
   i18n: {

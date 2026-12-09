@@ -1,4 +1,0 @@
-# The website is its own pnpm root. The repository workspace excludes apps/website, so site
-# dependencies stay out of the desktop lockfile and the desktop release install.
-allowBuilds:
-  esbuild: true

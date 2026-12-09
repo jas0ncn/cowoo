@@ -49,20 +49,15 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: apps/website/pnpm-lock.yaml
 
-      # apps/website is a standalone pnpm project with its own lockfile (see apps/website/README.md).
       - name: Install website dependencies
-        working-directory: apps/website
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --filter @cowoo/website...
 
       - name: Check locale catalogs and Astro types
-        working-directory: apps/website
-        run: pnpm check
+        run: pnpm --filter @cowoo/website check
 
       - name: Build website
-        working-directory: apps/website
-        run: pnpm build
+        run: pnpm --filter @cowoo/website build
 
       - name: Deploy apps/website
         env:

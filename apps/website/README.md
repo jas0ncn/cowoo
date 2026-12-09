@@ -3,17 +3,15 @@
 The public site at [cowoo.dev](https://cowoo.dev): a static, multilingual [Astro](https://astro.build) site with no
 UI framework. It deploys to Cloudflare Pages from `dist/`.
 
-This folder is a **standalone pnpm project**. The repository workspace excludes it (`!apps/website` in the root
-`pnpm-workspace.yaml`), so website dependencies never enter the desktop lockfile or the desktop release install.
-Run every command below from `apps/website`. Build from a full checkout of the repository: the mockups read the
-desktop app's locale catalogs (see "Mockups" below).
+This folder is a workspace package (`@cowoo/website`) in the root pnpm workspace. Build from a full checkout of the
+repository: the mockups read the desktop app's locale catalogs (see "Mockups" below).
 
 ```bash
-pnpm install
-pnpm dev        # http://localhost:4321
-pnpm check      # locale catalog check + astro check (TypeScript 6; astro check does not support 7 yet)
-pnpm build      # static output in dist/
-pnpm preview
+pnpm install                       # from repo root
+pnpm dev:website                   # http://localhost:4322
+pnpm --filter @cowoo/website check # locale catalog check + astro check (TypeScript 6; astro check does not support 7 yet)
+pnpm --filter @cowoo/website build # static output in apps/website/dist/
+pnpm --filter @cowoo/website preview
 ```
 
 ## Layout
