@@ -22,8 +22,7 @@ const memory = [1, 2, 3, 4].map((n) => `- ${t(`scene.growth.mem.${n}` as Paramet
 <div class="scene stack" aria-hidden="true">
   <div class="panel chat" data-step style="--s: 0">
     <UserMessage
-      locale={locale}
-      recipients={[{ name: AGENTS.ops, tone: 'purple' }]}
+      recipients={[AGENTS.ops]}
       text={t('scene.growth.fix')}
     />
     <AgentMessage

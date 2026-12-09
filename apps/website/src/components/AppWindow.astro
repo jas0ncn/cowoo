@@ -134,8 +134,7 @@ const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idl
     <div class="w-thread chat">
       <div data-seq style="--q: 0">
         <UserMessage
-          locale={locale}
-          recipients={[{ name: AGENTS.research, tone: 'green' }]}
+          recipients={[AGENTS.research]}
           text={t('mock.user')}
         />
       </div>

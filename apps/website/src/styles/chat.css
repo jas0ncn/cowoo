@@ -1,5 +1,5 @@
 /* Chat primitives that mirror apps/desktop/src/renderer/src/components/thread:
-   MessageItem, MessageTurnStatus, MessageAssigneeRow, ExecutionTraceFold, ToolTraceRow and
+   MessageItem, MessageTurnStatus, ExecutionTraceFold, ToolTraceRow and
    HandoffTimelineItem. Tailwind text-* sizes carry the app's 13/14 type scale (--ui-type-scale);
    chat text itself is the unscaled 14px content size. */
 
@@ -17,7 +17,7 @@
   }
 }
 
-/* User message: "Assigned to" row above a right-aligned bubble */
+/* User message */
 .ch-user {
   display: flex;
   flex-direction: column;
@@ -25,27 +25,8 @@
   gap: 4px;
   padding-block: 8px;
 }
-.ch-assigned {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-}
-.ch-assigned > span:first-child {
-  color: var(--muted-foreground);
-  font-size: calc(11px * var(--ui-type-scale));
-}
-.ch-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px 2px 4px;
-  border: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
-  border-radius: 99px;
-  background: var(--card);
-  color: var(--foreground);
-  font-size: calc(11px * var(--ui-type-scale));
+.ch-mention {
+  color: var(--brand-text);
   font-weight: 500;
 }
 .ch-bubble {

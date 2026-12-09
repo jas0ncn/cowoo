@@ -12,20 +12,11 @@ interface Props {
 const { locale } = Astro.props
 const t = useTranslations(locale)
 const a = useAppStrings(locale)
-
-// What the chat shows when a request is assigned to several agents: one message per assignee, all
-// running at once. Each is collapsed to its one-line trace summary, which is the app's default view,
-// and an agent that has not started a tool yet shows "Thinking..." without the fold chevron.
-const recipients = [
-  { name: AGENTS.research, tone: 'green' },
-  { name: AGENTS.product, tone: 'orange' },
-  { name: AGENTS.ops, tone: 'purple' }
-] as const
 ---
 
 <div class="scene chat-pane" aria-hidden="true">
   <div data-step style="--s: 0">
-    <UserMessage locale={locale} recipients={[...recipients]} text={t('scene.parallel.request')} />
+    <UserMessage recipients={[AGENTS.research, AGENTS.product, AGENTS.ops]} text={t('scene.parallel.request')} />
   </div>
   <div data-step style="--s: 1">
     <AgentMessage

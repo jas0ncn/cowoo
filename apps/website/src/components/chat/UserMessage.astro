@@ -1,39 +1,14 @@
 ---
-import Avatar from '../Avatar.astro'
-import { useAppStrings } from '../../i18n/app-strings'
-
-type Tone = 'blue' | 'green' | 'orange' | 'purple'
-
 interface Props {
-  locale: string
-  /** Agents the message was dispatched to (components/thread/MessageAssigneeRow.tsx). */
-  recipients: { name: string; tone: Tone }[]
-  /** Plain message text. Rich content, such as diff quote cards, goes in the default slot. */
-  text?: string
-  /** Direct chats have a fixed recipient, so the app shows no "Assigned to" row there. */
-  direct?: boolean
+  recipients?: string[]
+  text: string
 }
 
-const { locale, recipients = [], text, direct = false } = Astro.props
-const a = useAppStrings(locale)
+const { recipients = [], text } = Astro.props
 ---
 
 <div class="ch-user">
-  {
-    !direct && (
-      <div class="ch-assigned">
-        <span>{a('workspace.assignedTo')}</span>
-        {recipients.map((agent) => (
-          <span class="ch-chip">
-            <Avatar size="xs" tone={agent.tone} name={agent.name} />
-            {agent.name}
-          </span>
-        ))}
-      </div>
-    )
-  }
   <div class="ch-bubble">
-    <slot />
-    {text && <p>{text}</p>}
+    <p>{recipients.map((name) => <><span class="ch-mention">@{name}</span>{' '}</>)}{text}</p>
   </div>
 </div>
