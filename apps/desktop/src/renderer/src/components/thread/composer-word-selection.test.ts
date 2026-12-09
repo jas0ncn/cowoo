@@ -1,10 +1,20 @@
-import { EditorState } from '@codemirror/state'
-import type { EditorView } from '@codemirror/view'
+import { EditorState, RangeSet, RangeValue } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
 import { wordBoundary, wordRangeAt, wordSelectionKeymap } from './composer-word-selection'
 
-function editor(doc: string, anchor = doc.length) {
-  let state = EditorState.create({ doc, selection: { anchor } })
+class AtomicRange extends RangeValue {}
+const atomicValue = new AtomicRange()
+
+function editor(doc: string, anchor = doc.length, atoms: readonly [number, number][] = []) {
+  const extensions = atoms.length
+    ? [
+        EditorView.atomicRanges.of(() =>
+          RangeSet.of(atoms.map(([from, to]) => atomicValue.range(from, to)))
+        )
+      ]
+    : []
+  let state = EditorState.create({ doc, selection: { anchor }, extensions })
   const view = {
     get state() {
       return state
@@ -87,5 +97,26 @@ describe('composer word selection', () => {
     const forward = editor('中文测试 abc', 2)
     expect(run('Mod-Delete', forward)).toBe(true)
     expect(forward.state.doc.toString()).toBe('中文 abc')
+  })
+
+  it('deletes and skips entire atomic mention ranges without exposing raw tags', () => {
+    const mention = '<mention>@Lead<mention>'
+    const backwardWithSpace = editor(`${mention} `, mention.length + 1, [[0, mention.length]])
+    expect(run('Mod-Backspace', backwardWithSpace)).toBe(true)
+    expect(backwardWithSpace.state.doc.toString()).toBe('')
+
+    const backwardAdjacent = editor(mention, mention.length, [[0, mention.length]])
+    expect(run('Mod-Backspace', backwardAdjacent)).toBe(true)
+    expect(backwardAdjacent.state.doc.toString()).toBe('')
+
+    const forward = editor(`${mention} hi`, 0, [[0, mention.length]])
+    expect(run('Mod-Delete', forward)).toBe(true)
+    expect(forward.state.doc.toString()).toBe(' hi')
+
+    const move = editor(`hi ${mention} bye`, `hi ${mention} `.length, [[3, 3 + mention.length]])
+    expect(run('Mod-ArrowLeft', move)).toBe(true)
+    expect(move.state.selection.main.head).toBe(3)
+    expect(run('Mod-ArrowRight', move)).toBe(true)
+    expect(move.state.selection.main.head).toBe(3 + mention.length)
   })
 })
