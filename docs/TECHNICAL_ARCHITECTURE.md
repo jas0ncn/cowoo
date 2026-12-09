@@ -240,6 +240,12 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 * **External Session Settings**: `PATCH /api/settings/external-sessions?includeSources=false` returns only the saved `settings` for policy-only updates and skips source discovery. The default response and updates to enabled source groups return `settings` and refreshed `sources`.
 * **Two-Tier Context Injection (`session-context-loader.ts`)**: Extends `WorkspaceMentionSchema` with `kind: 'session'` (`@[session:<source>:<id>|<title>]`) and persists per-thread whitelists in `thread_referenced_sessions`. Referenced sessions under 4,000 cleaned chars inline directly into the turn prompt; larger sessions inject metadata + recent turns and unlock `read_session_context` / `search_session_context` MCP tools, stripping nested `<referenced_session>` blocks to enforce Depth = 1.
 
+* **Task Thread Archive Lifecycle & Read-Only Contract**:
+  * **Persistence (Migration v30, `migrate-thread-archive.ts`)**: Adds nullable `threads.archived_at INTEGER`, backfills legacy `status = 'archived'` rows, and creates partial index `idx_threads_project_archived(project_id, archived_at DESC) WHERE archived_at IS NOT NULL`. Canonical archived predicate `isThreadArchived(thread)` (`status === 'archived' || archivedAt != null`) lives in `@cowoo/shared`. Archiving/unarchiving atomically updates `status`, `archived_at`, and `pinned` without modifying `updated_at` or `last_user_message_at`, preserving original active sort order and `@` mention relative timestamps.
+  * **Lifecycle Routes & Busy Guard (`thread-lifecycle-guard.ts`, `daemon-thread-lifecycle-routes.ts`)**: `POST /api/threads/:threadId/archive` (returns `{ thread, previousPinned }`) and `POST /api/threads/:threadId/unarchive` (accepts optional `{ restorePinned }`) serialize via `withGitMutation('thread:' + threadId)` + `withTransaction`, reject direct chats (`400`), broadcast `thread_updated` with `THREAD_WITH_ACTIVITY_SQL`, and share the unified busy-state guard (`paused_guard`, pending interactions, active/streaming turns, queued turns, and `queued`/`pending_confirm` handoffs -> `409 Conflict`) with `DELETE /api/threads/:threadId`.
+  * **Read-Only Write Protection (`409 Conflict`)**: Archived threads reject all write endpoints before secondary lookups (`POST /messages`, `POST /messages/:id/{retry,fork}`, `POST /queue/:id/steer`, `DELETE /queue/:id`, `POST/DELETE /attachments`, `PATCH /api/threads/:threadId`, `POST/DELETE /worktrees`, `POST /git/{stage,unstage,discard,commit}`, `POST /interactions/:id/respond`, `POST /handoffs/:id/{approve,cancel}`, and `PUT /api/projects/:projectId/files/preview?threadId=...`), defensively guard conversation MCP writes (`send_message`, `create_thread`) and `dispatchPublishedMessages`, while allowing all `GET` routes, `/unarchive`, `DELETE /api/threads/:threadId`, and `POST /api/threads/:threadId/branch`.
+  * **Session Mentions (`session-mention-ranker.ts`, `cowoo-internal-session-provider.ts`)**: `SessionSummarySchema` exposes `archived: boolean` and `SessionMentionsResponseSchema` exposes `hiddenArchivedCount`. Empty queries suppress unreferenced archived project threads (keeping already-referenced ones), while keyword queries include archived threads ranked after active matches at equal score (`score DESC, archived ASC, updatedAt DESC`).
+
 ---
 
 ## 4. Workspace Provisioning & Filesystem Layout
@@ -355,6 +361,7 @@ CREATE TABLE threads (
   workspace_mode  TEXT NOT NULL DEFAULT 'local',
   worktrees_json  TEXT NOT NULL DEFAULT '[]',
   status          TEXT NOT NULL DEFAULT 'idle',
+  archived_at     INTEGER,
   created_at      INTEGER NOT NULL,
   updated_at      INTEGER NOT NULL
 );
