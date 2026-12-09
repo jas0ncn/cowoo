@@ -2,6 +2,40 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.13.2] - 2026-12-09
+
+Changes since `v0.13.1`:
+
+### Features
+
+- **desktop:** normalize mentions and workspace links when copying message markdown (4e20e32)
+- **desktop:** tile multi-agent option menus in composer action bar (a41f053)
+- scope composer agent model and permission overrides per thread (f71cc7f)
+- **desktop:** support sandboxed HTML preview and system browser launch (f3cf28b)
+- **shared:** add local HTML preview schemas and usage event type (107464a)
+
+### Bug Fixes
+
+- **website:** sync BrowserScene composer to inline mention layout (ad75b73)
+- use closing </mention> tag while remaining compatible with legacy mentions (80daded)
+- **desktop:** treat composer mention tags as atomic units on delete and click (963407d)
+- **desktop:** keep message timeline pinned to bottom when composer grows (7b7e7f4)
+
+### Documentation
+
+- document local HTML inline preview and browser open contract (8c12555)
+
+### Styling
+
+- **website:** refine hero mock window proportions and sync composer UI (9c335bd)
+- **desktop:** refine git blame hover card spacing and alignment (0416874)
+- **desktop:** align dark mode status bar and code editor backgrounds (a8f9020)
+- **desktop:** bold agent mentions in composer editor (4c182a9)
+
+### Chores
+
+- **website:** migrate apps/website into root pnpm workspace and use port 4322 (0774d1e)
+
 ## [v0.13.1] - 2026-12-09
 
 Changes since `v0.13.0`:
