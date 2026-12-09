@@ -1,0 +1,26 @@
+---
+import Icon from './Icon.astro'
+import { APP_ICON, DOWNLOAD_ARM64, DOWNLOAD_X64, GITHUB_URL } from '../site'
+import { useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+---
+
+<section class="final wrap" data-reveal>
+  <img src={APP_ICON} alt={t('final.icon.alt')} width="88" height="88" />
+  <h2>{t('final.title')}</h2>
+  <div class="cta">
+    <div class="download-options">
+      <a class="btn btn-lg" href={DOWNLOAD_ARM64}>
+        <Icon name="apple" fill />{t('hero.download')}
+      </a>
+      <a class="download-alt" href={DOWNLOAD_X64}>{t('hero.intel')}</a>
+    </div>
+    <a class="btn btn-lg btn-ghost" href={GITHUB_URL}>{t('final.github')}</a>
+  </div>
+</section>

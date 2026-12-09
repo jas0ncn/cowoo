@@ -1,0 +1,14 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro'
+import { useTranslations } from '../i18n/messages'
+
+const t = useTranslations('en')
+---
+
+<BaseLayout locale="en" noindex title={`${t('notfound.title')} — Cowoo`}>
+  <main id="main" class="wrap lost">
+    <h1>{t('notfound.title')}</h1>
+    <p>{t('notfound.body')}</p>
+    <a class="btn btn-lg" href="/">{t('notfound.home')}</a>
+  </main>
+</BaseLayout>

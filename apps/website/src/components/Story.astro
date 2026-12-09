@@ -1,0 +1,22 @@
+---
+interface Props {
+  id?: string
+  flip?: boolean
+  eyebrow: string
+  title: string
+  paragraphs: string[]
+  note?: string
+}
+
+const { id, flip = false, eyebrow, title, paragraphs, note } = Astro.props
+---
+
+<section class:list={['story', 'wrap', { flip }]} id={id} data-reveal>
+  <div class="copy">
+    <p class="eyebrow">{eyebrow}</p>
+    <h2 set:html={title} />
+    {paragraphs.map((paragraph) => <p set:html={paragraph} />)}
+    {note && <p class="note">{note}</p>}
+  </div>
+  <slot />
+</section>

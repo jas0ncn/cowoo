@@ -1,0 +1,325 @@
+/* Chat primitives that mirror apps/desktop/src/renderer/src/components/thread:
+   MessageItem, MessageTurnStatus, MessageAssigneeRow, ExecutionTraceFold, ToolTraceRow and
+   HandoffTimelineItem. Tailwind text-* sizes carry the app's 13/14 type scale (--ui-type-scale);
+   chat text itself is the unscaled 14px content size. */
+
+.scene.chat-pane {
+  /* 64px gutter on the left holds the 36px avatar plus its 12px gap, like .thread-content-column. */
+  gap: 0;
+  padding: 20px 24px 20px 64px;
+  background: var(--background);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (max-width: 680px) {
+  .scene.chat-pane {
+    padding: 16px 16px 16px 60px;
+  }
+}
+
+/* User message: "Assigned to" row above a right-aligned bubble */
+.ch-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding-block: 8px;
+}
+.ch-assigned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.ch-assigned > span:first-child {
+  color: var(--muted-foreground);
+  font-size: calc(11px * var(--ui-type-scale));
+}
+.ch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  border: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
+  border-radius: 99px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: calc(11px * var(--ui-type-scale));
+  font-weight: 500;
+}
+.ch-bubble {
+  max-width: 82%;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: color-mix(in oklch, var(--muted) 85%, transparent);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.625;
+  text-align: left;
+}
+.ch-bubble > p {
+  margin: 0;
+}
+.ch-bubble > :not(:last-child) {
+  margin-bottom: 8px;
+}
+
+/* Agent message: avatar outside the column, name + status header, one-line trace fold, reply */
+.ch-agent {
+  position: relative;
+  padding-block: 10px;
+}
+.ch-agent > .av {
+  position: absolute;
+  right: 100%;
+  top: 12px;
+  margin-right: 12px;
+}
+.ch-col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.ch-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  font-size: 13px;
+}
+.ch-head > b {
+  font-weight: 600;
+}
+
+/* Turn status: Stop + pulsing dots + live timer while running, check + duration when done */
+.ch-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--brand-text);
+  font-size: calc(12px * var(--ui-type-scale));
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.ch-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding-inline: 8px;
+  border-radius: var(--r-md);
+  color: var(--muted-foreground);
+  font-size: calc(11px * var(--ui-type-scale));
+  white-space: nowrap;
+}
+.ch-stop .ico {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+.ch-dots {
+  display: flex;
+  gap: 2px;
+  margin-left: 6px;
+}
+.ch-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: ch-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+.ch-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.ch-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.ch-status.done {
+  gap: 4px;
+  color: var(--status-ready);
+}
+.ch-status.done .ico {
+  width: 14px;
+  height: 14px;
+}
+@keyframes ch-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Collapsed trace summary, e.g. "Read notes/pricing.md…" while running, "Explored 4 items" after */
+.ch-fold {
+  padding-block: 2px;
+}
+.ch-fold > div {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: calc(13px * var(--ui-type-scale));
+}
+.ch-fold .ico {
+  width: 14px;
+  height: 14px;
+  color: color-mix(in oklch, var(--muted-foreground) 75%, transparent);
+}
+.ch-fold span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Expanded trace: a rail with one tool row per step */
+.ch-trace {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0 6px;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--border);
+  list-style: none;
+}
+.ch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline: -6px;
+  padding: 2px 6px;
+  border-radius: var(--r-md);
+  color: var(--muted-foreground);
+  font-size: calc(12.5px * var(--ui-type-scale));
+  line-height: 20px;
+}
+.ch-row > .ico {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+.ch-row .dur {
+  margin-left: auto;
+  padding-left: 8px;
+  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+  font-size: calc(11px * var(--ui-type-scale));
+}
+
+.ch-reply {
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.ch-reply p {
+  margin: 0;
+}
+
+/* A hand-off in the timeline: a quiet filled pill, not a bordered card (HandoffTimelineItem.tsx) */
+.ch-handoff {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 24px;
+  padding: 6px 10px;
+  border-radius: var(--r-xl);
+  background: color-mix(in oklch, var(--muted) 45%, transparent);
+  color: var(--muted-foreground);
+  font-size: calc(12px * var(--ui-type-scale));
+}
+.ch-handoff > .ico {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--brand-text);
+}
+.ch-handoff > span:first-of-type {
+  flex: none;
+  white-space: nowrap;
+}
+.ch-handoff .who {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--foreground);
+  font-weight: 500;
+}
+.ch-handoff .arr {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+.ch-handoff .sum {
+  min-width: 0;
+  overflow: hidden;
+  color: color-mix(in oklch, var(--muted-foreground) 80%, transparent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-handoff .chev {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  margin-left: auto;
+  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+
+/* Fold chevron turns when the trace is open (ExecutionTraceFold.tsx) */
+.ch-fold.open .ico {
+  transform: rotate(90deg);
+}
+
+/* Markdown inside a reply (.prose-cowoo): lists, inline code, bold */
+.ch-reply > * + * {
+  margin-top: 9.6px;
+}
+.ch-reply ul {
+  margin-bottom: 0;
+  padding-left: 21.6px;
+  list-style: disc;
+}
+.ch-reply li + li {
+  margin-top: 4px;
+}
+.ch-reply code {
+  padding: 1.9px 6.1px;
+  border-radius: 4.8px;
+  background: var(--muted);
+  font: 12px var(--mono);
+}
+.ch-reply strong {
+  font-weight: 600;
+}
+
+/* Scenes built from several app panels stacked in one card */
+.scene.stack {
+  gap: 12px;
+  padding: 20px;
+}
+.panel {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--background);
+  text-align: left;
+}
+.panel.chat {
+  padding: 12px 24px 12px 64px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (max-width: 680px) {
+  .scene.stack {
+    padding: 12px;
+  }
+  .panel.chat {
+    padding: 8px 14px 8px 58px;
+  }
+}

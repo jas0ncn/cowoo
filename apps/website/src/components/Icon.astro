@@ -1,0 +1,11 @@
+---
+interface Props {
+  name: string
+  fill?: boolean
+  class?: string
+}
+
+const { name, fill = false, class: className } = Astro.props
+---
+
+<svg class:list={['ico', { fill }, className]} aria-hidden="true"><use href={`#i-${name}`} /></svg>

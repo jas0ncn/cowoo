@@ -1,0 +1,53 @@
+---
+import Icon from './Icon.astro'
+import { TEAM_MEMBER_NAMES, avatarText } from '../agents'
+import { useTranslations, type MessageKey } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const text = (key: string) => t(key as MessageKey)
+
+const teams = [
+  { key: 'product', icon: 'code', colors: ['green', 'purple', 'orange'] },
+  { key: 'research', icon: 'compass', colors: ['blue', 'green', 'orange'] },
+  { key: 'ops', icon: 'megaphone', colors: ['orange', 'purple', 'green'] }
+] as const
+---
+
+<section class="teams wrap" id="teams">
+  <div class="sec-head" data-reveal>
+    <p class="eyebrow">{t('teams.eyebrow')}</p>
+    <h2 set:html={t('teams.title')} />
+    <p>{t('teams.lede')}</p>
+  </div>
+  <div class="team-cards" data-reveal>
+    {
+      teams.map((team, index) => (
+        <article class="team-card" data-spot data-step style={`--s: ${index}`}>
+          <span class="tc-ico">
+            <Icon name={team.icon} />
+          </span>
+          <h3>{text(`teams.${team.key}.title`)}</h3>
+          <p>{text(`teams.${team.key}.desc`)}</p>
+          <div class="roster">
+            {[1, 2, 3].map((n) => (
+              <div class="member">
+                <span class={`av ${team.colors[n - 1]}`}>
+                  {avatarText(TEAM_MEMBER_NAMES[team.key][n - 1])}
+                </span>
+                <div>
+                  <b>{TEAM_MEMBER_NAMES[team.key][n - 1]}</b>
+                  <small>{text(`teams.${team.key}.m${n}.desc`)}</small>
+                </div>
+              </div>
+            ))}
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</section>

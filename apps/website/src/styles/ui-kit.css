@@ -1,0 +1,144 @@
+/* Primitives that imitate the desktop app UI inside the hero window and the story scenes. */
+.ico {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ico.fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: var(--primary-foreground);
+  font-size: 14px;
+  font-weight: 550;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition:
+    filter 0.15s,
+    background 0.15s,
+    transform 0.2s var(--ease-out),
+    box-shadow 0.2s;
+}
+.btn:hover {
+  filter: brightness(1.1);
+}
+/* Only the primary button lifts and glows blue. Ghost buttons get nothing but a light gray background
+   (see .btn-ghost:hover below). */
+a.btn:not(.btn-ghost):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -8px color-mix(in oklch, var(--brand) 70%, transparent);
+}
+a.btn:not(.btn-ghost):active {
+  transform: translateY(0);
+}
+.btn-sm {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.btn-lg {
+  height: 46px;
+  padding: 0 22px;
+  font-size: 15px;
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.btn-ghost:hover {
+  background: var(--muted);
+  filter: none;
+}
+.btn .ico {
+  width: 16px;
+  height: 16px;
+}
+
+/* Agent avatars: gradient squircles like AgentAvatar.tsx */
+.av {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 28%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.av .ico {
+  width: 14px;
+  height: 14px;
+}
+/* Sidebar avatars: AgentAvatar size="sm" at size-6.5 (26px). */
+.av.sm {
+  width: 26px;
+  height: 26px;
+  font-size: calc(14px * var(--ui-type-scale));
+}
+.av.xs {
+  width: 16px;
+  height: 16px;
+  font-size: calc(9px * var(--ui-type-scale));
+}
+/* Agent list rows: AgentAvatar size="sm" is 32px with text-sm initials. */
+.av.lg {
+  width: 32px;
+  height: 32px;
+  font-size: calc(14px * var(--ui-type-scale));
+}
+/* Chat avatars are 36px with text-base initials (AgentAvatar's default size). */
+.av.md {
+  width: 36px;
+  height: 36px;
+  font-size: calc(16px * var(--ui-type-scale));
+}
+.av.md .ico {
+  width: 50%;
+  height: 50%;
+}
+/* Initials shrink to fit like AgentAvatar's min(1em, 46cqi) so two letters never overflow. */
+.av-in {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+  text-align: center;
+}
+.av-t {
+  font-size: min(1em, 46cqi);
+  line-height: 1;
+  white-space: nowrap;
+}
+.av.blue {
+  background: linear-gradient(135deg, oklch(0.72 0.2 280), oklch(0.55 0.22 258));
+}
+.av.green {
+  background: linear-gradient(140deg, oklch(0.72 0.15 175), oklch(0.55 0.165 152));
+}
+.av.orange {
+  background: linear-gradient(130deg, oklch(0.72 0.17 55), oklch(0.55 0.187 30));
+}
+.av.purple {
+  background: linear-gradient(150deg, oklch(0.72 0.18 320), oklch(0.55 0.198 297));
+}

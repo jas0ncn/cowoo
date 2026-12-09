@@ -1,0 +1,35 @@
+---
+import Icon from './Icon.astro'
+import { LANGUAGE_COUNT, useTranslations, type MessageKey } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+
+const cards = [
+  { key: 'auto', icon: 'clock' },
+  { key: 'chat', icon: 'chat' },
+  { key: 'tree', icon: 'branch' },
+  { key: 'engine', icon: 'plug' },
+  { key: 'history', icon: 'history' },
+  { key: 'lang', icon: 'lang' }
+] as const
+---
+
+<section class="more wrap" data-reveal>
+  <h2>{t('more.title')}</h2>
+  <div class="grid">
+    {
+      cards.map((card, index) => (
+        <article data-spot data-step style={`--s: ${index}`}>
+          <Icon name={card.icon} />
+          <h3>{t(`more.${card.key}.title` as MessageKey)}</h3>
+          <p>{t(`more.${card.key}.body` as MessageKey, { count: LANGUAGE_COUNT })}</p>
+        </article>
+      ))
+    }
+  </div>
+</section>

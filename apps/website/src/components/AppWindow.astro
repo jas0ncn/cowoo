@@ -1,0 +1,234 @@
+---
+import AgentMessage from './chat/AgentMessage.astro'
+import HandoffRow from './chat/HandoffRow.astro'
+import UserMessage from './chat/UserMessage.astro'
+import Avatar from './Avatar.astro'
+import Icon from './Icon.astro'
+import { AGENTS } from '../agents'
+import { useAppStrings } from '../i18n/app-strings'
+import { graphemeCount, useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const a = useAppStrings(locale)
+
+const composerText = t('mock.composer')
+
+// Everything below follows the desktop app's default layout: components/sidebar (left), components/thread
+// (header, chat, composer) and app-shell/WorkspaceRightSidebar with a rendered Markdown file (right).
+const threads = [
+  {
+    title: t('mock.thread.pricing'),
+    preview: t('mock.research.reply'),
+    status: 'running',
+    active: true,
+    avatars: [
+      { name: AGENTS.research, tone: 'green' },
+      { name: AGENTS.product, tone: 'orange' }
+    ]
+  },
+  {
+    title: t('mock.thread.digest'),
+    preview: t('mock.preview.digest'),
+    status: 'unread',
+    active: false,
+    avatars: [{ name: AGENTS.ops, tone: 'purple' }]
+  },
+  {
+    title: t('mock.thread.notes'),
+    preview: t('mock.preview.notes'),
+    status: 'idle',
+    active: false,
+    avatars: [
+      { name: AGENTS.ops, tone: 'purple' },
+      { name: AGENTS.product, tone: 'orange' }
+    ]
+  }
+] as const
+const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idle: 'chat' } as const
+---
+
+<div class="window" role="img" aria-label={t('mock.aria')}>
+  <aside class="w-side">
+    <div class="w-title">
+      <span class="lights"><i></i><i></i><i></i></span>
+      <b>Cowoo</b>
+      <i class="w-ib"><Icon name="panel-left-close" /></i>
+    </div>
+    <div class="w-nav">
+      <div class="w-auto">
+        <span><Icon name="clock" />{a('sidebar.automations')}</span>
+        <em>2</em>
+      </div>
+      <div class="w-seg">
+        <span class="on">{a('sidebar.projects')}</span>
+        <span>{a('externalSessions.sidebarTitle')}</span>
+      </div>
+    </div>
+    <div class="w-list">
+      <div class="w-sec">
+        <span>{a('sidebar.projects')}</span>
+        <u>{a('sidebar.newProject')}</u>
+      </div>
+      <div class="w-proj">
+        <span><Icon name="chev" class="chev" />{t('mock.project')}</span>
+        <i class="w-ib"><Icon name="message-square-plus" /></i>
+      </div>
+      <div class="w-body">
+        <div class="w-agents">
+          <span class="w-slot"><Avatar size="sm" tone="blue" name="Lead" text="L" /></span>
+          <span class="w-slot"><Avatar size="sm" tone="green" name={AGENTS.research} /></span>
+          <span class="w-slot"><Avatar size="sm" tone="orange" name={AGENTS.product} /></span>
+          <span class="w-slot"><Avatar size="sm" tone="purple" name={AGENTS.ops} /></span>
+          <span class="w-slot add"><Icon name="plus" /></span>
+        </div>
+        <ul class="w-threads">
+          {
+            threads.map((thread) => (
+              <li class:list={['w-thread-row', { active: thread.active }]}>
+                <span class={`w-st ${thread.status}`}>
+                  <Icon name={statusIcon[thread.status]} />
+                </span>
+                <span class="w-tcol">
+                  <b>{thread.title}</b>
+                  <span class="w-det">
+                    <span>{thread.preview}</span>
+                    <span class="w-stack">
+                      {thread.avatars.map((agent) => (
+                        <Avatar size="xs" tone={agent.tone} name={agent.name} />
+                      ))}
+                    </span>
+                  </span>
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+    <div class="w-foot">
+      <div class="w-set">
+        <span><Icon name="settings" />{a('sidebar.settings')}</span>
+        <kbd>⌘,</kbd>
+      </div>
+    </div>
+  </aside>
+
+  <section class="w-main">
+    <div class="w-head">
+      <span class="w-crumb">
+        <b>{t('mock.project')}</b>
+        <Icon name="chev" />
+        <em>{t('mock.thread.pricing')}</em>
+      </span>
+      <span class="w-actions">
+        <span class="w-btn"><Icon name="branch" />{a('worktree.modeLocal')}<Icon name="chev-down" class="dn" /></span>
+        <span class="w-btn"><Icon name="diff" />{a('diff.toggleButton')}<i class="pill">3</i></span>
+      </span>
+    </div>
+
+    <div class="w-thread chat">
+      <div data-seq style="--q: 0">
+        <UserMessage
+          locale={locale}
+          recipients={[{ name: AGENTS.research, tone: 'green' }]}
+          text={t('mock.user')}
+        />
+      </div>
+      <div data-seq style="--q: 1">
+        <AgentMessage
+          locale={locale}
+          name={AGENTS.research}
+          tone="green"
+          state="done"
+          seconds={192}
+          summary={`${a('trace.explored', { count: 6 })} · ${a('trace.edited', { count: 1 })}`}
+          expandable
+        >
+          <div class="ch-reply"><p>{t('mock.research.reply')}</p></div>
+        </AgentMessage>
+      </div>
+      <div data-seq style="--q: 2">
+        <HandoffRow
+          locale={locale}
+          from={{ name: AGENTS.research, tone: 'green' }}
+          to={{ name: AGENTS.product, tone: 'orange' }}
+          title={t('mock.handoff.summary')}
+        />
+      </div>
+      <div data-seq style="--q: 3">
+        <AgentMessage
+          locale={locale}
+          name={AGENTS.product}
+          tone="orange"
+          state="running"
+          seconds={8}
+          summary={`${a('trace.toolEdited')} plan/launch-plan.md…`}
+          expandable
+        />
+      </div>
+    </div>
+
+    <div class="w-comp-wrap">
+      <div class="w-comp">
+        <div class="w-assign">
+          <span>{a('workspace.assignTo')}</span>
+          <span class="w-chip">
+            <Avatar size="xs" tone="green" name={AGENTS.research} />{AGENTS.research}<i><Icon name="x" /></i>
+          </span>
+          <i class="w-add"><Icon name="plus" /></i>
+        </div>
+        <p class="w-editor">
+          <span class="typing" style={`--n: ${graphemeCount(composerText, locale)}`}
+            >{composerText}<span class="caret"></span></span
+          >
+        </p>
+        <div class="w-bar">
+          <i class="w-attach"><Icon name="image-plus" /></i>
+          <span class="w-bar-r">
+            <span class="w-perm">{a('permissions.auto')}<Icon name="chev-down" /></span>
+            <span class="w-model">Claude Sonnet (Default)<Icon name="chev-down" /></span>
+            <span class="w-send"><Icon name="arrow-up" /></span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="w-right">
+    <div class="w-tabs">
+      <i class="w-ib"><Icon name="plus" /></i>
+      <span class="w-tab">
+        <span><Icon name="file" />launch-plan.md</span>
+        <i><Icon name="x" /></i>
+      </span>
+      <span class="w-tabs-end">
+        <span class="w-btn"><Icon name="diff" /><i class="pill">3</i></span>
+        <i class="w-ib"><Icon name="folder-tree" /></i>
+        <i class="w-ib"><Icon name="panel-right-close" /></i>
+      </span>
+    </div>
+    <div class="w-addr">
+      <nav>
+        <span>.</span><i>/</i><span>launch-notes</span><i>/</i><span>plan</span><i>/</i
+        ><b>launch-plan.md</b>
+      </nav>
+      <i class="w-ib"><Icon name="code" /></i>
+      <i class="w-ib"><Icon name="copy" /></i>
+    </div>
+    <article class="w-doc">
+      <h4>{t('mock.doc.title')}</h4>
+      <p>{t('mock.doc.intro')}</p>
+      <ul>
+        <li>{t('mock.doc.b1')}</li>
+        <li>{t('mock.doc.b2')}</li>
+        <li>{t('mock.doc.b3')}</li>
+      </ul>
+      <p>{t('mock.doc.next')}</p>
+    </article>
+  </aside>
+</div>

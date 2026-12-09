@@ -1,0 +1,79 @@
+---
+import AgentMessage from '../chat/AgentMessage.astro'
+import UserMessage from '../chat/UserMessage.astro'
+import Avatar from '../Avatar.astro'
+import { AGENTS, LEAD_SCOPE } from '../../agents'
+import { useAppStrings } from '../../i18n/app-strings'
+import { useTranslations } from '../../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const a = useAppStrings(locale)
+
+// The agents list in the right sidebar's home panel (app-shell/WorkspaceToolsHome.tsx): the Lead first,
+// then the project's agents A to Z. The meta line is "engine · scope summary"; the model is left out
+// when it is unset, which is the case for agents the Lead creates.
+const agents = [
+  { name: 'Lead', text: 'L', tone: 'blue', engine: 'claude', logo: 'claudecode-color.svg', scope: LEAD_SCOPE },
+  { name: AGENTS.ops, tone: 'purple', engine: 'antigravity', logo: 'antigravity-color.svg', scope: t('scene.team.ops') },
+  { name: AGENTS.product, tone: 'orange', engine: 'codex', logo: 'codex-color.svg', scope: t('scene.team.product') },
+  { name: AGENTS.research, tone: 'green', engine: 'claude', logo: 'claudecode-color.svg', scope: t('scene.team.research') }
+] as const
+---
+
+<div class="scene stack" aria-hidden="true">
+  <div class="panel chat" data-step style="--s: 0">
+    <AgentMessage
+      locale={locale}
+      name="Lead"
+      avatarText="L"
+      tone="blue"
+      state="done"
+      seconds={68}
+      summary={`${a('trace.explored', { count: 9 })} · ${a('trace.memoryUpdated')}`}
+      expandable
+    >
+      <div class="ch-reply">
+        <p set:html={t('scene.team.lead')} />
+        <ul>
+          <li><strong>{AGENTS.research}</strong> — {t('scene.team.research')}</li>
+          <li><strong>{AGENTS.product}</strong> — {t('scene.team.product')}</li>
+          <li><strong>{AGENTS.ops}</strong> — {t('scene.team.ops')}</li>
+        </ul>
+        <p>{t('scene.team.ask')}</p>
+      </div>
+    </AgentMessage>
+    <UserMessage locale={locale} recipients={[]} direct text={t('scene.team.yes')} />
+  </div>
+
+  <div class="panel hm" data-step style="--s: 1">
+    <h4>{a('sidebar.agents')}</h4>
+    <ul>
+      {
+        agents.map((agent) => (
+          <li class="hm-row">
+            <Avatar
+              size="lg"
+              tone={agent.tone}
+              name={agent.name}
+              text={'text' in agent ? agent.text : undefined}
+            />
+            <span class="hm-txt">
+              <b>{agent.name}</b>
+              <span>
+                <img src={`/engines/${agent.logo}`} alt="" />
+                <span>
+                  {a(`engineNames.${agent.engine}`)} · {agent.scope}
+                </span>
+              </span>
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</div>

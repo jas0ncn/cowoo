@@ -1,0 +1,614 @@
+/* Git review as the desktop app draws it (components/git-review): the Changes drawer grouped by
+   agent, and the diff tab with line selection and the inline Ask card. Tailwind text-* sizes carry
+   the app's 13/14 type scale and rounded-md/lg/xl are 12/14/16px (see tokens.css). */
+
+.scene.review {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+}
+.review > * {
+  min-width: 0;
+}
+
+/* Changes drawer: FloatingGitChanges + GitAgentChangesList */
+.gc {
+  flex: 0 0 226px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--background);
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 10%),
+    0 4px 6px -4px rgb(0 0 0 / 10%);
+  font-size: calc(12px * var(--ui-type-scale));
+  text-align: left;
+}
+.gc-head {
+  border-bottom: 1px solid var(--border);
+}
+.gc-title {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 8px;
+  color: var(--muted-foreground);
+}
+.gc-title b {
+  overflow: hidden;
+  color: var(--foreground);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gc-title b span {
+  margin-left: 4px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.gc-icons {
+  display: flex;
+  gap: 2px;
+}
+.gc-icons i {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+}
+.gc-icons .ico {
+  width: 14px;
+  height: 14px;
+}
+.gc-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 8px 6px;
+  padding: 2px;
+  border: 1px solid color-mix(in oklch, var(--border) 80%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in oklch, var(--muted) 40%, transparent);
+  font-size: calc(11px * var(--ui-type-scale));
+}
+.gc-seg span {
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  color: var(--muted-foreground);
+  font-weight: 500;
+  text-align: center;
+}
+.gc-seg span.on {
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+.gc-body {
+  padding: 4px 6px;
+}
+.gc-group {
+  padding-block: 4px;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+}
+.gc-group:last-child {
+  border-bottom: 0;
+}
+.gc-gh,
+.gc-repo {
+  display: flex;
+  height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline: 4px;
+  border-radius: var(--r-sm);
+  color: var(--foreground);
+  font-size: calc(11.5px * var(--ui-type-scale));
+  font-weight: 600;
+}
+.gc-repo {
+  font-weight: 500;
+}
+.gc-gh > span:first-child,
+.gc-repo > span:first-child,
+.gc-sec > span:first-child {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.gc-repo > span:first-child,
+.gc-sec > span:first-child {
+  gap: 4px;
+}
+.gc .chev {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.gc-group.open > .gc-gh .chev,
+.gc-inner .chev {
+  transform: rotate(90deg);
+}
+.gc-badge {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-size: calc(9.5px * var(--ui-type-scale));
+  font-weight: 700;
+}
+.gc-badge.human {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.gc-badge .ico {
+  width: 10px;
+  height: 10px;
+}
+.gc-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gc-count {
+  margin-left: 2px;
+  color: var(--muted-foreground);
+  font: 400 calc(10.5px * var(--ui-type-scale)) var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.gc-inner {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding-left: 8px;
+}
+.gc-repo i {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font: 400 calc(10px * var(--ui-type-scale)) var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gc-sec {
+  display: flex;
+  height: 22px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 4px;
+  font-size: calc(11.5px * var(--ui-type-scale));
+  font-weight: 600;
+}
+.gc-sec .n {
+  color: var(--muted-foreground);
+  font-size: calc(11px * var(--ui-type-scale));
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.gc-files {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gc-file {
+  display: flex;
+  height: 22px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 4px 0 25px;
+  border-radius: var(--r-sm);
+  font-size: calc(12px * var(--ui-type-scale));
+}
+.gc-file.on {
+  background: var(--brand-soft);
+  font-weight: 500;
+}
+.gc-file > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ty {
+  width: 14px;
+  flex: none;
+  color: var(--muted-foreground);
+  font: 700 calc(9px * var(--ui-type-scale)) var(--mono);
+  text-align: center;
+}
+.st {
+  width: 14px;
+  flex: none;
+  font: 600 calc(10.5px * var(--ui-type-scale)) var(--mono);
+  text-align: center;
+}
+.st.m {
+  color: var(--git-modified);
+}
+.st.a {
+  color: var(--git-added);
+}
+
+/* Diff tab: GitDiffTabPanel + GitDiffToolbar + GitDiffCodeView */
+.gdp {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--background);
+  text-align: left;
+}
+.gdp-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklch, var(--muted) 25%, transparent);
+}
+.gdp-file {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.gdp-file .st {
+  width: auto;
+  font: 700 calc(11px * var(--ui-type-scale)) var(--mono);
+}
+.gdp-path {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font: 500 calc(11.5px * var(--ui-type-scale)) var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gdp-pill {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: calc(10px * var(--ui-type-scale));
+  font-weight: 500;
+}
+.gdp-cnt {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  font: calc(10.5px * var(--ui-type-scale)) var(--mono);
+}
+.gdp-cnt i,
+.ask-tag i {
+  font-style: normal;
+}
+.gdp-cnt .add,
+.ask-tag .add {
+  color: var(--diff-add-sign);
+}
+.gdp-cnt .del {
+  color: var(--destructive);
+}
+.gdp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(11px * var(--ui-type-scale));
+}
+.gdp-nav {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--background);
+}
+.gdp-nav em {
+  padding-inline: 4px;
+  color: var(--muted-foreground);
+  font: calc(10.5px * var(--ui-type-scale)) var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.gdp-nav i,
+.gdp-ib {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  color: var(--muted-foreground);
+}
+.gdp-tools .ico {
+  width: 12px;
+  height: 12px;
+}
+.gdp-ib .ico {
+  width: 14px;
+  height: 14px;
+}
+.gdp-btn {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 6px;
+  border-radius: var(--r-md);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: calc(11px * var(--ui-type-scale));
+  font-weight: 500;
+}
+
+.gdp-code {
+  padding-bottom: 14px;
+  font: calc(11.5px * var(--ui-type-scale)) / 1.55 var(--mono);
+}
+.gdp-hunk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border-block: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  background: color-mix(in oklch, var(--brand-soft) 60%, transparent);
+  color: var(--brand-text);
+  font-size: calc(11px * var(--ui-type-scale));
+}
+.gdp-hunk .r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font);
+}
+.gdp-attr {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in oklch, var(--brand) 35%, transparent);
+  border-radius: 99px;
+  background: color-mix(in oklch, var(--background) 80%, transparent);
+  color: var(--foreground);
+  font-size: calc(10.5px * var(--ui-type-scale));
+  font-weight: 500;
+  white-space: nowrap;
+}
+.gdp-attr em {
+  color: var(--muted-foreground);
+  font-style: normal;
+}
+.gdp-attr .ico {
+  width: 12px;
+  height: 12px;
+  color: var(--brand-text);
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--author-purple);
+}
+.gdp-hunk .hk {
+  font-size: calc(10.5px * var(--ui-type-scale));
+  opacity: 0.8;
+}
+.gdp-ln {
+  display: flex;
+  min-height: 20px;
+  align-items: stretch;
+}
+.gdp-ln > i {
+  width: 4px;
+  flex: none;
+  background: transparent;
+}
+.gdp-ln > i.acc {
+  background: var(--author-purple);
+}
+.gdp-ln .n {
+  width: 36px;
+  flex: none;
+  padding-right: 6px;
+  border-right: 1px solid color-mix(in oklch, var(--border) 50%, transparent);
+  color: var(--muted-foreground);
+  font-size: calc(10.5px * var(--ui-type-scale));
+  text-align: right;
+}
+.gdp-ln .s {
+  width: 16px;
+  flex: none;
+  font-weight: 600;
+  text-align: center;
+}
+.gdp-ln .c {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  padding-right: 12px;
+  white-space: pre;
+}
+.gdp-ln.add {
+  background-color: var(--diff-add-bg);
+  color: var(--diff-add-fg);
+}
+.gdp-ln.add .s {
+  color: var(--diff-add-sign);
+}
+.gdp-ln.del {
+  background-color: var(--diff-del-bg);
+  color: var(--diff-del-fg);
+}
+.gdp-ln.del .s {
+  color: var(--diff-del-sign);
+}
+.gdp-ln.sel {
+  background-image: linear-gradient(90deg, var(--wash-1), var(--wash-2));
+  box-shadow: inset 3px 0 0 0 var(--brand);
+}
+.gdp-ln mark {
+  border-radius: 2px;
+  color: inherit;
+}
+.gdp-ln mark.wa {
+  background: var(--diff-add-word);
+}
+.gdp-ln mark.wd {
+  background: var(--diff-del-word);
+}
+
+/* Inline Ask card: GitDiffInlineAskCard. The app floats it over the bottom of the code view; here it
+   follows the last line so a short diff is never covered. */
+.gdp-ask {
+  margin: 14px 16px 0;
+  padding: 10px;
+  border: 1px solid color-mix(in oklch, var(--brand) 35%, transparent);
+  border-radius: var(--r-xl);
+  background: color-mix(in oklch, var(--card) 97%, transparent);
+  box-shadow:
+    0 25px 50px -12px rgb(0 0 0 / 25%),
+    0 0 0 1px color-mix(in oklch, var(--brand) 15%, transparent);
+  font-family: var(--font);
+  backdrop-filter: blur(12px);
+}
+.ask-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: calc(11px * var(--ui-type-scale));
+}
+.ask-to {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in oklch, var(--border) 80%, transparent);
+  border-radius: var(--r-lg);
+  background: color-mix(in oklch, var(--muted) 70%, transparent);
+  color: var(--foreground);
+  font-size: calc(11.5px * var(--ui-type-scale));
+  font-weight: 500;
+}
+.ask-to > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask-to .ico {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.ask-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ask-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-md);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font: calc(10.5px * var(--ui-type-scale)) var(--mono);
+  white-space: nowrap;
+}
+.ask-tag .ico {
+  width: 12px;
+  height: 12px;
+  opacity: 0.8;
+}
+.ask-tag em {
+  font-style: normal;
+  opacity: 0.85;
+}
+.ask-x {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: var(--muted-foreground);
+}
+.ask-x .ico {
+  width: 14px;
+  height: 14px;
+}
+.ask-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.ask-field {
+  min-width: 0;
+  min-height: 36px;
+  flex: 1;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in oklch, var(--border) 80%, transparent);
+  border-radius: var(--r-lg);
+  background: color-mix(in oklch, var(--background) 80%, transparent);
+  color: var(--foreground);
+  font-size: calc(12px * var(--ui-type-scale));
+  line-height: 1.625;
+}
+.ask-btn {
+  display: inline-flex;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 12px;
+  border-radius: var(--r-lg);
+  background: var(--brand);
+  color: var(--primary-foreground);
+  font-size: calc(12px * var(--ui-type-scale));
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ask-btn .ico {
+  width: 12px;
+  height: 12px;
+}
+.ask-btn kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: calc(9.5px * var(--ui-type-scale)) var(--mono);
+  opacity: 0.8;
+}
+
+@media (max-width: 680px) {
+  .scene.review {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+  }
+  .gc {
+    flex: none;
+  }
+}

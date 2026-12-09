@@ -1,6 +1,9 @@
 packages:
   - packages/*
   - apps/*
+  # The website is a standalone Astro project with its own lockfile, so site dependencies never
+  # enter the desktop release install. See apps/website/README.md.
+  - '!apps/website'
 
 # Cowoo resolves the user's own Claude CLI via pathToClaudeCodeExecutable; exclude SDK's bundled binaries.
 ignoredOptionalDependencies:
