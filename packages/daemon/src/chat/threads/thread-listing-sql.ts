@@ -4,7 +4,7 @@ import { rowToThread, type ThreadRow } from '../../db/row-mappers.js'
 import { THREAD_PREVIEW_LENGTH } from '@cowoo/shared'
 
 export const LATEST_COMPLETION_SQL = `(SELECT MAX(completed_at) FROM messages WHERE thread_id = threads.id
-  AND sender_type = 'agent' AND status = 'done') AS last_completed_at`
+  AND sender_type = 'agent' AND status IN ('done', 'error')) AS last_completed_at`
 
 const TRIMMED_MESSAGE_SQL = 'trim(content, char(9, 10, 11, 12, 13, 32, 160, 12288))'
 

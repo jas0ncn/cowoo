@@ -224,4 +224,43 @@ describe('CowooDatabase', () => {
       rmSync(directory, { recursive: true, force: true })
     }
   })
+
+  it('applies migration v34 idempotently to index pending_confirm handoffs', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'cowoo-handoff-index-migration-'))
+    const path = join(directory, 'cowoo.db')
+    try {
+      const first = new CowooDatabase(path)
+      try {
+        const idx = first.db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_handoff_pending_confirm'"
+          )
+          .get() as { name: string } | undefined
+        expect(idx?.name).toBe('idx_handoff_pending_confirm')
+        expect(
+          first.db.prepare('SELECT version FROM schema_migrations WHERE version = 34').get()
+        ).toEqual({ version: 34 })
+      } finally {
+        first.close()
+      }
+
+      const second = new CowooDatabase(path)
+      try {
+        second.db.exec('DELETE FROM schema_migrations WHERE version = 34')
+      } finally {
+        second.close()
+      }
+
+      const third = new CowooDatabase(path)
+      try {
+        expect(
+          third.db.prepare('SELECT version FROM schema_migrations WHERE version = 34').get()
+        ).toEqual({ version: 34 })
+      } finally {
+        third.close()
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
 })

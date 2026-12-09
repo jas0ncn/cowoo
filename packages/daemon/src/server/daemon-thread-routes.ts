@@ -10,7 +10,6 @@ import {
   usageRepositoryCount,
   type DaemonWsEvent
 } from '@cowoo/shared'
-import { z } from 'zod'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -35,6 +34,7 @@ import type { DaemonLogWriter } from './daemon-log.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-routes.js'
 import { registerThreadLifecycleRoutes } from './daemon-thread-lifecycle-routes.js'
+import { registerThreadSummaryRoutes } from './daemon-thread-summary-routes.js'
 
 export function registerThreadRoutes(
   app: Hono,
@@ -50,20 +50,7 @@ export function registerThreadRoutes(
 ): void {
   const { paths, db, repository, turnRunner, sessionContextService, broadcast } = deps
 
-  const DirectThreadSummaryQuerySchema = z.object({
-    since: z
-      .string()
-      .regex(/^\d+$/)
-      .transform(Number)
-      .refine((value) => Number.isSafeInteger(value), 'Invalid since timestamp')
-      .optional()
-  })
-
-  app.get('/api/direct-threads/summary', (c) => {
-    const parsed = DirectThreadSummaryQuerySchema.safeParse({ since: c.req.query('since') })
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    return c.json({ summaries: repository.listDirectThreadSummaries(parsed.data.since ?? 0) })
-  })
+  registerThreadSummaryRoutes(app, { repository, turnRunner })
 
   app.get('/api/projects/:projectId/threads', (c) => {
     return c.json({ threads: repository.listProjectThreads(c.req.param('projectId')) })

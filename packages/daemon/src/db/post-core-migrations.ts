@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { migrateLocalThreadWorkspace } from './local-thread-workspace-migration.js'
 import { migrateAssigneeRouting } from './migrate-assignee-routing.js'
 import { migrateDirectThreadCompletionsIndex } from './migrate-direct-thread-completions-index.js'
+import { migrateHandoffPendingIndex } from './migrate-handoff-pending-index.js'
 import { migrateProjectAgentOrder } from './migrate-project-agent-order.js'
 import { migrateThreadArchive } from './migrate-thread-archive.js'
 import { migrateThreadUserActivity } from './migrate-thread-user-activity.js'
@@ -23,4 +24,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateThreadArchive(db)
   migrateBranchSessions(db)
   migrateThreadAgentOverrides(db)
+  migrateHandoffPendingIndex(db)
 }

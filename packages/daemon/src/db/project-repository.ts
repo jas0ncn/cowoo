@@ -7,6 +7,7 @@ import {
   getThreadRoutingMeta as queryThreadRoutingMeta,
   listDirectThreadSummaries as queryDirectThreadSummaries
 } from '../chat/threads/direct-thread-summary-store.js'
+import { listThreadStatusSummaries as queryThreadStatusSummaries } from '../chat/threads/thread-status-summary-store.js'
 import { assertUniqueProject } from './project-conflict.js'
 import { listArchivedAgents, setAgentArchived } from '../agents/agent-archive-store.js'
 import {
@@ -288,6 +289,10 @@ export class ProjectRepository {
 
   listDirectThreadSummaries(since = 0) {
     return queryDirectThreadSummaries(this.db, since)
+  }
+
+  listThreadStatusSummaries(since = 0) {
+    return queryThreadStatusSummaries(this.db, since)
   }
 
   updateThread(threadId: string, patch: UpdateThreadInput): Thread | null {

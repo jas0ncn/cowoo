@@ -73,6 +73,10 @@ export class ThreadTurnRunner {
     return this.interactionRegistry.peekThreadId(requestId)
   }
 
+  listAllInteractions(): PendingInteraction[] {
+    return this.interactionRegistry.listAll()
+  }
+
   listThreadQueue(threadId: string): QueuedTurnItem[] {
     return this.turnQueue.list(threadId)
   }
@@ -81,15 +85,7 @@ export class ThreadTurnRunner {
     const removed = this.turnQueue.remove(threadId, queueId)
     if (!removed) return false
     this.broadcastQueue(threadId)
-    if (!removed.alreadyRecordedUserMessage) {
-      cleanOrphanThreadAttachments(
-        this.deps.paths,
-        this.deps.db,
-        threadId,
-        removed.attachments ?? [],
-        this.turnQueue.list(threadId)
-      )
-    }
+    this.cleanQueuedAttachments(threadId, removed)
     return true
   }
 
@@ -120,20 +116,21 @@ export class ThreadTurnRunner {
   abortThread(threadId: string): boolean {
     const cleared = this.turnQueue.clearThread(threadId)
     this.broadcastQueue(threadId)
-    for (const item of cleared) {
-      if (!item.alreadyRecordedUserMessage) {
-        cleanOrphanThreadAttachments(
-          this.deps.paths,
-          this.deps.db,
-          threadId,
-          item.attachments ?? [],
-          this.turnQueue.list(threadId)
-        )
-      }
-    }
+    for (const item of cleared) this.cleanQueuedAttachments(threadId, item)
     let aborted = false
     for (const id of this.activeTurns.keys()) aborted = this.abortTurn(threadId, id) || aborted
     return aborted
+  }
+
+  private cleanQueuedAttachments(threadId: string, item: InternalQueuedTurn): void {
+    if (item.alreadyRecordedUserMessage) return
+    cleanOrphanThreadAttachments(
+      this.deps.paths,
+      this.deps.db,
+      threadId,
+      item.attachments ?? [],
+      this.turnQueue.list(threadId)
+    )
   }
 
   requestLocalApproval(params: LocalApprovalRequest) {
@@ -320,10 +317,7 @@ export class ThreadTurnRunner {
     }
   }
 
-  approveHandoff(handoffId: string): {
-    readonly handoff: HandoffEvent
-    readonly agentMessage: Message | null
-  } {
+  approveHandoff(handoffId: string) {
     return approvePendingHandoff(this.handoffHost(), handoffId)
   }
 
