@@ -3,6 +3,8 @@ import { useWorkspaceStore } from './workspace-store'
 import type { WorkspaceState } from './workspace-state'
 import { sidebarKey } from './right-sidebar-session'
 
+export { parseSidebarScope, type ParsedSidebarScope } from './right-sidebar-session'
+
 function workspaceKey(s: WorkspaceState) {
   return s.pendingDirectAgentId && !s.activeThreadId
     ? JSON.stringify([s.activeProjectId, null, 'direct', s.pendingDirectAgentId])

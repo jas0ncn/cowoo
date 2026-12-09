@@ -11,6 +11,27 @@ export function sidebarDrawer(session: SidebarSession): SidebarDrawer {
 export const EMPTY_TABS: SidebarSession = { activeToolTab: 'home', toolTabs: [] }
 export const sidebarKey = (projectId: string | null, threadId: string | null) =>
   JSON.stringify([projectId, threadId])
+
+export interface ParsedSidebarScope {
+  readonly projectId: string | null
+  readonly threadId: string | null
+  readonly pendingDirectAgentId: string | null
+}
+
+export function parseSidebarScope(scope: string): ParsedSidebarScope {
+  const parsed = JSON.parse(scope) as [string | null, string | null, string?, string?]
+  const projectId = parsed[0] ?? null
+  const threadId = parsed[1] ?? null
+  const pendingDirectAgentId =
+    projectId !== null &&
+    threadId === null &&
+    parsed[2] === 'direct' &&
+    typeof parsed[3] === 'string' &&
+    parsed[3].length > 0
+      ? parsed[3]
+      : null
+  return { projectId, threadId, pendingDirectAgentId }
+}
 type RightSidebar = { sessions: Record<string, SidebarSession>; rightSidebarOpen: boolean }
 const storageKey = 'cowoo.rightSidebar'
 

@@ -20,7 +20,34 @@ export interface AgentChangeGroup {
   readonly entries: AgentChangeFileEntry[]
 }
 
-export function groupChangesByAgent(repos: readonly RepoGitStatus[]): AgentChangeGroup[] {
+export interface GroupChangesByAgentOptions {
+  readonly preferredAgentId?: string | null
+}
+
+export function hasAgentAttribution(
+  repos: readonly RepoGitStatus[],
+  agentId: string | null | undefined
+): boolean {
+  if (!agentId) return false
+  for (const repo of repos) {
+    for (const file of repo.staged) {
+      if (file.attributions?.some((a) => a.authorKind === 'agent' && a.agentId === agentId)) {
+        return true
+      }
+    }
+    for (const file of repo.unstaged) {
+      if (file.attributions?.some((a) => a.authorKind === 'agent' && a.agentId === agentId)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+export function groupChangesByAgent(
+  repos: readonly RepoGitStatus[],
+  options?: GroupChangesByAgentOptions
+): AgentChangeGroup[] {
   const map = new Map<string, AgentChangeGroup>()
 
   const getOrCreate = (
@@ -90,11 +117,16 @@ export function groupChangesByAgent(repos: readonly RepoGitStatus[]): AgentChang
     return { ...group, additions, deletions, latestUpdatedAt }
   })
 
+  const preferredAgentId = options?.preferredAgentId ?? null
+  const isPreferred = (group: AgentChangeGroup) =>
+    preferredAgentId !== null && group.kind === 'agent' && group.agentId === preferredAgentId
+
   const orderRank = (kind: AgentChangeGroup['kind']) =>
     kind === 'agent' ? 0 : kind === 'human' ? 1 : 2
 
   return groups.toSorted(
     (a, b) =>
+      Number(isPreferred(b)) - Number(isPreferred(a)) ||
       orderRank(a.kind) - orderRank(b.kind) ||
       b.latestUpdatedAt - a.latestUpdatedAt ||
       a.label.localeCompare(b.label)

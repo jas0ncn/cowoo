@@ -68,7 +68,12 @@
     "expandAgents": "展開所有智慧體",
     "collapseAgents": "收合智慧體清單",
     "expandThreads": "展開所有對話",
-    "collapseThreads": "收合對話清單"
+    "collapseThreads": "收合對話清單",
+    "participatedThreads": "參與的對話",
+    "noParticipatedThreadsTitle": "尚無參與的任務對話",
+    "noParticipatedThreadsHint": "可在任務中 @{{name}} 發起協作",
+    "threadStatusRunning": "執行中",
+    "threadStatusWaiting": "待確認"
   },
   "files": {
     "frontmatter": "文件中繼資料（YAML）",
@@ -308,7 +313,11 @@
     "quoteRepo": "將儲存庫變更加入輸入框",
     "askRepo": "針對儲存庫變更提問",
     "quoteAgentGroup": "將該分組變更加入輸入框",
-    "askAgentGroup": "針對該分組變更提問"
+    "askAgentGroup": "針對該分組變更提問",
+    "pendingDirectChatHint": "傳送首則訊息後即可檢視目前對話變更",
+    "currentAgentBadge": "目前",
+    "originCurrentDirect": "目前私訊",
+    "originSourceTooltip": "來源：{{source}}"
   },
   "interaction": {
     "piSessionTitle": "開始新的 Pi 工作階段",

@@ -1,9 +1,10 @@
-import type { GitStatusFile, RepoGitStatus } from '@cowoo/shared'
+import type { GitFileAttributionSummary, GitStatusFile, RepoGitStatus } from '@cowoo/shared'
 import { ChevronRight, CornerDownLeft, MessageSquare } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
 import type { WorkspaceGitDiffTab } from '@/state/workspace-tool-tabs'
+import { resolveChangeOriginBadge, type ChangeOriginBadge } from './git-change-origin'
 import { buildCompactChangeTree } from './git-change-tree'
 import type { GitFileSelectModifiers } from './GitChangeFileRow'
 import { GitChangeSectionBlock } from './GitChangeSectionBlock'
@@ -14,9 +15,11 @@ export interface AgentRepoSlice {
   readonly repo: RepoGitStatus
   readonly staged: GitStatusFile[]
   readonly unstaged: GitStatusFile[]
+  readonly attributionByFileKey?: ReadonlyMap<string, GitFileAttributionSummary>
 }
 
 export interface AgentActionHandlers {
+  readonly currentThreadId: string
   readonly treeMode: boolean
   readonly activeDiff?: WorkspaceGitDiffTab
   readonly selectedFileKeys: ReadonlySet<string>
@@ -33,6 +36,7 @@ export interface AgentActionHandlers {
 
 export const GitAgentRepoBranch = memo(function GitAgentRepoBranch({
   slice,
+  currentThreadId,
   treeMode,
   activeDiff,
   selectedFileKeys,
@@ -81,11 +85,22 @@ export const GitAgentRepoBranch = memo(function GitAgentRepoBranch({
     [repo, staged, unstaged]
   )
 
+  const originByFileKey = useMemo(() => {
+    if (!slice.attributionByFileKey?.size) return undefined
+    const map = new Map<string, ChangeOriginBadge>()
+    for (const [fileKey, attr] of slice.attributionByFileKey) {
+      const badge = resolveChangeOriginBadge(attr, currentThreadId, t)
+      if (badge) map.set(fileKey, badge)
+    }
+    return map.size > 0 ? map : undefined
+  }, [slice.attributionByFileKey, currentThreadId, t])
+
   const rowHandlers = {
     repoId: repo.repoId,
     activeKey: activeFileKey,
     selectedFileKeys: repoSelectedKeys,
     hasMultiSelection: selectedFileKeys.size > 0,
+    originByFileKey,
     onSelectFile: (file: GitStatusFile, modifiers: GitFileSelectModifiers) =>
       onSelectFile(repo, file, modifiers),
     onSelectFolder: (files: GitStatusFile[], mode: 'toggle' | 'range') =>

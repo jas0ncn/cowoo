@@ -68,7 +68,12 @@
     "expandAgents": "Show all agents",
     "collapseAgents": "Collapse agent list",
     "expandThreads": "Show all threads",
-    "collapseThreads": "Collapse thread list"
+    "collapseThreads": "Collapse thread list",
+    "participatedThreads": "Participated Threads",
+    "noParticipatedThreadsTitle": "No task threads yet",
+    "noParticipatedThreadsHint": "Mention @{{name}} in a task thread to collaborate.",
+    "threadStatusRunning": "Running",
+    "threadStatusWaiting": "Waiting"
   },
   "files": {
     "frontmatter": "Document metadata (YAML)",
@@ -308,7 +313,11 @@
     "quoteRepo": "Add repository changes to composer",
     "askRepo": "Ask about repository changes",
     "quoteAgentGroup": "Add group changes to composer",
-    "askAgentGroup": "Ask about group changes"
+    "askAgentGroup": "Ask about group changes",
+    "pendingDirectChatHint": "Send a first message to view changes for this chat",
+    "currentAgentBadge": "Current",
+    "originCurrentDirect": "This direct chat",
+    "originSourceTooltip": "From: {{source}}"
   },
   "interaction": {
     "piSessionTitle": "Start a new Pi session",

@@ -1,13 +1,11 @@
-import { FileDiff } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import type { WorkspaceGitDiffTab } from '@/state/workspace-tool-tabs'
 import { FloatingGitChangesHeader } from './FloatingGitChangesHeader'
 import { FloatingGitChangesList } from './FloatingGitChangesList'
-import type { ChangesGroupMode } from './git-agent-groups'
+import { FloatingGitChangesTrigger } from './FloatingGitChangesTrigger'
 import { GitMultiSelectDock } from './GitMultiSelectDock'
 import { useChangesAutoRefresh } from './use-changes-auto-refresh'
 import { useChangesDragSelect } from './use-changes-drag-select'
@@ -16,6 +14,7 @@ import {
   FLOATING_CHANGES_ID,
   useChangesDrawerLayout
 } from './use-changes-drawer-layout'
+import { useChangesGroupMode } from './use-changes-group-mode'
 import { useChangesScopeActions } from './use-changes-scope-actions'
 
 export { FLOATING_CHANGES_ID, CHANGES_DRAWER_PINNED_KEY } from './use-changes-drawer-layout'
@@ -23,6 +22,7 @@ export { FLOATING_CHANGES_ID, CHANGES_DRAWER_PINNED_KEY } from './use-changes-dr
 interface FloatingGitChangesProps {
   readonly projectId: string | null
   readonly threadId: string | null
+  readonly directAgentId?: string | null
   readonly activeDiff?: WorkspaceGitDiffTab
   readonly open: boolean | null
   onOpenChange(open: boolean): void
@@ -32,6 +32,7 @@ interface FloatingGitChangesProps {
 export function FloatingGitChanges({
   projectId,
   threadId,
+  directAgentId = null,
   activeDiff,
   open,
   onOpenChange,
@@ -51,13 +52,19 @@ export function FloatingGitChanges({
   )
   const error = useGitReviewStore((s) => (threadId ? (s.errorByThread[threadId] ?? null) : null))
 
-  const [groupMode, setGroupMode] = useState<ChangesGroupMode>('repo')
   const [treeMode, setTreeMode] = useState(true)
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [visited, setVisited] = useState(false)
   const visible = Boolean(projectId && threadId && open === true)
+  const [groupMode, setGroupMode] = useChangesGroupMode({
+    threadId,
+    directAgentId,
+    status,
+    loading,
+    visible
+  })
   useEffect(() => {
     if (visible) setVisited(true)
   }, [visible])
@@ -93,6 +100,7 @@ export function FloatingGitChanges({
     status,
     groupMode,
     treeMode,
+    preferredAgentId: directAgentId,
     activeFileKey,
     visible
   })
@@ -105,29 +113,18 @@ export function FloatingGitChanges({
 
   return (
     <div ref={container} className="titlebar-no-drag flex shrink-0 items-center">
-      <Button
-        disabled={!projectId || !threadId}
-        ref={trigger}
-        size={totalFiles > 0 ? 'xs' : 'icon-sm'}
-        variant="ghost"
-        title={t('diff.title', 'Changes')}
-        aria-label={t('diff.title', 'Changes')}
-        aria-expanded={visible}
-        aria-controls={FLOATING_CHANGES_ID}
-        data-active={visible}
-        className="gap-1 data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
-        onClick={(event) => {
-          opener.current = event.currentTarget
+      <FloatingGitChangesTrigger
+        projectId={projectId}
+        threadId={threadId}
+        directAgentId={directAgentId}
+        totalFiles={totalFiles}
+        visible={visible}
+        triggerRef={trigger}
+        onToggle={(button) => {
+          opener.current = button
           onOpenChange(!visible)
         }}
-      >
-        <FileDiff className="size-3.5" />
-        {totalFiles > 0 && (
-          <span className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold tabular-nums text-primary-foreground">
-            {totalFiles}
-          </span>
-        )}
-      </Button>
+      />
 
       {(visible || visited) && projectId && threadId && (
         <nav
@@ -174,6 +171,7 @@ export function FloatingGitChanges({
             <FloatingGitChangesList
               projectId={projectId}
               threadId={threadId}
+              preferredAgentId={directAgentId}
               status={status}
               loading={loading}
               groupMode={groupMode}

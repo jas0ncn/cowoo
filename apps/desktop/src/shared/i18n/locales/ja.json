@@ -68,7 +68,12 @@
     "expandAgents": "すべてのエージェントを表示",
     "collapseAgents": "エージェント一覧を折りたたむ",
     "expandThreads": "すべてのスレッドを表示",
-    "collapseThreads": "スレッド一覧を折りたたむ"
+    "collapseThreads": "スレッド一覧を折りたたむ",
+    "participatedThreads": "参加中のスレッド",
+    "noParticipatedThreadsTitle": "参加中のタスクスレッドはまだありません",
+    "noParticipatedThreadsHint": "タスクスレッドで @{{name}} をメンションして協業を始めましょう。",
+    "threadStatusRunning": "実行中",
+    "threadStatusWaiting": "確認待ち"
   },
   "files": {
     "frontmatter": "ドキュメントのメタデータ（YAML）",
@@ -308,7 +313,11 @@
     "quoteRepo": "リポジトリの変更を入力欄に追加",
     "askRepo": "リポジトリの変更について質問",
     "quoteAgentGroup": "グループの変更を入力欄に追加",
-    "askAgentGroup": "グループの変更について質問"
+    "askAgentGroup": "グループの変更について質問",
+    "pendingDirectChatHint": "最初のメッセージを送信すると、このチャットの変更を表示できます",
+    "currentAgentBadge": "現在",
+    "originCurrentDirect": "このダイレクト",
+    "originSourceTooltip": "出典：{{source}}"
   },
   "interaction": {
     "piSessionTitle": "新しい Pi セッションを開始",

@@ -3,6 +3,7 @@ import { ArrowUpRight, CornerDownLeft, MessageSquare } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
+import { formatChangeFileTooltip, type ChangeOriginBadge } from './git-change-origin'
 import { fileTypeBadge, gitStatusLetter, gitStatusTextClass } from './git-change-tree'
 
 export interface GitFileSelectModifiers {
@@ -16,6 +17,7 @@ export interface GitChangeRowHandlers {
   readonly activeKey: string | null
   readonly selectedFileKeys?: ReadonlySet<string>
   readonly hasMultiSelection?: boolean
+  readonly originByFileKey?: ReadonlyMap<string, ChangeOriginBadge>
   onSelectFile(file: GitStatusFile, modifiers: GitFileSelectModifiers): void
   onSelectFolder?(files: GitStatusFile[], mode: 'toggle' | 'range'): void
   onOpenSourceFile(file: GitStatusFile): void
@@ -40,6 +42,7 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
   showParent,
   activeKey,
   selectedFileKeys,
+  originByFileKey,
   onSelectFile,
   onOpenSourceFile,
   onQuoteFile,
@@ -51,6 +54,7 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
   const isActive = activeKey === key
   const isMultiSelected = selectedFileKeys?.has(key) === true
   const highlighted = isMultiSelected || (isActive && (selectedFileKeys?.size ?? 0) === 0)
+  const origin = originByFileKey?.get(key) ?? null
   const badge = fileTypeBadge(file.path)
   const parentDir =
     showParent && file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : ''
@@ -64,7 +68,7 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
         data-change-row-key={scopedKey}
         aria-current={isActive || undefined}
         aria-selected={isMultiSelected || undefined}
-        title={file.path}
+        title={formatChangeFileTooltip(file.path, origin, t)}
         style={{ paddingLeft: `${depth * 11 + 14}px` }}
         onMouseDown={(e) => {
           if (e.shiftKey) e.preventDefault()
@@ -102,6 +106,18 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
           )}
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
+          {origin && (
+            <span
+              className={cn(
+                'inline-flex h-4 items-center truncate rounded px-1 text-[10px] leading-none font-medium group-hover:hidden group-focus-within:hidden',
+                origin.isCurrentDirect
+                  ? 'max-w-[96px] bg-brand-soft text-brand-text'
+                  : 'max-w-[72px] bg-muted text-muted-foreground'
+              )}
+            >
+              {origin.label}
+            </span>
+          )}
           <span className="hidden items-center gap-0.5 group-hover:inline-flex group-focus-within:inline-flex">
             <button
               type="button"

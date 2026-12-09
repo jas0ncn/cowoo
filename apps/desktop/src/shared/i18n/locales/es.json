@@ -68,7 +68,12 @@
     "expandAgents": "Mostrar todos los agentes",
     "collapseAgents": "Contraer la lista de agentes",
     "expandThreads": "Mostrar todos los hilos",
-    "collapseThreads": "Contraer la lista de hilos"
+    "collapseThreads": "Contraer la lista de hilos",
+    "participatedThreads": "Hilos en los que participa",
+    "noParticipatedThreadsTitle": "Aún no hay hilos de tareas",
+    "noParticipatedThreadsHint": "Menciona a @{{name}} en un hilo de tarea para colaborar.",
+    "threadStatusRunning": "En curso",
+    "threadStatusWaiting": "En espera"
   },
   "files": {
     "frontmatter": "Metadatos del documento (YAML)",
@@ -312,7 +317,11 @@
     "quoteRepo": "Añadir cambios del repositorio al compositor",
     "askRepo": "Preguntar sobre los cambios del repositorio",
     "quoteAgentGroup": "Añadir cambios del grupo al compositor",
-    "askAgentGroup": "Preguntar sobre los cambios del grupo"
+    "askAgentGroup": "Preguntar sobre los cambios del grupo",
+    "pendingDirectChatHint": "Envía un primer mensaje para ver los cambios de este chat",
+    "currentAgentBadge": "Actual",
+    "originCurrentDirect": "Este chat directo",
+    "originSourceTooltip": "Origen: {{source}}"
   },
   "interaction": {
     "piSessionTitle": "Iniciar una sesión nueva de Pi",
