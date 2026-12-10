@@ -16,7 +16,7 @@ interface AutomationsState {
   loading: boolean
   error: string | null
 
-  loadAutomations(): Promise<void>
+  loadAutomations(projectId?: string): Promise<void>
   loadRuns(automationId: string): Promise<void>
   createAutomation(input: CreateAutomationInput): Promise<Automation>
   updateAutomation(id: string, patch: UpdateAutomationInput): Promise<Automation>
@@ -39,14 +39,15 @@ export const useAutomationsStore = create<AutomationsState>((set, get) => ({
   loading: false,
   error: null,
 
-  async loadAutomations() {
+  async loadAutomations(projectId) {
     const daemon = useWorkspaceStore.getState().daemon
     if (!daemon) return
     set({ loading: true, error: null })
     try {
+      const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''
       const { automations } = await daemonFetch<{ automations: Automation[] }>(
         daemon,
-        '/api/automations'
+        `/api/automations${query}`
       )
       set({ automations, loading: false })
     } catch (error) {

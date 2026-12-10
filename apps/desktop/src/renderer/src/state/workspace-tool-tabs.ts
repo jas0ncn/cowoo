@@ -37,6 +37,7 @@ export type WorkspaceAgentTab = {
   projectId: string
   agentId: string
   busy?: boolean
+  dirty?: boolean
 }
 
 export type WorkspaceToolTab =

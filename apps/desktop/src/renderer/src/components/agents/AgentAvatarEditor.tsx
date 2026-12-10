@@ -5,12 +5,13 @@ import {
   type Agent,
   type AvatarAppearance
 } from '@cowoo/shared'
-import { Camera, Check } from 'lucide-react'
+import { Camera, Check, Pencil } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar, AVATAR_TONES } from '@/components/sidebar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/class-names'
 
 async function makeThumbnail(file: File): Promise<string> {
@@ -73,7 +74,7 @@ export function AgentAvatarEditor({
     }
   }
   return (
-    <div className="flex flex-col items-center gap-2 py-2">
+    <Popover>
       <input
         type="file"
         ref={input}
@@ -85,75 +86,89 @@ export function AgentAvatarEditor({
           void upload(file)
         }}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        className="relative size-16 rounded-[28%] p-0"
-        aria-label={t('agent.uploadAvatar')}
-        title={t('agent.uploadAvatar')}
-        onClick={() => input.current?.click()}
-      >
-        <AgentAvatar
-          agent={{ ...agent, config: { avatar } }}
-          size="lg"
-          className="size-full text-2xl"
-        />
-        <span className="absolute bottom-0 right-0 grid size-5 place-items-center rounded-full border border-border bg-card text-foreground">
-          <Camera className="size-3" />
-        </span>
-      </Button>
-      {avatar.image ? (
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          className="group relative size-14 shrink-0 rounded-[28%] p-0"
+          aria-label={t('agent.editAvatar', 'Edit avatar')}
+          title={t('agent.editAvatar', 'Edit avatar')}
+        >
+          <AgentAvatar
+            agent={{ ...agent, config: { avatar } }}
+            size="lg"
+            className="size-full text-xl"
+          />
+          <span className="absolute -right-0.5 -bottom-0.5 grid size-5 place-items-center rounded-full border border-border bg-card text-muted-foreground transition group-hover:text-foreground">
+            <Pencil className="size-2.5" />
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto space-y-3 p-3">
         <Button
           type="button"
           size="xs"
-          variant="ghost"
-          onClick={() => onChange({ ...avatar, image: undefined })}
+          variant="outline"
+          className="w-full"
+          onClick={() => input.current?.click()}
         >
-          {t('agent.useTextAvatar')}
+          <Camera className="size-3.5" />
+          {t('agent.uploadAvatar')}
         </Button>
-      ) : (
-        <>
-          <Input
-            className="h-7 w-24 text-center"
-            aria-label={t('agent.avatarText')}
-            placeholder={t('agent.avatarText')}
-            title={t('agent.avatarTextLimit', { count: AVATAR_TEXT_LIMIT })}
-            value={composition ?? avatar.text}
-            onCompositionStart={(event) => setComposition(event.currentTarget.value)}
-            onCompositionEnd={(event) => {
-              setComposition(null)
-              onChange({ ...avatar, text: limitAvatarText(event.currentTarget.value) })
-            }}
-            onChange={(event) => {
-              const { value } = event.currentTarget
-              if (composition !== null) setComposition(value)
-              else onChange({ ...avatar, text: limitAvatarText(value) })
-            }}
-          />
-          <div className="flex max-w-full flex-wrap justify-center gap-1.5">
-            {AVATAR_COLOR_KEYS.map((key, tone) => (
-              <Button
-                key={key}
-                type="button"
-                size="icon-xs"
-                variant="link"
-                className={cn('rounded-full bg-current hover:opacity-80', AVATAR_TONES[key])}
-                aria-label={t(`avatarColors.${key}`)}
-                title={t(`avatarColors.${key}`)}
-                aria-pressed={avatar.tone === tone}
-                onClick={() => onChange({ ...avatar, tone })}
-              >
-                {avatar.tone === tone && <Check className="size-3 text-white dark:text-black" />}
-              </Button>
-            ))}
+        {avatar.image ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            className="w-full"
+            onClick={() => onChange({ ...avatar, image: undefined })}
+          >
+            {t('agent.useTextAvatar')}
+          </Button>
+        ) : (
+          <div className="space-y-2">
+            <Input
+              className="h-7 text-center"
+              aria-label={t('agent.avatarText')}
+              placeholder={t('agent.avatarText')}
+              title={t('agent.avatarTextLimit', { count: AVATAR_TEXT_LIMIT })}
+              value={composition ?? avatar.text}
+              onCompositionStart={(event) => setComposition(event.currentTarget.value)}
+              onCompositionEnd={(event) => {
+                setComposition(null)
+                onChange({ ...avatar, text: limitAvatarText(event.currentTarget.value) })
+              }}
+              onChange={(event) => {
+                const { value } = event.currentTarget
+                if (composition !== null) setComposition(value)
+                else onChange({ ...avatar, text: limitAvatarText(value) })
+              }}
+            />
+            <div className="grid grid-cols-5 gap-1.5">
+              {AVATAR_COLOR_KEYS.map((key, tone) => (
+                <Button
+                  key={key}
+                  type="button"
+                  size="icon-xs"
+                  variant="link"
+                  className={cn('rounded-full bg-current hover:opacity-80', AVATAR_TONES[key])}
+                  aria-label={t(`avatarColors.${key}`)}
+                  title={t(`avatarColors.${key}`)}
+                  aria-pressed={avatar.tone === tone}
+                  onClick={() => onChange({ ...avatar, tone })}
+                >
+                  {avatar.tone === tone && <Check className="size-3 text-white dark:text-black" />}
+                </Button>
+              ))}
+            </div>
           </div>
-        </>
-      )}
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+        )}
+        {error && (
+          <p role="alert" className="max-w-48 text-xs text-destructive">
+            {error}
+          </p>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -2,7 +2,7 @@ import { AlertTriangle, Pause, Play } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConnectorChatLink } from '@/components/settings/connectors/ConnectorChatLink'
-import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
+import { ConnectorBrandIcon } from '@/components/settings/connectors/ConnectorBrandIcon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -75,7 +75,7 @@ export function ProjectConnectorPanel({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="inline-flex shrink-0 items-center">
-                  <FeishuGlyph className="text-brand-text" />
+                  <ConnectorBrandIcon brand="feishu" />
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top">{t('connectors.feishuShort', 'Feishu')}</TooltipContent>

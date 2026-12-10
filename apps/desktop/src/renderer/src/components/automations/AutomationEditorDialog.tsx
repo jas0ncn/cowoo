@@ -1,7 +1,6 @@
-import type { Automation } from '@cowoo/shared'
+import { isThreadArchived, type Automation, type AutomationRunContext } from '@cowoo/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -20,60 +19,67 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useAutomationsStore } from '@/state/automations-store'
-import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
+import { useWorkspaceStore } from '@/state/workspace-store'
 import { initialAutomationForm, type AutomationFormState } from './automation-form-state'
 import { AutomationScheduleField } from './AutomationScheduleField'
 
 interface AutomationEditorDialogProps {
   readonly open: boolean
+  readonly projectId: string
+  readonly agentId: string
   readonly editing: Automation | null
   readonly onClose: () => void
 }
 
-export function AutomationEditorDialog({ open, editing, onClose }: AutomationEditorDialogProps) {
+export function AutomationEditorDialog({
+  open,
+  projectId,
+  agentId,
+  editing,
+  onClose
+}: AutomationEditorDialogProps) {
   const { t } = useTranslation()
-  const projects = useWorkspaceStore((s) => s.projects)
-  const activeProjectId = useWorkspaceStore((s) => s.activeProjectId)
   const createAutomation = useAutomationsStore((s) => s.createAutomation)
   const updateAutomation = useAutomationsStore((s) => s.updateAutomation)
+  const threads = useWorkspaceStore((s) => s.threadsByProject[projectId])
+  const loadProjectChildren = useWorkspaceStore((s) => s.loadProjectChildren)
 
-  const [form, setForm] = useState<AutomationFormState>(() =>
-    initialAutomationForm(editing, activeProjectId)
-  )
+  const [form, setForm] = useState<AutomationFormState>(() => initialAutomationForm(editing))
   const patchForm = useCallback(
     (patch: Partial<AutomationFormState>) => setForm((prev) => ({ ...prev, ...patch })),
     []
   )
 
   useEffect(() => {
-    if (open) setForm(initialAutomationForm(editing, activeProjectId))
-  }, [open, editing, activeProjectId])
-
-  const agents = useWorkspaceStore((s) => s.agentsByProject[form.projectId] ?? EMPTY_AGENTS)
-  const loadProjectChildren = useWorkspaceStore((s) => s.loadProjectChildren)
-  const hasTarget =
-    projects.some((project) => project.id === form.projectId) &&
-    agents.some((agent) => agent.id === form.agentId)
+    if (open) setForm(initialAutomationForm(editing))
+  }, [open, editing])
 
   useEffect(() => {
-    if (open && form.projectId) {
-      void loadProjectChildren(form.projectId).catch((error: unknown) => {
-        patchForm({ error: error instanceof Error ? error.message : String(error) })
-      })
-    }
-  }, [open, form.projectId, loadProjectChildren, patchForm])
+    if (open) void loadProjectChildren(projectId)
+  }, [open, projectId, loadProjectChildren])
+
+  const threadOptions = (threads ?? []).filter(
+    (thread) =>
+      !isThreadArchived(thread) && (!thread.directAgentId || thread.directAgentId === agentId)
+  )
+  const needsThread = form.runContext === 'fixed_thread'
+  const canSubmit = !needsThread || Boolean(form.threadId)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!hasTarget) return
+    // Portaled content still bubbles React events to any ancestor form.
+    e.stopPropagation()
+    if (!canSubmit) return
     patchForm({ saving: true, error: '' })
     try {
       const payload = {
         name: form.name.trim(),
         prompt: form.prompt.trim(),
-        projectId: form.projectId,
-        agentId: form.agentId,
-        schedule: String(new FormData(e.currentTarget).get('schedule') ?? '').trim()
+        projectId,
+        agentId,
+        schedule: String(new FormData(e.currentTarget).get('schedule') ?? '').trim(),
+        runContext: form.runContext,
+        threadId: needsThread ? form.threadId : null
       }
       if (editing) await updateAutomation(editing.id, payload)
       else await createAutomation(payload)
@@ -85,7 +91,7 @@ export function AutomationEditorDialog({ open, editing, onClose }: AutomationEdi
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-lg" onInteractOutside={(event) => event.preventDefault()}>
+      <DialogContent className="max-w-2xl" onInteractOutside={(event) => event.preventDefault()}>
         <DialogHeader>
           <DialogTitle>
             {editing
@@ -98,87 +104,88 @@ export function AutomationEditorDialog({ open, editing, onClose }: AutomationEdi
           <FormField label={t('automations.nameLabel', 'Task Name')}>
             <Input
               required
+              maxLength={120}
               value={form.name}
               onChange={(e) => patchForm({ name: e.target.value })}
-              placeholder={t('automations.namePlaceholder', 'Daily PR & test summary')}
+              placeholder={t('automations.namePlaceholder')}
             />
           </FormField>
 
           <FormField label={t('automations.promptLabel', 'Instructions')}>
             <textarea
               required
-              rows={4}
+              rows={10}
               value={form.prompt}
               onChange={(e) => patchForm({ prompt: e.target.value })}
-              placeholder={t(
-                'automations.promptPlaceholder',
-                'Describe what the agent should check or execute on each run...'
-              )}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+              placeholder={t('automations.promptPlaceholder')}
+              className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 font-mono text-xs leading-relaxed text-foreground outline-none focus:ring-2 focus:ring-ring"
             />
           </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label={t('automations.projectLabel', 'Workspace Project')}>
+          <AutomationScheduleField initialValue={editing?.schedule ?? '0 9 * * *'} />
+
+          <div className="grid gap-3 @sm:grid-cols-2">
+            <FormField label={t('automations.runContextLabel', 'Run context')}>
               <Select
-                value={form.projectId}
-                onValueChange={(projectId) => patchForm({ projectId, agentId: '', error: '' })}
+                value={form.runContext}
+                onValueChange={(runContext) =>
+                  patchForm({ runContext: runContext as AutomationRunContext })
+                }
               >
                 <SelectTrigger>
-                  <SelectValue placeholder={t('automations.chooseProject', 'Select a project')} />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      {project.name}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="new_thread">
+                    {t('automations.newThread', 'Independent thread')}
+                  </SelectItem>
+                  <SelectItem value="fixed_thread">
+                    {t('automations.fixedThread', 'Fixed thread')}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </FormField>
-            <FormField label={t('automations.agentLabel', 'Agent')}>
-              <Select
-                value={hasTarget ? form.agentId : ''}
-                disabled={!agents.length}
-                onValueChange={(agentId) => patchForm({ agentId })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t('automations.chooseAgent', 'Select an agent')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {agents.map((agent) => (
-                    <SelectItem key={agent.id} value={agent.id} textValue={agent.name}>
-                      <span className="flex min-w-0 items-center gap-2">
-                        <AgentAvatar
-                          agent={agent}
-                          size="sm"
-                          className="size-5 shrink-0 text-[10px]"
-                        />
-                        <span className="truncate">{agent.name}</span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
+            {needsThread && (
+              <FormField label={t('automations.threadLabel', 'Target thread')}>
+                <Select value={form.threadId} onValueChange={(threadId) => patchForm({ threadId })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t('automations.chooseThread', 'Select a thread')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {threadOptions.map((thread) => (
+                      <SelectItem key={thread.id} value={thread.id}>
+                        {thread.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+            )}
           </div>
-
-          <AutomationScheduleField
-            key={editing?.id ?? 'new'}
-            initialValue={editing?.schedule ?? '0 9 * * *'}
-          />
-
+          <p className="text-xs text-muted-foreground">
+            {needsThread
+              ? t(
+                  'automations.fixedThreadHint',
+                  'Each run continues in the selected thread and wakes its owning agent.'
+                )
+              : t(
+                  'automations.newThreadHint',
+                  'Each run starts a new task thread, so you can follow up around that run.'
+                )}
+          </p>
+          {needsThread && threadOptions.length === 0 && (
+            <p className="text-xs text-destructive">
+              {t('automations.noThreads', 'This project has no available thread yet.')}
+            </p>
+          )}
           {form.error && <p className="text-xs text-destructive">{form.error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
+              {t('common.cancel')}
             </Button>
-            <Button
-              type="submit"
-              disabled={form.saving || !hasTarget || !form.name.trim() || !form.prompt.trim()}
-            >
-              {editing ? t('common.save', 'Save') : t('automations.createButton', 'Create')}
+            <Button type="submit" disabled={form.saving || !canSubmit}>
+              {editing ? t('common.save') : t('automations.createButton', 'Create')}
             </Button>
           </DialogFooter>
         </form>

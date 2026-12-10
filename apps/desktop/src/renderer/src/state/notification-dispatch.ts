@@ -173,7 +173,7 @@ export function buildNotificationCandidate(
         type: 'automation_finished',
         dedupeKey: `automation_finished:${run.automationId}:${run.id}`,
         projectId: automation?.projectId ?? null,
-        threadId: null,
+        threadId: run.threadId,
         automationId: run.automationId,
         title: name,
         body: detail,

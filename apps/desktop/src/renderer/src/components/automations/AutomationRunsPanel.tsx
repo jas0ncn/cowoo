@@ -1,13 +1,15 @@
-import type { AutomationRun } from '@cowoo/shared'
+import { formatThreadLink, type AutomationRun } from '@cowoo/shared'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatMessageTimestamp } from '@/components/thread/message-timestamp'
+import { ConversationThreadLink } from '@/components/thread/ConversationThreadLink'
 
 interface AutomationRunsPanelProps {
   readonly runs: readonly AutomationRun[]
+  readonly projectId: string
 }
 
-export function AutomationRunsPanel({ runs }: AutomationRunsPanelProps) {
+export function AutomationRunsPanel({ runs, projectId }: AutomationRunsPanelProps) {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage || i18n.language || 'en'
 
@@ -45,9 +47,16 @@ export function AutomationRunsPanel({ runs }: AutomationRunsPanelProps) {
                       : t('automations.statusError', 'Failed')}
                 </span>
               </span>
-              <span className="tabular-nums text-muted-foreground">
-                {formatMessageTimestamp(run.startedAt, locale)}
-                {durationSec !== null ? ` · ${durationSec}s` : ''}
+              <span className="flex items-center gap-2 tabular-nums text-muted-foreground">
+                {run.threadId && projectId && (
+                  <ConversationThreadLink href={formatThreadLink(projectId, run.threadId)}>
+                    {t('automations.openThread', 'Open thread')}
+                  </ConversationThreadLink>
+                )}
+                <span>
+                  {formatMessageTimestamp(run.startedAt, locale)}
+                  {durationSec !== null ? ` · ${durationSec}s` : ''}
+                </span>
               </span>
             </div>
             {run.errorMessage ? (

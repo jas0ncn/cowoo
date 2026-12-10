@@ -10,7 +10,6 @@ import {
   useNotificationSettingsStore,
   type NotificationTypeSettingKey
 } from '@/state/notification-settings-store'
-import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
 const DEDUPE_WINDOW_MS = 5 * 60 * 1000
@@ -46,11 +45,6 @@ function findProjectIdByThread(threadId: string): string | null {
 }
 
 async function navigateToNotification(click: NotificationClick): Promise<void> {
-  const shell = useUiShellStore.getState()
-  if (click.automationId) {
-    shell.setWorkspaceView('automations')
-    return
-  }
   if (!click.threadId) return
 
   let projectId = click.projectId ?? findProjectIdByThread(click.threadId)

@@ -1,15 +1,5 @@
-import type { Automation, Project } from '@cowoo/shared'
-import {
-  Bot,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  Folder,
-  Loader2,
-  Pencil,
-  Play,
-  Trash2
-} from 'lucide-react'
+import type { Automation } from '@cowoo/shared'
+import { Bot, ChevronDown, ChevronRight, Clock, Loader2, Pencil, Play, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMessageTimestamp } from '@/components/thread/message-timestamp'
@@ -23,11 +13,10 @@ import { AutomationRunsPanel } from './AutomationRunsPanel'
 
 interface AutomationCardProps {
   readonly automation: Automation
-  readonly project?: Project
   readonly onEdit: (automation: Automation) => void
 }
 
-export function AutomationCard({ automation, project, onEdit }: AutomationCardProps) {
+export function AutomationCard({ automation, onEdit }: AutomationCardProps) {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage || i18n.language || 'en'
   const [expanded, setExpanded] = useState(false)
@@ -40,11 +29,15 @@ export function AutomationCard({ automation, project, onEdit }: AutomationCardPr
   const deleteAutomation = useAutomationsStore((s) => s.deleteAutomation)
   const runNow = useAutomationsStore((s) => s.runNow)
   const loadRuns = useAutomationsStore((s) => s.loadRuns)
+  const threadTitle = useWorkspaceStore((s) =>
+    s.threadsByProject[automation.projectId ?? '']?.find(
+      (thread) => thread.id === automation.threadId
+    )
+  )?.title
 
   const isRunning = automation.lastRunStatus === 'running'
-  const roster = useWorkspaceStore((s) => s.agentsByProject[project?.id ?? ''])
-  const agent = roster?.find((member) => member.id === automation.agentId)
-  const missingTarget = !project || !automation.agentId || (roster !== undefined && !agent)
+  const setupRequired = automation.runContext === null
+  const missingThread = automation.runContext === 'fixed_thread' && !automation.threadId
 
   const toggleRuns = () => {
     const next = !expanded
@@ -63,15 +56,14 @@ export function AutomationCard({ automation, project, onEdit }: AutomationCardPr
                 <Clock className="mr-1 size-3" />
                 {automation.schedule}
               </Badge>
-              {(agent || missingTarget) && (
-                <Badge variant="neutral" className="text-[11px]">
-                  {agent?.name ?? t('automations.chooseAgent', 'Select an agent')}
-                </Badge>
-              )}
-              {project && (
-                <Badge variant="outline" className="text-[11px] text-muted-foreground">
-                  <Folder className="mr-1 size-3" />
-                  {project.name}
+              <Badge variant="neutral" className="text-[11px]">
+                {automation.runContext === 'fixed_thread'
+                  ? (threadTitle ?? t('automations.fixedThread', 'Fixed thread'))
+                  : t('automations.newThread', 'Independent thread')}
+              </Badge>
+              {(setupRequired || missingThread) && (
+                <Badge variant="outline" className="text-[11px] text-destructive">
+                  {t('automations.setupRequired', 'Set up run context')}
                 </Badge>
               )}
               {automation.createdBy === 'agent' && (
@@ -93,7 +85,7 @@ export function AutomationCard({ automation, project, onEdit }: AutomationCardPr
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  disabled={busy || isRunning || missingTarget}
+                  disabled={busy || isRunning || setupRequired || missingThread}
                   aria-label={t('automations.runNow', 'Run now')}
                   onClick={async () => {
                     setBusy(true)
@@ -155,7 +147,7 @@ export function AutomationCard({ automation, project, onEdit }: AutomationCardPr
 
             <Switch
               checked={automation.enabled}
-              disabled={missingTarget && !automation.enabled}
+              disabled={setupRequired || missingThread}
               onCheckedChange={(checked) =>
                 void updateAutomation(automation.id, { enabled: checked })
               }
@@ -194,7 +186,7 @@ export function AutomationCard({ automation, project, onEdit }: AutomationCardPr
         </div>
       </div>
 
-      {expanded && <AutomationRunsPanel runs={runs} />}
+      {expanded && <AutomationRunsPanel runs={runs} projectId={automation.projectId ?? ''} />}
     </div>
   )
 }

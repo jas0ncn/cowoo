@@ -82,7 +82,7 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
             <FileDiff />
           )}
           <span className="truncate">
-            {tab.kind === 'file' && tab.dirty ? `• ${label}` : label}
+            {(tab.kind === 'file' || tab.kind === 'agent') && tab.dirty ? `• ${label}` : label}
           </span>
         </Button>
       </Tabs.Trigger>
@@ -93,7 +93,11 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
         aria-label={t('sidebar.closeTab', { name: title })}
         disabled={tab.kind === 'agent' && tab.busy}
         onClick={() => {
-          if (tab.kind !== 'file' || !tab.dirty || window.confirm(t('files.discard')))
+          const confirm =
+            tab.kind === 'file'
+              ? t('files.discard')
+              : tab.kind === 'agent' && t('agent.discardOnClose')
+          if (!('dirty' in tab) || !tab.dirty || !confirm || window.confirm(confirm))
             useUiShellStore.getState().closeTool(id)
         }}
       >

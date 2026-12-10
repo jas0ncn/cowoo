@@ -1,200 +1,183 @@
-import { CreateAgentInputSchema, type EngineKind } from '@cowoo/shared'
-import { useAgentProfile } from './use-agent-profile'
-import { useTranslation } from 'react-i18next'
+import { CreateAgentInputSchema } from '@cowoo/shared'
 import { useEffect, useId, useState } from 'react'
-import { AgentDocumentTabs } from './AgentDocumentTabs'
-import { AgentAvatarEditor } from './AgentAvatarEditor'
-import { AgentConnectorDisclosure } from './AgentConnectorDisclosure'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
+import { AgentAvatarEditor } from './AgentAvatarEditor'
+import { AgentConnectorPanel } from './AgentConnectorPanel'
+import { AgentProfileHeader } from './AgentProfileHeader'
+import { AgentProfileSaveBar } from './AgentProfileSaveBar'
+import { AgentProfileTabs, PROFILE_COLUMN } from './AgentProfileTabs'
 import { AgentRoleFields } from './AgentRoleFields'
-import { EngineLabel } from './EngineLabel'
-import { ModelSelect } from './ModelSelect'
+import { AgentRuntimeFields } from './AgentRuntimeFields'
+import { useAgentProfile } from './use-agent-profile'
 
 export function AgentProfileForm({
   projectId,
   agentId,
   close,
-  onBusyChange
+  onBusyChange,
+  onDirtyChange
 }: {
   projectId: string
   agentId?: string
   close: () => void
   onBusyChange: (busy: boolean) => void
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   const { t } = useTranslation()
   const formId = useId()
   const [nameTouched, setNameTouched] = useState(false)
   const [uploading, setUploading] = useState(false)
   const profile = useAgentProfile(projectId, agentId, close)
-  const {
-    original,
-    isManager,
-    archive,
-    archiveError,
-    name,
-    setName,
-    avatar,
-    setAvatar,
-    selectedEngine,
-    selectEngine,
-    options,
-    model,
-    selectModel,
-    modelReasoning,
-    catalog,
-    identity,
-    setIdentity,
-    memory,
-    setMemory,
-    topics,
-    ready,
-    saving,
-    error: profileError,
-    save
-  } = profile
-  useEffect(() => onBusyChange(saving || uploading), [onBusyChange, saving, uploading])
+  const { original, isManager, name, ready, saving, selectedEngine, dirty } = profile
+  const busy = saving || uploading
+  useEffect(() => onBusyChange(busy), [onBusyChange, busy])
+  useEffect(() => onDirtyChange?.(dirty), [onDirtyChange, dirty])
+
+  const validName = CreateAgentInputSchema.shape.name.safeParse(name).success
+  const showNameError = nameTouched && !validName
+  const canSave = ready && !busy && Boolean(selectedEngine)
   const error =
-    archiveError === 'busy'
+    profile.archiveError === 'busy'
       ? t(
           'agent.archiveBusy',
           'Wait for the current turn to finish and resolve any pending handoffs before archiving.'
         )
-      : archiveError
+      : profile.archiveError
         ? t('agent.archiveError', 'Could not archive this agent.')
-        : profileError
-  const validName = CreateAgentInputSchema.shape.name.safeParse(name).success
-  const showNameError = nameTouched && !validName
+        : profile.error
+
+  const submit = () => {
+    if (!validName) {
+      setNameTouched(true)
+      document.getElementById(`${formId}-name`)?.focus()
+      return
+    }
+    if (canSave) void profile.save(agentId ? '' : t('agent.welcomeMessage'))
+  }
+
+  const runtime = (
+    <AgentRuntimeFields
+      selectedEngine={selectedEngine}
+      selectEngine={profile.selectEngine}
+      options={profile.options}
+      model={profile.model}
+      selectModel={profile.selectModel}
+      modelReasoning={profile.modelReasoning}
+      catalog={profile.catalog}
+      {...(agentId && {
+        permissionMode: profile.permissionMode,
+        setPermissionMode: profile.setPermissionMode
+      })}
+    />
+  )
+  const canArchive =
+    original && !isManager && original.scope !== 'builtin' && original.archivedAt == null
+
   return (
-    <form
-      noValidate
-      className="@container flex min-h-0 flex-1 flex-col"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (!validName) {
-          setNameTouched(true)
-          document.getElementById(`${formId}-name`)?.focus()
-          return
-        }
-        if (!uploading) void save(agentId ? '' : t('agent.welcomeMessage'))
-      }}
-    >
+    <div className="@container flex min-h-0 flex-1 flex-col">
       {agentId && (
-        <h2 className="shrink-0 border-b border-border px-4 py-3 text-sm font-semibold break-words">
-          {t('agent.configureNamed', { name: original?.name ?? name })}
-        </h2>
+        <AgentProfileHeader
+          title={t('agent.configureNamed', { name: original?.name ?? name })}
+          isLead={isManager || profile.assignManager}
+          leadLocked={isManager}
+          onLeadChange={profile.setAssignManager}
+          disabled={!ready || busy}
+          onArchive={
+            canArchive
+              ? () => {
+                  if (window.confirm(t('agent.archiveConfirm', { name: original.name })))
+                    void profile.archive()
+                }
+              : undefined
+          }
+        />
       )}
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <fieldset disabled={!ready || saving || uploading} className="min-w-0 space-y-3 p-4">
-          <AgentAvatarEditor
-            agent={{ id: agentId ?? '', scope: original?.scope ?? 'project', name }}
-            avatar={avatar}
-            onChange={setAvatar}
-            onLoading={setUploading}
-          />
-          <FormField label={t('agent.nameLabel')} htmlFor={`${formId}-name`}>
-            <Input
-              id={`${formId}-name`}
-              required
-              maxLength={40}
-              aria-invalid={showNameError}
-              aria-describedby={showNameError ? `${formId}-name-error` : undefined}
-              className="aria-invalid:border-destructive"
-              onBlur={() => setNameTouched(true)}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+      <fieldset
+        disabled={!ready || busy}
+        className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-5 pb-4"
+      >
+        <section className={`${PROFILE_COLUMN} shrink-0`}>
+          <div className="flex items-start gap-4">
+            <AgentAvatarEditor
+              agent={{ id: agentId ?? '', scope: original?.scope ?? 'project', name }}
+              avatar={profile.avatar}
+              onChange={profile.setAvatar}
+              onLoading={setUploading}
             />
-            {showNameError && (
-              <p id={`${formId}-name-error`} className="text-xs text-destructive">
-                {t('agent.nameFormat')}
-              </p>
-            )}
-          </FormField>
-          <div className="grid gap-3 @sm:grid-cols-2">
-            <FormField label={t('agent.engineLabel')}>
-              <Select
-                value={selectedEngine ?? ''}
-                disabled={!options.length}
-                onValueChange={(v) => selectEngine(v as EngineKind)}
-              >
-                <SelectTrigger
-                  className="w-full min-w-0 [&>span:first-child]:flex [&>span:first-child]:min-w-0 [&>span:first-child]:items-center"
-                  aria-label={t('agent.engineLabel')}
-                >
-                  <SelectValue placeholder={t('agent.noEnabledEngine')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {options.map((e) => (
-                    <SelectItem key={e.engine} value={e.engine}>
-                      <EngineLabel engine={e.engine} />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label={t('agent.modelLabel')}>
-              <ModelSelect
-                value={model}
-                catalog={catalog}
-                reasoning={modelReasoning}
-                disabled={!selectedEngine}
-                onChange={selectModel}
-                align="end"
-                triggerClassName="min-w-0 [&>span:first-child]:truncate"
-              />
-            </FormField>
-          </div>
-          {agentId && (
-            <>
-              <AgentRoleFields formId={formId} {...profile} />
-              <AgentDocumentTabs
-                identity={identity}
-                setIdentity={setIdentity}
-                memory={memory}
-                setMemory={setMemory}
-                topics={topics}
-              />
-              {original && (
-                <AgentConnectorDisclosure agent={original} currentProjectId={projectId} />
+            <div className="min-w-0 flex-1 space-y-3">
+              <FormField label={t('agent.nameLabel')} htmlFor={`${formId}-name`}>
+                <Input
+                  id={`${formId}-name`}
+                  required
+                  maxLength={40}
+                  aria-invalid={showNameError}
+                  aria-describedby={showNameError ? `${formId}-name-error` : undefined}
+                  className="aria-invalid:border-destructive"
+                  onBlur={() => setNameTouched(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit()
+                  }}
+                  value={name}
+                  onChange={(e) => profile.setName(e.target.value)}
+                />
+                {showNameError && (
+                  <p id={`${formId}-name-error`} className="text-xs text-destructive">
+                    {t('agent.nameFormat')}
+                  </p>
+                )}
+              </FormField>
+              {agentId && (
+                <AgentRoleFields
+                  formId={formId}
+                  scope={profile.scope}
+                  setScope={profile.setScope}
+                />
               )}
-            </>
-          )}
-        </fieldset>
-      </div>
-      {error && (
-        <p role="alert" className="select-text px-4 text-xs text-destructive">
-          {error}
-        </p>
-      )}
-      <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border bg-card p-3">
-        {original && !isManager && original.scope !== 'builtin' && original.archivedAt == null && (
-          <Button
-            type="button"
-            variant="destructive"
-            className="mr-auto bg-destructive/10 text-destructive hover:bg-destructive/15 focus-visible:ring-destructive/40"
-            disabled={!ready || saving || uploading}
-            onClick={() => {
-              if (window.confirm(t('agent.archiveConfirm', { name: original.name }))) void archive()
-            }}
-          >
-            {t('agent.archive', 'Archive')}
-          </Button>
+              <div className="pt-3">{runtime}</div>
+            </div>
+          </div>
+        </section>
+        {agentId && (
+          <AgentProfileTabs
+            projectId={projectId}
+            agentId={agentId}
+            identity={profile.identity}
+            setIdentity={profile.setIdentity}
+            connector={
+              original && (
+                <AgentConnectorPanel agent={original} currentProjectId={projectId} variant="page" />
+              )
+            }
+          />
         )}
-        <Button type="button" variant="ghost" disabled={saving || uploading} onClick={close}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={!ready || saving || uploading || !selectedEngine}>
-          {agentId ? t('common.save') : t('agent.createOnly')}
-        </Button>
-      </footer>
-    </form>
+      </fieldset>
+      {agentId ? (
+        <AgentProfileSaveBar
+          dirty={dirty}
+          saving={saving}
+          canSave={canSave}
+          error={error}
+          onDiscard={profile.discard}
+          onSave={submit}
+        />
+      ) : (
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card p-3">
+          {error && (
+            <p role="alert" className="mr-auto min-w-0 truncate text-xs text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="button" variant="ghost" disabled={busy} onClick={close}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="button" disabled={!canSave} onClick={submit}>
+            {t('agent.createOnly')}
+          </Button>
+        </footer>
+      )}
+    </div>
   )
 }

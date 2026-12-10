@@ -1,8 +1,9 @@
 import type { ConnectorRegion } from '@cowoo/shared'
 import { Lock } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -26,6 +27,7 @@ export function ConnectorManualForm({
   onSubmit
 }: ConnectorManualFormProps) {
   const { t } = useTranslation()
+  const id = useId()
   const [appId, setAppId] = useState('')
   const [appSecret, setAppSecret] = useState('')
   const [domain, setDomain] = useState<ConnectorRegion>('feishu')
@@ -33,21 +35,21 @@ export function ConnectorManualForm({
   const valid = appId.trim().length > 0 && appSecret.trim().length > 0
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3">
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <label className="space-y-1 text-xs text-muted-foreground">
-          <span>{t('connectors.appIdLabel', 'App ID')}</span>
+    <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField label={t('connectors.appIdLabel', 'App ID')} htmlFor={`${id}-app-id`}>
           <Input
+            id={`${id}-app-id`}
             value={appId}
             onChange={(e) => setAppId(e.target.value)}
             placeholder="cli_a9c4..."
             autoComplete="off"
             disabled={busy}
           />
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">
-          <span>{t('connectors.appSecretLabel', 'App Secret')}</span>
+        </FormField>
+        <FormField label={t('connectors.appSecretLabel', 'App Secret')} htmlFor={`${id}-secret`}>
           <Input
+            id={`${id}-secret`}
             type="password"
             value={appSecret}
             onChange={(e) => setAppSecret(e.target.value)}
@@ -55,7 +57,7 @@ export function ConnectorManualForm({
             autoComplete="new-password"
             disabled={busy}
           />
-        </label>
+        </FormField>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

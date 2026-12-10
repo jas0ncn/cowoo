@@ -32,6 +32,8 @@ const UpdateAgentMemoryBodySchema = z.object({
   memoryIndexMd: z.string().optional()
 })
 
+const TopicMemoryBodySchema = z.object({ content: z.string() })
+
 export function registerWorkspaceRoutes(
   app: Hono,
   deps: {
@@ -245,6 +247,30 @@ export function registerWorkspaceRoutes(
       memoryIndexMd: await memoryStore.readMemoryIndex(updated),
       topics: await memoryStore.listTopics(updated)
     })
+  })
+
+  app.get('/api/agents/:agentId/memory/topics/:topic', async (c) => {
+    const agent = repository.getAgentById(c.req.param('agentId'))
+    if (!agent) return c.json({ error: 'Agent not found' }, 404)
+    const topic = c.req.param('topic')
+    const content = await memoryStore.readTopicMemory(agent, topic)
+    if (content === null) return c.json({ error: 'Memory topic not found' }, 404)
+    return c.json({ topic, content })
+  })
+
+  app.put('/api/agents/:agentId/memory/topics/:topic', async (c) => {
+    const agent = repository.getAgentById(c.req.param('agentId'))
+    if (!agent) return c.json({ error: 'Agent not found' }, 404)
+    const body = await readJsonBody(c)
+    if (!body.ok) return body.response
+    const parsed = TopicMemoryBodySchema.safeParse(body.data)
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    try {
+      await memoryStore.writeTopicMemory(agent, c.req.param('topic'), parsed.data.content)
+      return c.json({ ok: true })
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+    }
   })
 
   app.post('/api/projects/:projectId/agents/:agentId/direct-thread', (c) => {

@@ -3,6 +3,7 @@ import { QrCode } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { ConnectorBrandIcon } from './ConnectorBrandIcon'
 
 interface FeishuDefaultBotRowProps {
   readonly bot: ConnectorBotSummary | null
@@ -26,12 +27,12 @@ export function FeishuDefaultBotRow({
   if (!bot) {
     if (hasActiveQr) return null
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <p className="text-[13px] font-semibold text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-5 py-2.5">
+        <div className="min-w-0 space-y-1">
+          <p className="text-[13.5px] font-medium text-foreground">
             {t('connectors.connectFeishuTitle', 'Connect with Feishu QR')}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {t(
               'connectors.connectFeishuDesc',
               'Scan with Feishu / Lark mobile to create your Bot, enable WebSocket, and pair your account in one step.'
@@ -47,16 +48,16 @@ export function FeishuDefaultBotRow({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-5 py-2.5">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
-          CB
+        <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-background">
+          <ConnectorBrandIcon brand="feishu" className="size-5" />
         </div>
-        <div className="min-w-0">
-          <div className="truncate text-[13px] font-semibold text-foreground">
+        <div className="min-w-0 space-y-0.5">
+          <div className="truncate text-[13.5px] font-medium text-foreground">
             {bot.botName || bot.externalAppId}
           </div>
-          <div className="select-text truncate font-mono text-[11px] text-muted-foreground">
+          <div className="select-text truncate font-mono text-xs text-muted-foreground">
             {bot.externalAppId}
           </div>
         </div>
@@ -85,6 +86,7 @@ export function FeishuDefaultBotRow({
         <Switch
           checked={bot.enabled}
           disabled={busy}
+          aria-label={t('connectors.botEnabled', 'Enable bot')}
           onCheckedChange={(enabled) => onToggleEnabled(bot.id, enabled)}
         />
       </div>

@@ -1,6 +1,7 @@
 import {
   readAvatarAppearance,
   type Agent,
+  type AgentPermissionMode,
   type AvatarAppearance,
   type EngineKind,
   type TurnReasoning
@@ -20,9 +21,8 @@ export interface AgentProfileState {
   readonly engine: EngineKind | undefined
   readonly model: string | null
   readonly reasoning: TurnReasoning | null
+  readonly permissionMode: AgentPermissionMode | null
   readonly identity: string
-  readonly memory: string
-  readonly topics: string[]
   readonly scope: string
   readonly ready: boolean
   readonly saving: boolean
@@ -35,7 +35,7 @@ export type AgentProfileAction =
   | { type: 'load_error'; error: string }
   | { type: 'patch'; patch: Partial<AgentProfileState> }
   | { type: 'submit_start' }
-  | { type: 'submit_done'; topics?: string[] }
+  | { type: 'submit_done'; data?: ProfileMemory }
   | { type: 'submit_error'; error?: string; archiveError?: 'busy' | 'failed' | null }
 
 export function createInitialAgentProfileState(
@@ -49,9 +49,8 @@ export function createInitialAgentProfileState(
     engine: original?.engine,
     model: original?.model ?? null,
     reasoning: original?.reasoning ?? null,
+    permissionMode: original?.permissionMode ?? null,
     identity: '',
-    memory: '',
-    topics: [],
     scope: '',
     ready: isNew,
     saving: false,
@@ -66,20 +65,7 @@ export function agentProfileReducer(
 ): AgentProfileState {
   switch (action.type) {
     case 'loaded':
-      return {
-        ...state,
-        name: action.data.agent.name,
-        avatar: readAvatarAppearance(action.data.agent.config.avatar),
-        engine: action.data.agent.engine,
-        model: action.data.agent.model,
-        reasoning: action.data.agent.reasoning ?? null,
-        identity: action.data.identityMd,
-        memory: action.data.memoryIndexMd,
-        topics: action.data.topics,
-        scope: action.data.agent.scopeSummary,
-        ready: true,
-        error: ''
-      }
+      return { ...state, ...profileFields(action.data), ready: true, error: '' }
     case 'load_error':
       return { ...state, error: action.error }
     case 'patch':
@@ -87,7 +73,12 @@ export function agentProfileReducer(
     case 'submit_start':
       return { ...state, saving: true, error: '', archiveError: null }
     case 'submit_done':
-      return { ...state, saving: false, ...(action.topics ? { topics: action.topics } : {}) }
+      return {
+        ...state,
+        saving: false,
+        assignManager: false,
+        ...(action.data ? profileFields(action.data) : {})
+      }
     case 'submit_error':
       return {
         ...state,
@@ -96,4 +87,38 @@ export function agentProfileReducer(
         ...(action.archiveError !== undefined ? { archiveError: action.archiveError } : {})
       }
   }
+}
+
+function profileFields(data: ProfileMemory) {
+  return {
+    name: data.agent.name,
+    avatar: readAvatarAppearance(data.agent.config.avatar),
+    engine: data.agent.engine,
+    model: data.agent.model,
+    reasoning: data.agent.reasoning ?? null,
+    permissionMode: data.agent.permissionMode ?? null,
+    identity: data.identityMd,
+    scope: data.agent.scopeSummary
+  }
+}
+
+// Memory autosaves independently, so it never counts toward unsaved profile changes.
+export function isProfileDirty(
+  state: AgentProfileState,
+  baseline: ProfileMemory | null,
+  isManager: boolean
+): boolean {
+  if (!baseline || !state.ready) return false
+  const saved = profileFields(baseline)
+  return (
+    state.name !== saved.name ||
+    JSON.stringify(state.avatar) !== JSON.stringify(saved.avatar) ||
+    state.engine !== saved.engine ||
+    state.model !== saved.model ||
+    JSON.stringify(state.reasoning) !== JSON.stringify(saved.reasoning) ||
+    state.permissionMode !== saved.permissionMode ||
+    state.identity !== saved.identity ||
+    state.scope !== saved.scope ||
+    (state.assignManager && !isManager)
+  )
 }

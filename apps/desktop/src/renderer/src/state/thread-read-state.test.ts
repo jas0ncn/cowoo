@@ -110,10 +110,6 @@ describe('thread-read-state', () => {
     expect(readState.isThreadActivelyViewedAndFocused('t1')).toBe(false)
     useWorkspaceStore.setState({ activeThreadId: 't1' })
 
-    useUiShellStore.setState({ workspaceView: 'automations' })
-    expect(readState.isThreadActivelyViewedAndFocused('t1')).toBe(false)
-    useUiShellStore.setState({ workspaceView: 'chat' })
-
     useUiShellStore.setState({ settingsOpen: true })
     expect(readState.isThreadActivelyViewedAndFocused('t1')).toBe(false)
     useUiShellStore.setState({ settingsOpen: false })

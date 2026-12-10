@@ -11,12 +11,17 @@ export function AgentProfileTab({ tab, scope }: { tab: WorkspaceAgentTab; scope:
     (busy: boolean) => useUiShellStore.getState().setAgentTabBusy(id, scope, busy),
     [id, scope]
   )
+  const onDirtyChange = useCallback(
+    (dirty: boolean) => useUiShellStore.getState().setAgentTabDirty(id, scope, dirty),
+    [id, scope]
+  )
   return (
     <AgentProfileForm
       projectId={tab.projectId}
       agentId={tab.agentId}
       close={close}
       onBusyChange={onBusyChange}
+      onDirtyChange={onDirtyChange}
     />
   )
 }

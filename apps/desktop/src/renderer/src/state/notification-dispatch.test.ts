@@ -190,6 +190,7 @@ describe('buildNotificationCandidate', () => {
       status: 'running',
       output: '',
       errorMessage: null,
+      threadId: 'thread-1',
       startedAt: 1,
       completedAt: null
     }

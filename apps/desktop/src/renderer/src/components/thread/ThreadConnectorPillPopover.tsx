@@ -3,7 +3,7 @@ import { Pause, Play } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConnectorChatLink } from '@/components/settings/connectors/ConnectorChatLink'
-import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
+import { ConnectorBrandIcon } from '@/components/settings/connectors/ConnectorBrandIcon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -47,7 +47,7 @@ export function ThreadConnectorPillPopover({
             label={agentBot.botName || agentBot.externalAppId}
             url={buildConnectorBotChatUrl('feishu', agentBot)}
             tooltip={t('connectors.openInFeishu', 'Open in Feishu')}
-            leading={<FeishuGlyph className="shrink-0 text-brand-text" />}
+            leading={<ConnectorBrandIcon brand="feishu" />}
           />
           <p className="text-xs text-muted-foreground">
             {t('connectors.directBotConnectedNote', 'Connected to Feishu via dedicated agent bot.')}
@@ -113,7 +113,7 @@ export function ThreadConnectorPillPopover({
             label={binding.groupName}
             url={buildConnectorBindingUrl(feishu, binding)}
             tooltip={t('connectors.openInFeishu', 'Open in Feishu')}
-            leading={<FeishuGlyph className="shrink-0 text-brand-text" />}
+            leading={<ConnectorBrandIcon brand="feishu" />}
           />
           <Badge variant={isPaused ? 'attention' : 'ready'} className="text-[10px]">
             {isPaused ? t('connectors.paused', 'Paused') : t('connectors.active', 'Active')}

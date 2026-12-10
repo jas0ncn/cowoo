@@ -1,11 +1,9 @@
-import { Clock } from 'lucide-react'
 import { useDeferredValue, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LeftSidebarSeparator } from '@/app-shell/LeftSidebarSeparator'
 import { useSidebarResize } from '@/app-shell/use-sidebar-resize'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/class-names'
-import { useAutomationsStore } from '@/state/automations-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -23,19 +21,11 @@ export function WorkspaceSidebar({ open }: WorkspaceSidebarProps) {
   const sidebar = useSidebarResize()
   const { width, isResizing } = sidebar
   const setSidebarOpen = useUiShellStore((s) => s.setSidebarOpen)
-  const workspaceView = useUiShellStore((s) => s.workspaceView)
-  const setWorkspaceView = useUiShellStore((s) => s.setWorkspaceView)
   const sidebarTab = useUiShellStore((s) => s.sidebarTab)
   const contentTab = useDeferredValue(sidebarTab)
   const setSidebarTab = useUiShellStore((s) => s.setSidebarTab)
   const daemon = useWorkspaceStore((s) => s.daemon)
   const bootstrapped = useWorkspaceStore((s) => s.bootstrapped && !s.connectionError)
-  const automations = useAutomationsStore((s) => s.automations)
-  const loadAutomations = useAutomationsStore((s) => s.loadAutomations)
-
-  useEffect(() => {
-    if (daemon) void loadAutomations()
-  }, [daemon, loadAutomations])
 
   useEffect(() => {
     if (!daemon || !bootstrapped || !open || sidebarTab !== 'projects') return
@@ -51,8 +41,6 @@ export function WorkspaceSidebar({ open }: WorkspaceSidebarProps) {
     return () => window.cancelIdleCallback(idle)
   }, [daemon, bootstrapped, open, sidebarTab])
 
-  const activeCount = automations.filter((item) => item.enabled).length
-
   return (
     <aside
       aria-hidden={!open}
@@ -67,27 +55,6 @@ export function WorkspaceSidebar({ open }: WorkspaceSidebarProps) {
         <SidebarHeader onCollapse={() => setSidebarOpen(false)} />
 
         <div className="shrink-0 space-y-2 px-2 pt-2 pb-1.5">
-          <button
-            type="button"
-            onClick={() => setWorkspaceView('automations')}
-            className={cn(
-              'flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-medium transition',
-              workspaceView === 'automations'
-                ? 'bg-sidebar-accent text-foreground'
-                : 'text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-foreground'
-            )}
-          >
-            <span className="inline-flex items-center gap-2">
-              <Clock className="size-4 shrink-0" />
-              <span>{t('sidebar.automations', 'Automations')}</span>
-            </span>
-            {activeCount > 0 && (
-              <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
-                {activeCount}
-              </span>
-            )}
-          </button>
-
           <div
             role="tablist"
             aria-label={t('sidebar.projects', 'Projects')}

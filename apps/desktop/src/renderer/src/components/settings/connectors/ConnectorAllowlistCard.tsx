@@ -15,6 +15,7 @@ import {
 } from '@/lib/daemon-client'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { SettingsGroup } from '../SettingsGroup'
 import { ConnectorAllowlistManualRow } from './ConnectorAllowlistManualRow'
 
 interface ConnectorAllowlistCardProps {
@@ -83,112 +84,93 @@ export function ConnectorAllowlistCard({
   }
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-foreground">
-          {t('connectors.ownerAllowlist', 'Owner Allowlist')}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {t('connectors.allowlistHint', 'Only listed accounts can message Cowoo')}
-        </span>
-      </div>
-
-      <div className="space-y-3 rounded-xl border border-border bg-card p-3.5">
-        {allowlist.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'connectors.allowlistEmpty',
-              'No accounts paired yet. Scan QR or pair via 6-digit code to authorize your account.'
-            )}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {allowlist.map((entry) => (
-              <div
-                key={`${entry.idType}:${entry.id}`}
-                className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2"
-              >
-                <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
-                  {entry.displayName && (
-                    <span className="font-medium text-foreground">{entry.displayName}</span>
-                  )}
-                  <Badge variant="neutral" className="font-mono text-[10px]">
-                    {entry.idType}
-                  </Badge>
-                  <span className="select-text truncate font-mono text-[11px] text-muted-foreground">
-                    {entry.id}
-                  </span>
-                  <Badge variant="ready" className="text-[10px]">
-                    {entry.source === 'qr_scan'
-                      ? t('connectors.sourceQr', 'Paired via QR')
-                      : entry.source === 'pairing_code'
-                        ? t('connectors.sourcePairCode', 'Paired via code')
-                        : t('connectors.sourceManual', 'Manual')}
-                  </Badge>
-                </div>
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  variant="ghost"
-                  disabled={busy}
-                  aria-label={t('common.remove', 'Remove')}
-                  onClick={() => void handleRemove(entry.id)}
-                >
-                  <Trash2 className="size-3.5 text-muted-foreground" />
-                </Button>
+    <SettingsGroup title={t('connectors.ownerAllowlist', 'Owner Allowlist')}>
+      {allowlist.length === 0 ? (
+        <p className="py-3 text-xs leading-relaxed text-muted-foreground">
+          {t(
+            'connectors.allowlistEmpty',
+            'No accounts paired yet. Scan QR or pair via 6-digit code to authorize your account.'
+          )}
+        </p>
+      ) : (
+        allowlist.map((entry) => (
+          <div
+            key={`${entry.idType}:${entry.id}`}
+            className="flex items-center justify-between gap-5 py-2.5"
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13.5px] font-medium text-foreground">
+                  {entry.displayName || entry.id}
+                </span>
+                <Badge variant="neutral" className="text-[10px]">
+                  {entry.source === 'qr_scan'
+                    ? t('connectors.sourceQr', 'Paired via QR')
+                    : entry.source === 'pairing_code'
+                      ? t('connectors.sourcePairCode', 'Paired via code')
+                      : t('connectors.sourceManual', 'Manual')}
+                </Badge>
               </div>
-            ))}
+              <p className="select-text truncate font-mono text-xs text-muted-foreground">
+                {entry.idType} · {entry.id}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              disabled={busy}
+              aria-label={t('common.remove', 'Remove')}
+              onClick={() => void handleRemove(entry.id)}
+            >
+              <Trash2 className="size-3.5 text-muted-foreground" />
+            </Button>
           </div>
-        )}
+        ))
+      )}
 
-        {pairing && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-brand-soft px-3 py-2 text-xs">
-            <span className="text-foreground">
-              {t(
-                'connectors.pairingInstruction',
-                'DM this 6-digit code to your default Feishu Bot:'
-              )}
-            </span>
-            <span className="select-text font-mono text-sm font-semibold tracking-widest text-brand-text">
-              {pairing.code}
-            </span>
-          </div>
-        )}
+      {pairing && (
+        <div className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+          <span className="text-foreground">
+            {t('connectors.pairingInstruction', 'DM this 6-digit code to your default Feishu Bot:')}
+          </span>
+          <span className="select-text font-mono text-sm font-semibold tracking-widest text-brand-text">
+            {pairing.code}
+          </span>
+        </div>
+      )}
 
-        {manualOpen && <ConnectorAllowlistManualRow busy={busy} onAdd={handleAddManual} />}
+      {manualOpen && (
+        <div className="py-3">
+          <ConnectorAllowlistManualRow busy={busy} onAdd={handleAddManual} />
+        </div>
+      )}
 
+      <div className="flex flex-wrap items-center gap-2 py-3">
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          disabled={busy || !hasDefaultBot}
+          onClick={() => void handleStartPairing()}
+        >
+          <KeyRound className="size-3" />
+          {t('connectors.addViaPairCode', 'Add via Pair Code')}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={() => setManualOpen((prev) => !prev)}
+        >
+          {t('connectors.addIdManually', 'Add ID manually')}
+        </Button>
         {error && (
           <p role="alert" className="text-xs text-destructive">
             {error}
           </p>
         )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={busy || !hasDefaultBot}
-              onClick={() => void handleStartPairing()}
-            >
-              <KeyRound className="size-3" />
-              {t('connectors.addViaPairCode', 'Add via Pair Code')}
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              onClick={() => setManualOpen((prev) => !prev)}
-            >
-              {t('connectors.addIdManually', 'Add ID manually')}
-            </Button>
-          </div>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {t('connectors.failClosedHint', 'Fail-Closed · Cross-app union_id')}
-          </span>
-        </div>
       </div>
-    </div>
+    </SettingsGroup>
   )
 }

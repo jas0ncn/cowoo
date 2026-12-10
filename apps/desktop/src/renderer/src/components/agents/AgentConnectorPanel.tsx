@@ -23,15 +23,18 @@ import {
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { AgentConnectedBotCard } from './AgentConnectedBotCard'
+import { AgentConnectorEmptyState } from './AgentConnectorEmptyState'
 
 export function AgentConnectorPanel({
   agent,
   currentProjectId,
-  onContentResize
+  onContentResize,
+  variant = 'compact'
 }: {
   readonly agent: Agent
   readonly currentProjectId: string
   readonly onContentResize?: () => void
+  readonly variant?: 'compact' | 'page'
 }) {
   const { t } = useTranslation()
   const projects = useWorkspaceStore((s) => s.projects)
@@ -140,6 +143,14 @@ export function AgentConnectorPanel({
                   void refreshConnectorAuthSession(daemon, 'feishu', sessionId)
                 }
               }}
+            />
+          ) : variant === 'page' ? (
+            <AgentConnectorEmptyState
+              agentName={agent.name}
+              busy={busy}
+              manualOpen={manualOpen}
+              onConnect={() => void startQr()}
+              onToggleManual={() => setManualOpen((prev) => !prev)}
             />
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">

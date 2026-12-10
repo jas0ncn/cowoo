@@ -1,8 +1,9 @@
 import type { ConnectorProviderOverview } from '@cowoo/shared'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import {
   cancelConnectorAuthSession,
@@ -16,12 +17,12 @@ import {
 } from '@/lib/daemon-client'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { SettingsGroup, SettingsRow } from '../SettingsGroup'
 import { ConnectorAllowlistCard } from './ConnectorAllowlistCard'
 import { ConnectorManualForm } from './ConnectorManualForm'
 import { ConnectorMissingScopesBanner } from './ConnectorMissingScopesBanner'
 import { ConnectorQrPanel } from './ConnectorQrPanel'
 import { FeishuDefaultBotRow } from './FeishuDefaultBotRow'
-import { FeishuGlyph } from './FeishuGlyph'
 
 export function FeishuConnectorPanel({
   overview
@@ -97,35 +98,26 @@ export function FeishuConnectorPanel({
     }
   }
 
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <FeishuGlyph className="text-brand-text" />
-          <span>{t('connectors.feishuName', 'Feishu / Lark')}</span>
-        </div>
-        {bot && (
-          <Badge
-            variant={
-              bot.status === 'connected'
-                ? 'ready'
-                : bot.status === 'error'
-                  ? 'destructive'
-                  : 'neutral'
-            }
-          >
-            <span className="size-1.5 rounded-full bg-current" />
-            {bot.status === 'connected'
-              ? `${t('connectors.connected', 'Connected')} · ${regionLabel}`
-              : t(`connectors.status_${bot.status}`, bot.status)}
-          </Badge>
-        )}
-      </div>
+  const statusBadge = bot && (
+    <Badge
+      variant={
+        bot.status === 'connected' ? 'ready' : bot.status === 'error' ? 'destructive' : 'neutral'
+      }
+    >
+      <span className="size-1.5 rounded-full bg-current" />
+      {bot.status === 'connected'
+        ? `${t('connectors.connected', 'Connected')} · ${regionLabel}`
+        : t(`connectors.status_${bot.status}`, bot.status)}
+    </Badge>
+  )
+  const qrActive = Boolean(activeSession && activeSession.status !== 'completed')
 
-      <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+  return (
+    <>
+      <SettingsGroup title={t('connectors.feishuName', 'Feishu / Lark')} status={statusBadge}>
         <FeishuDefaultBotRow
           bot={bot}
-          hasActiveQr={Boolean(activeSession && activeSession.status !== 'completed')}
+          hasActiveQr={qrActive}
           busy={busy}
           onStartQr={(appId) => void startQr(appId)}
           onDisconnect={(botId) => {
@@ -138,86 +130,89 @@ export function FeishuConnectorPanel({
           }}
         />
 
-        {activeSession && activeSession.status !== 'completed' && (
-          <ConnectorQrPanel
-            status={activeSession.status}
-            qrUrl={activeSession.qrUrl}
-            expiresAt={activeSession.expiresAt}
-            errorMessage={activeSession.errorMessage}
-            title={t('connectors.connectFeishuTitle', 'Connect with Feishu QR')}
-            description={t(
-              'connectors.connectFeishuDesc',
-              'Scan with Feishu / Lark mobile to create your Bot, enable WebSocket, and pair your account in one step.'
-            )}
-            busy={busy}
-            onRefresh={() => void refreshQr()}
-            onOpenManual={() => setManualOpen(true)}
-          />
-        )}
-
-        {bot && (
-          <ConnectorMissingScopesBanner
-            bot={bot}
-            busy={busy}
-            onRecheck={() => {
-              const daemon = useWorkspaceStore.getState().daemon
-              if (!daemon) return
-              setBusy(true)
-              void recheckConnectorBot(daemon, 'feishu', bot.id).finally(() => setBusy(false))
-            }}
-          />
-        )}
-
-        <div className="flex items-center justify-between gap-4 border-t border-border pt-3.5">
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex items-center gap-2">
-              <span className="text-[13px] font-medium text-foreground">
-                {t('connectors.mentionFreeTitle', 'Mention-free group replies')}
-              </span>
-              <Badge variant="neutral" className="text-[10px]">
-                {t('connectors.optional', 'Optional')}
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t(
-                'connectors.mentionFreeDesc',
-                'Allows replying in synced groups without @Bot. May require workspace admin approval.'
+        {activeSession && qrActive && (
+          <div className="py-3">
+            <ConnectorQrPanel
+              status={activeSession.status}
+              qrUrl={activeSession.qrUrl}
+              expiresAt={activeSession.expiresAt}
+              errorMessage={activeSession.errorMessage}
+              title={t('connectors.connectFeishuTitle', 'Connect with Feishu QR')}
+              description={t(
+                'connectors.connectFeishuDesc',
+                'Scan with Feishu / Lark mobile to create your Bot, enable WebSocket, and pair your account in one step.'
               )}
-            </p>
+              busy={busy}
+              onRefresh={() => void refreshQr()}
+              onOpenManual={() => setManualOpen(true)}
+            />
           </div>
-          <Switch
-            checked={overview.settings.mentionFreeGroupReplies}
-            onCheckedChange={(checked) => {
-              const daemon = useWorkspaceStore.getState().daemon
-              if (daemon)
-                void updateConnectorSettings(daemon, 'feishu', { mentionFreeGroupReplies: checked })
-            }}
-          />
-        </div>
+        )}
 
-        <div className="border-t border-border pt-3">
-          <button
-            type="button"
-            onClick={() => setManualOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between text-xs text-muted-foreground hover:text-foreground"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              {manualOpen ? (
-                <ChevronDown className="size-3.5" />
-              ) : (
-                <ChevronRight className="size-3.5" />
-              )}
-              {t('connectors.advancedManualTitle', 'Advanced: Enter App ID & Secret manually')}
-            </span>
-            <span>{t('connectors.forItProvisioned', 'For IT-provisioned apps')}</span>
-          </button>
+        {bot && bot.missingRequiredScopes.length > 0 && (
+          <div className="py-3">
+            <ConnectorMissingScopesBanner
+              bot={bot}
+              busy={busy}
+              onRecheck={() => {
+                const daemon = useWorkspaceStore.getState().daemon
+                if (!daemon) return
+                setBusy(true)
+                void recheckConnectorBot(daemon, 'feishu', bot.id).finally(() => setBusy(false))
+              }}
+            />
+          </div>
+        )}
+
+        <SettingsRow
+          label={t('connectors.mentionFreeTitle', 'Mention-free group replies')}
+          description={t(
+            'connectors.mentionFreeDesc',
+            'Allows replying in synced groups without @Bot. May require workspace admin approval.'
+          )}
+          control={
+            <Switch
+              aria-label={t('connectors.mentionFreeTitle', 'Mention-free group replies')}
+              checked={overview.settings.mentionFreeGroupReplies}
+              onCheckedChange={(checked) => {
+                const daemon = useWorkspaceStore.getState().daemon
+                if (daemon)
+                  void updateConnectorSettings(daemon, 'feishu', {
+                    mentionFreeGroupReplies: checked
+                  })
+              }}
+            />
+          }
+        />
+
+        <div>
+          <SettingsRow
+            label={t('connectors.manualCredentials', 'Manual credentials')}
+            description={t(
+              'connectors.manualCredentialsDesc',
+              'Enter an App ID and App Secret for an app your IT team created.'
+            )}
+            control={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant={manualOpen ? 'secondary' : 'ghost'}
+                aria-expanded={manualOpen}
+                aria-label={t('connectors.manualCredentials', 'Manual credentials')}
+                title={t('connectors.manualCredentials', 'Manual credentials')}
+                onClick={() => setManualOpen((prev) => !prev)}
+              >
+                <Settings2 className="size-4" />
+              </Button>
+            }
+          />
           {manualOpen && (
-            <div className="mt-3">
+            <div className="pb-3">
               <ConnectorManualForm busy={busy} error={error} onSubmit={submitManual} />
             </div>
           )}
         </div>
-      </div>
+      </SettingsGroup>
 
       <ConnectorAllowlistCard
         provider="feishu"
@@ -225,6 +220,6 @@ export function FeishuConnectorPanel({
         pairing={pairing}
         hasDefaultBot={Boolean(bot)}
       />
-    </div>
+    </>
   )
 }

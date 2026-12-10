@@ -38,6 +38,7 @@ export interface SidebarTabsState {
   selectToolTab(id: string): void
   closeTool(id: string, scope?: string): void
   setAgentTabBusy(id: string, scope: string, busy: boolean): void
+  setAgentTabDirty(id: string, scope: string, dirty: boolean): void
   removeSidebarSessions(projectId: string, threadId?: string): void
   promoteDirectSidebar(projectId: string, agentId: string, threadId: string): void
 }
@@ -146,6 +147,7 @@ export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsSt
           : s
       ),
     setAgentTabBusy: (id, scope, busy) => patch(scope, id, { busy }),
+    setAgentTabDirty: (id, scope, dirty) => patch(scope, id, { dirty }),
     closeTool: (id, scope = currentSidebarKey()) =>
       change(scope, (s) => {
         const tab = s.toolTabs.find((t) => toolTabId(t) === id)

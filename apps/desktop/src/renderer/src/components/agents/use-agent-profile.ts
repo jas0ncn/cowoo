@@ -1,5 +1,6 @@
 import {
   type Agent,
+  type AgentPermissionMode,
   type AvatarAppearance,
   type EngineKind,
   type TurnReasoning
@@ -12,6 +13,7 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 import {
   agentProfileReducer,
   createInitialAgentProfileState,
+  isProfileDirty,
   type ProfileMemory
 } from './agent-profile-state'
 import { modelReasoningControl } from './model-reasoning'
@@ -86,35 +88,35 @@ export function useAgentProfile(projectId: string, agentId: string | undefined, 
       }
       const { agent } = await daemonFetch<{ agent: Agent }>(daemon, `/api/agents/${agentId}`, {
         method: 'PATCH',
-        body: JSON.stringify(fields)
+        body: JSON.stringify({ ...fields, permissionMode: state.permissionMode })
       })
       workspace.upsertAgent(agent)
       const before = baseline.current
+      // Memory autosaves on its own; resending it here would overwrite newer agent writes.
       const patch = {
         ...(state.identity !== (before?.identityMd ?? '') && { identityMd: state.identity }),
-        ...(state.memory !== (before?.memoryIndexMd ?? '') && { memoryIndexMd: state.memory }),
         ...(state.scope !== (before?.agent.scopeSummary ?? '') && { scopeSummary: state.scope })
       }
-      let nextTopics: string[] | undefined
-      if (Object.keys(patch).length) {
-        const data = await daemonFetch<ProfileMemory>(daemon, `/api/agents/${agent.id}/memory`, {
-          method: 'PUT',
-          body: JSON.stringify(patch)
-        })
-        baseline.current = data
-        nextTopics = data.topics
-        workspace.upsertAgent(data.agent)
-      }
+      const data = await daemonFetch<ProfileMemory>(daemon, `/api/agents/${agent.id}/memory`, {
+        method: Object.keys(patch).length ? 'PUT' : 'GET',
+        ...(Object.keys(patch).length && { body: JSON.stringify(patch) })
+      })
+      baseline.current = data
+      workspace.upsertAgent(data.agent)
       if (state.assignManager && !isManager) {
         await workspace.updateProject(projectId, { managerAgentId: agent.id })
       }
       if (!agent.projectId) await workspace.loadProjectChildren(projectId)
-      dispatch({ type: 'submit_done', topics: nextTopics })
-      close()
+      dispatch({ type: 'submit_done', data })
     } catch (e) {
       dispatch({ type: 'submit_error', error: e instanceof Error ? e.message : String(e) })
     }
   })
+
+  const discard = useCallback(() => {
+    if (baseline.current) dispatch({ type: 'loaded', data: baseline.current })
+    dispatch({ type: 'patch', patch: { assignManager: false } })
+  }, [])
 
   const archive = useLatestCallback(async () => {
     if (!agentId || state.saving) return
@@ -154,7 +156,15 @@ export function useAgentProfile(projectId: string, agentId: string | undefined, 
   )
   const selectEngine = useCallback(
     (next: EngineKind) =>
-      dispatch({ type: 'patch', patch: { engine: next, model: null, reasoning: null } }),
+      dispatch({
+        type: 'patch',
+        patch: { engine: next, model: null, reasoning: null, permissionMode: null }
+      }),
+    []
+  )
+  const setPermissionMode = useCallback(
+    (permissionMode: AgentPermissionMode | null) =>
+      dispatch({ type: 'patch', patch: { permissionMode } }),
     []
   )
   const selectModel = useCallback(
@@ -171,10 +181,6 @@ export function useAgentProfile(projectId: string, agentId: string | undefined, 
   )
   const setIdentity = useCallback(
     (identity: string) => dispatch({ type: 'patch', patch: { identity } }),
-    []
-  )
-  const setMemory = useCallback(
-    (memory: string) => dispatch({ type: 'patch', patch: { memory } }),
     []
   )
   const setScope = useCallback((scope: string) => dispatch({ type: 'patch', patch: { scope } }), [])
@@ -206,11 +212,12 @@ export function useAgentProfile(projectId: string, agentId: string | undefined, 
     catalog: effectiveCatalog,
     identity: state.identity,
     setIdentity,
-    memory: state.memory,
-    setMemory,
-    topics: state.topics,
     scope: state.scope,
     setScope,
+    permissionMode: state.permissionMode,
+    setPermissionMode,
+    dirty: isProfileDirty(state, baseline.current, isManager),
+    discard,
     ready: state.ready,
     saving: state.saving,
     error: state.error,

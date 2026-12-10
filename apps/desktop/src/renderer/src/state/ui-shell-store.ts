@@ -28,7 +28,7 @@ export interface AgentConnectorTarget {
   readonly agentId: string
 }
 
-export type WorkspaceView = 'chat' | 'automations'
+export type WorkspaceView = 'chat'
 export type SidebarTab = 'projects' | 'external'
 
 export interface UiShellState extends SidebarTabsState {
