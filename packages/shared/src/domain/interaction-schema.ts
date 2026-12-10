@@ -1,4 +1,9 @@
 import { z } from 'zod'
+import {
+  ConnectorAuthSessionStatusSchema,
+  ConnectorBotScopeSchema,
+  ConnectorProviderIdSchema
+} from './connector-schema.js'
 
 export const ApprovalDecisionKindSchema = z.enum(['allow_once', 'allow_session', 'deny'])
 export type ApprovalDecisionKind = z.infer<typeof ApprovalDecisionKindSchema>
@@ -53,9 +58,26 @@ export const PendingAskUserInteractionSchema = z.object({
 })
 export type PendingAskUserInteraction = z.infer<typeof PendingAskUserInteractionSchema>
 
+export const PendingConnectorAuthInteractionSchema = z.object({
+  ...InteractionBaseFields,
+  kind: z.literal('connector_auth'),
+  provider: ConnectorProviderIdSchema,
+  scope: ConnectorBotScopeSchema,
+  targetAgentId: z.string().nullable(),
+  targetAgentName: z.string().nullable(),
+  defaultProjectId: z.string().nullable(),
+  sessionId: z.string().min(1),
+  status: ConnectorAuthSessionStatusSchema,
+  qrUrl: z.string().nullable(),
+  expiresAt: z.number().int().nullable(),
+  errorMessage: z.string().nullable()
+})
+export type PendingConnectorAuthInteraction = z.infer<typeof PendingConnectorAuthInteractionSchema>
+
 export const PendingInteractionSchema = z.discriminatedUnion('kind', [
   PendingApprovalInteractionSchema,
-  PendingAskUserInteractionSchema
+  PendingAskUserInteractionSchema,
+  PendingConnectorAuthInteractionSchema
 ])
 export type PendingInteraction = z.infer<typeof PendingInteractionSchema>
 
@@ -69,6 +91,10 @@ export const InteractionResponseInputSchema = z.discriminatedUnion('kind', [
     kind: z.literal('ask_user'),
     cancelled: z.boolean().optional(),
     answers: z.record(z.string(), z.array(z.string())).default({})
+  }),
+  z.object({
+    kind: z.literal('connector_auth'),
+    cancelled: z.boolean().optional()
   })
 ])
 export type InteractionResponseInput = z.infer<typeof InteractionResponseInputSchema>

@@ -7,6 +7,7 @@ import { AboutSettingsSection } from './AboutSettingsSection'
 import { AgentAccountsSettingsSection } from './AgentAccountsSettingsSection'
 import { BrowserSettingsSection } from './BrowserSettingsSection'
 import { ChatSettingsSection } from './ChatSettingsSection'
+import { ConnectorsSettingsSection } from './connectors/ConnectorsSettingsSection'
 import { EnginesSettingsSection } from './EnginesSettingsSection'
 import { ExternalSessionsSettingsSection } from './ExternalSessionsSettingsSection'
 import { GeneralSettingsSection } from './GeneralSettingsSection'
@@ -75,6 +76,8 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
               <ArchivedAgentsSettingsSection />
             ) : activeSection === 'browser' ? (
               <BrowserSettingsSection />
+            ) : activeSection === 'connectors' ? (
+              <ConnectorsSettingsSection />
             ) : (
               <AboutSettingsSection />
             )}

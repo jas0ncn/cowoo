@@ -4,6 +4,7 @@ import type {
   DiffQuoteReference,
   Message,
   MessageAttachment,
+  MessageOrigin,
   ThreadMessageCursor,
   ThreadMessagesPage,
   TransportKind
@@ -19,7 +20,8 @@ export function createUserMessage(
   now: number = Date.now(),
   attachments: readonly MessageAttachment[] = [],
   diffReferences: readonly DiffQuoteReference[] = [],
-  recipientAgentIds: readonly string[] = []
+  recipientAgentIds: readonly string[] = [],
+  origin?: MessageOrigin
 ): Message {
   return {
     id: randomUUID(),
@@ -31,6 +33,7 @@ export function createUserMessage(
     content,
     attachments: [...attachments],
     ...(diffReferences.length > 0 ? { diffReferences: [...diffReferences] } : {}),
+    ...(origin ? { origin } : {}),
     steps: [],
     status: 'done',
     usage: null,
@@ -107,8 +110,8 @@ export function reconcileOrphanedStreamingMessages(db: DatabaseSync): void {
 export function insertMessageRow(db: DatabaseSync, message: Message): void {
   db.prepare(
     `INSERT INTO messages
-      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, steps_json, status, usage_json, created_at, completed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     message.id,
     message.threadId,
@@ -119,6 +122,7 @@ export function insertMessageRow(db: DatabaseSync, message: Message): void {
     message.content,
     JSON.stringify(message.attachments ?? []),
     message.diffReferences?.length ? JSON.stringify(message.diffReferences) : null,
+    message.origin ? JSON.stringify(message.origin) : null,
     JSON.stringify(message.steps),
     message.status,
     message.usage ? JSON.stringify(message.usage) : null,

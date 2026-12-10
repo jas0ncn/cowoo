@@ -16,6 +16,7 @@ import { cn } from '@/lib/class-names'
 import { DaemonRequestError, daemonFetch } from '@/lib/daemon-client'
 import { useUiShellStore, type ProjectEditorTarget } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { ProjectConnectorDisclosure } from './ProjectConnectorDisclosure'
 import { ProjectLeadSetup } from './ProjectLeadSetup'
 import { ProjectModePicker } from './ProjectModePicker'
 import { ProjectRepoList } from './ProjectRepoList'
@@ -127,16 +128,8 @@ function ProjectEditorBody({
   const handleModeChange = (mode: WorkspaceMode) => {
     setWorkspaceMode(mode)
     setError(null)
-    if (mode === 'local') {
-      setRepos((prev) => prev.slice(0, 1))
-    } else if (repos.some((repo) => !repo.isGit)) {
-      setError(
-        t(
-          'project.worktreeRequiresGit',
-          'Worktree mode requires every folder to be a Git repository.'
-        )
-      )
-    }
+    if (mode === 'local') setRepos((prev) => prev.slice(0, 1))
+    else if (repos.some((repo) => !repo.isGit)) setError(gitError)
   }
 
   if (created) return <ProjectLeadSetup created={created} onClose={closeProjectEditor} />
@@ -196,6 +189,13 @@ function ProjectEditorBody({
             }
           }}
         />
+
+        {isEdit && (
+          <ProjectConnectorDisclosure
+            projectId={target.projectId}
+            projectName={name || initialProject?.name || ''}
+          />
+        )}
 
         {error && <p className="text-xs text-destructive">{error}</p>}
       </div>

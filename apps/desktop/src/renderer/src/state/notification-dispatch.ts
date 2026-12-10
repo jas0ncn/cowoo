@@ -104,6 +104,25 @@ export function buildNotificationCandidate(
         }
       }
 
+      if (interaction.kind === 'connector_auth') {
+        const body = interaction.targetAgentName
+          ? t('connectors.authorizeAgentBotTitle', {
+              name: interaction.targetAgentName,
+              defaultValue: 'Authorize Feishu Bot for @{{name}}'
+            })
+          : t('connectors.authorizeDefaultBotTitle', 'Authorize Feishu Default Bot')
+        return {
+          type: 'approval_required',
+          dedupeKey: `connector_auth:${interaction.requestId}`,
+          projectId: location?.projectId ?? null,
+          threadId: interaction.threadId,
+          automationId: null,
+          title,
+          body: truncateDetail(body),
+          coalesceThreadId: null
+        }
+      }
+
       const questionText =
         interaction.questions
           .map((question) => question.question)

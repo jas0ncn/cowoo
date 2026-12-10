@@ -10,6 +10,7 @@ import {
   Info,
   MessageSquare,
   Palette,
+  Plug,
   Shield,
   Sparkles,
   UserCheck
@@ -18,6 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/class-names'
+import { selectHasConnectedConnector, useConnectorsStore } from '@/state/connectors-store'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import type { SettingsSectionId } from '@/state/ui-shell-store'
 
@@ -32,6 +34,7 @@ interface NavItem {
   readonly label: string
   readonly icon: typeof Cpu
   readonly badge?: string
+  readonly statusDot?: boolean
 }
 
 export function SettingsSidebar({ activeSection, onSelectSection, onBack }: SettingsSidebarProps) {
@@ -40,6 +43,7 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
   const installedCount = useEngineSettingsStore(
     (s) => s.engines.filter((engine) => engine.available).length
   )
+  const hasConnectedConnector = useConnectorsStore(selectHasConnectedConnector)
 
   const generalItems: readonly NavItem[] = [
     { id: 'appearance', label: t('settings.appearance', 'Appearance'), icon: Palette },
@@ -78,7 +82,13 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
   ]
 
   const integrationItems: readonly NavItem[] = [
-    { id: 'browser', label: t('settings.browserNav', 'Browser'), icon: Globe }
+    { id: 'browser', label: t('settings.browserNav', 'Browser'), icon: Globe },
+    {
+      id: 'connectors',
+      label: t('settings.connectorsNav', 'Connectors'),
+      icon: Plug,
+      statusDot: hasConnectedConnector
+    }
   ]
 
   const privacyItem: NavItem = {
@@ -93,7 +103,7 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
     icon: Info
   }
 
-  function renderNavButton({ id, label, icon: Icon, badge }: NavItem) {
+  function renderNavButton({ id, label, icon: Icon, badge, statusDot }: NavItem) {
     return (
       <button
         key={id}
@@ -111,11 +121,13 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
           <Icon className="size-4 shrink-0" />
           <span className="truncate">{label}</span>
         </span>
-        {badge && (
+        {badge ? (
           <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
             {badge}
           </span>
-        )}
+        ) : statusDot ? (
+          <span className="size-2 shrink-0 rounded-full bg-status-ready" />
+        ) : null}
       </button>
     )
   }

@@ -1,8 +1,9 @@
-import { usageRepositoryCount, type DaemonWsEvent } from '@cowoo/shared'
+import { usageRepositoryCount, type ApprovalOption, type DaemonWsEvent } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { AutomationStore } from '../automations/automation-store.js'
+import type { ConnectorManager } from '../connectors/connector-manager.js'
 import { createManagedAgents } from '../db/project-agent-store.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { AUTOMATION_MCP_TOOL_NAMES } from '../mcp/automation-mcp-tools.js'
@@ -12,6 +13,7 @@ import {
   executeBrowserMcpTool,
   listBrowserMcpTools
 } from '../mcp/browser-mcp-tools.js'
+import { CONNECTOR_MCP_TOOL_NAMES } from '../mcp/connector-mcp-tools.js'
 import { COWOO_MCP_TOOL_NAMES } from '../mcp/cowoo-mcp-contract.js'
 import {
   listCowooMcpToolsForCaller,
@@ -36,7 +38,8 @@ const McpCallerSchema = z.object({
 
 const cowooToolNames = new Set<string>([
   ...Object.values(COWOO_MCP_TOOL_NAMES),
-  ...Object.values(AUTOMATION_MCP_TOOL_NAMES)
+  ...Object.values(AUTOMATION_MCP_TOOL_NAMES),
+  ...Object.values(CONNECTOR_MCP_TOOL_NAMES)
 ])
 const browserToolNames = new Set<string>(Object.values(BROWSER_MCP_TOOL_NAMES))
 
@@ -54,6 +57,14 @@ export function registerMcpRoutes(
     readonly repository: ProjectRepository
     readonly memoryStore: AgentMemoryStore
     readonly automationStore?: AutomationStore
+    readonly connectorManager?: ConnectorManager
+    readonly requestConnectorApproval?: (input: {
+      readonly caller: CowooMcpCallerContext
+      readonly title: string
+      readonly action: string
+      readonly detail?: string
+      readonly options: ApprovalOption[]
+    }) => Promise<'allow_once' | 'allow_always' | 'deny'>
     readonly browserStore?: BrowserStore
     readonly browserBridge?: BrowserCommandBridge
     readonly sessionContextService?: SessionContextService
@@ -105,6 +116,8 @@ export function registerMcpRoutes(
         paths,
         memoryStore,
         automationStore,
+        connectorManager: deps.connectorManager,
+        requestConnectorApproval: deps.requestConnectorApproval,
         onAutomationUpdated: (automation) => {
           broadcast({ kind: 'automation_updated', automation })
         },
@@ -116,7 +129,10 @@ export function registerMcpRoutes(
           if (repository.getThreadById(caller.threadId)?.projectId !== caller.projectId)
             return false
           const thread = repository.applyThreadTitle(caller.threadId, title, caller.agentId)
-          if (thread) broadcast({ kind: 'thread_updated', thread })
+          if (thread) {
+            broadcast({ kind: 'thread_updated', thread })
+            void deps.connectorManager?.onThreadRenamed(thread.id, thread.title)
+          }
           return Boolean(thread)
         },
         onHandoffQueued: (handoff) => {

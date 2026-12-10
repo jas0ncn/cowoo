@@ -37,3 +37,5 @@ export async function daemonFetch<T>(
   const response = await daemonResponse(daemon, path, init)
   return (await response.json()) as T
 }
+
+export * from './connector-api'

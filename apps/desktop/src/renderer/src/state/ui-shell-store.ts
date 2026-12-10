@@ -17,6 +17,7 @@ export type SettingsSectionId =
   | 'archivedProjects'
   | 'archivedAgents'
   | 'browser'
+  | 'connectors'
   | 'about'
 
 export type ProjectEditorTarget =

@@ -6,9 +6,11 @@ import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { routePath } from 'hono/route'
 import type { AddressInfo } from 'node:net'
-import { WebSocketServer, type WebSocket } from 'ws'
+import type { Server } from 'node:http'
+import type { WebSocket } from 'ws'
 import { AutomationScheduler } from '../automations/automation-scheduler.js'
 import { AutomationStore } from '../automations/automation-store.js'
+import { ConnectorManager } from '../connectors/connector-manager.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
@@ -22,6 +24,7 @@ import { ExternalSessionSettingsStore } from '../settings/external-session-setti
 import { SkillSettingsStore } from '../settings/skill-settings-store.js'
 import { registerAutomationRoutes } from './daemon-automation-routes.js'
 import { registerBrowserRoutes } from './daemon-browser-routes.js'
+import { registerConnectorRoutes } from './daemon-connector-routes.js'
 import { SessionContextService } from '../sessions/session-context-loader.js'
 import { SessionIndexService } from '../sessions/session-index-service.js'
 import { SessionLiveWatcher } from '../sessions/session-live-watcher.js'
@@ -42,6 +45,7 @@ import { registerFileBrowserRoutes } from './daemon-file-browser-routes.js'
 import { registerGitRoutes } from './daemon-git-routes.js'
 import { registerProjectLifecycleRoutes } from './project-lifecycle-routes.js'
 import { registerWorkspaceRoutes } from './daemon-workspace-routes.js'
+import { attachDaemonWebSocketUpgrade } from './daemon-ws-upgrade.js'
 
 export interface DaemonServerOptions {
   readonly cowooHome?: string
@@ -79,6 +83,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const automationStore = new AutomationStore(database.db, repository, options.log)
   const clients = new Set<WebSocket>()
   let boundPort = options.port ?? 0
+  let connectorManager: ConnectorManager | null = null
 
   const broadcast = (event: DaemonWsEvent): void => {
     if (options.log) {
@@ -90,6 +95,10 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       if (client.readyState === client.OPEN) {
         client.send(payload)
       }
+    }
+    connectorManager?.handleDaemonEvent(event)
+    if (event.kind === 'thread_updated' && !event.thread.directAgentId) {
+      void connectorManager?.onThreadRenamed(event.thread.id, event.thread.title)
     }
   }
 
@@ -141,6 +150,14 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     daemonToken: token,
     turnMcpCredentials,
     log: options.log,
+    broadcast
+  })
+
+  connectorManager = new ConnectorManager({
+    db: database.db,
+    paths,
+    repository,
+    turnRunner,
     broadcast
   })
 
@@ -196,7 +213,15 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     return c.json({ status: 'ok', version: '0.0.1', pid: process.pid })
   })
 
-  registerProjectLifecycleRoutes(app, database.db, repository, turnRunner, options.log, paths)
+  registerProjectLifecycleRoutes(
+    app,
+    database.db,
+    repository,
+    turnRunner,
+    options.log,
+    paths,
+    connectorManager
+  )
   const getEngineProbes = registerProjectAndSettingsRoutes(
     app,
     repository,
@@ -204,6 +229,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     engineQuotaService
   )
   registerBrowserRoutes(app, browserStore, browserBridge)
+  registerConnectorRoutes(app, connectorManager)
   registerAutomationRoutes(app, {
     store: automationStore,
     scheduler: automationScheduler,
@@ -221,21 +247,19 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     repository,
     memoryStore,
     turnRunner,
+    connectorManager,
     broadcast,
-    selectManagerEngine: async () => {
-      const engines = await getEngineProbes()
-      return (
-        engines.find(
-          ({ engine, available }) => available && engineSettingsStore.get(engine).enabled
-        )?.engine ?? 'claude'
-      )
-    }
+    selectManagerEngine: async () =>
+      (await getEngineProbes()).find(
+        ({ engine, available }) => available && engineSettingsStore.get(engine).enabled
+      )?.engine ?? 'claude'
   })
   registerThreadRoutes(app, {
     paths,
     db: database.db,
     repository,
     turnRunner,
+    connectorManager,
     sessionContextService,
     log: options.log,
     broadcast
@@ -253,6 +277,17 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     repository,
     memoryStore,
     automationStore,
+    connectorManager,
+    requestConnectorApproval: ({ caller, title, action, detail, options: approvalOptions }) =>
+      turnRunner.requestLocalApproval({
+        threadId: caller.threadId,
+        messageId: caller.sourceMessageId,
+        agentId: caller.agentId,
+        title,
+        action,
+        detail,
+        options: approvalOptions
+      }),
     browserStore,
     browserBridge,
     requestBrowseApproval: (caller, url) =>
@@ -269,11 +304,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     broadcast
   })
 
-  const wss = new WebSocketServer({ noServer: true })
-  wss.on('error', (error) => {
-    options.log?.({ event: 'websocket_failed', side: 'server', code: diagnosticErrorCode(error) })
-  })
-
   const server = serve({
     fetch: app.fetch,
     hostname: host,
@@ -285,27 +315,12 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     server.once('error', (error) => rejectReady(error))
   })
 
-  server.on('upgrade', (req, socket, head) => {
-    const url = new URL(req.url ?? '/', `http://${host}`)
-    const queryToken = url.searchParams.get('token') ?? ''
-    if (url.pathname !== '/ws' || !tokensEqual(queryToken, token)) {
-      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n')
-      socket.destroy()
-      return
-    }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      clients.add(ws)
-      ws.on('close', () => clients.delete(ws))
-      ws.on('error', (error) => {
-        options.log?.({
-          event: 'websocket_failed',
-          side: 'client',
-          code: diagnosticErrorCode(error)
-        })
-      })
-      const ready: DaemonWsEvent = { kind: 'daemon_ready', version: '0.0.1' }
-      ws.send(JSON.stringify(ready))
-    })
+  attachDaemonWebSocketUpgrade({
+    server: server as Server,
+    host,
+    clients,
+    authorizeToken: (provided) => tokensEqual(provided, token),
+    log: options.log
   })
 
   const address = server.address() as AddressInfo
@@ -318,6 +333,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     startedAt: Date.now()
   })
 
+  connectorManager.start()
+
   return {
     host,
     port: address.port,
@@ -325,6 +342,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     paths,
     broadcast,
     async close(): Promise<void> {
+      connectorManager?.dispose()
       engineQuotaService.stop()
       const turnsStopped = Promise.all([automationScheduler.stop(), turnRunner.stop()])
       browserBridge.dispose()

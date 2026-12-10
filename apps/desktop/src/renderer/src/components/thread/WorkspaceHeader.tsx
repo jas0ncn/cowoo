@@ -12,6 +12,8 @@ import { sidebarDrawer } from '@/state/right-sidebar-session'
 import { useCurrentSidebarTabs, useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { LocalWorkspaceBadgePopover } from './LocalWorkspaceBadgePopover'
+import { ThreadConnectorPillPopover } from './ThreadConnectorPillPopover'
+import { ThreadMoreMenuPopover } from './ThreadMoreMenuPopover'
 import { WorktreeControlPopover } from './WorktreeControlPopover'
 
 interface WorkspaceHeaderProps {
@@ -97,6 +99,11 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
       </div>
 
       <div className="titlebar-no-drag flex shrink-0 items-center gap-1 whitespace-nowrap">
+        <ThreadConnectorPillPopover
+          projectId={projectId}
+          thread={thread}
+          directAgent={directAgent}
+        />
         {directAgent && directAgent.archivedAt == null && projectId && (
           <Button
             variant="ghost"
@@ -145,6 +152,8 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
                 {t('diff.toggleTooltip', 'Open changes for this conversation')}
               </TooltipContent>
             </Tooltip>
+
+            {!directAgent && <ThreadMoreMenuPopover thread={thread} />}
           </>
         )}
         {!rightOpen && (

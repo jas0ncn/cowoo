@@ -15,6 +15,7 @@ import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
 import { renderTextWithMentions } from './AgentMentionText'
 import { MessageAssigneeRow, resolveMessageRecipientAgents } from './MessageAssigneeRow'
+import { MessageOriginBadge } from './MessageOriginBadge'
 import { ReferenceLabel } from './ReferenceLabel'
 import { ExecutionTraceFold } from './ExecutionTraceFold'
 import { SessionResumeRetry } from './SessionResumeRetry'
@@ -119,24 +120,22 @@ export const MessageItem = memo(function MessageItem({
 
   if (userMarkdown) {
     const recipients = resolveMessageRecipientAgents(agentsById, message)
+    const attachments = message.attachments ?? []
 
     return (
       <div data-message-id={message.id} className="flex flex-col items-end gap-1 py-2">
-        {!isDirectChat && <MessageAssigneeRow agents={recipients} />}
+        {!isDirectChat && <MessageAssigneeRow agents={recipients} origin={message.origin} />}
         <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-muted/85 p-3 text-sm leading-relaxed text-foreground">
           <MessageDiffRefCards
             projectId={projectId}
             threadId={message.threadId}
             refs={message.diffReferences ?? []}
           />
-          <MessageAttachmentGallery
-            threadId={message.threadId}
-            attachments={message.attachments ?? []}
-          />
+          <MessageAttachmentGallery threadId={message.threadId} attachments={attachments} />
           <MessageFileAttachments
             projectId={projectId}
             threadId={message.threadId}
-            attachments={message.attachments ?? []}
+            attachments={attachments}
           />
           {userMarkdown.text && (
             <div className="prose-cowoo select-text overflow-x-auto break-words">
@@ -144,6 +143,7 @@ export const MessageItem = memo(function MessageItem({
             </div>
           )}
         </div>
+        {isDirectChat && <MessageOriginBadge origin={message.origin} />}
       </div>
     )
   }

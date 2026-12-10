@@ -17,6 +17,7 @@ allowBuilds:
   electron: true
   electron-winstaller: false
   esbuild: true
+  protobufjs: false
 
 minimumReleaseAgeExclude:
   - lucide-react@1.85.0

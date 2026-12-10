@@ -16,6 +16,12 @@ import {
   executeAutomationMcpTool,
   isAutomationMcpTool
 } from './automation-mcp-tools.js'
+import {
+  executeConnectorMcpTool,
+  isConnectorMcpTool,
+  listConnectorMcpToolsForCaller,
+  type ConnectorMcpDeps
+} from './connector-mcp-tools.js'
 import { rowToAgent, type AgentRow } from '../db/row-mappers.js'
 import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
 import {
@@ -62,8 +68,7 @@ export interface CowooMcpToolResult {
   readonly content: ReadonlyArray<{ readonly type: 'text'; readonly text: string }>
 }
 
-export interface CowooMcpExecutorDeps {
-  readonly db: DatabaseSync
+export interface CowooMcpExecutorDeps extends ConnectorMcpDeps {
   readonly memoryStore: AgentMemoryStore
   readonly paths?: CowooPaths
   readonly automationStore?: AutomationStore
@@ -108,10 +113,7 @@ function findProjectAgentByName(
 }
 
 function textResult(text: string, isError = false): CowooMcpToolResult {
-  return {
-    isError,
-    content: [{ type: 'text', text }]
-  }
+  return { isError, content: [{ type: 'text', text }] }
 }
 
 export function listCowooMcpToolsForCaller(
@@ -121,17 +123,17 @@ export function listCowooMcpToolsForCaller(
 ): CowooMcpToolDefinition[] {
   const isDirect = isDirectThread(db, caller.threadId)
   // Keep task-thread MCP tool schemas stable across turns so KV prompt caches stay intact.
-  const tools = BASE_COWOO_MCP_TOOLS.filter((tool) => {
-    if (
-      isDirect &&
-      (tool.name === COWOO_MCP_TOOL_NAMES.handoffToAgent ||
-        tool.name === COWOO_MCP_TOOL_NAMES.setThreadTitle)
-    ) {
-      return false
-    }
-    return true
-  })
-  const withAutomations = [...tools, ...AUTOMATION_MCP_TOOLS]
+  const tools = BASE_COWOO_MCP_TOOLS.filter(
+    (tool) =>
+      !isDirect ||
+      (tool.name !== COWOO_MCP_TOOL_NAMES.handoffToAgent &&
+        tool.name !== COWOO_MCP_TOOL_NAMES.setThreadTitle)
+  )
+  const withAutomations = [
+    ...tools,
+    ...AUTOMATION_MCP_TOOLS,
+    ...listConnectorMcpToolsForCaller(db, caller)
+  ]
   const withSessionTools = sessionContextService?.hasAuthorizedSessionsForThread(caller.threadId)
     ? [...withAutomations, ...SESSION_CONTEXT_COWOO_MCP_TOOLS]
     : withAutomations
@@ -171,6 +173,9 @@ export async function executeCowooMcpTool(
     if (isAutomationMcpTool(toolName)) {
       return executeAutomationMcpTool(deps, caller, toolName, rawArgs)
     }
+    if (isConnectorMcpTool(toolName)) {
+      return executeConnectorMcpTool(deps, caller, toolName, rawArgs)
+    }
     switch (toolName) {
       case COWOO_MCP_TOOL_NAMES.setThreadTitle: {
         const parsed = SetThreadTitleInputSchema.safeParse(rawArgs)
@@ -197,9 +202,7 @@ export async function executeCowooMcpTool(
 
       case COWOO_MCP_TOOL_NAMES.writeMemory: {
         const parsed = WriteMemoryToolInputSchema.safeParse(rawArgs)
-        if (!parsed.success) {
-          return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-        }
+        if (!parsed.success) return textResult(`Invalid arguments: ${parsed.error.message}`, true)
         const topic = parsed.data.topic.toLowerCase()
         if (topic === 'index' || topic === 'memory') {
           await deps.memoryStore.writeMemoryIndex(callerAgent, parsed.data.content)
@@ -211,18 +214,13 @@ export async function executeCowooMcpTool(
 
       case COWOO_MCP_TOOL_NAMES.readMemory: {
         const parsed = ReadMemoryToolInputSchema.safeParse(rawArgs)
-        if (!parsed.success) {
-          return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-        }
+        if (!parsed.success) return textResult(`Invalid arguments: ${parsed.error.message}`, true)
         const topic = parsed.data.topic.toLowerCase()
         const content =
           topic === 'index' || topic === 'memory'
             ? await deps.memoryStore.readMemoryIndex(callerAgent)
             : await deps.memoryStore.readTopicMemory(callerAgent, topic)
-        if (!content) {
-          return textResult(`No memory found for topic "${topic}".`)
-        }
-        return textResult(content)
+        return textResult(content || `No memory found for topic "${topic}".`)
       }
 
       case COWOO_MCP_TOOL_NAMES.listMemories: {
@@ -233,9 +231,7 @@ export async function executeCowooMcpTool(
 
       case COWOO_MCP_TOOL_NAMES.deleteMemory: {
         const parsed = DeleteMemoryToolInputSchema.safeParse(rawArgs)
-        if (!parsed.success) {
-          return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-        }
+        if (!parsed.success) return textResult(`Invalid arguments: ${parsed.error.message}`, true)
         const removed = await deps.memoryStore.deleteTopicMemory(callerAgent, parsed.data.topic)
         return textResult(
           removed

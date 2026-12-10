@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
+import type { ConnectorManager } from '../connectors/connector-manager.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { withTransaction } from '../db/row-mappers.js'
 import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
@@ -13,7 +14,8 @@ export function registerProjectLifecycleRoutes(
   repository: ProjectRepository,
   runner: Pick<ThreadTurnRunner, 'listThreadQueue'>,
   log?: DaemonLogWriter,
-  paths?: CowooPaths
+  paths?: CowooPaths,
+  connectorManager?: ConnectorManager
 ) {
   app.get('/api/settings/archived-projects', (c) =>
     c.json({ projects: repository.listProjects(true) })
@@ -56,11 +58,21 @@ export function registerProjectLifecycleRoutes(
     const method = action === 'delete' ? 'delete' : 'post'
     const path =
       action === 'delete' ? '/api/projects/:projectId' : `/api/projects/:projectId/${action}`
-    app[method](path, (c) => {
+    app[method](path, async (c) => {
       const projectId = c.req.param('projectId')!
+      const deleteSnapshot =
+        action === 'delete' && connectorManager
+          ? connectorManager.captureProjectDeletionSnapshot(projectId)
+          : null
       const result = change(projectId, action)
       if (!('error' in result)) {
         log?.({ event: 'project_lifecycle', projectId, action, outcome: 'done' })
+        if (action === 'archive') {
+          connectorManager?.onProjectArchived(projectId)
+        }
+        if (deleteSnapshot && connectorManager) {
+          void connectorManager.finalizeProjectDeleted(deleteSnapshot).catch(() => undefined)
+        }
         if (action === 'delete' && paths && result.threadIds.length > 0) {
           void Promise.all(
             result.threadIds.map((threadId) =>

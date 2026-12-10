@@ -1,5 +1,5 @@
 import type { Project } from '@cowoo/shared'
-import { Archive, Pencil, Settings2, Trash2 } from 'lucide-react'
+import { Archive, Pencil, Plug, Settings2, Trash2 } from 'lucide-react'
 import { ContextMenu } from 'radix-ui'
 import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -16,11 +16,10 @@ export function ProjectContextMenu({
 }) {
   const { t } = useTranslation()
   const [action, setAction] = useState<ProjectAction | null>(null)
-  const items = [
+  const primaryItems = [
     ['edit', Settings2],
     ['rename', Pencil],
-    ['archive', Archive],
-    ['delete', Trash2]
+    ['archive', Archive]
   ] as const
   return (
     <>
@@ -31,13 +30,10 @@ export function ProjectContextMenu({
             collisionPadding={8}
             className="z-50 min-w-36 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
           >
-            {items.map(([id, Icon]) => (
+            {primaryItems.map(([id, Icon]) => (
               <ContextMenu.Item
                 key={id}
-                className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent',
-                  id === 'delete' && 'text-destructive data-[highlighted]:bg-destructive/10'
-                )}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent"
                 onSelect={() =>
                   id === 'edit'
                     ? useUiShellStore.getState().openEditProject(project.id)
@@ -48,6 +44,24 @@ export function ProjectContextMenu({
                 {t(id === 'edit' ? 'sidebar.editProject' : `project.${id}`)}
               </ContextMenu.Item>
             ))}
+            <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
+            <ContextMenu.Item
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent"
+              onSelect={() => useUiShellStore.getState().openEditProject(project.id)}
+            >
+              <Plug className="size-3.5" />
+              {t('settings.connectorsNav', 'Connectors')}
+            </ContextMenu.Item>
+            <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
+            <ContextMenu.Item
+              className={cn(
+                'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] text-destructive outline-none data-[highlighted]:bg-destructive/10'
+              )}
+              onSelect={() => setAction('delete')}
+            >
+              <Trash2 className="size-3.5" />
+              {t('project.delete')}
+            </ContextMenu.Item>
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>

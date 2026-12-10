@@ -1,11 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { migrateLocalThreadWorkspace } from './local-thread-workspace-migration.js'
-import { migratePiHistory } from './pi-history.js'
-import { migratePiRpc } from './pi-rpc-migration.js'
-import { migrateAssigneeRouting } from './migrate-assignee-routing.js'
-import { migrateThreadUserActivity } from './migrate-thread-user-activity.js'
+import { runExternalSchemaMigrations } from './external-migrations.js'
 import { withTransaction } from './row-mappers.js'
 
 const INITIAL_SCHEMA_SQL = `
@@ -358,11 +354,7 @@ export class CowooDatabase {
       `)
       this.db.prepare('INSERT INTO schema_migrations VALUES (19, ?)').run(Date.now())
     })
-    migratePiRpc(this.db)
-    migratePiHistory(this.db)
-    migrateAssigneeRouting(this.db)
-    migrateThreadUserActivity(this.db)
-    migrateLocalThreadWorkspace(this.db)
+    runExternalSchemaMigrations(this.db)
   }
 
   close(): void {

@@ -1,4 +1,4 @@
-import type { Message, Project, Thread } from '@cowoo/shared'
+import type { Message, MessageOrigin, Project, Thread } from '@cowoo/shared'
 import { buildLearnPrompt, extractLearnCommand } from '../prompts/learn-prompt.js'
 import { resolveTurnAttachments } from '../workspace/thread-attachments.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
@@ -15,7 +15,8 @@ export type QueuedTurnStartHost = {
     attachments?: Message['attachments'],
     now?: number,
     diffReferences?: Message['diffReferences'],
-    recipientAgentIds?: readonly string[]
+    recipientAgentIds?: readonly string[],
+    origin?: MessageOrigin
   ): Message
   startStreamingAgentMessage(
     request: Omit<ThreadTurnRequest, 'agentMessage'> & { readonly createdAt: number }
@@ -36,7 +37,9 @@ export function startQueuedTurn(host: QueuedTurnStartHost, item: InternalQueuedT
       item.content,
       attachments,
       now,
-      item.diffReferences ?? []
+      item.diffReferences ?? [],
+      [],
+      item.origin
     )
   }
   const learnFocus = extractLearnCommand(
@@ -58,6 +61,7 @@ export function startQueuedTurn(host: QueuedTurnStartHost, item: InternalQueuedT
     reasoning: item.reasoning,
     images,
     fileAttachments,
-    diffReferences: item.diffReferences
+    diffReferences: item.diffReferences,
+    connectorContextHint: item.connectorContextHint
   })
 }

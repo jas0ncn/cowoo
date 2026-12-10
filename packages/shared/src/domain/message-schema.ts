@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MessageOriginSchema } from './connector-schema.js'
 import { DiffQuoteReferenceSchema } from './git-diff-schema.js'
 import { TurnReasoningSchema } from './turn-reasoning-schema.js'
 
@@ -113,6 +114,7 @@ export const MessageSchema = z.object({
   content: z.string(),
   attachments: z.array(MessageAttachmentSchema).optional(),
   diffReferences: z.array(DiffQuoteReferenceSchema).optional(),
+  origin: MessageOriginSchema.optional(),
   steps: z.array(MessageStepSchema),
   status: MessageStatusSchema,
   canFork: z.boolean().optional(),

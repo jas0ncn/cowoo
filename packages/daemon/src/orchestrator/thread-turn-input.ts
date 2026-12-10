@@ -42,6 +42,7 @@ export interface ThreadTurnRequest {
   readonly prompt: string
   readonly appendThreadTitlePrompt?: boolean
   readonly otherMentionedAgents?: readonly string[]
+  readonly connectorContextHint?: string
   readonly images?: readonly AgentTurnImageAttachment[]
   readonly fileAttachments?: readonly ResolvedFileAttachment[]
   readonly diffReferences?: readonly DiffQuoteReference[]
@@ -182,7 +183,8 @@ export async function buildThreadTurnInput(
   const prompt = appendTurnSystemNotes(rawPrompt, {
     agentName: agent.name,
     includeThreadTitle: Boolean(params.appendThreadTitlePrompt && openingRequest),
-    otherMentionedAgents: params.otherMentionedAgents
+    otherMentionedAgents: params.otherMentionedAgents,
+    connectorContextHint: params.connectorContextHint
   })
   const attachmentDir = threadAttachmentsDir(deps.paths, thread.id)
   const readonlyAttachmentDir =

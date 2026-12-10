@@ -12,6 +12,7 @@ import {
   EMPTY_ASK_USER_DRAFT,
   type AskUserDraft
 } from './AskUserInteractionCard'
+import { ConnectorAuthInteractionCard } from './ConnectorAuthInteractionCard'
 
 interface InteractionBannerDockProps {
   readonly projectId: string
@@ -102,6 +103,14 @@ export const InteractionBannerDock = memo(function InteractionBannerDock({
 
           {active.kind === 'approval' ? (
             <ApprovalInteractionCard
+              key={active.requestId}
+              interaction={active}
+              agent={agentsById.get(active.agentId)}
+              busy={busyRequestId === active.requestId}
+              onRespond={handleRespond}
+            />
+          ) : active.kind === 'connector_auth' ? (
+            <ConnectorAuthInteractionCard
               key={active.requestId}
               interaction={active}
               agent={agentsById.get(active.agentId)}

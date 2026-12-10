@@ -3,6 +3,12 @@ import { AgentSchema } from '../domain/agent-schema.js'
 import { EngineQuotaSnapshotSchema } from '../domain/engine-quota-schema.js'
 import { AutomationRunSchema, AutomationSchema } from '../domain/automation-schema.js'
 import { BrowserCommandRequestSchema } from '../domain/browser-schema.js'
+import {
+  ConnectorAuthSessionSchema,
+  ConnectorPairingSessionSchema,
+  ConnectorProviderIdSchema,
+  ConnectorProviderOverviewSchema
+} from '../domain/connector-schema.js'
 import { HandoffEventSchema } from '../domain/handoff-schema.js'
 import { PendingInteractionSchema } from '../domain/interaction-schema.js'
 import { MessageSchema, QueuedTurnItemSchema } from '../domain/message-schema.js'
@@ -115,6 +121,19 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     path: z.string(),
     revision: z.string().nullable(),
     deleted: z.boolean()
+  }),
+  z.object({
+    kind: z.literal('connector_updated'),
+    overview: ConnectorProviderOverviewSchema
+  }),
+  z.object({
+    kind: z.literal('connector_auth_session_updated'),
+    session: ConnectorAuthSessionSchema
+  }),
+  z.object({
+    kind: z.literal('connector_pairing_updated'),
+    provider: ConnectorProviderIdSchema,
+    pairing: ConnectorPairingSessionSchema.nullable()
   })
 ])
 export type DaemonWsEvent = z.infer<typeof DaemonWsEventSchema>

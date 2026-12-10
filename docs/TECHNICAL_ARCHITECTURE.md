@@ -83,13 +83,16 @@
 ```text
 cowoo/
 ├── docs/
+│   ├── CONNECTOR.md
 │   ├── PRODUCT_DESIGN.md
 │   └── TECHNICAL_ARCHITECTURE.md
 ├── packages/
 │   ├── agent-engine/            # Engine registry, protocol adapters, model and quota discovery
+│   ├── connector/               # Pure Node provider-agnostic connector contracts & Feishu/Lark adapter
 │   ├── shared/                   # Zod schemas, domain types, UnifiedAgentEvent, Daemon WS contracts
 │   └── daemon/                   # Pure Node daemon (zero electron imports)
 │       └── src/
+│           ├── connectors/       # Connector manager, secret encryption, inbound router, outbound renderer
 │           ├── paths/            # Canonical ~/.cowoo/ directory resolution
 │           ├── db/               # node:sqlite database, migrations, repositories
 │           ├── workspace/        # Project symlink & Thread worktree provisioning
@@ -237,6 +240,20 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 * **Workspace File Live Watch (`workspace-file-watcher.ts`)**: Right-sidebar file panels call `POST /api/projects/:projectId/files/watch` on mount and `DELETE .../files/watch/:watchId` on unmount (closing a tab), so subscriptions track panel lifetime. The daemon keeps a reference-counted registry that watches each parent directory once and shares it across files, broadcasting debounced `workspace_file_updated` WebSocket events with a content revision (or `deleted: true`). The renderer refetches clean tabs and keeps unsaved drafts with a disk-change notice; locally saved revisions are acknowledged so the watcher echo does not reset the editor.
 * **External Session Settings**: `PATCH /api/settings/external-sessions?includeSources=false` returns only the saved `settings` for policy-only updates and skips source discovery. The default response and updates to enabled source groups return `settings` and refreshed `sources`.
 * **Two-Tier Context Injection (`session-context-loader.ts`)**: Extends `WorkspaceMentionSchema` with `kind: 'session'` (`@[session:<source>:<id>|<title>]`) and persists per-thread whitelists in `thread_referenced_sessions`. Referenced sessions under 4,000 cleaned chars inline directly into the turn prompt; larger sessions inject metadata + recent turns and unlock `read_session_context` / `search_session_context` MCP tools, stripping nested `<referenced_session>` blocks to enforce Depth = 1.
+
+### 3.5 Connectors Platform & Feishu Connector
+
+* **Pure Node Provider Package (`packages/connector`)**: Defines the provider-agnostic `ConnectorProviderAdapter` interface and ships the Feishu / Lark implementation (`FeishuConnectorProvider`) backed by `@larksuiteoapi/node-sdk` (`^1.77.0`), with zero `electron` imports and zero native C++ addons.
+* **Official SDK QR Registration & v6/v7 Verification**: Uses `@larksuiteoapi/node-sdk`'s `registerApp()` OAuth 2.0 Device Flow to create or re-authorize Bots, persist `domain: 'feishu' | 'lark'`, resolve scanner `open_id` to cross-app `union_id` (with automatic in-place upgrade on the first inbound event when `contact:user.base:readonly` is absent), verify scopes via `GET /open-apis/application/v6/scopes`, and enforce long-connection delivery via `PATCH /open-apis/application/v7/applications/:appId/config` (`event.subscription_type = 'websocket'`).
+* **SQLite Migration v25**: Adds six provider-agnostic tables (`connector_providers`, `connector_bots`, `connector_channel_bindings`, `connector_thread_links`, `connector_inbound_dedup`, `connector_outbound_messages`) with partial unique indexes and cascades, plus `messages.origin_json`.
+* **Local Secret Encryption (`ConnectorSecretStore`)**: Encrypts Bot App Secrets using `node:crypto` AES-256-GCM (`v1:<base64(iv + authTag + ciphertext)>`) with a single macOS Keychain master key (`Cowoo Connector Master Key`, async `execFile('security', ...)`) and `~/.cowoo/connector.key` (`0o600`) fallback. API DTOs (`ConnectorBotSummary`), WS events (`connector_updated`, `connector_auth_session_updated`, `connector_pairing_updated`), and diagnostics never expose plaintext secrets.
+* **Bidirectional Sync (`ConnectorInboundRouter` & `ConnectorOutboundRenderer`)**:
+  * **Inbound**: Atomic SQLite dedup (`INSERT OR IGNORE` on `(provider, external_message_id)`), anti-echo filter, 5-minute stale message cutoff, Fail-Closed Owner Allowlist, 6-digit pairing code DM, paused reply-once notice (`/status` remains functional), sequential 1-question-at-a-time `ask_user` prompting with `isSecret: true` capture rejection, 0-token cross-project/archived Bot mention guard, mid-thread context-isolation hint injection, and shared-quota attachment downloads via `saveThreadAttachment`.
+  * **Outbound**: Observes daemon `broadcast` events, consumes Desktop prompt quotes (`💻 From Desktop: ...`), resolves agent-bot vs. creating-bot fallback speakers (`🤖 @AgentName`), streams 1.5s-throttled `interactive` cards patched in place via `PATCH /open-apis/im/v1/messages/:id`, enforces 26 KB / 13.5-day safety margins (attaching `.md` overflow via `im/v1/files`), and syncs handoffs and approvals (never forwarding `connector_auth`).
+* **Connector MCP Security Gates (`connector-mcp-tools.ts`, `cowoo-mcp-launcher.ts`)**:
+  * Read-only tools (`list_connectors`, `get_connector_setup_guide`) are included in `ALWAYS_AUTO_APPROVE_COWOO_TOOLS`.
+  * All 5 mutating tools (`configure_connector_bot`, `start_connector_pairing`, `connect_project_channel`, `connect_thread_channel`, `manage_channel_binding`) are explicitly excluded from `autoApproveTools` and enforce Daemon-side `PendingInteractionRegistry` gating (`Allow once` / `Deny` only, or desktop-local `connector_auth` QR card for `configure_connector_bot`).
+  * `ConfigureConnectorBotToolInputSchema` is `.strict()` and rejects plaintext `app_secret`. Remote-origin turns (`messages.origin_json != null`) are blocked from credential, pairing, and disconnect write tools.
 
 ---
 

@@ -1,4 +1,11 @@
-import type { Message, Project, QueuedTurnItem, SendMessageInput, Thread } from '@cowoo/shared'
+import type {
+  Message,
+  MessageOrigin,
+  Project,
+  QueuedTurnItem,
+  SendMessageInput,
+  Thread
+} from '@cowoo/shared'
 import { hasUserMessagesInThread } from '../db/thread-title.js'
 import { buildLearnPrompt, extractLearnCommand } from '../prompts/learn-prompt.js'
 import { resolveTurnAttachments } from '../workspace/thread-attachments.js'
@@ -20,7 +27,8 @@ export type SendUserMessageHost = {
     attachments?: Message['attachments'],
     now?: number,
     diffReferences?: Message['diffReferences'],
-    recipientAgentIds?: readonly string[]
+    recipientAgentIds?: readonly string[],
+    origin?: MessageOrigin
   ): Message
   startStreamingAgentMessage(
     request: Omit<ThreadTurnRequest, 'agentMessage'> & { readonly createdAt: number }
@@ -30,7 +38,11 @@ export type SendUserMessageHost = {
 
 export function sendUserMessage(
   host: SendUserMessageHost,
-  input: SendMessageInput & { threadId: string }
+  input: SendMessageInput & {
+    readonly threadId: string
+    readonly origin?: MessageOrigin
+    readonly connectorContextHintByAgentId?: ReadonlyMap<string, string>
+  }
 ): {
   readonly userMessage: Message | null
   readonly agentMessage: Message | null
@@ -63,7 +75,8 @@ export function sendUserMessage(
         attachments,
         now,
         diffReferences,
-        recipients.map((agent) => agent.id)
+        recipients.map((agent) => agent.id),
+        input.origin
       )
     : null
 
@@ -92,7 +105,8 @@ export function sendUserMessage(
       reasoning: reasoningByAgent.get(agent.id),
       images,
       fileAttachments,
-      diffReferences
+      diffReferences,
+      connectorContextHint: input.connectorContextHintByAgentId?.get(agent.id)
     })
   )
 
@@ -104,6 +118,8 @@ export function sendUserMessage(
       reasoning: reasoningByAgent.get(agent.id),
       attachments,
       diffReferences,
+      origin: input.origin,
+      connectorContextHint: input.connectorContextHintByAgentId?.get(agent.id),
       alreadyRecordedUserMessage: Boolean(userMessage)
     })
   )

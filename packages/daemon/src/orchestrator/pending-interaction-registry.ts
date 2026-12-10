@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type {
   ApprovalOption,
+  ConnectorAuthSessionStatus,
+  ConnectorBotScope,
+  ConnectorProviderId,
   InteractionResponseInput,
+  PendingConnectorAuthInteraction,
   PendingInteraction,
   TransportKind,
   UnifiedAgentEvent
@@ -63,7 +67,24 @@ export interface LocalApprovalRequest {
   readonly signal?: AbortSignal
 }
 
-/** Tracks in-flight approval and ask-user prompts across threads and agents. */
+export interface LocalConnectorAuthRequest {
+  readonly threadId: string
+  readonly messageId: string
+  readonly agentId: string
+  readonly provider: ConnectorProviderId
+  readonly scope: ConnectorBotScope
+  readonly targetAgentId: string | null
+  readonly targetAgentName: string | null
+  readonly defaultProjectId: string | null
+  readonly sessionId: string
+  readonly status: ConnectorAuthSessionStatus
+  readonly qrUrl: string | null
+  readonly expiresAt: number | null
+  readonly errorMessage: string | null
+  readonly signal?: AbortSignal
+}
+
+/** Tracks in-flight approval, ask-user, and connector-auth prompts across threads and agents. */
 export class PendingInteractionRegistry {
   private readonly entries = new Map<string, RegisteredInteraction>()
   private readonly localResolvers = new Map<string, (response: InteractionResponseInput) => void>()
@@ -71,6 +92,70 @@ export class PendingInteractionRegistry {
   register(interaction: PendingInteraction, transport: TransportKind): PendingInteraction {
     this.entries.set(interaction.requestId, { interaction, transport })
     return interaction
+  }
+
+  registerConnectorAuth(
+    params: LocalConnectorAuthRequest,
+    onRegistered: (interaction: PendingConnectorAuthInteraction) => void,
+    onCancelled?: () => void
+  ): {
+    readonly requestId: string
+    readonly interaction: PendingConnectorAuthInteraction
+  } {
+    const requestId = randomUUID()
+    const interaction: PendingConnectorAuthInteraction = {
+      requestId,
+      kind: 'connector_auth',
+      threadId: params.threadId,
+      messageId: params.messageId,
+      agentId: params.agentId,
+      provider: params.provider,
+      scope: params.scope,
+      targetAgentId: params.targetAgentId,
+      targetAgentName: params.targetAgentName,
+      defaultProjectId: params.defaultProjectId,
+      sessionId: params.sessionId,
+      status: params.status,
+      qrUrl: params.qrUrl,
+      expiresAt: params.expiresAt,
+      errorMessage: params.errorMessage,
+      createdAt: Date.now()
+    }
+    const abort = () => {
+      this.entries.delete(requestId)
+      this.localResolvers.delete(requestId)
+      onCancelled?.()
+    }
+    if (params.signal?.aborted) {
+      onCancelled?.()
+    } else {
+      params.signal?.addEventListener('abort', abort, { once: true })
+      this.localResolvers.set(requestId, (response) => {
+        params.signal?.removeEventListener('abort', abort)
+        if (response.kind === 'connector_auth' && response.cancelled) {
+          onCancelled?.()
+        }
+      })
+      this.register(interaction, 'acp')
+      onRegistered(interaction)
+    }
+    return { requestId, interaction }
+  }
+
+  updateConnectorAuth(
+    requestId: string,
+    patch: Partial<
+      Pick<PendingConnectorAuthInteraction, 'status' | 'qrUrl' | 'expiresAt' | 'errorMessage'>
+    >
+  ): PendingConnectorAuthInteraction | null {
+    const existing = this.entries.get(requestId)
+    if (!existing || existing.interaction.kind !== 'connector_auth') return null
+    const updated: PendingConnectorAuthInteraction = {
+      ...existing.interaction,
+      ...patch
+    }
+    this.entries.set(requestId, { ...existing, interaction: updated })
+    return updated
   }
 
   requestLocalApproval(
@@ -149,7 +234,12 @@ export class PendingInteractionRegistry {
       if (entry.interaction.messageId === messageId) {
         removed.push(entry.interaction)
         this.entries.delete(id)
-        this.resolveLocal(id, { kind: 'approval', decision: 'deny' })
+        this.resolveLocal(
+          id,
+          entry.interaction.kind === 'connector_auth'
+            ? { kind: 'connector_auth', cancelled: true }
+            : { kind: 'approval', decision: 'deny' }
+        )
       }
     }
     return removed

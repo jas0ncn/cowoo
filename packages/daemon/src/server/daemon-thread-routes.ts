@@ -12,6 +12,7 @@ import {
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
+import type { ConnectorManager } from '../connectors/connector-manager.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { listThreadMessagePage } from '../orchestrator/thread-message-store.js'
 import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
@@ -42,6 +43,7 @@ export function registerThreadRoutes(
     readonly db: DatabaseSync
     readonly repository: ProjectRepository
     readonly turnRunner: ThreadTurnRunner
+    readonly connectorManager?: ConnectorManager
     readonly sessionContextService?: SessionContextService
     readonly log?: DaemonLogWriter
     readonly broadcast: (event: DaemonWsEvent) => void
@@ -91,6 +93,9 @@ export function registerThreadRoutes(
       return c.json({ error: 'Thread not found' }, 404)
     }
     broadcast({ kind: 'thread_updated', thread: updated })
+    if (parsed.data.title !== undefined) {
+      void deps.connectorManager?.onThreadRenamed(updated.id, updated.title)
+    }
     return c.json({ thread: updated })
   })
 
@@ -98,8 +103,12 @@ export function registerThreadRoutes(
     withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const thread = repository.getThreadById(c.req.param('threadId'))
       if (!thread || thread.directAgentId) return c.json({ error: 'Task thread not found' }, 404)
+      const deleteSnapshot = deps.connectorManager?.captureThreadDeletionSnapshot(thread.id) ?? null
       if (!repository.deleteTaskThread(thread.id))
         return c.json({ error: 'A turn is still running in this thread.' }, 409)
+      if (deleteSnapshot && deps.connectorManager) {
+        void deps.connectorManager.finalizeThreadDeleted(deleteSnapshot).catch(() => undefined)
+      }
       if (thread.localWorkspaceSubpath) {
         removeLocalThreadWorkspace(paths, thread.id)
       }

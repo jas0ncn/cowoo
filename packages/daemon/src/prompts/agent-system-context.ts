@@ -113,6 +113,7 @@ export function appendTurnSystemNotes(
     readonly agentName: string
     readonly includeThreadTitle?: boolean
     readonly otherMentionedAgents?: readonly string[]
+    readonly connectorContextHint?: string
   }
 ): string {
   const notes: string[] = []
@@ -121,6 +122,9 @@ export function appendTurnSystemNotes(
     notes.push(
       `This message also addresses ${others}, who are replying independently. Answer only for yourself ("${options.agentName}")—do not speak for them or comment on what they can or will answer, unless collaboration is needed.`
     )
+  }
+  if (options.connectorContextHint) {
+    notes.push(options.connectorContextHint)
   }
   if (options.includeThreadTitle) {
     notes.push(FIRST_TURN_THREAD_TITLE_INSTRUCTION)

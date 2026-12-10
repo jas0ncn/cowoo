@@ -5,6 +5,8 @@ import type {
   HandoffEvent,
   InteractionResponseInput,
   Message,
+  MessageOrigin,
+  PendingConnectorAuthInteraction,
   PendingInteraction,
   Project,
   QueuedTurnItem,
@@ -30,7 +32,8 @@ import {
 } from './thread-handoff-coordinator.js'
 import {
   PendingInteractionRegistry,
-  type LocalApprovalRequest
+  type LocalApprovalRequest,
+  type LocalConnectorAuthRequest
 } from './pending-interaction-registry.js'
 import {
   createStreamingAgentMessage,
@@ -133,6 +136,40 @@ export class ThreadTurnRunner {
     )
   }
 
+  registerConnectorAuthInteraction(
+    params: LocalConnectorAuthRequest,
+    onCancelled?: () => void
+  ): { readonly requestId: string; readonly interaction: PendingConnectorAuthInteraction } {
+    return this.interactionRegistry.registerConnectorAuth(
+      params,
+      (interaction) => this.deps.broadcast({ kind: 'interaction_requested', interaction }),
+      onCancelled
+    )
+  }
+
+  updateConnectorAuthInteraction(
+    requestId: string,
+    patch: Partial<
+      Pick<PendingConnectorAuthInteraction, 'status' | 'qrUrl' | 'expiresAt' | 'errorMessage'>
+    >
+  ): void {
+    const updated = this.interactionRegistry.updateConnectorAuth(requestId, patch)
+    if (updated) {
+      this.deps.broadcast({ kind: 'interaction_requested', interaction: updated })
+    }
+  }
+
+  resolveConnectorAuthInteraction(requestId: string): void {
+    const entry = this.interactionRegistry.take(requestId)
+    if (!entry) return
+    this.interactionRegistry.resolveLocal(requestId, { kind: 'connector_auth', cancelled: false })
+    this.deps.broadcast({
+      kind: 'interaction_resolved',
+      threadId: entry.interaction.threadId,
+      requestId
+    })
+  }
+
   async respondToInteraction(requestId: string, response: InteractionResponseInput): Promise<void> {
     const entry = this.interactionRegistry.take(requestId)
     if (!entry) throw new Error(`Interaction request not found or already resolved: ${requestId}`)
@@ -184,7 +221,8 @@ export class ThreadTurnRunner {
     attachments: Message['attachments'] = [],
     now = Date.now(),
     diffReferences: Message['diffReferences'] = [],
-    recipientAgentIds: readonly string[] = []
+    recipientAgentIds: readonly string[] = [],
+    origin?: MessageOrigin
   ): Message {
     const msg = createUserMessage(
       threadId,
@@ -193,7 +231,8 @@ export class ThreadTurnRunner {
       now,
       attachments,
       diffReferences,
-      recipientAgentIds
+      recipientAgentIds,
+      origin
     )
     insertMessageRow(this.deps.db, msg)
     this.deps.broadcast({ kind: 'message_created', message: msg })
@@ -211,7 +250,13 @@ export class ThreadTurnRunner {
     }
   }
 
-  sendUserMessage(input: SendMessageInput & { threadId: string }): {
+  sendUserMessage(
+    input: SendMessageInput & {
+      readonly threadId: string
+      readonly origin?: MessageOrigin
+      readonly connectorContextHintByAgentId?: ReadonlyMap<string, string>
+    }
+  ): {
     readonly userMessage: Message | null
     readonly agentMessage: Message | null
     readonly agentMessages: Message[]

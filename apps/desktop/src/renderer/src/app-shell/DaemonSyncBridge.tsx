@@ -6,6 +6,7 @@ import { useNotificationDispatch } from '@/app-shell/use-notifications'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useAppUpdateStore } from '@/state/app-update-store'
 import { useAutomationsStore } from '@/state/automations-store'
+import { useConnectorsStore } from '@/state/connectors-store'
 import { useEngineQuotaStore } from '@/state/engine-quota-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { recordThreadMessageActivity } from '@/state/thread-activity-store'
@@ -36,6 +37,10 @@ export function DaemonSyncBridge() {
   useEffect(() => {
     void bootstrap()
   }, [bootstrap])
+
+  useEffect(() => {
+    if (daemon) void useConnectorsStore.getState().hydrate(daemon)
+  }, [daemon])
 
   useEffect(() => {
     void hydrateUpdateState()
@@ -115,6 +120,12 @@ export function DaemonSyncBridge() {
               event.sessionId,
               externalSessionAtBottomRef.current
             )
+        } else if (event.kind === 'connector_updated') {
+          useConnectorsStore.getState().applyOverview(event.overview)
+        } else if (event.kind === 'connector_auth_session_updated') {
+          useConnectorsStore.getState().applyAuthSession(event.session)
+        } else if (event.kind === 'connector_pairing_updated') {
+          useConnectorsStore.getState().applyPairing(event.provider, event.pairing)
         }
       }
     },

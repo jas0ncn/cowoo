@@ -9,6 +9,7 @@ import {
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
 import { z } from 'zod'
+import type { ConnectorManager } from '../connectors/connector-manager.js'
 import { ProjectAlreadyExistsError } from '../db/project-conflict.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { UnsupportedReasoningError } from '@cowoo/agent-engine'
@@ -31,6 +32,7 @@ export function registerWorkspaceRoutes(
     readonly repository: ProjectRepository
     readonly memoryStore: AgentMemoryStore
     readonly turnRunner: ThreadTurnRunner
+    readonly connectorManager?: ConnectorManager
     readonly selectManagerEngine: () => Promise<EngineKind>
     readonly broadcast: (event: DaemonWsEvent) => void
   }
@@ -146,6 +148,11 @@ export function registerWorkspaceRoutes(
       return c.json(result, 409)
     }
     broadcast({ kind: 'agent_updated', agent: result.agent })
+    if (parsed.data.archived) {
+      void deps.connectorManager?.onAgentArchived(result.agent.id)
+    } else {
+      deps.connectorManager?.onAgentRestored(result.agent.id)
+    }
     return c.json(result)
   })
 

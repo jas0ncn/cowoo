@@ -1,9 +1,12 @@
 import type { Agent, Thread } from '@cowoo/shared'
-import { Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { Pencil, Pin, PinOff, Plug, Trash2 } from 'lucide-react'
 import { ContextMenu } from 'radix-ui'
 import { memo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ThreadConnectDialog } from '@/components/thread/ThreadConnectDialog'
+import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
 import { cn } from '@/lib/class-names'
+import { useConnectorsStore } from '@/state/connectors-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { beginSessionPointerDrag } from '@/state/session-drag-data'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -26,6 +29,7 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
 }) {
   const { t } = useTranslation()
   const [action, setAction] = useState<'rename' | 'delete' | null>(null)
+  const [connectOpen, setConnectOpen] = useState(false)
   const [title, setTitle] = useState(thread.title)
   const [request, setRequest] = useState({ busy: false, error: '' })
   const { busy, error } = request
@@ -34,6 +38,11 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
   const store = useWorkspaceStore.getState
   const { RowIcon, running, highlight, iconLabel } = useThreadRowStatus(thread)
   const PinIcon = thread.pinned ? PinOff : Pin
+  const bindingStatus = useConnectorsStore(
+    (s) =>
+      s.providers.feishu?.bindings.find((b) => b.scope === 'thread' && b.threadId === thread.id)
+        ?.status ?? null
+  )
 
   async function apply(operation: 'pin' | 'rename' | 'delete') {
     setRequest({ busy: true, error: '' })
@@ -95,7 +104,19 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
             />
             {iconLabel && <span className="sr-only">{iconLabel}</span>}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate">{thread.title}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{thread.title}</span>
+                {bindingStatus && (
+                  <FeishuGlyph
+                    className={cn(
+                      'size-3 shrink-0',
+                      bindingStatus === 'active'
+                        ? 'text-status-ready opacity-80'
+                        : 'text-status-attention opacity-80'
+                    )}
+                  />
+                )}
+              </span>
               <SidebarThreadDetails
                 threadId={thread.id}
                 localWorkspaceSubpath={thread.localWorkspaceSubpath}
@@ -128,6 +149,11 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
               {t(thread.pinned ? 'sidebar.unpinThread' : 'sidebar.pinThread')}
             </ContextMenu.Item>
             <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
+            <ContextMenu.Item className={menuItem} onSelect={() => setConnectOpen(true)}>
+              <Plug className="size-3.5" />
+              {t('connectors.syncToChannel', 'Sync to channel...')}
+            </ContextMenu.Item>
+            <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
             <ContextMenu.Item
               className={cn(
                 menuItem,
@@ -154,6 +180,7 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
           onConfirm={() => void apply(action)}
         />
       )}
+      {connectOpen && <ThreadConnectDialog thread={thread} onClose={() => setConnectOpen(false)} />}
       {!action && error && (
         <p role="alert" className="px-2 text-xs text-destructive">
           {error}

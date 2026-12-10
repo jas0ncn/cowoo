@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useId, useState } from 'react'
 import { AgentDocumentTabs } from './AgentDocumentTabs'
 import { AgentAvatarEditor } from './AgentAvatarEditor'
+import { AgentConnectorDisclosure } from './AgentConnectorDisclosure'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -164,6 +165,9 @@ function AgentProfileForm({ projectId, agentId }: { projectId: string; agentId?:
                   setMemory={setMemory}
                   topics={topics}
                 />
+                {original && (
+                  <AgentConnectorDisclosure agent={original} currentProjectId={projectId} />
+                )}
               </>
             )}
           </fieldset>

@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./packages/shared" },
+    { "path": "./packages/connector" },
     { "path": "./packages/agent-engine" },
     { "path": "./packages/daemon" },
     { "path": "./apps/desktop/tsconfig.node.json" },

@@ -7,7 +7,7 @@ const scriptDir = dirname(fileURLToPath(import.meta.url))
 const desktopDir = resolve(scriptDir, '..')
 const repoRoot = resolve(desktopDir, '../..')
 const daemonDir = resolve(repoRoot, 'packages/daemon')
-const packages = ['shared', 'agent-engine']
+const packages = ['shared', 'connector', 'agent-engine']
 const stageDir = resolve(desktopDir, 'build/daemon')
 
 function ensureBuilt(pathToCheck, hint) {

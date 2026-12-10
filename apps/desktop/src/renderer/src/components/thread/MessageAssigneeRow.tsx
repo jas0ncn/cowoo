@@ -1,7 +1,8 @@
-import type { Agent, Message } from '@cowoo/shared'
+import type { Agent, Message, MessageOrigin } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
+import { MessageOriginBadge } from './MessageOriginBadge'
 
 /** Recipients for rendering, preferring the stored assignee list over the legacy single target. */
 export function resolveMessageRecipientAgents(
@@ -17,14 +18,23 @@ export function resolveMessageRecipientAgents(
 }
 
 /** Shows which agents a user message was explicitly dispatched to. */
-export function MessageAssigneeRow({ agents }: { readonly agents: readonly Agent[] }) {
+export function MessageAssigneeRow({
+  agents,
+  origin
+}: {
+  readonly agents: readonly Agent[]
+  readonly origin?: MessageOrigin
+}) {
   const { t } = useTranslation()
-  if (agents.length === 0) return null
+  if (agents.length === 0 && !origin) return null
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
-      <span className="text-[11px] text-muted-foreground">
-        {t('workspace.assignedTo', 'Assigned to')}
-      </span>
+      <MessageOriginBadge origin={origin} />
+      {agents.length > 0 && (
+        <span className="text-[11px] text-muted-foreground">
+          {t('workspace.assignedTo', 'Assigned to')}
+        </span>
+      )}
       {agents.map((agent) => (
         <AgentContactPopover key={agent.id} agent={agent}>
           <button
