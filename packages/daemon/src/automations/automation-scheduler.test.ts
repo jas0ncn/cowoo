@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import type { SendMessageInput } from '@cowoo/shared'
+import { CreateAgentInputSchema, type SendMessageInput } from '@cowoo/shared'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
@@ -7,7 +10,8 @@ import { AutomationScheduler } from './automation-scheduler.js'
 import { AutomationStore } from './automation-store.js'
 
 it('dispatches a due automation into a fresh thread and records the run', async () => {
-  const paths = resolveCowooPaths()
+  const testDirectory = mkdtempSync(join(tmpdir(), 'cowoo-automation-scheduler-'))
+  const paths = resolveCowooPaths(testDirectory)
   const database = new CowooDatabase(':memory:')
   try {
     const repository = new ProjectRepository(database.db, paths)
@@ -16,12 +20,14 @@ it('dispatches a due automation into a fresh thread and records the run', async 
       repoPaths: [],
       defaultWorkspaceMode: 'local'
     })
-    const agent = repository.createAgent({
-      name: 'Ops',
-      scope: 'project',
-      projectId: project.id,
-      engine: 'codex'
-    })
+    const agent = repository.createAgent(
+      CreateAgentInputSchema.parse({
+        name: 'Ops',
+        scope: 'project',
+        projectId: project.id,
+        engine: 'codex'
+      })
+    )
     const store = new AutomationStore(database.db, repository)
     const sendUserMessage = vi.fn((input: SendMessageInput & { threadId: string }) => {
       database.db
@@ -67,5 +73,6 @@ it('dispatches a due automation into a fresh thread and records the run', async 
     })
   } finally {
     database.close()
+    rmSync(testDirectory, { recursive: true, force: true })
   }
 })
