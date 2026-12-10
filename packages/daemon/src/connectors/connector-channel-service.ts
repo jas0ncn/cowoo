@@ -7,10 +7,11 @@ import {
 import type { ConnectorChannelBinding, ConnectorProviderId } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { buildChannelWarning } from './connector-inbound-helpers.js'
-import type {
-  ConnectorBotRecord,
-  ConnectorChannelBindingRecord,
-  ConnectorRepository
+import {
+  toPublicBinding,
+  type ConnectorBotRecord,
+  type ConnectorChannelBindingRecord,
+  type ConnectorRepository
 } from './connector-repository.js'
 
 export interface ProjectDeletionConnectorSnapshot {
@@ -46,10 +47,7 @@ export class ConnectorChannelService {
     groupName?: string
   ): Promise<ConnectorChannelBinding> {
     const existing = this.deps.connectorRepo.getProjectBinding(provider, projectId)
-    if (existing) {
-      const { pauseNotifiedAt: _ignored, ...pub } = existing
-      return pub
-    }
+    if (existing) return toPublicBinding(existing)
     const project = this.deps.repository.getProjectById(projectId)
     if (!project) throw new Error(`Project not found: ${projectId}`)
     return this.createAndBindChannel({
@@ -71,7 +69,8 @@ export class ConnectorChannelService {
     if (!thread || thread.directAgentId) throw new Error(`Task thread not found: ${threadId}`)
 
     const projectBinding = this.deps.connectorRepo.getProjectBinding(provider, thread.projectId)
-    if (projectBinding) {
+    const topicLink = this.deps.connectorRepo.getThreadLinkByThreadId(provider, threadId)
+    if (projectBinding && topicLink && topicLink.externalChatId === projectBinding.externalChatId) {
       throw Object.assign(
         new Error('Thread is already synced via the project topic-message group.'),
         { statusCode: 409 }
@@ -79,10 +78,7 @@ export class ConnectorChannelService {
     }
 
     const existing = this.deps.connectorRepo.getThreadBinding(provider, threadId)
-    if (existing) {
-      const { pauseNotifiedAt: _ignored, ...pub } = existing
-      return pub
-    }
+    if (existing) return toPublicBinding(existing)
 
     return this.createAndBindChannel({
       provider,
@@ -102,8 +98,7 @@ export class ConnectorChannelService {
       action === 'pause' ? 'paused' : 'active'
     )!
     this.deps.broadcastOverview(updated.provider)
-    const { pauseNotifiedAt: _ignored, ...pub } = updated
-    return pub
+    return toPublicBinding(updated)
   }
 
   async disconnectBinding(bindingId: string): Promise<boolean> {
@@ -344,8 +339,7 @@ export class ConnectorChannelService {
     })
     this.deps.invalidateChatMembership(created.externalChatId)
     this.deps.broadcastOverview(input.provider)
-    const { pauseNotifiedAt: _ignored, ...pub } = binding
-    return pub
+    return toPublicBinding(binding)
   }
 
   private async bestEffortLeaveChannel(

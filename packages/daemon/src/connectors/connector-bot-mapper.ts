@@ -1,10 +1,15 @@
 import { buildFeishuBatchImportJson, buildFeishuOpenPlatformUrl } from '@cowoo/connector'
-import type {
-  ConnectorBotScope,
-  ConnectorBotStatus,
-  ConnectorBotSummary,
-  ConnectorProviderId,
-  ConnectorRegion
+import {
+  ConnectorBindingWarningSchema,
+  type ConnectorBindingWarning,
+  type ConnectorBotScope,
+  type ConnectorBotStatus,
+  type ConnectorBotSummary,
+  type ConnectorChannelBinding,
+  type ConnectorChannelScope,
+  type ConnectorChannelStatus,
+  type ConnectorProviderId,
+  type ConnectorRegion
 } from '@cowoo/shared'
 import type { z } from 'zod'
 
@@ -134,5 +139,94 @@ export function toBotSummary(
     openPlatformUrl: buildFeishuOpenPlatformUrl(bot.externalAppId, bot.domain),
     createdAt: bot.createdAt,
     updatedAt: bot.updatedAt
+  }
+}
+
+export interface ConnectorChannelBindingRecord extends ConnectorChannelBinding {
+  readonly pauseNotifiedAt: number | null
+}
+
+export interface ConnectorChannelBindingRow {
+  id: string
+  provider: ConnectorProviderId
+  scope: ConnectorChannelScope
+  project_id: string
+  thread_id: string | null
+  external_chat_id: string
+  chat_mode: 'thread' | 'chat'
+  group_name: string
+  creating_bot_id: string
+  status: ConnectorChannelStatus
+  pause_notified_at: number | null
+  warning_json: string | null
+  created_at: number
+  updated_at: number
+}
+
+export interface ConnectorThreadLinkRecord {
+  readonly provider: ConnectorProviderId
+  readonly externalChatId: string
+  readonly externalThreadKey: string
+  readonly threadId: string
+  readonly rootMessageId: string
+  readonly lastAddressedAgentId: string | null
+  readonly createdAt: number
+  readonly updatedAt: number
+}
+
+export interface ConnectorThreadLinkRow {
+  provider: ConnectorProviderId
+  external_chat_id: string
+  external_thread_key: string
+  thread_id: string
+  root_message_id: string
+  last_addressed_agent_id: string | null
+  created_at: number
+  updated_at: number
+}
+
+export function rowToBinding(row: ConnectorChannelBindingRow): ConnectorChannelBindingRecord {
+  let warning: ConnectorBindingWarning | null = null
+  if (row.warning_json) {
+    try {
+      const parsed = ConnectorBindingWarningSchema.safeParse(JSON.parse(row.warning_json))
+      warning = parsed.success ? parsed.data : null
+    } catch {
+      warning = null
+    }
+  }
+  return {
+    id: row.id,
+    provider: row.provider,
+    scope: row.scope,
+    projectId: row.project_id,
+    threadId: row.thread_id,
+    externalChatId: row.external_chat_id,
+    chatMode: row.chat_mode,
+    groupName: row.group_name,
+    creatingBotId: row.creating_bot_id,
+    status: row.status,
+    pauseNotifiedAt: row.pause_notified_at,
+    warning,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  }
+}
+
+export function toPublicBinding(record: ConnectorChannelBindingRecord): ConnectorChannelBinding {
+  const { pauseNotifiedAt: _ignored, ...pub } = record
+  return pub
+}
+
+export function rowToThreadLink(row: ConnectorThreadLinkRow): ConnectorThreadLinkRecord {
+  return {
+    provider: row.provider,
+    externalChatId: row.external_chat_id,
+    externalThreadKey: row.external_thread_key,
+    threadId: row.thread_id,
+    rootMessageId: row.root_message_id,
+    lastAddressedAgentId: row.last_addressed_agent_id,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
   }
 }

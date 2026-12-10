@@ -74,6 +74,8 @@ export class ConnectorRepository {
     this.bindings.getThreadLinkByExternalKey(...a)
   getThreadLinkByThreadId: ConnectorBindingRepository['getThreadLinkByThreadId'] = (...a) =>
     this.bindings.getThreadLinkByThreadId(...a)
+  listActiveTopicLinkedThreadIds = (p: ConnectorProviderId) =>
+    this.bindings.listActiveTopicLinkedThreadIds(p)
   upsertThreadLink: ConnectorBindingRepository['upsertThreadLink'] = (...a) =>
     this.bindings.upsertThreadLink(...a)
   updateThreadLinkLastAgent: ConnectorBindingRepository['updateThreadLinkLastAgent'] = (...a) =>
@@ -95,6 +97,7 @@ export class ConnectorRepository {
       .filter((b) => b.scope === 'agent')
       .map((b) => toBotSummary(b, includeOptional))
     const bindings = this.bindings.listBindings(provider).map(toPublicBinding)
+    const topicLinkedThreadIds = this.bindings.listActiveTopicLinkedThreadIds(provider)
 
     return {
       provider,
@@ -103,7 +106,8 @@ export class ConnectorRepository {
       settings: state.settings,
       defaultBot: defaultBotRecord ? toBotSummary(defaultBotRecord, includeOptional) : null,
       agentBots,
-      bindings
+      bindings,
+      topicLinkedThreadIds
     }
   }
 }

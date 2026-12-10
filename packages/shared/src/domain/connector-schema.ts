@@ -93,7 +93,8 @@ export const ConnectorProviderOverviewSchema = z.object({
   settings: ConnectorProviderSettingsSchema,
   defaultBot: ConnectorBotSummarySchema.nullable(),
   agentBots: z.array(ConnectorBotSummarySchema),
-  bindings: z.array(ConnectorChannelBindingSchema)
+  bindings: z.array(ConnectorChannelBindingSchema),
+  topicLinkedThreadIds: z.array(z.string().min(1)).default([])
 })
 export type ConnectorProviderOverview = z.infer<typeof ConnectorProviderOverviewSchema>
 

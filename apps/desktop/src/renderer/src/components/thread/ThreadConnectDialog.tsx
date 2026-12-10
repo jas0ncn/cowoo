@@ -30,8 +30,11 @@ export function ThreadConnectDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const projectBinding =
-    feishu?.bindings.find((b) => b.scope === 'project' && b.projectId === thread.projectId) ?? null
+  const isTopicLinked = Boolean(feishu?.topicLinkedThreadIds.includes(thread.id))
+  const projectBinding = isTopicLinked
+    ? (feishu?.bindings.find((b) => b.scope === 'project' && b.projectId === thread.projectId) ??
+      null)
+    : null
   const hasReadyBot = Boolean(feishu?.defaultBot || (feishu?.agentBots.length ?? 0) > 0)
 
   const handleConnect = async () => {

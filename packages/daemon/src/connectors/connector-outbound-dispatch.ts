@@ -75,7 +75,11 @@ export function resolveOutboundDestination(
   const link = deps.connectorRepo.getThreadLinkByThreadId(provider, threadId)
   if (link) {
     const projectBinding = deps.connectorRepo.getProjectBinding(provider, thread.projectId)
-    if (projectBinding && projectBinding.status === 'active') {
+    if (
+      projectBinding &&
+      projectBinding.status === 'active' &&
+      link.externalChatId === projectBinding.externalChatId
+    ) {
       return {
         provider,
         receiveIdType: 'chat_id',

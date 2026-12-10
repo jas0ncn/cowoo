@@ -90,6 +90,10 @@ export function resolveOrCreateGroupThread(deps: {
     rootMessageId: msg.rootId ?? msg.messageId,
     lastAddressedAgentId: null
   })
+  broadcast({
+    kind: 'connector_updated',
+    overview: connectorRepo.getProviderOverview(msg.provider)
+  })
   return { thread, lastAddressedAgentId: null }
 }
 

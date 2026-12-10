@@ -58,9 +58,10 @@ export function ThreadConnectorPillPopover({
   const threadBinding = feishu.bindings.find(
     (b) => b.scope === 'thread' && b.threadId === thread.id
   )
-  const projectBinding = feishu.bindings.find(
-    (b) => b.scope === 'project' && b.projectId === projectId
-  )
+  const isTopicLinked = feishu.topicLinkedThreadIds.includes(thread.id)
+  const projectBinding = isTopicLinked
+    ? feishu.bindings.find((b) => b.scope === 'project' && b.projectId === projectId)
+    : undefined
   const binding = threadBinding ?? projectBinding
   if (!binding) return null
 

@@ -14,11 +14,12 @@ export function ThreadMoreMenuPopover({ thread }: { readonly thread: Thread }) {
   const [connectOpen, setConnectOpen] = useState(false)
   const [copied, setCopied] = useState(false)
 
+  const isTopicLinked = Boolean(feishu?.topicLinkedThreadIds.includes(thread.id))
   const isBound = Boolean(
     feishu?.bindings.some(
       (b) =>
         (b.scope === 'thread' && b.threadId === thread.id) ||
-        (b.scope === 'project' && b.projectId === thread.projectId)
+        (isTopicLinked && b.scope === 'project' && b.projectId === thread.projectId)
     )
   )
 
