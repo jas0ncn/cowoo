@@ -1,0 +1,185 @@
+---
+import Icon from '../Icon.astro'
+import { AGENTS } from '../../agents'
+import { useAppStrings } from '../../i18n/app-strings'
+import { useTranslations } from '../../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const a = useAppStrings(locale)
+
+const REPO = 'launch-notes'
+const FILE = 'launch-plan.md'
+const thread = t('mock.thread.pricing')
+
+// By Agent grouping (components/git-review/GitAgentChangesList.tsx): one block per agent, then the
+// user's own edits. A block opens to its repository, the "Changes" section and one row per file.
+const groups = [
+  { label: `@${AGENTS.product}`, badge: AGENTS.product[0], count: 2, open: true, human: false },
+  { label: `@${AGENTS.research}`, badge: AGENTS.research[0], count: 1, open: false, human: false },
+  { label: `@${AGENTS.ops}`, badge: AGENTS.ops[0], count: 1, open: false, human: false },
+  { label: a('diff.agentGroupHuman'), badge: '', count: 1, open: false, human: true }
+]
+
+// The diff pairs a removed and an added line. Like the app's word diff, the shared start of the two
+// lines stays plain and only the part that changed is highlighted.
+const removed = t('scene.review.del')
+const added = t('scene.review.add1')
+const second = t('scene.review.add2')
+let shared = 0
+while (shared < removed.length && shared < added.length && removed[shared] === added[shared]) shared++
+while (shared > 0 && !/[\s:：,，、]/.test(removed[shared - 1] ?? '')) shared--
+const same = removed.slice(0, shared)
+---
+
+<div class="scene review" aria-hidden="true">
+  <nav class="gc" data-step style="--s: 0">
+    <div class="gc-head">
+      <div class="gc-title">
+        <b>{a('diff.title')}<span>(5)</span></b>
+        <span class="gc-icons">
+          <i><Icon name="list" /></i>
+          <i><Icon name="refresh-cw" /></i>
+          <i><Icon name="pin" /></i>
+        </span>
+      </div>
+      <div class="gc-seg">
+        <span>{a('diff.groupByRepo')}</span>
+        <span class="on">{a('diff.groupByAgent')}</span>
+      </div>
+    </div>
+    <div class="gc-body">
+      {
+        groups.map((group) => (
+          <div class:list={['gc-group', { open: group.open }]}>
+            <div class="gc-gh">
+              <span>
+                <Icon name="chev" class="chev" />
+                <span class:list={['gc-badge', { human: group.human }]}>
+                  {group.human ? <Icon name="user" /> : group.badge}
+                </span>
+                <span class="gc-name">{group.label}</span>
+              </span>
+              <span class="gc-count">{group.count}</span>
+            </div>
+            {group.open && (
+              <div class="gc-inner">
+                <div class="gc-repo">
+                  <span>
+                    <Icon name="chev" class="chev" />
+                    {REPO}
+                    <i>main</i>
+                  </span>
+                  <span class="gc-count">{group.count}</span>
+                </div>
+                <div class="gc-sec">
+                  <span>
+                    <Icon name="chev" class="chev" />
+                    {a('diff.unstagedChanges')}
+                  </span>
+                  <span class="n">{group.count}</span>
+                </div>
+                <ul class="gc-files">
+                  <li class="gc-file on">
+                    <span>
+                      <b class="ty">M</b>
+                      {FILE}
+                    </span>
+                    <b class="st m">M</b>
+                  </li>
+                  <li class="gc-file">
+                    <span>
+                      <b class="ty">M</b>
+                      faq.md
+                    </span>
+                    <b class="st a">U</b>
+                  </li>
+                </ul>
+              </div>
+            )}
+          </div>
+        ))
+      }
+    </div>
+  </nav>
+
+  <section class="gdp" data-step style="--s: 1">
+    <div class="gdp-bar">
+      <div class="gdp-file">
+        <b class="st m">M</b>
+        <span class="gdp-path">{REPO}/{FILE}</span>
+        <span class="gdp-pill">{a('diff.sectionUnstaged')}</span>
+        <span class="gdp-cnt"><i class="add">+2</i><i class="del">-1</i></span>
+      </div>
+      <div class="gdp-tools">
+        <span class="gdp-nav">
+          <i><Icon name="arrow-left" /></i>
+          <em>1/5</em>
+          <i><Icon name="arrow" /></i>
+        </span>
+        <i class="gdp-ib"><Icon name="columns-2" /></i>
+        <i class="gdp-ib"><Icon name="arrow-up-right" /></i>
+        <span class="gdp-btn"><Icon name="corner-down-left" />{a('diff.quoteShort')}</span>
+        <span class="gdp-btn"><Icon name="chat" />{a('diff.askShort')}</span>
+      </div>
+    </div>
+
+    <div class="gdp-code">
+      <div class="gdp-hunk">
+        <span>@@ -9,4 +9,5 @@</span>
+        <span class="r">
+          <span class="gdp-attr">
+            <i class="dot"></i>@{AGENTS.product}<em>· {thread}</em><Icon name="arrow-up-right" />
+          </span>
+          <span class="hk">{a('diff.hunkProgress', { current: 1, total: 1 })}</span>
+        </span>
+      </div>
+      <div class="gdp-ln">
+        <i></i><span class="n">9</span><span class="n">9</span><span class="s"></span>
+        <span class="c">## Pricing</span>
+      </div>
+      <div class="gdp-ln">
+        <i></i><span class="n">10</span><span class="n">10</span><span class="s"></span>
+        <span class="c"> </span>
+      </div>
+      <div class="gdp-ln del">
+        <i class="acc"></i><span class="n">11</span><span class="n"></span><span class="s">-</span>
+        <span class="c">- {same}<mark class="wd">{removed.slice(shared)}</mark></span>
+      </div>
+      <div class="gdp-ln add sel">
+        <i></i><span class="n"></span><span class="n">11</span><span class="s">+</span>
+        <span class="c">- {same}<mark class="wa">{added.slice(shared)}</mark></span>
+      </div>
+      <div class="gdp-ln add sel">
+        <i></i><span class="n"></span><span class="n">12</span><span class="s">+</span>
+        <span class="c">- {second}</span>
+      </div>
+
+      <div class="gdp-ask" data-step style="--s: 2">
+        <div class="ask-top">
+          <span class="ask-to">
+            <i class="dot"></i>
+            <span>@{AGENTS.product} · {thread} · {a('diff.authorLinesCount', { count: 2 })}</span>
+            <Icon name="chevrons-up-down" />
+          </span>
+          <span class="ask-meta">
+            <span class="ask-tag">
+              <Icon name="diff" />{FILE}<em>L11-12</em><i class="add">+2</i>
+            </span>
+            <span class="ask-x"><Icon name="x" /></span>
+          </span>
+        </div>
+        <div class="ask-row">
+          <p class="ask-field">{t('scene.review.ask')}</p>
+          <span class="ask-btn">
+            <Icon name="send" />{a('diff.askNow')}<kbd>⌘↵</kbd>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

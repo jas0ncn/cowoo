@@ -5,7 +5,9 @@
 </p>
 
 <h1 align="center">Cowoo</h1>
-<p align="center"><strong>Your AI coding team in one chat.</strong></p>
+<p align="center"><strong>Get work done with your AI team.</strong><br>
+  Move several tasks forward at once, with teammates who learn your project inside out.
+</p>
 <p align="center">
   Pronounced <strong>KOH-woo</strong> (/ˈkoʊ.wuː/), inspired by <em>coworker</em>.
   <a href="https://cowoo.dev/cowoo-pronunciation.mp3">🔊 Listen</a>
@@ -15,25 +17,27 @@
   <a href="#get-started">Get started</a>
 </p>
 
-Cowoo brings coding agents like Claude Code and Codex into a shared workspace on your Mac. Give each teammate a role, start a conversation for a task, and review the work alongside the chat. You can start with one coding tool and use it for several roles, or choose a different tool for each teammate.
+Cowoo brings AI agents like Claude Code and Codex into a shared workspace on your Mac, so you can give a project a team of specialists. Give each teammate a role, start a conversation for a task, and review the work alongside the chat. You can start with one agent app and use it for several roles, or choose a different one for each teammate.
 
 ## What you can do
 
-- **Develop specialists who know your project.** Keep assigning related tasks to the same agent so it builds expertise in that area. A frontend agent can remember your component patterns, design decisions, and common pitfalls and apply them in future threads. Use `/learn` to have it study a specific area or catch up after a refactor.
-- **Build a team for your project.** Ask the project Lead to look over your code and suggest roles, or set up your own frontend, backend, and review teammates.
-- **Hand work from one teammate to the next.** Use `@` to address a teammate in a task thread. They can hand off the next step with a summary and file links. Open a direct chat when you want to work one-on-one.
-- **Review changes beside the conversation.** Open and edit files from a reply, jump to the referenced line, and review Git changes. Preview your app in the built-in browser and point an agent to the element you want changed.
+- **Give your project an expert team.** Ask the project Lead to look over your folders and suggest roles, or set up your own: a researcher, a writer, a developer, a reviewer. Each teammate owns an area of the project and can run on a different agent.
+- **Work in parallel.** Assign a request to several teammates and they start at the same time. Only the teammates you assign wake up. They can hand work to one another with a summary and file links, and Cowoo pauses to check with you if two agents go back and forth for too long.
+- **Know who produced what, and ask them.** Switch Changes to By Agent to see what each teammate changed. Select lines, a file, a folder, or everything one agent changed, and ask: the question goes to the agent that wrote it, with your selection attached. Per-agent review works in Git-tracked folders.
+- **Develop specialists who know your project.** Keep assigning related tasks to the same agent so it builds expertise in that area. It keeps notes on your conventions, decisions, and pitfalls and applies them in future tasks. Use `/learn` to have it study a specific area or catch up after a big change.
+- **Point at what you mean.** Preview your app or any web page in the built-in browser and select an element to send it to an agent with its details and a screenshot. Agents can open pages, click through them, and read the console, within the site permissions you set.
+- **Schedule recurring work.** Assign a recurring task to a specific project agent. For example, have Operations send a weekly digest, or have your reviewer summarize open pull requests each morning.
+- **Ask about progress.** In a direct chat, ask any teammate how its tasks are going, or have the Lead check progress across the project and route the next step.
+- **Run tasks side by side.** In Git projects, give a task its own Git worktree to keep your main checkout available.
 - **Bring earlier conversations along.** Browse supported sessions from Codex, Claude Code, Cursor, and Antigravity, then reference a conversation in a new Cowoo task.
-- **Keep parallel changes apart.** Group related repositories in one project and give a task its own Git worktree to keep your main checkout available.
-- **Schedule recurring work.** Assign a recurring task to a specific project agent. For example, have your reviewer summarize open pull requests each morning.
 
 ## Get started
 
 1. Download Cowoo for your Mac from the [official website](https://cowoo.dev/).
-2. Install a supported coding tool and sign in if it requires an account. Cowoo works with Claude Code, Codex, Antigravity, Cursor CLI, OpenCode, and other supported tools. Check what Cowoo detects under **Settings → Agent Engines**.
+2. Install a supported AI agent app and sign in if it requires an account. Cowoo works with Claude Code, Codex, Antigravity, Cursor CLI, OpenCode, and other supported tools. Check what Cowoo detects under **Settings → Agent Engines**.
 3. Create a project, link the folders you want to work in, and start with the project Lead or an agent of your choice.
 
-Cowoo keeps project settings, conversation history, and agent memory on your Mac. Your coding tools use their existing sign-ins. Usage statistics are optional and off by default.
+Cowoo keeps project settings, conversation history, and agent memory on your Mac. Your agent apps use their existing sign-ins. Usage statistics are optional and off by default.
 
 ## Contributing
 

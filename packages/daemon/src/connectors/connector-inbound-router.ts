@@ -3,10 +3,16 @@ import type {
   ConnectorProviderAdapter,
   NormalizedInboundMessage
 } from '@cowoo/connector'
-import type { Agent, ConnectorProviderId, DaemonWsEvent, Thread } from '@cowoo/shared'
+import {
+  isThreadArchived,
+  type Agent,
+  type ConnectorProviderId,
+  type DaemonWsEvent,
+  type Thread
+} from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import {
   buildMidThreadContextHints,
@@ -236,6 +242,15 @@ export class ConnectorInboundRouter {
   }): Promise<void> {
     const { bot, msg, projectId, thread, binding, replyInThread } = ctx
     const slash = parseConnectorSlashCommand(msg.text)
+    if (isThreadArchived(thread) && slash?.command !== 'status') {
+      await this.replyNotice(
+        bot,
+        msg,
+        'This thread is archived in Cowoo. Unarchive it on Cowoo Desktop to continue.',
+        replyInThread
+      )
+      return
+    }
 
     const intercepted = await tryHandleInboundBlockingInteraction(
       {

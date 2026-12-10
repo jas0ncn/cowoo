@@ -1,0 +1,37 @@
+---
+import { useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+
+// `mono` logos are single-colour marks that invert in dark mode.
+const engines = [
+  { name: 'Claude Code', icon: 'claudecode-color.svg', mono: false },
+  { name: 'Codex', icon: 'codex-color.svg', mono: false },
+  { name: 'Antigravity', icon: 'antigravity-color.svg', mono: false },
+  { name: 'Cursor', icon: 'cursor.svg', mono: true },
+  { name: 'OpenCode', icon: 'opencode.svg', mono: true },
+  { name: 'CodeBuddy', icon: 'codebuddy-color.svg', mono: false },
+  { name: 'Pi', icon: 'pi.svg', mono: true }
+]
+---
+
+<section class="engines wrap" data-reveal>
+  <p>{t('engines.title')}</p>
+  <ul>
+    {
+      engines.map((engine) => (
+        <li>
+          <img class={engine.mono ? 'mono' : undefined} src={`/engines/${engine.icon}`} alt="" />
+          {engine.name}
+        </li>
+      ))
+    }
+    <li class="etc">{t('engines.more')}</li>
+  </ul>
+  <p class="note">{t('engines.note')}</p>
+</section>

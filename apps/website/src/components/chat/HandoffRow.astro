@@ -1,0 +1,28 @@
+---
+import Avatar from '../Avatar.astro'
+import Icon from '../Icon.astro'
+import { useAppStrings } from '../../i18n/app-strings'
+
+type Tone = 'blue' | 'green' | 'orange' | 'purple'
+
+interface Props {
+  locale: string
+  from: { name: string; tone: Tone }
+  to: { name: string; tone: Tone }
+  title: string
+}
+
+const { locale, from, to, title } = Astro.props
+const a = useAppStrings(locale)
+---
+
+<!-- A dispatched hand-off as the timeline shows it (components/thread/HandoffTimelineItem.tsx). -->
+<div class="ch-handoff">
+  <Icon name="relay" />
+  <span>{a('handoff.dispatchedTitle')}</span>
+  <span class="who"><Avatar size="xs" tone={from.tone} name={from.name} />{from.name}</span>
+  <Icon name="arrow" class="arr" />
+  <span class="who"><Avatar size="xs" tone={to.tone} name={to.name} />{to.name}</span>
+  <span class="sum">· {title}</span>
+  <Icon name="chev" class="chev" />
+</div>

@@ -1,13 +1,14 @@
-import { handoffConfirmation } from '../prompts/handoff-prompt.js'
-import { randomUUID } from 'node:crypto'
+import type { ProjectRepository } from '../db/project-repository.js'
 import type { DatabaseSync } from 'node:sqlite'
 import {
-  buildAgentPairKey,
   CreateAgentToolInputSchema,
   type Agent,
   type Automation,
   type CreateManagedAgentInput,
   type HandoffEvent,
+  type Message,
+  type Thread,
+  type WorkingAgentItem,
   type WorktreeRef
 } from '@cowoo/shared'
 import type { AutomationStore } from '../automations/automation-store.js'
@@ -23,11 +24,10 @@ import {
   type ConnectorMcpDeps
 } from './connector-mcp-tools.js'
 import { rowToAgent, type AgentRow } from '../db/row-mappers.js'
-import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import {
   COWOO_MCP_TOOL_NAMES,
   DeleteMemoryToolInputSchema,
-  HandoffToAgentToolInputSchema,
   ReadMemoryToolInputSchema,
   SetThreadTitleInputSchema,
   SetupThreadWorktreeToolInputSchema,
@@ -43,18 +43,19 @@ import {
   THREAD_ATTACHMENT_MCP_TOOLS,
   WORKTREE_COWOO_MCP_TOOL,
   type CowooMcpToolDefinition
-} from '../prompts/cowoo-mcp-tool-catalog.js'
+} from './cowoo-mcp-tool-catalog.js'
 import { isDirectThread, isProjectManager } from './cowoo-mcp-caller.js'
+import { executeThreadConversationTool } from './thread-conversation-mcp-tools.js'
 import { executeWorkAwarenessMcpTool } from './work-awareness-mcp-tools.js'
 import {
   executeThreadAttachmentMcpTool,
   isThreadAttachmentMcpTool
 } from './thread-attachment-mcp-tools.js'
-import type { SessionContextService } from '../sessions/session-context-loader.js'
+import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { hasThreadAttachments } from '../workspace/thread-attachments.js'
 
-export type { CowooMcpToolDefinition } from '../prompts/cowoo-mcp-tool-catalog.js'
+export type { CowooMcpToolDefinition } from './cowoo-mcp-tool-catalog.js'
 
 export interface CowooMcpCallerContext {
   readonly projectId: string
@@ -69,6 +70,10 @@ export interface CowooMcpToolResult {
 }
 
 export interface CowooMcpExecutorDeps extends ConnectorMcpDeps {
+  readonly repository?: ProjectRepository
+  readonly getActiveTurnTrigger?: (caller: CowooMcpCallerContext) => string | undefined
+  readonly listWorkingAgents?: (caller: CowooMcpCallerContext) => readonly WorkingAgentItem[]
+  readonly onThreadCreated?: (thread: Thread) => void
   readonly memoryStore: AgentMemoryStore
   readonly paths?: CowooPaths
   readonly automationStore?: AutomationStore
@@ -76,6 +81,9 @@ export interface CowooMcpExecutorDeps extends ConnectorMcpDeps {
   readonly onAutomationDeleted?: (automationId: string) => void
   readonly sessionContextService?: SessionContextService
   readonly onSetThreadTitle?: (caller: CowooMcpCallerContext, title: string) => boolean
+  readonly canUseTurnConversation?: (caller: CowooMcpCallerContext) => boolean
+  readonly onMessagePublished?: (message: Message) => void
+  readonly onPublicDeliveriesCommitted?: (threadId: string) => void
   readonly onHandoffQueued?: (handoff: HandoffEvent) => void
   readonly onIdentityUpdated?: (agentId: string, scopeSummary: string) => void
   readonly onCreateAgents?: (manager: Agent, definitions: CreateManagedAgentInput[]) => Agent[]
@@ -94,24 +102,6 @@ function loadAgentById(db: DatabaseSync, agentId: string): Agent | null {
   return row ? rowToAgent(row) : null
 }
 
-function findProjectAgentByName(
-  db: DatabaseSync,
-  projectId: string,
-  rawName: string
-): Agent | null {
-  const normalized = rawName.trim().replace(/^@+/, '').toLowerCase()
-  const rows = db
-    .prepare(
-      `SELECT * FROM agents
-       WHERE archived_at IS NULL
-         AND (project_id = ? OR id IN (SELECT agent_id FROM project_global_agents WHERE project_id = ?))`
-    )
-    .all(projectId, projectId) as unknown as AgentRow[]
-
-  const match = rows.find((row) => row.name.toLowerCase() === normalized)
-  return match ? rowToAgent(match) : null
-}
-
 function textResult(text: string, isError = false): CowooMcpToolResult {
   return { isError, content: [{ type: 'text', text }] }
 }
@@ -123,12 +113,12 @@ export function listCowooMcpToolsForCaller(
 ): CowooMcpToolDefinition[] {
   const isDirect = isDirectThread(db, caller.threadId)
   // Keep task-thread MCP tool schemas stable across turns so KV prompt caches stay intact.
-  const tools = BASE_COWOO_MCP_TOOLS.filter(
-    (tool) =>
-      !isDirect ||
-      (tool.name !== COWOO_MCP_TOOL_NAMES.handoffToAgent &&
-        tool.name !== COWOO_MCP_TOOL_NAMES.setThreadTitle)
-  )
+  const tools = BASE_COWOO_MCP_TOOLS.filter((tool) => {
+    if (isDirect && tool.name === COWOO_MCP_TOOL_NAMES.setThreadTitle) {
+      return false
+    }
+    return true
+  })
   const withAutomations = [
     ...tools,
     ...AUTOMATION_MCP_TOOLS,
@@ -151,7 +141,8 @@ export async function executeCowooMcpTool(
   deps: CowooMcpExecutorDeps,
   caller: CowooMcpCallerContext,
   toolName: string,
-  rawArgs: unknown
+  rawArgs: unknown,
+  invocationId?: string
 ): Promise<CowooMcpToolResult> {
   const callerAgent = loadAgentById(deps.db, caller.agentId)
   if (!callerAgent) {
@@ -164,6 +155,15 @@ export async function executeCowooMcpTool(
   }
 
   try {
+    const conversation = executeThreadConversationTool(
+      deps,
+      caller,
+      toolName,
+      rawArgs,
+      invocationId
+    )
+    if (conversation) return conversation
+
     if (isThreadAttachmentMcpTool(toolName)) {
       const attachmentResult = await executeThreadAttachmentMcpTool(deps, caller, toolName, rawArgs)
       if (attachmentResult) return attachmentResult
@@ -238,65 +238,6 @@ export async function executeCowooMcpTool(
             ? `Deleted memory topic "${parsed.data.topic}".`
             : `Memory topic "${parsed.data.topic}" did not exist.`
         )
-      }
-
-      case COWOO_MCP_TOOL_NAMES.handoffToAgent: {
-        if (
-          deps.db
-            .prepare('SELECT 1 FROM threads WHERE id = ? AND direct_agent_id IS NOT NULL')
-            .get(caller.threadId)
-        ) {
-          return textResult('Handoffs are unavailable in direct conversations.', true)
-        }
-        const parsed = HandoffToAgentToolInputSchema.safeParse(rawArgs)
-        if (!parsed.success) {
-          return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-        }
-        const target = findProjectAgentByName(deps.db, caller.projectId, parsed.data.to)
-        if (!target) {
-          return textResult(`Target agent "${parsed.data.to}" was not found in this project.`, true)
-        }
-        if (target.id === callerAgent.id) {
-          return textResult('Cannot hand off a task to yourself.', true)
-        }
-
-        const now = Date.now()
-        const handoff: HandoffEvent = {
-          id: randomUUID(),
-          threadId: caller.threadId,
-          sourceMessageId: caller.sourceMessageId,
-          fromAgentId: callerAgent.id,
-          toAgentId: target.id,
-          pairKey: buildAgentPairKey(callerAgent.id, target.id),
-          title: parsed.data.title,
-          content: parsed.data.content,
-          refs: parsed.data.refs,
-          status: 'queued',
-          createdAt: now
-        }
-
-        deps.db
-          .prepare(
-            `INSERT INTO handoff_events
-              (id, thread_id, source_message_id, from_agent_id, to_agent_id, pair_key, title, content, refs_json, status, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          )
-          .run(
-            handoff.id,
-            handoff.threadId,
-            handoff.sourceMessageId,
-            handoff.fromAgentId,
-            handoff.toAgentId,
-            handoff.pairKey,
-            handoff.title,
-            handoff.content,
-            JSON.stringify(handoff.refs),
-            handoff.status,
-            handoff.createdAt
-          )
-
-        deps.onHandoffQueued?.(handoff)
-        return textResult(handoffConfirmation(target.name))
       }
 
       case COWOO_MCP_TOOL_NAMES.createAgent: {

@@ -64,6 +64,34 @@ export const FileManagerOpenResultSchema = z.discriminatedUnion('ok', [
 ])
 export type FileManagerOpenResult = z.infer<typeof FileManagerOpenResultSchema>
 
+export const LOCAL_HTML_FILE_EXT_RE = /\.html?$/i
+
+export function isLocalHtmlFilePath(path: string): boolean {
+  return LOCAL_HTML_FILE_EXT_RE.test(path)
+}
+
+export const LocalHtmlBrowserOpenRequestSchema = z.object({
+  path: z.string().min(1),
+  search: z.string().max(4096).optional(),
+  hash: z.string().max(4096).optional()
+})
+export type LocalHtmlBrowserOpenRequest = z.infer<typeof LocalHtmlBrowserOpenRequestSchema>
+
+export const LocalHtmlBrowserOpenErrorCodeSchema = z.enum([
+  'invalid_path',
+  'not_found',
+  'permission_denied',
+  'not_html_file',
+  'open_failed'
+])
+export type LocalHtmlBrowserOpenErrorCode = z.infer<typeof LocalHtmlBrowserOpenErrorCodeSchema>
+
+export const LocalHtmlBrowserOpenResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), code: LocalHtmlBrowserOpenErrorCodeSchema })
+])
+export type LocalHtmlBrowserOpenResult = z.infer<typeof LocalHtmlBrowserOpenResultSchema>
+
 export function displayWorkspacePath(path: string, singleMount?: string) {
   const relative =
     singleMount && path.startsWith(`${singleMount}/`) ? path.slice(singleMount.length + 1) : path

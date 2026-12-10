@@ -26,12 +26,12 @@ export function migratePiHistory(db: DatabaseSync): void {
   })
 }
 
-export function recordPiBranchHistory(db: DatabaseSync, threadId: string, anchorId: string): void {
+export function recordBranchHistory(db: DatabaseSync, threadId: string, anchorId: string): void {
   db.prepare(`
-    INSERT INTO pi_history_anchors (thread_id, agent_id, message_id)
+    INSERT INTO session_history_anchors (thread_id, agent_id, message_id)
       SELECT DISTINCT m.thread_id, a.id, ? FROM messages m
       JOIN agents a ON a.id = CASE m.sender_type WHEN 'user' THEN m.target_agent_id WHEN 'agent' THEN m.sender_agent_id END
-      WHERE m.thread_id = ? AND a.engine = 'pi' AND m.status = 'done'
+      WHERE m.thread_id = ? AND m.status = 'done'
   `).run(anchorId, threadId)
 }
 
@@ -42,7 +42,7 @@ export function inheritPiConsent(
 ): void {
   db.prepare(`
     INSERT INTO legacy_pi_sessions (thread_id, agent_id, native_session_id)
-      SELECT h.thread_id, legacy.agent_id, legacy.native_session_id FROM pi_history_anchors h
+      SELECT h.thread_id, legacy.agent_id, legacy.native_session_id FROM session_history_anchors h
       JOIN legacy_pi_sessions legacy ON legacy.agent_id = h.agent_id AND legacy.thread_id = ?
       WHERE h.thread_id = ? AND legacy.consent_at IS NULL
   `).run(sourceThreadId, branchThreadId)
@@ -69,7 +69,7 @@ function formatHistoryText(content: string, attachmentsJson: string | null | und
   }
 }
 
-export function prependPiHistory(
+export function prependSessionHistory(
   db: DatabaseSync,
   threadId: string,
   agentId: string,
@@ -78,10 +78,11 @@ export function prependPiHistory(
   const rows = db
     .prepare(`
     SELECT m.sender_type AS role, m.content AS content, m.attachments_json AS attachments_json
-    FROM pi_history_anchors h
+    FROM session_history_anchors h
     JOIN messages anchor ON anchor.id = h.message_id AND anchor.thread_id = h.thread_id
     JOIN messages m ON m.thread_id = h.thread_id
     WHERE h.thread_id = ? AND h.agent_id = ? AND m.status = 'done'
+      AND m.turn_anchor = 0
       AND (m.content <> '' OR (m.attachments_json IS NOT NULL AND m.attachments_json <> '[]'))
       AND ((m.sender_type = 'user' AND m.target_agent_id = h.agent_id)
         OR (m.sender_type = 'agent' AND m.sender_agent_id = h.agent_id))

@@ -1,6 +1,7 @@
 import { listSkillCatalog, readSkillDocument } from '../workspace/skill-catalog.js'
 import { searchWorkspaceMentions } from '../workspace/workspace-mention-search.js'
 import {
+  isThreadArchived,
   SaveFileInputSchema,
   UpdateSkillEnabledInputSchema,
   WorkspaceFileWatchInputSchema
@@ -87,6 +88,9 @@ export function registerFileBrowserRoutes(
     const path = c.req.query('path') ?? ''
     try {
       if (c.req.method === 'PUT') {
+        if (thread && isThreadArchived(thread)) {
+          return c.json({ error: 'Thread is archived.' }, 409)
+        }
         if (!path || c.req.param('operation') !== 'preview')
           return c.json({ error: 'Invalid file request' }, 400)
         const body = await readJsonBody(c)

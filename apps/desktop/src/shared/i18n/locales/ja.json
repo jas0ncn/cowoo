@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "AI ネイティブな開発者のための、複数のエージェントと協働できるローカル開発環境。",
+    "tagline": "AI チームと、仕事を前へ。",
     "loadingWorkspace": "ワークスペースを読み込み中…"
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "サイドバーを折りたたむ",
     "expand": "サイドバーを展開",
     "reorderProjectHint": "ドラッグまたは矢印キーで移動",
+    "reorderAgentHint": "ドラッグまたは矢印キーで並べ替え",
+    "reorderAgentFailed": "並び順の保存に失敗したため元に戻しました",
+    "agentMovedAnnouncement": "{{name}} を {{total}} 件中 {{index}} 番目に移動しました",
     "projects": "プロジェクト",
     "newProject": "＋ 新規",
     "openFolders": "ローカルフォルダーからプロジェクトを作成",
@@ -58,10 +61,7 @@
     "noThreads": "スレッドはまだありません。",
     "agents": "エージェント",
     "addAgent": "新しいエージェント",
-    "agentCount": "エージェント {{count}} 件",
     "settings": "設定",
-    "connecting": "接続中…",
-    "daemonConnected": "デーモン :{{port}}",
     "automations": "オートメーション",
     "waitingForReply": "返信待ち",
     "unreadReply": "未読の返信",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "参加中のタスクスレッドはまだありません",
     "noParticipatedThreadsHint": "タスクスレッドで @{{name}} をメンションして協業を始めましょう。",
     "threadStatusRunning": "実行中",
-    "threadStatusWaiting": "確認待ち"
+    "threadStatusWaiting": "確認待ち",
+    "dmThinking": "{{name}} · 思考中…",
+    "dmThinkingWithUnread": "{{name}} · 思考中…（未読 {{count}} 件）",
+    "dmUnread": "{{name}} · 未読 {{count}} 件",
+    "expandAgentsWithBoth": "すべてのエージェントを表示 · 思考中 {{loading}} 件、未読 {{unread}} 件",
+    "expandAgentsWithLoading": "すべてのエージェントを表示 · 思考中 {{loading}} 件",
+    "expandAgentsWithUnread": "すべてのエージェントを表示 · 未読 {{unread}} 件",
+    "projectDmThinking": "思考中 {{count}} 件",
+    "projectDmUnread": "未読 {{count}} 件",
+    "archiveThread": "アーカイブ",
+    "unarchiveThread": "アーカイブ解除",
+    "archivedThreadsCount": "アーカイブ ({{count}})",
+    "noActiveThreads": "アクティブなスレッドはありません",
+    "archiveDisabledBusy": "スレッドが実行中です。完了してからアーカイブしてください。",
+    "archiveDirtyTitle": "未保存のファイル変更",
+    "archiveDirtyHint": "「{{title}}」には未保存のファイルタブが {{count}} 件あります。アーカイブ後も閲覧や復元は可能です。このままアーカイブしますか？",
+    "archiveAnyway": "このままアーカイブ",
+    "archivedToast": "「{{title}}」をアーカイブしました",
+    "undoArchive": "元に戻す"
   },
   "files": {
     "frontmatter": "ドキュメントのメタデータ（YAML）",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "このパスへのアクセス権限がありません。システム権限を確認してください。",
     "errorOpenFailed": "ファイルマネージャーでこのパスを開けませんでした"
   },
+  "htmlPreview": {
+    "openInBrowser": "ブラウザーで開く",
+    "openInBrowserDirty": "ブラウザーで開く（保存済み版を表示）",
+    "linkTooltipHint": "クリックでプレビュー · Shift+クリックでブラウザーで開く",
+    "openedSavedToast": "未保存の変更があります。ディスク上の保存済み版を開きました",
+    "sandboxNotice": "サンドボックスプレビューで表示中です。外部遷移や印刷はブラウザーをご利用ください。",
+    "unavailableHint": "この HTML ファイルは内蔵プレビュー上限を超えているか直接表示できません。既定のブラウザーで開いて確認してください。",
+    "errorNotHtml": "ブラウザーで開けるのはローカルの HTML ファイルのみです",
+    "errorOpenFailed": "ブラウザーでこのファイルを開けませんでした"
+  },
   "trace": {
     "workDuration": "作業時間 {{duration}}",
     "commands_one": "コマンドを {{count}} 件実行",
@@ -156,7 +184,9 @@
     "toolRanCommand": "コマンドを実行",
     "toolReadMemory": "メモリを読み取り",
     "toolHandedOffTo": "引き継ぎ先",
-    "toolHandedOff": "タスクを引き継ぎ"
+    "toolHandedOff": "タスクを引き継ぎ",
+    "toolCreatedAgent": "エージェントを作成",
+    "toolBrowsed": "ブラウザを使用"
   },
   "reasoning": {
     "title": "思考レベル",
@@ -172,6 +202,9 @@
     "ultra": "最高"
   },
   "workspace": {
+    "threadCreatedFrom": "{{agent}} が <sourceLink>{{thread}}</sourceLink> から作成しました。",
+    "threadCreatedFromDirect": "<sourceLink>{{agent}}</sourceLink> との個別チャットから作成しました。",
+    "threadLinkUnavailable": "このスレッドは利用できません。",
     "welcomeTitle": "Cowoo ワークスペース",
     "localEngines": "ローカルエンジンの検出",
     "installed": "インストール済み",
@@ -180,7 +213,6 @@
     "assignTo": "割り当て先",
     "addAssignee": "担当者を追加",
     "removeAssignee": "{{name}} を削除",
-    "assignedTo": "割り当て済み",
     "mentionHeader": "エージェント、スキル、ファイル、フォルダーに言及",
     "mentionAgent": "エージェントに言及（@）",
     "contextWindow": "コンテキストウィンドウ",
@@ -242,7 +274,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "ワークツリーを作成",
     "updateButton": "ワークツリーを更新",
-    "switchToLocal": "ローカルに切り替えてワークツリーを削除"
+    "switchToLocal": "ローカルに切り替えてワークツリーを削除",
+    "archivedReadOnlyHint": "このスレッドはアーカイブ済みです。Worktree はディスク上に保持され、読み取り専用でロックされています。変更するにはアーカイブを解除してください。"
   },
   "diff": {
     "toggleButton": "差分",
@@ -297,7 +330,6 @@
     "agentGroupUnattributed": "ローカル / 未帰属",
     "originDirect": "ダイレクト",
     "originThread": "スレッド",
-    "sharedEditBadge": "共同編集",
     "removeRef": "Diff 参照を削除",
     "jumpToDiff": "表示",
     "selectionActions": "Diff 選択操作",
@@ -339,7 +371,7 @@
     "pendingQueue": "{{count}} 件の保留中の項目",
     "approvalTitle": "権限のリクエスト",
     "allowOnce": "今回のみ許可",
-    "allowSession": "このセッション中は許可",
+    "allowSite": "このサイトを常に許可",
     "deny": "拒否",
     "showDetails": "詳細を表示",
     "hideDetails": "詳細を非表示",
@@ -418,7 +450,7 @@
     "language": "言語",
     "languageSystem": "システムの既定値",
     "languageEnglish": "English",
-    "engines": "検出されたコーディングエンジン",
+    "engines": "検出されたエンジン",
     "refreshClis": "更新",
     "skillsNav": "スキル",
     "skillsScopeTabs": "スキルの範囲",
@@ -521,11 +553,6 @@
     "notifyModeOff": "オフ",
     "notifyModeWhenUnfocused": "ウィンドウが非アクティブのとき",
     "notifyModeAlways": "常に",
-    "composerDispatch": "タスクの割り当て方式",
-    "composerDispatchHint": "エージェントの指定方法を選択：明示的な担当者行、またはメッセージ内の @ で素早く割り当て。",
-    "composerDispatchAssignee": "明示的な担当者",
-    "composerDispatchMention": "@ で素早く割り当て",
-    "chatNav": "チャット",
     "chat": "チャット",
     "composerGroup": "Composer",
     "connectorsNav": "コネクタ"
@@ -563,9 +590,6 @@
     "modeLabel": "既定のワークスペースモード",
     "modeLocalDesc": "エージェントは関連付けたフォルダーで直接作業します。",
     "modeWorktreeDesc": "Git リポジトリをスレッドごとのワークツリーに分離します。",
-    "foldersLabel": "関連付けたフォルダーと Git リポジトリ",
-    "addFolders": "フォルダーを追加",
-    "emptyFolders": "ローカルフォルダーまたは Git リポジトリをリンク（任意）",
     "removeFolder": "フォルダーを削除",
     "createButton": "完了",
     "welcomeTitle": "{{projectName}} へようこそ",
@@ -644,7 +668,6 @@
     "avatarTextLimit": "最大 {{count}} 文字",
     "avatarFileError": "8 MB 以下の PNG、JPEG、WebP 画像を選択してください。",
     "profileDocuments": "エージェントのドキュメント",
-    "tasks": "スレッド",
     "scopeUnset": "担当範囲はまだ設定されていません。",
     "configure": "設定",
     "directChat": "ダイレクトチャット",
@@ -655,10 +678,9 @@
     "noEnabledEngine": "有効な CLI がありません",
     "createTitle": "プロジェクトエージェントを作成",
     "nameLabel": "エージェント名",
-    "engineLabel": "コーディングエンジン",
+    "engineLabel": "エンジン",
     "modelLabel": "モデル",
     "defaultModel": "エンジンの既定値",
-    "defaultModelNamed": "既定値（{{model}}）",
     "searchModels": "モデルを検索",
     "noModelsFound": "モデルが見つかりません",
     "createDescription": "アバターと名前を選び、ダイレクトチャットでエージェントの役割を決めます。",
@@ -666,10 +688,7 @@
     "createOnly": "エージェントを作成",
     "inspectorSubtitle": "このエージェントのプロフィールと Markdown メモリを確認、編集します。",
     "scopeSummary": "エージェントの担当範囲",
-    "runLearnTitle": "/learn で更新",
-    "learnRefreshPlaceholder": "/learn で学習するテーマ…",
     "genericName": "エージェント",
-    "scopePlaceholder": "チームメンバーに表示する 1 行の概要…",
     "projectManager": "プロジェクトマネージャー"
   },
   "welcome": {
@@ -895,7 +914,8 @@
     "mentionGroupTitle": "セッション",
     "searchPlaceholder": "外部セッションを検索…",
     "emptyGlobal": "外部セッションが見つかりません。",
-    "filterAll": "すべて"
+    "filterAll": "すべて",
+    "archivedHiddenHint": "未参照のアーカイブ済みセッションは非表示です。キーワードを入力して全セッションを検索…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -981,6 +1001,11 @@
     "noticePartialSummary_other": "{{added}} 件を追加し、{{skipped}} 件をスキップしました:",
     "errUploadFailed": "添付のアップロードに失敗しました。下書きとファイルは保持されています。もう一度送信してください。",
     "dismissNotice": "通知を閉じる"
+  },
+  "thread": {
+    "archivedBadge": "アーカイブ済み",
+    "archivedBannerTitle": "このスレッドはアーカイブ済みです（読み取り専用）",
+    "archivedBannerDescription": "メッセージ、添付ファイル、Git Worktree は保持されます。アーカイブ解除すると会話を再開できます。"
   },
   "connectors": {
     "active": "有効",

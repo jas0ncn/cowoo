@@ -1,0 +1,118 @@
+---
+import '../styles/main.css'
+import Sprite from '../components/Sprite.astro'
+import { APP_ICON } from '../site'
+import { DEFAULT_LOCALE, LOCALES, SITE_URL, getLocale, localePath } from '../i18n/config'
+import { useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+  title?: string
+  description?: string
+  noindex?: boolean
+}
+
+const { locale, noindex = false } = Astro.props
+const t = useTranslations(locale)
+const title = Astro.props.title ?? t('meta.title')
+const description = Astro.props.description ?? t('meta.description')
+const current = getLocale(locale)
+const canonical = new URL(localePath(locale), SITE_URL).href
+const image = new URL(APP_ICON, SITE_URL).href
+const alternates = LOCALES.map((item) => ({
+  hreflang: item.hreflang,
+  href: new URL(localePath(item.code), SITE_URL).href
+}))
+// Only the root page redirects, and only on a visitor's first visit (see the inline script).
+const redirectTargets = LOCALES.filter((item) => item.path).map((item) => item.path)
+const redirectsVisitors = locale === DEFAULT_LOCALE && !noindex
+---
+
+<!doctype html>
+<html lang={current.hreflang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    {!noindex && <link rel="canonical" href={canonical} />}
+    {
+      !noindex &&
+        alternates.map((item) => <link rel="alternate" hreflang={item.hreflang} href={item.href} />)
+    }
+    {
+      !noindex && (
+        <link rel="alternate" hreflang="x-default" href={new URL(localePath(DEFAULT_LOCALE), SITE_URL).href} />
+      )
+    }
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cowoo" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    <meta property="og:locale" content={current.ogLocale} />
+    {
+      LOCALES.filter((item) => item.code !== locale).map((item) => (
+        <meta property="og:locale:alternate" content={item.ogLocale} />
+      ))
+    }
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href={APP_ICON} />
+    <script is:inline>
+      // `js` lets the nav start transparent at the top of the page (see sections.css).
+      document.documentElement.classList.add('js')
+      // Motion is opt-in: skipped entirely for visitors who prefer reduced motion.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('motion')
+      }
+    </script>
+    {
+      redirectsVisitors && (
+        <script is:inline define:vars={{ supported: redirectTargets }}>
+          // First visit to the English root: follow the browser language, unless the visitor
+          // already picked a language in the switcher. The hash survives, so /#download keeps working.
+          try {
+            const saved = localStorage.getItem('cowoo.locale')
+            let target = ''
+            if (saved !== null) {
+              target = supported.includes(saved) ? saved : ''
+            } else {
+              const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]
+              for (const raw of languages) {
+                const tag = String(raw).toLowerCase()
+                const base = tag.split('-')[0]
+                if (base === 'en') break
+                let hit = ''
+                if (base === 'zh') hit = /^zh-(tw|hk|mo)\b|hant/.test(tag) ? 'zh-tw' : 'zh-cn'
+                else if (base === 'in') hit = 'id'
+                else if (supported.includes(base)) hit = base
+                if (hit) {
+                  target = hit
+                  break
+                }
+              }
+            }
+            if (target) location.replace('/' + target + '/' + location.search + location.hash)
+          } catch (error) {
+            // Storage or language detection failed: stay on the English page.
+          }
+        </script>
+      )
+    }
+  </head>
+  <body>
+    <a class="skip" href="#main">{t('a11y.skip')}</a>
+    <Sprite />
+    <slot />
+    <script>
+      import '../scripts/chrome.ts'
+      import '../scripts/reveal.ts'
+      import '../scripts/timers.ts'
+      import '../scripts/faq.ts'
+      import '../scripts/pronunciation.ts'
+    </script>
+  </body>
+</html>

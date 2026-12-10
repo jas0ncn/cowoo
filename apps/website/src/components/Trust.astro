@@ -1,0 +1,17 @@
+---
+import Icon from './Icon.astro'
+import { useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+---
+
+<section class="trust" data-reveal>
+  <Icon name="lock" />
+  <h2>{t('trust.title')}</h2>
+  <p>{t('trust.body')}</p>
+</section>

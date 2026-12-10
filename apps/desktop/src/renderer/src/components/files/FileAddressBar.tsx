@@ -4,6 +4,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { FileExternalBrowserButton } from './FileExternalBrowserButton'
 import { FileManagerRevealButton } from './FileManagerRevealButton'
 import { FILE_TREE_CONTEXT_MENU_SLOT } from './FileTreeRowContextMenu'
 import { WorkspaceFileTree } from './WorkspaceFileTree'
@@ -21,12 +22,14 @@ export function FileAddressBar({
   workspace,
   displayName,
   missing = false,
+  dirty = false,
   children
 }: {
   file: FileLocation
   workspace: BrowserWorkspace
   displayName?: string
   missing?: boolean
+  dirty?: boolean
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -108,6 +111,14 @@ export function FileAddressBar({
         )}
       </nav>
       {children}
+      <FileExternalBrowserButton
+        file={file}
+        workspace={workspace}
+        address={address}
+        displayName={displayName}
+        missing={missing}
+        dirty={dirty}
+      />
       <FileManagerRevealButton
         file={file}
         workspace={workspace}

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { withTransaction } from './row-mappers.js'
 
-const CONNECTORS_SCHEMA_V25_SQL = `
+const CONNECTORS_SCHEMA_V34_SQL = `
 CREATE TABLE IF NOT EXISTS connector_providers (
   provider       TEXT PRIMARY KEY,
   enabled        INTEGER NOT NULL DEFAULT 1,
@@ -103,14 +103,16 @@ CREATE INDEX IF NOT EXISTS idx_connector_outbound_cowoo_msg
 
 export function migrateConnectors(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 25').get()) return
-    db.exec(CONNECTORS_SCHEMA_V25_SQL)
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 34').get()) return
+    db.exec(CONNECTORS_SCHEMA_V34_SQL)
     const hasOriginColumn = db
       .prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'origin_json'")
       .get()
     if (!hasOriginColumn) {
       db.exec('ALTER TABLE messages ADD COLUMN origin_json TEXT')
     }
-    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (25, ?)').run(Date.now())
+    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (34, ?)').run(
+      Date.now()
+    )
   })
 }

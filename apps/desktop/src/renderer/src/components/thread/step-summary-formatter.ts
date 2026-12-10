@@ -1,5 +1,7 @@
+import { summarizeTurnSteps, type TurnActivity } from '@cowoo/shared'
 import type { TFunction } from 'i18next'
 import type { MessageStep } from '@cowoo/shared'
+import { describeCowooToolStep } from './cowoo-tool-step-label'
 
 type ToolStep = Extract<MessageStep, { kind: 'tool' }>
 
@@ -71,24 +73,8 @@ export function describeToolStep(step: ToolStep, t: TFunction): ToolStepDescript
       ...(topic && { target: `(${topic})` })
     }
   }
-  if (name === 'mcp__cowoo__handoff_to_agent' || lower === 'handoff_to_agent') {
-    const target = readStringField(step.input, ['target_agent', 'to'])
-    return target
-      ? { kind: 'handoff', verb: t('trace.toolHandedOffTo'), target: `@${target}` }
-      : { kind: 'handoff', verb: t('trace.toolHandedOff') }
-  }
-  if (lower === 'read_session_context' || lower === 'mcp__cowoo__read_session_context') {
-    const mode = readStringField(step.input, ['mode'])
-    return { kind: 'read', verb: 'Read referenced session', ...(mode && { target: `(${mode})` }) }
-  }
-  if (lower === 'search_session_context' || lower === 'mcp__cowoo__search_session_context') {
-    const q = readStringField(step.input, ['query'])
-    return {
-      kind: 'search',
-      verb: 'Searched referenced session',
-      ...(q && { target: `"${q.slice(0, 32)}"` })
-    }
-  }
+  const cowoo = describeCowooToolStep(name, step.input, t)
+  if (cowoo) return cowoo
 
   if (lower === 'read' || lower === 'view_file' || lower === 'read_file') {
     const file = readStringField(step.input, ['file_path', 'path', 'filePath', 'filepath'])
@@ -126,7 +112,7 @@ export function describeToolStep(step: ToolStep, t: TFunction): ToolStepDescript
       ? { kind: 'command', verb: t('trace.toolRan'), target: cmd.replace(/\s+/g, ' ').slice(0, 48) }
       : { kind: 'command', verb: t('trace.toolRanCommand') }
   }
-  return { kind: 'other', verb: name.replace(/^mcp__[^_]+__/, '') }
+  return { kind: 'other', verb: name.replace(/^mcp__.+?__/, '') }
 }
 
 /** Formats a single tool call into a concise Codex / Claude Code style 1-line label. */
@@ -200,43 +186,16 @@ export function buildTraceSummary(
     return running ? `${formatToolStepLabel(running, t)}…` : t('workspace.thinking')
   }
 
-  let reads = 0
-  let searches = 0
-  let edits = 0
-  let commands = 0
-  let memoryUpdates = 0
-  let memoryFailed = false
-  let other = 0
+  return formatTurnActivity(summarizeTurnSteps(toolSteps), t)
+}
 
-  for (const step of toolSteps) {
-    const lower = step.name.toLowerCase()
-    if (lower.includes('update_identity') || lower.includes('write_memory')) {
-      if (step.status === 'ok') memoryUpdates += 1
-      if (step.status === 'error') memoryFailed = true
-    } else if (lower === 'read' || lower === 'view_file' || lower === 'read_file') {
-      reads += 1
-    } else if (lower === 'glob' || lower === 'grep' || lower === 'ls' || lower === 'list_dir') {
-      searches += 1
-    } else if (
-      lower === 'edit' ||
-      lower === 'write' ||
-      lower === 'multiedit' ||
-      isFileChange(lower)
-    ) {
-      edits += 1
-    } else if (lower === 'bash' || lower === 'shell' || lower === 'run_command') {
-      commands += 1
-    } else {
-      other += 1
-    }
-  }
-
+export function formatTurnActivity(activity: TurnActivity, t: TFunction): string {
+  const { explored, edits, commands, memoryUpdated, memoryFailed, other } = activity
   const parts: string[] = []
-  const explored = reads + searches
   if (explored > 0) parts.push(t('trace.explored', { count: explored }))
   if (edits > 0) parts.push(t('trace.edited', { count: edits }))
   if (commands > 0) parts.push(t('trace.commands', { count: commands }))
-  if (memoryUpdates > 0) parts.push(t('trace.memoryUpdated'))
+  if (memoryUpdated) parts.push(t('trace.memoryUpdated'))
   if (memoryFailed) parts.push(t('trace.memoryFailed'))
   if (other > 0 && parts.length === 0) parts.push(t('trace.actions', { count: other }))
   return parts.join(' · ')

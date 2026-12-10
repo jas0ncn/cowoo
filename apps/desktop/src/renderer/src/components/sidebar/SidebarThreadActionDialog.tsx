@@ -15,6 +15,7 @@ export function SidebarThreadActionDialog({
   thread,
   action,
   title,
+  dirtyCount = 0,
   busy,
   error,
   triggerRef,
@@ -23,8 +24,9 @@ export function SidebarThreadActionDialog({
   onConfirm
 }: {
   readonly thread: Thread
-  readonly action: 'rename' | 'delete'
+  readonly action: 'rename' | 'delete' | 'archive-dirty'
   readonly title: string
+  readonly dirtyCount?: number
   readonly busy: boolean
   readonly error: string
   readonly triggerRef: RefObject<HTMLButtonElement | null>
@@ -33,6 +35,19 @@ export function SidebarThreadActionDialog({
   onConfirm(): void
 }) {
   const { t } = useTranslation()
+  const dialogTitle =
+    action === 'rename'
+      ? t('sidebar.renameThread')
+      : action === 'archive-dirty'
+        ? t('sidebar.archiveDirtyTitle', 'Unsaved file edits')
+        : t('sidebar.deleteThread')
+  const confirmLabel =
+    action === 'rename'
+      ? t('common.save')
+      : action === 'archive-dirty'
+        ? t('sidebar.archiveAnyway', 'Archive anyway')
+        : t('sidebar.deleteThread')
+
   return (
     <Dialog
       open
@@ -53,9 +68,7 @@ export function SidebarThreadActionDialog({
             onConfirm()
           }}
         >
-          <DialogTitle>
-            {t(action === 'rename' ? 'sidebar.renameThread' : 'sidebar.deleteThread')}
-          </DialogTitle>
+          <DialogTitle>{dialogTitle}</DialogTitle>
           {action === 'rename' ? (
             <>
               <DialogDescription className="sr-only">{t('sidebar.renameThread')}</DialogDescription>
@@ -69,6 +82,15 @@ export function SidebarThreadActionDialog({
                 required
               />
             </>
+          ) : action === 'archive-dirty' ? (
+            <DialogDescription className="mt-3">
+              {t('sidebar.archiveDirtyHint', {
+                title: thread.title,
+                count: dirtyCount,
+                defaultValue:
+                  '"{{title}}" has {{count}} unsaved file tab(s) open. You can still view or unarchive it later. Archive anyway?'
+              })}
+            </DialogDescription>
           ) : (
             <DialogDescription className="mt-3 space-y-1.5">
               <span className="block">
@@ -99,7 +121,7 @@ export function SidebarThreadActionDialog({
               variant={action === 'delete' ? 'destructive' : 'default'}
               disabled={busy || (action === 'rename' && !title.trim())}
             >
-              {t(action === 'rename' ? 'common.save' : 'sidebar.deleteThread')}
+              {confirmLabel}
             </Button>
           </DialogFooter>
         </form>

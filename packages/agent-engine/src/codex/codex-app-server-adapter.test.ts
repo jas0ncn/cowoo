@@ -25,10 +25,10 @@ vi.mock('../jsonrpc-stdio-client.js', () => ({
         await onTurn(this.handlers)
         this.handlers.onNotification('turn/completed', {
           threadId: 'session',
-          turn: { status: 'completed' }
+          turn: { status: 'completed', id: 'new-turn' }
         })
       }
-      return { thread: { id: 'session' } }
+      return { thread: { id: 'session', turns: [{ id: 'cutoff' }] } }
     }
     notify() {}
     close() {}
@@ -63,7 +63,7 @@ it('keeps the parent turn open and excludes child notifications after spawnAgent
     { type: 'session_init', nativeSessionId: 'session' },
     { type: 'tool_start', name: 'spawnAgent', toolCallId: 'spawn', input: undefined },
     { type: 'message_delta', text: 'parent summary' },
-    { type: 'turn_complete' }
+    { type: 'turn_complete', nativeTurnId: 'new-turn' }
   ])
 })
 
@@ -114,7 +114,7 @@ describe('Codex workspace permissions', () => {
         })
       })
     )
-    expect(events.at(-1)).toEqual({ type: 'turn_complete' })
+    expect(events.at(-1)).toEqual({ type: 'turn_complete', nativeTurnId: 'new-turn' })
     expect(request).toHaveBeenCalledWith(
       resume ? 'thread/resume' : 'thread/start',
       expect.objectContaining({
@@ -140,7 +140,7 @@ describe('Codex workspace permissions', () => {
         permissionMode: 'auto'
       })
     )
-    expect(events.at(-1)).toEqual({ type: 'turn_complete' })
+    expect(events.at(-1)).toEqual({ type: 'turn_complete', nativeTurnId: 'new-turn' })
     expect(request).toHaveBeenCalledWith(
       'thread/start',
       expect.objectContaining({
@@ -188,7 +188,7 @@ it.each([false, true])(
             canFork: true
           }
         ])
-      else expect(events.at(-1)).toEqual({ type: 'turn_complete' })
+      else expect(events.at(-1)).toEqual({ type: 'turn_complete', nativeTurnId: 'new-turn' })
     } finally {
       request.mockReset()
     }
@@ -212,12 +212,13 @@ it('continues a Codex fork on its own ID without resuming or writing to the sour
     new CodexAppServerAdapter().runTurn({
       ...turnInput,
       forkSession: true,
+      forkAt: 'cutoff',
       resumeHandle: { engine: 'codex', transport: 'codex-app-server', nativeSessionId: 'source' }
     })
   )
   expect(request).toHaveBeenCalledWith(
     'thread/fork',
-    expect.objectContaining({ threadId: 'source' })
+    expect.objectContaining({ threadId: 'source', lastTurnId: 'cutoff' })
   )
   expect(request).toHaveBeenCalledWith(
     'turn/start',
@@ -225,4 +226,18 @@ it('continues a Codex fork on its own ID without resuming or writing to the sour
   )
   expect(events[0]).toEqual({ type: 'session_init', nativeSessionId: 'session' })
   expect(request.mock.calls.map(([method]) => method)).not.toContain('thread/resume')
+})
+
+it('refuses to start a turn when the server forks past the checkpoint', async () => {
+  request.mockClear()
+  const events = await Array.fromAsync(
+    new CodexAppServerAdapter().runTurn({
+      ...turnInput,
+      forkSession: true,
+      forkAt: 'earlier',
+      resumeHandle: { engine: 'codex', transport: 'codex-app-server', nativeSessionId: 'source' }
+    })
+  )
+  expect(events.at(-1)?.type).toBe('error')
+  expect(request.mock.calls.map(([method]) => method)).not.toContain('turn/start')
 })

@@ -3,6 +3,7 @@ import { ApprovalOptionSchema, AskUserQuestionSchema } from '../domain/interacti
 import { ResumeFailureSchema, TokenUsageSchema } from '../domain/message-schema.js'
 
 export const UnifiedAgentEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('turn_model'), model: z.string().min(1).nullable() }),
   z.object({
     type: z.literal('session_title'),
     title: z.string().min(1)
@@ -52,6 +53,7 @@ export const UnifiedAgentEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('turn_complete'),
+    nativeTurnId: z.string().min(1).optional(),
     usage: TokenUsageSchema.optional()
   }),
   z.object({

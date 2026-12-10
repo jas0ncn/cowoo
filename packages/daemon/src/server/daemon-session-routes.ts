@@ -6,8 +6,8 @@ import {
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
 import type { ProjectRepository } from '../db/project-repository.js'
-import type { SessionIndexService } from '../sessions/session-index-service.js'
-import type { SessionLiveWatcher } from '../sessions/session-live-watcher.js'
+import type { SessionIndexService } from '../chat/session-history/session-index-service.js'
+import type { SessionLiveWatcher } from '../chat/session-history/session-live-watcher.js'
 import type { ExternalSessionSettingsStore } from '../settings/external-session-settings-store.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 

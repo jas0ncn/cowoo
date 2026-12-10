@@ -1,22 +1,20 @@
 import type { Agent, Thread } from '@cowoo/shared'
-import { Pencil, Pin, PinOff, Plug, Trash2 } from 'lucide-react'
 import { ContextMenu } from 'radix-ui'
 import { memo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { ThreadConnectDialog } from '@/components/thread/ThreadConnectDialog'
 import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
+import { ThreadConnectDialog } from '@/components/thread/ThreadConnectDialog'
 import { cn } from '@/lib/class-names'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { beginSessionPointerDrag } from '@/state/session-drag-data'
+import { countDirtyFileTabsForThread } from '@/state/sidebar-tabs'
+import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
 import { SidebarThreadActionDialog } from './SidebarThreadActionDialog'
+import { SidebarThreadContextMenu } from './SidebarThreadContextMenu'
 import { SidebarThreadDetails } from './SidebarThreadDetails'
 import { useThreadRowStatus } from './use-thread-row-status'
-
-const menuItem =
-  'flex select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[disabled]:cursor-not-allowed data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground'
 
 export const SidebarThreadItem = memo(function SidebarThreadItem({
   thread,
@@ -27,27 +25,29 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
   agentsById: ReadonlyMap<string, Agent>
   active: boolean
 }) {
-  const { t } = useTranslation()
-  const [action, setAction] = useState<'rename' | 'delete' | null>(null)
+  const [action, setAction] = useState<'rename' | 'delete' | 'archive-dirty' | null>(null)
   const [connectOpen, setConnectOpen] = useState(false)
+  const [dirtyCount, setDirtyCount] = useState(0)
   const [title, setTitle] = useState(thread.title)
   const [request, setRequest] = useState({ busy: false, error: '' })
   const { busy, error } = request
   const trigger = useRef<HTMLButtonElement>(null)
   const draggingRef = useRef(false)
   const store = useWorkspaceStore.getState
-  const { RowIcon, running, highlight, iconLabel } = useThreadRowStatus(thread)
-  const PinIcon = thread.pinned ? PinOff : Pin
+  const { RowIcon, running, highlight, iconLabel, isBusy, isArchived } = useThreadRowStatus(thread)
   const bindingStatus = useConnectorsStore(
     (s) =>
       s.providers.feishu?.bindings.find((b) => b.scope === 'thread' && b.threadId === thread.id)
         ?.status ?? null
   )
 
-  async function apply(operation: 'pin' | 'rename' | 'delete') {
+  async function apply(operation: 'pin' | 'rename' | 'delete' | 'archive' | 'unarchive') {
     setRequest({ busy: true, error: '' })
     try {
       if (operation === 'delete') await store().deleteThread(thread)
+      else if (operation === 'archive') await store().archiveThread(thread)
+      else if (operation === 'unarchive')
+        await store().unarchiveThread(thread, { restorePinned: false })
       else
         await store().updateThread(
           thread.id,
@@ -58,6 +58,20 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
     } catch (e) {
       setRequest({ busy: false, error: e instanceof Error ? e.message : String(e) })
     }
+  }
+
+  function handleArchiveSelect() {
+    const dirty = countDirtyFileTabsForThread(
+      useUiShellStore.getState().sessions,
+      thread.projectId,
+      thread.id
+    )
+    if (dirty > 0) {
+      setDirtyCount(dirty)
+      setAction('archive-dirty')
+      return
+    }
+    void apply('archive')
   }
 
   return (
@@ -71,6 +85,7 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
           <button
             ref={trigger}
             type="button"
+            title={thread.title}
             onPointerDown={(event) => {
               beginSessionPointerDrag(
                 event,
@@ -89,7 +104,9 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
               'flex min-h-8 w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition',
               active
                 ? 'bg-brand-soft font-semibold text-brand-text'
-                : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground'
+                : isArchived
+                  ? 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'
+                  : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground'
             )}
           >
             <RowIcon
@@ -121,63 +138,39 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
                 threadId={thread.id}
                 localWorkspaceSubpath={thread.localWorkspaceSubpath}
                 agentsById={agentsById}
+                archived={isArchived}
               />
             </span>
           </button>
         </ContextMenu.Trigger>
-        <ContextMenu.Portal>
-          <ContextMenu.Content
-            collisionPadding={8}
-            className="z-50 min-w-32 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
-          >
-            <ContextMenu.Item
-              className={menuItem}
-              onSelect={() => {
-                setTitle(thread.title)
-                setAction('rename')
-              }}
-            >
-              <Pencil className="size-3.5" />
-              {t('sidebar.renameThread')}
-            </ContextMenu.Item>
-            <ContextMenu.Item
-              className={menuItem}
-              disabled={busy}
-              onSelect={() => void apply('pin')}
-            >
-              <PinIcon className="size-3.5" />
-              {t(thread.pinned ? 'sidebar.unpinThread' : 'sidebar.pinThread')}
-            </ContextMenu.Item>
-            <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
-            <ContextMenu.Item className={menuItem} onSelect={() => setConnectOpen(true)}>
-              <Plug className="size-3.5" />
-              {t('connectors.syncToChannel', 'Sync to channel...')}
-            </ContextMenu.Item>
-            <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
-            <ContextMenu.Item
-              className={cn(
-                menuItem,
-                'text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive'
-              )}
-              onSelect={() => setAction('delete')}
-            >
-              <Trash2 className="size-3.5" />
-              {t('sidebar.deleteThread')}
-            </ContextMenu.Item>
-          </ContextMenu.Content>
-        </ContextMenu.Portal>
+        <SidebarThreadContextMenu
+          thread={thread}
+          isArchived={isArchived}
+          isBusy={isBusy}
+          busy={busy}
+          onRename={() => {
+            setTitle(thread.title)
+            setAction('rename')
+          }}
+          onTogglePin={() => void apply('pin')}
+          onArchive={handleArchiveSelect}
+          onUnarchive={() => void apply('unarchive')}
+          onSyncToChannel={() => setConnectOpen(true)}
+          onDelete={() => setAction('delete')}
+        />
       </ContextMenu.Root>
       {action && (
         <SidebarThreadActionDialog
           thread={thread}
           action={action}
           title={title}
+          dirtyCount={dirtyCount}
           busy={busy}
           error={error}
           triggerRef={trigger}
           onTitleChange={setTitle}
           onClose={() => setAction(null)}
-          onConfirm={() => void apply(action)}
+          onConfirm={() => void apply(action === 'archive-dirty' ? 'archive' : action)}
         />
       )}
       {connectOpen && <ThreadConnectDialog thread={thread} onClose={() => setConnectOpen(false)} />}

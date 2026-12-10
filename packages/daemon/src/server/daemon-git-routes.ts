@@ -2,7 +2,8 @@ import {
   GitChangeSectionSchema,
   GitCommitInputSchema,
   GitDiscardFilesInputSchema,
-  GitStageFilesInputSchema
+  GitStageFilesInputSchema,
+  isThreadArchived
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
@@ -72,6 +73,7 @@ export function registerGitRoutes(
     return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const ctx = resolveContext(c.req.param('threadId'))
       if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+      if (isThreadArchived(ctx.thread)) return c.json({ error: 'Thread is archived.' }, 409)
       const body = await readJsonBody(c)
       if (!body.ok) return body.response
       const parsed = GitStageFilesInputSchema.safeParse(body.data)
@@ -88,6 +90,7 @@ export function registerGitRoutes(
     return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const ctx = resolveContext(c.req.param('threadId'))
       if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+      if (isThreadArchived(ctx.thread)) return c.json({ error: 'Thread is archived.' }, 409)
       const body = await readJsonBody(c)
       if (!body.ok) return body.response
       const parsed = GitStageFilesInputSchema.safeParse(body.data)
@@ -104,6 +107,7 @@ export function registerGitRoutes(
     return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const ctx = resolveContext(c.req.param('threadId'))
       if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+      if (isThreadArchived(ctx.thread)) return c.json({ error: 'Thread is archived.' }, 409)
       const body = await readJsonBody(c)
       if (!body.ok) return body.response
       const parsed = GitDiscardFilesInputSchema.safeParse(body.data)
@@ -120,6 +124,7 @@ export function registerGitRoutes(
     return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const ctx = resolveContext(c.req.param('threadId'))
       if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+      if (isThreadArchived(ctx.thread)) return c.json({ error: 'Thread is archived.' }, 409)
       const body = await readJsonBody(c)
       if (!body.ok) return body.response
       const parsed = GitCommitInputSchema.safeParse(body.data)

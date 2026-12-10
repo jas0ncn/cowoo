@@ -28,7 +28,7 @@ export const UsageEventSchema = z.discriminatedUnion('name', [
   }),
   z.strictObject({
     name: z.literal('file_preview_finished'),
-    file_type: z.enum(['text', 'markdown', 'image', 'unsupported', 'unknown']),
+    file_type: z.enum(['text', 'markdown', 'html', 'image', 'unsupported', 'unknown']),
     has_line: z.boolean(),
     outcome,
     load_time: duration,

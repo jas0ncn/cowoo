@@ -74,11 +74,11 @@ export const ComposerActionBar = memo(function ComposerActionBar({
         </Tooltip>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex min-w-0 items-center justify-end gap-3">
         {firstAgent && (
           <fieldset
             disabled={savingOptions || isSubmitting}
-            className="flex min-w-0 items-center gap-1"
+            className="flex min-w-0 flex-wrap items-center justify-end gap-1"
           >
             {pickerAgents.length === 1 ? (
               <>

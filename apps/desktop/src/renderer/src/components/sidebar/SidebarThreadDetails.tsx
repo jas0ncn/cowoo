@@ -9,14 +9,17 @@ const MAX_VISIBLE_AVATARS = 4
 export function SidebarThreadDetails({
   threadId,
   localWorkspaceSubpath,
-  agentsById
+  agentsById,
+  archived = false
 }: {
   threadId: string
   localWorkspaceSubpath?: string
   agentsById: ReadonlyMap<string, Agent>
+  archived?: boolean
 }) {
   const compactSidebar = useUiShellStore((state) => state.compactSidebar)
   const activity = useThreadActivityStore((state) => (compactSidebar ? undefined : state[threadId]))
+  if (compactSidebar && archived) return null
   const latestText = activity?.latestTextMessage?.text
   const participants =
     activity?.participantAgentIds.flatMap((id) => {

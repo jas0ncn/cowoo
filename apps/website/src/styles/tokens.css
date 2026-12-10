@@ -1,0 +1,95 @@
+/* Design tokens mirror apps/desktop/src/renderer/src/styles/app.css so the site matches the app. */
+:root {
+  --brand: oklch(0.488 0.243 264.376);
+  --primary-foreground: oklch(0.985 0 0);
+  --brand-soft: oklch(0.488 0.243 264.376 / 0.075);
+  --brand-text: oklch(0.44 0.243 264.376);
+  --background: oklch(0.995 0 0);
+  --foreground: oklch(0.145 0 0);
+  --sidebar: oklch(0.972 0 0);
+  --sidebar-foreground: oklch(0.19 0 0);
+  --accent: oklch(0.945 0 0);
+  --popover: oklch(1 0 0);
+  --sidebar-accent: rgb(0 0 0 / 6%);
+  --card: oklch(1 0 0);
+  --muted: oklch(0.958 0 0);
+  --muted-foreground: oklch(0.49 0 0);
+  --border: rgb(0 0 0 / 7%);
+  --status-ready: oklch(0.59 0.175 151);
+  --status-working: oklch(0.72 0.17 75);
+  --status-attention: oklch(0.64 0.205 42);
+  --destructive: oklch(0.577 0.235 27.3);
+  --agent-green: oklch(0.62 0.16 160);
+  --agent-orange: oklch(0.64 0.18 42);
+  --agent-purple: oklch(0.6 0.19 305);
+  /* Diff and git colors: the Tailwind palette steps the desktop git-review components use. */
+  --diff-add-bg: oklch(0.696 0.17 162.48 / 0.1);
+  --diff-del-bg: oklch(0.645 0.246 16.439 / 0.1);
+  --diff-add-fg: oklch(0.262 0.051 172.552);
+  --diff-del-fg: oklch(0.271 0.105 12.094);
+  --diff-add-sign: oklch(0.596 0.145 163.225);
+  --diff-del-sign: oklch(0.586 0.253 17.585);
+  --diff-add-word: oklch(0.696 0.17 162.48 / 0.25);
+  --diff-del-word: oklch(0.645 0.246 16.439 / 0.25);
+  --git-modified: oklch(0.666 0.179 58.318);
+  --git-added: oklch(0.596 0.145 163.225);
+  --wash-1: oklch(0.488 0.243 264.376 / 0.14);
+  --wash-2: oklch(0.488 0.243 264.376 / 0.08);
+  --author-sky: oklch(0.746 0.16 232.661);
+  --author-purple: oklch(0.714 0.203 305.504);
+  --author-amber: oklch(0.828 0.189 84.429);
+  --author-emerald: oklch(0.765 0.177 163.223);
+  --shadow-window: 0 1px 2px rgb(0 0 0 / 4%), 0 24px 64px -16px rgb(0 0 0 / 18%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 4%), 0 14px 32px -18px rgb(0 0 0 / 18%);
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+  --mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --page-max: 1280px;
+  --gutter: clamp(20px, 4vw, 40px);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* The desktop app scales every Tailwind text-* size by uiFontSize / 14 (13 / 14 by default), and
+     remaps rounded-md/lg/xl to 12/14/16px. Mockups use the same math so sizes match the real UI. */
+  --ui-type-scale: calc(13 / 14);
+  --r-sm: 4px;
+  --r-md: 12px;
+  --r-lg: 14px;
+  --r-xl: 16px;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand-soft: oklch(0.488 0.243 264.376 / 0.16);
+    --brand-text: oklch(0.75 0.17 264.376);
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.96 0 0);
+    --sidebar: oklch(0.175 0 0);
+    --sidebar-foreground: oklch(0.91 0 0);
+    --accent: oklch(0.24 0 0);
+    --popover: oklch(0.195 0 0);
+    --sidebar-accent: rgb(255 255 255 / 9%);
+    --card: oklch(0.188 0 0);
+    --muted: oklch(0.228 0 0);
+    --muted-foreground: oklch(0.67 0 0);
+    --border: rgb(255 255 255 / 6%);
+    --status-ready: oklch(0.67 0.18 151);
+    --status-working: oklch(0.79 0.165 78);
+    --status-attention: oklch(0.7 0.19 45);
+    --destructive: oklch(0.63 0.22 25);
+    --agent-green: oklch(0.72 0.15 160);
+    --agent-orange: oklch(0.74 0.16 50);
+    --agent-purple: oklch(0.72 0.16 305);
+    --diff-add-fg: oklch(0.95 0.052 163.051);
+    --diff-del-fg: oklch(0.941 0.03 12.58);
+    --diff-add-sign: oklch(0.765 0.177 163.223);
+    --diff-del-sign: oklch(0.712 0.194 13.428);
+    --git-modified: oklch(0.828 0.189 84.429);
+    --git-added: oklch(0.765 0.177 163.223);
+    --wash-1: oklch(0.68 0.207 264.376 / 0.18);
+    --wash-2: oklch(0.68 0.207 264.376 / 0.11);
+    --shadow-window: 0 0 0 1px rgb(255 255 255 / 4%), 0 24px 64px -16px rgb(0 0 0 / 60%);
+    --shadow-card: 0 0 0 1px rgb(255 255 255 / 3%), 0 14px 32px -18px rgb(0 0 0 / 70%);
+  }
+  img.mono {
+    filter: invert(1);
+  }
+}

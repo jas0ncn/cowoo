@@ -26,10 +26,11 @@ export async function executeCowooMcpToolAsync(
   deps: CowooMcpExecutorDeps,
   caller: CowooMcpCallerContext,
   toolName: string,
-  rawArgs: unknown
+  rawArgs: unknown,
+  invocationId?: string
 ): Promise<CowooMcpToolResult> {
   if (!isSessionContextMcpTool(toolName)) {
-    return executeCowooMcpTool(deps, caller, toolName, rawArgs)
+    return executeCowooMcpTool(deps, caller, toolName, rawArgs, invocationId)
   }
   const row = deps.db
     .prepare('SELECT * FROM agents WHERE id = ? AND archived_at IS NULL')

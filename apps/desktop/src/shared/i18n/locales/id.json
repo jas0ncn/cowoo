@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "Lingkungan pengembangan lokal untuk kolaborasi dengan banyak agen bagi pengembang yang mengandalkan AI.",
+    "tagline": "Tuntaskan pekerjaan bersama tim AI Anda.",
     "loadingWorkspace": "Memuat ruang kerja…"
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "Ciutkan bilah samping",
     "expand": "Bentangkan bilah samping",
     "reorderProjectHint": "Seret atau gunakan tombol panah untuk memindahkan",
+    "reorderAgentHint": "Seret untuk mengurutkan, atau gunakan tombol panah",
+    "reorderAgentFailed": "Gagal menyimpan urutan. Dikembalikan ke urutan semula.",
+    "agentMovedAnnouncement": "{{name}} dipindahkan ke posisi {{index}} dari {{total}}",
     "projects": "Proyek",
     "newProject": "+ Baru",
     "openFolders": "Buat proyek dari folder lokal",
@@ -58,10 +61,7 @@
     "noThreads": "Belum ada utas.",
     "agents": "Agen",
     "addAgent": "Agen baru",
-    "agentCount": "{{count}} agen",
     "settings": "Pengaturan",
-    "connecting": "Menghubungkan…",
-    "daemonConnected": "Daemon :{{port}}",
     "automations": "Otomatisasi",
     "waitingForReply": "Menunggu balasan Anda",
     "unreadReply": "Balasan belum dibaca",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "Belum ada utas tugas",
     "noParticipatedThreadsHint": "Sebut @{{name}} di utas tugas untuk mulai berkolaborasi.",
     "threadStatusRunning": "Berjalan",
-    "threadStatusWaiting": "Menunggu"
+    "threadStatusWaiting": "Menunggu",
+    "dmThinking": "{{name}} · Sedang berpikir…",
+    "dmThinkingWithUnread": "{{name}} · Sedang berpikir… ({{count}} belum dibaca)",
+    "dmUnread": "{{name}} · {{count}} belum dibaca",
+    "expandAgentsWithBoth": "Tampilkan semua agen · {{loading}} berpikir, {{unread}} belum dibaca",
+    "expandAgentsWithLoading": "Tampilkan semua agen · {{loading}} berpikir",
+    "expandAgentsWithUnread": "Tampilkan semua agen · {{unread}} belum dibaca",
+    "projectDmThinking": "{{count}} berpikir",
+    "projectDmUnread": "{{count}} belum dibaca",
+    "archiveThread": "Arsipkan",
+    "unarchiveThread": "Batal arsip",
+    "archivedThreadsCount": "Diarsipkan ({{count}})",
+    "noActiveThreads": "Tidak ada utas aktif",
+    "archiveDisabledBusy": "Utas sedang berjalan. Tunggu hingga selesai untuk mengarsipkan.",
+    "archiveDirtyTitle": "Perubahan file belum disimpan",
+    "archiveDirtyHint": "\"{{title}}\" memiliki {{count}} tab file yang belum disimpan. Anda tetap dapat melihat atau memulihkannya nanti. Tetap arsipkan?",
+    "archiveAnyway": "Tetap arsipkan",
+    "archivedToast": "Diarsipkan \"{{title}}\"",
+    "undoArchive": "Urungkan"
   },
   "files": {
     "frontmatter": "Metadata dokumen (YAML)",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "Tidak ada izin untuk mengakses jalur ini. Periksa izin sistem.",
     "errorOpenFailed": "Tidak dapat membuka jalur ini di manajer file"
   },
+  "htmlPreview": {
+    "openInBrowser": "Buka di browser",
+    "openInBrowserDirty": "Buka di browser (membuka versi tersimpan)",
+    "linkTooltipHint": "Klik untuk pratinjau · Shift+klik untuk buka di browser",
+    "openedSavedToast": "Ada perubahan yang belum disimpan; membuka versi tersimpan di disk",
+    "sandboxNotice": "Pratinjau sandbox aktif. Buka di browser untuk tautan eksternal, cookie, atau pencetakan.",
+    "unavailableHint": "File HTML ini melebihi batas pratinjau bawaan atau tidak dapat dirender langsung. Buka di browser default Anda.",
+    "errorNotHtml": "Hanya file HTML lokal yang dapat dibuka di browser",
+    "errorOpenFailed": "Tidak dapat membuka file ini di browser"
+  },
   "trace": {
     "workDuration": "Durasi kerja: {{duration}}",
     "commands_one": "Menjalankan {{count}} perintah",
@@ -156,7 +184,9 @@
     "toolRanCommand": "Menjalankan perintah",
     "toolReadMemory": "Membaca memori",
     "toolHandedOffTo": "Diserahkan ke",
-    "toolHandedOff": "Tugas diserahkan"
+    "toolHandedOff": "Tugas diserahkan",
+    "toolCreatedAgent": "Membuat agen",
+    "toolBrowsed": "Menggunakan browser"
   },
   "reasoning": {
     "title": "Tingkat penalaran",
@@ -172,6 +202,9 @@
     "ultra": "Ultra"
   },
   "workspace": {
+    "threadCreatedFrom": "Dibuat oleh {{agent}} dari <sourceLink>{{thread}}</sourceLink>.",
+    "threadCreatedFromDirect": "Dibuat dari obrolan pribadi dengan <sourceLink>{{agent}}</sourceLink>.",
+    "threadLinkUnavailable": "Utas ini tidak tersedia.",
     "welcomeTitle": "Ruang Kerja Cowoo",
     "localEngines": "Deteksi mesin lokal",
     "installed": "Terpasang",
@@ -180,7 +213,6 @@
     "assignTo": "Tetapkan ke",
     "addAssignee": "Tambah penerima",
     "removeAssignee": "Hapus {{name}}",
-    "assignedTo": "Ditetapkan ke",
     "mentionHeader": "Sebut agen, keterampilan, file, atau folder",
     "mentionAgent": "Sebut agen (@)",
     "contextWindow": "Jendela konteks",
@@ -242,7 +274,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "Buat worktree",
     "updateButton": "Perbarui worktree",
-    "switchToLocal": "Beralih ke mode lokal dan hapus worktree"
+    "switchToLocal": "Beralih ke mode lokal dan hapus worktree",
+    "archivedReadOnlyHint": "Utas ini diarsipkan. Worktree tetap tersimpan di disk dalam mode hanya baca. Batalkan arsip untuk mengubah."
   },
   "diff": {
     "toggleButton": "Perbedaan",
@@ -297,7 +330,6 @@
     "agentGroupUnattributed": "Lokal / Tanpa atribusi",
     "originDirect": "Obrolan langsung",
     "originThread": "Utas",
-    "sharedEditBadge": "Bersama",
     "removeRef": "Hapus referensi diff",
     "jumpToDiff": "Lokasi",
     "selectionActions": "Tindakan pilihan diff",
@@ -339,7 +371,7 @@
     "pendingQueue": "{{count}} menunggu",
     "approvalTitle": "Permintaan izin",
     "allowOnce": "Izinkan sekali",
-    "allowSession": "Izinkan untuk sesi ini",
+    "allowSite": "Selalu izinkan situs ini",
     "deny": "Tolak",
     "showDetails": "Tampilkan detail",
     "hideDetails": "Sembunyikan detail",
@@ -418,7 +450,7 @@
     "language": "Bahasa",
     "languageSystem": "Bawaan sistem",
     "languageEnglish": "English",
-    "engines": "Mesin pemrograman yang terdeteksi",
+    "engines": "Mesin yang terdeteksi",
     "refreshClis": "Segarkan",
     "skillsNav": "Keterampilan",
     "skillsScopeTabs": "Cakupan keterampilan",
@@ -521,11 +553,6 @@
     "notifyModeOff": "Nonaktif",
     "notifyModeWhenUnfocused": "Saat tidak fokus",
     "notifyModeAlways": "Selalu",
-    "composerDispatch": "Cara penetapan tugas",
-    "composerDispatchHint": "Pilih cara menyapa agen: baris penerima eksplisit, atau sebutan @ cepat di pesan.",
-    "composerDispatchAssignee": "Penerima eksplisit",
-    "composerDispatchMention": "Sebutan @ cepat",
-    "chatNav": "Obrolan",
     "chat": "Obrolan",
     "composerGroup": "Composer",
     "connectorsNav": "Konektor"
@@ -563,9 +590,6 @@
     "modeLabel": "Mode ruang kerja bawaan",
     "modeLocalDesc": "Agen bekerja langsung di folder yang ditautkan.",
     "modeWorktreeDesc": "Isolasi repositori Git dalam worktree terpisah untuk setiap utas.",
-    "foldersLabel": "Folder dan repositori Git yang ditautkan",
-    "addFolders": "Tambahkan folder",
-    "emptyFolders": "Tautkan folder lokal atau repositori Git (opsional)",
     "removeFolder": "Hapus folder",
     "createButton": "Selesai",
     "welcomeTitle": "Selamat datang di {{projectName}}",
@@ -644,7 +668,6 @@
     "avatarTextLimit": "Maksimal {{count}} karakter",
     "avatarFileError": "Pilih gambar PNG, JPEG, atau WebP dengan ukuran hingga 8 MB.",
     "profileDocuments": "Dokumen agen",
-    "tasks": "Utas",
     "scopeUnset": "Belum ada tanggung jawab yang ditetapkan.",
     "configure": "Atur",
     "directChat": "Obrolan langsung",
@@ -655,10 +678,9 @@
     "noEnabledEngine": "Tidak ada CLI aktif yang tersedia",
     "createTitle": "Buat agen proyek",
     "nameLabel": "Nama agen",
-    "engineLabel": "Mesin pemrograman",
+    "engineLabel": "Mesin",
     "modelLabel": "Model",
     "defaultModel": "Bawaan mesin",
-    "defaultModelNamed": "Bawaan ({{model}})",
     "searchModels": "Cari model",
     "noModelsFound": "Model tidak ditemukan",
     "createDescription": "Pilih avatar dan nama, lalu tentukan peran agen dalam obrolan langsung.",
@@ -666,10 +688,7 @@
     "createOnly": "Buat agen",
     "inspectorSubtitle": "Lihat atau edit profil agen dan memorinya dalam format Markdown.",
     "scopeSummary": "Tanggung jawab agen",
-    "runLearnTitle": "Perbarui lewat /learn",
-    "learnRefreshPlaceholder": "Topik untuk /learn…",
     "genericName": "Agen",
-    "scopePlaceholder": "Ringkasan satu baris yang dapat dilihat rekan satu tim…",
     "projectManager": "Manajer proyek"
   },
   "welcome": {
@@ -895,7 +914,8 @@
     "mentionGroupTitle": "Sesi",
     "searchPlaceholder": "Cari sesi eksternal…",
     "emptyGlobal": "Tidak ada sesi eksternal ditemukan.",
-    "filterAll": "Semua"
+    "filterAll": "Semua",
+    "archivedHiddenHint": "Sesi arsip yang tidak direferensikan disembunyikan. Ketik kata kunci untuk mencari semua sesi…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -981,6 +1001,11 @@
     "noticePartialSummary_other": "Menambahkan {{added}} file; melewati {{skipped}}:",
     "errUploadFailed": "Gagal mengunggah lampiran. Draf dan file Anda disimpan—coba kirim lagi.",
     "dismissNotice": "Tutup pemberitahuan"
+  },
+  "thread": {
+    "archivedBadge": "Diarsipkan",
+    "archivedBannerTitle": "Utas ini diarsipkan (hanya baca)",
+    "archivedBannerDescription": "Pesan, lampiran, dan Git worktree tetap disimpan. Batalkan arsip untuk melanjutkan percakapan."
   },
   "connectors": {
     "active": "Aktif",

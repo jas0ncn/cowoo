@@ -1,0 +1,92 @@
+---
+import Avatar from '../Avatar.astro'
+import Icon from '../Icon.astro'
+import { useAppStrings } from '../../i18n/app-strings'
+
+type Tone = 'blue' | 'green' | 'orange' | 'purple'
+
+interface Props {
+  locale: string
+  name: string
+  tone: Tone
+  /** Avatar text override, e.g. "L" for the Lead. */
+  avatarText?: string
+  builtin?: boolean
+  /** 'running' shows Stop, pulsing dots and a live timer; 'done' shows a check and the duration. */
+  state: 'running' | 'done'
+  /** Elapsed seconds. Running timers keep counting from this value. */
+  seconds: number
+  /** The collapsed one-line trace summary (components/thread/ExecutionTraceFold.tsx). */
+  summary?: string
+  /** True once the message has at least one tool step, which adds the fold chevron. */
+  expandable?: boolean
+  /** Shows the trace rows (the "trace" slot) under the summary, as after a click on the fold. */
+  expanded?: boolean
+}
+
+const {
+  locale,
+  name,
+  tone,
+  avatarText,
+  builtin = false,
+  state,
+  seconds,
+  summary,
+  expandable = false,
+  expanded = false
+} = Astro.props
+const a = useAppStrings(locale)
+
+// Same format as formatDuration() in the desktop app's step-summary-formatter.ts.
+function duration(total: number): string {
+  if (total < 60) return `${total}s`
+  const minutes = Math.floor(total / 60)
+  const rest = total % 60
+  return rest > 0 ? `${minutes}m ${rest}s` : `${minutes}m`
+}
+---
+
+<div class="ch-agent">
+  <Avatar name={name} tone={tone} text={avatarText} builtin={builtin} />
+  <div class="ch-col">
+    <div class="ch-head">
+      <b>{name}</b>
+      {
+        state === 'running' ? (
+          <span class="ch-status">
+            <span class="ch-stop">
+              <Icon name="square" />
+              {a('workspace.stop')}
+            </span>
+            <span class="ch-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span class="ch-timer" data-timer data-from={seconds}>
+              {duration(seconds)}
+            </span>
+          </span>
+        ) : (
+          <span class="ch-status done">
+            <Icon name="check" />
+            <span>{duration(seconds)}</span>
+          </span>
+        )
+      }
+    </div>
+    {
+      summary && (
+        <div class:list={['ch-fold', { open: expanded }]}>
+          <div>
+            {expandable && <Icon name="chev" />}
+            <span>{summary}</span>
+          </div>
+        </div>
+      )
+    }
+    {expanded && <slot name="trace" />}
+    <slot />
+  </div>
+</div>

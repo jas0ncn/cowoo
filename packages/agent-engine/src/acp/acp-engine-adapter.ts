@@ -179,6 +179,7 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
 
         let sessionId = input.resumeHandle?.nativeSessionId ?? ''
         type SessionOptions = {
+          models?: { currentModelId?: string }
           configOptions?: { id: string; category?: string; currentValue?: string }[]
         }
         let opened: SessionOptions | undefined
@@ -266,11 +267,25 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
         diagnostics.mark('session_ready')
         push({ type: 'session_init', nativeSessionId: sessionId })
 
+        let model =
+          opened?.models?.currentModelId ??
+          opened?.configOptions?.find(
+            (option) => option.category === 'model' || option.id === 'model'
+          )?.currentValue
         if (input.model) {
-          await client
-            .request('session/set_model', { sessionId, modelId: input.model }, input.signal)
-            .catch(() => undefined)
+          try {
+            await client.request(
+              'session/set_model',
+              { sessionId, modelId: input.model },
+              input.signal
+            )
+            model = input.model
+          } catch {
+            // Some agents keep their session model when model selection is unsupported.
+          }
         }
+        if (typeof model === 'string' && model) push({ type: 'turn_model', model })
+        else if (input.model) push({ type: 'turn_model', model: null })
 
         diagnostics.mark('prompt')
         const userText = engineMentionInput(input.prompt, input.cwd, input.singleMountName).text

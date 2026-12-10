@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "AI 네이티브 개발자를 위한 로컬 멀티 에이전트 협업 개발 환경입니다.",
+    "tagline": "AI 팀과 함께 일을 끝내세요.",
     "loadingWorkspace": "작업 공간을 불러오는 중…"
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "사이드바 접기",
     "expand": "사이드바 펼치기",
     "reorderProjectHint": "드래그하거나 방향 키로 이동",
+    "reorderAgentHint": "드래그하거나 방향 키로 순서 변경",
+    "reorderAgentFailed": "순서를 저장하지 못해 원래대로 되돌렸습니다",
+    "agentMovedAnnouncement": "{{name}}이(가) {{total}}개 중 {{index}}번째로 이동했습니다",
     "projects": "프로젝트",
     "newProject": "+ 새로 만들기",
     "openFolders": "로컬 폴더로 프로젝트 만들기",
@@ -58,10 +61,7 @@
     "noThreads": "아직 스레드가 없습니다.",
     "agents": "에이전트",
     "addAgent": "새 에이전트",
-    "agentCount": "에이전트 {{count}}명",
     "settings": "설정",
-    "connecting": "연결 중…",
-    "daemonConnected": "데몬 :{{port}}",
     "automations": "자동화",
     "waitingForReply": "응답 대기 중",
     "unreadReply": "읽지 않은 답변",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "참여한 작업 스레드가 아직 없습니다",
     "noParticipatedThreadsHint": "작업 스레드에서 @{{name}} 을(를) 멘션하여 협업을 시작하세요.",
     "threadStatusRunning": "실행 중",
-    "threadStatusWaiting": "대기 중"
+    "threadStatusWaiting": "대기 중",
+    "dmThinking": "{{name}} · 생각 중…",
+    "dmThinkingWithUnread": "{{name}} · 생각 중… (읽지 않음 {{count}}개)",
+    "dmUnread": "{{name}} · 읽지 않음 {{count}}개",
+    "expandAgentsWithBoth": "모든 에이전트 표시 · 생각 중 {{loading}}개, 읽지 않음 {{unread}}개",
+    "expandAgentsWithLoading": "모든 에이전트 표시 · 생각 중 {{loading}}개",
+    "expandAgentsWithUnread": "모든 에이전트 표시 · 읽지 않음 {{unread}}개",
+    "projectDmThinking": "생각 중 {{count}}개",
+    "projectDmUnread": "읽지 않음 {{count}}개",
+    "archiveThread": "보관",
+    "unarchiveThread": "보관 해제",
+    "archivedThreadsCount": "보관됨 ({{count}})",
+    "noActiveThreads": "활성 스레드 없음",
+    "archiveDisabledBusy": "스레드가 실행 중입니다. 완료된 후 보관할 수 있습니다.",
+    "archiveDirtyTitle": "저장되지 않은 파일 변경 사항",
+    "archiveDirtyHint": "\"{{title}}\"에 저장되지 않은 파일 탭이 {{count}}개 있습니다. 보관 후에도 보거나 복원할 수 있습니다. 계속 보관할까요?",
+    "archiveAnyway": "계속 보관",
+    "archivedToast": "\"{{title}}\" 보관됨",
+    "undoArchive": "실행 취소"
   },
   "files": {
     "frontmatter": "문서 메타데이터(YAML)",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "이 경로에 접근할 권한이 없습니다. 시스템 권한을 확인하세요.",
     "errorOpenFailed": "파일 관리자에서 이 경로를 열 수 없습니다"
   },
+  "htmlPreview": {
+    "openInBrowser": "브라우저에서 열기",
+    "openInBrowserDirty": "브라우저에서 열기 (저장된 버전 표시)",
+    "linkTooltipHint": "클릭하여 미리 보기 · Shift+클릭으로 브라우저에서 열기",
+    "openedSavedToast": "저장되지 않은 변경 사항이 있어 디스크의 저장된 버전을 열었습니다",
+    "sandboxNotice": "안전한 샌드박스 미리 보기 중입니다. 외부 링크, 쿠키 또는 인쇄는 브라우저에서 이용하세요.",
+    "unavailableHint": "이 HTML 파일은 내장 미리 보기 제한을 초과했거나 직접 렌더링할 수 없습니다. 기본 브라우저에서 열어 확인하세요.",
+    "errorNotHtml": "로컬 HTML 파일만 브라우저에서 열 수 있습니다",
+    "errorOpenFailed": "브라우저에서 이 파일을 열 수 없습니다"
+  },
   "trace": {
     "workDuration": "{{duration}} 동안 작업",
     "commands_one": "명령 {{count}}개 실행",
@@ -156,7 +184,9 @@
     "toolRanCommand": "명령 실행",
     "toolReadMemory": "메모리 읽기",
     "toolHandedOffTo": "인계 대상",
-    "toolHandedOff": "작업 인계"
+    "toolHandedOff": "작업 인계",
+    "toolCreatedAgent": "에이전트 생성",
+    "toolBrowsed": "브라우저 사용"
   },
   "reasoning": {
     "title": "사고 수준",
@@ -172,6 +202,9 @@
     "ultra": "최고"
   },
   "workspace": {
+    "threadCreatedFrom": "{{agent}} 님이 <sourceLink>{{thread}}</sourceLink>에서 만들었습니다.",
+    "threadCreatedFromDirect": "<sourceLink>{{agent}}</sourceLink> 님과의 개인 채팅에서 만들었습니다.",
+    "threadLinkUnavailable": "이 스레드를 사용할 수 없습니다.",
     "welcomeTitle": "Cowoo 작업 공간",
     "localEngines": "로컬 엔진 감지",
     "installed": "설치됨",
@@ -180,7 +213,6 @@
     "assignTo": "할당 대상",
     "addAssignee": "담당자 추가",
     "removeAssignee": "{{name}} 제거",
-    "assignedTo": "할당됨",
     "mentionHeader": "에이전트, 스킬, 파일 또는 폴더 멘션",
     "mentionAgent": "에이전트 멘션(@)",
     "contextWindow": "컨텍스트 창",
@@ -242,7 +274,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "워크트리 생성",
     "updateButton": "워크트리 업데이트",
-    "switchToLocal": "로컬로 전환하고 워크트리 제거"
+    "switchToLocal": "로컬로 전환하고 워크트리 제거",
+    "archivedReadOnlyHint": "이 스레드는 보관되었습니다. Worktree는 디스크에 유지되며 읽기 전용으로 잠겨 있습니다. 수정하려면 보관을 해제하세요."
   },
   "diff": {
     "toggleButton": "차이",
@@ -297,7 +330,6 @@
     "agentGroupUnattributed": "로컬 / 미귀속",
     "originDirect": "다이렉트 채팅",
     "originThread": "스레드",
-    "sharedEditBadge": "공동 편집",
     "removeRef": "Diff 참조 제거",
     "jumpToDiff": "이동",
     "selectionActions": "Diff 선택 작업",
@@ -339,7 +371,7 @@
     "pendingQueue": "{{count}}개 대기 중",
     "approvalTitle": "권한 요청",
     "allowOnce": "한 번 허용",
-    "allowSession": "이 세션 동안 허용",
+    "allowSite": "이 사이트 항상 허용",
     "deny": "거부",
     "showDetails": "세부 정보 표시",
     "hideDetails": "세부 정보 숨기기",
@@ -418,7 +450,7 @@
     "language": "언어",
     "languageSystem": "시스템 기본값",
     "languageEnglish": "English",
-    "engines": "감지된 코딩 엔진",
+    "engines": "감지된 엔진",
     "refreshClis": "새로고침",
     "skillsNav": "스킬",
     "skillsScopeTabs": "스킬 범위",
@@ -521,11 +553,6 @@
     "notifyModeOff": "끔",
     "notifyModeWhenUnfocused": "창이 비활성일 때",
     "notifyModeAlways": "항상",
-    "composerDispatch": "작업 할당 방식",
-    "composerDispatchHint": "에이전트 지정 방식을 선택하세요: 명시적 담당자 행 또는 메시지에서 @로 빠르게 할당.",
-    "composerDispatchAssignee": "명시적 담당자",
-    "composerDispatchMention": "@ 빠른 할당",
-    "chatNav": "채팅",
     "chat": "채팅",
     "composerGroup": "Composer",
     "connectorsNav": "커넥터"
@@ -563,9 +590,6 @@
     "modeLabel": "기본 작업 공간 모드",
     "modeLocalDesc": "에이전트가 연결된 폴더에서 직접 작업합니다.",
     "modeWorktreeDesc": "Git 저장소를 스레드별 워크트리로 격리합니다.",
-    "foldersLabel": "연결된 폴더 및 Git 저장소",
-    "addFolders": "폴더 추가",
-    "emptyFolders": "로컬 폴더 또는 Git 저장소 연결 (선택 사항)",
     "removeFolder": "폴더 제거",
     "createButton": "완료",
     "welcomeTitle": "{{projectName}}에 오신 것을 환영합니다",
@@ -644,7 +668,6 @@
     "avatarTextLimit": "최대 {{count}}자",
     "avatarFileError": "8 MB 이하의 PNG, JPEG 또는 WebP 이미지를 선택하세요.",
     "profileDocuments": "에이전트 문서",
-    "tasks": "스레드",
     "scopeUnset": "아직 설정된 담당 업무가 없습니다.",
     "configure": "설정",
     "directChat": "1:1 채팅",
@@ -655,10 +678,9 @@
     "noEnabledEngine": "활성화된 CLI 없음",
     "createTitle": "프로젝트 에이전트 만들기",
     "nameLabel": "에이전트 이름",
-    "engineLabel": "코딩 엔진",
+    "engineLabel": "엔진",
     "modelLabel": "모델",
     "defaultModel": "엔진 기본값",
-    "defaultModelNamed": "기본값({{model}})",
     "searchModels": "모델 검색",
     "noModelsFound": "모델을 찾을 수 없습니다",
     "createDescription": "아바타와 이름을 선택한 뒤 1:1 채팅에서 에이전트의 역할을 정하세요.",
@@ -666,10 +688,7 @@
     "createOnly": "에이전트 만들기",
     "inspectorSubtitle": "이 에이전트의 프로필과 Markdown 메모리를 확인하거나 편집합니다.",
     "scopeSummary": "에이전트 담당 업무",
-    "runLearnTitle": "/learn으로 업데이트",
-    "learnRefreshPlaceholder": "/learn에서 다룰 주제…",
     "genericName": "에이전트",
-    "scopePlaceholder": "팀원에게 표시할 한 줄 요약…",
     "projectManager": "프로젝트 매니저"
   },
   "welcome": {
@@ -895,7 +914,8 @@
     "mentionGroupTitle": "세션",
     "searchPlaceholder": "외부 세션 검색…",
     "emptyGlobal": "외부 세션을 찾을 수 없습니다.",
-    "filterAll": "전체"
+    "filterAll": "전체",
+    "archivedHiddenHint": "참조되지 않은 보관 세션은 숨겨집니다. 키워드를 입력해 전체 세션을 검색하세요…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -981,6 +1001,11 @@
     "noticePartialSummary_other": "{{added}}개 추가, {{skipped}}개 건너뜀:",
     "errUploadFailed": "첨부 업로드에 실패했습니다. 초안과 파일은 유지되었습니다. 다시 보내 보세요.",
     "dismissNotice": "알림 닫기"
+  },
+  "thread": {
+    "archivedBadge": "보관됨",
+    "archivedBannerTitle": "이 스레드는 보관되었습니다 (읽기 전용)",
+    "archivedBannerDescription": "메시지, 첨부 파일 및 Git Worktree가 유지됩니다. 대화를 재개하려면 보관을 해제하세요."
   },
   "connectors": {
     "active": "활성",

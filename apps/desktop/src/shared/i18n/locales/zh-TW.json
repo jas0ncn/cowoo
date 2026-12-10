@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "為開發者打造的本機多代理程式協作環境。",
+    "tagline": "事情來了，跟 AI 隊友一起搞定。",
     "loadingWorkspace": "正在載入工作區…"
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "收合側邊欄",
     "expand": "展開側邊欄",
     "reorderProjectHint": "拖動排序，或使用方向鍵移動",
+    "reorderAgentHint": "拖曳排序，或使用方向鍵移動",
+    "reorderAgentFailed": "儲存排序失敗，已恢復原順序",
+    "agentMovedAnnouncement": "{{name}} 已移至第 {{index}} 位（共 {{total}} 位）",
     "projects": "專案",
     "newProject": "＋ 新增",
     "openFolders": "從本機資料夾建立專案",
@@ -58,10 +61,7 @@
     "noThreads": "目前沒有對話。",
     "agents": "代理程式",
     "addAgent": "新增代理程式",
-    "agentCount": "{{count}} 個代理程式",
     "settings": "設定",
-    "connecting": "正在連線…",
-    "daemonConnected": "背景服務 :{{port}}",
     "automations": "自動化",
     "waitingForReply": "等待你回覆",
     "unreadReply": "有未讀回覆",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "尚無參與的任務對話",
     "noParticipatedThreadsHint": "可在任務中 @{{name}} 發起協作",
     "threadStatusRunning": "執行中",
-    "threadStatusWaiting": "待確認"
+    "threadStatusWaiting": "待確認",
+    "dmThinking": "{{name}} · 正在思考…",
+    "dmThinkingWithUnread": "{{name}} · 正在思考…（{{count}} 則未讀）",
+    "dmUnread": "{{name}} · {{count}} 則未讀",
+    "expandAgentsWithBoth": "展開全部智能體 · {{loading}} 個正在思考，{{unread}} 則未讀",
+    "expandAgentsWithLoading": "展開全部智能體 · {{loading}} 個正在思考",
+    "expandAgentsWithUnread": "展開全部智能體 · {{unread}} 則未讀",
+    "projectDmThinking": "{{count}} 個正在思考",
+    "projectDmUnread": "{{count}} 則未讀",
+    "archiveThread": "封存",
+    "unarchiveThread": "取消封存",
+    "archivedThreadsCount": "已封存 ({{count}})",
+    "noActiveThreads": "尚無進行中的對話",
+    "archiveDisabledBusy": "對話執行中，完成後才可封存。",
+    "archiveDirtyTitle": "尚有未儲存的檔案變更",
+    "archiveDirtyHint": "「{{title}}」有 {{count}} 個未儲存的檔案分頁。封存後仍可唯讀檢視或還原，確定繼續封存？",
+    "archiveAnyway": "仍然封存",
+    "archivedToast": "已封存「{{title}}」",
+    "undoArchive": "復原"
   },
   "files": {
     "frontmatter": "文件中繼資料（YAML）",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "沒有權限存取此路徑，請檢查系統權限",
     "errorOpenFailed": "無法在檔案管理員中開啟此路徑"
   },
+  "htmlPreview": {
+    "openInBrowser": "在瀏覽器中開啟",
+    "openInBrowserDirty": "在瀏覽器中開啟（將預覽已儲存版本）",
+    "linkTooltipHint": "點擊在面板預覽 · Shift+點擊在瀏覽器中開啟",
+    "openedSavedToast": "存在未儲存修改，已預覽磁碟上的已儲存版本",
+    "sandboxNotice": "目前處於安全沙箱預覽，部分外部跳轉或系統列印功能請在瀏覽器中使用。",
+    "unavailableHint": "此 HTML 檔案超過內建預覽限制或無法內嵌算繪，可直接在系統預設瀏覽器中完整檢視。",
+    "errorNotHtml": "僅支援在瀏覽器中開啟本機 HTML 檔案",
+    "errorOpenFailed": "無法在瀏覽器中開啟此檔案"
+  },
   "trace": {
     "workDuration": "耗時 {{duration}}",
     "commands_one": "已執行 {{count}} 個命令",
@@ -156,7 +184,9 @@
     "toolRanCommand": "執行命令",
     "toolReadMemory": "讀取記憶",
     "toolHandedOffTo": "交接給",
-    "toolHandedOff": "已交接任務"
+    "toolHandedOff": "已交接任務",
+    "toolCreatedAgent": "建立了代理程式",
+    "toolBrowsed": "使用瀏覽器"
   },
   "reasoning": {
     "title": "思考強度",
@@ -172,6 +202,9 @@
     "ultra": "超高"
   },
   "workspace": {
+    "threadCreatedFrom": "由 {{agent}} 從 <sourceLink>{{thread}}</sourceLink> 建立",
+    "threadCreatedFromDirect": "從與 <sourceLink>{{agent}}</sourceLink> 的私聊中建立",
+    "threadLinkUnavailable": "這個 Thread 已無法使用。",
     "welcomeTitle": "Cowoo 工作區",
     "localEngines": "本機引擎偵測",
     "installed": "已安裝",
@@ -180,7 +213,6 @@
     "assignTo": "指派給",
     "addAssignee": "新增指派對象",
     "removeAssignee": "移除 {{name}}",
-    "assignedTo": "已指派給",
     "mentionHeader": "提及代理程式、技能、檔案或資料夾",
     "mentionAgent": "提及代理程式（@）",
     "contextWindow": "上下文視窗",
@@ -242,12 +274,13 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "建立工作樹",
     "updateButton": "更新工作樹",
-    "switchToLocal": "切回本機並移除工作樹"
+    "switchToLocal": "切回本機並移除工作樹",
+    "archivedReadOnlyHint": "此對話已封存，Git Worktree 保留於磁碟並鎖定為唯讀模式。取消封存後即可修改。"
   },
   "diff": {
     "toggleButton": "變更",
     "toggleTooltip": "檢視目前對話的程式碼變更",
-    "title": "程式碼變更",
+    "title": "變更",
     "refresh": "重新整理變更",
     "loading": "正在掃描儲存庫…",
     "cleanTitle": "工作目錄很乾淨",
@@ -297,7 +330,6 @@
     "agentGroupUnattributed": "本機 / 未歸屬",
     "originDirect": "私聊",
     "originThread": "群聊",
-    "sharedEditBadge": "共改",
     "removeRef": "移除程式碼引用",
     "jumpToDiff": "定位",
     "selectionActions": "Diff 選區操作",
@@ -339,7 +371,7 @@
     "pendingQueue": "{{count}} 項待處理",
     "approvalTitle": "請求執行權限",
     "allowOnce": "允許本次",
-    "allowSession": "本次工作階段允許",
+    "allowSite": "一律允許此網站",
     "deny": "拒絕",
     "showDetails": "查看詳情",
     "hideDetails": "收合詳情",
@@ -418,7 +450,7 @@
     "language": "語言",
     "languageSystem": "跟隨系統",
     "languageEnglish": "English",
-    "engines": "偵測到的程式開發引擎",
+    "engines": "偵測到的引擎",
     "refreshClis": "重新整理",
     "skillsNav": "Skills",
     "skillsScopeTabs": "Skill 範圍",
@@ -521,11 +553,6 @@
     "notifyModeOff": "關閉",
     "notifyModeWhenUnfocused": "視窗聚焦時不通知",
     "notifyModeAlways": "一律通知",
-    "composerDispatch": "任務指派方式",
-    "composerDispatchHint": "選擇如何指派任務：使用顯式指派列，或在訊息中用 @ 快速派發。",
-    "composerDispatchAssignee": "顯式指派",
-    "composerDispatchMention": "@ 快速派發",
-    "chatNav": "聊天",
     "chat": "聊天",
     "composerGroup": "輸入框",
     "connectorsNav": "連接器"
@@ -563,9 +590,6 @@
     "modeLabel": "預設工作區模式",
     "modeLocalDesc": "智能體直接在你關聯的資料夾中工作。",
     "modeWorktreeDesc": "為每個對話建立獨立的 Git 工作樹。",
-    "foldersLabel": "連結的資料夾與 Git 儲存庫",
-    "addFolders": "新增資料夾",
-    "emptyFolders": "連結本機資料夾或 Git 儲存庫（選填）",
     "removeFolder": "移除資料夾",
     "createButton": "完成",
     "welcomeTitle": "歡迎來到 {{projectName}}",
@@ -644,7 +668,6 @@
     "avatarTextLimit": "最多 {{count}} 個字元",
     "avatarFileError": "請選擇 8 MB 以內的 PNG、JPEG 或 WebP 圖片。",
     "profileDocuments": "代理程式文件",
-    "tasks": "任務對話",
     "scopeUnset": "尚未設定職責。",
     "configure": "設定",
     "directChat": "私訊",
@@ -655,10 +678,9 @@
     "noEnabledEngine": "沒有已啟用的可用工具",
     "createTitle": "建立專案代理程式",
     "nameLabel": "代理程式名稱",
-    "engineLabel": "程式開發引擎",
+    "engineLabel": "引擎",
     "modelLabel": "模型",
     "defaultModel": "引擎預設值",
-    "defaultModelNamed": "預設 ({{model}})",
     "searchModels": "搜尋模型",
     "noModelsFound": "找不到模型",
     "createDescription": "選擇頭像並命名，接著在私聊中確認代理程式的角色。",
@@ -666,10 +688,7 @@
     "createOnly": "建立代理程式",
     "inspectorSubtitle": "查看或編輯此角色的身分與 Markdown 記憶。",
     "scopeSummary": "代理程式職責",
-    "runLearnTitle": "重新執行 /learn",
-    "learnRefreshPlaceholder": "輸入 /learn 要聚焦的內容…",
     "genericName": "代理程式",
-    "scopePlaceholder": "填寫一行團隊成員可見的簡介…",
     "projectManager": "專案 Manager"
   },
   "welcome": {
@@ -895,7 +914,8 @@
     "mentionGroupTitle": "工作階段",
     "searchPlaceholder": "搜尋外部工作階段…",
     "emptyGlobal": "找不到外部工作階段。",
-    "filterAll": "全部"
+    "filterAll": "全部",
+    "archivedHiddenHint": "未引用的已封存對話已自動隱藏；輸入關鍵字即可搜尋所有對話…"
   },
   "statusBar": {
     "usageTitle": "用量",
@@ -981,6 +1001,11 @@
     "noticePartialSummary_other": "已附加 {{added}} 個檔案，略過 {{skipped}} 項：",
     "errUploadFailed": "附件上傳失敗，已保留你的文字與待傳送檔案，可直接重試。",
     "dismissNotice": "關閉提示"
+  },
+  "thread": {
+    "archivedBadge": "已封存",
+    "archivedBannerTitle": "此對話已封存，目前為唯讀模式",
+    "archivedBannerDescription": "訊息、附件與 Git Worktree 均完整保留；取消封存後即可恢復對話。"
   },
   "connectors": {
     "active": "已啟用",

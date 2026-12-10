@@ -8,6 +8,7 @@ import {
 } from '@/state/composer-drafts'
 import cowooLogo from '../../../../../resources/icons/cowoo-mac.png'
 import { AgentContactPopover } from './AgentContactPopover'
+import { insertAgentMention } from './composer-mention-parser'
 
 export function DirectChatEmptyPlaceholder({ agent }: { readonly agent: Agent }) {
   const { t } = useTranslation()
@@ -28,12 +29,14 @@ export function EmptyThreadPlaceholder({
   projectId,
   threadId,
   heading,
-  agents
+  agents,
+  readOnly = false
 }: {
   readonly projectId: string | null
   readonly threadId: string | null
   readonly heading: string
   readonly agents: readonly Agent[]
+  readonly readOnly?: boolean
 }) {
   const { t } = useTranslation()
   const activeAgents = agents.filter((agent) => agent.archivedAt == null)
@@ -42,8 +45,9 @@ export function EmptyThreadPlaceholder({
     if (!projectId || !threadId) return
     const key = composerDraftKey(projectId, threadId)
     const current = readEditedComposerDraft(key) ?? ''
-    const spacer = current.length === 0 || /\s$/u.test(current) ? '' : ' '
-    writeComposerDraft(key, `${current}${spacer}@${agentName} `)
+    const end = current.length
+    const { nextText } = insertAgentMention(current, agentName, { start: end, end })
+    writeComposerDraft(key, nextText)
   }
 
   return (
@@ -58,7 +62,7 @@ export function EmptyThreadPlaceholder({
           )}
         </p>
       </div>
-      {activeAgents.length > 0 && (
+      {!readOnly && activeAgents.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           {activeAgents.map((agent) => (
             <button

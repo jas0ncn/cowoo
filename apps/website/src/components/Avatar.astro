@@ -1,0 +1,31 @@
+---
+import Icon from './Icon.astro'
+import { avatarText } from '../agents'
+
+type Tone = 'blue' | 'green' | 'orange' | 'purple'
+
+interface Props {
+  /** Agent name; the avatar shows its first two letters like the desktop app. */
+  name?: string
+  tone: Tone
+  size?: 'xs' | 'sm' | 'lg' | 'md'
+  /** Explicit avatar text. The Lead's avatar is the letter "L", set when the project is created. */
+  text?: string
+  /** Sparkles glyph, which the app draws only for a built-in agent whose avatar text was cleared. */
+  builtin?: boolean
+}
+
+const { name = '', tone, size = 'md', text, builtin = false } = Astro.props
+---
+
+<span class:list={['av', tone, size]} aria-hidden="true">
+  {
+    builtin ? (
+      <Icon name="sparkles" fill />
+    ) : (
+      <span class="av-in">
+        <span class="av-t">{text ?? avatarText(name)}</span>
+      </span>
+    )
+  }
+</span>

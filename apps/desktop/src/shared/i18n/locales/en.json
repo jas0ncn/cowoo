@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "A local multi-agents collaborative development environment for AI-native developers.",
+    "tagline": "Get work done with your AI team.",
     "loadingWorkspace": "Loading workspace..."
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "Collapse Sidebar",
     "expand": "Expand Sidebar",
     "reorderProjectHint": "Drag to reorder; use arrow keys to move",
+    "reorderAgentHint": "Drag to reorder, or use arrow keys",
+    "reorderAgentFailed": "Failed to save order. Reverted.",
+    "agentMovedAnnouncement": "{{name}} moved to position {{index}} of {{total}}",
     "projects": "Projects",
     "newProject": "+ New",
     "openFolders": "Create a Project from local folders",
@@ -58,10 +61,7 @@
     "noThreads": "No threads yet.",
     "agents": "Agents",
     "addAgent": "New Agent",
-    "agentCount": "{{count}} agents",
     "settings": "Settings",
-    "connecting": "Connecting...",
-    "daemonConnected": "daemon :{{port}}",
     "automations": "Automations",
     "waitingForReply": "Waiting for your reply",
     "unreadReply": "Unread reply",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "No task threads yet",
     "noParticipatedThreadsHint": "Mention @{{name}} in a task thread to collaborate.",
     "threadStatusRunning": "Running",
-    "threadStatusWaiting": "Waiting"
+    "threadStatusWaiting": "Waiting",
+    "dmThinking": "{{name}} · Thinking…",
+    "dmThinkingWithUnread": "{{name}} · Thinking… ({{count}} unread)",
+    "dmUnread": "{{name}} · {{count}} unread",
+    "expandAgentsWithBoth": "Show all agents · {{loading}} thinking, {{unread}} unread",
+    "expandAgentsWithLoading": "Show all agents · {{loading}} thinking",
+    "expandAgentsWithUnread": "Show all agents · {{unread}} unread",
+    "projectDmThinking": "{{count}} thinking",
+    "projectDmUnread": "{{count}} unread",
+    "archiveThread": "Archive",
+    "unarchiveThread": "Unarchive",
+    "archivedThreadsCount": "Archived ({{count}})",
+    "noActiveThreads": "No active threads",
+    "archiveDisabledBusy": "Thread is running. Wait until it finishes to archive.",
+    "archiveDirtyTitle": "Unsaved file edits",
+    "archiveDirtyHint": "\"{{title}}\" has {{count}} unsaved file tab(s) open. You can still view or unarchive it later. Archive anyway?",
+    "archiveAnyway": "Archive anyway",
+    "archivedToast": "Archived \"{{title}}\"",
+    "undoArchive": "Undo"
   },
   "files": {
     "frontmatter": "Document metadata (YAML)",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "No permission to access this path. Check system permissions.",
     "errorOpenFailed": "Unable to open this path in file manager"
   },
+  "htmlPreview": {
+    "openInBrowser": "Open in browser",
+    "openInBrowserDirty": "Open in browser (opens saved version)",
+    "linkTooltipHint": "Click to preview · Shift-click to open in browser",
+    "openedSavedToast": "Unsaved changes exist; opened saved version on disk",
+    "sandboxNotice": "Sandboxed preview active. Open in browser for external links, cookies, or printing.",
+    "unavailableHint": "This HTML file exceeds the inline preview limit or cannot be rendered inline. Open it in your default browser instead.",
+    "errorNotHtml": "Only local HTML files can be opened in the browser",
+    "errorOpenFailed": "Unable to open this file in browser"
+  },
   "trace": {
     "workDuration": "Worked for {{duration}}",
     "commands_one": "Ran {{count}} command",
@@ -156,7 +184,9 @@
     "toolRanCommand": "Ran command",
     "toolReadMemory": "Read memory",
     "toolHandedOffTo": "Handed off to",
-    "toolHandedOff": "Handed off task"
+    "toolHandedOff": "Handed off task",
+    "toolCreatedAgent": "Created agent",
+    "toolBrowsed": "Used browser"
   },
   "reasoning": {
     "title": "Thinking level",
@@ -172,6 +202,9 @@
     "ultra": "Ultra"
   },
   "workspace": {
+    "threadCreatedFrom": "Created by {{agent}} from <sourceLink>{{thread}}</sourceLink>.",
+    "threadCreatedFromDirect": "Created from a direct chat with <sourceLink>{{agent}}</sourceLink>.",
+    "threadLinkUnavailable": "This thread is unavailable.",
     "welcomeTitle": "Cowoo Workspace",
     "localEngines": "Local Engine Probes",
     "installed": "Installed",
@@ -180,7 +213,6 @@
     "assignTo": "Assign to",
     "addAssignee": "Add assignee",
     "removeAssignee": "Remove {{name}}",
-    "assignedTo": "Assigned to",
     "mentionHeader": "Mention an agent, skill, file or folder",
     "mentionAgent": "Mention agent (@)",
     "contextWindow": "Context Window",
@@ -242,7 +274,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "Provision Worktrees",
     "updateButton": "Update Worktrees",
-    "switchToLocal": "Switch to Local & Remove Worktrees"
+    "switchToLocal": "Switch to Local & Remove Worktrees",
+    "archivedReadOnlyHint": "This thread is archived. Worktrees are preserved on disk and locked in read-only mode. Unarchive to modify."
   },
   "diff": {
     "toggleButton": "Diff",
@@ -297,7 +330,6 @@
     "agentGroupUnattributed": "Local / Unattributed",
     "originDirect": "Direct chat",
     "originThread": "Thread",
-    "sharedEditBadge": "Shared",
     "removeRef": "Remove diff reference",
     "jumpToDiff": "Locate",
     "selectionActions": "Diff selection actions",
@@ -339,7 +371,7 @@
     "pendingQueue": "{{count}} pending",
     "approvalTitle": "Permission requested",
     "allowOnce": "Allow once",
-    "allowSession": "Allow for session",
+    "allowSite": "Always allow site",
     "deny": "Deny",
     "showDetails": "Show details",
     "hideDetails": "Hide details",
@@ -418,7 +450,7 @@
     "language": "Language",
     "languageSystem": "System Default",
     "languageEnglish": "English",
-    "engines": "Detected Coding Engines",
+    "engines": "Detected Engines",
     "refreshClis": "Refresh",
     "skillsNav": "Skills",
     "skillsScopeTabs": "Skill scope",
@@ -521,11 +553,6 @@
     "notifyModeOff": "Off",
     "notifyModeWhenUnfocused": "When unfocused",
     "notifyModeAlways": "Always",
-    "composerDispatch": "Task assignment",
-    "composerDispatchHint": "Choose how agents are addressed: an explicit assignee row, or quick @ mentions in the message.",
-    "composerDispatchAssignee": "Explicit assignee",
-    "composerDispatchMention": "Quick @ mention",
-    "chatNav": "Chat",
     "chat": "Chat",
     "composerGroup": "Composer",
     "connectorsNav": "Connectors"
@@ -563,9 +590,6 @@
     "modeLabel": "Default Workspace Mode",
     "modeLocalDesc": "Agents work directly in your linked folder.",
     "modeWorktreeDesc": "Isolate Git repos in per-thread worktrees.",
-    "foldersLabel": "Linked Folders & Git Repositories",
-    "addFolders": "Add Folders",
-    "emptyFolders": "Link local folders or Git repositories (optional)",
     "removeFolder": "Remove folder",
     "createButton": "Done",
     "welcomeTitle": "Welcome to {{projectName}}",
@@ -644,7 +668,6 @@
     "avatarTextLimit": "Up to {{count}} characters",
     "avatarFileError": "Choose a PNG, JPEG or WebP image up to 8 MB.",
     "profileDocuments": "Agent documents",
-    "tasks": "Threads",
     "scopeUnset": "No responsibilities set yet.",
     "configure": "Configure",
     "directChat": "Direct chat",
@@ -655,10 +678,9 @@
     "noEnabledEngine": "No enabled CLI available",
     "createTitle": "Create Project Agent",
     "nameLabel": "Agent Name",
-    "engineLabel": "Coding Engine",
+    "engineLabel": "Engine",
     "modelLabel": "Model",
     "defaultModel": "Engine Default",
-    "defaultModelNamed": "Default ({{model}})",
     "searchModels": "Search models",
     "noModelsFound": "No models found",
     "createDescription": "Choose an avatar and name, then define the agent’s role in a direct chat.",
@@ -666,10 +688,7 @@
     "createOnly": "Create Agent",
     "inspectorSubtitle": "Inspect or edit this role identity and Markdown memory.",
     "scopeSummary": "Agent Responsibilities",
-    "runLearnTitle": "Trigger /learn Refresh",
-    "learnRefreshPlaceholder": "Focus area for /learn...",
     "genericName": "Agent",
-    "scopePlaceholder": "1-line summary visible to teammates...",
     "projectManager": "Project manager"
   },
   "welcome": {
@@ -895,7 +914,8 @@
     "mentionGroupTitle": "Sessions",
     "searchPlaceholder": "Search external sessions…",
     "emptyGlobal": "No external sessions found.",
-    "filterAll": "All"
+    "filterAll": "All",
+    "archivedHiddenHint": "Unreferenced archived sessions are hidden. Type a keyword to search all sessions…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -981,6 +1001,11 @@
     "noticePartialSummary_other": "Added {{added}} files; skipped {{skipped}}:",
     "errUploadFailed": "Could not upload attachments. Your draft and files were kept—try sending again.",
     "dismissNotice": "Dismiss notice"
+  },
+  "thread": {
+    "archivedBadge": "Archived",
+    "archivedBannerTitle": "This thread is archived (read-only)",
+    "archivedBannerDescription": "Messages, attachments, and Git worktrees are preserved. Unarchive to resume chatting."
   },
   "connectors": {
     "active": "Active",

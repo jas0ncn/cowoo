@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { diagnosticErrorCode, writeDiagnosticLog } from '@cowoo/shared'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { COWOO_MCP_TOOL_NAMES } from './cowoo-mcp-contract.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 
 function requireEnv(name: string): string {
@@ -14,13 +16,23 @@ function requireEnv(name: string): string {
 async function daemonPost<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const baseUrl = requireEnv('COWOO_DAEMON_URL')
   const token = requireEnv('COWOO_DAEMON_TOKEN')
-  const response = await fetch(`${baseUrl}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify(body)
+  const request = () =>
+    fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(body)
+    })
+  const response = await request().catch((error: unknown) => {
+    if (
+      path === '/api/mcp/call' &&
+      (body.name === COWOO_MCP_TOOL_NAMES.sendMessage ||
+        body.name === COWOO_MCP_TOOL_NAMES.createThread)
+    )
+      return request()
+    throw error
   })
   if (!response.ok) {
     const errText = await response.text()
@@ -47,7 +59,8 @@ async function main(): Promise<void> {
     return { tools: res.tools }
   })
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const invocationNamespace = randomUUID()
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const res = await daemonPost<{
       isError?: boolean
       content: Array<
@@ -56,6 +69,7 @@ async function main(): Promise<void> {
     }>(`${rpcPrefix}/call`, {
       caller,
       name: request.params.name,
+      invocationId: `${invocationNamespace}:${extra.requestId}`,
       arguments: request.params.arguments ?? {}
     })
     return {

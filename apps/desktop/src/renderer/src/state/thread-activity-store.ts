@@ -1,5 +1,6 @@
 import {
   THREAD_PREVIEW_LENGTH,
+  displayStructuredAgentMentions,
   type Message,
   type Thread,
   type ThreadActivity
@@ -51,7 +52,7 @@ export function recordThreadMessageActivity(message: Message): void {
   const agentId = message.senderType === 'agent' ? message.senderAgentId : message.targetAgentId
   const text =
     message.status === 'done' || message.status === 'aborted'
-      ? message.content.trim().slice(0, THREAD_PREVIEW_LENGTH)
+      ? displayStructuredAgentMentions(message.content).trim().slice(0, THREAD_PREVIEW_LENGTH)
       : ''
   if (!agentId && !text) return
 

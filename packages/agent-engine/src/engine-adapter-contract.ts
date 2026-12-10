@@ -40,6 +40,7 @@ export interface AgentTurnInput {
   readonly readonlyAttachmentDir?: string
   readonly singleMountName?: string
   readonly cwd: string
+  readonly forkAt?: string
   readonly forkSession?: boolean
   readonly prompt: string
   readonly images?: readonly AgentTurnImageAttachment[]

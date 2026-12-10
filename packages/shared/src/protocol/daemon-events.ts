@@ -57,6 +57,11 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     agent: AgentSchema
   }),
   z.object({
+    kind: z.literal('project_agents_reordered'),
+    projectId: z.string().min(1),
+    agentIds: z.array(z.string().min(1))
+  }),
+  z.object({
     kind: z.literal('engine_quota_updated'),
     quotas: z.array(EngineQuotaSnapshotSchema)
   }),
@@ -72,7 +77,9 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('thread_status_changed'),
     threadId: z.string(),
-    status: ThreadStatusSchema
+    status: ThreadStatusSchema,
+    projectId: z.string().optional(),
+    directAgentId: z.string().optional()
   }),
   z.object({
     kind: z.literal('interaction_requested'),

@@ -96,6 +96,54 @@ export function wordRangeAt(state: EditorState, pos: number): WordRange {
   return { from: line.from + segment.from, to: line.from + segment.to }
 }
 
+function atomicRangeSets(view: EditorView) {
+  return view.state.facet(EditorView.atomicRanges).map((provider) => provider(view))
+}
+
+function snapAtomicPos(view: EditorView, pos: number, bias: -1 | 1): number {
+  const sets = atomicRangeSets(view)
+  if (!sets.length) return pos
+  let current = pos
+  for (;;) {
+    let moved = false
+    for (const set of sets) {
+      set.between(current, current, (from, to) => {
+        if (current > from && current < to) {
+          current = bias < 0 ? from : to
+          moved = true
+        }
+      })
+    }
+    if (!moved) return current
+  }
+}
+
+function atomicWordBoundary(view: EditorView, startPos: number, direction: 1 | -1): number {
+  const { state } = view
+  const raw = wordBoundary(state, startPos, direction)
+  const sets = atomicRangeSets(view)
+  if (!sets.length || raw === startPos) return raw
+  let target = snapAtomicPos(view, raw, direction)
+  const lo = Math.min(startPos, target)
+  const hi = Math.max(startPos, target)
+  for (const set of sets) {
+    set.between(lo, hi, (from, to) => {
+      if (direction < 0) {
+        if (to < startPos && target < to && /\S/u.test(state.sliceDoc(to, startPos))) {
+          target = Math.max(target, to)
+        } else if (target > from && target < to) {
+          target = from
+        }
+      } else if (from > startPos && target > from && /\S/u.test(state.sliceDoc(startPos, from))) {
+        target = Math.min(target, from)
+      } else if (target > from && target < to) {
+        target = to
+      }
+    })
+  }
+  return target
+}
+
 function moveWord(view: EditorView, direction: 1 | -1, extend: boolean): boolean {
   const { state } = view
   view.dispatch(
@@ -104,7 +152,7 @@ function moveWord(view: EditorView, direction: 1 | -1, extend: boolean): boolean
         const collapsed = direction > 0 ? range.to : range.from
         return { range: EditorSelection.cursor(collapsed) }
       }
-      const head = wordBoundary(state, range.head, direction)
+      const head = atomicWordBoundary(view, range.head, direction)
       return {
         range: extend ? EditorSelection.range(range.anchor, head) : EditorSelection.cursor(head)
       }
@@ -117,12 +165,15 @@ function deleteWord(view: EditorView, direction: 1 | -1): boolean {
   if (view.state.readOnly) return false
   view.dispatch(
     view.state.changeByRange((range) => {
-      if (!range.empty)
+      if (!range.empty) {
+        const from = snapAtomicPos(view, range.from, -1)
+        const to = snapAtomicPos(view, range.to, 1)
         return {
-          changes: { from: range.from, to: range.to },
-          range: EditorSelection.cursor(range.from)
+          changes: { from, to },
+          range: EditorSelection.cursor(from)
         }
-      const target = wordBoundary(view.state, range.head, direction)
+      }
+      const target = atomicWordBoundary(view, range.head, direction)
       const from = Math.min(target, range.head)
       const to = Math.max(target, range.head)
       return { changes: { from, to }, range: EditorSelection.cursor(from) }
@@ -164,7 +215,9 @@ export const wordSelectionClick: Extension = EditorView.domEventHandlers({
   dblclick(event, view) {
     const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
     if (pos == null) return false
-    const { from, to } = wordRangeAt(view.state, pos)
+    const raw = wordRangeAt(view.state, pos)
+    const from = snapAtomicPos(view, raw.from, -1)
+    const to = snapAtomicPos(view, raw.to, 1)
     if (to > from) view.dispatch({ selection: EditorSelection.range(from, to) })
     return false
   }

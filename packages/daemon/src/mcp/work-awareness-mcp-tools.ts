@@ -2,7 +2,6 @@ import {
   COWOO_MCP_TOOL_NAMES,
   ListMyWorkToolInputSchema,
   ListProjectWorkToolInputSchema,
-  ReadAgentThreadWorkToolInputSchema,
   ReadMyThreadWorkToolInputSchema
 } from './cowoo-mcp-contract.js'
 import type {
@@ -11,14 +10,13 @@ import type {
   CowooMcpToolResult
 } from './cowoo-mcp-tool-executor.js'
 import { isProjectManager } from './cowoo-mcp-caller.js'
-import { listMyWork, listProjectWork } from '../orchestrator/agent-work-ledger.js'
-import { readAgentThreadWork, readMyThreadWork } from '../orchestrator/agent-work-reader.js'
+import { listMyWork, listProjectWork } from '../coordinator/work/agent-work-ledger.js'
+import { readMyThreadWork } from '../coordinator/work/agent-work-reader.js'
 
 const WORK_AWARENESS_TOOL_NAMES = new Set<string>([
   COWOO_MCP_TOOL_NAMES.listMyWork,
   COWOO_MCP_TOOL_NAMES.readMyThreadWork,
-  COWOO_MCP_TOOL_NAMES.listProjectWork,
-  COWOO_MCP_TOOL_NAMES.readAgentThreadWork
+  COWOO_MCP_TOOL_NAMES.listProjectWork
 ])
 
 function textResult(text: string, isError = false): CowooMcpToolResult {
@@ -73,28 +71,6 @@ export function executeWorkAwarenessMcpTool(
         agentId: parsed.data.agent_id
       })
       return textResult(JSON.stringify(result))
-    }
-    case COWOO_MCP_TOOL_NAMES.readAgentThreadWork: {
-      if (!isProjectManager(deps.db, caller)) {
-        return textResult(
-          'Only the current project coordinator may inspect project-wide work.',
-          true
-        )
-      }
-      const parsed = ReadAgentThreadWorkToolInputSchema.safeParse(rawArgs)
-      if (!parsed.success) return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-      const result = readAgentThreadWork(
-        deps.db,
-        { projectId: caller.projectId },
-        {
-          threadId: parsed.data.thread_id,
-          agentId: parsed.data.agent_id,
-          mode: parsed.data.mode,
-          startMessage: parsed.data.start_message,
-          limit: parsed.data.limit ?? 12
-        }
-      )
-      return textResult(result.text, !result.ok)
     }
     default:
       return undefined

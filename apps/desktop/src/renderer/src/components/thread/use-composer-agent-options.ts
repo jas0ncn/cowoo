@@ -1,25 +1,31 @@
-import type { Agent, AgentPermissionMode } from '@cowoo/shared'
+import type { Agent, AgentPermissionMode, UpdateThreadAgentOptionsInput } from '@cowoo/shared'
 import { useCallback, useState } from 'react'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
 export function useComposerAgentOptions(
   projectId: string,
+  threadId: string,
+  directAgent: Agent | undefined,
   setSendError: (message: string) => void
 ) {
-  const updateAgentOptions = useWorkspaceStore((s) => s.updateAgentOptions)
+  const updateThreadAgentOptions = useWorkspaceStore((s) => s.updateThreadAgentOptions)
+  const ensureDirectThread = useWorkspaceStore((s) => s.ensureDirectThread)
   const [savingOptions, setSavingOptions] = useState(false)
   const changeOptions = useCallback(
-    async (agent: Agent, patch: Parameters<typeof updateAgentOptions>[2]) => {
+    async (agent: Agent, patch: Omit<UpdateThreadAgentOptionsInput, 'agentId'>) => {
       setSavingOptions(true)
       try {
-        await updateAgentOptions(agent.id, projectId, patch)
+        const targetThreadId =
+          threadId || (directAgent ? (await ensureDirectThread(projectId, directAgent.id)).id : '')
+        if (!targetThreadId) return
+        await updateThreadAgentOptions(targetThreadId, { agentId: agent.id, ...patch })
       } catch (error) {
         setSendError(error instanceof Error ? error.message : String(error))
       } finally {
         setSavingOptions(false)
       }
     },
-    [projectId, updateAgentOptions, setSendError]
+    [projectId, threadId, directAgent, updateThreadAgentOptions, ensureDirectThread, setSendError]
   )
 
   const onChangeModel = useCallback(

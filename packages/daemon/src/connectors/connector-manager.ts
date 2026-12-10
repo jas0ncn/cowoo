@@ -18,7 +18,7 @@ import type {
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { ConnectorAuthSessionManager, type McpBotAuthResult } from './connector-auth-sessions.js'
 import {

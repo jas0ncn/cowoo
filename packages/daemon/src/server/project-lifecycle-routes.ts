@@ -4,7 +4,7 @@ import type { Hono } from 'hono'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { withTransaction } from '../db/row-mappers.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { threadAttachmentsDir, type CowooPaths } from '../paths/cowoo-paths.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 

@@ -1,0 +1,37 @@
+---
+import Icon from './Icon.astro'
+import { LOCALES, getLocale, localePath } from '../i18n/config'
+import { useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const current = getLocale(locale)
+---
+
+<details class="lang" data-lang-switcher>
+  <summary aria-label={`${t('nav.language')}: ${current.label}`}>
+    <Icon name="lang" /><span class="lang-name">{current.label}</span><Icon name="chev-down" />
+  </summary>
+  <ul class="lang-menu">
+    {
+      LOCALES.map((item) => (
+        <li>
+          <a
+            href={localePath(item.code)}
+            hreflang={item.hreflang}
+            lang={item.hreflang}
+            data-locale-path={item.path}
+            aria-current={item.code === locale ? 'true' : undefined}
+          >
+            <span>{item.label}</span>
+            {item.code === locale && <Icon name="check" />}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>

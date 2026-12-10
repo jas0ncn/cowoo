@@ -1,0 +1,15 @@
+---
+import { LOCALES } from '../../i18n/config'
+import LandingPage from '../../layouts/LandingPage.astro'
+
+export function getStaticPaths() {
+  return LOCALES.filter((locale) => locale.path).map((locale) => ({
+    params: { locale: locale.path },
+    props: { code: locale.code }
+  }))
+}
+
+const { code } = Astro.props
+---
+
+<LandingPage locale={code} />

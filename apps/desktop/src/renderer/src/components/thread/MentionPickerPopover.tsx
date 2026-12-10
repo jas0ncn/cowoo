@@ -6,11 +6,13 @@ import {
   type SessionMentionItem,
   type WorkspaceMention
 } from '@cowoo/shared'
+import { Archive } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BrowserWorkspace } from '@/components/files/use-workspace-file-request'
 import { useSingleMountName } from '@/components/files/workspace-display-path'
 import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { Badge } from '@/components/ui/badge'
 import { MentionIcon } from './ReferenceLabel'
 import {
   formatRelativeSessionTime,
@@ -44,6 +46,7 @@ export function MentionPickerPopover({
   activeIndex,
   totalSessionsInProject = 0,
   hasMoreSessionsHint = false,
+  hiddenArchivedCount = 0,
   onSelect,
   onHover
 }: {
@@ -52,6 +55,7 @@ export function MentionPickerPopover({
   activeIndex: number
   totalSessionsInProject?: number
   hasMoreSessionsHint?: boolean
+  hiddenArchivedCount?: number
   onSelect(option: MentionOption): void
   onHover(index: number): void
 }) {
@@ -73,7 +77,7 @@ export function MentionPickerPopover({
       aria-label={t('workspace.mentionHeader')}
       className="absolute bottom-full left-0 z-30 mb-1.5 max-h-64 w-full overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-[13px] text-popover-foreground shadow-floating"
     >
-      {!options.length && (
+      {!options.length && hiddenArchivedCount === 0 && (
         <div className="px-2 py-1 text-muted-foreground">{t('workspace.noMentionMatches')}</div>
       )}
       {options.map((option, index) => {
@@ -121,6 +125,8 @@ export function MentionPickerPopover({
               <span className="grid size-4 shrink-0 place-items-center text-muted-foreground">
                 {option.kind === 'agent' ? (
                   <AgentAvatar agent={option.agent} className="size-4 text-[9px]" />
+                ) : option.kind === 'session' && option.meta?.archived ? (
+                  <Archive className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 ) : option.kind === 'session' ? (
                   <SessionSourceIcon
                     source={option.source ?? option.meta?.source ?? 'cowoo'}
@@ -135,18 +141,53 @@ export function MentionPickerPopover({
               <span className="max-w-[62%] shrink-0 truncate font-semibold text-foreground">
                 {name}
               </span>
+              {option.kind === 'session' && option.meta?.archived && (
+                <Badge variant="neutral" className="shrink-0">
+                  {t('thread.archivedBadge', 'Archived')}
+                </Badge>
+              )}
               <span className="truncate text-xs text-muted-foreground">{detail}</span>
             </button>
-            {hasMoreSessionsHint && index === lastSessionIndex && (
-              <div className="px-2 py-1 text-[11px] text-muted-foreground">
-                {t('externalSessions.typeToSearchMore', 'Type to search all {{count}} sessions…', {
-                  count: totalSessionsInProject
-                })}
+            {index === lastSessionIndex && (hasMoreSessionsHint || hiddenArchivedCount > 0) && (
+              <div className="space-y-0.5 px-2 py-1 text-[11px] text-muted-foreground">
+                {hiddenArchivedCount > 0 && (
+                  <div>
+                    {t(
+                      'externalSessions.archivedHiddenHint',
+                      'Unreferenced archived sessions are hidden. Type a keyword to search all sessions…'
+                    )}
+                  </div>
+                )}
+                {hasMoreSessionsHint && hiddenArchivedCount === 0 && (
+                  <div>
+                    {t(
+                      'externalSessions.typeToSearchMore',
+                      'Type to search all {{count}} sessions…',
+                      {
+                        count: totalSessionsInProject
+                      }
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
         )
       })}
+      {lastSessionIndex < 0 && hiddenArchivedCount > 0 && (
+        <div
+          className={
+            options.length > 0
+              ? 'mt-1 border-t border-border px-2 pt-1.5 pb-1 text-[11px] text-muted-foreground'
+              : 'px-2 py-1 text-[11px] text-muted-foreground'
+          }
+        >
+          {t(
+            'externalSessions.archivedHiddenHint',
+            'Unreferenced archived sessions are hidden. Type a keyword to search all sessions…'
+          )}
+        </div>
+      )}
     </div>
   )
 }

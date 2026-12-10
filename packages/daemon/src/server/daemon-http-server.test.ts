@@ -1,7 +1,11 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CreateProjectResultSchema, MessageSchema } from '@cowoo/shared'
+import {
+  CreateProjectResultSchema,
+  DirectThreadSummariesResponseSchema,
+  MessageSchema
+} from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { ClaudeSdkAdapter } from '@cowoo/agent-engine'
@@ -164,8 +168,31 @@ it('starts Lead familiarization only after confirmation and only once for a proj
   mkdirSync(join(secondRepoPath, '.git'), { recursive: true })
   const runTurn = vi
     .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
-    .mockImplementation(async function* () {
-      yield { type: 'message_delta', text: 'I found the project README.' }
+    .mockImplementation(async function* (input) {
+      const env = input.mcpServers?.find((server) => server.name === 'cowoo')?.env
+      if (!env) throw new Error('Cowoo MCP server missing')
+      const response = await fetch(`${env.COWOO_DAEMON_URL}/api/mcp/call`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.COWOO_DAEMON_TOKEN}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          caller: {
+            projectId: env.COWOO_PROJECT_ID,
+            threadId: env.COWOO_THREAD_ID,
+            agentId: env.COWOO_AGENT_ID,
+            sourceMessageId: env.COWOO_MESSAGE_ID
+          },
+          name: 'send_message',
+          arguments: { text: 'I found the project README.' },
+          invocationId: 'lead-familiarization'
+        })
+      })
+      expect(await response.json()).toMatchObject({
+        content: [{ text: expect.stringContaining('message_id') }]
+      })
+      yield { type: 'message_delta', text: 'Unpublished native final.' }
     })
   const daemon = await startDaemonServer({ cowooHome: home })
 
@@ -267,7 +294,13 @@ it('starts Lead familiarization only after confirmation and only once for a proj
           content: expect.stringContaining('your project lead'),
           status: 'done'
         },
-        { senderType: 'agent', content: 'I found the project README.', status: 'done' }
+        { senderType: 'agent', content: '', status: 'done', turnAnchor: true },
+        {
+          senderType: 'agent',
+          content: 'I found the project README.',
+          status: 'done',
+          turnId: expect.any(String)
+        }
       ])
     )
   } finally {
@@ -318,6 +351,69 @@ describe('daemon HTTP auth and loopback CORS', () => {
       })
       expect(authed.status).toBe(200)
       expect(authed.headers.get('access-control-allow-origin')).toBe('http://localhost:5173')
+    } finally {
+      await daemon.close()
+    }
+  })
+
+  it('enforces auth and query validation on GET /api/direct-threads/summary', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'cowoo-dm-summary-http-'))
+    tempDirs.push(home)
+    const daemon = await startDaemonServer({ cowooHome: home })
+
+    try {
+      const baseUrl = `http://${daemon.host}:${daemon.port}`
+      const authHeaders = {
+        Authorization: `Bearer ${daemon.token}`,
+        'Content-Type': 'application/json'
+      }
+
+      expect((await fetch(`${baseUrl}/api/direct-threads/summary`)).status).toBe(401)
+      expect(
+        (await fetch(`${baseUrl}/api/direct-threads/summary?since=abc`, { headers: authHeaders }))
+          .status
+      ).toBe(400)
+      expect(
+        (await fetch(`${baseUrl}/api/direct-threads/summary?since=-1`, { headers: authHeaders }))
+          .status
+      ).toBe(400)
+      expect(
+        (await fetch(`${baseUrl}/api/direct-threads/summary?since=1.5`, { headers: authHeaders }))
+          .status
+      ).toBe(400)
+      expect(
+        (await fetch(`${baseUrl}/api/direct-threads/summary?since=`, { headers: authHeaders }))
+          .status
+      ).toBe(400)
+
+      const created = CreateProjectResultSchema.parse(
+        await (
+          await fetch(`${baseUrl}/api/projects`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              name: 'SummaryProject',
+              repoPaths: [],
+              defaultWorkspaceMode: 'local'
+            })
+          })
+        ).json()
+      )
+
+      const okRes = await fetch(`${baseUrl}/api/direct-threads/summary?since=0`, {
+        headers: authHeaders
+      })
+      expect(okRes.status).toBe(200)
+      const payload = DirectThreadSummariesResponseSchema.parse(await okRes.json())
+      expect(payload.summaries).toEqual([
+        {
+          threadId: created.thread.id,
+          projectId: created.project.id,
+          agentId: created.manager.id,
+          status: 'idle',
+          recentCompletions: []
+        }
+      ])
     } finally {
       await daemon.close()
     }

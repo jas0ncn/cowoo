@@ -183,4 +183,50 @@ describe('diff-selection-routing', () => {
       originThreadId: 'th-refactor'
     })
   })
+
+  it('excludes archived threads from writable diff routing targets', () => {
+    const hunk = parseUnifiedPatch(samplePatch)[0]!
+    const archivedThread: Thread = {
+      id: 'th-archived',
+      projectId: 'p1',
+      title: 'Archived Chat',
+      workspaceMode: 'local',
+      worktrees: [],
+      pinned: false,
+      status: 'archived',
+      archivedAt: 1000,
+      createdAt: 1,
+      updatedAt: 1
+    }
+    const attrs: GitDiffLineAttribution[] = [
+      {
+        authorKind: 'agent',
+        agentId: 'ag-be',
+        agentName: 'Backend',
+        threadId: 'th-archived',
+        threadTitle: 'Archived Chat',
+        isDirectThread: false,
+        messageId: 'm-be',
+        side: 'new',
+        startLine: 11,
+        endLine: 12,
+        updatedAt: 200
+      }
+    ]
+    const selectedLines = extractSelectedLines(hunk, {
+      hunkIndex: 0,
+      side: 'inline',
+      startIdx: 1,
+      endIdx: 4
+    })
+    const options = resolveDiffRoutingOptions({
+      selectedLines,
+      lineAttributions: attrs,
+      threads: [archivedThread],
+      agents,
+      currentThreadId: 'th-archived',
+      managerAgentId: 'ag-lead'
+    })
+    expect(options).toEqual([])
+  })
 })

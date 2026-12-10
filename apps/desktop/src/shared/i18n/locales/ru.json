@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "Локальная среда совместной разработки с несколькими агентами для разработчиков, работающих с ИИ.",
+    "tagline": "За дело вместе с командой ИИ.",
     "loadingWorkspace": "Загрузка рабочего пространства…"
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "Свернуть боковую панель",
     "expand": "Развернуть боковую панель",
     "reorderProjectHint": "Перетащите или используйте клавиши стрелок",
+    "reorderAgentHint": "Перетащите для сортировки или используйте стрелки",
+    "reorderAgentFailed": "Не удалось сохранить порядок. Изменения отменены.",
+    "agentMovedAnnouncement": "{{name}} перемещён на позицию {{index}} из {{total}}",
     "projects": "Проекты",
     "newProject": "+ Новый",
     "openFolders": "Создать проект из локальных папок",
@@ -58,10 +61,7 @@
     "noThreads": "Пока нет веток обсуждения.",
     "agents": "Агенты",
     "addAgent": "Новый агент",
-    "agentCount": "Агенты: {{count}}",
     "settings": "Настройки",
-    "connecting": "Подключение…",
-    "daemonConnected": "Демон :{{port}}",
     "automations": "Автоматизация",
     "waitingForReply": "Ожидает вашего ответа",
     "unreadReply": "Непрочитанный ответ",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "Пока нет веток задач",
     "noParticipatedThreadsHint": "Упомяните @{{name}} в ветке задачи, чтобы начать совместную работу.",
     "threadStatusRunning": "Выполняется",
-    "threadStatusWaiting": "Ожидает"
+    "threadStatusWaiting": "Ожидает",
+    "dmThinking": "{{name}} · Думает…",
+    "dmThinkingWithUnread": "{{name}} · Думает… (непрочитано: {{count}})",
+    "dmUnread": "{{name}} · Непрочитано: {{count}}",
+    "expandAgentsWithBoth": "Показать всех агентов · думают: {{loading}}, непрочитано: {{unread}}",
+    "expandAgentsWithLoading": "Показать всех агентов · думают: {{loading}}",
+    "expandAgentsWithUnread": "Показать всех агентов · непрочитано: {{unread}}",
+    "projectDmThinking": "Думают: {{count}}",
+    "projectDmUnread": "Непрочитано: {{count}}",
+    "archiveThread": "Архивировать",
+    "unarchiveThread": "Из архива",
+    "archivedThreadsCount": "В архиве ({{count}})",
+    "noActiveThreads": "Нет активных веток",
+    "archiveDisabledBusy": "Ветка выполняется. Дождитесь завершения перед архивацией.",
+    "archiveDirtyTitle": "Несохранённые изменения файлов",
+    "archiveDirtyHint": "В «{{title}}» открыто несохранённых вкладок: {{count}}. Вы сможете просмотреть или вернуть ветку позже. Всё равно архивировать?",
+    "archiveAnyway": "Всё равно архивировать",
+    "archivedToast": "В архиве «{{title}}»",
+    "undoArchive": "Отменить"
   },
   "files": {
     "frontmatter": "Метаданные документа (YAML)",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "Нет прав доступа к этому пути. Проверьте системные разрешения.",
     "errorOpenFailed": "Не удалось открыть этот путь в файловом менеджере"
   },
+  "htmlPreview": {
+    "openInBrowser": "Открыть в браузере",
+    "openInBrowserDirty": "Открыть в браузере (откроет сохранённую версию)",
+    "linkTooltipHint": "Клик — предпросмотр · Shift+клик — открыть в браузере",
+    "openedSavedToast": "Есть несохранённые изменения; открыта сохранённая версия на диске",
+    "sandboxNotice": "Активен изолированный предпросмотр. Для внешних ссылок, cookies и печати откройте файл в браузере.",
+    "unavailableHint": "Этот HTML-файл превышает лимит встроенного предпросмотра или не может быть отображён внутри панели. Откройте его в браузере по умолчанию.",
+    "errorNotHtml": "В браузере можно открывать только локальные HTML-файлы",
+    "errorOpenFailed": "Не удалось открыть этот файл в браузере"
+  },
   "trace": {
     "workDuration": "Время работы: {{duration}}",
     "commands_one": "Выполнена {{count}} команда",
@@ -164,7 +192,9 @@
     "toolRanCommand": "Выполнена команда",
     "toolReadMemory": "Прочитана память",
     "toolHandedOffTo": "Передано",
-    "toolHandedOff": "Задача передана"
+    "toolHandedOff": "Задача передана",
+    "toolCreatedAgent": "Создан агент",
+    "toolBrowsed": "Использован браузер"
   },
   "reasoning": {
     "title": "Уровень рассуждений",
@@ -180,6 +210,9 @@
     "ultra": "Сверхвысокий"
   },
   "workspace": {
+    "threadCreatedFrom": "Создано агентом {{agent}} из <sourceLink>{{thread}}</sourceLink>.",
+    "threadCreatedFromDirect": "Создано из личного чата с <sourceLink>{{agent}}</sourceLink>.",
+    "threadLinkUnavailable": "Эта ветка недоступна.",
     "welcomeTitle": "Рабочее пространство Cowoo",
     "localEngines": "Проверка локальных движков",
     "installed": "Установлен",
@@ -188,7 +221,6 @@
     "assignTo": "Назначить",
     "addAssignee": "Добавить получателя",
     "removeAssignee": "Удалить {{name}}",
-    "assignedTo": "Назначено",
     "mentionHeader": "Упомянуть агента, навык, файл или папку",
     "mentionAgent": "Упомянуть агента (@)",
     "contextWindow": "Контекстное окно",
@@ -250,7 +282,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "Создать рабочие деревья",
     "updateButton": "Обновить рабочие деревья",
-    "switchToLocal": "Перейти в локальный режим и удалить рабочие деревья"
+    "switchToLocal": "Перейти в локальный режим и удалить рабочие деревья",
+    "archivedReadOnlyHint": "Ветка в архиве. Worktree сохранены на диске и заблокированы для чтения. Верните из архива для изменений."
   },
   "diff": {
     "toggleButton": "Различия",
@@ -305,7 +338,6 @@
     "agentGroupUnattributed": "Локальные / Без автора",
     "originDirect": "Личный чат",
     "originThread": "Ветка",
-    "sharedEditBadge": "Общий",
     "removeRef": "Удалить ссылку на diff",
     "jumpToDiff": "Перейти",
     "selectionActions": "Действия с выделением diff",
@@ -347,7 +379,7 @@
     "pendingQueue": "Ожидают: {{count}}",
     "approvalTitle": "Запрос разрешения",
     "allowOnce": "Разрешить один раз",
-    "allowSession": "Разрешить на время сеанса",
+    "allowSite": "Всегда разрешать этот сайт",
     "deny": "Отклонить",
     "showDetails": "Показать подробности",
     "hideDetails": "Скрыть подробности",
@@ -426,7 +458,7 @@
     "language": "Язык",
     "languageSystem": "По умолчанию в системе",
     "languageEnglish": "English",
-    "engines": "Обнаруженные движки для программирования",
+    "engines": "Обнаруженные движки",
     "refreshClis": "Обновить",
     "skillsNav": "Навыки",
     "skillsScopeTabs": "Область действия навыка",
@@ -529,11 +561,6 @@
     "notifyModeOff": "Выкл.",
     "notifyModeWhenUnfocused": "Когда окно неактивно",
     "notifyModeAlways": "Всегда",
-    "composerDispatch": "Назначение задач",
-    "composerDispatchHint": "Выберите, как адресовать агентов: явная строка получателей или быстрые @-упоминания в сообщении.",
-    "composerDispatchAssignee": "Явный получатель",
-    "composerDispatchMention": "Быстрое @-упоминание",
-    "chatNav": "Чат",
     "chat": "Чат",
     "composerGroup": "Composer",
     "connectorsNav": "Коннекторы"
@@ -571,9 +598,6 @@
     "modeLabel": "Режим рабочего пространства по умолчанию",
     "modeLocalDesc": "Агенты работают непосредственно в связанных папках.",
     "modeWorktreeDesc": "Изолировать репозитории Git в рабочих деревьях для каждой ветки обсуждения.",
-    "foldersLabel": "Связанные папки и репозитории Git",
-    "addFolders": "Добавить папки",
-    "emptyFolders": "Свяжите локальные папки или репозитории Git (необязательно)",
     "removeFolder": "Убрать папку",
     "createButton": "Готово",
     "welcomeTitle": "Добро пожаловать в {{projectName}}",
@@ -652,7 +676,6 @@
     "avatarTextLimit": "Макс. {{count}} симв.",
     "avatarFileError": "Выберите изображение PNG, JPEG или WebP размером до 8 МБ.",
     "profileDocuments": "Документы агента",
-    "tasks": "Ветки обсуждения",
     "scopeUnset": "Обязанности пока не назначены.",
     "configure": "Настроить",
     "directChat": "Личный чат",
@@ -663,10 +686,9 @@
     "noEnabledEngine": "Нет доступных включённых CLI",
     "createTitle": "Создать агента проекта",
     "nameLabel": "Имя агента",
-    "engineLabel": "Движок для программирования",
+    "engineLabel": "Движок",
     "modelLabel": "Модель",
     "defaultModel": "По умолчанию для движка",
-    "defaultModelNamed": "По умолчанию ({{model}})",
     "searchModels": "Поиск моделей",
     "noModelsFound": "Модели не найдены",
     "createDescription": "Выберите аватар и имя, затем определите роль агента в личном чате.",
@@ -674,10 +696,7 @@
     "createOnly": "Создать агента",
     "inspectorSubtitle": "Просмотр и редактирование профиля агента и его памяти в Markdown.",
     "scopeSummary": "Обязанности агента",
-    "runLearnTitle": "Обновить через /learn",
-    "learnRefreshPlaceholder": "Тема для /learn…",
     "genericName": "Агент",
-    "scopePlaceholder": "Краткое описание в одну строку для команды…",
     "projectManager": "Менеджер проекта"
   },
   "welcome": {
@@ -903,7 +922,8 @@
     "mentionGroupTitle": "Сессии",
     "searchPlaceholder": "Поиск внешних сессий…",
     "emptyGlobal": "Внешние сессии не найдены.",
-    "filterAll": "Все"
+    "filterAll": "Все",
+    "archivedHiddenHint": "Неупомянутые архивные сессии скрыты. Введите ключевое слово для поиска по всем сессиям…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -993,6 +1013,11 @@
     "queueCount_many": "{{count}} файлов",
     "noticePartialSummary_few": "Добавлено {{added}} файла; пропущено {{skipped}}:",
     "noticePartialSummary_many": "Добавлено {{added}} файлов; пропущено {{skipped}}:"
+  },
+  "thread": {
+    "archivedBadge": "В архиве",
+    "archivedBannerTitle": "Ветка в архиве (только чтение)",
+    "archivedBannerDescription": "Сообщения, вложения и Git worktree сохранены. Верните ветку из архива, чтобы продолжить общение."
   },
   "connectors": {
     "active": "Активен",

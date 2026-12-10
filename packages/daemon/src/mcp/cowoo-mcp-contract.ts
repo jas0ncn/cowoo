@@ -1,4 +1,3 @@
-import { CreateHandoffInputSchema } from '@cowoo/shared'
 import { z } from 'zod'
 
 export const UpdateIdentityToolInputSchema = z.object({
@@ -23,8 +22,6 @@ export const SetupThreadWorktreeToolInputSchema = z.object({
   repos: z.array(z.string().trim().min(1)).min(1),
   branch_name: z.string().trim().min(1).max(120)
 })
-
-export const HandoffToAgentToolInputSchema = CreateHandoffInputSchema
 
 export const SetThreadTitleInputSchema = z.object({ title: z.string().trim().min(1).max(120) })
 
@@ -62,14 +59,6 @@ export const ListProjectWorkToolInputSchema = z.object({
   include_archived: z.boolean().optional()
 })
 
-export const ReadAgentThreadWorkToolInputSchema = z.object({
-  thread_id: z.string().trim().min(1).max(200),
-  agent_id: z.string().trim().min(1).max(200),
-  mode: WorkViewModeSchema.default('recent'),
-  start_message: z.number().int().positive().optional(),
-  limit: z.number().int().min(1).max(40).optional()
-})
-
 export const ListThreadAttachmentsToolInputSchema = z.object({})
 
 export const ReadThreadAttachmentToolInputSchema = z.object({
@@ -85,14 +74,34 @@ export const SearchThreadAttachmentToolInputSchema = z.object({
   max_matches: z.number().int().min(1).max(50).optional()
 })
 
+export const PublicationTextSchema = z
+  .string()
+  .min(1)
+  .max(200_000)
+  .refine((text) => Boolean(text.trim()))
+
+export const CreateAgentThreadToolInputSchema = z.strictObject({
+  title: z.string().trim().min(1).max(120),
+  opening_messages: z
+    .array(PublicationTextSchema)
+    .max(20)
+    .optional()
+    .describe(
+      'Ordered Markdown messages. Each wakes only the first agent mentioned with @Name or <mention>@Name</mention>. Example: @Next Say hi.'
+    )
+})
+
 export const COWOO_MCP_TOOL_NAMES = {
   setThreadTitle: 'set_thread_title',
+  sendMessage: 'send_message',
+  createThread: 'create_thread',
+  readCurrentThreadMessages: 'read_current_thread_messages',
+  readThreadMessages: 'read_thread_messages',
   updateIdentity: 'update_identity',
   writeMemory: 'write_memory',
   readMemory: 'read_memory',
   listMemories: 'list_memories',
   deleteMemory: 'delete_memory',
-  handoffToAgent: 'handoff_to_agent',
   createAgent: 'create_agent',
   setupThreadWorktree: 'setup_thread_worktree',
   readSessionContext: 'read_session_context',
@@ -100,7 +109,6 @@ export const COWOO_MCP_TOOL_NAMES = {
   listMyWork: 'list_my_work',
   readMyThreadWork: 'read_my_thread_work',
   listProjectWork: 'list_project_work',
-  readAgentThreadWork: 'read_agent_thread_work',
   listThreadAttachments: 'list_thread_attachments',
   readThreadAttachment: 'read_thread_attachment',
   searchThreadAttachment: 'search_thread_attachment'

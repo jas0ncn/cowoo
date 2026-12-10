@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { runExternalSchemaMigrations } from './external-migrations.js'
+import { runPostCoreMigrations } from './post-core-migrations.js'
 import { withTransaction } from './row-mappers.js'
 
 const INITIAL_SCHEMA_SQL = `
@@ -106,6 +106,14 @@ export class CowooDatabase {
     this.migrate()
   }
 
+  private runSqlMigration(version: number, sql: string): void {
+    withTransaction(this.db, () => {
+      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = ?').get(version)) return
+      this.db.exec(sql)
+      this.db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(version, Date.now())
+    })
+  }
+
   private migrate(): void {
     withTransaction(this.db, () => {
       this.db.exec(INITIAL_SCHEMA_SQL)
@@ -131,41 +139,27 @@ export class CowooDatabase {
       `)
       record.run(2, Date.now())
     })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 3').get()) return
-      this.db
-        .exec(`ALTER TABLE threads ADD COLUMN direct_agent_id TEXT REFERENCES agents(id) ON DELETE CASCADE;
-        CREATE UNIQUE INDEX idx_direct_thread ON threads(project_id, direct_agent_id) WHERE direct_agent_id IS NOT NULL`)
-      this.db.prepare('INSERT INTO schema_migrations VALUES (3, ?)').run(Date.now())
-    })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 4').get()) return
-      this.db.exec('ALTER TABLE threads ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0')
-      this.db.prepare('INSERT INTO schema_migrations VALUES (4, ?)').run(Date.now())
-    })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 5').get()) return
-      this.db.exec('ALTER TABLE agents ADD COLUMN archived_at INTEGER')
-      this.db.prepare('INSERT INTO schema_migrations VALUES (5, ?)').run(Date.now())
-    })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 6').get()) return
-      this.db.exec("ALTER TABLE messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]'")
-      this.db.prepare('INSERT INTO schema_migrations VALUES (6, ?)').run(Date.now())
-    })
-    withTransaction(this.db, () => {
-      if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 7').get()) return
-      this.db.exec(`
-        UPDATE handoff_events SET status = 'queued'
+    this.runSqlMigration(
+      3,
+      `ALTER TABLE threads ADD COLUMN direct_agent_id TEXT REFERENCES agents(id) ON DELETE CASCADE;
+       CREATE UNIQUE INDEX idx_direct_thread ON threads(project_id, direct_agent_id) WHERE direct_agent_id IS NOT NULL`
+    )
+    this.runSqlMigration(4, 'ALTER TABLE threads ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0')
+    this.runSqlMigration(5, 'ALTER TABLE agents ADD COLUMN archived_at INTEGER')
+    this.runSqlMigration(
+      6,
+      "ALTER TABLE messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]'"
+    )
+    this.runSqlMigration(
+      7,
+      `UPDATE handoff_events SET status = 'queued'
         WHERE status = 'pending_confirm' AND thread_id IN (
           SELECT id FROM threads WHERE auto_relay = 0 AND direct_agent_id IS NULL
         );
         UPDATE threads SET status = 'idle'
         WHERE status = 'paused_guard' AND auto_relay = 0 AND direct_agent_id IS NULL;
-        ALTER TABLE threads DROP COLUMN auto_relay;
-      `)
-      this.db.prepare('INSERT INTO schema_migrations VALUES (7, ?)').run(Date.now())
-    })
+        ALTER TABLE threads DROP COLUMN auto_relay;`
+    )
     withTransaction(this.db, () => {
       if (this.db.prepare('SELECT 1 FROM schema_migrations WHERE version = 8').get()) return
       const now = Date.now()
@@ -354,7 +348,7 @@ export class CowooDatabase {
       `)
       this.db.prepare('INSERT INTO schema_migrations VALUES (19, ?)').run(Date.now())
     })
-    runExternalSchemaMigrations(this.db)
+    runPostCoreMigrations(this.db)
   }
 
   close(): void {

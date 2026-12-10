@@ -6,8 +6,11 @@ import {
   type TransportKind
 } from '@cowoo/shared'
 import { createEngineAdapters, splitCliArgs, type AgentEngineAdapter } from '@cowoo/agent-engine'
-import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
-import { currentAgentPermission, currentAgentTurnModel } from '../orchestrator/thread-turn-input.js'
+import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import {
+  currentAgentPermission,
+  currentAgentTurnModel
+} from '../agents/agent-engine-preferences.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { DaemonLogWriter } from '../server/daemon-log.js'
 import { fileWorkspace } from '../workspace/thread-workspace.js'

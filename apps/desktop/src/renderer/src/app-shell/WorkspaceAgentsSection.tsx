@@ -1,12 +1,16 @@
-import { engineDisplayName } from '@cowoo/shared'
-import { MessageSquare, Pencil, Plus } from 'lucide-react'
+import type { Agent } from '@cowoo/shared'
+import { Plus } from 'lucide-react'
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { EngineIcon } from '@/components/agents/EngineLabel'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentReorderErrorBanner } from '@/components/agents/AgentReorderErrorBanner'
+import { buildFullActiveOrder } from '@/components/agents/agent-sort-geometry'
+import { useAgentPointerSort } from '@/components/agents/use-agent-pointer-sort'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/class-names'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
+import { WorkspaceAgentCard, WorkspaceAgentCardOverlay } from './WorkspaceAgentCard'
 
 interface WorkspaceAgentsSectionProps {
   readonly projectId: string | null
@@ -18,83 +22,120 @@ export function WorkspaceAgentsSection({ projectId }: WorkspaceAgentsSectionProp
     projectId ? (s.agentsByProject[projectId] ?? EMPTY_AGENTS) : EMPTY_AGENTS
   )
   const { inspectAgent } = useUiShellStore.getState()
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [announcement, setAnnouncement] = useState('')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const activeAgents = useMemo(() => agents.filter((agent) => agent.archivedAt == null), [agents])
+  const agentsById = useMemo(
+    () => new Map(activeAgents.map((agent) => [agent.id, agent])),
+    [activeAgents]
+  )
+  const activeIds = useMemo(() => activeAgents.map((agent) => agent.id), [activeAgents])
+  const canSort = Boolean(projectId) && activeAgents.length >= 2
+
+  const commitOrder = useCallback(
+    (nextIds: string[]) => {
+      if (!projectId) return
+      setErrorMessage(null)
+      void useWorkspaceStore
+        .getState()
+        .reorderProjectAgents(projectId, nextIds)
+        .catch(() => {
+          setErrorMessage(t('sidebar.reorderAgentFailed', 'Failed to save order. Reverted.'))
+        })
+    },
+    [projectId, t]
+  )
+
+  const { drag, overlayRef, previewIds, startPointerDown } = useAgentPointerSort({
+    mode: 'vertical',
+    fullActiveIds: activeIds,
+    visibleIds: activeIds,
+    disabled: !canSort,
+    containerRef,
+    onCommit: commitOrder
+  })
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>, agent: Agent) => {
+      if (!canSort) return
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+      const currentIndex = activeIds.indexOf(agent.id)
+      const delta = event.key === 'ArrowUp' ? -1 : 1
+      const nextIndex = currentIndex + delta
+      if (currentIndex === -1 || nextIndex < 0 || nextIndex >= activeIds.length) return
+      event.preventDefault()
+      commitOrder(buildFullActiveOrder(activeIds, activeIds, agent.id, nextIndex))
+      setAnnouncement(
+        t('sidebar.agentMovedAnnouncement', {
+          name: agent.name,
+          index: nextIndex + 1,
+          total: activeIds.length,
+          defaultValue: '{{name}} moved to position {{index}} of {{total}}'
+        })
+      )
+      window.requestAnimationFrame(() => {
+        containerRef.current
+          ?.querySelector<HTMLButtonElement>(
+            `[data-agent-sort-id="${CSS.escape(agent.id)}"] [data-agent-sort-handle="true"]`
+          )
+          ?.focus()
+      })
+    },
+    [activeIds, canSort, commitOrder, t]
+  )
+
+  const draggedAgent = drag ? (agentsById.get(drag.draggedId) ?? null) : null
 
   return (
     <section>
       <h2 className="mb-2 text-xs font-medium text-muted-foreground">{t('sidebar.agents')}</h2>
-      <div className="space-y-1">
-        {agents
-          .filter((agent) => agent.archivedAt == null)
-          .map((agent) => {
-            const summary = agent.scopeSummary.trim()
-            const meta = [
-              agent.engine.startsWith('custom:')
-                ? engineDisplayName(agent.engine)
-                : t(`engineNames.${agent.engine}`),
-              agent.model,
-              summary || null
-            ]
-              .filter(Boolean)
-              .join(' · ')
+      <div ref={containerRef} className="space-y-1">
+        {previewIds.map((id) => {
+          const agent = agentsById.get(id)
+          if (!agent) return null
+          if (drag && drag.draggedId === id) {
             return (
               <div
-                key={agent.id}
-                className="group flex h-12 w-full items-center justify-between gap-3"
+                key={id}
+                data-agent-sort-item="true"
+                className="relative -ml-5 -mr-2 h-12 rounded-lg border border-dashed border-brand/55 bg-brand-soft"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <AgentAvatar agent={agent} size="sm" />
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm font-medium text-foreground">
-                      {agent.name}
-                    </span>
-                    <span
-                      title={meta}
-                      className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
-                    >
-                      <EngineIcon engine={agent.engine} />
-                      <span className="truncate">{meta}</span>
-                    </span>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t('common.edit', 'Edit')}
-                        onClick={() => projectId && inspectAgent({ projectId, agentId: agent.id })}
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        <Pencil className="size-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">{t('common.edit', 'Edit')}</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t('agent.directChat')}
-                        onClick={() =>
-                          projectId &&
-                          void useWorkspaceStore.getState().openDirectChat(projectId, agent.id)
-                        }
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        <MessageSquare className="size-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">{t('agent.directChat')}</TooltipContent>
-                  </Tooltip>
-                </div>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-brand-text',
+                    drag.targetIndex > drag.sourceIndex ? '-bottom-0.5' : '-top-0.5'
+                  )}
+                />
               </div>
             )
-          })}
+          }
+          return (
+            <WorkspaceAgentCard
+              key={agent.id}
+              agent={agent}
+              canSort={canSort}
+              isDraggingAny={drag !== null}
+              onHandlePointerDown={(event) => startPointerDown(event, agent.id)}
+              onHandleKeyDown={(event) => handleKeyDown(event, agent)}
+              onEdit={() => projectId && inspectAgent({ projectId, agentId: agent.id })}
+              onDirectChat={() =>
+                projectId && void useWorkspaceStore.getState().openDirectChat(projectId, agent.id)
+              }
+            />
+          )
+        })}
       </div>
+      <span className="sr-only" aria-live="polite">
+        {announcement}
+      </span>
+      <AgentReorderErrorBanner
+        message={errorMessage}
+        onDismiss={() => setErrorMessage(null)}
+        className="mt-2"
+      />
       {!projectId && (
         <Button
           variant="ghost"
@@ -105,6 +146,18 @@ export function WorkspaceAgentsSection({ projectId }: WorkspaceAgentsSectionProp
           {t('project.createTitle')}
         </Button>
       )}
+      {drag &&
+        draggedAgent &&
+        createPortal(
+          <div ref={overlayRef} className="pointer-events-none fixed top-0 left-0 z-[9999]">
+            <WorkspaceAgentCardOverlay
+              agent={draggedAgent}
+              width={drag.itemWidth}
+              isOverValidZone={drag.isOverValidZone}
+            />
+          </div>,
+          document.body
+        )}
     </section>
   )
 }

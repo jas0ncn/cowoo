@@ -1,5 +1,5 @@
-import { displayWorkspacePath, type WorkspaceFileEntry } from '@cowoo/shared'
-import { Copy, FolderOpen } from 'lucide-react'
+import { displayWorkspacePath, isLocalHtmlFilePath, type WorkspaceFileEntry } from '@cowoo/shared'
+import { Copy, FolderOpen, Globe } from 'lucide-react'
 import { ContextMenu } from 'radix-ui'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,8 @@ import {
   isDesktopFileManagerAvailable,
   resolveFileManagerMode
 } from './file-manager-labels'
+import { isDesktopHtmlBrowserAvailable } from './html-browser-labels'
+import { useOpenHtmlInBrowser } from './use-open-html-in-browser'
 import { useOpenInFileManager } from './use-open-in-file-manager'
 import type { BrowserWorkspace } from './use-workspace-file-request'
 
@@ -29,7 +31,10 @@ export function FileTreeRowContextMenu({
 }) {
   const { t } = useTranslation()
   const openInFileManager = useOpenInFileManager()
+  const openHtmlInBrowser = useOpenHtmlInBrowser()
   const desktopAvailable = isDesktopFileManagerAvailable()
+  const canOpenHtmlInBrowser =
+    !entry.directory && isLocalHtmlFilePath(entry.name) && isDesktopHtmlBrowserAvailable()
   const mode = resolveFileManagerMode(entry.name, entry.directory)
   const displayPath = displayWorkspacePath(entry.path)
 
@@ -42,6 +47,24 @@ export function FileTreeRowContextMenu({
           collisionPadding={8}
           className="z-50 min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
         >
+          {canOpenHtmlInBrowser && (
+            <ContextMenu.Item
+              className={MENU_ITEM_CLASS}
+              onSelect={() => {
+                onActionComplete?.()
+                void openHtmlInBrowser({
+                  workspace,
+                  path: entry.path,
+                  displayPath
+                })
+              }}
+            >
+              <Globe className="size-3.5 shrink-0" />
+              <span className="whitespace-nowrap">
+                {t('htmlPreview.openInBrowser', 'Open in browser')}
+              </span>
+            </ContextMenu.Item>
+          )}
           {desktopAvailable && (
             <ContextMenu.Item
               className={MENU_ITEM_CLASS}

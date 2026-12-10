@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "สภาพแวดล้อมการพัฒนาในเครื่องสำหรับนักพัฒนาที่ใช้ AI และทำงานร่วมกับเอเจนต์หลายตัว",
+    "tagline": "ลุยงานไปด้วยกันกับทีม AI ของคุณ",
     "loadingWorkspace": "กำลังโหลดพื้นที่ทำงาน…"
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "ยุบแถบด้านข้าง",
     "expand": "ขยายแถบด้านข้าง",
     "reorderProjectHint": "ลากหรือใช้ปุ่มลูกศรเพื่อย้าย",
+    "reorderAgentHint": "ลากเพื่อจัดลำดับใหม่ หรือใช้ปุ่มลูกศร",
+    "reorderAgentFailed": "บันทึกลำดับไม่สำเร็จ คืนค่าเดิมแล้ว",
+    "agentMovedAnnouncement": "ย้าย {{name}} ไปยังตำแหน่งที่ {{index}} จาก {{total}}",
     "projects": "โปรเจกต์",
     "newProject": "+ สร้างใหม่",
     "openFolders": "สร้างโปรเจกต์จากโฟลเดอร์ในเครื่อง",
@@ -58,10 +61,7 @@
     "noThreads": "ยังไม่มีเธรด",
     "agents": "เอเจนต์",
     "addAgent": "เอเจนต์ใหม่",
-    "agentCount": "เอเจนต์ {{count}} ตัว",
     "settings": "การตั้งค่า",
-    "connecting": "กำลังเชื่อมต่อ…",
-    "daemonConnected": "ดีมอน :{{port}}",
     "automations": "ระบบอัตโนมัติ",
     "waitingForReply": "กำลังรอคำตอบของคุณ",
     "unreadReply": "มีคำตอบที่ยังไม่ได้อ่าน",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "ยังไม่มีเธรดงาน",
     "noParticipatedThreadsHint": "กล่าวถึง @{{name}} ในเธรดงานเพื่อเริ่มทำงานร่วมกัน",
     "threadStatusRunning": "กำลังทำงาน",
-    "threadStatusWaiting": "รอการยืนยัน"
+    "threadStatusWaiting": "รอการยืนยัน",
+    "dmThinking": "{{name}} · กำลังคิด…",
+    "dmThinkingWithUnread": "{{name}} · กำลังคิด… (ยังไม่ได้อ่าน {{count}})",
+    "dmUnread": "{{name}} · ยังไม่ได้อ่าน {{count}}",
+    "expandAgentsWithBoth": "แสดงเอเจนต์ทั้งหมด · กำลังคิด {{loading}}, ยังไม่ได้อ่าน {{unread}}",
+    "expandAgentsWithLoading": "แสดงเอเจนต์ทั้งหมด · กำลังคิด {{loading}}",
+    "expandAgentsWithUnread": "แสดงเอเจนต์ทั้งหมด · ยังไม่ได้อ่าน {{unread}}",
+    "projectDmThinking": "กำลังคิด {{count}}",
+    "projectDmUnread": "ยังไม่ได้อ่าน {{count}}",
+    "archiveThread": "เก็บถาวร",
+    "unarchiveThread": "เลิกเก็บถาวร",
+    "archivedThreadsCount": "เก็บถาวรแล้ว ({{count}})",
+    "noActiveThreads": "ไม่มีเธรดที่ใช้งานอยู่",
+    "archiveDisabledBusy": "เธรดกำลังทำงาน กรุณารอให้เสร็จสิ้นก่อนเก็บถาวร",
+    "archiveDirtyTitle": "มีการแก้ไขไฟล์ที่ยังไม่ได้บันทึก",
+    "archiveDirtyHint": "\"{{title}}\" มีแท็บไฟล์ที่ยังไม่ได้บันทึก {{count}} แท็บ คุณยังคงดูหรือเลิกเก็บถาวรได้ภายหลัง ต้องการเก็บถาวรต่อหรือไม่?",
+    "archiveAnyway": "เก็บถาวรต่อไป",
+    "archivedToast": "เก็บถาวร \"{{title}}\" แล้ว",
+    "undoArchive": "เลิกทำ"
   },
   "files": {
     "frontmatter": "ข้อมูลเมตาของเอกสาร (YAML)",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "ไม่มีสิทธิ์เข้าถึงเส้นทางนี้ โปรดตรวจสอบสิทธิ์ของระบบ",
     "errorOpenFailed": "ไม่สามารถเปิดเส้นทางนี้ในตัวจัดการไฟล์ได้"
   },
+  "htmlPreview": {
+    "openInBrowser": "เปิดในเบราว์เซอร์",
+    "openInBrowserDirty": "เปิดในเบราว์เซอร์ (เปิดเวอร์ชันที่บันทึกไว้)",
+    "linkTooltipHint": "คลิกเพื่อดูตัวอย่าง · Shift+คลิกเพื่อเปิดในเบราว์เซอร์",
+    "openedSavedToast": "มีการแก้ไขที่ยังไม่บันทึก เปิดเวอร์ชันที่บันทึกไว้บนดิสก์แล้ว",
+    "sandboxNotice": "กำลังแสดงตัวอย่างในแซนด์บ็อกซ์ เปิดในเบราว์เซอร์สำหรับลิงก์ภายนอก คุกกี้ หรือการพิมพ์",
+    "unavailableHint": "ไฟล์ HTML นี้มีขนาดเกินขีดจำกัดการแสดงตัวอย่างในตัวหรือไม่สามารถเรนเดอร์ในแผงได้ โปรดเปิดในเบราว์เซอร์เริ่มต้นแทน",
+    "errorNotHtml": "สามารถเปิดได้เฉพาะไฟล์ HTML ในเครื่องด้วยเบราว์เซอร์เท่านั้น",
+    "errorOpenFailed": "ไม่สามารถเปิดไฟล์นี้ในเบราว์เซอร์ได้"
+  },
   "trace": {
     "workDuration": "เวลาที่ใช้ทำงาน {{duration}}",
     "commands_one": "เรียกใช้ {{count}} คำสั่ง",
@@ -156,7 +184,9 @@
     "toolRanCommand": "เรียกใช้คำสั่ง",
     "toolReadMemory": "อ่านความจำ",
     "toolHandedOffTo": "ส่งต่อให้",
-    "toolHandedOff": "ส่งต่องานแล้ว"
+    "toolHandedOff": "ส่งต่องานแล้ว",
+    "toolCreatedAgent": "สร้างเอเจนต์",
+    "toolBrowsed": "ใช้เบราว์เซอร์"
   },
   "reasoning": {
     "title": "ระดับการคิด",
@@ -172,6 +202,9 @@
     "ultra": "สูงสุดพิเศษ"
   },
   "workspace": {
+    "threadCreatedFrom": "สร้างโดย {{agent}} จาก <sourceLink>{{thread}}</sourceLink>",
+    "threadCreatedFromDirect": "สร้างจากแชทส่วนตัวกับ <sourceLink>{{agent}}</sourceLink>",
+    "threadLinkUnavailable": "ไม่สามารถเปิดเธรดนี้ได้",
     "welcomeTitle": "พื้นที่ทำงาน Cowoo",
     "localEngines": "ตรวจหาเอนจินในเครื่อง",
     "installed": "ติดตั้งแล้ว",
@@ -180,7 +213,6 @@
     "assignTo": "มอบหมายให้",
     "addAssignee": "เพิ่มผู้รับ",
     "removeAssignee": "ลบ {{name}}",
-    "assignedTo": "มอบหมายให้",
     "mentionHeader": "กล่าวถึงเอเจนต์ ทักษะ ไฟล์ หรือโฟลเดอร์",
     "mentionAgent": "กล่าวถึงเอเจนต์ (@)",
     "contextWindow": "หน้าต่างบริบท",
@@ -242,7 +274,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "สร้างเวิร์กทรี",
     "updateButton": "อัปเดตเวิร์กทรี",
-    "switchToLocal": "เปลี่ยนเป็นโหมดในเครื่องและลบเวิร์กทรี"
+    "switchToLocal": "เปลี่ยนเป็นโหมดในเครื่องและลบเวิร์กทรี",
+    "archivedReadOnlyHint": "เธรดนี้ถูกเก็บถาวรแล้ว Worktree ยังคงอยู่บนดิสก์และถูกล็อกเป็นโหมดอ่านอย่างเดียว เลิกเก็บถาวรเพื่อแก้ไข"
   },
   "diff": {
     "toggleButton": "ส่วนต่าง",
@@ -297,7 +330,6 @@
     "agentGroupUnattributed": "โลคัล / ไม่ระบุผู้แก้",
     "originDirect": "แชทส่วนตัว",
     "originThread": "เธรด",
-    "sharedEditBadge": "แก้ร่วมกัน",
     "removeRef": "ลบการอ้างอิง diff",
     "jumpToDiff": "ไปยังตำแหน่ง",
     "selectionActions": "การทำงานกับส่วนที่เลือก",
@@ -339,7 +371,7 @@
     "pendingQueue": "รอดำเนินการ {{count}} รายการ",
     "approvalTitle": "คำขอสิทธิ์",
     "allowOnce": "อนุญาตครั้งเดียว",
-    "allowSession": "อนุญาตตลอดเซสชันนี้",
+    "allowSite": "อนุญาตไซต์นี้เสมอ",
     "deny": "ปฏิเสธ",
     "showDetails": "แสดงรายละเอียด",
     "hideDetails": "ซ่อนรายละเอียด",
@@ -418,7 +450,7 @@
     "language": "ภาษา",
     "languageSystem": "ค่าเริ่มต้นของระบบ",
     "languageEnglish": "English",
-    "engines": "เอนจินเขียนโค้ดที่ตรวจพบ",
+    "engines": "เอนจินที่ตรวจพบ",
     "refreshClis": "รีเฟรช",
     "skillsNav": "ทักษะ",
     "skillsScopeTabs": "ขอบเขตทักษะ",
@@ -521,11 +553,6 @@
     "notifyModeOff": "ปิด",
     "notifyModeWhenUnfocused": "เมื่อหน้าต่างไม่ถูกโฟกัส",
     "notifyModeAlways": "เสมอ",
-    "composerDispatch": "วิธีการมอบหมายงาน",
-    "composerDispatchHint": "เลือกวิธีระบุเอเจนต์: แถวผู้รับที่ชัดเจน หรือการกล่าวถึง @ แบบเร็วในข้อความ",
-    "composerDispatchAssignee": "ผู้รับที่ชัดเจน",
-    "composerDispatchMention": "กล่าวถึง @ แบบเร็ว",
-    "chatNav": "แชต",
     "chat": "แชต",
     "composerGroup": "Composer",
     "connectorsNav": "ตัวเชื่อมต่อ"
@@ -563,9 +590,6 @@
     "modeLabel": "โหมดพื้นที่ทำงานเริ่มต้น",
     "modeLocalDesc": "เอเจนต์ทำงานในโฟลเดอร์ที่เชื่อมโยงโดยตรง",
     "modeWorktreeDesc": "แยกที่เก็บ Git เป็นเวิร์กทรีของแต่ละเธรด",
-    "foldersLabel": "โฟลเดอร์และที่เก็บ Git ที่เชื่อมโยง",
-    "addFolders": "เพิ่มโฟลเดอร์",
-    "emptyFolders": "เชื่อมโยงโฟลเดอร์ในเครื่องหรือที่เก็บ Git (ไม่บังคับ)",
     "removeFolder": "นำโฟลเดอร์ออก",
     "createButton": "เสร็จสิ้น",
     "welcomeTitle": "ยินดีต้อนรับสู่ {{projectName}}",
@@ -644,7 +668,6 @@
     "avatarTextLimit": "สูงสุด {{count}} อักขระ",
     "avatarFileError": "เลือกภาพ PNG, JPEG หรือ WebP ขนาดไม่เกิน 8 MB",
     "profileDocuments": "เอกสารของเอเจนต์",
-    "tasks": "เธรด",
     "scopeUnset": "ยังไม่ได้กำหนดหน้าที่รับผิดชอบ",
     "configure": "กำหนดค่า",
     "directChat": "แชตโดยตรง",
@@ -655,10 +678,9 @@
     "noEnabledEngine": "ไม่มี CLI ที่เปิดใช้งานให้เลือก",
     "createTitle": "สร้างเอเจนต์ของโปรเจกต์",
     "nameLabel": "ชื่อเอเจนต์",
-    "engineLabel": "เอนจินเขียนโค้ด",
+    "engineLabel": "เอนจิน",
     "modelLabel": "โมเดล",
     "defaultModel": "ค่าเริ่มต้นของเอนจิน",
-    "defaultModelNamed": "ค่าเริ่มต้น ({{model}})",
     "searchModels": "ค้นหาโมเดล",
     "noModelsFound": "ไม่พบโมเดล",
     "createDescription": "เลือกภาพแทนตัวและชื่อ แล้วกำหนดบทบาทของเอเจนต์ในแชตโดยตรง",
@@ -666,10 +688,7 @@
     "createOnly": "สร้างเอเจนต์",
     "inspectorSubtitle": "ดูหรือแก้ไขโปรไฟล์ของเอเจนต์และความจำในรูปแบบ Markdown",
     "scopeSummary": "หน้าที่ของเอเจนต์",
-    "runLearnTitle": "อัปเดตด้วย /learn",
-    "learnRefreshPlaceholder": "หัวข้อสำหรับ /learn…",
     "genericName": "เอเจนต์",
-    "scopePlaceholder": "สรุปหนึ่งบรรทัดให้เพื่อนร่วมทีมเห็น…",
     "projectManager": "ผู้จัดการโปรเจกต์"
   },
   "welcome": {
@@ -895,7 +914,8 @@
     "mentionGroupTitle": "เซสชัน",
     "searchPlaceholder": "ค้นหาเซสชันภายนอก…",
     "emptyGlobal": "ไม่พบเซสชันภายนอก",
-    "filterAll": "ทั้งหมด"
+    "filterAll": "ทั้งหมด",
+    "archivedHiddenHint": "ซ่อนเซสชันที่เก็บถาวรซึ่งไม่ได้อ้างอิงไว้ พิมพ์คำค้นหาเพื่อค้นหาเซสชันทั้งหมด…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -981,6 +1001,11 @@
     "noticePartialSummary_other": "เพิ่ม {{added}} ไฟล์ ข้าม {{skipped}} รายการ:",
     "errUploadFailed": "อัปโหลดไฟล์แนบไม่สำเร็จ ร่างและไฟล์ยังคงอยู่—ลองส่งอีกครั้ง",
     "dismissNotice": "ปิดการแจ้งเตือน"
+  },
+  "thread": {
+    "archivedBadge": "เก็บถาวรแล้ว",
+    "archivedBannerTitle": "เธรดนี้ถูกเก็บถาวรแล้ว (อ่านอย่างเดียว)",
+    "archivedBannerDescription": "ข้อความ ไฟล์แนบ และ Git worktree ยังคงอยู่ เลิกเก็บถาวรเพื่อกลับมาสนทนาต่อ"
   },
   "connectors": {
     "active": "ใช้งานอยู่",

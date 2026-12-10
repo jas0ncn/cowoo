@@ -7,7 +7,7 @@ import {
   type PendingComposerAttachment
 } from '@/state/composer-attachments-store'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
-import { clearSentDraft } from '@/state/composer-drafts'
+import { clearSentDraft, writeComposerDraft } from '@/state/composer-drafts'
 import { selectedReasoningByAgent } from '@/state/composer-reasoning'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -18,6 +18,7 @@ export function useComposerSubmit(params: {
   readonly threadId: string
   readonly draftKey: string
   readonly draft: string
+  readonly proposedMention?: string
   readonly recipients: readonly Agent[]
   readonly attachments: readonly PendingComposerAttachment[]
   readonly canSend: boolean
@@ -43,6 +44,11 @@ export function useComposerSubmit(params: {
     if (!primary || !daemon || opening.current || !params.canSend) {
       return
     }
+    if (params.proposedMention) {
+      writeComposerDraft(params.draftKey, params.proposedMention + params.draft)
+      return
+    }
+
     opening.current = true
     useComposerAttachmentsStore.getState().setSubmitting(params.draftKey, true)
     params.onError('')
@@ -59,7 +65,6 @@ export function useComposerSubmit(params: {
       }
       const uploaded = await params.uploadAll(daemon, threadId, params.attachments)
       uploadedIds = uploaded.map((item) => item.id)
-      const targetAgentIds = params.recipients.map((agent) => agent.id)
       await useThreadMessagesStore
         .getState()
         .sendMessage(
@@ -69,7 +74,7 @@ export function useComposerSubmit(params: {
           trimmed,
           selectedReasoningByAgent(params.recipients, params.draftKey),
           uploaded,
-          targetAgentIds,
+          undefined,
           diffRefs
         )
       if (!useThreadMessagesStore.getState().errorByThread[threadId]) {

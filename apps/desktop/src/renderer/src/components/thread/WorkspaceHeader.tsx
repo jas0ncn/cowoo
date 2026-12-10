@@ -1,8 +1,9 @@
-import type { Agent } from '@cowoo/shared'
-import { Settings2, ChevronRight, FileDiff, PanelLeft, PanelRightOpen } from 'lucide-react'
+import { isThreadArchived, type Agent } from '@cowoo/shared'
+import { Archive, Settings2, ChevronRight, FileDiff, PanelLeft, PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AgentContactPopover } from './AgentContactPopover'
 import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -45,6 +46,7 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
     const list = s.threadsByProject[projectId] ?? EMPTY_THREADS
     return list.find((item) => item.id === threadId) ?? null
   })
+  const isArchived = Boolean(thread && !directAgent && isThreadArchived(thread))
 
   return (
     <header className="titlebar-drag flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
@@ -92,6 +94,12 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
               <>
                 <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate text-muted-foreground">{thread.title}</span>
+                {isArchived && (
+                  <Badge variant="neutral" className="shrink-0 gap-1">
+                    <Archive className="size-3" aria-hidden="true" />
+                    {t('thread.archivedBadge', 'Archived')}
+                  </Badge>
+                )}
               </>
             )
           )}
@@ -123,7 +131,7 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
             {thread.localWorkspaceSubpath ? (
               <LocalWorkspaceBadgePopover project={project} thread={thread} />
             ) : (
-              <WorktreeControlPopover project={project} thread={thread} />
+              <WorktreeControlPopover project={project} thread={thread} readOnly={isArchived} />
             )}
 
             <Tooltip>
@@ -153,7 +161,7 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
               </TooltipContent>
             </Tooltip>
 
-            {!directAgent && <ThreadMoreMenuPopover thread={thread} />}
+            {!directAgent && !isArchived && <ThreadMoreMenuPopover thread={thread} />}
           </>
         )}
         {!rightOpen && (

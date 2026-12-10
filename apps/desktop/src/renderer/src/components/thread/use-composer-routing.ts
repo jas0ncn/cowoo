@@ -1,15 +1,10 @@
 import type { EditorView } from '@codemirror/view'
-import type { Agent } from '@cowoo/shared'
-import { useState } from 'react'
+import { resolveThreadAgent, type Agent, type Thread } from '@cowoo/shared'
+import { useMemo } from 'react'
+import { findMentionedAgents } from './composer-mention-parser'
 import { useComposerPicker } from './use-composer-picker'
-import { useComposerRecipients } from './use-composer-recipients'
-import { useComposerTarget } from './use-composer-target'
-
-const noop = () => {}
 
 interface ComposerRoutingParams {
-  readonly mentionMode: boolean
-  readonly draftKey: string
   readonly agents: readonly Agent[]
   readonly draft: string
   readonly directAgent?: Agent
@@ -17,52 +12,44 @@ interface ComposerRoutingParams {
   readonly editor: React.RefObject<EditorView | null>
   readonly projectId: string
   readonly threadId: string
+  readonly thread?: Thread
 }
 
-/**
- * Wires the `@` picker and the message recipients for both dispatch modes:
- * explicit assignee row (default) or legacy `@` quick dispatch.
- */
 export function useComposerRouting({
-  mentionMode,
-  draftKey,
   agents,
   draft,
   directAgent,
   defaultAgent,
   editor,
   projectId,
-  threadId
+  threadId,
+  thread
 }: ComposerRoutingParams) {
-  const [fallbackAgentId, setFallbackAgentId] = useState<string | null>(null)
-  const picker = useComposerPicker({
-    editor,
-    agents,
-    directAgent,
-    projectId,
-    threadId,
-    draft,
-    onSelectAgent: mentionMode ? setFallbackAgentId : noop
-  })
-  const legacy = useComposerTarget(
-    agents,
-    directAgent,
-    draft,
-    fallbackAgentId ?? defaultAgent?.id ?? null
-  )
-  const assignee = useComposerRecipients({ draftKey, agents, defaultAgent, directAgent })
-  const recipients = mentionMode
-    ? legacy.pickerAgents.length > 0
-      ? legacy.pickerAgents
-      : legacy.activeTarget
-        ? [legacy.activeTarget]
+  const picker = useComposerPicker({ editor, agents, directAgent, projectId, threadId, draft })
+  const mentioned = directAgent ? [] : findMentionedAgents(draft, agents)
+  const first = mentioned[0]
+  const activeTarget = directAgent ?? first ?? defaultAgent
+  const rawPickerAgents = directAgent
+    ? [directAgent]
+    : mentioned.length > 0
+      ? mentioned
+      : activeTarget
+        ? [activeTarget]
         : []
-    : assignee.recipients
+  const recipients = useMemo(
+    () => (activeTarget ? [resolveThreadAgent(activeTarget, thread)] : []),
+    [activeTarget, thread]
+  )
+  const pickerAgents = useMemo(
+    () => rawPickerAgents.map((agent) => resolveThreadAgent(agent, thread)),
+    [rawPickerAgents, thread]
+  )
+
   return {
     picker,
+    activeTarget,
+    hasMention: Boolean(first),
     recipients,
-    activeTarget: recipients[0] ?? null,
-    addRecipient: assignee.addRecipient,
-    removeRecipient: assignee.removeRecipient
+    pickerAgents
   }
 }

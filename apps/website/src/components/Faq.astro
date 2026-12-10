@@ -1,0 +1,25 @@
+---
+import { useTranslations, type MessageKey } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const items = ['free', 'key', 'need', 'one', 'git', 'who', 'learn', 'win'] as const
+---
+
+<section class="faq" id="faq" data-reveal>
+  <h2>{t('faq.title')}</h2>
+  {
+    items.map((item) => (
+      <details>
+        <summary>{t(`faq.${item}.q` as MessageKey)}</summary>
+        <div class="faq-a">
+          <p set:html={t(`faq.${item}.a` as MessageKey)} />
+        </div>
+      </details>
+    ))
+  }
+</section>

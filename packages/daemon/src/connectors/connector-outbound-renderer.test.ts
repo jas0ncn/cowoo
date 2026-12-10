@@ -6,7 +6,7 @@ import type { Message } from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { ConnectorOutboundRenderer } from './connector-outbound-renderer.js'
 import { ConnectorRepository } from './connector-repository.js'
@@ -194,6 +194,36 @@ describe('connector-outbound-renderer', () => {
     })
     await vi.advanceTimersByTimeAsync(10)
     expect(sendCard).not.toHaveBeenCalled()
+
+    // Published send_message reply fills the active turn anchor card without being overwritten on turn end.
+    sendCard.mockClear()
+    patchCard.mockClear()
+    const anchorMsg: Message = { ...streamingMsg, id: 'a2', turnAnchor: true }
+    renderer.handleDaemonEvent({ kind: 'message_created', message: anchorMsg })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).toHaveBeenCalledTimes(1)
+
+    const publishedReply: Message = {
+      ...anchorMsg,
+      id: 'pub_1',
+      turnAnchor: undefined,
+      turnId: 'a2',
+      status: 'done',
+      content: 'Published answer via send_message',
+      completedAt: 4000
+    }
+    renderer.handleDaemonEvent({ kind: 'message_created', message: publishedReply })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(patchCard).toHaveBeenCalledTimes(1)
+    expect(patchCard.mock.calls[0]![2] as string).toContain('Published answer via send_message')
+
+    // Anchor turn completion must not clobber the published card.
+    renderer.handleDaemonEvent({
+      kind: 'message_updated',
+      message: { ...anchorMsg, status: 'done', content: '', completedAt: 4001 }
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(patchCard).toHaveBeenCalledTimes(1)
 
     renderer.dispose()
     database.close()

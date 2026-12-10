@@ -6,12 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import {
   createStreamingAgentMessage,
   createUserMessage,
   insertMessageRow
-} from '../orchestrator/thread-message-store.js'
+} from '../chat/messages/thread-message-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import {
   CONNECTOR_MUTATING_MCP_TOOLS,

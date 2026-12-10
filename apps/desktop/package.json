@@ -1,8 +1,8 @@
 {
   "name": "@cowoo/desktop",
-  "version": "0.12.0",
+  "version": "0.13.2",
   "private": true,
-  "description": "A local multi-agents collaborative development environment for AI-native developers.",
+  "description": "A team of specialist AI agents for any project.",
   "license": "Apache-2.0",
   "author": "Cowoo",
   "type": "module",

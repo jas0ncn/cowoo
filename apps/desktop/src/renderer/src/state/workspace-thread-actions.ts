@@ -1,31 +1,55 @@
-import type { Thread } from '@cowoo/shared'
+import { isThreadArchived, type Thread } from '@cowoo/shared'
 import type { StateCreator } from 'zustand'
 import { composerDraftKey, writeComposerDraft } from './composer-drafts'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useExternalSessionsStore } from './external-sessions-store'
 import { removeThreadActivity, seedThreadActivity } from './thread-activity-store'
+import { useThreadArchiveToastStore } from './thread-archive-toast-store'
+import { nextActiveThreadAfterDelete } from './thread-focus-target'
 import { useUiShellStore } from './ui-shell-store'
 import type { WorkspaceState } from './workspace-state'
+import { createThreadArchiveActions } from './workspace-thread-archive-actions'
 
 type ThreadActions = Pick<
   WorkspaceState,
+  | 'toggleProjectThreadList'
+  | 'toggleProjectArchivedList'
+  | 'expandProjectArchivedList'
   | 'selectThread'
   | 'openDirectChat'
   | 'ensureDirectThread'
   | 'createThread'
   | 'branchThread'
+  | 'archiveThread'
+  | 'unarchiveThread'
   | 'updateThread'
+  | 'updateThreadAgentOptions'
   | 'deleteThread'
   | 'removeThread'
 >
 export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadActions> = (
   set,
-  get
+  get,
+  api
 ) => ({
+  ...createThreadArchiveActions(set, get, api),
+
   selectThread(projectId, threadId) {
     useUiShellStore.getState().setWorkspaceView('chat')
     useExternalSessionsStore.getState().closeExternalSession(get().daemon)
-    set({ activeProjectId: projectId, activeThreadId: threadId, pendingDirectAgentId: null })
+    set((state) => {
+      const target = state.threadsByProject[projectId]?.find((t) => t.id === threadId)
+      const archived = isThreadArchived(target)
+      return {
+        activeProjectId: projectId,
+        activeThreadId: threadId,
+        pendingDirectAgentId: null,
+        ...(archived && {
+          expandedProjectIds: new Set([...state.expandedProjectIds, projectId]),
+          expandedArchivedProjectIds: new Set([...state.expandedArchivedProjectIds, projectId])
+        })
+      }
+    })
   },
 
   openDirectChat(projectId, agentId) {
@@ -123,17 +147,15 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
   removeThread(projectId, threadId) {
     removeThreadActivity(threadId)
     writeComposerDraft(composerDraftKey(projectId, threadId), '')
+    useThreadArchiveToastStore.getState().dismissIfThread(threadId)
     useUiShellStore.getState().removeSidebarSessions(projectId, threadId)
     set((state) => {
-      const threads = (state.threadsByProject[projectId] ?? []).filter(
-        (thread) => thread.id !== threadId
-      )
+      const current = state.threadsByProject[projectId] ?? []
+      const deleted = current.find((thread) => thread.id === threadId)
+      const threads = current.filter((thread) => thread.id !== threadId)
       return {
         threadsByProject: { ...state.threadsByProject, [projectId]: threads },
-        activeThreadId:
-          state.activeThreadId === threadId
-            ? (threads.find((thread) => !thread.directAgentId)?.id ?? null)
-            : state.activeThreadId
+        activeThreadId: nextActiveThreadAfterDelete(current, deleted, state.activeThreadId)
       }
     })
   },
@@ -145,6 +167,21 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
       method: 'PATCH',
       body: JSON.stringify(patch)
     })
+    get().upsertThread(thread)
+    return thread
+  },
+
+  async updateThreadAgentOptions(threadId, patch) {
+    const daemon = get().daemon
+    if (!daemon) return null
+    const { thread } = await daemonFetch<{ thread: Thread }>(
+      daemon,
+      `/api/threads/${threadId}/agent-options`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(patch)
+      }
+    )
     get().upsertThread(thread)
     return thread
   }

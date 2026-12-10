@@ -10,7 +10,7 @@ import type {
   DaemonWsEvent
 } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { ConnectorPairingManager } from './connector-pairing-manager.js'
 import type { ConnectorRepository } from './connector-repository.js'
 import { redactConnectorSecrets } from './connector-secret-store.js'

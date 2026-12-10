@@ -6,9 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
+import { sortActiveTaskThreads, sortArchivedTaskThreads } from '@/state/thread-focus-target'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { CreateThreadDirectoryDialog } from './CreateThreadDirectoryDialog'
+import { CollapsedProjectDirectIndicator } from './DirectStatusBadges'
 import { NewThreadMenuButton } from './NewThreadMenuButton'
 import { PickThreadDirectoryDialog } from './PickThreadDirectoryDialog'
 import { ProjectAgentList } from './ProjectAgentList'
@@ -57,16 +59,9 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
   const pendingDirectAgentId = useWorkspaceStore((s) =>
     s.activeProjectId === project.id ? s.pendingDirectAgentId : null
   )
-  const taskThreads = useMemo(
-    () =>
-      projectThreads
-        .filter((thread) => !thread.directAgentId)
-        .toSorted(
-          (a, b) =>
-            Number(b.pinned) - Number(a.pinned) ||
-            (b.lastUserMessageAt ?? b.createdAt) - (a.lastUserMessageAt ?? a.createdAt) ||
-            b.updatedAt - a.updatedAt
-        ),
+  const activeTaskThreads = useMemo(() => sortActiveTaskThreads(projectThreads), [projectThreads])
+  const archivedTaskThreads = useMemo(
+    () => sortArchivedTaskThreads(projectThreads),
     [projectThreads]
   )
   const activeDirectAgentId = useMemo(
@@ -123,6 +118,8 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
             <span className="truncate">{project.name}</span>
           </button>
 
+          {!expanded && <CollapsedProjectDirectIndicator projectId={project.id} />}
+
           <div className="flex shrink-0 items-center gap-0.5">
             <Tooltip>
               <TooltipTrigger asChild>
@@ -167,7 +164,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
         )}
       >
         <div className="overflow-hidden" inert={!expanded}>
-          <div className="space-y-2.5 px-1 py-1.5">
+          <div className="space-y-2.5 py-1.5">
             <ProjectAgentList
               projectId={project.id}
               agents={projectAgents}
@@ -175,7 +172,8 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
             />
             <ProjectThreadList
               projectId={project.id}
-              threads={taskThreads}
+              activeThreads={activeTaskThreads}
+              archivedThreads={archivedTaskThreads}
               agentsById={agentsById}
               activeThreadId={isChatView && !hasActiveExternal ? activeThreadId : null}
             />

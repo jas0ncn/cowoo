@@ -5,7 +5,7 @@ import {
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import type { CowooMcpToolDefinition } from '../prompts/cowoo-mcp-tool-catalog.js'
+import type { CowooMcpToolDefinition } from './cowoo-mcp-tool-catalog.js'
 import { isDirectThread, isProjectManager } from './cowoo-mcp-caller.js'
 import type { CowooMcpCallerContext } from './cowoo-mcp-tool-executor.js'
 

@@ -1,14 +1,14 @@
 import { StateEffect, StateField } from '@codemirror/state'
 import { oneDark } from '@codemirror/theme-one-dark'
-import {
-  defaultSettingsGithubDark,
-  githubDarkInit,
-  githubLight
-} from '@uiw/codemirror-theme-github'
+import { githubDarkInit, githubLight } from '@uiw/codemirror-theme-github'
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view'
 
 export const githubDark = githubDarkInit({
-  settings: { gutterBackground: defaultSettingsGithubDark.background }
+  settings: {
+    background: 'var(--background)',
+    gutterBackground: 'var(--background)',
+    lineHighlight: 'rgb(255 255 255 / 4%)'
+  }
 })
 
 export const editorTheme = EditorView.theme({

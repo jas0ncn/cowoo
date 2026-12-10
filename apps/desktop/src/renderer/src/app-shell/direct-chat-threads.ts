@@ -1,4 +1,4 @@
-import type { Thread, ThreadActivity } from '@cowoo/shared'
+import { isThreadArchived, type Thread, type ThreadActivity } from '@cowoo/shared'
 
 export function selectParticipatedTaskThreads(
   threads: readonly Thread[],
@@ -7,7 +7,7 @@ export function selectParticipatedTaskThreads(
 ): Thread[] {
   return threads
     .filter((thread) => {
-      if (thread.directAgentId) return false
+      if (thread.directAgentId || isThreadArchived(thread)) return false
       const participants =
         activityByThread[thread.id]?.participantAgentIds ?? thread.activity?.participantAgentIds
       return participants?.includes(agentId) === true

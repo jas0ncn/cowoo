@@ -1,0 +1,24 @@
+---
+import { useTranslations, type MessageKey } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+---
+
+<section class="start wrap" data-reveal>
+  <h2>{t('start.title')}</h2>
+  <ol>
+    {
+      [1, 2, 3].map((step) => (
+        <li data-step style={`--s: ${step - 1}`}>
+          <h3>{t(`start.${step}.title` as MessageKey)}</h3>
+          <p>{t(`start.${step}.body` as MessageKey)}</p>
+        </li>
+      ))
+    }
+  </ol>
+</section>

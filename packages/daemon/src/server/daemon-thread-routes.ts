@@ -1,31 +1,29 @@
 import {
-  BranchThreadInputSchema,
   diagnosticErrorCode,
   CreateThreadInputSchema,
   InteractionResponseInputSchema,
+  isThreadArchived,
   SendMessageInputSchema,
   SetupThreadWorktreeInputSchema,
   ThreadMessageCursorSchema,
-  UpdateThreadInputSchema,
   usageRepositoryCount,
   type DaemonWsEvent
 } from '@cowoo/shared'
+import { z } from 'zod'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
 import type { ProjectRepository } from '../db/project-repository.js'
-import { listThreadMessagePage } from '../orchestrator/thread-message-store.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import { getHandoffById } from '../coordinator/handoffs/handoff-dispatcher.js'
+import { listThreadMessagePage } from '../chat/messages/thread-message-store.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
-import type { SessionContextService } from '../sessions/session-context-loader.js'
+import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import { withGitMutation } from '../workspace/git-command-runner.js'
 import { collectThreadGitDiff } from '../workspace/thread-git-diff.js'
-import { threadAttachmentsDir } from '../paths/cowoo-paths.js'
 import { basename, join } from 'node:path'
-import { rm } from 'node:fs/promises'
 import {
   ensureLocalThreadWorkspace,
-  removeLocalThreadWorkspace,
   resolveThreadCreateLocalSubpath
 } from '../workspace/thread-local-workspace.js'
 import {
@@ -35,6 +33,7 @@ import {
 import type { DaemonLogWriter } from './daemon-log.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-routes.js'
+import { registerThreadLifecycleRoutes } from './daemon-thread-lifecycle-routes.js'
 
 export function registerThreadRoutes(
   app: Hono,
@@ -50,6 +49,21 @@ export function registerThreadRoutes(
   }
 ): void {
   const { paths, db, repository, turnRunner, sessionContextService, broadcast } = deps
+
+  const DirectThreadSummaryQuerySchema = z.object({
+    since: z
+      .string()
+      .regex(/^\d+$/)
+      .transform(Number)
+      .refine((value) => Number.isSafeInteger(value), 'Invalid since timestamp')
+      .optional()
+  })
+
+  app.get('/api/direct-threads/summary', (c) => {
+    const parsed = DirectThreadSummaryQuerySchema.safeParse({ since: c.req.query('since') })
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    return c.json({ summaries: repository.listDirectThreadSummaries(parsed.data.since ?? 0) })
+  })
 
   app.get('/api/projects/:projectId/threads', (c) => {
     return c.json({ threads: repository.listProjectThreads(c.req.param('projectId')) })
@@ -81,57 +95,13 @@ export function registerThreadRoutes(
     return c.json({ thread }, 201)
   })
 
-  app.patch('/api/threads/:threadId', async (c) => {
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = UpdateThreadInputSchema.safeParse(body.data)
-    if (!parsed.success) {
-      return c.json({ error: parsed.error.flatten() }, 400)
-    }
-    const updated = repository.updateThread(c.req.param('threadId'), parsed.data)
-    if (!updated) {
-      return c.json({ error: 'Thread not found' }, 404)
-    }
-    broadcast({ kind: 'thread_updated', thread: updated })
-    if (parsed.data.title !== undefined) {
-      void deps.connectorManager?.onThreadRenamed(updated.id, updated.title)
-    }
-    return c.json({ thread: updated })
-  })
-
-  app.delete('/api/threads/:threadId', (c) =>
-    withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
-      const thread = repository.getThreadById(c.req.param('threadId'))
-      if (!thread || thread.directAgentId) return c.json({ error: 'Task thread not found' }, 404)
-      const deleteSnapshot = deps.connectorManager?.captureThreadDeletionSnapshot(thread.id) ?? null
-      if (!repository.deleteTaskThread(thread.id))
-        return c.json({ error: 'A turn is still running in this thread.' }, 409)
-      if (deleteSnapshot && deps.connectorManager) {
-        void deps.connectorManager.finalizeThreadDeleted(deleteSnapshot).catch(() => undefined)
-      }
-      if (thread.localWorkspaceSubpath) {
-        removeLocalThreadWorkspace(paths, thread.id)
-      }
-      void rm(threadAttachmentsDir(paths, thread.id), { recursive: true, force: true }).catch(
-        () => undefined
-      )
-      broadcast({ kind: 'thread_deleted', projectId: thread.projectId, threadId: thread.id })
-      return c.json({ ok: true })
-    })
-  )
-
-  app.post('/api/threads/:threadId/branch', async (c) => {
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = BranchThreadInputSchema.safeParse(body.data)
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    const thread = await repository.branchThread(
-      c.req.param('threadId'),
-      parsed.data.sourceMessageId
-    )
-    if (!thread) return c.json({ error: 'Thread or message not found' }, 404)
-    broadcast({ kind: 'thread_updated', thread })
-    return c.json({ thread }, 201)
+  registerThreadLifecycleRoutes(app, {
+    paths,
+    db,
+    repository,
+    turnRunner,
+    connectorManager: deps.connectorManager,
+    broadcast
   })
 
   app.post('/api/threads/:threadId/worktrees', async (c) => {
@@ -144,6 +114,7 @@ export function registerThreadRoutes(
     return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const thread = repository.getThreadById(c.req.param('threadId'))
       if (!thread) return c.json({ error: 'Thread not found' }, 404)
+      if (isThreadArchived(thread)) return c.json({ error: 'Thread is archived.' }, 409)
       if (thread.localWorkspaceSubpath) {
         return c.json(
           {
@@ -193,6 +164,7 @@ export function registerThreadRoutes(
     return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const thread = repository.getThreadById(c.req.param('threadId'))
       if (!thread) return c.json({ error: 'Thread not found' }, 404)
+      if (isThreadArchived(thread)) return c.json({ error: 'Thread is archived.' }, 409)
       const project = repository.getProjectById(thread.projectId)
       if (!project) return c.json({ error: 'Project not found' }, 404)
       if (thread.workspaceMode === 'worktree' && turnRunner.hasActiveTurnsInThread(thread.id)) {
@@ -235,8 +207,16 @@ export function registerThreadRoutes(
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
+    const requestId = c.req.param('requestId')
+    const interactionThreadId = turnRunner.getInteractionThreadId(requestId)
+    if (interactionThreadId) {
+      const thread = repository.getThreadById(interactionThreadId)
+      if (isThreadArchived(thread)) {
+        return c.json({ error: 'Thread is archived.' }, 409)
+      }
+    }
     try {
-      await turnRunner.respondToInteraction(c.req.param('requestId'), parsed.data)
+      await turnRunner.respondToInteraction(requestId, parsed.data)
       return c.json({ ok: true })
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 404)
@@ -248,8 +228,13 @@ export function registerThreadRoutes(
   })
 
   app.post('/api/handoffs/:handoffId/approve', (c) => {
+    const handoffId = c.req.param('handoffId')
+    const handoff = getHandoffById(db, handoffId)
+    if (handoff && isThreadArchived(repository.getThreadById(handoff.threadId))) {
+      return c.json({ error: 'Thread is archived.' }, 409)
+    }
     try {
-      const result = turnRunner.approveHandoff(c.req.param('handoffId'))
+      const result = turnRunner.approveHandoff(handoffId)
       return c.json(result)
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
@@ -257,8 +242,13 @@ export function registerThreadRoutes(
   })
 
   app.post('/api/handoffs/:handoffId/cancel', (c) => {
+    const handoffId = c.req.param('handoffId')
+    const existing = getHandoffById(db, handoffId)
+    if (existing && isThreadArchived(repository.getThreadById(existing.threadId))) {
+      return c.json({ error: 'Thread is archived.' }, 409)
+    }
     try {
-      const handoff = turnRunner.cancelHandoff(c.req.param('handoffId'))
+      const handoff = turnRunner.cancelHandoff(handoffId)
       return c.json({ handoff })
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
@@ -268,12 +258,12 @@ export function registerThreadRoutes(
   registerThreadAttachmentRoutes(app, { paths, db, repository, turnRunner })
 
   app.post('/api/threads/:threadId/messages/:messageId/:action{retry|fork}', (c) => {
+    const threadId = c.req.param('threadId')
+    if (isThreadArchived(repository.getThreadById(threadId))) {
+      return c.json({ error: 'Thread is archived.' }, 409)
+    }
     try {
-      turnRunner.retryResume(
-        c.req.param('threadId'),
-        c.req.param('messageId'),
-        c.req.param('action') === 'fork'
-      )
+      turnRunner.retryResume(threadId, c.req.param('messageId'), c.req.param('action') === 'fork')
       return c.json({ ok: true })
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 409)
@@ -296,11 +286,12 @@ export function registerThreadRoutes(
   })
 
   app.post('/api/threads/:threadId/queue/:queueId/steer', async (c) => {
+    const threadId = c.req.param('threadId')
+    if (isThreadArchived(repository.getThreadById(threadId))) {
+      return c.json({ error: 'Thread is archived.' }, 409)
+    }
     try {
-      const result = await turnRunner.steerQueuedTurn(
-        c.req.param('threadId'),
-        c.req.param('queueId')
-      )
+      const result = await turnRunner.steerQueuedTurn(threadId, c.req.param('queueId'))
       return c.json(result)
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 404)
@@ -308,7 +299,11 @@ export function registerThreadRoutes(
   })
 
   app.delete('/api/threads/:threadId/queue/:queueId', (c) => {
-    const removed = turnRunner.removeQueuedTurn(c.req.param('threadId'), c.req.param('queueId'))
+    const threadId = c.req.param('threadId')
+    if (isThreadArchived(repository.getThreadById(threadId))) {
+      return c.json({ error: 'Thread is archived.' }, 409)
+    }
+    const removed = turnRunner.removeQueuedTurn(threadId, c.req.param('queueId'))
     if (!removed) return c.json({ error: 'Queued item not found' }, 404)
     return c.json({ ok: true })
   })
@@ -316,7 +311,15 @@ export function registerThreadRoutes(
   app.get('/api/threads/:threadId/messages', (c) => {
     const cursor = ThreadMessageCursorSchema.optional().safeParse(c.req.query('cursor'))
     if (!cursor.success) return c.json({ error: 'Invalid message cursor' }, 400)
-    return c.json(listThreadMessagePage(db, c.req.param('threadId'), cursor.data))
+    const page = listThreadMessagePage(db, c.req.param('threadId'), cursor.data)
+    return c.json({
+      ...page,
+      messages: page.messages.map((message) =>
+        message.status === 'streaming'
+          ? turnRunner.activeMessageSnapshot(message)
+          : { ...message, steps: [] }
+      )
+    })
   })
 
   app.post('/api/threads/:threadId/messages', async (c) => {
@@ -328,13 +331,25 @@ export function registerThreadRoutes(
     }
     try {
       const threadId = c.req.param('threadId')
+      if (isThreadArchived(repository.getThreadById(threadId))) {
+        return c.json({ error: 'Thread is archived.' }, 409)
+      }
       if (sessionContextService) {
         await sessionContextService.validateAndRecordThreadReferences(threadId, parsed.data.content)
       }
-      const result = await withGitMutation(`thread:${threadId}`, async () =>
-        turnRunner.sendUserMessage({ threadId, ...parsed.data })
-      )
-      return c.json(result, 201)
+      const outcome = await withGitMutation(`thread:${threadId}`, async () => {
+        if (isThreadArchived(repository.getThreadById(threadId))) {
+          return { archived: true as const }
+        }
+        return {
+          archived: false as const,
+          result: turnRunner.sendUserMessage({ threadId, ...parsed.data })
+        }
+      })
+      if (outcome.archived) {
+        return c.json({ error: 'Thread is archived.' }, 409)
+      }
+      return c.json(outcome.result, 201)
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
       const status = msg.includes('no longer available on disk') ? 422 : 400

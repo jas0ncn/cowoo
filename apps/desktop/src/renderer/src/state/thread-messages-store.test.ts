@@ -1,7 +1,7 @@
+import { groupTimelineMessages, messageOrder } from './thread-message-order'
 import type { DaemonRuntimeInfo, Message, QueuedTurnItem } from '@cowoo/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ensureThreadHistory, setHistoryConnection } from './thread-history-cache'
-import { messageOrder } from './thread-message-order'
 import { useThreadMessagesStore } from './thread-messages-store'
 import { useTraceFoldStore } from './trace-fold-state'
 
@@ -589,4 +589,18 @@ describe('useThreadMessagesStore', () => {
 
     expect(useThreadMessagesStore.getState().queueByThread['thread-a']).toEqual([])
   })
+})
+
+it('groups adjacent publications without moving replies across another agent publication', () => {
+  const messages = [
+    makeMessage({ id: 'a', turnAnchor: true }),
+    makeMessage({ id: 'a1', turnId: 'a' }),
+    makeMessage({ id: 'b', turnAnchor: true }),
+    makeMessage({ id: 'a2', turnId: 'a' }),
+    makeMessage({ id: 'b1', turnId: 'b' }),
+    makeMessage({ id: 'a3', turnId: 'a' })
+  ]
+  expect(
+    groupTimelineMessages(messageOrder(messages)).map((group) => group.map(({ id }) => id))
+  ).toEqual([['a', 'a1', 'a2'], ['b', 'b1'], ['a3']])
 })

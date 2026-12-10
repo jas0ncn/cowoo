@@ -1,0 +1,14 @@
+---
+interface Props {
+  recipients?: string[]
+  text: string
+}
+
+const { recipients = [], text } = Astro.props
+---
+
+<div class="ch-user">
+  <div class="ch-bubble">
+    <p>{recipients.map((name) => <><span class="ch-mention">@{name}</span>{' '}</>)}{text}</p>
+  </div>
+</div>

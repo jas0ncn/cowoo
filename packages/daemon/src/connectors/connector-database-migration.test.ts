@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import {
   createUserMessage,
   insertMessageRow,
   listThreadMessagesFromDb
-} from '../orchestrator/thread-message-store.js'
+} from '../chat/messages/thread-message-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { ConnectorRepository } from './connector-repository.js'
 
@@ -19,9 +19,9 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe('connector SQLite migration v25', () => {
+describe('connector SQLite migration v34', () => {
   it('creates all 6 connector tables, origin_json on messages, partial unique indexes, and cascades on delete', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cowoo-v20-'))
+    const dir = mkdtempSync(join(tmpdir(), 'cowoo-v34-'))
     tempDirs.push(dir)
     const paths = resolveCowooPaths(dir)
     const database = new CowooDatabase(paths.dbFile)
@@ -30,9 +30,9 @@ describe('connector SQLite migration v25', () => {
     const connectorRepo = new ConnectorRepository(database.db)
 
     const migration = database.db
-      .prepare('SELECT version FROM schema_migrations WHERE version = 25')
+      .prepare('SELECT version FROM schema_migrations WHERE version = 34')
       .get() as { version: number } | undefined
-    expect(migration?.version).toBe(25)
+    expect(migration?.version).toBe(34)
 
     const { project, manager: managerAgent } = projectRepo.createProjectWithManager(
       { name: 'demo', repoPaths: [dir], defaultWorkspaceMode: 'local' },

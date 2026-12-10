@@ -1,0 +1,63 @@
+---
+import AgentMessage from '../chat/AgentMessage.astro'
+import UserMessage from '../chat/UserMessage.astro'
+import Icon from '../Icon.astro'
+import { AGENTS } from '../../agents'
+import { useAppStrings } from '../../i18n/app-strings'
+import { useTranslations } from '../../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const a = useAppStrings(locale)
+
+// MEMORY.md is the agent's always-injected index, edited as raw Markdown in the Configure dialog
+// (components/agents/AgentDocumentTabs.tsx). Topic notes appear only as read-only name chips.
+const memory = [1, 2, 3, 4].map((n) => `- ${t(`scene.growth.mem.${n}` as Parameters<typeof t>[0])}`).join('\n')
+---
+
+<div class="scene stack" aria-hidden="true">
+  <div class="panel chat" data-step style="--s: 0">
+    <UserMessage
+      recipients={[AGENTS.ops]}
+      text={t('scene.growth.fix')}
+    />
+    <AgentMessage
+      locale={locale}
+      name={AGENTS.ops}
+      tone="purple"
+      state="done"
+      seconds={14}
+      summary={a('trace.memoryUpdated')}
+      expandable
+      expanded
+    >
+      <ul class="ch-trace" slot="trace">
+        <li class="ch-row">
+          <Icon name="brain" />
+          <span>{a('trace.memoryUpdatedTopic', { topic: 'sources' })}</span>
+          <span class="dur">2s</span>
+        </li>
+      </ul>
+      <div class="ch-reply"><p>{t('scene.growth.ack')}</p></div>
+    </AgentMessage>
+  </div>
+
+  <div class="panel dlg" data-step style="--s: 2">
+    <div class="dlg-docs">
+      <div class="dlg-tabs">
+        <span><Icon name="file" />IDENTITY.md</span>
+        <span class="on"><Icon name="file" />MEMORY.md</span>
+      </div>
+      <pre class="dlg-ta">{memory}</pre>
+      <div class="dlg-chips">
+        <i>brand-voice.md</i>
+        <i>naming.md</i>
+        <i>sources.md</i>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,14 +1,22 @@
-import type { FilePreview } from '@cowoo/shared'
+import {
+  displayWorkspacePath,
+  isLocalHtmlFilePath,
+  isThreadArchived,
+  type FilePreview
+} from '@cowoo/shared'
 import { Code, Eye, Save } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileAddressBar } from './FileAddressBar'
+import { FileDocumentNotices } from './FileDocumentNotices'
 import { FileFindBar } from './FileFindBar'
+import { FileHtmlPreview } from './FileHtmlPreview'
 import { FileMarkdown } from './FileMarkdown'
 import { markdownPath } from './file-preview-usage'
 import { useFileFind } from './use-file-find'
 import type { FileEditorSession } from './FileCodePreview'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/class-names'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -33,9 +41,18 @@ export function FileDocument({
   liveUpdate: WorkspaceFileLiveUpdate | undefined
 }) {
   const { t } = useTranslation()
+  const threadArchived = useWorkspaceStore((s) =>
+    tab.threadId
+      ? isThreadArchived(
+          s.threadsByProject[tab.projectId]?.find((item) => item.id === tab.threadId)
+        )
+      : false
+  )
   const nameForKind = tab.displayName ?? file.path
   const markdown = markdownPath.test(nameForKind)
-  const [preview, setPreview] = useState(markdown && tab.line == null)
+  const html = isLocalHtmlFilePath(nameForKind)
+  const previewable = markdown || html
+  const [preview, setPreview] = useState(previewable && tab.line == null)
   useEffect(() => {
     if (tab.line != null) setPreview(false)
   }, [tab.line, tab.lineRequest])
@@ -53,7 +70,7 @@ export function FileDocument({
     change: () => {},
     save: () => {}
   })
-  const find = useFileFind(preview, rendered)
+  const find = useFileFind(markdown && preview, rendered, html && preview)
   function markDirty(value: boolean) {
     if (dirty.current === value) return
     dirty.current = value
@@ -61,7 +78,7 @@ export function FileDocument({
   }
   async function save() {
     const daemon = useWorkspaceStore.getState().daemon
-    if (!daemon || !dirty.current || busy.current || stale) return
+    if (!daemon || !dirty.current || busy.current || stale || threadArchived) return
     busy.current = true
     setSaving(true)
     setError('')
@@ -98,17 +115,22 @@ export function FileDocument({
   session.current.change = () => markDirty(true)
   session.current.save = () => void save()
   const action = t(preview ? 'files.source' : 'files.preview')
+  const htmlDisplayPath = file.workspacePath
+    ? displayWorkspacePath(file.workspacePath)
+    : (tab.displayName ?? file.path)
   return (
     <section ref={find.panelRef} className="flex h-full min-w-0 flex-col">
       <FileAddressBar
         workspace={tab}
         displayName={tab.displayName}
+        dirty={Boolean(tab.dirty)}
         file={stale ? { ...file, workspacePath: null } : file}
       >
-        {markdown && (
+        {previewable && (
           <Button
             variant="ghost"
             size="icon-sm"
+            className="shrink-0"
             title={action}
             aria-label={action}
             onClick={() => {
@@ -123,47 +145,49 @@ export function FileDocument({
           <Button
             variant="ghost"
             size="icon-sm"
+            className="shrink-0"
             title={t('common.save')}
             aria-label={t('common.save')}
-            disabled={!tab.dirty || saving || stale}
+            disabled={!tab.dirty || saving || stale || threadArchived}
             onClick={() => void save()}
           >
             <Save />
           </Button>
         )}
       </FileAddressBar>
-      {find.open && <FileFindBar {...find.bar} />}
-      {stale && (
-        <p role="status" className="p-2 text-xs text-muted-foreground">
-          {t(
-            'files.workspaceChanged',
-            'The workspace changed. Switch back before saving this draft.'
-          )}
-        </p>
-      )}
-      {tab.dirty && liveUpdate && (
-        <p role="status" className="p-2 text-xs text-destructive">
-          {t(
-            'files.changedOnDisk',
-            'This file changed on disk. Your unsaved edits are kept; review before saving.'
-          )}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="select-text p-2 text-xs text-destructive">
-          {error}
-        </p>
-      )}
-      <div ref={find.contentRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
+      {find.open && !(html && preview) && <FileFindBar {...find.bar} />}
+      <FileDocumentNotices
+        stale={stale}
+        changedOnDisk={Boolean(tab.dirty && liveUpdate)}
+        error={error}
+      />
+      <div
+        ref={find.contentRef}
+        className={cn(
+          'min-h-0 min-w-0 flex-1',
+          preview && html ? 'overflow-hidden' : 'overflow-auto'
+        )}
+      >
         {preview ? (
-          <div ref={find.markdownRef}>
-            <FileMarkdown
-              text={rendered}
-              path={file.path}
-              projectId={tab.projectId}
-              threadId={tab.threadId}
+          html ? (
+            <FileHtmlPreview
+              html={rendered}
+              filePath={file.path}
+              workspace={tab}
+              displayPath={htmlDisplayPath}
+              localPath={file.localPath}
+              dirty={Boolean(tab.dirty)}
             />
-          </div>
+          ) : (
+            <div ref={find.markdownRef}>
+              <FileMarkdown
+                text={rendered}
+                path={file.path}
+                projectId={tab.projectId}
+                threadId={tab.threadId}
+              />
+            </div>
+          )
         ) : (
           <Suspense fallback={null}>
             <FileCodePreview

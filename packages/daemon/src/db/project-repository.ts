@@ -1,13 +1,27 @@
-import { insertAgent, listProjectAgents, updateStoredAgentConfig } from './project-agent-store.js'
+import {
+  insertAgent,
+  listProjectAgents,
+  updateStoredAgentConfig
+} from '../agents/project-agent-store.js'
+import {
+  getThreadRoutingMeta as queryThreadRoutingMeta,
+  listDirectThreadSummaries as queryDirectThreadSummaries
+} from '../chat/threads/direct-thread-summary-store.js'
 import { assertUniqueProject } from './project-conflict.js'
-import { listArchivedAgents, setAgentArchived } from './agent-archive-store.js'
+import { listArchivedAgents, setAgentArchived } from '../agents/agent-archive-store.js'
+import {
+  archiveTaskThreadRow,
+  deleteTaskThreadRow,
+  getThreadWithActivityById as queryThreadWithActivityById,
+  unarchiveTaskThreadRow
+} from '../chat/threads/thread-archive-store.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { openingRequestForTitle } from './thread-title.js'
-import { branchThreadFromMessage } from './thread-branch.js'
+import { openingRequestForTitle } from '../chat/threads/thread-title.js'
+import { branchThreadFromMessage } from '../chat/threads/thread-branch.js'
 import type { DatabaseSync } from 'node:sqlite'
-import { AVATAR_COLOR_KEYS, PROJECT_MANAGER_NAME, THREAD_PREVIEW_LENGTH } from '@cowoo/shared'
+import { AVATAR_COLOR_KEYS, PROJECT_MANAGER_NAME } from '@cowoo/shared'
 import type {
   Agent,
   CreateAgentInput,
@@ -23,15 +37,15 @@ import type {
   UpdateThreadInput,
   WorktreeRef
 } from '@cowoo/shared'
-import { insertMessageRow } from '../orchestrator/thread-message-store.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import { insertMessageRow } from '../chat/messages/thread-message-store.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import {
   managerWelcome,
   projectManagerIdentity,
   PROJECT_MANAGER_SCOPE
-} from '../prompts/project-manager.js'
+} from '../agents/project-manager.js'
 import {
   assertWorkspaceModeRepos,
   hasProjectContent,
@@ -48,26 +62,7 @@ import {
   type ThreadRow
 } from './row-mappers.js'
 
-const latestCompletion = `(SELECT MAX(completed_at) FROM messages WHERE thread_id = threads.id
-  AND sender_type = 'agent' AND status = 'done') AS last_completed_at`
-const trimmedMessage = 'trim(content, char(9, 10, 11, 12, 13, 32, 160, 12288))'
-const threadWithActivity = `SELECT threads.*, ${latestCompletion},
-  CASE WHEN direct_agent_id IS NULL THEN (
-    SELECT json_object('id', id, 'createdAt', created_at,
-      'text', substr(${trimmedMessage}, 1, ${THREAD_PREVIEW_LENGTH})) FROM messages
-    WHERE thread_id = threads.id AND sender_type IN ('user', 'agent') AND status IN ('done', 'aborted')
-      AND ${trimmedMessage} != ''
-    ORDER BY created_at DESC, id DESC LIMIT 1
-  ) END AS latest_text_message,
-  CASE WHEN direct_agent_id IS NULL THEN (
-    SELECT json_group_array(DISTINCT CASE sender_type
-      WHEN 'agent' THEN sender_agent_id ELSE target_agent_id END)
-    FROM messages WHERE thread_id = threads.id AND (
-      (sender_type = 'agent' AND sender_agent_id IS NOT NULL) OR
-      (sender_type = 'user' AND target_agent_id IS NOT NULL)
-    )
-  ) END AS participant_agent_ids
-  FROM threads`
+import { getThreadById, listProjectThreads } from '../chat/threads/thread-listing-sql.js'
 
 export class ProjectRepository {
   constructor(
@@ -263,9 +258,7 @@ export class ProjectRepository {
   }
 
   listProjectThreads(projectId: string): Thread[] {
-    const sql = `${threadWithActivity} WHERE project_id = ? ORDER BY pinned DESC, COALESCE(last_user_message_at, created_at) DESC, updated_at DESC`
-    const rows = this.db.prepare(sql).all(projectId) as unknown as ThreadRow[]
-    return rows.map(rowToThread)
+    return listProjectThreads(this.db, projectId)
   }
 
   touchThreadUserMessage(threadId: string, at: number = Date.now()): Thread | null {
@@ -274,10 +267,27 @@ export class ProjectRepository {
   }
 
   getThreadById(threadId: string): Thread | null {
-    const row = this.db
-      .prepare(`SELECT threads.*, ${latestCompletion} FROM threads WHERE id = ?`)
-      .get(threadId) as ThreadRow | undefined
-    return row ? rowToThread(row) : null
+    return getThreadById(this.db, threadId)
+  }
+
+  getThreadWithActivityById(threadId: string): Thread | null {
+    return queryThreadWithActivityById(this.db, threadId)
+  }
+
+  archiveTaskThread(threadId: string, now = Date.now()) {
+    return archiveTaskThreadRow(this.db, this.getThreadById(threadId), threadId, now)
+  }
+
+  unarchiveTaskThread(threadId: string, restorePinned = false) {
+    return unarchiveTaskThreadRow(this.db, this.getThreadById(threadId), threadId, restorePinned)
+  }
+
+  getThreadRoutingMeta(threadId: string) {
+    return queryThreadRoutingMeta(this.db, threadId)
+  }
+
+  listDirectThreadSummaries(since = 0) {
+    return queryDirectThreadSummaries(this.db, since)
   }
 
   updateThread(threadId: string, patch: UpdateThreadInput): Thread | null {
@@ -300,12 +310,7 @@ export class ProjectRepository {
   }
 
   deleteTaskThread(threadId: string): boolean {
-    return Boolean(
-      this.db
-        .prepare(`DELETE FROM threads WHERE id = ? AND direct_agent_id IS NULL
-      AND NOT EXISTS (SELECT 1 FROM messages WHERE thread_id = threads.id AND status = 'streaming')`)
-        .run(threadId).changes
-    )
+    return deleteTaskThreadRow(this.db, threadId)
   }
 
   applyThreadTitle(threadId: string, candidate: string, agentId: string): Thread | null {
@@ -326,11 +331,7 @@ export class ProjectRepository {
       sourceThreadId,
       sourceMessageId
     )
-    if (!thread) return null
-    const row = this.db.prepare(`${threadWithActivity} WHERE id = ?`).get(thread.id) as
-      | ThreadRow
-      | undefined
-    return row ? rowToThread(row) : null
+    return thread ? this.getThreadWithActivityById(thread.id) : null
   }
 
   updateThreadStatus(threadId: string, status: ThreadStatus): void {
@@ -375,6 +376,7 @@ export class ProjectRepository {
       worktrees: [],
       pinned: false,
       status: 'idle',
+      archivedAt: null,
       createdAt: now,
       updatedAt: now
     }

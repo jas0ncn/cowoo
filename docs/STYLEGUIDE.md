@@ -8,7 +8,7 @@ This document defines Cowoo's visual language, semantic color roles, typography 
 
 Cowoo is **quiet, cool-neutral, and anchored by a single cobalt-indigo brand hue (`264.376°` in OKLCH)**:
 * **Brand Accent**: Blue (`oklch(0.488 0.243 264.376)`) is the default. Users can select blue, violet, teal, or rose for primary actions, focus rings, and mentions. Status colors keep their semantic meaning.
-* **Cool-Tinted Neutrals**: All neutral surfaces (`background`, `sidebar`, `card`, `muted`, `border`, `foreground`) carry a whisper of chroma (`0.005–0.018`) along hue `264.376°`, unifying chrome and brand accent seamlessly across Light and Dark themes.
+* **Neutral Surfaces**: All neutral surfaces (`background`, `sidebar`, `card`, `muted`, `border`, `foreground`) use pure neutrals (OKLCH chroma `0`), keeping chrome visually distinct from the single cobalt brand accent across Light and Dark themes.
 * **State Color Restraint**: Non-brand colors are reserved strictly for semantic states (ready/success, agent working, attention/guard/approval, destructive/error, git diff added/removed). Never use raw palette colors for decoration.
 
 ---
@@ -45,8 +45,10 @@ System UI sans (`-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', s
 | Heading | `18px` (`text-lg`) | Empty-state and dialog titles (`font-semibold tracking-tight`) |
 | Body / Chat | `13px` (`text-[13px]`) | Composer input and primary buttons. Primary sidebar navigation rows inherit the configured UI font size (default `13px`). Thread messages use the configured content font size. |
 | Secondary / Code | `12px` (`text-xs`) | Descriptions, timestamps, inline code blocks, tool output |
-| Meta / Section | `11px` (`text-[11px]`) | Uppercase sidebar section headers (`font-semibold uppercase tracking-wider`), pills |
+| Meta / Section | `11px` (`text-[11px]`) | Sidebar section headers (`font-semibold tracking-wider`), pills |
 | Micro Badge | `10px` (`text-[10px]`) | Engine tags (`claude`, `codex`, `antigravity`), compact counters |
+
+Sizes above are the declared `text-*` values; the UI applies a `--ui-type-scale` of `13/14` at runtime, so `text-[11px]` renders at ~`10.21px` and `text-[13px]` at ~`12.07px`.
 
 ---
 
@@ -56,7 +58,7 @@ System UI sans (`-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', s
 * **macOS Traffic Lights**: `titleBarStyle: 'hiddenInset'` with `trafficLightPosition` centered vertically inside the `38px` header; reserve an `84px` `.traffic-light-pad` clear of all hit targets.
 * **Top-Left Chrome (Orca-aligned)**: Immediately to the right of the traffic-light gutter, display the **Cowoo** title (no colored dot next to traffic lights) and the **Collapse/Expand Sidebar** icon button (`⌘B`). When the sidebar is collapsed, those same controls appear seamlessly in the main workspace header so toggling back is always one click away.
 * Workspace and Settings sidebars use `sidebar-foreground` for primary navigation and 80% of that color for section headings.
-* **Resizable Left Sidebar**: Default `256px` (clamped `210px–360px`), unified `--sidebar` surface from top to bottom, separated from the main canvas by a single `1px` `--border` hairline with an invisible `8px` resize grab strip.
+* **Resizable Left Sidebar**: Default `256px` (clamped `220px–380px`), unified `--sidebar` surface from top to bottom, separated from the main canvas by a single `1px` `--border` hairline with an invisible `4px` resize grab strip.
 * **Native System Menu**: Always register the platform application menu with `Settings...` (`⌘,` on macOS / `Ctrl+,` elsewhere), `Toggle Sidebar` (`⌘B`), standard `Edit` clipboard roles, and `Window` controls.
 
 ---
@@ -69,7 +71,7 @@ System UI sans (`-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', s
   2. `border + shadow-xs` — composer box, embedded status cards.
   3. `shadow-floating` — floating popovers (`@mention` picker, dropdown menus, Settings modal).
 * **Execution Trace Fold**: Active agent turns stream steps live; completed turns auto-collapse into a single compact row with the fold chevron leading on the left.
-* **Handoff & Guard Cards**: Outgoing handoffs render as bordered cards (`@From -> @To`) with expandable Markdown detail. Rate-limit guard pauses and permission requests use `--status-attention` border tint and explicit `Continue` / `Cancel` controls.
+* **Mention confirmations**: Task-thread messages show inline approval and cancellation at mentions paused by the frequency guard. Live execution may expand while a turn runs. The finished activity summary remains one line and ends with elapsed time.
 * **Quiet Back-Out Path**: `Cancel`, `Close`, and `Dismiss` always use neutral ghost/secondary styling—never red `destructive`.
 * **Text Selection**: Keep desktop controls and navigation unselectable. Allow selection in editable fields, message bodies, code, and copyable paths. Use `select-text` on the content itself.
 * **Pointer Cursor Rule (Mandatory)**: Every interactive control (`button`, `[role="button"]`, `select`, `a[href]`, `summary`, clickable rows, toggles, and `label[for]`) MUST use `cursor: pointer` (enforced globally in `app.css`); disabled controls use `cursor: not-allowed`.

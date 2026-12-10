@@ -1,0 +1,95 @@
+---
+import Icon from '../Icon.astro'
+import { AGENTS } from '../../agents'
+import { useAppStrings } from '../../i18n/app-strings'
+import { graphemeCount, useTranslations } from '../../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const a = useAppStrings(locale)
+const ask = t('scene.browser.ask')
+
+// A pick appends this block to the composer draft and attaches a screenshot thumbnail
+// (components/browser/picked-element-formatter.ts). It is plain, hardcoded English text, and the
+// composer only restyles the inline code. There is no chip for the element.
+const HOST = 'pricing.example.com'
+---
+
+<div class="scene stack" aria-hidden="true">
+  <div class="panel br" data-step style="--s: 0">
+    <div class="w-tabs">
+      <i class="w-ib"><Icon name="plus" /></i>
+      <span class="w-tab">
+        <span><Icon name="globe" />Pricing</span>
+        <i><Icon name="x" /></i>
+      </span>
+      <span class="w-tabs-end">
+        <span class="w-btn"><Icon name="diff" /></span>
+        <i class="w-ib"><Icon name="folder-tree" /></i>
+        <i class="w-ib"><Icon name="panel-right-close" /></i>
+      </span>
+    </div>
+    <div class="br-bar">
+      <span class="br-pill">
+        <i class="dis"><Icon name="arrow-left" /></i>
+        <i class="dis"><Icon name="arrow" /></i>
+        <b></b>
+        <i><Icon name="rotate-cw" /></i>
+      </span>
+      <i class="br-pick on"><Icon name="square-dashed-mouse-pointer" /></i>
+      <span class="br-addr"><Icon name="lock" /><b>{HOST}</b></span>
+      <i class="br-more"><Icon name="ellipsis" /></i>
+    </div>
+    <div class="br-view">
+      <div class="pg">
+        <h5>Pricing</h5>
+        <div class="pg-row">
+          <div class="plan"><b>Free</b><strong>$0</strong><small>per user</small></div>
+          <div class="plan" data-picked>
+            <b>Pro</b><strong>$12</strong><small>per user</small>
+            <span class="pick-box"></span>
+            <span class="pick-label">div.plan.pro  120×96</span>
+          </div>
+          <div class="plan"><b>Team</b><strong>$24</strong><small>per user</small></div>
+        </div>
+      </div>
+      <Icon name="plus" class="pick-cursor" />
+    </div>
+  </div>
+
+  <div class="panel bc" data-step style="--s: 2">
+    <div class="w-comp">
+      <div class="bc-thumbs">
+        <span class="bc-thumb">
+          <span class="plan"><b>Pro</b><strong>$12</strong></span>
+          <i><Icon name="x" /></i>
+        </span>
+      </div>
+      <div class="bc-ed">
+        <p>[Browser Element: <code>div.plan.pro</code> on https://{HOST}/]</p>
+        <p>Tag: <code>&lt;div&gt;</code> (120x96px)</p>
+        <p>Text: "Pro $12 per user"</p>
+        <pre>&lt;div class="plan pro"&gt;&lt;b&gt;Pro&lt;/b&gt;&lt;strong&gt;$12&lt;/strong&gt; per user&lt;/div&gt;</pre>
+        <p>
+          <span class="w-mention">@{AGENTS.research}</span>{' '}<span
+            class="typing"
+            style={`--n: ${graphemeCount(ask, locale)}; --delay: 2.2s`}
+            >{ask}<span class="caret"></span></span
+          >
+        </p>
+      </div>
+      <div class="w-bar">
+        <i class="w-attach"><Icon name="paperclip" /></i>
+        <span class="w-bar-r">
+          <span class="w-perm">{a('permissions.auto')}<Icon name="chev-down" /></span>
+          <span class="w-model">Claude Sonnet (Default)<Icon name="chev-down" /></span>
+          <span class="w-send"><Icon name="arrow-up" /></span>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>

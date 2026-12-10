@@ -1,4 +1,4 @@
-import { engineDisplayName, type EngineKind, type Message } from '@cowoo/shared'
+import { engineDisplayName, isThreadArchived, type EngineKind, type Message } from '@cowoo/shared'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EngineIcon } from '@/components/agents/EngineLabel'
@@ -9,10 +9,15 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 export function SessionResumeRetry({ message, engine }: { message: Message; engine?: EngineKind }) {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
+  const threadArchived = useWorkspaceStore((s) =>
+    Object.values(s.threadsByProject).some((list) =>
+      list.some((thread) => thread.id === message.threadId && isThreadArchived(thread))
+    )
+  )
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   async function retry(fork = false) {
-    if (!daemon || pending) return
+    if (!daemon || pending || threadArchived) return
     setPending(true)
     setError('')
     try {
@@ -47,7 +52,7 @@ export function SessionResumeRetry({ message, engine }: { message: Message; engi
         <Button
           size="sm"
           variant="secondary"
-          disabled={!daemon || pending}
+          disabled={!daemon || pending || threadArchived}
           onClick={() => void retry()}
         >
           {t('workspace.retryTurn')}
@@ -56,7 +61,7 @@ export function SessionResumeRetry({ message, engine }: { message: Message; engi
           <Button
             size="sm"
             variant="secondary"
-            disabled={!daemon || pending}
+            disabled={!daemon || pending || threadArchived}
             onClick={() => void retry(true)}
           >
             {t('workspace.forkAndContinue')}

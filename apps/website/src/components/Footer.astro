@@ -1,0 +1,17 @@
+---
+import { APP_ICON, GITHUB_URL, LICENSE_URL } from '../site'
+import { useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+---
+
+<footer>
+  <span class="brand"><img src={APP_ICON} alt="" width="20" height="20" />Cowoo</span>
+  <a href={LICENSE_URL}>{t('footer.license')}</a>
+  <a href={GITHUB_URL}>{t('footer.github')}</a>
+</footer>

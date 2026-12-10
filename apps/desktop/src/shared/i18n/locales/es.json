@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "Un entorno local de desarrollo colaborativo con varios agentes para quienes programan con IA.",
+    "tagline": "Manos a la obra con tu equipo de IA.",
     "loadingWorkspace": "Cargando el espacio de trabajo…"
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "Contraer la barra lateral",
     "expand": "Expandir la barra lateral",
     "reorderProjectHint": "Arrastra o usa las flechas para mover",
+    "reorderAgentHint": "Arrastra para reordenar o usa las flechas",
+    "reorderAgentFailed": "No se pudo guardar el orden. Se restauró.",
+    "agentMovedAnnouncement": "{{name}} se movió a la posición {{index}} de {{total}}",
     "projects": "Proyectos",
     "newProject": "+ Nuevo",
     "openFolders": "Crear un proyecto a partir de carpetas locales",
@@ -58,10 +61,7 @@
     "noThreads": "Aún no hay hilos.",
     "agents": "Agentes",
     "addAgent": "Nuevo agente",
-    "agentCount": "Agentes: {{count}}",
     "settings": "Configuración",
-    "connecting": "Conectando…",
-    "daemonConnected": "Servicio local :{{port}}",
     "automations": "Automatizaciones",
     "waitingForReply": "Esperando tu respuesta",
     "unreadReply": "Respuesta sin leer",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "Aún no hay hilos de tareas",
     "noParticipatedThreadsHint": "Menciona a @{{name}} en un hilo de tarea para colaborar.",
     "threadStatusRunning": "En curso",
-    "threadStatusWaiting": "En espera"
+    "threadStatusWaiting": "En espera",
+    "dmThinking": "{{name}} · Pensando…",
+    "dmThinkingWithUnread": "{{name}} · Pensando… ({{count}} sin leer)",
+    "dmUnread": "{{name}} · {{count}} sin leer",
+    "expandAgentsWithBoth": "Mostrar todos los agentes · {{loading}} pensando, {{unread}} sin leer",
+    "expandAgentsWithLoading": "Mostrar todos los agentes · {{loading}} pensando",
+    "expandAgentsWithUnread": "Mostrar todos los agentes · {{unread}} sin leer",
+    "projectDmThinking": "{{count}} pensando",
+    "projectDmUnread": "{{count}} sin leer",
+    "archiveThread": "Archivar",
+    "unarchiveThread": "Desarchivar",
+    "archivedThreadsCount": "Archivados ({{count}})",
+    "noActiveThreads": "Sin hilos activos",
+    "archiveDisabledBusy": "El hilo está en ejecución. Espera a que termine para archivarlo.",
+    "archiveDirtyTitle": "Cambios de archivo sin guardar",
+    "archiveDirtyHint": "\"{{title}}\" tiene {{count}} pestaña(s) de archivo sin guardar. Podrás verlo o desarchivarlo después. ¿Archivar de todos modos?",
+    "archiveAnyway": "Archivar de todos modos",
+    "archivedToast": "Archivado \"{{title}}\"",
+    "undoArchive": "Deshacer"
   },
   "files": {
     "frontmatter": "Metadatos del documento (YAML)",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "Sin permisos para acceder a esta ruta. Revisa los permisos del sistema.",
     "errorOpenFailed": "No se pudo abrir esta ruta en el administrador de archivos"
   },
+  "htmlPreview": {
+    "openInBrowser": "Abrir en el navegador",
+    "openInBrowserDirty": "Abrir en el navegador (abre la versión guardada)",
+    "linkTooltipHint": "Clic para previsualizar · Shift+clic para abrir en el navegador",
+    "openedSavedToast": "Hay cambios sin guardar; se abrió la versión guardada en disco",
+    "sandboxNotice": "Vista previa en sandbox activa. Abre en el navegador para enlaces externos, cookies o impresión.",
+    "unavailableHint": "Este archivo HTML supera el límite de vista previa integrada o no puede renderizarse aquí. Ábrelo en tu navegador predeterminado.",
+    "errorNotHtml": "Solo se pueden abrir archivos HTML locales en el navegador",
+    "errorOpenFailed": "No se pudo abrir este archivo en el navegador"
+  },
   "trace": {
     "workDuration": "Tiempo de trabajo: {{duration}}",
     "commands_one": "Se ejecutó {{count}} comando",
@@ -160,7 +188,9 @@
     "toolRanCommand": "Ejecutó un comando",
     "toolReadMemory": "Leyó la memoria",
     "toolHandedOffTo": "Transfirió a",
-    "toolHandedOff": "Transfirió la tarea"
+    "toolHandedOff": "Transfirió la tarea",
+    "toolCreatedAgent": "Agente creado",
+    "toolBrowsed": "Usó el navegador"
   },
   "reasoning": {
     "title": "Nivel de razonamiento",
@@ -176,6 +206,9 @@
     "ultra": "Ultra"
   },
   "workspace": {
+    "threadCreatedFrom": "Creado por {{agent}} desde <sourceLink>{{thread}}</sourceLink>.",
+    "threadCreatedFromDirect": "Creado desde un chat privado con <sourceLink>{{agent}}</sourceLink>.",
+    "threadLinkUnavailable": "Este hilo no está disponible.",
     "welcomeTitle": "Espacio de trabajo de Cowoo",
     "localEngines": "Detección de motores locales",
     "installed": "Instalado",
@@ -184,7 +217,6 @@
     "assignTo": "Asignar a",
     "addAssignee": "Añadir destinatario",
     "removeAssignee": "Quitar a {{name}}",
-    "assignedTo": "Asignado a",
     "mentionHeader": "Mencionar un agente, una habilidad, un archivo o una carpeta",
     "mentionAgent": "Mencionar agente (@)",
     "contextWindow": "Ventana de contexto",
@@ -246,7 +278,8 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "Crear árboles de trabajo",
     "updateButton": "Actualizar árboles de trabajo",
-    "switchToLocal": "Cambiar a modo local y eliminar los árboles de trabajo"
+    "switchToLocal": "Cambiar a modo local y eliminar los árboles de trabajo",
+    "archivedReadOnlyHint": "Este hilo está archivado. Los worktrees se conservan en disco en modo de solo lectura. Desarchívalo para modificarlos."
   },
   "diff": {
     "toggleButton": "Diferencias",
@@ -301,7 +334,6 @@
     "agentGroupUnattributed": "Local / Sin atribuir",
     "originDirect": "Chat directo",
     "originThread": "Hilo",
-    "sharedEditBadge": "Compartido",
     "removeRef": "Quitar referencia de diff",
     "jumpToDiff": "Ubicar",
     "selectionActions": "Acciones de selección de diff",
@@ -343,7 +375,7 @@
     "pendingQueue": "Pendientes: {{count}}",
     "approvalTitle": "Solicitud de permiso",
     "allowOnce": "Permitir una vez",
-    "allowSession": "Permitir durante la sesión",
+    "allowSite": "Permitir siempre este sitio",
     "deny": "Denegar",
     "showDetails": "Mostrar detalles",
     "hideDetails": "Ocultar detalles",
@@ -422,7 +454,7 @@
     "language": "Idioma",
     "languageSystem": "Predeterminado del sistema",
     "languageEnglish": "English",
-    "engines": "Motores de programación detectados",
+    "engines": "Motores detectados",
     "refreshClis": "Actualizar",
     "skillsNav": "Habilidades",
     "skillsScopeTabs": "Ámbito de las habilidades",
@@ -525,11 +557,6 @@
     "notifyModeOff": "Desactivado",
     "notifyModeWhenUnfocused": "Cuando no está enfocado",
     "notifyModeAlways": "Siempre",
-    "composerDispatch": "Asignación de tareas",
-    "composerDispatchHint": "Elige cómo dirigirte a los agentes: una fila de destinatarios explícita o menciones @ rápidas en el mensaje.",
-    "composerDispatchAssignee": "Destinatario explícito",
-    "composerDispatchMention": "Mención @ rápida",
-    "chatNav": "Chat",
     "chat": "Chat",
     "composerGroup": "Composer",
     "connectorsNav": "Conectores"
@@ -567,9 +594,6 @@
     "modeLabel": "Modo predeterminado del espacio de trabajo",
     "modeLocalDesc": "Los agentes trabajan directamente en las carpetas vinculadas.",
     "modeWorktreeDesc": "Aísla los repositorios Git en árboles de trabajo separados por hilo.",
-    "foldersLabel": "Carpetas y repositorios Git vinculados",
-    "addFolders": "Añadir carpetas",
-    "emptyFolders": "Vincula carpetas locales o repositorios Git (opcional)",
     "removeFolder": "Quitar carpeta",
     "createButton": "Listo",
     "welcomeTitle": "Te damos la bienvenida a {{projectName}}",
@@ -648,7 +672,6 @@
     "avatarTextLimit": "Hasta {{count}} caracteres",
     "avatarFileError": "Elige una imagen PNG, JPEG o WebP de hasta 8 MB.",
     "profileDocuments": "Documentos del agente",
-    "tasks": "Hilos",
     "scopeUnset": "Aún no se han asignado responsabilidades.",
     "configure": "Configurar",
     "directChat": "Chat directo",
@@ -659,10 +682,9 @@
     "noEnabledEngine": "No hay ninguna CLI activada disponible",
     "createTitle": "Crear agente del proyecto",
     "nameLabel": "Nombre del agente",
-    "engineLabel": "Motor de programación",
+    "engineLabel": "Motor",
     "modelLabel": "Modelo",
     "defaultModel": "Predeterminado del motor",
-    "defaultModelNamed": "Predeterminado ({{model}})",
     "searchModels": "Buscar modelos",
     "noModelsFound": "No se encontraron modelos",
     "createDescription": "Elige un avatar y un nombre. Luego define la función del agente en un chat directo.",
@@ -670,10 +692,7 @@
     "createOnly": "Crear agente",
     "inspectorSubtitle": "Consulta o edita el perfil y la memoria en Markdown de este agente.",
     "scopeSummary": "Responsabilidades del agente",
-    "runLearnTitle": "Actualizar mediante /learn",
-    "learnRefreshPlaceholder": "Tema para /learn…",
     "genericName": "Agente",
-    "scopePlaceholder": "Resumen de una línea visible para el equipo…",
     "projectManager": "Agente gestor del proyecto"
   },
   "welcome": {
@@ -899,7 +918,8 @@
     "mentionGroupTitle": "Sesiones",
     "searchPlaceholder": "Buscar sesiones externas…",
     "emptyGlobal": "No se encontraron sesiones externas.",
-    "filterAll": "Todos"
+    "filterAll": "Todos",
+    "archivedHiddenHint": "Las sesiones archivadas no referenciadas están ocultas. Escribe una palabra clave para buscar en todas…"
   },
   "statusBar": {
     "usageTitle": "Usage",
@@ -987,6 +1007,11 @@
     "dismissNotice": "Cerrar aviso",
     "queueCount_many": "{{count}} archivos",
     "noticePartialSummary_many": "Se añadieron {{added}} archivos; se omitieron {{skipped}}:"
+  },
+  "thread": {
+    "archivedBadge": "Archivado",
+    "archivedBannerTitle": "Este hilo está archivado (solo lectura)",
+    "archivedBannerDescription": "Los mensajes, archivos adjuntos y worktrees de Git se conservan. Desarchívalo para continuar chateando."
   },
   "connectors": {
     "active": "Activo",

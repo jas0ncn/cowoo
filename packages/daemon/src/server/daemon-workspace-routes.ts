@@ -1,5 +1,6 @@
 import {
   CreateProjectAgentInputSchema,
+  ReorderProjectAgentsInputSchema,
   SetAgentArchivedInputSchema,
   type DaemonWsEvent,
   type EngineKind,
@@ -7,15 +8,20 @@ import {
   StartProjectFamiliarizationInputSchema,
   UpdateAgentInputSchema
 } from '@cowoo/shared'
+import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
+import {
+  listAffectedProjectIdsForAgent,
+  reorderProjectAgents
+} from '../agents/project-agent-order-store.js'
 import { ProjectAlreadyExistsError } from '../db/project-conflict.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { UnsupportedReasoningError } from '@cowoo/agent-engine'
-import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
-import { projectFamiliarizationPrompt } from '../prompts/project-manager.js'
+import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
+import { projectFamiliarizationPrompt } from '../agents/project-manager.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { listProjectSubdirectories } from '../workspace/thread-local-workspace.js'
 import { hasProjectContent } from '../workspace/workspace-provisioner.js'
@@ -29,6 +35,7 @@ const UpdateAgentMemoryBodySchema = z.object({
 export function registerWorkspaceRoutes(
   app: Hono,
   deps: {
+    readonly db: DatabaseSync
     readonly repository: ProjectRepository
     readonly memoryStore: AgentMemoryStore
     readonly turnRunner: ThreadTurnRunner
@@ -112,6 +119,21 @@ export function registerWorkspaceRoutes(
     return c.json({ agents: repository.listProjectAgents(c.req.param('projectId'), true) })
   })
 
+  app.put('/api/projects/:projectId/agents/order', async (c) => {
+    const body = await readJsonBody(c)
+    if (!body.ok) return body.response
+    const parsed = ReorderProjectAgentsInputSchema.safeParse(body.data)
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    const projectId = c.req.param('projectId')
+    const result = reorderProjectAgents(deps.db, projectId, parsed.data.agentIds)
+    if ('error' in result) {
+      if (result.error === 'not_found') return c.json({ error: 'Project not found' }, 404)
+      return c.json({ error: 'Agent does not belong to this project' }, 400)
+    }
+    broadcast({ kind: 'project_agents_reordered', projectId, agentIds: result.agentIds })
+    return c.json({ agents: result.agents, agentIds: result.agentIds })
+  })
+
   app.post('/api/projects/:projectId/agents', async (c) => {
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
@@ -152,6 +174,13 @@ export function registerWorkspaceRoutes(
       void deps.connectorManager?.onAgentArchived(result.agent.id)
     } else {
       deps.connectorManager?.onAgentRestored(result.agent.id)
+      for (const projectId of listAffectedProjectIdsForAgent(deps.db, result.agent)) {
+        broadcast({
+          kind: 'project_agents_reordered',
+          projectId,
+          agentIds: repository.listProjectAgents(projectId, false).map((agent) => agent.id)
+        })
+      }
     }
     return c.json(result)
   })

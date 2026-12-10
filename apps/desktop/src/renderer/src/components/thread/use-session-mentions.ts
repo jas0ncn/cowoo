@@ -3,7 +3,11 @@ import { useEffect, useState } from 'react'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
-const EMPTY_RESPONSE: SessionMentionsResponse = { items: [], totalInProject: 0 }
+const EMPTY_RESPONSE: SessionMentionsResponse = {
+  items: [],
+  totalInProject: 0,
+  hiddenArchivedCount: 0
+}
 
 /**
  * Fetches live session mentions independently with a 90ms debounce so slow external providers

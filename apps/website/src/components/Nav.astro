@@ -1,0 +1,39 @@
+---
+import LanguageSwitcher from './LanguageSwitcher.astro'
+import { DOWNLOAD_ARM64, GITHUB_URL, APP_ICON, PRONUNCIATION_AUDIO } from '../site'
+import { localePath } from '../i18n/config'
+import { useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+---
+
+<header class="nav">
+  <div class="nav-inner">
+    <div class="brand-group">
+      <a class="brand" href={localePath(locale)}
+        ><img src={APP_ICON} alt="" width="24" height="24" />Cowoo</a
+      >
+      <a
+        class="pronunciation"
+        href={PRONUNCIATION_AUDIO}
+        aria-label={t('nav.pronounce.aria')}
+        title={t('nav.pronounce.title')}><span aria-hidden="true">🔊</span></a
+      >
+    </div>
+    <nav>
+      <a href="#features">{t('nav.features')}</a>
+      <a href="#teams">{t('nav.teams')}</a>
+      <a href="#faq">{t('nav.faq')}</a>
+      <a href={GITHUB_URL}>{t('nav.github')}</a>
+    </nav>
+    <div class="nav-tools">
+      <LanguageSwitcher locale={locale} />
+      <a class="btn btn-sm" href={DOWNLOAD_ARM64}>{t('nav.download')}</a>
+    </div>
+  </div>
+</header>

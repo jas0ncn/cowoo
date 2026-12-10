@@ -1,5 +1,6 @@
 import {
-  containsAgentMention,
+  formatStructuredAgentMention,
+  structuredAgentMentions,
   type DiffQuoteReference,
   type RepoGitStatus,
   type ThreadGitFileDiffResponse
@@ -72,8 +73,14 @@ export function dispatchDiffQuotesToComposer(
   for (const quote of quotes) store.addDiffRef(draftKey, quote)
   if (!option.isDirectThread) {
     const currentDraft = readComposerDraft(draftKey)
-    if (!containsAgentMention(currentDraft, option.agentName)) {
-      writeComposerDraft(draftKey, `@${option.agentName} ${currentDraft.trimStart()}`)
+    if (
+      structuredAgentMentions(currentDraft)[0]?.name.toLowerCase() !==
+      option.agentName.toLowerCase()
+    ) {
+      writeComposerDraft(
+        draftKey,
+        `${formatStructuredAgentMention(option.agentName)} ${currentDraft.trimStart()}`
+      )
     }
   }
   store.requestComposerFocus(draftKey)
@@ -105,22 +112,14 @@ export async function dispatchDiffInlineQuestion(
     workspace.selectThread(projectId, option.threadId)
   }
   const trimmed = question.trim()
-  const content =
-    !option.isDirectThread && !containsAgentMention(trimmed, option.agentName)
-      ? `@${option.agentName} ${trimmed}`
-      : trimmed
+  const content = option.isDirectThread
+    ? trimmed
+    : `${formatStructuredAgentMention(option.agentName)} ${trimmed}`
   const sent = await useThreadMessagesStore
     .getState()
-    .sendMessage(
-      daemon,
-      option.threadId,
-      option.agentId,
-      content,
-      undefined,
-      [],
-      [option.agentId],
-      [...quoteList]
-    )
+    .sendMessage(daemon, option.threadId, option.agentId, content, undefined, [], undefined, [
+      ...quoteList
+    ])
   if (!sent) return null
   useComposerDiffRefsStore.getState().jumpToMessage(option.threadId, sent.id)
   return sent.id

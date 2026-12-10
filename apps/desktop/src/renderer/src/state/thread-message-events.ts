@@ -1,5 +1,6 @@
 import {
   applyUnifiedAgentEventToMessage,
+  applyLiveTurnEvent,
   type DaemonWsEvent,
   type Message,
   type QueuedTurnItem
@@ -52,6 +53,7 @@ export function applyDaemonMessageEvents<T extends MessageEventsSlice>(
     if (event.kind === 'agent_event') {
       loadTracker.recordAgentEvent(event, index >= 0)
       if (index < 0) continue
+      if (list?.[index]?.turnAnchor && list[index]?.status !== 'streaming') continue
     } else {
       loadTracker.recordAuthoritative(threadId, id)
       if (event.kind === 'message_updated' && !event.message.steps.length)
@@ -68,7 +70,9 @@ export function applyDaemonMessageEvents<T extends MessageEventsSlice>(
     const previous = batch.messages[position]
     const message =
       event.kind === 'agent_event'
-        ? applyUnifiedAgentEventToMessage(previous!, event.event)
+        ? previous!.turnAnchor
+          ? applyLiveTurnEvent(previous!, event.event)
+          : applyUnifiedAgentEventToMessage(previous!, event.event)
         : event.message
     batch.orderChanged ||= previous?.createdAt !== message.createdAt
     batch.messages[position] = message

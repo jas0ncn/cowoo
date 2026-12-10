@@ -16,6 +16,7 @@ import { registerBrowserIpc } from './browser/register-browser-ipc.js'
 import { DaemonSupervisor } from './daemon-lifecycle.js'
 import { registerDaemonLogExport } from './daemon-log-export.js'
 import { registerFileManagerIpc } from './file-manager-ipc.js'
+import { registerHtmlBrowserIpc } from './html-browser-ipc.js'
 import { setMainUiLanguage } from './i18n/main-i18n.js'
 import { inspectLocalFiles } from './inspect-local-files.js'
 import { registerAppMenu } from './menu/register-app-menu.js'
@@ -47,6 +48,7 @@ const usageStatistics = new UsageStatistics(
 let mainWindow: BrowserWindow | null = null
 registerDaemonLogExport(() => mainWindow)
 registerFileManagerIpc(() => mainWindow)
+registerHtmlBrowserIpc(() => mainWindow)
 registerNotificationIpc(() => mainWindow)
 const browserViewManager = new BrowserViewManager(() => mainWindow)
 const browserPolicyController = new BrowserPolicyController(() => mainWindow)
@@ -146,9 +148,19 @@ function createMainWindow(): BrowserWindow {
   win.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
     writeDiagnosticLog(console.error, 'desktop', 'workspace_renderer_exited', { reason, exitCode })
   })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event, url) => {
     const current = win.webContents.getURL()
     if (url !== current) event.preventDefault()
+  })
+  win.webContents.on('will-frame-navigate', (details) => {
+    if (
+      !details.isMainFrame &&
+      details.url !== 'about:srcdoc' &&
+      !details.url.startsWith('about:srcdoc#')
+    ) {
+      details.preventDefault()
+    }
   })
   const loadWorkspace = process.env['ELECTRON_RENDERER_URL']
     ? win.loadURL(process.env['ELECTRON_RENDERER_URL'])

@@ -1,7 +1,7 @@
 import type { EditorView } from '@codemirror/view'
-import { mentionToken, type Agent } from '@cowoo/shared'
+import { mentionToken, formatStructuredAgentMention } from '@cowoo/shared'
 import type { KeyboardEvent } from 'react'
-import { insertAgentMention } from './composer-mention-parser'
+import { insertMentionToken } from './composer-mention-parser'
 import { handleMarkdownKey } from './composer-markdown-keys'
 import type { MentionOption } from './MentionPickerPopover'
 
@@ -10,18 +10,17 @@ export function dispatchMentionSelection(params: {
   readonly option: MentionOption
   readonly draft: string
   readonly range: { readonly start: number; readonly end: number }
-  readonly agents: readonly Agent[]
-}): string | null {
-  const { view, option, draft, range, agents } = params
-  if (!view) return null
-  const selected = option.kind === 'agent' ? option.agent.name : mentionToken(option).slice(1)
-  const { nextText, nextCaret } = insertAgentMention(draft, selected, range, agents)
+}): void {
+  const { view, option, draft, range } = params
+  if (!view) return
+  const selected =
+    option.kind === 'agent' ? formatStructuredAgentMention(option.agent.name) : mentionToken(option)
+  const { nextText, nextCaret } = insertMentionToken(draft, selected, range)
   view.dispatch({
     changes: { from: range.start, to: range.end, insert: nextText.slice(range.start, nextCaret) },
     selection: { anchor: nextCaret }
   })
   view.focus()
-  return option.kind === 'agent' ? option.agent.id : null
 }
 
 export interface ComposerKeyHandlerParams {

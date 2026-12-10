@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - 'apps/website/**'
+      # The website mockups read the desktop app's interface strings at build time.
+      - 'apps/desktop/src/shared/i18n/locales/**'
       - '.github/workflows/deploy-website.yml'
   workflow_dispatch:
 
@@ -39,9 +41,27 @@ jobs:
               "https://download.cowoo.dev/latest/Cowoo-$arch.dmg" --output /dev/null
           done
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install website dependencies
+        run: pnpm install --frozen-lockfile --filter @cowoo/website...
+
+      - name: Check locale catalogs and Astro types
+        run: pnpm --filter @cowoo/website check
+
+      - name: Build website
+        run: pnpm --filter @cowoo/website build
+
       - name: Deploy apps/website
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'cowoo' }}
-        run: npx --yes wrangler@4 pages deploy apps/website --project-name="${PROJECT}" --branch=main --commit-dirty=true
+        run: npx --yes wrangler@4 pages deploy apps/website/dist --project-name="${PROJECT}" --branch=main --commit-dirty=true

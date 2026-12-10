@@ -1,10 +1,12 @@
-import { usageRepositoryCount, type ApprovalOption, type DaemonWsEvent } from '@cowoo/shared'
+import type { CowooMcpExecutorDeps } from '../mcp/cowoo-mcp-tool-executor.js'
+import { usageRepositoryCount, type DaemonWsEvent } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { AutomationStore } from '../automations/automation-store.js'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
-import { createManagedAgents } from '../db/project-agent-store.js'
+import { createManagedAgents } from '../agents/project-agent-store.js'
+import type { LocalApprovalRequest } from '../coordinator/turns/pending-interaction-registry.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { AUTOMATION_MCP_TOOL_NAMES } from '../mcp/automation-mcp-tools.js'
 import type { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
@@ -20,9 +22,9 @@ import {
   type CowooMcpCallerContext
 } from '../mcp/cowoo-mcp-tool-executor.js'
 import { executeCowooMcpToolAsync } from '../mcp/session-context-mcp-tools.js'
-import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
-import type { SessionContextService } from '../sessions/session-context-loader.js'
+import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import type { BrowserStore } from '../settings/browser-store.js'
 import { withGitMutation } from '../workspace/git-command-runner.js'
 import { provisionThreadWorktrees } from '../workspace/thread-worktree-manager.js'
@@ -44,6 +46,7 @@ const cowooToolNames = new Set<string>([
 const browserToolNames = new Set<string>(Object.values(BROWSER_MCP_TOOL_NAMES))
 
 const McpCallBodySchema = z.object({
+  invocationId: z.string().min(1).max(200).optional(),
   caller: McpCallerSchema,
   name: z.string().min(1),
   arguments: z.unknown().optional()
@@ -58,21 +61,17 @@ export function registerMcpRoutes(
     readonly memoryStore: AgentMemoryStore
     readonly automationStore?: AutomationStore
     readonly connectorManager?: ConnectorManager
-    readonly requestConnectorApproval?: (input: {
-      readonly caller: CowooMcpCallerContext
-      readonly title: string
-      readonly action: string
-      readonly detail?: string
-      readonly options: ApprovalOption[]
-    }) => Promise<'allow_once' | 'allow_always' | 'deny'>
+    readonly requestLocalApproval?: (
+      params: LocalApprovalRequest
+    ) => Promise<'allow_once' | 'allow_always' | 'deny'>
     readonly browserStore?: BrowserStore
     readonly browserBridge?: BrowserCommandBridge
     readonly sessionContextService?: SessionContextService
-    readonly requestBrowseApproval?: (
-      caller: CowooMcpCallerContext,
-      url: string
-    ) => Promise<'allow_once' | 'allow_always' | 'deny'>
     readonly log?: DaemonLogWriter
+    readonly canUseTurnConversation?: (caller: CowooMcpCallerContext) => boolean
+    readonly getActiveTurnTrigger?: CowooMcpExecutorDeps['getActiveTurnTrigger']
+    readonly listWorkingAgents?: CowooMcpExecutorDeps['listWorkingAgents']
+    readonly onPublicDeliveriesCommitted?: (threadId: string) => void
     readonly broadcast: (event: DaemonWsEvent) => void
   }
 ): void {
@@ -117,7 +116,18 @@ export function registerMcpRoutes(
         memoryStore,
         automationStore,
         connectorManager: deps.connectorManager,
-        requestConnectorApproval: deps.requestConnectorApproval,
+        requestConnectorApproval: deps.requestLocalApproval
+          ? ({ caller, title, action, detail, options: approvalOptions }) =>
+              deps.requestLocalApproval!({
+                threadId: caller.threadId,
+                messageId: caller.sourceMessageId,
+                agentId: caller.agentId,
+                title,
+                action,
+                detail,
+                options: approvalOptions
+              })
+          : undefined,
         onAutomationUpdated: (automation) => {
           broadcast({ kind: 'automation_updated', automation })
         },
@@ -135,6 +145,13 @@ export function registerMcpRoutes(
           }
           return Boolean(thread)
         },
+        repository,
+        getActiveTurnTrigger: deps.getActiveTurnTrigger,
+        listWorkingAgents: deps.listWorkingAgents,
+        onThreadCreated: (thread) => broadcast({ kind: 'thread_updated', thread }),
+        onMessagePublished: (message) => broadcast({ kind: 'message_created', message }),
+        onPublicDeliveriesCommitted: deps.onPublicDeliveriesCommitted,
+        canUseTurnConversation: deps.canUseTurnConversation,
         onHandoffQueued: (handoff) => {
           broadcast({ kind: 'handoff_updated', handoff })
         },
@@ -199,7 +216,8 @@ export function registerMcpRoutes(
       },
       parsed.data.caller,
       parsed.data.name,
-      parsed.data.arguments ?? {}
+      parsed.data.arguments ?? {},
+      parsed.data.invocationId
     )
     if (result.isError) {
       const tool = parsed.data.name
@@ -243,8 +261,15 @@ export function registerMcpRoutes(
         browserStore,
         dispatchCommand: (command) => browserBridge.dispatch(command, parsed.data.caller),
         requestBrowseApproval: (caller, url) =>
-          deps.requestBrowseApproval
-            ? deps.requestBrowseApproval(caller, url)
+          deps.requestLocalApproval
+            ? deps.requestLocalApproval({
+                threadId: caller.threadId,
+                messageId: caller.sourceMessageId,
+                agentId: caller.agentId,
+                title: 'Allow browser navigation',
+                action: 'browser_open',
+                detail: url
+              })
             : Promise.resolve('deny')
       },
       parsed.data.caller,

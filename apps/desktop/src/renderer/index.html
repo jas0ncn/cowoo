@@ -42,10 +42,20 @@
   <body class="bg-background text-foreground antialiased">
     <div id="root">
       <div class="workspace-loading-mark bootstrap-loading-mark">
-        <img src="../../resources/icons/cowoo-mac.png" width="72" height="72" alt="Cowoo" />
+        <img id="bootstrap-logo" width="72" height="72" alt="Cowoo" hidden />
         <span class="workspace-loading-spinner" aria-hidden="true"></span>
       </div>
     </div>
+    <script type="module">
+      import logo from '../../resources/icons/cowoo-mac.png'
+      const image = document.getElementById('bootstrap-logo')
+      if (image) {
+        image.onload = () => {
+          image.hidden = false
+        }
+        image.src = logo
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

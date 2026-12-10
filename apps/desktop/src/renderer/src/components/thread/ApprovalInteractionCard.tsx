@@ -52,7 +52,7 @@ export function ApprovalInteractionCard({
         ? t('interaction.startPiSession')
         : t('interaction.cancelPiSession')
     if (opt.kind === 'allow_once') return t('interaction.allowOnce', 'Allow once')
-    if (opt.kind === 'allow_session') return t('interaction.allowSession', 'Allow for session')
+    if (opt.kind === 'allow_session') return t('interaction.allowSite', 'Always allow site')
     if (opt.kind === 'deny') return t('interaction.deny', 'Deny')
     return opt.label
   }

@@ -17,6 +17,8 @@ import type {
   DesktopNotificationPayload,
   FileManagerOpenRequest,
   FileManagerOpenResult,
+  LocalHtmlBrowserOpenRequest,
+  LocalHtmlBrowserOpenResult,
   NotificationClick,
   NotificationPermissionStatus,
   PickedBrowserElement,
@@ -63,6 +65,7 @@ export interface CowooDesktopBridge {
   inspectLocalFiles(paths: readonly string[]): Promise<LocalFileInspection[]>
   revealInFileManager(path: string): Promise<boolean>
   openInFileManager(request: FileManagerOpenRequest): Promise<FileManagerOpenResult>
+  openHtmlInBrowser(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void

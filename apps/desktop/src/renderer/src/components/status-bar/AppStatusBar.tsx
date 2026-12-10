@@ -27,7 +27,7 @@ export function AppStatusBar() {
   }
 
   return (
-    <footer className="flex h-6 min-h-[24px] shrink-0 items-center justify-between border-t border-border/80 bg-card/80 px-2 text-[11px] whitespace-nowrap select-none">
+    <footer className="flex h-6 min-h-[24px] shrink-0 items-center justify-between border-t border-border/80 bg-sidebar/80 px-2 text-[11px] whitespace-nowrap select-none dark:bg-background">
       <div className="flex min-w-0 items-center gap-2 overflow-hidden">
         <EngineQuotaPopover quotas={visibleQuotas} now={now} />
       </div>

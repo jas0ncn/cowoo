@@ -10,6 +10,7 @@ import type {
   ThreadStatus,
   UpdateAgentInput,
   UpdateProjectInput,
+  UpdateThreadAgentOptionsInput,
   UpdateThreadInput
 } from '@cowoo/shared'
 export interface WorkspaceState {
@@ -19,6 +20,7 @@ export interface WorkspaceState {
   projects: Project[]
   expandedProjectIds: Set<string>
   expandedThreadListProjectIds: Set<string>
+  expandedArchivedProjectIds: Set<string>
   activeProjectId: string | null
   agentsByProject: Record<string, Agent[]>
   threadsByProject: Record<string, Thread[]>
@@ -32,6 +34,8 @@ export interface WorkspaceState {
   reorderProject(fromId: string, toId: string, after: boolean): void
   toggleProject(projectId: string): Promise<void>
   toggleProjectThreadList(projectId: string): void
+  toggleProjectArchivedList(projectId: string): void
+  expandProjectArchivedList(projectId: string): void
   selectThread(projectId: string, threadId: string): void
   createProject(input: CreateProjectInput): Promise<CreateProjectResult>
   updateProject(projectId: string, input: UpdateProjectInput): Promise<Project | null>
@@ -42,9 +46,18 @@ export interface WorkspaceState {
     localWorkspace?: LocalThreadWorkspaceInput
   ): Promise<Thread | null>
   branchThread(sourceThreadId: string, sourceMessageId: string): Promise<Thread | null>
+  archiveThread(thread: Thread): Promise<Thread | null>
+  unarchiveThread(
+    thread: Pick<Thread, 'id' | 'projectId'>,
+    options?: { readonly restorePinned?: boolean; readonly select?: boolean }
+  ): Promise<Thread | null>
   deleteThread(thread: Thread): Promise<void>
   removeThread(projectId: string, threadId: string): void
   updateThread(threadId: string, patch: UpdateThreadInput): Promise<Thread | null>
+  updateThreadAgentOptions(
+    threadId: string,
+    patch: UpdateThreadAgentOptionsInput
+  ): Promise<Thread | null>
   createAgent(
     projectId: string,
     input: CreateProjectAgentInput & { welcomeMessage: string }
@@ -55,6 +68,8 @@ export interface WorkspaceState {
     patch: Pick<UpdateAgentInput, 'model' | 'permissionMode'>
   ): Promise<void>
   setAgentArchived(agentId: string, archived: boolean): Promise<Agent>
+  reorderProjectAgents(projectId: string, activeAgentIds: readonly string[]): Promise<void>
+  applyProjectAgentOrder(projectId: string, agentIds: readonly string[]): void
   upsertAgent(agent: Agent): void
   upsertThread(thread: Thread): void
   updateThreadStatus(threadId: string, status: ThreadStatus): void

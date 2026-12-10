@@ -1,3 +1,4 @@
+import { isThreadArchived } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { composerDraftKey } from '@/state/composer-drafts'
@@ -8,6 +9,7 @@ import { useMarkVisibleThreadRead } from '@/state/thread-read-state'
 import { ensureThreadHistory } from '@/state/thread-history-cache'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { ArchivedThreadFooterBar } from './ArchivedThreadFooterBar'
 import { ExternalSessionWorkspace } from './ExternalSessionWorkspace'
 import { InteractionBannerDock } from './InteractionBannerDock'
 import { MessageTimeline } from './MessageTimeline'
@@ -23,6 +25,12 @@ export function ThreadWorkspace() {
   const activeThreadId = useWorkspaceStore((s) => s.activeThreadId)
   const activeExternalSession = useExternalSessionsStore((s) => s.activeExternalSession)
   useMarkVisibleThreadRead(activeProjectId, activeExternalSession ? null : activeThreadId)
+  const activeThread = useWorkspaceStore((s) =>
+    activeProjectId && activeThreadId
+      ? (s.threadsByProject[activeProjectId]?.find((thread) => thread.id === activeThreadId) ??
+        null)
+      : null
+  )
   const directAgent = useWorkspaceStore((s) => {
     if (!activeProjectId) return undefined
     const id =
@@ -31,6 +39,9 @@ export function ThreadWorkspace() {
         ?.directAgentId
     return s.agentsByProject[activeProjectId]?.find((a) => a.id === id)
   })
+  const isArchivedTaskThread = Boolean(
+    activeThread && !directAgent && isThreadArchived(activeThread)
+  )
   const daemon = useWorkspaceStore((s) => s.daemon)
   const loadHandoffs = useThreadHandoffsStore((s) => s.loadHandoffs)
   const loadInteractions = useThreadInteractionsStore((s) => s.loadInteractions)
@@ -44,6 +55,7 @@ export function ThreadWorkspace() {
       : null
   const dropEnabled =
     !activeExternalSession &&
+    !isArchivedTaskThread &&
     directAgent?.archivedAt == null &&
     Boolean(activeProjectId) &&
     Boolean(activeThreadId || directAgent) &&
@@ -100,7 +112,9 @@ export function ThreadWorkspace() {
             {t('agent.archived', 'Archived')}
           </p>
         )}
-        {directAgent?.archivedAt == null &&
+        {isArchivedTaskThread && activeThread && <ArchivedThreadFooterBar thread={activeThread} />}
+        {!isArchivedTaskThread &&
+          directAgent?.archivedAt == null &&
           activeProjectId &&
           daemon &&
           (activeThreadId || directAgent) && (

@@ -1,16 +1,18 @@
-import { agentMentionPattern, type Agent } from '@cowoo/shared'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { agentMentionPattern, isThreadArchived, type Agent } from '@cowoo/shared'
+import {
+  observeElementRect,
+  useVirtualizer,
+  type VirtualizerOptions
+} from '@tanstack/react-virtual'
 import { ArrowDown, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
-import { messageOrder } from '@/state/thread-message-order'
+import { groupTimelineMessages, messageOrder } from '@/state/thread-message-order'
 import { EMPTY_MESSAGES, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
-import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { DirectChatEmptyPlaceholder, EmptyThreadPlaceholder } from './EmptyThreadPlaceholder'
-import { HandoffTimelineItem } from './HandoffTimelineItem'
 import { TimelineMessage } from './TimelineMessage'
 
 interface MessageTimelineProps {
@@ -23,6 +25,26 @@ function jumpToBottomBehavior() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
 }
 
+const observeTimelineRect: VirtualizerOptions<
+  HTMLDivElement,
+  HTMLDivElement
+>['observeElementRect'] = (virtualizer, updateRect) => {
+  const element = virtualizer.scrollElement
+  let previousHeight: number | undefined
+  return observeElementRect(virtualizer, (rect) => {
+    // Composer growth can shrink the viewport without changing any message heights.
+    const keepAtBottom =
+      element &&
+      previousHeight !== undefined &&
+      rect.height < previousHeight &&
+      element.scrollHeight - element.scrollTop - previousHeight <= 1
+
+    previousHeight = rect.height
+    updateRect(rect)
+    if (keepAtBottom) virtualizer.scrollToEnd({ behavior: 'instant' })
+  })
+}
+
 export function MessageTimeline({ projectId, threadId, directAgent }: MessageTimelineProps) {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -32,22 +54,20 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   const order = useThreadMessagesStore((s) =>
     messageOrder((threadId && s.messagesByThread[threadId]) || EMPTY_MESSAGES)
   )
-  const handoffs = useThreadHandoffsStore((s) =>
-    threadId && !directAgent ? (s.handoffsByThread[threadId] ?? EMPTY_HANDOFFS) : EMPTY_HANDOFFS
-  )
-  const rows = useMemo(
-    () =>
-      handoffs.length
-        ? [...handoffs, ...order].toSorted((a, b) => a.createdAt - b.createdAt)
-        : order,
-    [handoffs, order]
-  )
-  const getItemKey = useCallback((index: number) => rows[index]?.id ?? index, [rows])
+  const rows = useMemo(() => groupTimelineMessages(order), [order])
+  const getItemKey = useCallback((index: number) => rows[index]?.[0]?.id ?? index, [rows])
   const isLoading = useThreadMessagesStore((s) =>
     threadId ? Boolean(s.loadingByThread[threadId]) : false
   )
   const agents = useWorkspaceStore((s) =>
     projectId ? (s.agentsByProject[projectId] ?? EMPTY_AGENTS) : EMPTY_AGENTS
+  )
+  const threadArchived = useWorkspaceStore((s) =>
+    projectId && threadId
+      ? isThreadArchived(
+          (s.threadsByProject[projectId] ?? EMPTY_THREADS).find((item) => item.id === threadId)
+        )
+      : false
   )
   const heading = useWorkspaceStore((s) => {
     if (projectId && threadId) {
@@ -77,6 +97,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
+    observeElementRect: observeTimelineRect,
     estimateSize: () => 120,
     overscan: 6,
     paddingStart: 20,
@@ -89,7 +110,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   const pendingJump = useComposerDiffRefsStore((s) => s.pendingMessageJump)
   useEffect(() => {
     if (!pendingJump || pendingJump.threadId !== threadId) return
-    const idx = rows.findIndex((row) => row.id === pendingJump.messageId)
+    const idx = rows.findIndex((row) => row.some((entry) => entry.id === pendingJump.messageId))
     if (idx < 0 || !useComposerDiffRefsStore.getState().consumeMessageJump(pendingJump)) return
     didScrollToHistory.current = true
     virtualizer.scrollToIndex(idx, { align: 'center' })
@@ -132,6 +153,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
                 threadId={threadId}
                 heading={heading}
                 agents={agents}
+                readOnly={threadArchived}
               />
             )
           ) : (
@@ -153,24 +175,15 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
                       transform: `translateY(${virtualRow.start}px)`
                     }}
                   >
-                    {'fromAgentId' in row ? (
-                      <HandoffTimelineItem
-                        projectId={projectId}
-                        handoff={row}
-                        agents={agentsById}
-                      />
-                    ) : (
-                      <TimelineMessage
-                        threadId={threadId}
-                        messageId={row.id}
-                        messageIndex={row.messageIndex}
-                        projectId={projectId}
-                        agentsById={agentsById}
-                        agentsByLowerName={agentsByLowerName}
-                        mentionPattern={mentionPattern}
-                        isDirectChat={Boolean(directAgent)}
-                      />
-                    )}
+                    <TimelineMessage
+                      threadId={threadId}
+                      entries={row}
+                      projectId={projectId}
+                      agentsById={agentsById}
+                      agentsByLowerName={agentsByLowerName}
+                      mentionPattern={mentionPattern}
+                      isDirectChat={Boolean(directAgent)}
+                    />
                   </div>
                 )
               })}

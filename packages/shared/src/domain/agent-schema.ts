@@ -125,6 +125,20 @@ export type Agent = z.infer<typeof AgentSchema>
 export const SetAgentArchivedInputSchema = z.object({ archived: z.boolean() })
 export type SetAgentArchivedInput = z.infer<typeof SetAgentArchivedInputSchema>
 
+export const ReorderProjectAgentsInputSchema = z.object({
+  agentIds: z
+    .array(z.string().min(1))
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length, 'Agent IDs must be unique')
+})
+export type ReorderProjectAgentsInput = z.infer<typeof ReorderProjectAgentsInputSchema>
+
+export const ReorderProjectAgentsResponseSchema = z.object({
+  agents: z.array(AgentSchema),
+  agentIds: z.array(z.string().min(1))
+})
+export type ReorderProjectAgentsResponse = z.infer<typeof ReorderProjectAgentsResponseSchema>
+
 export const AVATAR_TEXT_LIMIT = 4
 export const AVATAR_COLOR_KEYS = [
   'blue',

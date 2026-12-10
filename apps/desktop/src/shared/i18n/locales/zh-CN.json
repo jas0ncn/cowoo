@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Cowoo",
-    "tagline": "面向开发者的本地多智能体协作环境。",
+    "tagline": "有活儿，和 AI 队友一起干。",
     "loadingWorkspace": "正在加载工作区…"
   },
   "menu": {
@@ -49,6 +49,9 @@
     "collapse": "收起侧边栏",
     "expand": "展开侧边栏",
     "reorderProjectHint": "拖动排序，或使用方向键移动",
+    "reorderAgentHint": "拖动排序，或使用方向键移动",
+    "reorderAgentFailed": "保存排序失败，已恢复原顺序",
+    "agentMovedAnnouncement": "{{name}} 已移至第 {{index}} 位（共 {{total}} 位）",
     "projects": "项目",
     "newProject": "＋ 新建",
     "openFolders": "从本地文件夹创建项目",
@@ -58,10 +61,7 @@
     "noThreads": "暂无会话。",
     "agents": "智能体",
     "addAgent": "新建智能体",
-    "agentCount": "{{count}} 个智能体",
     "settings": "设置",
-    "connecting": "正在连接…",
-    "daemonConnected": "后台服务 :{{port}}",
     "automations": "自动化",
     "waitingForReply": "等待你回复",
     "unreadReply": "有未读回复",
@@ -73,7 +73,25 @@
     "noParticipatedThreadsTitle": "暂未参与任何任务 Thread",
     "noParticipatedThreadsHint": "可在任务中 @{{name}} 发起协作",
     "threadStatusRunning": "运行中",
-    "threadStatusWaiting": "待确认"
+    "threadStatusWaiting": "待确认",
+    "dmThinking": "{{name}} · 正在思考…",
+    "dmThinkingWithUnread": "{{name}} · 正在思考…（{{count}} 条未读）",
+    "dmUnread": "{{name}} · {{count}} 条未读",
+    "expandAgentsWithBoth": "展开全部智能体 · {{loading}} 个正在思考，{{unread}} 条未读",
+    "expandAgentsWithLoading": "展开全部智能体 · {{loading}} 个正在思考",
+    "expandAgentsWithUnread": "展开全部智能体 · {{unread}} 条未读",
+    "projectDmThinking": "{{count}} 个正在思考",
+    "projectDmUnread": "{{count}} 条未读",
+    "archiveThread": "归档",
+    "unarchiveThread": "取消归档",
+    "archivedThreadsCount": "已归档 ({{count}})",
+    "noActiveThreads": "暂无活跃会话",
+    "archiveDisabledBusy": "会话运行中，完成后才可归档。",
+    "archiveDirtyTitle": "存在未保存的文件更改",
+    "archiveDirtyHint": "“{{title}}”有 {{count}} 个未保存的文件标签页。归档后仍可只读查看或恢复，确定继续归档？",
+    "archiveAnyway": "仍然归档",
+    "archivedToast": "已归档“{{title}}”",
+    "undoArchive": "撤销"
   },
   "files": {
     "frontmatter": "文档元数据（YAML）",
@@ -128,6 +146,16 @@
     "errorPermissionDenied": "没有权限访问该路径，请检查系统权限",
     "errorOpenFailed": "无法在文件管理器中打开该路径"
   },
+  "htmlPreview": {
+    "openInBrowser": "在浏览器中打开",
+    "openInBrowserDirty": "在浏览器中打开（将预览已保存版本）",
+    "linkTooltipHint": "点击在面板预览 · Shift+点击在浏览器中打开",
+    "openedSavedToast": "存在未保存修改，已预览磁盘上的已保存版本",
+    "sandboxNotice": "当前处于安全沙箱预览，部分外部跳转或系统打印功能请在浏览器中使用。",
+    "unavailableHint": "该 HTML 文件超过内置预览限制或无法内嵌渲染，可直接在系统默认浏览器中完整查看。",
+    "errorNotHtml": "仅支持在浏览器中打开本地 HTML 文件",
+    "errorOpenFailed": "无法在浏览器中打开该文件"
+  },
   "trace": {
     "workDuration": "耗时 {{duration}}",
     "commands_one": "运行了 {{count}} 条命令",
@@ -156,7 +184,9 @@
     "toolRanCommand": "运行命令",
     "toolReadMemory": "读取记忆",
     "toolHandedOffTo": "交接给",
-    "toolHandedOff": "已交接任务"
+    "toolHandedOff": "已交接任务",
+    "toolCreatedAgent": "创建了智能体",
+    "toolBrowsed": "使用浏览器"
   },
   "reasoning": {
     "title": "思考强度",
@@ -172,6 +202,9 @@
     "ultra": "超高"
   },
   "workspace": {
+    "threadCreatedFrom": "由 {{agent}} 从 <sourceLink>{{thread}}</sourceLink> 创建",
+    "threadCreatedFromDirect": "从与 <sourceLink>{{agent}}</sourceLink> 的私聊中创建",
+    "threadLinkUnavailable": "这个 Thread 已不可用。",
     "welcomeTitle": "Cowoo 工作区",
     "localEngines": "本地引擎检测",
     "installed": "已安装",
@@ -180,7 +213,6 @@
     "assignTo": "指派给",
     "addAssignee": "添加指派对象",
     "removeAssignee": "移除 {{name}}",
-    "assignedTo": "已指派给",
     "mentionHeader": "提及智能体、技能、文件或文件夹",
     "mentionAgent": "提及智能体（@）",
     "contextWindow": "上下文窗口",
@@ -242,12 +274,13 @@
     "branchPlaceholder": "cowoo/feature-slug",
     "provisionButton": "创建工作树",
     "updateButton": "更新工作树",
-    "switchToLocal": "切回本地并移除工作树"
+    "switchToLocal": "切回本地并移除工作树",
+    "archivedReadOnlyHint": "此会话已归档，Git Worktree 已保留在磁盘并锁定为只读状态。取消归档后可修改。"
   },
   "diff": {
     "toggleButton": "变更",
     "toggleTooltip": "查看当前会话的代码变更",
-    "title": "代码变更",
+    "title": "变更",
     "refresh": "刷新变更",
     "loading": "正在扫描仓库…",
     "cleanTitle": "工作区很干净",
@@ -297,7 +330,6 @@
     "agentGroupUnattributed": "本地 / 未归属",
     "originDirect": "私聊",
     "originThread": "群聊",
-    "sharedEditBadge": "共改",
     "removeRef": "移除代码引用",
     "jumpToDiff": "定位",
     "selectionActions": "Diff 选区操作",
@@ -339,7 +371,7 @@
     "pendingQueue": "{{count}} 项待处理",
     "approvalTitle": "请求执行权限",
     "allowOnce": "允许本次",
-    "allowSession": "本次会话允许",
+    "allowSite": "始终允许本站",
     "deny": "拒绝",
     "showDetails": "查看详情",
     "hideDetails": "收起详情",
@@ -418,7 +450,7 @@
     "language": "语言",
     "languageSystem": "跟随系统",
     "languageEnglish": "English",
-    "engines": "检测到的编程引擎",
+    "engines": "检测到的引擎",
     "refreshClis": "刷新",
     "skillsNav": "Skills",
     "skillsScopeTabs": "Skill 范围",
@@ -521,11 +553,6 @@
     "notifyModeOff": "关闭",
     "notifyModeWhenUnfocused": "窗口聚焦不通知",
     "notifyModeAlways": "始终通知",
-    "composerDispatch": "任务指派方式",
-    "composerDispatchHint": "选择如何指派任务：使用显式指派行，或在消息中用 @ 快速派发。",
-    "composerDispatchAssignee": "显式指派",
-    "composerDispatchMention": "@ 快速派发",
-    "chatNav": "聊天",
     "chat": "聊天",
     "composerGroup": "输入框",
     "connectorsNav": "连接器"
@@ -563,9 +590,6 @@
     "modeLabel": "默认工作区模式",
     "modeLocalDesc": "智能体直接在你关联的文件夹中工作。",
     "modeWorktreeDesc": "为每个会话创建独立的 Git 工作树。",
-    "foldersLabel": "关联的文件夹和 Git 仓库",
-    "addFolders": "添加文件夹",
-    "emptyFolders": "关联本地文件夹或 Git 仓库（可选）",
     "removeFolder": "移除文件夹",
     "createButton": "完成",
     "welcomeTitle": "欢迎来到 {{projectName}}",
@@ -644,7 +668,6 @@
     "avatarTextLimit": "最多 {{count}} 个字符",
     "avatarFileError": "请选择 8 MB 以内的 PNG、JPEG 或 WebP 图片。",
     "profileDocuments": "智能体文档",
-    "tasks": "任务会话",
     "scopeUnset": "尚未设置职责。",
     "configure": "配置",
     "directChat": "私聊",
@@ -655,10 +678,9 @@
     "noEnabledEngine": "没有已启用的可用工具",
     "createTitle": "创建项目智能体",
     "nameLabel": "智能体名称",
-    "engineLabel": "编程引擎",
+    "engineLabel": "引擎",
     "modelLabel": "模型",
     "defaultModel": "引擎默认值",
-    "defaultModelNamed": "默认 ({{model}})",
     "searchModels": "搜索模型",
     "noModelsFound": "未找到模型",
     "createDescription": "选择头像并命名，然后在私聊中确定智能体的角色。",
@@ -666,10 +688,7 @@
     "createOnly": "创建智能体",
     "inspectorSubtitle": "查看或编辑角色身份和 Markdown 记忆。",
     "scopeSummary": "智能体职责",
-    "runLearnTitle": "重新运行 /learn",
-    "learnRefreshPlaceholder": "输入 /learn 需要关注的内容…",
     "genericName": "智能体",
-    "scopePlaceholder": "填写团队成员可见的一句话简介…",
     "projectManager": "项目 Manager"
   },
   "welcome": {
@@ -895,7 +914,8 @@
     "mentionGroupTitle": "会话",
     "searchPlaceholder": "搜索外部会话…",
     "emptyGlobal": "未找到外部会话。",
-    "filterAll": "全部"
+    "filterAll": "全部",
+    "archivedHiddenHint": "未引用的已归档会话自动隐藏；输入关键词即可检索全部会话…"
   },
   "statusBar": {
     "usageTitle": "用量",
@@ -981,6 +1001,11 @@
     "noticePartialSummary_other": "已添加 {{added}} 个文件，跳过 {{skipped}} 项：",
     "errUploadFailed": "附件上传失败，已保留你的正文和待发送文件，可直接重试。",
     "dismissNotice": "关闭提示"
+  },
+  "thread": {
+    "archivedBadge": "已归档",
+    "archivedBannerTitle": "此会话已归档，当前为只读模式",
+    "archivedBannerDescription": "对话、附件与 Git Worktree 均完整保留；取消归档后可立即恢复输入与协作。"
   },
   "connectors": {
     "active": "已启用",

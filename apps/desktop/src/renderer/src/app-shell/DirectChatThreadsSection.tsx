@@ -1,4 +1,4 @@
-import type { Thread } from '@cowoo/shared'
+import { isThreadArchived, type Thread } from '@cowoo/shared'
 import type { TFunction } from 'i18next'
 import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -60,7 +60,7 @@ export function DirectChatThreadsSection({
   const participantKey = useThreadActivityStore((activities) => {
     let key = ''
     for (const thread of projectThreads) {
-      if (thread.directAgentId) continue
+      if (thread.directAgentId || isThreadArchived(thread)) continue
       const participants =
         activities[thread.id]?.participantAgentIds ?? thread.activity?.participantAgentIds
       if (participants?.includes(directAgentId)) {

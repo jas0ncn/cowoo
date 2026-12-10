@@ -10,8 +10,8 @@ import type { PendingAskUserInteraction } from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
-import { createUserMessage, insertMessageRow } from '../orchestrator/thread-message-store.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import { createUserMessage, insertMessageRow } from '../chat/messages/thread-message-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { ConnectorInboundRouter } from './connector-inbound-router.js'
 import { ConnectorRepository } from './connector-repository.js'
@@ -468,6 +468,18 @@ describe('connector-inbound-router', () => {
     }
     expect(callArg.targetAgentId).toBe(h.qaAgent.id)
     expect(callArg.connectorContextHintByAgentId?.get(h.qaAgent.id)).toContain('mid-thread')
+
+    // Archived thread rejects normal inbound messages while keeping /status functional.
+    h.repository.archiveTaskThread(thread.id)
+    h.sendUserMessage.mockClear()
+    await h.router.handleInboundMessage(
+      h.baseMsg({ messageId: 'om_arch_1', text: 'still working?' })
+    )
+    expect(h.sendUserMessage).not.toHaveBeenCalled()
+    expect(h.sentCards.at(-1)?.cardJson).toContain('archived in Cowoo')
+
+    await h.router.handleInboundMessage(h.baseMsg({ messageId: 'om_arch_status', text: '/status' }))
+    expect(h.sentCards.at(-1)?.cardJson).toContain('archived')
     h.database.close()
   })
 })

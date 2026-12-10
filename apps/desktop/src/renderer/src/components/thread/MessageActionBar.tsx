@@ -1,4 +1,4 @@
-import type { Agent, Message } from '@cowoo/shared'
+import type { Message } from '@cowoo/shared'
 import { Check, Copy, GitBranch, MessageSquarePlus } from 'lucide-react'
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { formatMessageMarkdownForCopy } from './message-copy-markdown'
 import { formatFullMessageTimestamp, formatMessageTimestamp } from './message-timestamp'
 import { MessageModelBadge } from './MessageModelBadge'
 
@@ -13,14 +14,12 @@ interface MessageActionBarProps {
   readonly projectId: string
   readonly message: Message
   readonly isDirectChat: boolean
-  readonly agent?: Agent
 }
 
 export const MessageActionBar = memo(function MessageActionBar({
   projectId,
   message,
-  isDirectChat,
-  agent
+  isDirectChat
 }: MessageActionBarProps) {
   const { t, i18n } = useTranslation()
   const [copied, setCopied] = useState(false)
@@ -49,7 +48,12 @@ export const MessageActionBar = memo(function MessageActionBar({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(message.content)
+      const ws = useWorkspaceStore.getState()
+      const project = ws.projects.find((item) => item.id === projectId)
+      const thread = ws.threadsByProject[projectId]?.find((item) => item.id === message.threadId)
+      await navigator.clipboard.writeText(
+        formatMessageMarkdownForCopy(message.content, { project, thread })
+      )
       setCopied(true)
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
       copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500)
@@ -126,7 +130,7 @@ export const MessageActionBar = memo(function MessageActionBar({
         </Tooltip>
       )}
 
-      {!isUser && (
+      {message.nativeTurnId && !message.turnPending && message.status === 'done' && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -164,7 +168,7 @@ export const MessageActionBar = memo(function MessageActionBar({
         </Tooltip>
       )}
 
-      {!isUser && agent && <MessageModelBadge agent={agent} />}
+      {!isUser && message.turnModel && <MessageModelBadge label={message.turnModel} />}
 
       {!isUser && timestampNode}
     </div>

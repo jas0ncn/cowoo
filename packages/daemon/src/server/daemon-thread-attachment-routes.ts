@@ -1,8 +1,9 @@
+import { isThreadArchived } from '@cowoo/shared'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import { rm } from 'node:fs/promises'
 import type { ProjectRepository } from '../db/project-repository.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import {
   MAX_FILE_ATTACHMENT_BYTES,
@@ -51,8 +52,12 @@ export function registerThreadAttachmentRoutes(
 
   app.post('/api/threads/:threadId/attachments', async (c) => {
     const threadId = c.req.param('threadId')
-    if (!repository.getThreadById(threadId)) {
+    const thread = repository.getThreadById(threadId)
+    if (!thread) {
       return c.json({ error: 'Thread not found' }, 404)
+    }
+    if (isThreadArchived(thread)) {
+      return c.json({ error: 'Thread is archived.' }, 409)
     }
     const contentLengthHeader = c.req.header('content-length')
     if (contentLengthHeader) {
@@ -137,8 +142,12 @@ export function registerThreadAttachmentRoutes(
   app.delete('/api/threads/:threadId/attachments/:attachmentId', async (c) => {
     const threadId = c.req.param('threadId')
     const attachmentId = c.req.param('attachmentId')
-    if (!repository.getThreadById(threadId)) {
+    const thread = repository.getThreadById(threadId)
+    if (!thread) {
       return c.json({ error: 'Thread not found' }, 404)
+    }
+    if (isThreadArchived(thread)) {
+      return c.json({ error: 'Thread is archived.' }, 409)
     }
     if (!SAFE_ATTACHMENT_ID.test(attachmentId)) {
       return c.json({ error: 'Invalid attachment id' }, 400)

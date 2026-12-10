@@ -1,0 +1,26 @@
+{
+  "name": "@cowoo/website",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The public Cowoo website: a static, multilingual Astro site deployed to Cloudflare Pages.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check:locales": "node scripts/check-locales.mjs",
+    "check": "pnpm check:locales && astro check"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.7",
+    "astro": "^7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

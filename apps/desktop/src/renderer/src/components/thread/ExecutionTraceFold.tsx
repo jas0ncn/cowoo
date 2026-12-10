@@ -11,7 +11,7 @@ import { ToolTraceRow } from './ToolTraceRow'
 interface ExecutionTraceFoldProps {
   readonly messageId: string
   readonly steps: readonly MessageStep[]
-  readonly streaming: boolean
+  readonly duration: string
   readonly renderReply: (text: string) => ReactNode
 }
 
@@ -19,7 +19,7 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
   messageId,
   renderReply,
   steps,
-  streaming
+  duration
 }: ExecutionTraceFoldProps) {
   const { t } = useTranslation()
   const expanded = useTraceFoldStore((s) => s.expandedTraces.has(messageId))
@@ -32,7 +32,7 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
     )
   }, [steps])
 
-  const summary = useMemo(() => buildTraceSummary(steps, streaming, t), [steps, streaming, t])
+  const summary = useMemo(() => buildTraceSummary(steps, true, t), [steps, t])
 
   const expandable = trace.length > 0
   if (!summary && !expandable) return null
@@ -56,7 +56,10 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
             )}
           />
         )}
-        {summary && <span className="truncate">{summary}</span>}
+        <span className="truncate">{summary}</span>
+        <span role="timer" className="shrink-0 tabular-nums">
+          · {duration}
+        </span>
       </Header>
 
       <FoldContent open={expanded}>

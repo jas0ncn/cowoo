@@ -38,7 +38,11 @@ function isPanelVisible(panel: HTMLElement | null): boolean {
   return sidebar?.getAttribute('data-open') === 'true'
 }
 
-export function useFileFind(preview: boolean, contentKey: string): FileFindController {
+export function useFileFind(
+  preview: boolean,
+  contentKey: string,
+  disabled = false
+): FileFindController {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [caseSensitive, setCaseSensitive] = useState(false)
@@ -57,6 +61,12 @@ export function useFileFind(preview: boolean, contentKey: string): FileFindContr
   const panelRef = useRef<HTMLElement>(null)
   const openRef = useRef(open)
   openRef.current = open
+  const disabledRef = useRef(disabled)
+  disabledRef.current = disabled
+
+  useEffect(() => {
+    if (disabled) setOpen(false)
+  }, [disabled])
 
   useMarkdownFind({
     containerRef: markdownRef,
@@ -70,6 +80,7 @@ export function useFileFind(preview: boolean, contentKey: string): FileFindContr
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (disabledRef.current) return
       const panel = panelRef.current
       if (!isPanelVisible(panel)) return
       if (event.key === 'Escape' && openRef.current) {

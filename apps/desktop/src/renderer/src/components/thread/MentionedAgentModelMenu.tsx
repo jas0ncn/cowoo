@@ -4,6 +4,7 @@ import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { ModelPickerContent } from '@/components/agents/ModelPickerContent'
 import { modelReasoningControl } from '@/components/agents/model-reasoning'
+import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import {
   composerReasoningModel,
@@ -12,7 +13,6 @@ import {
 } from '@/state/composer-reasoning'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import {
-  MenuChoice,
   MenuSubmenu,
   menuSurfaceClass,
   PermissionMenu,
@@ -21,7 +21,7 @@ import {
 
 type AgentModelChange = (agent: Agent, model: string | null) => void
 
-function AgentSubmenu({
+function AgentOptionDropdown({
   agent,
   draftKey,
   onChange,
@@ -57,36 +57,41 @@ function AgentSubmenu({
     (value) => setComposerEffort(key, value?.effort)
   )
   return (
-    <MenuSubmenu label={`@${agent.name}`}>
-      <MenuSubmenu label={t('agent.modelLabel')} modelPicker>
-        <ModelPickerContent
-          value={agent.model}
-          catalog={effectiveCatalog}
-          reasoning={reasoning}
-          menuMode
-          onSelect={(value) => onChange(agent, value)}
-        />
-      </MenuSubmenu>
-      <PermissionMenu nested agent={agent} onPermission={onPermission} />
-      {reasoning && (
-        <MenuSubmenu label={t('reasoning.title')}>
-          <DropdownMenu.RadioGroup
-            value={reasoning.value ?? reasoning.defaultValue ?? ''}
-            onValueChange={(value) =>
-              reasoning.onChange(value === reasoning.defaultValue ? undefined : value || undefined)
-            }
-          >
-            {reasoning.levels.map((level) => (
-              <MenuChoice
-                key={level}
-                value={level}
-                label={t(`reasoning.${level}`, { defaultValue: level })}
-              />
-            ))}
-          </DropdownMenu.RadioGroup>
-        </MenuSubmenu>
-      )}
-    </MenuSubmenu>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={`@${agent.name}`}
+          className="h-7 max-w-36 gap-1.5 px-2 text-[13px] font-medium text-muted-foreground hover:text-foreground"
+        >
+          <AgentAvatar agent={agent} className="size-4 shrink-0 text-[9px]" />
+          <span className="truncate">{agent.name}</span>
+          <ChevronDown className="size-3 shrink-0 opacity-70" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          side="top"
+          align="end"
+          sideOffset={6}
+          collisionPadding={8}
+          className={`${menuSurfaceClass} min-w-36`}
+        >
+          <MenuSubmenu label={t('agent.modelLabel')} modelPicker>
+            <ModelPickerContent
+              value={agent.model}
+              catalog={effectiveCatalog}
+              reasoning={reasoning}
+              menuMode
+              onSelect={(value) => onChange(agent, value)}
+            />
+          </MenuSubmenu>
+          <PermissionMenu nested agent={agent} onPermission={onPermission} />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   )
 }
 
@@ -101,33 +106,17 @@ export function MentionedAgentModelMenu({
   onChange: AgentModelChange
   onPermission: PermissionChange
 }) {
-  const { t } = useTranslation()
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
-          {t('sidebar.agents')} ({agents.length})<ChevronDown className="size-3" />
-        </Button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          side="top"
-          align="end"
-          sideOffset={6}
-          collisionPadding={8}
-          className={`${menuSurfaceClass} min-w-36`}
-        >
-          {agents.map((agent) => (
-            <AgentSubmenu
-              key={agent.id}
-              agent={agent}
-              onPermission={onPermission}
-              draftKey={draftKey}
-              onChange={onChange}
-            />
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <div className="flex flex-wrap items-center justify-end gap-1">
+      {agents.map((agent) => (
+        <AgentOptionDropdown
+          key={agent.id}
+          agent={agent}
+          onPermission={onPermission}
+          draftKey={draftKey}
+          onChange={onChange}
+        />
+      ))}
+    </div>
   )
 }

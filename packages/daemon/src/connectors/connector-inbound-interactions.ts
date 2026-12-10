@@ -11,7 +11,7 @@ import type {
   Thread
 } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import {
   formatAskUserQuestionCard,
   parseAskUserReply,

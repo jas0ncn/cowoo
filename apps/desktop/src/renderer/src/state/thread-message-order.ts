@@ -1,12 +1,61 @@
 import type { Message } from '@cowoo/shared'
 
-type TimelineEntry = { id: string; createdAt: number; messageIndex: number }
+type TimelineEntry = Pick<
+  Message,
+  'id' | 'createdAt' | 'turnId' | 'turnAnchor' | 'senderType' | 'threadOrigin'
+> & {
+  messageIndex: number
+}
+
+export function groupTimelineMessages(order: readonly TimelineEntry[]): TimelineEntry[][] {
+  const groups: TimelineEntry[][] = []
+  const anchors = new Map(
+    order.filter((entry) => entry.turnAnchor).map((entry) => [entry.id, entry])
+  )
+  const publishedTurns = new Set(order.flatMap(({ turnId }) => (turnId ? [turnId] : [])))
+  let previousTurnId: string | undefined
+  let previousPublicGroup: TimelineEntry[] | undefined
+
+  for (const entry of order) {
+    if (entry.senderType === 'system') {
+      if (entry.threadOrigin) groups.push([entry])
+      continue
+    }
+    if (entry.turnAnchor) {
+      if (!publishedTurns.has(entry.id)) groups.push([entry])
+      continue
+    }
+
+    if (entry.turnId && entry.turnId === previousTurnId && previousPublicGroup) {
+      previousPublicGroup.push(entry)
+      continue
+    }
+
+    const anchor = entry.turnId ? anchors.get(entry.turnId) : undefined
+    if (anchor) anchors.delete(anchor.id)
+    previousTurnId = entry.turnId
+    previousPublicGroup = anchor ? [anchor, entry] : [entry]
+    groups.push(previousPublicGroup)
+  }
+
+  return groups
+}
 const orders = new WeakMap<readonly Message[], TimelineEntry[]>()
 
 export function messageOrder(messages: readonly Message[]) {
   let order = orders.get(messages)
   if (!order) {
-    order = messages.map(({ id, createdAt }, messageIndex) => ({ id, createdAt, messageIndex }))
+    order = messages.map(
+      ({ id, createdAt, turnId, turnAnchor, senderType, threadOrigin }, messageIndex) => ({
+        id,
+        createdAt,
+        turnId,
+        turnAnchor,
+        senderType,
+        threadOrigin,
+        messageIndex
+      })
+    )
     orders.set(messages, order)
   }
   return order

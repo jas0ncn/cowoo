@@ -5,6 +5,21 @@ export function formatPickedElementContext(element: PickedBrowserElement): strin
     `[Browser Element: \`${element.selector}\` on ${element.pageUrl}]`,
     `Tag: \`<${element.tagName}>\` (${element.boundingRect.width}x${element.boundingRect.height}px)`
   ]
+  const styleKeys = [
+    'display',
+    'color',
+    'backgroundColor',
+    'fontSize',
+    'fontWeight',
+    'padding',
+    'margin'
+  ] as const
+  const styles = styleKeys
+    .map((key) => (element.computedStyles?.[key] ? `${key}: ${element.computedStyles[key]}` : null))
+    .filter((entry): entry is string => Boolean(entry))
+  if (styles.length > 0) {
+    lines.push(`Styles: \`${styles.join('; ')}\``)
+  }
   if (element.sourceHint?.filePath) {
     const location = element.sourceHint.line
       ? `${element.sourceHint.filePath}:${element.sourceHint.line}`

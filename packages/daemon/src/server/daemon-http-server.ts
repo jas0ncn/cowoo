@@ -15,8 +15,8 @@ import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
 import { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
-import { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { resolveCowooPaths, type CowooPaths } from '../paths/cowoo-paths.js'
 import { BrowserStore } from '../settings/browser-store.js'
 import { EngineSettingsStore } from '../settings/engine-settings-store.js'
@@ -25,9 +25,9 @@ import { SkillSettingsStore } from '../settings/skill-settings-store.js'
 import { registerAutomationRoutes } from './daemon-automation-routes.js'
 import { registerBrowserRoutes } from './daemon-browser-routes.js'
 import { registerConnectorRoutes } from './daemon-connector-routes.js'
-import { SessionContextService } from '../sessions/session-context-loader.js'
-import { SessionIndexService } from '../sessions/session-index-service.js'
-import { SessionLiveWatcher } from '../sessions/session-live-watcher.js'
+import { SessionContextService } from '../chat/session-history/session-context-loader.js'
+import { SessionIndexService } from '../chat/session-history/session-index-service.js'
+import { SessionLiveWatcher } from '../chat/session-history/session-live-watcher.js'
 import { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 import { describeOperationalEvent } from './daemon-operational-events.js'
@@ -244,6 +244,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     database.db
   )
   registerWorkspaceRoutes(app, {
+    db: database.db,
     repository,
     memoryStore,
     turnRunner,
@@ -272,33 +273,23 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     settingsStore: externalSessionSettingsStore
   })
   registerMcpRoutes(app, {
+    getActiveTurnTrigger: (caller) =>
+      turnRunner.getActiveTurnTrigger(caller.threadId, caller.agentId, caller.sourceMessageId),
+    listWorkingAgents: (caller) => turnRunner.listWorkingAgents(caller.threadId, caller.agentId),
+    canUseTurnConversation: (caller) =>
+      turnRunner.canUseTurnConversation(caller.threadId, caller.agentId, caller.sourceMessageId),
+    onPublicDeliveriesCommitted: (threadId) => {
+      setImmediate(() => turnRunner.dispatchPublishedMessages(threadId))
+    },
     db: database.db,
     paths,
     repository,
     memoryStore,
     automationStore,
     connectorManager,
-    requestConnectorApproval: ({ caller, title, action, detail, options: approvalOptions }) =>
-      turnRunner.requestLocalApproval({
-        threadId: caller.threadId,
-        messageId: caller.sourceMessageId,
-        agentId: caller.agentId,
-        title,
-        action,
-        detail,
-        options: approvalOptions
-      }),
+    requestLocalApproval: (params) => turnRunner.requestLocalApproval(params),
     browserStore,
     browserBridge,
-    requestBrowseApproval: (caller, url) =>
-      turnRunner.requestLocalApproval({
-        threadId: caller.threadId,
-        messageId: caller.sourceMessageId,
-        agentId: caller.agentId,
-        title: `Allow browser navigation`,
-        action: 'browser_open',
-        detail: url
-      }),
     sessionContextService,
     log: options.log,
     broadcast
@@ -325,6 +316,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
 
   const address = server.address() as AddressInfo
   boundPort = address.port
+  turnRunner.resumeConversation()
   writeDaemonRuntimeFile(paths.daemonRuntimeFile, {
     pid: process.pid,
     host,

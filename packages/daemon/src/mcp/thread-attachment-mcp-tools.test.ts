@@ -8,7 +8,7 @@ import { resolveCowooPaths, threadAttachmentsDir } from '../paths/cowoo-paths.js
 import { COWOO_MCP_TOOL_NAMES } from './cowoo-mcp-contract.js'
 import { ALWAYS_AUTO_APPROVE_COWOO_TOOLS, buildCowooMcpStdioSpecs } from './cowoo-mcp-launcher.js'
 import { executeCowooMcpTool, listCowooMcpToolsForCaller } from './cowoo-mcp-tool-executor.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 
 const tempDirs: string[] = []
 
@@ -192,7 +192,7 @@ describe('thread-attachment MCP tools', () => {
     const cowooSpec = specs.find((spec) => spec.name === 'cowoo')
     const browserSpec = specs.find((spec) => spec.name === 'cowoo_browser')
     expect(cowooSpec?.alwaysAutoApproveTools).toEqual([...ALWAYS_AUTO_APPROVE_COWOO_TOOLS])
-    expect(cowooSpec?.alwaysAutoApproveTools).not.toContain(COWOO_MCP_TOOL_NAMES.handoffToAgent)
+    expect(cowooSpec?.alwaysAutoApproveTools).not.toContain('handoff_to_agent')
     expect(browserSpec?.alwaysAutoApproveTools).toBeUndefined()
   })
 })

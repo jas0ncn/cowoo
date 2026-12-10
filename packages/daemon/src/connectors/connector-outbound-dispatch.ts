@@ -1,11 +1,19 @@
 import {
   buildFeishuInteractiveCard,
+  fitFeishuCardContent,
+  isCardWithinPatchAge,
   type BotCredentials,
   type ConnectorProviderAdapter
 } from '@cowoo/connector'
-import type { ConnectorProviderId, DaemonWsEvent, PendingInteraction } from '@cowoo/shared'
+import type { ConnectorProviderId, DaemonWsEvent, Message, PendingInteraction } from '@cowoo/shared'
+import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { formatAskUserQuestionCard } from './connector-inbound-helpers.js'
+import {
+  formatFinalCardMarkdown,
+  listModifiedFilesForMessage,
+  slugifyAttachmentName
+} from './connector-outbound-helpers.js'
 import type { ConnectorBotRecord, ConnectorRepository } from './connector-repository.js'
 
 export interface ResolvedOutboundDestination {
@@ -229,5 +237,78 @@ export async function dispatchInteractionPrompt(
     })
   } catch {
     // Best-effort interaction sync.
+  }
+}
+
+export async function deliverFinalFeishuCard(
+  deps: OutboundDispatchDeps & { readonly db: DatabaseSync; readonly now: () => number },
+  target: {
+    readonly threadId: string
+    readonly bot: ConnectorBotRecord
+    readonly credentials: BotCredentials
+    readonly destination: ResolvedOutboundDestination
+    readonly desktopQuote?: string
+    readonly speakerFallbackName?: string
+    readonly createdAt: number
+    readonly externalMessageId: string | null
+  },
+  message: Message
+): Promise<void> {
+  const adapter = deps.getAdapter(target.destination.provider)
+  if (!adapter) return
+
+  const modifiedFiles = listModifiedFilesForMessage(deps.db, message.id)
+  const finalStatus = message.status === 'streaming' ? 'done' : message.status
+  const markdown = formatFinalCardMarkdown(message.content, finalStatus, modifiedFiles)
+  const fitted = fitFeishuCardContent({
+    markdown,
+    desktopQuote: target.desktopQuote,
+    speakerFallbackName: target.speakerFallbackName
+  })
+
+  try {
+    if (target.externalMessageId && isCardWithinPatchAge(target.createdAt, deps.now())) {
+      await adapter.patchCard(target.credentials, target.externalMessageId, fitted.cardJson)
+    } else {
+      const sent = await adapter.sendCard(target.credentials, {
+        receiveIdType: target.destination.receiveIdType,
+        receiveId: target.destination.receiveId,
+        cardJson: fitted.cardJson,
+        replyToMessageId: target.destination.replyToMessageId,
+        replyInThread: target.destination.replyInThread
+      })
+      deps.connectorRepo.recordOutboundMessage({
+        provider: target.destination.provider,
+        externalMessageId: sent.externalMessageId,
+        cowooMessageId: message.id,
+        threadId: target.threadId,
+        botId: target.bot.id
+      })
+    }
+
+    if (fitted.truncated && fitted.overflowMarkdown) {
+      const thread = deps.repository.getThreadById(target.threadId)
+      const fileName = slugifyAttachmentName(thread?.title ?? 'response', message.id)
+      const uploaded = await adapter.uploadFile(target.credentials, {
+        fileName,
+        bytes: Buffer.from(fitted.overflowMarkdown, 'utf8')
+      })
+      const sentFile = await adapter.sendFileMessage(target.credentials, {
+        receiveIdType: target.destination.receiveIdType,
+        receiveId: target.destination.receiveId,
+        fileKey: uploaded.fileKey,
+        replyToMessageId: target.destination.replyToMessageId,
+        replyInThread: target.destination.replyInThread
+      })
+      deps.connectorRepo.recordOutboundMessage({
+        provider: target.destination.provider,
+        externalMessageId: sentFile.externalMessageId,
+        cowooMessageId: message.id,
+        threadId: target.threadId,
+        botId: target.bot.id
+      })
+    }
+  } catch {
+    // Never crash daemon broadcast loop on remote delivery failure.
   }
 }

@@ -1,3 +1,9 @@
+import {
+  ThreadAgentOverridesSchema,
+  displayStructuredAgentMentions,
+  summarizeTurnSteps,
+  type ThreadActivity
+} from '@cowoo/shared'
 import type {
   Agent,
   EngineKind,
@@ -53,8 +59,10 @@ export interface ThreadRow {
   workspace_mode: WorkspaceMode
   local_workspace_subpath?: string | null
   worktrees_json: string
+  agent_overrides_json?: string | null
   pinned: number
   status: Thread['status']
+  archived_at?: number | null
   created_at: number
   updated_at: number
 }
@@ -71,6 +79,13 @@ export interface MessageRow {
   attachments_json?: string
   diff_refs_json?: string | null
   origin_json?: string | null
+  thread_origin_json?: string | null
+  turn_model?: string | null
+  native_turn_id?: string | null
+  turn_pending?: number
+  turn_anchor?: number
+  turn_id?: string | null
+  activity_json?: string | null
   steps_json: string
   status: Message['status']
   usage_json: string | null
@@ -109,7 +124,23 @@ export function rowToAgent(row: AgentRow): Agent {
   }
 }
 
+function parseThreadAgentOverrides(raw: string | null | undefined): Thread['agentOverrides'] {
+  if (!raw) return undefined
+  try {
+    const parsed = ThreadAgentOverridesSchema.safeParse(JSON.parse(raw))
+    if (!parsed.success || Object.keys(parsed.data).length === 0) return undefined
+    return parsed.data
+  } catch {
+    return undefined
+  }
+}
+
 export function rowToThread(row: ThreadRow): Thread {
+  const preview = row.latest_text_message
+    ? (JSON.parse(row.latest_text_message) as ThreadActivity['latestTextMessage'])
+    : undefined
+  const agentOverrides = parseThreadAgentOverrides(row.agent_overrides_json)
+
   return {
     id: row.id,
     projectId: row.project_id,
@@ -118,20 +149,20 @@ export function rowToThread(row: ThreadRow): Thread {
     workspaceMode: row.workspace_mode,
     ...(row.local_workspace_subpath ? { localWorkspaceSubpath: row.local_workspace_subpath } : {}),
     worktrees: JSON.parse(row.worktrees_json) as Thread['worktrees'],
+    ...(agentOverrides && { agentOverrides }),
     pinned: row.pinned === 1,
     ...(row.last_completed_at != null && { lastCompletedAt: row.last_completed_at }),
     ...(row.last_user_message_at != null && { lastUserMessageAt: row.last_user_message_at }),
     ...(row.participant_agent_ids && {
       activity: {
-        ...(row.latest_text_message && {
-          latestTextMessage: JSON.parse(row.latest_text_message) as NonNullable<
-            Thread['activity']
-          >['latestTextMessage']
+        ...(preview && {
+          latestTextMessage: { ...preview, text: displayStructuredAgentMentions(preview.text) }
         }),
         participantAgentIds: JSON.parse(row.participant_agent_ids) as string[]
       }
     }),
     status: row.status,
+    archivedAt: row.archived_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }
@@ -142,9 +173,11 @@ function normalizeMessageAttachments(raw: string | undefined): NonNullable<Messa
   try {
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return []
+
     return parsed.map((item) => {
       if (!item || typeof item !== 'object') return item as never
       const record = item as { kind?: unknown }
+
       return {
         ...record,
         kind: record.kind === 'file' ? 'file' : 'image'
@@ -161,6 +194,13 @@ export function rowToMessage(row: MessageRow): Message {
   const recipientAgentIds = row.recipient_agent_ids_json
     ? (JSON.parse(row.recipient_agent_ids_json) as string[])
     : []
+  const steps = JSON.parse(row.steps_json) as MessageStep[]
+  const activity = row.activity_json
+    ? (JSON.parse(row.activity_json) as Message['activity'])
+    : row.sender_type === 'agent' && row.status !== 'streaming' && steps.length > 0
+      ? summarizeTurnSteps(steps)
+      : undefined
+
   return {
     id: row.id,
     threadId: row.thread_id,
@@ -169,12 +209,21 @@ export function rowToMessage(row: MessageRow): Message {
     targetAgentId: row.target_agent_id,
     ...(recipientAgentIds.length > 0 ? { recipientAgentIds } : {}),
     content: row.content,
+    ...(row.thread_origin_json && {
+      threadOrigin: JSON.parse(row.thread_origin_json) as Message['threadOrigin']
+    }),
+    ...(row.native_turn_id && { nativeTurnId: row.native_turn_id }),
+    ...(row.turn_model && { turnModel: row.turn_model }),
+    ...(row.turn_pending === 1 && { turnPending: true }),
+    ...(row.turn_anchor === 1 && { turnAnchor: true }),
+    ...(row.turn_id && { turnId: row.turn_id }),
+    ...(activity && { activity }),
     attachments: normalizeMessageAttachments(row.attachments_json),
     ...(row.diff_refs_json
       ? { diffReferences: JSON.parse(row.diff_refs_json) as Message['diffReferences'] }
       : {}),
     ...(row.origin_json ? { origin: JSON.parse(row.origin_json) as Message['origin'] } : {}),
-    steps: JSON.parse(row.steps_json) as MessageStep[],
+    steps,
     status: row.status,
     ...(retry && { resumeFailure: retry.reason, canFork: retry.canFork ?? true }),
     usage: row.usage_json ? (JSON.parse(row.usage_json) as TokenUsage) : null,
@@ -184,6 +233,7 @@ export function rowToMessage(row: MessageRow): Message {
 }
 
 export interface HandoffRow {
+  confirmed_at?: number | null
   dispatched_at?: number | null
   id: string
   thread_id: string
