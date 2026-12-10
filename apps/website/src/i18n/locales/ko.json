@@ -10,6 +10,10 @@
   "nav.github": "GitHub",
   "nav.download": "다운로드",
   "nav.language": "언어",
+  "nav.theme": "색상 테마",
+  "nav.theme.system": "시스템 설정 따르기",
+  "nav.theme.light": "라이트",
+  "nav.theme.dark": "다크",
   "nav.pronounce.aria": "Cowoo 발음 듣기 (KOH-woo)",
   "nav.pronounce.title": "Cowoo 발음 들어보기 (KOH-woo)",
 

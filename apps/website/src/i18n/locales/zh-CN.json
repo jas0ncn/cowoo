@@ -10,6 +10,10 @@
   "nav.github": "GitHub",
   "nav.download": "下载",
   "nav.language": "语言",
+  "nav.theme": "颜色主题",
+  "nav.theme.system": "跟随系统",
+  "nav.theme.light": "浅色",
+  "nav.theme.dark": "深色",
   "nav.pronounce.aria": "试听 Cowoo 的发音，读作 KOH-woo",
   "nav.pronounce.title": "听听 Cowoo 怎么读：KOH-woo",
 

@@ -10,6 +10,10 @@
   "nav.github": "GitHub",
   "nav.download": "ดาวน์โหลด",
   "nav.language": "ภาษา",
+  "nav.theme": "ธีมสี",
+  "nav.theme.system": "ตามระบบ",
+  "nav.theme.light": "สว่าง",
+  "nav.theme.dark": "มืด",
   "nav.pronounce.aria": "ฟังเสียงอ่าน Cowoo ซึ่งออกเสียงว่า KOH-woo",
   "nav.pronounce.title": "ฟัง Cowoo ออกเสียงว่า KOH-woo",
 

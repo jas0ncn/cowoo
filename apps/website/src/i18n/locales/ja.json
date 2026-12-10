@@ -10,6 +10,10 @@
   "nav.github": "GitHub",
   "nav.download": "ダウンロード",
   "nav.language": "言語",
+  "nav.theme": "カラーテーマ",
+  "nav.theme.system": "システムに従う",
+  "nav.theme.light": "ライト",
+  "nav.theme.dark": "ダーク",
   "nav.pronounce.aria": "Cowoo の発音（KOH-woo）を聞く",
   "nav.pronounce.title": "Cowoo の発音「KOH-woo」を聞く",
 

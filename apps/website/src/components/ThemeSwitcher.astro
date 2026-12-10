@@ -1,0 +1,97 @@
+---
+import Icon from './Icon.astro'
+import { useTranslations } from '../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const t = useTranslations(Astro.props.locale)
+const options = [
+  { value: 'system', icon: 'monitor', label: t('nav.theme.system') },
+  { value: 'light', icon: 'sun', label: t('nav.theme.light') },
+  { value: 'dark', icon: 'moon', label: t('nav.theme.dark') }
+]
+---
+
+<div class="theme-switcher" role="radiogroup" aria-label={t('nav.theme')} data-theme-switcher>
+  {
+    options.map(({ value, icon, label }) => (
+      <label title={label}>
+        <input type="radio" name="theme" value={value} aria-label={label} checked={value === 'system'} />
+        <span><Icon name={icon} /></span>
+      </label>
+    ))
+  }
+</div>
+
+<script>
+  const switcher = document.querySelector('[data-theme-switcher]')
+  const root = document.documentElement
+
+  if (switcher) {
+    const selected = root.dataset.theme ?? 'system'
+    for (const input of switcher.querySelectorAll<HTMLInputElement>('input')) {
+      input.checked = input.value === selected
+    }
+
+    switcher.addEventListener('change', (event) => {
+      const input = event.target
+      if (!(input instanceof HTMLInputElement)) return
+      if (input.value === 'system') delete root.dataset.theme
+      else root.dataset.theme = input.value
+
+      try {
+        localStorage.setItem('cowoo.theme', input.value)
+      } catch {
+        // The selected theme still applies to the current page.
+      }
+    })
+  }
+</script>
+
+<style>
+  .theme-switcher {
+    display: none;
+    flex: none;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  :global(html.js) .theme-switcher {
+    display: inline-flex;
+  }
+  label {
+    position: relative;
+    cursor: pointer;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  span {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--muted-foreground);
+    font-size: 15px;
+  }
+  label:hover span {
+    color: var(--foreground);
+  }
+  input:checked + span {
+    background: var(--brand-soft);
+    color: var(--brand-text);
+  }
+  input:focus-visible + span {
+    outline: 2px solid var(--brand-text);
+    outline-offset: -2px;
+  }
+</style>

@@ -10,6 +10,10 @@
   "nav.github": "GitHub",
   "nav.download": "Download",
   "nav.language": "Language",
+  "nav.theme": "Color theme",
+  "nav.theme.system": "Follow system",
+  "nav.theme.light": "Light",
+  "nav.theme.dark": "Dark",
   "nav.pronounce.aria": "Listen to Cowoo, pronounced KOH-woo",
   "nav.pronounce.title": "Hear Cowoo pronounced KOH-woo",
 

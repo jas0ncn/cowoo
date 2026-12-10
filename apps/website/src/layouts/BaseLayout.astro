@@ -63,6 +63,12 @@ const redirectsVisitors = locale === DEFAULT_LOCALE && !page && !noindex
     <meta name="twitter:card" content="summary" />
     <link rel="icon" href={APP_ICON} />
     <script is:inline>
+      try {
+        const theme = localStorage.getItem('cowoo.theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {
+        // Keep following the system when storage is unavailable.
+      }
       // `js` lets the nav start transparent at the top of the page (see sections.css).
       document.documentElement.classList.add('js')
       // Motion is opt-in: skipped entirely for visitors who prefer reduced motion.

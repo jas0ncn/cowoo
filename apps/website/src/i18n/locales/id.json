@@ -10,6 +10,10 @@
   "nav.github": "GitHub",
   "nav.download": "Unduh",
   "nav.language": "Bahasa",
+  "nav.theme": "Tema warna",
+  "nav.theme.system": "Ikuti sistem",
+  "nav.theme.light": "Terang",
+  "nav.theme.dark": "Gelap",
   "nav.pronounce.aria": "Dengarkan Cowoo, dilafalkan KOH-woo",
   "nav.pronounce.title": "Dengarkan pelafalan Cowoo: KOH-woo",
 
