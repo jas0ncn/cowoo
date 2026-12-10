@@ -9,15 +9,16 @@ import type { ConnectorProviderId, DaemonWsEvent, Message, PendingInteraction } 
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
 import {
-  deliverFinalFeishuCard,
   dispatchHandoffNotification,
   dispatchInteractionPrompt,
   resolveOutboundDestination,
   resolveOutboundSpeaker,
+  sendCardWithSpeakerFallback,
   type OutboundDispatchDeps,
+  type OutboundSpeakerFallback,
   type ResolvedOutboundDestination
 } from './connector-outbound-dispatch.js'
-import { summarizeAgentStage } from './connector-outbound-helpers.js'
+import { deliverFinalFeishuCard, summarizeAgentStage } from './connector-outbound-helpers.js'
 import type { ConnectorBotRecord, ConnectorRepository } from './connector-repository.js'
 
 const PATCH_THROTTLE_MS = 1_500
@@ -26,11 +27,12 @@ interface ActiveCardState {
   readonly messageId: string
   readonly threadId: string
   readonly agentId: string
-  readonly bot: ConnectorBotRecord
-  readonly credentials: BotCredentials
+  bot: ConnectorBotRecord
+  credentials: BotCredentials
   readonly destination: ResolvedOutboundDestination
   readonly desktopQuote?: string
-  readonly speakerFallbackName?: string
+  speakerFallbackName?: string
+  readonly fallback?: OutboundSpeakerFallback
   readonly createdAt: number
   externalMessageId: string | null
   readonly createPromise: Promise<string | null>
@@ -57,7 +59,7 @@ export interface ConnectorOutboundRendererDeps {
 export class ConnectorOutboundRenderer {
   private readonly activeCards = new Map<string, ActiveCardState>()
   private readonly desktopQuotes = new Map<string, string>()
-  private readonly chatBotMembershipCache = new Map<string, Set<string>>()
+  private readonly botNotInChatCache = new Map<string, number>()
   private readonly throttleMs: number
   private readonly dispatchDeps: OutboundDispatchDeps
 
@@ -68,7 +70,8 @@ export class ConnectorOutboundRenderer {
       connectorRepo: deps.connectorRepo,
       getAdapter: deps.getAdapter,
       getBotCredentials: deps.getBotCredentials,
-      chatBotMembershipCache: this.chatBotMembershipCache
+      botNotInChatCache: this.botNotInChatCache,
+      now: () => this.now()
     }
   }
 
@@ -77,7 +80,10 @@ export class ConnectorOutboundRenderer {
   }
 
   invalidateChatMembership(chatId: string): void {
-    this.chatBotMembershipCache.delete(chatId)
+    const prefix = `${chatId}:`
+    for (const key of this.botNotInChatCache.keys()) {
+      if (key.startsWith(prefix)) this.botNotInChatCache.delete(key)
+    }
   }
 
   clearThread(threadId: string): void {
@@ -97,7 +103,7 @@ export class ConnectorOutboundRenderer {
     }
     this.activeCards.clear()
     this.desktopQuotes.clear()
-    this.chatBotMembershipCache.clear()
+    this.botNotInChatCache.clear()
   }
 
   handleDaemonEvent(event: DaemonWsEvent): void {
@@ -189,6 +195,7 @@ export class ConnectorOutboundRenderer {
         credentials: speaker.credentials,
         destination,
         speakerFallbackName: speaker.speakerFallbackName,
+        fallback: speaker.fallback,
         createdAt: this.now(),
         externalMessageId: null,
         createPromise: Promise.resolve(null),
@@ -220,32 +227,6 @@ export class ConnectorOutboundRenderer {
     const desktopQuote = this.desktopQuotes.get(quoteKey)
     if (desktopQuote) this.desktopQuotes.delete(quoteKey)
 
-    const initialCard = buildFeishuInteractiveCard({
-      markdown: '_Thinking…_',
-      desktopQuote,
-      speakerFallbackName: speaker.speakerFallbackName
-    })
-
-    const createPromise = adapter
-      .sendCard(speaker.credentials, {
-        receiveIdType: destination.receiveIdType,
-        receiveId: destination.receiveId,
-        cardJson: initialCard,
-        replyToMessageId: destination.replyToMessageId,
-        replyInThread: destination.replyInThread
-      })
-      .then((sent) => {
-        this.deps.connectorRepo.recordOutboundMessage({
-          provider: destination.provider,
-          externalMessageId: sent.externalMessageId,
-          cowooMessageId: message.id,
-          threadId: message.threadId,
-          botId: speaker.bot.id
-        })
-        return sent.externalMessageId
-      })
-      .catch(() => null)
-
     const state: ActiveCardState = {
       messageId: message.id,
       threadId: message.threadId,
@@ -255,9 +236,10 @@ export class ConnectorOutboundRenderer {
       destination,
       desktopQuote,
       speakerFallbackName: speaker.speakerFallbackName,
+      fallback: speaker.fallback,
       createdAt: this.now(),
       externalMessageId: null,
-      createPromise,
+      createPromise: Promise.resolve(null),
       stageLabel: 'Thinking…',
       editedFilesCount: 0,
       lastPatchedAt: this.now(),
@@ -266,6 +248,29 @@ export class ConnectorOutboundRenderer {
       usedByPublication: false
     }
 
+    const createPromise = sendCardWithSpeakerFallback(this.dispatchDeps, {
+      threadId: message.threadId,
+      cowooMessageId: message.id,
+      destination,
+      bot: speaker.bot,
+      credentials: speaker.credentials,
+      fallback: speaker.fallback,
+      speakerFallbackName: speaker.speakerFallbackName,
+      buildCard: (name) =>
+        buildFeishuInteractiveCard({
+          markdown: '_Thinking…_',
+          desktopQuote,
+          speakerFallbackName: name
+        })
+    }).then((sent) => {
+      if (!sent) return null
+      state.bot = sent.bot
+      state.credentials = sent.credentials
+      state.speakerFallbackName = sent.speakerFallbackName
+      return sent.externalMessageId
+    })
+
+    ;(state as { createPromise: Promise<string | null> }).createPromise = createPromise
     this.activeCards.set(message.id, state)
     state.externalMessageId = await createPromise
   }
@@ -329,7 +334,7 @@ export class ConnectorOutboundRenderer {
   private async finalizeCard(state: ActiveCardState, message: Message): Promise<void> {
     const externalMessageId = state.externalMessageId ?? (await state.createPromise)
     await deliverFinalFeishuCard(
-      { ...this.dispatchDeps, db: this.deps.db, now: () => this.now() },
+      { ...this.dispatchDeps, db: this.deps.db },
       { ...state, externalMessageId },
       message
     )

@@ -21,7 +21,7 @@ Expand **Advanced: Enter App ID & Secret manually** to enter pre-provisioned cre
 
 | Tier | Tenant Scopes | Purpose |
 | :--- | :--- | :--- |
-| **Required Core** | `im:message`, `im:message:send_as_bot`, `im:message.p2p_msg:readonly`, `im:message.group_at_msg:readonly`, `im:message:readonly`, `im:message:update`, `im:chat:readonly`, `im:chat:update`, `im:chat.members:write_only`, `im:chat:create`, `im:resource` | Direct messages, group `@Bot` replies, group creation, multi-bot invites, streaming interactive cards, and image/file attachments (legacy broad `im:chat` is also accepted as satisfying the three granular chat scopes). |
+| **Required Core** | `im:message`, `im:message:send_as_bot`, `im:message.p2p_msg:readonly`, `im:message.group_at_msg:readonly`, `im:message:readonly`, `im:message:update`, `im:chat:update`, `im:chat.members:write_only`, `im:chat:create`, `im:resource` | Direct messages, group `@Bot` replies, group creation, multi-bot invites, streaming interactive cards, and image/file attachments (legacy broad `im:chat` is also accepted as satisfying the two granular chat scopes). |
 | **Optional Enhanced** | `im:message.group_msg`, `contact:user.base:readonly` | `im:message.group_msg` enables mention-free group replies (high-sensitivity; may require workspace admin approval). `contact:user.base:readonly` resolves scanner display names and `union_id` immediately upon QR scan (without it, Cowoo auto-upgrades `open_id` → `union_id` on the first inbound message). |
 
 If scope readback detects any missing required permissions, Cowoo shows a **Missing Permissions** banner with only the exact missing scopes, a **Copy Batch JSON** button (`{"scopes":{"tenant":[...],"user":[]}}`), an **Open Platform** deep link, and a **Re-check** action.

@@ -141,7 +141,8 @@ describe('connector-channel-service thread sync isolation', () => {
         appSecret: 'sec',
         domain: 'feishu' as const
       }),
-      chatBotMembershipCache: new Map<string, Set<string>>()
+      botNotInChatCache: new Map<string, number>(),
+      now: () => Date.now()
     }
     expect(resolveOutboundDestination(dispatchDeps, linkedThread.id)).toMatchObject({
       receiveId: 'oc_project_topic',

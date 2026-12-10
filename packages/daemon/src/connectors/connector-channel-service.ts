@@ -127,14 +127,8 @@ export class ConnectorChannelService {
       if (!creatingBot || creatingBot.id === bot.id) continue
       const creds = await this.deps.decryptBotCredentials(creatingBot)
       if (!creds) continue
-      const existing = await adapter.listChannelBots(creds, binding.externalChatId).catch(() => [])
       await adapter
-        .inviteBots(
-          creds,
-          binding.externalChatId,
-          [bot.externalAppId],
-          Math.max(1, existing.length)
-        )
+        .inviteBots(creds, binding.externalChatId, [bot.externalAppId])
         .catch(() => undefined)
       this.deps.invalidateChatMembership(binding.externalChatId)
     }

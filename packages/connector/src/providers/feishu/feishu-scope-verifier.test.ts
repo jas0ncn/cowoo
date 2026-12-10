@@ -169,12 +169,13 @@ describe('feishu-scope-verifier', () => {
     expect(calls.some((line) => line.startsWith('PATCH '))).toBe(false)
   })
 
-  it('treats broad im:chat as satisfying granular chat scopes and reports missing granular scopes otherwise', async () => {
+  it('does not require im:chat:readonly, treats broad im:chat as satisfying granular chat scopes, and reports missing granular scopes otherwise', async () => {
+    expect(FEISHU_REQUIRED_TENANT_SCOPES).not.toContain('im:chat:readonly')
     const nonChatRequired = FEISHU_REQUIRED_TENANT_SCOPES.filter(
       (scope) => !(FEISHU_CHAT_GRANULAR_SCOPES as readonly string[]).includes(scope)
     )
 
-    // Broad im:chat satisfies all three granular chat scopes without false positives.
+    // Broad im:chat satisfies the granular chat scopes without false positives.
     const withBroad = await verifyAndEnforceFeishuBot(
       createScopeMockTransport([...nonChatRequired, 'im:chat']),
       CREDS,
@@ -185,7 +186,7 @@ describe('feishu-scope-verifier', () => {
 
     // Missing one granular scope without broad im:chat reports only that granular scope.
     const withPartialGranular = await verifyAndEnforceFeishuBot(
-      createScopeMockTransport([...nonChatRequired, 'im:chat:readonly', 'im:chat:update']),
+      createScopeMockTransport([...nonChatRequired, 'im:chat:update']),
       CREDS,
       { includeOptionalMentionFreeScope: false }
     )

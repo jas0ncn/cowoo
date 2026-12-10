@@ -1,19 +1,11 @@
 import {
   buildFeishuInteractiveCard,
-  fitFeishuCardContent,
-  isCardWithinPatchAge,
   type BotCredentials,
   type ConnectorProviderAdapter
 } from '@cowoo/connector'
-import type { ConnectorProviderId, DaemonWsEvent, Message, PendingInteraction } from '@cowoo/shared'
-import type { DatabaseSync } from 'node:sqlite'
+import type { ConnectorProviderId, DaemonWsEvent, PendingInteraction } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { formatAskUserQuestionCard } from './connector-inbound-helpers.js'
-import {
-  formatFinalCardMarkdown,
-  listModifiedFilesForMessage,
-  slugifyAttachmentName
-} from './connector-outbound-helpers.js'
 import type { ConnectorBotRecord, ConnectorRepository } from './connector-repository.js'
 
 export interface ResolvedOutboundDestination {
@@ -26,12 +18,28 @@ export interface ResolvedOutboundDestination {
   readonly chatIdForMembership?: string
 }
 
+const BOT_NOT_IN_CHAT_TTL_MS = 5 * 60_000
+
 export interface OutboundDispatchDeps {
   readonly repository: ProjectRepository
   readonly connectorRepo: ConnectorRepository
   readonly getAdapter: (provider: ConnectorProviderId) => ConnectorProviderAdapter | null
   readonly getBotCredentials: (bot: ConnectorBotRecord) => Promise<BotCredentials | null>
-  readonly chatBotMembershipCache: Map<string, Set<string>>
+  readonly botNotInChatCache: Map<string, number>
+  readonly now: () => number
+}
+
+export interface OutboundSpeakerFallback {
+  readonly bot: ConnectorBotRecord
+  readonly credentials: BotCredentials
+  readonly speakerFallbackName: string
+}
+
+export interface ResolvedOutboundSpeaker {
+  readonly bot: ConnectorBotRecord
+  readonly credentials: BotCredentials
+  readonly speakerFallbackName?: string
+  readonly fallback?: OutboundSpeakerFallback
 }
 
 export function resolveOutboundDestination(
@@ -95,57 +103,59 @@ export function resolveOutboundDestination(
   return null
 }
 
-async function isBotInChat(
-  deps: OutboundDispatchDeps,
-  adapter: ConnectorProviderAdapter,
-  creatingBot: ConnectorBotRecord,
-  chatId: string,
-  targetAppId: string
-): Promise<boolean> {
-  let cached = deps.chatBotMembershipCache.get(chatId)
-  if (!cached) {
-    const creds = await deps.getBotCredentials(creatingBot)
-    if (!creds) return false
-    try {
-      cached = new Set(await adapter.listChannelBots(creds, chatId))
-      deps.chatBotMembershipCache.set(chatId, cached)
-    } catch {
-      return false
-    }
+function notInChatKey(chatId: string, appId: string): string {
+  return `${chatId}:${appId}`
+}
+
+function isBotMarkedNotInChat(deps: OutboundDispatchDeps, chatId: string, appId: string): boolean {
+  const key = notInChatKey(chatId, appId)
+  const expiresAt = deps.botNotInChatCache.get(key)
+  if (expiresAt === undefined) return false
+  if (expiresAt <= deps.now()) {
+    deps.botNotInChatCache.delete(key)
+    return false
   }
-  return cached.has(targetAppId)
+  return true
+}
+
+export function markBotNotInChat(deps: OutboundDispatchDeps, chatId: string, appId: string): void {
+  deps.botNotInChatCache.set(notInChatKey(chatId, appId), deps.now() + BOT_NOT_IN_CHAT_TTL_MS)
 }
 
 export async function resolveOutboundSpeaker(
   deps: OutboundDispatchDeps,
   destination: ResolvedOutboundDestination,
   agentId: string
-): Promise<{
-  readonly bot: ConnectorBotRecord
-  readonly credentials: BotCredentials
-  readonly speakerFallbackName?: string
-} | null> {
+): Promise<ResolvedOutboundSpeaker | null> {
   const adapter = deps.getAdapter(destination.provider)
   const creatingBot = deps.connectorRepo.getBotById(destination.creatingBotId)
   if (!adapter || !creatingBot) return null
 
   const agent = deps.repository.getAgentById(agentId)
   const agentBot = deps.connectorRepo.getAgentBot(destination.provider, agentId)
+  const fallbackName = agent?.name ?? 'Agent'
 
   if (agentBot && agentBot.enabled && agentBot.status === 'connected') {
-    const canSpeakDirectly =
-      !destination.chatIdForMembership ||
-      agentBot.id === creatingBot.id ||
-      (await isBotInChat(
-        deps,
-        adapter,
-        creatingBot,
-        destination.chatIdForMembership,
-        agentBot.externalAppId
-      ))
-    if (canSpeakDirectly) {
+    const blockedByCache =
+      destination.chatIdForMembership &&
+      agentBot.id !== creatingBot.id &&
+      isBotMarkedNotInChat(deps, destination.chatIdForMembership, agentBot.externalAppId)
+    if (!blockedByCache) {
       const creds = await deps.getBotCredentials(agentBot)
-      if (creds) return { bot: agentBot, credentials: creds }
+      if (creds) {
+        let fallback: OutboundSpeakerFallback | undefined
+        if (destination.chatIdForMembership && agentBot.id !== creatingBot.id) {
+          const fallbackCreds = await deps.getBotCredentials(creatingBot)
+          if (fallbackCreds) {
+            fallback = {
+              bot: creatingBot,
+              credentials: fallbackCreds,
+              speakerFallbackName: fallbackName
+            }
+          }
+        }
+        return { bot: agentBot, credentials: creds, fallback }
+      }
     }
   }
 
@@ -154,7 +164,7 @@ export async function resolveOutboundSpeaker(
   return {
     bot: creatingBot,
     credentials: fallbackCreds,
-    speakerFallbackName: agentBot?.id === creatingBot.id ? undefined : (agent?.name ?? 'Agent')
+    speakerFallbackName: agentBot?.id === creatingBot.id ? undefined : fallbackName
   }
 }
 
@@ -244,75 +254,62 @@ export async function dispatchInteractionPrompt(
   }
 }
 
-export async function deliverFinalFeishuCard(
-  deps: OutboundDispatchDeps & { readonly db: DatabaseSync; readonly now: () => number },
-  target: {
+export async function sendCardWithSpeakerFallback(
+  deps: OutboundDispatchDeps,
+  input: {
     readonly threadId: string
+    readonly cowooMessageId: string
+    readonly destination: ResolvedOutboundDestination
     readonly bot: ConnectorBotRecord
     readonly credentials: BotCredentials
-    readonly destination: ResolvedOutboundDestination
-    readonly desktopQuote?: string
+    readonly fallback?: OutboundSpeakerFallback
+    readonly buildCard: (speakerFallbackName?: string) => string
     readonly speakerFallbackName?: string
-    readonly createdAt: number
-    readonly externalMessageId: string | null
-  },
-  message: Message
-): Promise<void> {
-  const adapter = deps.getAdapter(target.destination.provider)
-  if (!adapter) return
-
-  const modifiedFiles = listModifiedFilesForMessage(deps.db, message.id)
-  const finalStatus = message.status === 'streaming' ? 'done' : message.status
-  const markdown = formatFinalCardMarkdown(message.content, finalStatus, modifiedFiles)
-  const fitted = fitFeishuCardContent({
-    markdown,
-    desktopQuote: target.desktopQuote,
-    speakerFallbackName: target.speakerFallbackName
-  })
-
+  }
+): Promise<{
+  readonly externalMessageId: string
+  readonly bot: ConnectorBotRecord
+  readonly credentials: BotCredentials
+  readonly speakerFallbackName?: string
+} | null> {
+  const adapter = deps.getAdapter(input.destination.provider)
+  if (!adapter) return null
+  const attempt = async (
+    bot: ConnectorBotRecord,
+    credentials: BotCredentials,
+    speakerFallbackName?: string
+  ) => {
+    const sent = await adapter.sendCard(credentials, {
+      receiveIdType: input.destination.receiveIdType,
+      receiveId: input.destination.receiveId,
+      cardJson: input.buildCard(speakerFallbackName),
+      replyToMessageId: input.destination.replyToMessageId,
+      replyInThread: input.destination.replyInThread
+    })
+    deps.connectorRepo.recordOutboundMessage({
+      provider: input.destination.provider,
+      externalMessageId: sent.externalMessageId,
+      cowooMessageId: input.cowooMessageId,
+      threadId: input.threadId,
+      botId: bot.id
+    })
+    return { externalMessageId: sent.externalMessageId, bot, credentials, speakerFallbackName }
+  }
   try {
-    if (target.externalMessageId && isCardWithinPatchAge(target.createdAt, deps.now())) {
-      await adapter.patchCard(target.credentials, target.externalMessageId, fitted.cardJson)
-    } else {
-      const sent = await adapter.sendCard(target.credentials, {
-        receiveIdType: target.destination.receiveIdType,
-        receiveId: target.destination.receiveId,
-        cardJson: fitted.cardJson,
-        replyToMessageId: target.destination.replyToMessageId,
-        replyInThread: target.destination.replyInThread
-      })
-      deps.connectorRepo.recordOutboundMessage({
-        provider: target.destination.provider,
-        externalMessageId: sent.externalMessageId,
-        cowooMessageId: message.id,
-        threadId: target.threadId,
-        botId: target.bot.id
-      })
-    }
-
-    if (fitted.truncated && fitted.overflowMarkdown) {
-      const thread = deps.repository.getThreadById(target.threadId)
-      const fileName = slugifyAttachmentName(thread?.title ?? 'response', message.id)
-      const uploaded = await adapter.uploadFile(target.credentials, {
-        fileName,
-        bytes: Buffer.from(fitted.overflowMarkdown, 'utf8')
-      })
-      const sentFile = await adapter.sendFileMessage(target.credentials, {
-        receiveIdType: target.destination.receiveIdType,
-        receiveId: target.destination.receiveId,
-        fileKey: uploaded.fileKey,
-        replyToMessageId: target.destination.replyToMessageId,
-        replyInThread: target.destination.replyInThread
-      })
-      deps.connectorRepo.recordOutboundMessage({
-        provider: target.destination.provider,
-        externalMessageId: sentFile.externalMessageId,
-        cowooMessageId: message.id,
-        threadId: target.threadId,
-        botId: target.bot.id
-      })
-    }
+    return await attempt(input.bot, input.credentials, input.speakerFallbackName)
   } catch {
-    // Never crash daemon broadcast loop on remote delivery failure.
+    if (!input.fallback) return null
+    if (input.destination.chatIdForMembership) {
+      markBotNotInChat(deps, input.destination.chatIdForMembership, input.bot.externalAppId)
+    }
+    try {
+      return await attempt(
+        input.fallback.bot,
+        input.fallback.credentials,
+        input.fallback.speakerFallbackName
+      )
+    } catch {
+      return null
+    }
   }
 }

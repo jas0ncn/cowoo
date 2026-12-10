@@ -228,4 +228,152 @@ describe('connector-outbound-renderer', () => {
     renderer.dispose()
     database.close()
   })
+
+  it('sends directly via dedicated agent bot without listChannelBots, falls back to creating bot on send error with negative cache, and clears cache on invite invalidation', async () => {
+    vi.useFakeTimers()
+    const dir = mkdtempSync(join(tmpdir(), 'cowoo-outbound-fallback-'))
+    tempDirs.push(dir)
+    const paths = resolveCowooPaths(dir)
+    const database = new CowooDatabase(paths.dbFile)
+    const memoryStore = new AgentMemoryStore(paths)
+    const repository = new ProjectRepository(database.db, paths, memoryStore)
+    const connectorRepo = new ConnectorRepository(database.db)
+
+    const { project, manager: leadAgent } = repository.createProjectWithManager(
+      { name: 'epsilon', repoPaths: [dir], defaultWorkspaceMode: 'local' },
+      'claude'
+    )
+    const thread = repository.createThread({
+      projectId: project.id,
+      title: 'Direct vs Fallback',
+      workspaceMode: 'local'
+    })
+    const defaultBot = connectorRepo.upsertBot({
+      provider: 'feishu',
+      scope: 'global',
+      agentId: null,
+      defaultProjectId: null,
+      externalAppId: 'cli_default',
+      botName: 'Cowoo Default',
+      botOpenId: 'ou_def',
+      domain: 'feishu',
+      secretCiphertext: 'v1:x',
+      secretHint: '••••1111',
+      status: 'connected',
+      enabled: true,
+      lastError: null,
+      missingRequiredScopes: [],
+      missingOptionalScopes: []
+    })
+    connectorRepo.upsertBot({
+      provider: 'feishu',
+      scope: 'agent',
+      agentId: leadAgent.id,
+      defaultProjectId: null,
+      externalAppId: 'cli_lead_bot',
+      botName: 'Lead Bot',
+      botOpenId: 'ou_lead',
+      domain: 'feishu',
+      secretCiphertext: 'v1:y',
+      secretHint: '••••2222',
+      status: 'connected',
+      enabled: true,
+      lastError: null,
+      missingRequiredScopes: [],
+      missingOptionalScopes: []
+    })
+    connectorRepo.createBinding({
+      provider: 'feishu',
+      scope: 'thread',
+      projectId: project.id,
+      threadId: thread.id,
+      externalChatId: 'oc_chat_fb',
+      chatMode: 'chat',
+      groupName: '[Cowoo] Direct vs Fallback',
+      creatingBotId: defaultBot.id,
+      warning: null
+    })
+
+    let failAgentBot = false
+    const listChannelBots = vi.fn(async () => ['cli_default'])
+    const sendCard = vi.fn(async (creds: BotCredentials, _input: { cardJson: string }) => {
+      if (failAgentBot && creds.appId === 'cli_lead_bot') {
+        throw new Error('Feishu API error 230002: Bot/User can NOT be out of the chat.')
+      }
+      return { externalMessageId: `om_${creds.appId}_${sendCard.mock.calls.length}` }
+    })
+    const patchCard = vi.fn(async () => undefined)
+    const mockAdapter = {
+      provider: 'feishu',
+      sendCard,
+      patchCard,
+      listChannelBots
+    } as unknown as ConnectorProviderAdapter
+
+    let now = 1_700_000_000_000
+    const renderer = new ConnectorOutboundRenderer({
+      db: database.db,
+      repository,
+      connectorRepo,
+      getAdapter: () => mockAdapter,
+      getBotCredentials: async (bot) => ({
+        appId: bot.externalAppId,
+        appSecret: 'sec',
+        domain: 'feishu'
+      }),
+      now: () => now
+    })
+
+    const mkStreaming = (id: string): Message => ({
+      id,
+      threadId: thread.id,
+      senderType: 'agent',
+      senderAgentId: leadAgent.id,
+      targetAgentId: null,
+      content: '',
+      steps: [],
+      status: 'streaming',
+      usage: null,
+      createdAt: now,
+      completedAt: null
+    })
+
+    // 1. Direct send via dedicated Agent Bot succeeds WITHOUT ever calling listChannelBots.
+    renderer.handleDaemonEvent({ kind: 'message_created', message: mkStreaming('m1') })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(listChannelBots).not.toHaveBeenCalled()
+    expect(sendCard).toHaveBeenCalledTimes(1)
+    expect(sendCard.mock.calls[0]![0].appId).toBe('cli_lead_bot')
+    expect(sendCard.mock.calls[0]![1].cardJson).not.toContain('🤖 @')
+
+    // 2. When Agent Bot is not in chat (230002), seamlessly falls back to creating Bot with 🤖 @AgentName.
+    sendCard.mockClear()
+    failAgentBot = true
+    renderer.handleDaemonEvent({ kind: 'message_created', message: mkStreaming('m2') })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).toHaveBeenCalledTimes(2)
+    expect(sendCard.mock.calls[0]![0].appId).toBe('cli_lead_bot')
+    expect(sendCard.mock.calls[1]![0].appId).toBe('cli_default')
+    expect(sendCard.mock.calls[1]![1].cardJson).toContain(`**🤖 @${leadAgent.name}**`)
+
+    // 3. Subsequent send within negative-cache TTL goes straight to creating Bot (1 call, no wasted failure).
+    sendCard.mockClear()
+    renderer.handleDaemonEvent({ kind: 'message_created', message: mkStreaming('m3') })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).toHaveBeenCalledTimes(1)
+    expect(sendCard.mock.calls[0]![0].appId).toBe('cli_default')
+
+    // 4. After chat membership invalidation (e.g. bot invited), tries Agent Bot directly again.
+    sendCard.mockClear()
+    failAgentBot = false
+    renderer.invalidateChatMembership('oc_chat_fb')
+    renderer.handleDaemonEvent({ kind: 'message_created', message: mkStreaming('m4') })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).toHaveBeenCalledTimes(1)
+    expect(sendCard.mock.calls[0]![0].appId).toBe('cli_lead_bot')
+    expect(listChannelBots).not.toHaveBeenCalled()
+
+    renderer.dispose()
+    database.close()
+  })
 })
