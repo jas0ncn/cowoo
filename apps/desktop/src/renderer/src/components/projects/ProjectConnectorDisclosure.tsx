@@ -1,10 +1,12 @@
 import { AlertTriangle, ChevronDown, ChevronRight, Pause, Play, Plug } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ConnectorChatLink } from '@/components/settings/connectors/ConnectorChatLink'
 import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { buildConnectorBindingUrl } from '@/lib/connector-links'
 import {
   connectProjectConnectorChannel,
   disconnectConnectorBinding,
@@ -39,7 +41,19 @@ export function ProjectConnectorDisclosure({
 
   const binding =
     feishu?.bindings.find((b) => b.scope === 'project' && b.projectId === projectId) ?? null
+  const isActive = binding?.status === 'active'
   const hasReadyBot = Boolean(feishu?.defaultBot || (feishu?.agentBots.length ?? 0) > 0)
+
+  const runBindingAction = (action: 'pause' | 'resume' | 'disconnect') => {
+    const daemon = useWorkspaceStore.getState().daemon
+    if (!daemon || !binding) return
+    setBusy(true)
+    const task =
+      action === 'disconnect'
+        ? disconnectConnectorBinding(daemon, binding.id)
+        : updateConnectorBindingStatus(daemon, binding.id, action)
+    void task.finally(() => setBusy(false))
+  }
 
   const handleConnect = async () => {
     const daemon = useWorkspaceStore.getState().daemon
@@ -101,17 +115,16 @@ export function ProjectConnectorDisclosure({
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <FeishuGlyph className="text-brand-text" />
+                  <FeishuGlyph className="shrink-0 text-brand-text" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-xs font-semibold text-foreground">
-                        {binding.groupName}
-                      </span>
-                      <Badge
-                        variant={binding.status === 'active' ? 'ready' : 'attention'}
-                        className="text-[10px]"
-                      >
-                        {binding.status === 'active'
+                      <ConnectorChatLink
+                        label={binding.groupName}
+                        url={buildConnectorBindingUrl(feishu, binding)}
+                        tooltip={t('connectors.openInFeishu', 'Open in Feishu')}
+                      />
+                      <Badge variant={isActive ? 'ready' : 'attention'} className="text-[10px]">
+                        {isActive
                           ? t('connectors.active', 'Active')
                           : t('connectors.paused', 'Paused')}
                       </Badge>
@@ -127,28 +140,10 @@ export function ProjectConnectorDisclosure({
                     size="xs"
                     variant="outline"
                     disabled={busy}
-                    onClick={() => {
-                      const daemon = useWorkspaceStore.getState().daemon
-                      if (!daemon) return
-                      setBusy(true)
-                      void updateConnectorBindingStatus(
-                        daemon,
-                        binding.id,
-                        binding.status === 'active' ? 'pause' : 'resume'
-                      ).finally(() => setBusy(false))
-                    }}
+                    onClick={() => runBindingAction(isActive ? 'pause' : 'resume')}
                   >
-                    {binding.status === 'active' ? (
-                      <>
-                        <Pause className="size-3" />
-                        {t('connectors.pause', 'Pause')}
-                      </>
-                    ) : (
-                      <>
-                        <Play className="size-3" />
-                        {t('connectors.resume', 'Resume')}
-                      </>
-                    )}
+                    {isActive ? <Pause className="size-3" /> : <Play className="size-3" />}
+                    {isActive ? t('connectors.pause', 'Pause') : t('connectors.resume', 'Resume')}
                   </Button>
                   <Button
                     type="button"
@@ -156,14 +151,7 @@ export function ProjectConnectorDisclosure({
                     variant="ghost"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     disabled={busy}
-                    onClick={() => {
-                      const daemon = useWorkspaceStore.getState().daemon
-                      if (!daemon) return
-                      setBusy(true)
-                      void disconnectConnectorBinding(daemon, binding.id).finally(() =>
-                        setBusy(false)
-                      )
-                    }}
+                    onClick={() => runBindingAction('disconnect')}
                   >
                     {t('connectors.disconnect', 'Disconnect')}
                   </Button>

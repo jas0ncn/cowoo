@@ -2,10 +2,12 @@ import type { Agent, Thread } from '@cowoo/shared'
 import { Pause, Play } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ConnectorChatLink } from '@/components/settings/connectors/ConnectorChatLink'
 import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { buildConnectorBindingUrl, buildConnectorBotChatUrl } from '@/lib/connector-links'
 import { disconnectConnectorBinding, updateConnectorBindingStatus } from '@/lib/daemon-client'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -41,10 +43,12 @@ export function ThreadConnectorPillPopover({
           </button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-60 space-y-1.5 p-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-            <FeishuGlyph className="text-brand-text" />
-            <span className="truncate">{agentBot.botName || agentBot.externalAppId}</span>
-          </div>
+          <ConnectorChatLink
+            label={agentBot.botName || agentBot.externalAppId}
+            url={buildConnectorBotChatUrl('feishu', agentBot)}
+            tooltip={t('connectors.openInFeishu', 'Open in Feishu')}
+            leading={<FeishuGlyph className="shrink-0 text-brand-text" />}
+          />
           <p className="text-xs text-muted-foreground">
             {t('connectors.directBotConnectedNote', 'Connected to Feishu via dedicated agent bot.')}
           </p>
@@ -105,10 +109,12 @@ export function ThreadConnectorPillPopover({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-3 p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
-            <FeishuGlyph className="text-brand-text" />
-            <span className="truncate">{binding.groupName}</span>
-          </div>
+          <ConnectorChatLink
+            label={binding.groupName}
+            url={buildConnectorBindingUrl(feishu, binding)}
+            tooltip={t('connectors.openInFeishu', 'Open in Feishu')}
+            leading={<FeishuGlyph className="shrink-0 text-brand-text" />}
+          />
           <Badge variant={isPaused ? 'attention' : 'ready'} className="text-[10px]">
             {isPaused ? t('connectors.paused', 'Paused') : t('connectors.active', 'Active')}
           </Badge>
