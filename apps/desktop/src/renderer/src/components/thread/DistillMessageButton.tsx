@@ -41,7 +41,11 @@ export function DistillMessageButton({ threadId, agentId, onError }: DistillMess
     onError('')
     try {
       const result = await distillThread(daemon, threadId, { agentId })
-      setDoneState(result.skipped ? 'skipped' : 'distilled')
+      const outcome = result.results[0]
+      if (outcome?.status === 'error' || outcome?.status === 'cancelled') {
+        throw new Error(outcome.errorMessage || t('growth.distillError', 'Distillation failed'))
+      }
+      setDoneState(outcome?.status === 'distilled' ? 'distilled' : 'skipped')
       if (timerRef.current !== null) window.clearTimeout(timerRef.current)
       timerRef.current = window.setTimeout(() => setDoneState('idle'), 2000)
     } catch (err) {

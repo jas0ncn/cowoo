@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import type { Agent } from '@cowoo/shared'
 import { agentRootDir, type CowooPaths } from '../paths/cowoo-paths.js'
 
-const TOPIC_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
+export const TOPIC_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
 type MemoryAgent = Pick<Agent, 'id' | 'scope' | 'projectId'>
 
 function ignoreMissing(error: unknown): null {

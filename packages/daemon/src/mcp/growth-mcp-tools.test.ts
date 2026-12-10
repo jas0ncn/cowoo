@@ -193,6 +193,14 @@ describe('growth MCP tools', () => {
 
     const distillState = f.growthStore.getDistillationState(f.thread.id, f.agent.id)
     expect(distillState?.pendingReasons).toContain('memory_cap')
+    const identityEvent = f.events.find((event) => event.metadata.assetKind === 'identity')!
+    expect(f.growthStore.listRevisionsForEvent(identityEvent.id)[0]).toMatchObject({
+      beforeScopeSummary: f.agent.scopeSummary
+    })
+    expect((await f.growthStore.revertGrowthEvent(identityEvent.id)).status).toBe('reverted')
+    expect(
+      f.deps.db.prepare('SELECT scope_summary FROM agents WHERE id = ?').get(f.agent.id)
+    ).toEqual({ scope_summary: f.agent.scopeSummary })
 
     await executeCowooMcpTool(f.deps, f.caller, COWOO_MCP_TOOL_NAMES.writeMemory, {
       topic: 'pitfalls',

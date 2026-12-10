@@ -1,6 +1,6 @@
 import type { DaemonRuntimeInfo, DaemonWsEvent } from '@cowoo/shared'
 import { triggerLeadLearn } from '@/components/growth/growth-helpers'
-import { listGrowthEvents } from '@/services/daemon-growth-client'
+import { getProjectDomainMap, listGrowthEvents } from '@/services/daemon-growth-client'
 import { useGrowthEventsStore } from '@/state/growth-events-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -12,6 +12,16 @@ export function refreshDomainMapViaLearn(projectId: string): void {
     useUiShellStore.getState().closeSettings()
   }
   void triggerLeadLearn(daemon, projectId)
+}
+
+export async function hydrateProjectFreshness(
+  daemon: DaemonRuntimeInfo,
+  projectId: string
+): Promise<void> {
+  const response = await getProjectDomainMap(daemon, projectId)
+  if (response.freshness) {
+    useGrowthEventsStore.getState().setProjectFreshness(projectId, response.freshness)
+  }
 }
 
 export async function hydrateGrowthEvents(daemon: DaemonRuntimeInfo): Promise<void> {
@@ -28,7 +38,11 @@ export function applyGrowthDaemonEvent(
   daemon: DaemonRuntimeInfo | null
 ): boolean {
   if (event.kind === 'daemon_ready') {
-    if (daemon) void hydrateGrowthEvents(daemon)
+    if (daemon) {
+      void hydrateGrowthEvents(daemon)
+      const projectId = useWorkspaceStore.getState().activeProjectId
+      if (projectId) void hydrateProjectFreshness(daemon, projectId).catch(() => undefined)
+    }
     return false
   }
   if (event.kind === 'agent_growth_event_created') {

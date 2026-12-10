@@ -113,7 +113,8 @@ export const useGrowthEventsStore = create<GrowthEventsStore>((set, get) => {
     },
 
     updateEvent(event) {
-      if (event.revertedAt !== null) {
+      const dismiss = event.revertedAt !== null || event.metadata.revisionsPruned === true
+      if (dismiss) {
         clearToastTimer(event.id)
       }
       set((state) => {
@@ -121,12 +122,9 @@ export const useGrowthEventsStore = create<GrowthEventsStore>((set, get) => {
         const nextEvents = hasEvent
           ? state.events.map((item) => (item.id === event.id ? event : item))
           : sortAndTrimEvents([event, ...state.events])
-        const nextToasts =
-          event.revertedAt !== null
-            ? state.toasts.filter((toast) => toast.event.id !== event.id)
-            : state.toasts.map((toast) =>
-                toast.event.id === event.id ? { ...toast, event } : toast
-              )
+        const nextToasts = dismiss
+          ? state.toasts.filter((toast) => toast.event.id !== event.id)
+          : state.toasts.map((toast) => (toast.event.id === event.id ? { ...toast, event } : toast))
         return {
           events: nextEvents,
           unreadCount: countUnread(nextEvents),

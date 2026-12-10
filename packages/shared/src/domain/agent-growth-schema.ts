@@ -93,6 +93,8 @@ export const AgentAssetRevisionSchema = z.object({
   operation: AgentAssetOperationSchema,
   beforeContent: z.string().nullable(),
   afterContent: z.string().nullable(),
+  beforeScopeSummary: z.string().nullable().optional(),
+  afterScopeSummary: z.string().nullable().optional(),
   revertedAt: z.number().int().nullable(),
   createdAt: z.number().int()
 })
@@ -203,6 +205,21 @@ export const DistillThreadInputSchema = z.object({
   focus: z.string().trim().min(1).max(2000).optional()
 })
 export type DistillThreadInput = z.infer<typeof DistillThreadInputSchema>
+
+export const DistillationRunResultSchema = z.object({
+  threadId: z.string().min(1),
+  agentId: z.string().min(1),
+  status: z.enum(['distilled', 'no_change', 'skipped', 'error', 'cancelled']),
+  session: SystemAgentSessionSchema.optional(),
+  event: AgentGrowthEventSchema.nullable().optional(),
+  errorMessage: z.string().optional()
+})
+export type DistillationRunResult = z.infer<typeof DistillationRunResultSchema>
+
+export const DistillThreadResultSchema = z.object({
+  results: z.array(DistillationRunResultSchema)
+})
+export type DistillThreadResult = z.infer<typeof DistillThreadResultSchema>
 
 export const RevertGrowthEventConflictSchema = z.object({
   revisionId: z.string().min(1),

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,8 +28,10 @@ import { registerThreadRoutes } from './daemon-thread-routes.js'
 
 const tempDirs: string[] = []
 const openDbs: CowooDatabase[] = []
+const monitors: DomainMapFreshnessMonitor[] = []
 
-afterEach(() => {
+afterEach(async () => {
+  await Promise.all(monitors.splice(0).map((monitor) => monitor.stop()))
   while (openDbs.length > 0) openDbs.pop()?.close()
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
@@ -111,6 +114,7 @@ function setupServerHarness() {
     growthStore,
     broadcast
   })
+  monitors.push(freshnessMonitor)
   const distillationCoordinator = new DistillationCoordinator({
     db: db.db,
     paths,
@@ -257,6 +261,21 @@ describe('daemon growth HTTP routes and turn wiring', () => {
     expect(delSkill.status).toBe(200)
     expect((await h.req(`/api/agents/${h.agent.id}/skills/checkout-sop`)).status).toBe(404)
 
+    const events = h.growthStore
+      .listGrowthEvents()
+      .events.filter((event) => event.kind === 'hot_path_update')
+    expect(events).toHaveLength(3)
+    const revisions = events.flatMap((event) => h.growthStore.listRevisionsForEvent(event.id))
+    expect(revisions.map(({ assetKind, operation }) => ({ assetKind, operation }))).toEqual([
+      { assetKind: 'skill', operation: 'delete' },
+      { assetKind: 'skill', operation: 'create' },
+      { assetKind: 'domain_map', operation: 'create' }
+    ])
+    const deletion = revisions[0]!
+    const undo = await h.req(`/api/growth-events/${deletion.growthEventId}/revert`, 'POST')
+    expect((await undo.json()).status).toBe('reverted')
+    expect((await h.req(`/api/agents/${h.agent.id}/skills/checkout-sop`)).status).toBe(200)
+
     // Growth settings
     const putSettings = await h.req('/api/settings/growth', 'PUT', {
       autoDistillEnabled: false,
@@ -325,6 +344,38 @@ describe('daemon growth HTTP routes and turn wiring', () => {
     const usageRes = await h.req('/api/skills/usage')
     expect(usageRes.status).toBe(200)
     expect((await usageRes.json()).usage).toEqual([])
+  })
+
+  it('matches a personal skill against working-tree changes without a diff quote', async () => {
+    const h = setupServerHarness()
+    execFileSync('git', ['init', '--quiet', h.repoDir])
+    await h.skillStore.writeSkill(h.agent, 'checkout-sop', {
+      triggers: { paths: ['order-svc/src/checkout/**'] },
+      content: 'Run checkout smoke tests.'
+    })
+    const input = await buildThreadTurnInput(
+      {
+        db: h.db.db,
+        paths: h.paths,
+        repository: h.repository,
+        memoryStore: h.memoryStore,
+        domainMapStore: h.domainMapStore,
+        skillStore: h.skillStore,
+        getDaemonUrl: () => 'http://127.0.0.1:4399',
+        daemonToken: 'test-token',
+        broadcast: (event) => h.events.push(event)
+      },
+      {
+        project: h.project,
+        thread: h.thread,
+        agent: h.agent,
+        teammates: [h.agent],
+        agentMessage: createStreamingAgentMessage(h.thread.id, h.agent.id),
+        prompt: 'Review this change.'
+      },
+      new AbortController().signal
+    )
+    expect(input.prompt).toContain('read_agent_skill("checkout-sop")')
   })
 
   it('wires growthContext, matchedSkillSlugs, local skill mention tracking, /distill command, and archive flush', async () => {

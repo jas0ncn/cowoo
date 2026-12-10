@@ -91,9 +91,14 @@ export class ProjectDomainMapStore {
     return filePath
   }
 
+  async readSnapshot(projectId: string): Promise<string | null> {
+    const filePath = this.resolveFilePath(projectId)
+    await assertNoSymlinkEscape(resolve(this.paths.projectsDir), dirname(filePath), filePath)
+    return readFile(filePath, 'utf8').catch(ignoreMissing)
+  }
+
   async read(projectId: string): Promise<string> {
-    const { content } = await this.readWithMetadata(projectId)
-    return content
+    return (await this.readSnapshot(projectId)) ?? ''
   }
 
   async readWithMetadata(

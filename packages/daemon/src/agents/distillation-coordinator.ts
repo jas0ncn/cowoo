@@ -10,6 +10,8 @@ import {
   type DaemonWsEvent,
   type DiffQuoteReference,
   type DistillThreadInput,
+  type DistillThreadResult,
+  type DistillationRunResult,
   type EngineKind,
   type EngineModelCatalog,
   type EngineQuotaSnapshot,
@@ -25,11 +27,7 @@ import type { GrowthSettingsStore } from '../settings/growth-settings-store.js'
 import type { AgentGrowthStore } from './agent-growth-store.js'
 import type { AgentMemoryStore } from './agent-memory-store.js'
 import type { AgentSkillStore } from './agent-skill-store.js'
-import {
-  runDistillationJob,
-  type DistillationJobInput,
-  type DistillationRunResult
-} from './distillation-job-runner.js'
+import { runDistillationJob, type DistillationJobInput } from './distillation-job-runner.js'
 import {
   collectArchiveCandidateAgents,
   hasAttributedGitEdits,
@@ -37,8 +35,6 @@ import {
   loadThreadDistillationDelta
 } from './distillation-prompt.js'
 import type { ProjectDomainMapStore } from './project-domain-map-store.js'
-
-export type { DistillationRunResult } from './distillation-job-runner.js'
 
 const DEFAULT_SWEEP_INTERVAL_MS = 2 * 60_000
 const RETENTION_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -139,7 +135,12 @@ export class DistillationCoordinator {
     if (this.timer) return
     this.stopped = false
     this.timer = setInterval(() => {
-      void this.sweepDueIdleDistillations()
+      void this.sweepDueIdleDistillations().catch((error: unknown) => {
+        this.deps.log?.({
+          event: 'distillation_sweep_failed',
+          error: error instanceof Error ? error.message : String(error)
+        })
+      })
     }, this.sweepIntervalMs)
     this.timer.unref?.()
   }
@@ -203,6 +204,7 @@ export class DistillationCoordinator {
     const dueStates = this.deps.growthStore.listDueDistillationStates(cutoff)
     const jobs: Promise<DistillationRunResult>[] = []
     for (const state of dueStates) {
+      if (this.activeJob?.key === `${state.threadId}:${state.agentId}`) continue
       if (this.deps.hasActiveTurnsInThread?.(state.threadId)) continue
       jobs.push(
         this.enqueueJob({
@@ -241,7 +243,12 @@ export class DistillationCoordinator {
 
       const hasPending = (state?.pendingSignalCount ?? 0) > 0
       const hasEnoughTurns = delta.completedTurnCount >= SUBSTANTIVE_ARCHIVE_TURN_THRESHOLD
-      const hasGitEdits = hasAttributedGitEdits(this.deps.db, threadId, agentId)
+      const hasGitEdits = hasAttributedGitEdits(
+        this.deps.db,
+        threadId,
+        agentId,
+        state?.lastDistilledMessageId ?? null
+      )
       if (!hasPending && !hasEnoughTurns && !hasGitEdits) continue
 
       const triggerSource =
@@ -257,7 +264,7 @@ export class DistillationCoordinator {
   async distillThreadNow(
     threadId: string,
     input: DistillThreadInput = {}
-  ): Promise<{ readonly results: DistillationRunResult[] }> {
+  ): Promise<DistillThreadResult> {
     const thread = this.deps.repository.getThreadById(threadId)
     if (!thread) throw new Error(`Thread not found: ${threadId}`)
     const project = this.deps.repository.getProjectById(thread.projectId)
@@ -288,7 +295,11 @@ export class DistillationCoordinator {
     }
     this.lastPrunedAt = now
     try {
-      this.deps.growthStore.pruneRetention({ now })
+      const { unavailableEventIds } = this.deps.growthStore.pruneRetention({ now })
+      for (const id of unavailableEventIds) {
+        const event = this.deps.growthStore.getGrowthEvent(id)
+        if (event) this.deps.broadcast({ kind: 'agent_growth_event_updated', event })
+      }
     } catch (error) {
       this.deps.log?.({
         event: 'growth_retention_prune_failed',

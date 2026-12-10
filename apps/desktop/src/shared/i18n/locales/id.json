@@ -1330,6 +1330,8 @@
     "distilling": "Mengekstrak…",
     "distillTriggered": "Pembelajaran diekstrak",
     "distillNoChange": "Tidak ada hal baru untuk diekstrak",
+    "distillPartial": "Beberapa agen tidak dapat menyaring pembelajaran",
+    "revisionsExpired": "Riwayat revisi telah kedaluwarsa",
     "distillError": "Gagal mengekstrak"
   }
 }

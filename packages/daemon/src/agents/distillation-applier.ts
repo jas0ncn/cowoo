@@ -24,7 +24,7 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import { threadNotesDir, type CowooPaths } from '../paths/cowoo-paths.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import type { AgentGrowthStore, RecordAssetRevisionInput } from './agent-growth-store.js'
-import type { AgentMemoryStore } from './agent-memory-store.js'
+import { TOPIC_SLUG_PATTERN, type AgentMemoryStore } from './agent-memory-store.js'
 import type { AgentSkillStore } from './agent-skill-store.js'
 import type { DistillationTarget } from './distillation-model-selector.js'
 import { parseDistillationResponse, type DistillationResponse } from './distillation-prompt.js'
@@ -72,7 +72,6 @@ export async function runEphemeralDistillationTurn(
   const adapter = deps.adapters[transport]
   const engineCli = deps.engineSettingsStore?.get(input.target.engine)
   const cwd = join(threadNotesDir(deps.paths, input.thread.id), 'distill-cwd')
-  await mkdir(cwd, { recursive: true })
 
   const piSessionDir =
     input.target.engine === 'pi'
@@ -86,6 +85,7 @@ export async function runEphemeralDistillationTurn(
   let fatalError: string | null = null
 
   try {
+    await mkdir(cwd, { recursive: true })
     releaseEngine = deps.acquireEngineUse?.(input.target.engine)
     const turnInput: AgentTurnInput = {
       turnKey: `distill:${session.id}`,
@@ -173,11 +173,55 @@ export async function runEphemeralDistillationTurn(
   }
 }
 
-export interface ApplyDistillationDeps {
-  readonly repository: Pick<ProjectRepository, 'updateAgentScopeSummary' | 'getAgentById'>
+interface DistillationAssetStores {
   readonly memoryStore: AgentMemoryStore
   readonly domainMapStore: ProjectDomainMapStore
   readonly skillStore: AgentSkillStore
+}
+
+export async function captureDistillationAssets(
+  stores: DistillationAssetStores,
+  project: Project,
+  agent: Agent
+) {
+  const [domainMap, identity, memoryIndex, topicNames, skills] = await Promise.all([
+    stores.domainMapStore.readSnapshot(project.id),
+    stores.memoryStore.readIdentitySnapshot(agent),
+    stores.memoryStore.readMemoryIndexSnapshot(agent),
+    stores.memoryStore.listTopics(agent),
+    stores.skillStore.listSkills(agent)
+  ])
+  const [topics, skillDocuments] = await Promise.all([
+    Promise.all(
+      topicNames
+        .filter((topic) => TOPIC_SLUG_PATTERN.test(topic))
+        .map(
+          async (topic) => [topic, await stores.memoryStore.readTopicMemory(agent, topic)] as const
+        )
+    ),
+    Promise.all(
+      skills.map(
+        async ({ slug }) =>
+          [slug, (await stores.skillStore.readSkill(agent, slug))?.content ?? null] as const
+      )
+    )
+  ])
+  return {
+    domainMap,
+    identity,
+    memoryIndex,
+    topicNames,
+    skills,
+    scopeSummary: agent.scopeSummary,
+    topics: new Map(topics),
+    skillDocuments: new Map(skillDocuments)
+  }
+}
+
+type DistillationAssetSnapshot = Awaited<ReturnType<typeof captureDistillationAssets>>
+
+export interface ApplyDistillationDeps extends Pick<DistillationAssetStores, 'skillStore'> {
+  readonly repository: Pick<ProjectRepository, 'getAgentById'>
   readonly growthStore: AgentGrowthStore
   readonly broadcast: (event: DaemonWsEvent) => void
   readonly onDomainMapUpdated?: (projectId: string) => void
@@ -191,140 +235,106 @@ export async function applyDistillationOperations(
     readonly agent: Agent
     readonly triggerSource: AgentGrowthTriggerSource
   },
+  snapshot: DistillationAssetSnapshot,
   response: DistillationResponse
-): Promise<{ readonly event: AgentGrowthEvent | null; readonly changedAssets: string[] }> {
-  if (response.noChange || response.operations.length === 0) {
-    return { event: null, changedAssets: [] }
+): Promise<AgentGrowthEvent | null> {
+  if (response.noChange) return null
+
+  const changes = new Map<string, RecordAssetRevisionInput>()
+  function propose(
+    kind: RecordAssetRevisionInput['assetKind'],
+    key: string,
+    before: string | null,
+    after: string,
+    scopeSummary?: string
+  ): void {
+    const asset = `${kind}:${key}`
+    const previous = changes.get(asset)
+    const afterScopeSummary = scopeSummary ?? previous?.afterScopeSummary
+    changes.set(asset, {
+      assetKind: kind,
+      assetKey: key,
+      operation: before === null ? 'create' : 'update',
+      beforeContent: before,
+      afterContent: after,
+      ...(afterScopeSummary !== undefined && {
+        beforeScopeSummary: snapshot.scopeSummary,
+        afterScopeSummary
+      })
+    })
   }
 
-  const revisions: RecordAssetRevisionInput[] = []
-  const changedAssets: string[] = []
-  let domainMapUpdated = false
-
-  for (const op of response.operations) {
-    if (op.type === 'update_identity') {
-      const before = await deps.memoryStore.readIdentitySnapshot(context.agent)
-      await deps.memoryStore.writeIdentity(context.agent, op.identityMd)
-      if (op.scopeSummary) {
-        deps.repository.updateAgentScopeSummary(context.agent.id, op.scopeSummary)
-        const updatedAgent = deps.repository.getAgentById(context.agent.id)
-        if (updatedAgent) deps.broadcast({ kind: 'agent_updated', agent: updatedAgent })
-      }
-      revisions.push({
-        projectId: context.project.id,
-        agentId: context.agent.id,
-        assetKind: 'identity',
-        assetKey: 'IDENTITY.md',
-        operation: before === null ? 'create' : 'update',
-        beforeContent: before,
-        afterContent: op.identityMd
-      })
-      changedAssets.push('IDENTITY.md')
-    } else if (op.type === 'update_domain_map') {
-      const before = await deps.domainMapStore.readWithMetadata(context.project.id)
-      const beforeContent = before.updatedAt === null ? null : before.content
-      await deps.domainMapStore.write(context.project.id, op.content)
-      revisions.push({
-        projectId: context.project.id,
-        agentId: context.agent.id,
-        assetKind: 'domain_map',
-        assetKey: 'DOMAIN_MAP.md',
-        operation: beforeContent === null ? 'create' : 'update',
-        beforeContent,
-        afterContent: op.content
-      })
-      changedAssets.push('DOMAIN_MAP.md')
-      domainMapUpdated = true
-    } else if (op.type === 'write_memory_topic') {
-      const topic = op.topic.trim().toLowerCase()
-      const isIndex = topic === 'index' || topic === 'memory'
-      const before = isIndex
-        ? await deps.memoryStore.readMemoryIndexSnapshot(context.agent)
-        : await deps.memoryStore.readTopicMemory(context.agent, topic)
-      if (isIndex) {
-        await deps.memoryStore.writeMemoryIndex(context.agent, op.content)
-      } else {
-        await deps.memoryStore.writeTopicMemory(context.agent, topic, op.content)
-      }
-      revisions.push({
-        projectId: context.project.id,
-        agentId: context.agent.id,
-        assetKind: isIndex ? 'memory_index' : 'memory_topic',
-        assetKey: isIndex ? 'MEMORY.md' : topic,
-        operation: before === null ? 'create' : 'update',
-        beforeContent: before,
-        afterContent: op.content
-      })
-      changedAssets.push(isIndex ? 'MEMORY.md' : `memory/${topic}.md`)
-    } else if (op.type === 'upsert_skill') {
-      const before = await deps.skillStore.readSkill(context.agent, op.slug)
-      const saved = await deps.skillStore.writeSkill(context.agent, op.slug, {
-        name: op.name,
-        description: op.description,
-        triggers: op.triggers,
-        content: op.content
-      })
-      revisions.push({
-        projectId: context.project.id,
-        agentId: context.agent.id,
-        assetKind: 'skill',
-        assetKey: saved.slug,
-        operation: before ? 'update' : 'create',
-        beforeContent: before ? before.content : null,
-        afterContent: saved.content
-      })
-      changedAssets.push(`skills/${saved.slug}`)
-    } else if (op.type === 'memory_gc') {
-      const beforeIndex = await deps.memoryStore.readMemoryIndexSnapshot(context.agent)
-      await deps.memoryStore.writeMemoryIndex(context.agent, op.memoryIndexMd)
-      revisions.push({
-        projectId: context.project.id,
-        agentId: context.agent.id,
-        assetKind: 'memory_index',
-        assetKey: 'MEMORY.md',
-        operation: beforeIndex === null ? 'create' : 'update',
-        beforeContent: beforeIndex,
-        afterContent: op.memoryIndexMd
-      })
-      changedAssets.push('MEMORY.md')
-      for (const topicUpdate of op.topicUpdates ?? []) {
-        const topic = topicUpdate.topic.trim().toLowerCase()
-        if (topic === 'index' || topic === 'memory') continue
-        const beforeTopic = await deps.memoryStore.readTopicMemory(context.agent, topic)
-        await deps.memoryStore.writeTopicMemory(context.agent, topic, topicUpdate.content)
-        revisions.push({
-          projectId: context.project.id,
-          agentId: context.agent.id,
-          assetKind: 'memory_topic',
-          assetKey: topic,
-          operation: beforeTopic === null ? 'create' : 'update',
-          beforeContent: beforeTopic,
-          afterContent: topicUpdate.content
-        })
-        changedAssets.push(`memory/${topic}.md`)
-      }
+  function proposeMemory(topic: string, content: string): void {
+    const slug = topic.trim().toLowerCase()
+    if (slug === 'index' || slug === 'memory') {
+      propose('memory_index', 'MEMORY.md', snapshot.memoryIndex, content)
+    } else {
+      if (!TOPIC_SLUG_PATTERN.test(slug)) throw new Error(`Invalid memory topic name: ${topic}`)
+      propose('memory_topic', slug, snapshot.topics.get(slug) ?? null, content)
     }
   }
 
-  if (domainMapUpdated) deps.onDomainMapUpdated?.(context.project.id)
+  for (const op of response.operations) {
+    switch (op.type) {
+      case 'update_identity':
+        propose('identity', 'IDENTITY.md', snapshot.identity, op.identityMd, op.scopeSummary)
+        break
+      case 'update_domain_map':
+        propose('domain_map', 'DOMAIN_MAP.md', snapshot.domainMap, op.content)
+        break
+      case 'write_memory_topic':
+        proposeMemory(op.topic, op.content)
+        break
+      case 'upsert_skill':
+        propose(
+          'skill',
+          op.slug,
+          snapshot.skillDocuments.get(op.slug) ?? null,
+          deps.skillStore.prepareSkillContent(op.slug, op)
+        )
+        break
+      case 'memory_gc':
+        proposeMemory('index', op.memoryIndexMd)
+        for (const topic of op.topicUpdates ?? []) {
+          if (/^(index|memory)$/i.test(topic.topic.trim())) continue
+          proposeMemory(topic.topic, topic.content)
+        }
+        break
+    }
+  }
 
+  const revisions = [...changes.values()].filter(
+    (change) =>
+      change.beforeContent !== change.afterContent ||
+      change.beforeScopeSummary !== change.afterScopeSummary
+  )
+  if (revisions.length === 0) return null
+  const changedAssets = revisions.map(({ assetKind, assetKey }) => {
+    if (assetKind === 'skill') return `skills/${assetKey}`
+    if (assetKind === 'memory_topic') return `memory/${assetKey}.md`
+    return assetKey
+  })
   const isMemoryGc =
     context.triggerSource === 'memory_cap' ||
     response.operations.every((op) => op.type === 'memory_gc')
-  const uniqueAssets = [...new Set(changedAssets)]
-  const summary = response.summary || `@${context.agent.name} updated ${uniqueAssets.join(', ')}.`
-
-  const event = deps.growthStore.recordGrowthEvent({
+  const event = await deps.growthStore.applyAssetChanges({
     projectId: context.project.id,
     agentId: context.agent.id,
     threadId: context.thread.id,
     kind: isMemoryGc ? 'memory_gc' : 'distilled',
     triggerSource: context.triggerSource,
     title: isMemoryGc ? 'Memory GC consolidated notes' : 'Distilled reusable learnings',
-    summary,
-    metadata: { changedAssets: uniqueAssets },
+    summary: response.summary || `@${context.agent.name} updated ${changedAssets.join(', ')}.`,
+    metadata: { changedAssets },
     revisions
   })
+  if (revisions.some((revision) => revision.assetKind === 'domain_map')) {
+    deps.onDomainMapUpdated?.(context.project.id)
+  }
+  if (revisions.some((revision) => revision.afterScopeSummary != null)) {
+    const agent = deps.repository.getAgentById(context.agent.id)
+    if (agent) deps.broadcast({ kind: 'agent_updated', agent })
+  }
   deps.broadcast({ kind: 'agent_growth_event_created', event })
-  return { event, changedAssets: uniqueAssets }
+  return event
 }

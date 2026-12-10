@@ -135,9 +135,9 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     log: options.log,
     broadcast
   }
-  const growth = createGrowthServices({
+  const growth = await createGrowthServices({
     ...sharedRuntimeDeps,
-    hasActiveTurnsInThread: (threadId) => turnRunner.hasActiveTurnsInThread(threadId)
+    hasActiveTurnsInThread: (threadId): boolean => turnRunner.hasActiveTurnsInThread(threadId)
   })
   const turnRunner = new ThreadTurnRunner({
     ...sharedRuntimeDeps,
@@ -186,6 +186,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     paths,
     connectorManager
   )
+  growth.registerProjectHooks(app)
   const getEngineProbes = registerProjectAndSettingsRoutes(
     app,
     repository,
@@ -214,6 +215,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     db: database.db,
     repository,
     memoryStore,
+    growthStore: growth.growthStore,
     turnRunner,
     connectorManager,
     broadcast,

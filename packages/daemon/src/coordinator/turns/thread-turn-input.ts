@@ -24,6 +24,7 @@ import {
   type AgentTurnInput
 } from '@cowoo/agent-engine'
 import { threadAttachmentsDir, threadNotesDir } from '../../paths/cowoo-paths.js'
+import { collectThreadGitChangedPaths } from '../../workspace/thread-git-review.js'
 import { fileWorkspace } from '../../workspace/thread-workspace.js'
 import {
   ensureLocalThreadWorkspace,
@@ -144,12 +145,17 @@ export async function buildThreadTurnPrompt(
   const skills =
     preloadedSkills ??
     (await (deps.skillStore ?? new AgentSkillStore(deps.paths)).listSkills(agent))
+  const activePaths = collectDiffReferencePaths(params.diffReferences)
+  if (skills.some((skill) => skill.triggers?.paths?.length)) {
+    const changed = await collectThreadGitChangedPaths(params.project, thread).catch(() => [])
+    for (const path of changed) activePaths.push(path)
+  }
   const matchedSkillSlugs =
     skills.length > 0
       ? matchAgentSkillSlugs({
           skills,
           messageText: params.prompt,
-          activePaths: collectDiffReferencePaths(params.diffReferences)
+          activePaths
         })
       : undefined
   return appendTurnSystemNotes(rawPrompt, {

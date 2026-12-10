@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { withTransaction } from './row-mappers.js'
 
 const AGENT_GROWTH_SCHEMA_VERSION = 37
+const GROWTH_REVISION_RECOVERY_VERSION = 38
 
 const AGENT_GROWTH_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS agent_asset_revisions (
@@ -92,17 +93,21 @@ CREATE INDEX IF NOT EXISTS idx_system_sessions_agent ON system_agent_sessions(ag
 
 export function migrateAgentGrowth(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (
-      db
-        .prepare('SELECT 1 FROM schema_migrations WHERE version = ?')
-        .get(AGENT_GROWTH_SCHEMA_VERSION)
-    ) {
-      return
-    }
-    db.exec(AGENT_GROWTH_SCHEMA_SQL)
-    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
-      AGENT_GROWTH_SCHEMA_VERSION,
-      Date.now()
+    const hasVersion = db.prepare('SELECT 1 FROM schema_migrations WHERE version = ?')
+    const recordVersion = db.prepare(
+      'INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)'
     )
+    if (!hasVersion.get(AGENT_GROWTH_SCHEMA_VERSION)) {
+      db.exec(AGENT_GROWTH_SCHEMA_SQL)
+      recordVersion.run(AGENT_GROWTH_SCHEMA_VERSION, Date.now())
+    }
+    if (!hasVersion.get(GROWTH_REVISION_RECOVERY_VERSION)) {
+      db.exec(`
+        ALTER TABLE agent_growth_events ADD COLUMN apply_owner_pid INTEGER;
+        ALTER TABLE agent_asset_revisions ADD COLUMN before_scope_summary TEXT;
+        ALTER TABLE agent_asset_revisions ADD COLUMN after_scope_summary TEXT;
+      `)
+      recordVersion.run(GROWTH_REVISION_RECOVERY_VERSION, Date.now())
+    }
   })
 }

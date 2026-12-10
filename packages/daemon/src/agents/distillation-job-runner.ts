@@ -8,10 +8,10 @@ import type {
   AgentGrowthEvent,
   AgentGrowthTriggerSource,
   DaemonWsEvent,
+  DistillationRunResult,
   EngineKind,
   EngineModelCatalog,
   EngineQuotaSnapshot,
-  SystemAgentSession,
   TransportKind
 } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -25,6 +25,7 @@ import type { AgentMemoryStore } from './agent-memory-store.js'
 import type { AgentSkillStore } from './agent-skill-store.js'
 import {
   applyDistillationOperations,
+  captureDistillationAssets,
   runEphemeralDistillationTurn
 } from './distillation-applier.js'
 import {
@@ -44,15 +45,6 @@ export interface DistillationJobInput {
   readonly agentId: string
   readonly triggerSource: AgentGrowthTriggerSource
   readonly focus?: string
-}
-
-export interface DistillationRunResult {
-  readonly threadId: string
-  readonly agentId: string
-  readonly status: 'distilled' | 'no_change' | 'skipped' | 'error' | 'cancelled'
-  readonly session?: SystemAgentSession
-  readonly event?: AgentGrowthEvent | null
-  readonly errorMessage?: string
 }
 
 export interface DistillationJobRunnerDeps {
@@ -101,24 +93,18 @@ export async function runDistillationJob(
     return { threadId: thread.id, agentId: agent.id, status: 'skipped' }
   }
 
-  const [domainMap, identityMd, memoryIndexMd, memoryTopics, skillSummaries] = await Promise.all([
-    deps.domainMapStore.read(project.id),
-    deps.memoryStore.readIdentity(agent),
-    deps.memoryStore.readMemoryIndex(agent),
-    deps.memoryStore.listTopics(agent),
-    deps.skillStore.listSkills(agent)
-  ])
+  const snapshot = await captureDistillationAssets(deps, project, agent)
 
   const prompt = buildDistillationPrompt({
     project,
     thread,
     agent,
     triggerSource: job.triggerSource,
-    domainMap,
-    identityMd,
-    memoryIndexMd,
-    memoryTopics,
-    skillSummaries,
+    domainMap: snapshot.domainMap ?? '',
+    identityMd: snapshot.identity ?? '',
+    memoryIndexMd: snapshot.memoryIndex ?? '',
+    memoryTopics: snapshot.topicNames,
+    skillSummaries: snapshot.skills,
     deltaMessages: delta.messages,
     focus: job.focus
   })
@@ -206,23 +192,33 @@ export async function runDistillationJob(
     }
   }
 
-  const applied = await applyDistillationOperations(
-    {
-      repository: deps.repository,
-      memoryStore: deps.memoryStore,
-      domainMapStore: deps.domainMapStore,
-      skillStore: deps.skillStore,
-      growthStore: deps.growthStore,
-      broadcast: deps.broadcast,
-      onDomainMapUpdated: deps.onDomainMapUpdated
-    },
-    { project, thread, agent, triggerSource: job.triggerSource },
-    finalAttempt.response
-  )
+  let event: AgentGrowthEvent | null
+  try {
+    event = await applyDistillationOperations(
+      deps,
+      { project, thread, agent, triggerSource: job.triggerSource },
+      snapshot,
+      finalAttempt.response
+    )
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error)
+    const session =
+      deps.growthStore.updateSystemSession(finalAttempt.session.id, {
+        status: 'error',
+        errorMessage
+      }) ?? finalAttempt.session
+    deps.log?.({
+      event: 'distillation_failed',
+      threadId: thread.id,
+      agentId: agent.id,
+      code: errorMessage
+    })
+    return { threadId: thread.id, agentId: agent.id, status: 'error', session, errorMessage }
+  }
 
-  const updatedSession = applied.event
+  const updatedSession = event
     ? (deps.growthStore.updateSystemSession(finalAttempt.session.id, {
-        growthEventId: applied.event.id
+        growthEventId: event.id
       }) ?? finalAttempt.session)
     : finalAttempt.session
 
@@ -230,14 +226,15 @@ export async function runDistillationJob(
     threadId: thread.id,
     agentId: agent.id,
     lastDistilledMessageId: delta.watermarkMessageId,
-    distilledAt: deps.now()
+    distilledAt: deps.now(),
+    consumedState: state
   })
 
   return {
     threadId: thread.id,
     agentId: agent.id,
-    status: applied.event ? 'distilled' : 'no_change',
+    status: event ? 'distilled' : 'no_change',
     session: updatedSession,
-    event: applied.event
+    event
   }
 }

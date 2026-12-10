@@ -8,11 +8,18 @@ import {
   UpdateGrowthSettingsInputSchema,
   UpdateProjectDomainMapInputSchema,
   UpsertAgentSkillInputSchema,
+  type Agent,
+  type AgentGrowthEvent,
   type DaemonWsEvent
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
+import {
+  deleteAuditedAgentSkill,
+  saveAuditedAgentSkill,
+  saveAuditedDomainMap
+} from '../agents/audited-growth-assets.js'
 import type { AgentSkillStore } from '../agents/agent-skill-store.js'
 import type { DistillationCoordinator } from '../agents/distillation-coordinator.js'
 import type { DomainMapFreshnessMonitor } from '../agents/domain-map-freshness-monitor.js'
@@ -31,6 +38,12 @@ function parseOptionalInt(raw: string | undefined): number | undefined {
   const num = Number.parseInt(raw, 10)
   return Number.isFinite(num) ? num : undefined
 }
+
+const skillActor = (agent: Agent) => ({
+  agentId: agent.id,
+  projectId: agent.projectId,
+  triggerSource: 'manual' as const
+})
 
 export interface GrowthRoutesDeps {
   readonly repository: ProjectRepository
@@ -55,25 +68,38 @@ export function registerGrowthRoutes(app: Hono, deps: GrowthRoutesDeps): void {
     broadcast
   } = deps
 
+  const publish = (event: AgentGrowthEvent) =>
+    broadcast({ kind: 'agent_growth_event_created', event })
+
   app.get('/api/projects/:projectId/domain-map', async (c) => {
     const projectId = c.req.param('projectId')
     if (!repository.getProjectById(projectId)) return c.json({ error: 'Project not found' }, 404)
     const { content, updatedAt } = await domainMapStore.readWithMetadata(projectId)
     const freshness = freshnessMonitor.getCached(projectId)
-    if (!freshness && content.trim()) {
-      freshnessMonitor.scheduleCheck(projectId)
-    }
+    freshnessMonitor.observeProject(projectId)
     return c.json({ projectId, content, updatedAt, freshness })
   })
 
   app.put('/api/projects/:projectId/domain-map', async (c) => {
     const projectId = c.req.param('projectId')
-    if (!repository.getProjectById(projectId)) return c.json({ error: 'Project not found' }, 404)
+    const project = repository.getProjectById(projectId)
+    if (!project) return c.json({ error: 'Project not found' }, 404)
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
     const parsed = UpdateProjectDomainMapInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    const { updatedAt } = await domainMapStore.write(projectId, parsed.data.content)
+    const { updatedAt } = await saveAuditedDomainMap(
+      domainMapStore,
+      growthStore,
+      {
+        projectId,
+        agentId:
+          project.managerAgentId ?? repository.listProjectAgents(projectId)[0]?.id ?? 'project',
+        triggerSource: 'manual'
+      },
+      parsed.data.content,
+      publish
+    )
     freshnessMonitor.scheduleCheck(projectId)
     return c.json({
       projectId,
@@ -129,7 +155,15 @@ export function registerGrowthRoutes(app: Hono, deps: GrowthRoutesDeps): void {
     const parsed = UpsertAgentSkillInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      const skill = await skillStore.writeSkill(agent, slug.data, parsed.data)
+      const skill = await saveAuditedAgentSkill(
+        skillStore,
+        growthStore,
+        skillActor(agent),
+        agent,
+        slug.data,
+        parsed.data,
+        publish
+      )
       return c.json({ skill })
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
@@ -141,7 +175,14 @@ export function registerGrowthRoutes(app: Hono, deps: GrowthRoutesDeps): void {
     if (!agent) return c.json({ error: 'Agent not found' }, 404)
     const slug = AgentSkillSlugSchema.safeParse(c.req.param('slug'))
     if (!slug.success) return c.json({ error: slug.error.flatten() }, 400)
-    const removed = await skillStore.deleteSkill(agent, slug.data)
+    const removed = await deleteAuditedAgentSkill(
+      skillStore,
+      growthStore,
+      skillActor(agent),
+      agent,
+      slug.data,
+      publish
+    )
     if (!removed) return c.json({ error: 'Skill not found' }, 404)
     return c.json({ ok: true })
   })
@@ -239,6 +280,10 @@ export function registerGrowthRoutes(app: Hono, deps: GrowthRoutesDeps): void {
     if (!growthStore.getGrowthEvent(eventId)) {
       return c.json({ error: 'Growth event not found' }, 404)
     }
+    const revisions = growthStore.listRevisionsForEvent(eventId)
+    if (revisions.length === 0) {
+      return c.json({ error: 'Growth event has no available revisions' }, 410)
+    }
     const body = await readOptionalJsonBody(c)
     if (!body.ok) return body.response
     const parsed = RevertGrowthEventInputSchema.safeParse(body.data)
@@ -247,7 +292,10 @@ export function registerGrowthRoutes(app: Hono, deps: GrowthRoutesDeps): void {
     const result = await growthStore.revertGrowthEvent(eventId, parsed.data)
     if (result.status === 'reverted') {
       broadcast({ kind: 'agent_growth_event_updated', event: result.event })
-      const revisions = growthStore.listRevisionsForEvent(eventId)
+      if (revisions.some((revision) => revision.afterScopeSummary != null)) {
+        const agent = repository.getAgentById(result.event.agentId)
+        if (agent) broadcast({ kind: 'agent_updated', agent })
+      }
       if (
         result.event.projectId &&
         revisions.some((revision) => revision.assetKind === 'domain_map')

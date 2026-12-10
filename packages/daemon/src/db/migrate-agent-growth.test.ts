@@ -66,6 +66,33 @@ describe('migrateAgentGrowth', () => {
     }
   })
 
+  it('adds recovery and identity fields to an existing growth database', () => {
+    const db = new DatabaseSync(':memory:')
+    try {
+      db.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER);')
+      migrateAgentGrowth(db)
+      db.exec(`
+        ALTER TABLE agent_growth_events DROP COLUMN apply_owner_pid;
+        ALTER TABLE agent_asset_revisions DROP COLUMN before_scope_summary;
+        ALTER TABLE agent_asset_revisions DROP COLUMN after_scope_summary;
+        DELETE FROM schema_migrations WHERE version = 38;
+        INSERT INTO agent_growth_events (
+          id, agent_id, kind, trigger_source, title, summary, metadata_json, created_at
+        ) VALUES ('old-event', 'a1', 'distilled', 'manual', 'Title', 'Summary', '{}', 1);
+      `)
+      migrateAgentGrowth(db)
+      migrateAgentGrowth(db)
+      expect(
+        db.prepare('SELECT apply_owner_pid FROM agent_growth_events WHERE id = ?').get('old-event')
+      ).toEqual({ apply_owner_pid: null })
+      expect(db.prepare('SELECT version FROM schema_migrations WHERE version = 38').get()).toEqual({
+        version: 38
+      })
+    } finally {
+      db.close()
+    }
+  })
+
   it('runs automatically through CowooDatabase post-core migrations', () => {
     const cowooDb = new CowooDatabase(':memory:')
     try {

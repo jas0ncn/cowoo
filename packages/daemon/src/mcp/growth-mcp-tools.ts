@@ -1,5 +1,10 @@
 import type { Agent, AgentAssetKind, AgentAssetOperation, AgentGrowthEvent } from '@cowoo/shared'
 import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
+import {
+  deleteAuditedAgentSkill,
+  saveAuditedAgentSkill,
+  saveAuditedDomainMap
+} from '../agents/audited-growth-assets.js'
 import { AgentSkillStore } from '../agents/agent-skill-store.js'
 import { ProjectDomainMapStore } from '../agents/project-domain-map-store.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
@@ -47,6 +52,8 @@ export interface HotPathAssetRevisionInput {
   readonly operation: AgentAssetOperation
   readonly beforeContent: string | null
   readonly afterContent: string | null
+  readonly beforeScopeSummary?: string
+  readonly afterScopeSummary?: string
   readonly title: string
   readonly summary: string
 }
@@ -87,7 +94,11 @@ export function recordHotPathAssetRevision(
         assetKey: input.assetKey,
         operation: input.operation,
         beforeContent: input.beforeContent,
-        afterContent: input.afterContent
+        afterContent: input.afterContent,
+        ...(input.beforeScopeSummary !== undefined && {
+          beforeScopeSummary: input.beforeScopeSummary,
+          afterScopeSummary: input.afterScopeSummary ?? null
+        })
       }
     ]
   })
@@ -102,22 +113,52 @@ function resolveSkillStore(deps: GrowthMcpDeps): AgentSkillStore | null {
   return deps.skillStore ?? (deps.paths ? new AgentSkillStore(deps.paths) : null)
 }
 
-export async function executeGrowthMcpTool(
-  deps: GrowthMcpDeps & {
-    readonly db: import('node:sqlite').DatabaseSync
-    readonly memoryStore: AgentMemoryStore
-    readonly onIdentityUpdated?: (agentId: string, scopeSummary: string) => void
-  },
+interface ExecuteGrowthMcpDeps extends GrowthMcpDeps {
+  readonly db: import('node:sqlite').DatabaseSync
+  readonly memoryStore: AgentMemoryStore
+  readonly onIdentityUpdated?: (agentId: string, scopeSummary: string) => void
+}
+
+const LEGACY_ASSET_WRITES = new Set<string>([
+  COWOO_MCP_TOOL_NAMES.updateIdentity,
+  COWOO_MCP_TOOL_NAMES.writeMemory,
+  COWOO_MCP_TOOL_NAMES.deleteMemory
+])
+
+export function executeGrowthMcpTool(
+  deps: ExecuteGrowthMcpDeps,
   caller: CowooMcpCallerContext,
   callerAgent: Agent,
   toolName: string,
   rawArgs: unknown
 ): Promise<CowooMcpToolResult> {
+  const execute = () => executeGrowthTool(deps, caller, callerAgent, toolName, rawArgs)
+  return deps.growthStore && LEGACY_ASSET_WRITES.has(toolName)
+    ? deps.growthStore.withAssetMutation(execute)
+    : execute()
+}
+
+async function executeGrowthTool(
+  deps: ExecuteGrowthMcpDeps,
+  caller: CowooMcpCallerContext,
+  callerAgent: Agent,
+  toolName: string,
+  rawArgs: unknown
+): Promise<CowooMcpToolResult> {
+  const actor = {
+    agentId: caller.agentId,
+    projectId: caller.projectId,
+    threadId: caller.threadId,
+    triggerSource: 'mcp' as const
+  }
   switch (toolName) {
     case COWOO_MCP_TOOL_NAMES.updateIdentity: {
       const parsed = UpdateIdentityToolInputSchema.safeParse(rawArgs)
       if (!parsed.success) return textResult(`Invalid arguments: ${parsed.error.message}`, true)
       const beforeIdentity = await deps.memoryStore.readIdentitySnapshot(callerAgent)
+      const beforeScopeSummary = deps.db
+        .prepare('SELECT scope_summary FROM agents WHERE id = ?')
+        .get(callerAgent.id)?.scope_summary as string | undefined
       await deps.memoryStore.writeIdentity(callerAgent, parsed.data.identity_md)
       deps.db
         .prepare('UPDATE agents SET scope_summary = ?, updated_at = ? WHERE id = ?')
@@ -130,6 +171,8 @@ export async function executeGrowthMcpTool(
         operation,
         beforeContent: beforeIdentity,
         afterContent: parsed.data.identity_md,
+        beforeScopeSummary,
+        afterScopeSummary: parsed.data.scope_summary,
         title: operation === 'create' ? 'Created IDENTITY.md' : 'Updated IDENTITY.md',
         summary: `@${callerAgent.name} ${operation === 'create' ? 'created' : 'updated'} role identity.`
       })
@@ -242,19 +285,13 @@ export async function executeGrowthMcpTool(
       const store = resolveDomainMapStore(deps)
       if (!store) return textResult('Project domain map store is unavailable.', true)
 
-      const before = await store.readWithMetadata(caller.projectId)
-      const operation: AgentAssetOperation = before.updatedAt === null ? 'create' : 'update'
-      await store.write(caller.projectId, parsed.data.content)
-
-      recordHotPathAssetRevision(deps, caller, callerAgent, {
-        assetKind: 'domain_map',
-        assetKey: 'DOMAIN_MAP.md',
-        operation,
-        beforeContent: before.updatedAt === null ? null : before.content,
-        afterContent: parsed.data.content,
-        title: operation === 'create' ? 'Created DOMAIN_MAP.md' : 'Updated DOMAIN_MAP.md',
-        summary: `@${callerAgent.name} ${operation === 'create' ? 'created' : 'updated'} shared project DOMAIN_MAP.md.`
-      })
+      await saveAuditedDomainMap(
+        store,
+        deps.growthStore,
+        actor,
+        parsed.data.content,
+        deps.onGrowthEventCreated
+      )
       deps.onDomainMapUpdated?.(caller.projectId)
       return textResult('Saved shared project DOMAIN_MAP.md.')
     }
@@ -286,25 +323,15 @@ export async function executeGrowthMcpTool(
       const store = resolveSkillStore(deps)
       if (!store) return textResult('Agent skill store is unavailable.', true)
 
-      const beforeDoc = await store.readSkill(callerAgent, parsed.data.slug)
-      const saved = await store.writeSkill(callerAgent, parsed.data.slug, {
-        name: parsed.data.name,
-        description: parsed.data.description,
-        triggers: parsed.data.triggers,
-        content: parsed.data.content
-      })
-      const operation: AgentAssetOperation = beforeDoc ? 'update' : 'create'
-
-      recordHotPathAssetRevision(deps, caller, callerAgent, {
-        assetKind: 'skill',
-        assetKey: saved.slug,
-        operation,
-        beforeContent: beforeDoc ? beforeDoc.content : null,
-        afterContent: saved.content,
-        title:
-          operation === 'create' ? `Created skill ${saved.slug}` : `Updated skill ${saved.slug}`,
-        summary: `@${callerAgent.name} ${operation === 'create' ? 'created' : 'updated'} personal skill "${saved.slug}".`
-      })
+      const saved = await saveAuditedAgentSkill(
+        store,
+        deps.growthStore,
+        actor,
+        callerAgent,
+        parsed.data.slug,
+        parsed.data,
+        deps.onGrowthEventCreated
+      )
       return textResult(`Saved personal Cowoo skill "${saved.slug}".`)
     }
 
@@ -314,19 +341,14 @@ export async function executeGrowthMcpTool(
       const store = resolveSkillStore(deps)
       if (!store) return textResult('Agent skill store is unavailable.', true)
 
-      const beforeDoc = await store.readSkill(callerAgent, parsed.data.slug)
-      const removed = await store.deleteSkill(callerAgent, parsed.data.slug)
-      if (removed && beforeDoc) {
-        recordHotPathAssetRevision(deps, caller, callerAgent, {
-          assetKind: 'skill',
-          assetKey: parsed.data.slug,
-          operation: 'delete',
-          beforeContent: beforeDoc.content,
-          afterContent: null,
-          title: `Deleted skill ${parsed.data.slug}`,
-          summary: `@${callerAgent.name} deleted personal skill "${parsed.data.slug}".`
-        })
-      }
+      const removed = await deleteAuditedAgentSkill(
+        store,
+        deps.growthStore,
+        actor,
+        callerAgent,
+        parsed.data.slug,
+        deps.onGrowthEventCreated
+      )
       return textResult(
         removed
           ? `Deleted personal Cowoo skill "${parsed.data.slug}".`

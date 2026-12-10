@@ -1330,6 +1330,8 @@
     "distilling": "Distilling…",
     "distillTriggered": "Learning distilled",
     "distillNoChange": "Nothing new to distill",
+    "distillPartial": "Some agents could not distill",
+    "revisionsExpired": "Revision history expired",
     "distillError": "Distillation failed"
   }
 }

@@ -198,6 +198,13 @@ interface RawThreadMessageRow {
   content: string
   status: Message['status']
   diff_refs_json: string | null
+  row_id: number
+  created_at: number
+  completed_at: number | null
+  turn_anchor: number
+  turn_id: string | null
+  relay_id: string | null
+  turn_pending: number
 }
 
 function parseDiffRefsJson(raw: string | null): DiffQuoteReference[] {
@@ -210,10 +217,15 @@ function parseDiffRefsJson(raw: string | null): DiffQuoteReference[] {
   }
 }
 
+const COMPLETED_AGENT_TURN = `sender_type = 'agent' AND status = 'done'
+  AND completed_at IS NOT NULL AND turn_pending = 0
+  AND (turn_anchor = 1 OR (turn_id IS NULL AND relay_id IS NULL))`
+
 export function listCompletedAgentIdsInThread(db: DatabaseSync, threadId: string): string[] {
   const rows = db
     .prepare(
-      "SELECT DISTINCT sender_agent_id FROM messages WHERE thread_id = ? AND sender_type = 'agent' AND status = 'done' AND sender_agent_id IS NOT NULL ORDER BY created_at ASC, rowid ASC"
+      `SELECT DISTINCT sender_agent_id FROM messages WHERE thread_id = ? AND ${COMPLETED_AGENT_TURN}
+       AND sender_agent_id IS NOT NULL ORDER BY created_at ASC, rowid ASC`
     )
     .all(threadId) as Array<{ sender_agent_id: string }>
   return rows.map((row) => row.sender_agent_id)
@@ -238,11 +250,18 @@ export function collectArchiveCandidateAgents(
 export function hasAttributedGitEdits(
   db: DatabaseSync,
   threadId: string,
-  agentId: string
+  agentId: string,
+  watermark: string | null
 ): boolean {
   const row = db
-    .prepare('SELECT 1 FROM git_change_attributions WHERE thread_id = ? AND agent_id = ? LIMIT 1')
-    .get(threadId, agentId)
+    .prepare(`SELECT 1 FROM git_change_attributions a
+      LEFT JOIN messages source ON source.id = a.message_id
+      LEFT JOIN messages cutoff ON cutoff.id = ?
+      WHERE a.thread_id = ? AND a.agent_id = ? AND (
+        cutoff.id IS NULL OR (COALESCE(source.completed_at, a.updated_at), COALESCE(source.rowid, 0))
+          > (COALESCE(cutoff.completed_at, cutoff.created_at), cutoff.rowid)
+      ) LIMIT 1`)
+    .get(watermark, threadId, agentId)
   return Boolean(row)
 }
 
@@ -259,20 +278,28 @@ export function loadThreadDistillationDelta(
 } {
   const rows = db
     .prepare(
-      'SELECT id, sender_type, sender_agent_id, content, status, diff_refs_json FROM messages WHERE thread_id = ? ORDER BY created_at ASC, rowid ASC'
+      `SELECT id, sender_type, sender_agent_id, content, status, diff_refs_json,
+        rowid AS row_id, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_pending
+       FROM messages WHERE thread_id = ? ORDER BY created_at, rowid`
     )
     .all(threadId) as unknown as RawThreadMessageRow[]
 
-  let startIndex = 0
-  if (lastDistilledMessageId) {
-    const idx = rows.findIndex((row) => row.id === lastDistilledMessageId)
-    if (idx !== -1) startIndex = idx + 1
-  }
-
-  const slice = rows.slice(startIndex)
-  const completedRows = slice.filter(
-    (row) => row.sender_type === 'agent' && row.sender_agent_id === agentId && row.status === 'done'
-  )
+  const cutoff = rows.find((row) => row.id === lastDistilledMessageId)
+  const finishedAt = (row: RawThreadMessageRow) => row.completed_at ?? row.created_at
+  const completedRows = rows
+    .filter(
+      (row) =>
+        row.sender_type === 'agent' &&
+        row.sender_agent_id === agentId &&
+        row.status === 'done' &&
+        row.completed_at !== null &&
+        row.turn_pending === 0 &&
+        (row.turn_anchor === 1 || (!row.turn_id && !row.relay_id)) &&
+        (!cutoff ||
+          finishedAt(row) > finishedAt(cutoff) ||
+          (finishedAt(row) === finishedAt(cutoff) && row.row_id > cutoff.row_id))
+    )
+    .toSorted((a, b) => finishedAt(a) - finishedAt(b) || a.row_id - b.row_id)
   if (completedRows.length === 0) {
     return { completedTurnCount: 0, watermarkMessageId: null, messages: [] }
   }
@@ -288,12 +315,33 @@ export function loadThreadDistillationDelta(
     return cached
   }
 
-  const finishedSlice = slice.filter((row) => row.status === 'done')
-  const watermarkMessageId = finishedSlice.at(-1)?.id ?? completedRows.at(-1)?.id ?? null
-
+  const watermark = completedRows.at(-1)!
+  const completedIds = new Set(completedRows.map(({ id }) => id))
+  const firstNewTurn = Math.min(...completedRows.map(({ created_at }) => created_at))
+  const floor = Math.min(firstNewTurn, cutoff ? finishedAt(cutoff) : 0)
+  let start = rows.findIndex((row) => row.created_at >= floor)
+  // Include the triggering user message when a turn started before the previous watermark.
+  const triggerIndex =
+    cutoff && firstNewTurn < finishedAt(cutoff)
+      ? rows.findLastIndex((row) => row.sender_type === 'user' && row.created_at <= firstNewTurn)
+      : -1
+  if (triggerIndex >= 0) start = Math.min(start, triggerIndex)
+  const lateTrigger = rows[triggerIndex]?.id
+  const finishedSlice = rows
+    .slice(Math.max(0, start))
+    .filter(
+      (row) =>
+        row.status === 'done' &&
+        row.turn_pending === 0 &&
+        (row.id === lateTrigger ||
+          completedIds.has(row.id) ||
+          (row.turn_id && completedIds.has(row.turn_id)) ||
+          (finishedAt(row) <= finishedAt(watermark) &&
+            (!cutoff || finishedAt(row) > finishedAt(cutoff))))
+    )
   return {
     completedTurnCount: completedRows.length,
-    watermarkMessageId,
+    watermarkMessageId: watermark.id,
     messages: finishedSlice.map((row) => ({
       id: row.id,
       senderType: row.sender_type,

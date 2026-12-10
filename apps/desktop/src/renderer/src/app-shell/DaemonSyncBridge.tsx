@@ -1,7 +1,11 @@
 import type { DaemonWsEvent } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
 import { BrowserSyncBridge } from '@/app-shell/BrowserSyncBridge'
-import { applyGrowthDaemonEvent, hydrateGrowthEvents } from '@/app-shell/growth-sync'
+import {
+  applyGrowthDaemonEvent,
+  hydrateGrowthEvents,
+  hydrateProjectFreshness
+} from '@/app-shell/growth-sync'
 import { useDaemonWebSocket } from '@/app-shell/use-daemon-websocket'
 import { useEngineOperationSync } from '@/app-shell/use-engine-operation-sync'
 import { useNotificationDispatch } from '@/app-shell/use-notifications'
@@ -24,6 +28,7 @@ import { externalSessionAtBottomRef } from '@/components/thread/ExternalSessionW
 /** Headless bridge so daemon connection updates never re-render App or page roots. */
 export function DaemonSyncBridge() {
   const daemon = useWorkspaceStore((s) => s.daemon)
+  const projectId = useWorkspaceStore((s) => s.activeProjectId)
   const bootstrap = useWorkspaceStore((s) => s.bootstrap)
   const upsertAgent = useWorkspaceStore((s) => s.upsertAgent)
   const applyProjectAgentOrder = useWorkspaceStore((s) => s.applyProjectAgentOrder)
@@ -46,6 +51,10 @@ export function DaemonSyncBridge() {
     void useConnectorsStore.getState().hydrate(daemon)
     void hydrateGrowthEvents(daemon)
   }, [daemon])
+
+  useEffect(() => {
+    if (daemon && projectId) void hydrateProjectFreshness(daemon, projectId).catch(() => undefined)
+  }, [daemon, projectId])
 
   useEffect(() => {
     const unsubscribe = window.cowooDesktop?.onSystemResume(() => {

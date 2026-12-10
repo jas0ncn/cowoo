@@ -290,6 +290,18 @@ export class AgentSkillStore {
     }
   }
 
+  prepareSkillContent(slug: string, input: UpsertAgentSkillInput | string): string {
+    const rawInput = typeof input === 'string' ? { content: input } : input
+    const validated = UpsertAgentSkillInputSchema.parse(rawInput)
+    const parsed = parseSkillFrontmatter(validated.content)
+    const finalContent = formatSkillDocument(slug, parsed, validated)
+    if (Buffer.byteLength(finalContent, 'utf8') > MAX_SKILL_DOC_BYTES) {
+      throw new Error(`Skill document exceeds maximum size (${MAX_SKILL_DOC_BYTES} bytes)`)
+    }
+
+    return finalContent
+  }
+
   async writeSkill(
     agent: SkillAgent,
     slug: string,
@@ -304,14 +316,7 @@ export class AgentSkillStore {
     } = this.resolveSkillFilePath(agent, slug)
     await assertPathChainSafe([skillsDir, skillDir, filePath], agentDir)
 
-    const rawInput = typeof input === 'string' ? { content: input } : input
-    const validated = UpsertAgentSkillInputSchema.parse(rawInput)
-    const parsed = parseSkillFrontmatter(validated.content)
-    const finalContent = formatSkillDocument(validSlug, parsed, validated)
-    if (Buffer.byteLength(finalContent, 'utf8') > MAX_SKILL_DOC_BYTES) {
-      throw new Error(`Skill document exceeds maximum size (${MAX_SKILL_DOC_BYTES} bytes)`)
-    }
-
+    const finalContent = this.prepareSkillContent(validSlug, input)
     await writeAtomicFile(filePath, finalContent)
     const saved = await this.readSkill(agent, validSlug)
     if (!saved) {

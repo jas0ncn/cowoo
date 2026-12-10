@@ -1,7 +1,7 @@
 # Cowoo Technical Architecture Document
 
 > **Purpose**: Defines Cowoo's system architecture, technology stack, multi-engine transport layer, persistence model, workspace provisioning, and handoff scheduling mechanics.  
-> **Reference Baseline**: Distilled from engineering patterns in `stablyai/orca` (local read-only reference in `.tmp/orca`), stripped down to a **pure TypeScript, zero-native-C++-addon** architecture tailored for minimalist group-chat collaboration.  
+> **Architecture Baseline**: Designed as a **pure TypeScript, zero-native-C++-addon** architecture tailored for minimalist group-chat collaboration.  
 > **Companion Doc**: See [`docs/PRODUCT_DESIGN.md`](./PRODUCT_DESIGN.md) for product positioning and interaction specifications.
 
 ---
@@ -464,6 +464,14 @@ CREATE INDEX idx_handoff_guard ON handoff_events(thread_id, pair_key, created_at
 
 Project-scoped agent display order is persisted lazily in `project_agent_orders` via `PUT /api/projects/:projectId/agents/order` (returning normalized `{ agents, agentIds }` and broadcasting `{ kind: 'project_agents_reordered', projectId, agentIds }` over WebSocket). Projects without custom rows preserve the default `builtin -> project -> global`, `name ASC` ordering; newly created or restored agents append to the tail of customized rosters, and archiving removes an agent's rank row while preserving remaining relative order.
 
+### Agent Growth Revisions and Distillation
+
+The daemon stores activity in `agent_growth_events`, before/after snapshots in `agent_asset_revisions`, and automatic trigger state in `thread_distillation_state`. Migration 38 adds `apply_owner_pid` to growth events and optional before/after responsibility summaries to identity revisions. The daemon persists a pending batch before editing Markdown, checks each target against its original proposal snapshot, and publishes the growth event after all writes succeed. A partial failure restores the applied assets. At startup the daemon recovers batches left by exited processes and preserves subsequent edits that differ from the pending writes.
+
+Desktop and MCP Domain Map and personal skill mutations share this write path. Undo uses the same recovery mechanism, restoring both `IDENTITY.md` and the agent's responsibility summary when the revision contains both. Retention expires entire revision batches when any member crosses the age or per-agent limit. The event remains visible with expired revision history and its undo action is unavailable.
+
+A distillation snapshots the pending reason counts with the last completed turn included in its input. Completion consumes only the captured counts. Corrections recorded during inference stay pending for the next idle window. Thread archive counts completed turn anchors, including legacy completed replies, while publications remain part of the evidence for their parent turn. The manual API returns a shared `DistillThreadResult` with an outcome for each target agent.
+
 ---
 
 ## 6. Async Relay Queue & Sliding-Window Guard Algorithm
@@ -498,7 +506,7 @@ The other events carry allowlisted categories and timing ranges. Disabling the s
 
 ## 7. Internationalization (i18n) Architecture
 
-Modeled after Orca's dual-process `i18next` pattern so both Electron Main (native app menus and dialogs) and Renderer (React UI) stay synchronized without slowing startup:
+Cowoo uses a dual-process `i18next` pattern so both Electron Main (native app menus and dialogs) and Renderer (React UI) stay synchronized without slowing startup:
 
 - **Shared Core (`packages/shared/src/i18n/`)**: Defines `SUPPORTED_UI_LOCALES` (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `ru`, `es`, `id`, `th`), `UiLanguage` (`'system' | SupportedUiLocale`), `resolveUiLocale()`, and the `createCowooI18n()` factory built on `i18next`.
 - **Canonical English Catalog (`en.json`)**: English is bundled synchronously as the default fallback catalog. Every UI string uses `t('section.key', 'English default')`.

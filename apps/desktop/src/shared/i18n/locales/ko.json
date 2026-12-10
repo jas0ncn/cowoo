@@ -1330,6 +1330,8 @@
     "distilling": "추출 중…",
     "distillTriggered": "학습이 추출되었습니다",
     "distillNoChange": "새로 추출할 내용이 없습니다",
+    "distillPartial": "일부 에이전트가 학습 내용을 추출하지 못했습니다",
+    "revisionsExpired": "변경 내역이 만료되었습니다",
     "distillError": "추출 실패"
   }
 }

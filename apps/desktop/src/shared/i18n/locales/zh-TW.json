@@ -1330,6 +1330,8 @@
     "distilling": "提煉中…",
     "distillTriggered": "已完成學習提煉",
     "distillNoChange": "尚無新的可提煉內容",
+    "distillPartial": "部分代理程式未能完成蒸餾",
+    "revisionsExpired": "修訂歷史已過期",
     "distillError": "提煉失敗"
   }
 }

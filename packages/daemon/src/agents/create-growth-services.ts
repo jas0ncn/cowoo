@@ -29,11 +29,12 @@ export interface GrowthServices {
     readonly skillStore: AgentSkillStore
     readonly onDomainMapUpdated: (projectId: string) => void
   }
+  registerProjectHooks(app: Hono): void
   registerRoutes(app: Hono): void
   stop(): Promise<void>
 }
 
-export function createGrowthServices(deps: {
+export async function createGrowthServices(deps: {
   readonly db: DatabaseSync
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
@@ -45,7 +46,7 @@ export function createGrowthServices(deps: {
   readonly hasActiveTurnsInThread: (threadId: string) => boolean
   readonly log?: DaemonLogWriter
   readonly broadcast: (event: DaemonWsEvent) => void
-}): GrowthServices {
+}): Promise<GrowthServices> {
   const domainMapStore = new ProjectDomainMapStore(deps.paths)
   const skillStore = new AgentSkillStore(deps.paths)
   const growthSettingsStore = new GrowthSettingsStore(deps.paths)
@@ -53,6 +54,12 @@ export function createGrowthServices(deps: {
     memoryStore: deps.memoryStore,
     domainMapStore,
     skillStore
+  })
+  await growthStore.recoverPendingAssetChanges().catch((error: unknown) => {
+    deps.log?.({
+      event: 'growth_recovery_failed',
+      error: error instanceof Error ? error.message : String(error)
+    })
   })
   const freshnessMonitor = new DomainMapFreshnessMonitor({
     repository: deps.repository,
@@ -93,18 +100,20 @@ export function createGrowthServices(deps: {
       skillStore,
       onDomainMapUpdated: (projectId) => freshnessMonitor.scheduleCheck(projectId)
     },
-    registerRoutes(app) {
+    registerProjectHooks(app) {
       app.use('/api/projects/:projectId', async (c, next) => {
         if (c.req.method !== 'PATCH') return next()
         const projectId = c.req.param('projectId')
-        const prev = deps.repository.getProjectById(projectId)
+        const previous = deps.repository.getProjectById(projectId)
         await next()
-        if (c.res.status === 200 && prev) {
+        if (c.res.ok && previous) {
           freshnessMonitor.scheduleCheck(projectId, {
-            previousRepoNames: prev.repos.map((repo) => repo.name)
+            previousRepoNames: previous.repos.map(({ name }) => name)
           })
         }
       })
+    },
+    registerRoutes(app) {
       registerGrowthRoutes(app, {
         repository: deps.repository,
         domainMapStore,
@@ -116,6 +125,9 @@ export function createGrowthServices(deps: {
         broadcast: deps.broadcast
       })
     },
-    stop: () => distillationCoordinator.stop()
+    async stop() {
+      await distillationCoordinator.stop()
+      await freshnessMonitor.stop()
+    }
   }
 }

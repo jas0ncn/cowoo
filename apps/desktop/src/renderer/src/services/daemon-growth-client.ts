@@ -1,8 +1,10 @@
+import { DistillThreadResultSchema } from '@cowoo/shared'
 import type {
   AgentAssetRevision,
   AgentGrowthEvent,
   DaemonRuntimeInfo,
   DistillThreadInput,
+  DistillThreadResult,
   GrowthSettings,
   ProjectDomainMapFreshness,
   ProjectDomainMapResponse,
@@ -16,13 +18,6 @@ import { DaemonRequestError, daemonFetch } from '@/lib/daemon-client'
 import { buildGrowthQuery } from './daemon-growth-skills-client'
 
 export * from './daemon-growth-skills-client'
-
-export interface DistillThreadResult {
-  readonly ok?: boolean
-  readonly skipped?: boolean
-  readonly sessionId?: string
-  readonly event?: AgentGrowthEvent | null
-}
 
 export interface ListGrowthEventsQuery {
   readonly agentId?: string
@@ -76,16 +71,17 @@ export async function checkProjectDomainMapFreshness(
   return 'freshness' in res ? res.freshness : res
 }
 
-export function distillThread(
+export async function distillThread(
   daemon: DaemonRuntimeInfo,
   threadId: string,
   input: DistillThreadInput = {}
 ): Promise<DistillThreadResult> {
-  return daemonFetch<DistillThreadResult>(
+  const response = await daemonFetch<unknown>(
     daemon,
     `/api/threads/${encodeURIComponent(threadId)}/distill`,
     { method: 'POST', body: JSON.stringify(input) }
   )
+  return DistillThreadResultSchema.parse(response)
 }
 
 export async function listGrowthEvents(

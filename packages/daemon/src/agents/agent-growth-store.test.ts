@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -222,6 +223,43 @@ describe('AgentGrowthStore', () => {
     ).toThrow()
   })
 
+  it('recovers a pending batch from an exited process without overwriting newer edits', async () => {
+    const { db, store, memoryStore } = setupStore()
+    const target = { id: 'a1', projectId: 'p1', scope: 'project' as const }
+    const event = store.recordGrowthEvent({
+      projectId: 'p1',
+      agentId: 'a1',
+      kind: 'distilled',
+      triggerSource: 'manual',
+      title: 'Pending batch',
+      summary: 'Pending batch',
+      revisions: ['pitfalls', 'decisions'].map((assetKey) => ({
+        assetKind: 'memory_topic',
+        assetKey,
+        operation: 'update',
+        beforeContent: 'Original',
+        afterContent: 'Generated'
+      }))
+    })
+    const owner = db.db.prepare('UPDATE agent_growth_events SET apply_owner_pid = ? WHERE id = ?')
+    owner.run(process.pid, event.id)
+    await memoryStore.writeTopicMemory(target, 'pitfalls', 'Generated')
+    await memoryStore.writeTopicMemory(target, 'decisions', 'Newer edit')
+
+    await store.recoverPendingAssetChanges()
+    expect(await memoryStore.readTopicMemory(target, 'pitfalls')).toBe('Generated')
+
+    const exited = spawnSync(process.execPath, ['-e', ''])
+    expect(exited.status).toBe(0)
+    owner.run(exited.pid, event.id)
+    await store.recoverPendingAssetChanges()
+
+    expect(await memoryStore.readTopicMemory(target, 'pitfalls')).toBe('Original')
+    expect(await memoryStore.readTopicMemory(target, 'decisions')).toBe('Newer edit')
+    expect(store.listRevisionsForEvent(event.id)).toEqual([])
+    expect(store.getGrowthEvent(event.id)).toBeNull()
+  })
+
   it('tracks distillation signals, idle due sweeps, watermarks, skill usage, and system sessions', () => {
     const { store } = setupStore()
 
@@ -363,82 +401,39 @@ describe('AgentGrowthStore', () => {
     expect(store.listRevisionsForEvent(kept2.id)).toHaveLength(1)
   })
 
-  it('caps asset revisions per agent while preserving other agents revisions', () => {
-    const { db, store } = setupStore()
+  it('prunes whole revision batches when the per-agent limit would split an event', async () => {
+    const { store } = setupStore()
     const now = 10_000_000
+    const record = (agentId: string, createdAt: number, keys: string[]) =>
+      store.recordGrowthEvent({
+        projectId: 'p1',
+        agentId,
+        kind: 'distilled',
+        triggerSource: 'manual',
+        title: 'Revisions',
+        summary: 'Memory changes',
+        createdAt,
+        revisions: keys.map((assetKey) => ({
+          assetKind: 'memory_topic',
+          assetKey,
+          operation: 'create',
+          beforeContent: null,
+          afterContent: assetKey
+        }))
+      })
+    const older = record('a1', now - 2, ['first', 'second'])
+    const newer = record('a1', now, ['third'])
+    const other = record('a2', now, ['unrelated'])
 
-    const ev = store.recordGrowthEvent({
-      projectId: 'p1',
-      agentId: 'a1',
-      kind: 'distilled',
-      triggerSource: 'manual',
-      title: 'Many revisions',
-      summary: 'Multi-agent event',
-      createdAt: now,
-      revisions: [
-        {
-          agentId: 'a1',
-          assetKind: 'memory_topic',
-          assetKey: 't1',
-          operation: 'create',
-          beforeContent: null,
-          afterContent: '1'
-        },
-        {
-          agentId: 'a1',
-          assetKind: 'memory_topic',
-          assetKey: 't2',
-          operation: 'create',
-          beforeContent: null,
-          afterContent: '2'
-        },
-        {
-          agentId: 'a1',
-          assetKind: 'memory_topic',
-          assetKey: 't3',
-          operation: 'create',
-          beforeContent: null,
-          afterContent: '3'
-        },
-        {
-          agentId: 'a1',
-          assetKind: 'memory_topic',
-          assetKey: 't4',
-          operation: 'create',
-          beforeContent: null,
-          afterContent: '4'
-        },
-        {
-          agentId: 'a2',
-          assetKind: 'memory_topic',
-          assetKey: 'other',
-          operation: 'create',
-          beforeContent: null,
-          afterContent: 'other'
-        }
-      ]
-    })
+    const result = store.pruneRetention({ now, maxRevisionsPerAgent: 2 })
 
-    // Add one backdated revision directly to verify revision age pruning independently of event age.
-    db.db
-      .prepare(
-        `INSERT INTO agent_asset_revisions (
-          id, growth_event_id, project_id, agent_id, asset_kind, asset_key, operation, before_content, after_content, created_at
-        ) VALUES ('rev-old', ?, 'p1', 'a2', 'memory_topic', 'stale', 'create', NULL, 'stale', ?)`
-      )
-      .run(ev.id, now - 100_000)
-
-    const result = store.pruneRetention({
-      now,
-      maxAgeMs: 50_000,
-      maxRevisionsPerAgent: 2
-    })
     expect(result.deletedGrowthEvents).toBe(0)
-    expect(result.deletedRevisions).toBe(3)
-
-    const remaining = store.listRevisionsForEvent(ev.id)
-    expect(remaining.filter((r) => r.agentId === 'a1').map((r) => r.assetKey)).toEqual(['t3', 't4'])
-    expect(remaining.filter((r) => r.agentId === 'a2').map((r) => r.assetKey)).toEqual(['other'])
+    expect(result.deletedRevisions).toBe(2)
+    expect(store.listRevisionsForEvent(older.id)).toEqual([])
+    expect(store.getGrowthEvent(older.id)?.metadata.revisionsPruned).toBe(true)
+    await expect(store.revertGrowthEvent(older.id)).rejects.toThrow('no available revisions')
+    expect(store.listRevisionsForEvent(newer.id)).toHaveLength(1)
+    expect(store.listRevisionsForEvent(other.id)).toHaveLength(1)
   })
 
   it('prunes old and capped system sessions while always preserving running sessions', () => {

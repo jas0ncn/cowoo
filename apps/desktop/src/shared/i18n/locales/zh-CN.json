@@ -1330,6 +1330,8 @@
     "distilling": "提炼中…",
     "distillTriggered": "已完成学习提炼",
     "distillNoChange": "暂无新的可提炼内容",
+    "distillPartial": "部分智能体未能完成蒸馏",
+    "revisionsExpired": "修订历史已过期",
     "distillError": "提炼失败"
   }
 }

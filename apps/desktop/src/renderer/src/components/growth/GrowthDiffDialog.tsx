@@ -180,7 +180,9 @@ export function GrowthDiffDialog() {
           )}
           {!loading && !error && revisions.length === 0 && (
             <p className="py-8 text-center text-xs text-muted-foreground">
-              {t('growth.noRevisions', 'No file revisions recorded for this event.')}
+              {event?.metadata.revisionsPruned === true
+                ? t('growth.revisionsExpired', 'Revision history expired')
+                : t('growth.noRevisions', 'No file revisions recorded for this event.')}
             </p>
           )}
           {revisions.map((revision) => (
@@ -195,7 +197,13 @@ export function GrowthDiffDialog() {
           <Button
             variant="secondary"
             size="sm"
-            disabled={!daemon || isReverted || reverting || revisions.length === 0}
+            disabled={
+              !daemon ||
+              isReverted ||
+              reverting ||
+              revisions.length === 0 ||
+              event?.metadata.revisionsPruned === true
+            }
             onClick={() => void handleRevert(false)}
           >
             <Undo2 className="size-3.5" aria-hidden="true" />

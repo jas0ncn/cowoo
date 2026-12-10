@@ -191,6 +191,7 @@ function seedTurn(
     senderAgentId: h.agent.id,
     targetAgentId: null,
     content: agentText,
+    turnAnchor: true,
     steps: [],
     status: 'done',
     usage: null,
@@ -217,6 +218,125 @@ describe('detectChatCorrectionSignal', () => {
 })
 
 describe('DistillationCoordinator', () => {
+  it('restores an earlier asset when a subsequent distillation write fails', async () => {
+    const h = createHarness()
+    seedTurn(h, 'Fix retries', 'Added idempotency keys.', 10_000)
+    await h.memoryStore.writeTopicMemory(h.agent, 'pitfalls', 'Original pitfalls')
+    const writeSkill = vi.spyOn(h.skillStore, 'writeSkill').mockImplementationOnce(async () => {
+      expect(await h.memoryStore.readTopicMemory(h.agent, 'pitfalls')).not.toBe('Original pitfalls')
+      expect(
+        h.db.db
+          .prepare(
+            'SELECT COUNT(*) AS count FROM agent_asset_revisions r JOIN agent_growth_events e ON e.id = r.growth_event_id WHERE e.apply_owner_pid IS NOT NULL'
+          )
+          .get()
+      ).toEqual({ count: 2 })
+      throw new Error('Disk full')
+    })
+
+    const { results } = await h.coordinator.distillThreadNow(h.thread.id)
+
+    expect(writeSkill).toHaveBeenCalledOnce()
+    expect(results[0]).toMatchObject({ status: 'error', errorMessage: 'Disk full' })
+    expect(await h.memoryStore.readTopicMemory(h.agent, 'pitfalls')).toBe('Original pitfalls')
+    expect(h.growthStore.listGrowthEvents().events).toEqual([])
+    expect(h.events).toEqual([])
+    expect(h.growthStore.getDistillationState(h.thread.id, h.agent.id)).toBeNull()
+
+    const retry = await h.coordinator.distillThreadNow(h.thread.id)
+    expect(retry.results[0]?.status).toBe('distilled')
+    expect(h.growthStore.listRevisionsForEvent(retry.results[0]!.event!.id)[0]?.beforeContent).toBe(
+      'Original pitfalls'
+    )
+  })
+
+  it('preserves a Domain Map edited while a distillation proposal is running', async () => {
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const h = createHarness({
+      onRunTurn: async function* (input) {
+        expect(input.prompt).toContain('Original map')
+        entered.resolve()
+        await release.promise
+        yield {
+          type: 'message_delta',
+          text: JSON.stringify({
+            summary: 'Updated map',
+            noChange: false,
+            operations: [
+              { type: 'write_memory_topic', topic: 'pitfalls', content: 'Retry notes' },
+              { type: 'update_domain_map', content: 'Map proposed from the original' }
+            ]
+          })
+        }
+        yield { type: 'turn_complete' }
+      }
+    })
+    seedTurn(h, 'Fix retries', 'Added idempotency keys.', 10_000)
+    await h.domainMapStore.write(h.project.id, 'Original map')
+
+    const job = h.coordinator.distillThreadNow(h.thread.id)
+    await entered.promise
+    await h.domainMapStore.write(h.project.id, 'Map updated by the user')
+    release.resolve()
+
+    const { results } = await job
+    expect(results[0]).toMatchObject({
+      status: 'error',
+      errorMessage: 'Asset changed while preparing distillation: DOMAIN_MAP.md'
+    })
+    expect(await h.domainMapStore.read(h.project.id)).toBe('Map updated by the user')
+    expect(await h.memoryStore.readTopicMemory(h.agent, 'pitfalls')).toBeNull()
+    expect(h.growthStore.listGrowthEvents().events).toEqual([])
+  })
+
+  it('keeps a correction completed during an active distillation for the next sweep', async () => {
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const h = createHarness({
+      onRunTurn: async function* (input) {
+        if (input.prompt.includes('First verified fix')) {
+          entered.resolve()
+          await release.promise
+        }
+        yield { type: 'message_delta', text: '{"noChange":true}' }
+        yield { type: 'turn_complete' }
+      }
+    })
+    const signal = (activityAt: number) =>
+      h.coordinator.recordTurnSignals({
+        threadId: h.thread.id,
+        agentId: h.agent.id,
+        status: 'done',
+        userMessageText: 'Wrong, use idempotency keys.',
+        activityAt
+      })
+    const first = seedTurn(h, 'First correction', 'First verified fix', 10_000)
+    signal(10_002)
+
+    const job = h.coordinator.distillThreadNow(h.thread.id)
+    await entered.promise
+    const second = seedTurn(h, 'Second correction', 'Second verified fix', 20_000)
+    signal(20_002)
+    release.resolve()
+
+    expect((await job).results[0]?.status).toBe('no_change')
+    expect(h.growthStore.getDistillationState(h.thread.id, h.agent.id)).toMatchObject({
+      lastDistilledMessageId: first.agentMsgId,
+      pendingSignalCount: 1,
+      pendingReasons: ['chat_correction']
+    })
+
+    const next = await h.coordinator.sweepDueIdleDistillations(20_002 + 15 * 60_000)
+    expect(next[0]?.status).toBe('no_change')
+    expect(h.turnCalls[1]?.prompt).toContain('Second verified fix')
+    expect(h.turnCalls[1]?.prompt).not.toContain('First verified fix')
+    expect(h.growthStore.getDistillationState(h.thread.id, h.agent.id)).toMatchObject({
+      lastDistilledMessageId: second.agentMsgId,
+      pendingSignalCount: 0
+    })
+  })
+
   it('accumulates Diff Q&A and chat correction signals and coalesces idle sweep into one session', async () => {
     const h = createHarness()
     seedTurn(h, '@Backend fix checkout', 'Fixed checkout.', 10_000)
@@ -391,6 +511,29 @@ describe('DistillationCoordinator', () => {
     const flushed = await h.coordinator.onThreadArchived(h.thread.id)
     expect(flushed).toHaveLength(1)
     expect(flushed[0]?.status).toBe('distilled')
+  })
+
+  it('counts one completed turn even when the agent publishes several messages', async () => {
+    const h = createHarness()
+    const { agentMsgId } = seedTurn(h, 'Fix retries', 'Added idempotency keys.', 10_000)
+    for (const sequence of [1, 2]) {
+      insertMessageRow(h.db.db, {
+        id: `publication-${sequence}`,
+        threadId: h.thread.id,
+        senderType: 'agent',
+        senderAgentId: h.agent.id,
+        targetAgentId: null,
+        turnId: agentMsgId,
+        content: 'Published a detail.',
+        steps: [],
+        status: 'done',
+        usage: null,
+        createdAt: 10_001 + sequence,
+        completedAt: 10_001 + sequence
+      })
+    }
+    expect(await h.coordinator.onThreadArchived(h.thread.id)).toEqual([])
+    expect(h.turnCalls).toHaveLength(0)
   })
 
   it('serializes concurrent distillation jobs via max-1 FIFO queue', async () => {

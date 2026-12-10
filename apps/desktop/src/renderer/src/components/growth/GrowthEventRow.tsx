@@ -87,6 +87,10 @@ export const GrowthEventRow = memo(function GrowthEventRow({
                 </Button>
               )}
             </>
+          ) : event.metadata.revisionsPruned === true ? (
+            <span className="text-xs text-muted-foreground">
+              {t('growth.revisionsExpired', 'Revision history expired')}
+            </span>
           ) : (
             <>
               <Button variant="outline" size="xs" onClick={() => onViewDiff(event)}>

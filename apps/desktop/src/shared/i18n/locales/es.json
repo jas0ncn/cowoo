@@ -1342,6 +1342,8 @@
     "distilling": "Destilando…",
     "distillTriggered": "Aprendizaje destilado",
     "distillNoChange": "Nada nuevo que destilar",
+    "distillPartial": "Algunos agentes no pudieron destilar",
+    "revisionsExpired": "El historial de revisiones ha caducado",
     "distillError": "Error al destilar"
   }
 }

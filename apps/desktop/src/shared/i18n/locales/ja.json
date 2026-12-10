@@ -1330,6 +1330,8 @@
     "distilling": "蒸留中…",
     "distillTriggered": "学習を蒸留しました",
     "distillNoChange": "新しく蒸留する内容はありません",
+    "distillPartial": "一部のエージェントは学習内容を抽出できませんでした",
+    "revisionsExpired": "変更履歴の保存期限が切れました",
     "distillError": "蒸留に失敗しました"
   }
 }
