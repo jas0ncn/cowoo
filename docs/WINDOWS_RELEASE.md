@@ -1,6 +1,6 @@
 # Windows Release
 
-Windows 10 and Windows 11 x64 use the NSIS installer. `pnpm dist:win` builds an internal installer. The Release Windows workflow also builds internal installers when dispatched without publication. Internal installers leave application updates disabled.
+Windows 10 and Windows 11 x64 use the NSIS installer. `pnpm dist:win` builds an internal installer. The [Release Windows workflow](../.github/workflows/release-windows.yml) also builds internal installers when dispatched without publication. Internal installers leave application updates disabled.
 
 ## Install and upgrade
 
