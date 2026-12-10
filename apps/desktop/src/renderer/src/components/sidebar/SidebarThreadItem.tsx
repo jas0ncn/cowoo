@@ -1,10 +1,8 @@
 import type { Agent, Thread } from '@cowoo/shared'
 import { ContextMenu } from 'radix-ui'
 import { memo, useRef, useState } from 'react'
-import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
 import { ThreadConnectDialog } from '@/components/thread/ThreadConnectDialog'
 import { cn } from '@/lib/class-names'
-import { useConnectorsStore } from '@/state/connectors-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { beginSessionPointerDrag } from '@/state/session-drag-data'
 import { countDirtyFileTabsForThread } from '@/state/sidebar-tabs'
@@ -35,11 +33,6 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
   const draggingRef = useRef(false)
   const store = useWorkspaceStore.getState
   const { RowIcon, running, highlight, iconLabel, isBusy, isArchived } = useThreadRowStatus(thread)
-  const bindingStatus = useConnectorsStore(
-    (s) =>
-      s.providers.feishu?.bindings.find((b) => b.scope === 'thread' && b.threadId === thread.id)
-        ?.status ?? null
-  )
 
   async function apply(operation: 'pin' | 'rename' | 'delete' | 'archive' | 'unarchive') {
     setRequest({ busy: true, error: '' })
@@ -121,19 +114,7 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
             />
             {iconLabel && <span className="sr-only">{iconLabel}</span>}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate">{thread.title}</span>
-                {bindingStatus && (
-                  <FeishuGlyph
-                    className={cn(
-                      'size-3 shrink-0',
-                      bindingStatus === 'active'
-                        ? 'text-status-ready opacity-80'
-                        : 'text-status-attention opacity-80'
-                    )}
-                  />
-                )}
-              </span>
+              <span className="truncate">{thread.title}</span>
               <SidebarThreadDetails
                 threadId={thread.id}
                 localWorkspaceSubpath={thread.localWorkspaceSubpath}
