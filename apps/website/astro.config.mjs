@@ -1,12 +1,18 @@
 import sitemap from '@astrojs/sitemap'
 import { defineConfig } from 'astro/config'
-import { DEFAULT_LOCALE, LOCALES, SITE_URL } from './src/i18n/config.ts'
+import { DEFAULT_LOCALE, LOCALES, SITE_URL, localePath } from './src/i18n/config.ts'
 
 export default defineConfig({
   site: SITE_URL,
   server: { port: 4322 },
   build: { format: 'directory' },
   devToolbar: { enabled: false },
+  redirects: Object.fromEntries(
+    LOCALES.map(({ code }) => [
+      `${localePath(code)}windows/`,
+      `${localePath(code, 'download')}#windows`
+    ])
+  ),
   i18n: {
     defaultLocale: DEFAULT_LOCALE,
     locales: LOCALES.map((locale) =>

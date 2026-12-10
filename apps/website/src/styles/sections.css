@@ -657,7 +657,7 @@ footer a:hover {
   }
 }
 @media (max-width: 680px) {
-  .nav nav {
+  .nav nav a:not(.nav-download) {
     display: none;
   }
   .nav-inner {

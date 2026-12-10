@@ -1,0 +1,43 @@
+---
+import Icon from './Icon.astro'
+import WindowsPreview from './WindowsPreview.astro'
+import InfoPage from '../layouts/InfoPage.astro'
+import { useTranslations } from '../i18n/messages'
+import { DOWNLOAD_ARM64, DOWNLOAD_X64 } from '../site'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+---
+
+<InfoPage locale={locale} page="download" title={t('start.1.title')} description={t('downloads.about')}>
+  <p>{t('downloads.about')}</p>
+
+  <section aria-labelledby="macos-heading">
+    <h2 id="macos-heading">macOS</h2>
+    <div class="macos-downloads">
+      <a class="btn" href={DOWNLOAD_ARM64}>
+        <Icon name="apple" fill />{t('downloads.appleSilicon')}
+      </a>
+      <a class="btn btn-ghost" href={DOWNLOAD_X64}>{t('hero.intel')}</a>
+    </div>
+  </section>
+
+  <WindowsPreview locale={locale} />
+</InfoPage>
+
+<style>
+  section {
+    margin-top: 32px;
+  }
+
+  .macos-downloads {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+  }
+</style>

@@ -1,7 +1,7 @@
 ---
+import Icon from './Icon.astro'
 import { GITHUB_URL, WINDOWS_PREVIEW } from '../site'
 import { useTranslations } from '../i18n/messages'
-import InfoPage from '../layouts/InfoPage.astro'
 
 interface Props {
   locale: string
@@ -11,10 +11,12 @@ const { locale } = Astro.props
 const t = useTranslations(locale)
 ---
 
-<InfoPage locale={locale} page="windows" title={t('windows.title')} description={t('windows.about')}>
-  <p>{t('windows.about')}</p>
+<section id="windows" aria-labelledby="windows-heading">
+  <h2 id="windows-heading">{t('windows.title')}</h2>
   <p>{t('windows.platform', { version: WINDOWS_PREVIEW.version })}</p>
-  <a class="btn btn-lg" href={WINDOWS_PREVIEW.url}>{t('windows.download')}</a>
+  <a class="btn" href={WINDOWS_PREVIEW.url}>
+    <Icon name="windows" fill />{t('windows.download')}
+  </a>
   <p>{t('windows.installation')}</p>
 
   <details>
@@ -27,9 +29,15 @@ const t = useTranslations(locale)
       {t('windows.source')}
     </a>
   </details>
-</InfoPage>
+</section>
 
 <style>
+  section {
+    margin-top: 32px;
+    padding-top: 28px;
+    border-top: 1px solid var(--border);
+  }
+
   .btn {
     margin-top: 8px;
   }
@@ -57,5 +65,4 @@ const t = useTranslations(locale)
   code {
     font-family: var(--mono);
   }
-
 </style>

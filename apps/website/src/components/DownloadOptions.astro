@@ -1,0 +1,47 @@
+---
+import Icon from './Icon.astro'
+import { localePath } from '../i18n/config'
+import { useTranslations } from '../i18n/messages'
+import { DOWNLOAD_ARM64, DOWNLOAD_X64, WINDOWS_PREVIEW } from '../site'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+---
+
+<div>
+  <div class="download-options" data-download="macos">
+    <a class="btn btn-lg" href={DOWNLOAD_ARM64}>
+      <Icon name="apple" fill />{t('hero.download')}
+    </a>
+    <a class="download-alt" href={DOWNLOAD_X64}>{t('hero.intel')}</a>
+  </div>
+  <a class="btn btn-lg" data-download="windows" href={WINDOWS_PREVIEW.url}>
+    <Icon name="windows" fill />{t('windows.download')}
+  </a>
+  <a class="btn btn-lg" data-download="all" href={localePath(locale, 'download')}>
+    {t('start.1.title')}
+  </a>
+</div>
+
+<style>
+  [data-download='macos'],
+  [data-download='windows'] {
+    display: none;
+  }
+
+  :global(html[data-download-platform='macos']) [data-download='macos'] {
+    display: flex;
+  }
+
+  :global(html[data-download-platform='windows']) [data-download='windows'] {
+    display: inline-flex;
+  }
+
+  :global(html[data-download-platform]) [data-download='all'] {
+    display: none;
+  }
+</style>

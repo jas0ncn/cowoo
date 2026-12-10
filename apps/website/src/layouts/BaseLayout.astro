@@ -71,6 +71,24 @@ const redirectsVisitors = locale === DEFAULT_LOCALE && !page && !noindex
       }
     </script>
     {
+      !page && !noindex && (
+        <script is:inline>
+          (() => {
+            const { userAgentData, userAgent, platform, maxTouchPoints } = navigator
+            if (userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(userAgent)) return
+
+            const system = userAgentData?.platform || platform || userAgent
+            if (/\bwin(?:dows|32|64)?\b/i.test(system)) {
+              document.documentElement.dataset.downloadPlatform = 'windows'
+            } else if (/\bmac/i.test(system) && (maxTouchPoints ?? 0) < 2) {
+              // iPadOS can present itself as a Mac in desktop mode.
+              document.documentElement.dataset.downloadPlatform = 'macos'
+            }
+          })()
+        </script>
+      )
+    }
+    {
       redirectsVisitors && (
         <script is:inline define:vars={{ supported: redirectTargets }}>
           // First visit to the English root: follow the browser language, unless the visitor

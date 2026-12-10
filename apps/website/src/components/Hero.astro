@@ -1,8 +1,6 @@
 ---
 import AppWindow from './AppWindow.astro'
-import Icon from './Icon.astro'
-import { DOWNLOAD_ARM64, DOWNLOAD_X64 } from '../site'
-import { localePath } from '../i18n/config'
+import DownloadOptions from './DownloadOptions.astro'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
@@ -18,13 +16,7 @@ const t = useTranslations(locale)
     <h1 class="h-in" style="--i: 0" set:html={t('hero.title')} />
     <p class="lede h-in" style="--i: 1">{t('hero.lede')}</p>
     <div class="cta h-in" style="--i: 2">
-      <div class="download-options">
-        <a class="btn btn-lg" href={DOWNLOAD_ARM64}>
-          <Icon name="apple" fill />{t('hero.download')}
-        </a>
-        <a class="download-alt" href={DOWNLOAD_X64}>{t('hero.intel')}</a>
-        <a class="download-alt" id="windows-preview" href={localePath(locale, 'windows')}>{t('windows.title')}</a>
-      </div>
+      <DownloadOptions locale={locale} />
       <a class="btn btn-lg btn-ghost" href="#features">{t('hero.how')}</a>
     </div>
     <p class="fine h-in" style="--i: 3">{t('hero.fine')}</p>

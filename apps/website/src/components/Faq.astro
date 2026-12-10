@@ -1,5 +1,4 @@
 ---
-import { localePath } from '../i18n/config'
 import { useTranslations, type MessageKey } from '../i18n/messages'
 
 interface Props {
@@ -8,8 +7,7 @@ interface Props {
 
 const { locale } = Astro.props
 const t = useTranslations(locale)
-const windowsUrl = localePath(locale, 'windows')
-const items = ['free', 'key', 'need', 'one', 'git', 'who', 'learn', 'win'] as const
+const items = ['free', 'key', 'need', 'one', 'git', 'who', 'learn'] as const
 ---
 
 <section class="faq" id="faq" data-reveal>
@@ -19,7 +17,7 @@ const items = ['free', 'key', 'need', 'one', 'git', 'who', 'learn', 'win'] as co
       <details>
         <summary>{t(`faq.${item}.q` as MessageKey)}</summary>
         <div class="faq-a">
-          <p set:html={t(`faq.${item}.a` as MessageKey, { windowsUrl })} />
+          <p set:html={t(`faq.${item}.a` as MessageKey)} />
         </div>
       </details>
     ))
