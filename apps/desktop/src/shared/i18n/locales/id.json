@@ -539,6 +539,9 @@
     "contentFontSizeHint": "Pesan obrolan dan penyunting pesan.",
     "codeFontSizeHint": "Kode sebaris, blok kode, dan baris perubahan.",
     "fontSmoothingHint": "Gunakan penghalusan skala abu-abu untuk teks di macOS.",
+    "systemGroup": "Sistem",
+    "preventSystemSleep": "Cegah Tidur Sistem",
+    "preventSystemSleepHint": "Mencegah komputer tidur otomatis saat diam atau terkunci agar tugas latar belakang dan konektor jarak jauh tetap aktif. Layar tetap bisa terkunci; menutup laptop atau keluar aplikasi mengembalikan tidur normal.",
     "advanced": "Lanjutan",
     "interfaceGroup": "Antarmuka",
     "compactSidebar": "Bilah samping ringkas",
@@ -1044,15 +1047,7 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage.",
-    "stayAwakeActive": "Aktif",
-    "stayAwakeOffTitle": "Cegah Tidur Sistem",
-    "stayAwakeOffBadge": "Mati",
-    "stayAwakeOffDesc": "Mencegah komputer tidur otomatis saat diam atau terkunci agar pemicu jarak jauh tetap terjangkau. Layar tetap bisa terkunci; menutup laptop atau keluar aplikasi mengembalikan tidur normal.",
-    "stayAwakeOnTitle": "Tidur Sistem Dicegah",
-    "stayAwakeOnDesc": "Komputer tidak akan tidur otomatis saat diam atau layar terkunci.",
-    "stayAwakeOnHint": "Layar boleh terkunci · Kembali normal saat tutup atau keluar",
-    "stayAwakeClickOff": "Klik untuk mematikan"
+    "error_unknown": "Unable to read engine usage."
   },
   "notifications": {
     "someThread": "sebuah percakapan",

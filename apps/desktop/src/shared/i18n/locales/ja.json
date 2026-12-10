@@ -539,6 +539,9 @@
     "contentFontSizeHint": "チャットメッセージと入力欄に適用されます。",
     "codeFontSizeHint": "インラインコード、コードブロック、差分行に適用されます。",
     "fontSmoothingHint": "macOS でテキストにグレースケールのスムージングを適用します。",
+    "systemGroup": "システム",
+    "preventSystemSleep": "システムのスリープを防止",
+    "preventSystemSleepHint": "アイドル時や画面ロック時の自動スリープを防ぎ、バックグラウンドタスクやリモート接続を維持します。画面の消灯・ロックは可能で、ふたを閉じるか終了すると通常のスリープに戻ります。",
     "advanced": "詳細",
     "interfaceGroup": "インターフェイス",
     "compactSidebar": "コンパクトなサイドバー",
@@ -1044,15 +1047,7 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage.",
-    "stayAwakeActive": "起動中",
-    "stayAwakeOffTitle": "システムのスリープを防止",
-    "stayAwakeOffBadge": "オフ",
-    "stayAwakeOffDesc": "アイドル時や画面ロック時の自動スリープを防ぎ、リモートからいつでも Cowoo を呼び出せる状態を保ちます。画面の消灯・ロックは可能で、ふたを閉じるか終了すると通常のスリープに戻ります。",
-    "stayAwakeOnTitle": "システムのスリープを防止中",
-    "stayAwakeOnDesc": "アイドル時や画面ロック時に自動でスリープせず、Cowoo が待機しています。",
-    "stayAwakeOnHint": "画面消灯・ロック可 · 閉蓋または終了で復帰",
-    "stayAwakeClickOff": "クリックでオフ"
+    "error_unknown": "Unable to read engine usage."
   },
   "notifications": {
     "someThread": "ある会話",

@@ -549,6 +549,9 @@
     "contentFontSizeHint": "Mensajes del chat y editor de mensajes.",
     "codeFontSizeHint": "Código en línea, bloques de código y líneas de diferencias.",
     "fontSmoothingHint": "Usar el suavizado de texto en escala de grises en macOS.",
+    "systemGroup": "Sistema",
+    "preventSystemSleep": "Evitar suspensión del sistema",
+    "preventSystemSleepHint": "Impide que tu equipo entre en suspensión automática al estar inactivo o bloqueado para que las tareas en segundo plano y los conectores remotos sigan activos. La pantalla puede bloquearse; cerrar la tapa o salir restaura la suspensión normal.",
     "advanced": "Opciones avanzadas",
     "interfaceGroup": "Interfaz",
     "compactSidebar": "Barra lateral compacta",
@@ -1054,15 +1057,7 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage.",
-    "stayAwakeActive": "Activo",
-    "stayAwakeOffTitle": "Evitar suspensión del sistema",
-    "stayAwakeOffBadge": "Desactivado",
-    "stayAwakeOffDesc": "Impide que tu equipo entre en suspensión automática al estar inactivo o bloqueado para que las llamadas remotas sigan disponibles. La pantalla puede bloquearse; cerrar la tapa o salir restaura la suspensión normal.",
-    "stayAwakeOnTitle": "Suspensión del sistema evitada",
-    "stayAwakeOnDesc": "Tu equipo no entrará en suspensión automática mientras esté inactivo o bloqueado.",
-    "stayAwakeOnHint": "La pantalla puede bloquearse · Se restaura al cerrar la tapa o salir",
-    "stayAwakeClickOff": "Clic para desactivar"
+    "error_unknown": "Unable to read engine usage."
   },
   "notifications": {
     "someThread": "una conversación",

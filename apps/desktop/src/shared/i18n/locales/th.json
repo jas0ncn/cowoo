@@ -539,6 +539,9 @@
     "contentFontSizeHint": "ข้อความแชตและช่องเขียนข้อความ",
     "codeFontSizeHint": "โค้ดในบรรทัด บล็อกโค้ด และบรรทัดที่แสดงส่วนต่าง",
     "fontSmoothingHint": "ปรับขอบตัวอักษรให้เรียบด้วยเฉดสีเทาบน macOS",
+    "systemGroup": "ระบบ",
+    "preventSystemSleep": "ป้องกันระบบพักเครื่อง",
+    "preventSystemSleepHint": "ป้องกันคอมพิวเตอร์พักเครื่องอัตโนมัติขณะไม่ได้ใช้งานหรือล็อกหน้าจอ เพื่อให้งานพื้นหลังและการเชื่อมต่อระยะไกลทำงานต่อเนื่อง หน้าจอยังดับและล็อกได้ตามปกติ ปิดฝาหรือออกแอปจะคืนค่าพักเครื่องปกติ",
     "advanced": "ขั้นสูง",
     "interfaceGroup": "อินเทอร์เฟซ",
     "compactSidebar": "แถบด้านข้างแบบกะทัดรัด",
@@ -1044,15 +1047,7 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage.",
-    "stayAwakeActive": "ตื่นอยู่",
-    "stayAwakeOffTitle": "ป้องกันระบบพักเครื่อง",
-    "stayAwakeOffBadge": "ปิด",
-    "stayAwakeOffDesc": "ป้องกันคอมพิวเตอร์พักเครื่องอัตโนมัติขณะไม่ได้ใช้งานหรือล็อกหน้าจอ เพื่อให้สั่งงาน Cowoo จากระยะไกลได้ตลอด หน้าจอยังดับและล็อกได้ตามปกติ ปิดฝาหรือออกแอปจะคืนค่าพักเครื่องปกติ",
-    "stayAwakeOnTitle": "ป้องกันระบบพักเครื่องอยู่",
-    "stayAwakeOnDesc": "คอมพิวเตอร์จะไม่พักเครื่องอัตโนมัติขณะไม่ได้ใช้งานหรือล็อกหน้าจอ",
-    "stayAwakeOnHint": "ดับและล็อกหน้าจอได้ปกติ · คืนค่าเมื่อปิดฝาหรือออกแอป",
-    "stayAwakeClickOff": "คลิกเพื่อปิด"
+    "error_unknown": "Unable to read engine usage."
   },
   "notifications": {
     "someThread": "บทสนทนาหนึ่ง",

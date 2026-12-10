@@ -559,6 +559,9 @@
     "contentFontSizeHint": "Сообщения чата и редактор сообщений.",
     "codeFontSizeHint": "Встроенный код, блоки кода и строки различий.",
     "fontSmoothingHint": "Использовать сглаживание текста в оттенках серого в macOS.",
+    "systemGroup": "Система",
+    "preventSystemSleep": "Не переводить систему в сон",
+    "preventSystemSleepHint": "Запрещает автоматический переход в сон при простое или блокировке, чтобы фоновые задачи и удалённые каналы продолжали работать. Экран может гаснуть; закрытие крышки или выход вернут обычный режим сна.",
     "advanced": "Дополнительно",
     "interfaceGroup": "Интерфейс",
     "compactSidebar": "Компактная боковая панель",
@@ -1064,15 +1067,7 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage.",
-    "stayAwakeActive": "Активен",
-    "stayAwakeOffTitle": "Не переводить систему в сон",
-    "stayAwakeOffBadge": "Выкл",
-    "stayAwakeOffDesc": "Запрещает автоматический переход в сон при простое или блокировке, чтобы удалённые вызовы Cowoo оставались доступны. Экран может гаснуть; закрытие крышки или выход вернут обычный режим сна.",
-    "stayAwakeOnTitle": "Сон системы отключён",
-    "stayAwakeOnDesc": "Компьютер не заснёт автоматически при простое или блокировке экрана.",
-    "stayAwakeOnHint": "Экран может блокироваться · Сброс при закрытии крышки или выходе",
-    "stayAwakeClickOff": "Нажмите, чтобы выключить"
+    "error_unknown": "Unable to read engine usage."
   },
   "notifications": {
     "someThread": "беседа",

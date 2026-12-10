@@ -539,6 +539,9 @@
     "contentFontSizeHint": "채팅 메시지와 메시지 편집기에 적용됩니다.",
     "codeFontSizeHint": "인라인 코드, 코드 블록 및 차이 표시에 적용됩니다.",
     "fontSmoothingHint": "macOS에서 텍스트에 회색조 스무딩을 사용합니다.",
+    "systemGroup": "시스템",
+    "preventSystemSleep": "시스템 절전 방지",
+    "preventSystemSleepHint": "유휴 상태나 화면 잠금 시 자동 절전을 방지해 백그라운드 작업과 원격 연결이 계속 유지됩니다. 화면 끄기 및 잠금은 정상 동작하며, 덮개를 닫거나 앱을 종료하면 기본 절전으로 돌아갑니다.",
     "advanced": "고급",
     "interfaceGroup": "인터페이스",
     "compactSidebar": "간결한 사이드바",
@@ -1044,15 +1047,7 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage.",
-    "stayAwakeActive": "깨어 있음",
-    "stayAwakeOffTitle": "시스템 절전 방지",
-    "stayAwakeOffBadge": "꺼짐",
-    "stayAwakeOffDesc": "유휴 상태나 화면 잠금 시 자동 절전을 방지해 원격으로 언제든 Cowoo를 호출할 수 있습니다. 화면 끄기 및 잠금은 정상 동작하며, 덮개를 닫거나 앱을 종료하면 기본 절전으로 돌아갑니다.",
-    "stayAwakeOnTitle": "시스템 절전 방지 중",
-    "stayAwakeOnDesc": "유휴 상태나 화면 잠금 후에도 자동으로 절전되지 않습니다.",
-    "stayAwakeOnHint": "화면 끄기·잠금 가능 · 덮개 닫힘/종료 시 복원",
-    "stayAwakeClickOff": "클릭하여 끄기"
+    "error_unknown": "Unable to read engine usage."
   },
   "notifications": {
     "someThread": "어느 대화",

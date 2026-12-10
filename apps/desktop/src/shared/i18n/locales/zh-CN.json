@@ -539,6 +539,9 @@
     "contentFontSizeHint": "用于聊天消息和消息输入框。",
     "codeFontSizeHint": "用于行内代码、代码块和差异视图中的代码。",
     "fontSmoothingHint": "在 macOS 上使用灰度抗锯齿渲染文字。",
+    "systemGroup": "系统",
+    "preventSystemSleep": "防止系统休眠",
+    "preventSystemSleepHint": "开启后阻止电脑空闲或锁屏时自动休眠，方便后台任务与远程连接持续运行。屏幕仍可正常熄灭锁屏，合盖或退出应用后恢复默认休眠。",
     "advanced": "高级",
     "interfaceGroup": "界面",
     "compactSidebar": "紧凑侧边栏",
@@ -1044,15 +1047,7 @@
     "error_cli_unavailable": "未找到该 Engine 的 CLI 可执行文件。",
     "error_unsupported_cli_version": "CLI 版本过低，无法安全查询用量，请先升级。",
     "error_network": "无法连接用量查询接口。",
-    "error_unknown": "暂无法获取用量信息。",
-    "stayAwakeActive": "清醒中",
-    "stayAwakeOffTitle": "防止系统休眠",
-    "stayAwakeOffBadge": "已关闭",
-    "stayAwakeOffDesc": "开启后阻止电脑空闲或锁屏时自动休眠，方便远程随时调用 Cowoo。屏幕仍可正常熄灭锁屏，合盖或退出应用后恢复默认休眠。",
-    "stayAwakeOnTitle": "已防止系统休眠",
-    "stayAwakeOnDesc": "电脑空闲或锁屏后不会自动休眠，Cowoo 持续待命中。",
-    "stayAwakeOnHint": "可正常熄屏锁屏 · 合盖或退出后自动恢复",
-    "stayAwakeClickOff": "点击关闭"
+    "error_unknown": "暂无法获取用量信息。"
   },
   "notifications": {
     "someThread": "一个会话",

@@ -539,6 +539,9 @@
     "contentFontSizeHint": "Chat messages and the message editor.",
     "codeFontSizeHint": "Inline code, code blocks, and diff lines.",
     "fontSmoothingHint": "Use grayscale smoothing for text on macOS.",
+    "systemGroup": "System",
+    "preventSystemSleep": "Prevent System Sleep",
+    "preventSystemSleepHint": "Stops your computer from sleeping automatically while idle or locked so background tasks and remote connectors stay active. Display can still lock; closing the lid or quitting restores normal sleep.",
     "advanced": "Advanced",
     "interfaceGroup": "Interface",
     "compactSidebar": "Compact sidebar",
@@ -1044,15 +1047,7 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage.",
-    "stayAwakeActive": "Awake",
-    "stayAwakeOffTitle": "Prevent System Sleep",
-    "stayAwakeOffBadge": "Off",
-    "stayAwakeOffDesc": "Stops your computer from sleeping automatically while idle or locked so remote triggers stay reachable. Display can still lock; closing the lid or quitting restores normal sleep.",
-    "stayAwakeOnTitle": "System Sleep Prevented",
-    "stayAwakeOnDesc": "Your computer won't sleep automatically while idle or locked.",
-    "stayAwakeOnHint": "Display may lock · Restores on lid close or quit",
-    "stayAwakeClickOff": "Click to turn off"
+    "error_unknown": "Unable to read engine usage."
   },
   "notifications": {
     "someThread": "a conversation",
