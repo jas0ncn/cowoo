@@ -1,5 +1,9 @@
 import { z } from 'zod'
 import { AgentSchema } from '../domain/agent-schema.js'
+import {
+  AgentGrowthEventSchema,
+  ProjectDomainMapFreshnessSchema
+} from '../domain/agent-growth-schema.js'
 import { EngineQuotaSnapshotSchema } from '../domain/engine-quota-schema.js'
 import { AutomationRunSchema, AutomationSchema } from '../domain/automation-schema.js'
 import { BrowserCommandRequestSchema } from '../domain/browser-schema.js'
@@ -141,6 +145,19 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     kind: z.literal('connector_pairing_updated'),
     provider: ConnectorProviderIdSchema,
     pairing: ConnectorPairingSessionSchema.nullable()
+  }),
+  z.object({
+    kind: z.literal('agent_growth_event_created'),
+    event: AgentGrowthEventSchema
+  }),
+  z.object({
+    kind: z.literal('agent_growth_event_updated'),
+    event: AgentGrowthEventSchema
+  }),
+  z.object({
+    kind: z.literal('project_freshness_updated'),
+    projectId: z.string().min(1),
+    freshness: ProjectDomainMapFreshnessSchema
   })
 ])
 export type DaemonWsEvent = z.infer<typeof DaemonWsEventSchema>
