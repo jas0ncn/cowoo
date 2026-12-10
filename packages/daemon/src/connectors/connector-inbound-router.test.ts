@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type {
@@ -25,7 +25,9 @@ afterEach(() => {
 function setupHarness(initialNow = 1_700_000_000_000) {
   const dir = mkdtempSync(join(tmpdir(), 'cowoo-inbound-'))
   tempDirs.push(dir)
-  const paths = resolveCowooPaths(dir)
+  const repoPath = join(dir, 'repo')
+  mkdirSync(repoPath)
+  const paths = resolveCowooPaths(join(dir, 'data'))
   const database = new CowooDatabase(paths.dbFile)
   const memoryStore = new AgentMemoryStore(paths)
   const repository = new ProjectRepository(database.db, paths, memoryStore)
@@ -34,7 +36,7 @@ function setupHarness(initialNow = 1_700_000_000_000) {
   const dir2 = mkdtempSync(join(tmpdir(), 'cowoo-inbound-other-'))
   tempDirs.push(dir2)
   const { project, manager: managerAgent } = repository.createProjectWithManager(
-    { name: 'alpha', repoPaths: [dir], defaultWorkspaceMode: 'local' },
+    { name: 'alpha', repoPaths: [repoPath], defaultWorkspaceMode: 'local' },
     'claude'
   )
   const qaAgent = repository.createAgent({

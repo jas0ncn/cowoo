@@ -81,7 +81,6 @@ export function WorkspaceLink({
       {children}
     </a>
   )
-
   const trigger = <TooltipTrigger asChild>{link}</TooltipTrigger>
   return (
     <Tooltip>

@@ -26,6 +26,7 @@ import {
 } from './browser/browser-webauthn.js'
 import { registerBrowserIpc } from './browser/register-browser-ipc.js'
 import { configureWindowsDesktopData, DaemonSupervisor } from './daemon-lifecycle.js'
+import { createDesktopQuitHandler } from './desktop-quit.js'
 import { registerDaemonLogExport } from './daemon-log-export.js'
 import { registerFileManagerIpc } from './file-manager-ipc.js'
 import { registerHtmlBrowserIpc } from './html-browser-ipc.js'
@@ -113,31 +114,16 @@ function broadcastSystemResume(): void {
   }
 }
 
-function windowsDaemonShutdownMessage(): string {
-  return translateMain(
-    'updates.windowsDaemonRunning',
-    'Cowoo could not shut down its background service cleanly. Close any other Cowoo windows and try again.'
-  )
-}
-
-let windowsQuitStarted = false
-let windowsQuitReady = false
-
+const quitHandler = createDesktopQuitHandler(
+  supervisor,
+  (): Promise<void> => updater.installOnQuit(),
+  createMainWindow
+)
 const updater = new AppUpdaterController({
   settingsFile: join(app.getPath('userData'), 'update-settings.json'),
   onStateChange: broadcastUpdateState,
-  onBeforeInstall: () => {
-    if (process.platform !== 'win32') {
-      supervisor.stopOwnedDaemon()
-      return
-    }
-    return supervisor.stopOwnedWindowsDaemon().then((outcome) => {
-      if (outcome !== 'stopped') throw new Error(windowsDaemonShutdownMessage())
-    })
-  },
-  onInstallFailure: () => {
-    if (process.platform === 'win32' && !windowsQuitStarted) supervisor.resumeAfterWindowsShutdown()
-  }
+  onBeforeInstall: quitHandler.beforeInstall,
+  onInstallFailure: quitHandler.onInstallFailure
 })
 
 function applyAppMenu(): void {
@@ -362,34 +348,8 @@ void app.whenReady().then(async () => {
   })
 })
 
-async function finishWindowsQuit(): Promise<void> {
-  try {
-    const outcome = await supervisor.stopOwnedWindowsDaemon()
-    if (outcome === 'running') throw new Error(windowsDaemonShutdownMessage())
-    if (outcome === 'stopped') await updater.installOnQuit()
-    windowsQuitReady = true
-    app.quit()
-  } catch (error) {
-    supervisor.resumeAfterWindowsShutdown()
-    writeDiagnosticLog(console.warn, 'desktop', 'daemon_shutdown_failed', {
-      code: diagnosticErrorCode(error)
-    })
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
-    dialog.showErrorBox(translateMain('app.name', 'Cowoo'), windowsDaemonShutdownMessage())
-  } finally {
-    windowsQuitStarted = false
-  }
-}
-
 app.on('before-quit', (event) => {
-  if (process.platform === 'win32' && !windowsQuitReady) {
-    event.preventDefault()
-    if (!windowsQuitStarted) {
-      windowsQuitStarted = true
-      void finishWindowsQuit()
-    }
-    return
-  }
+  if (quitHandler.waitForWindowsQuit(event)) return
   usageStatistics.cancelPending()
   browserViewManager.dispose()
   updater.stop()

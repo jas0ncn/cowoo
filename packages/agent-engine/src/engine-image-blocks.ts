@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentTurnImageAttachment } from './engine-adapter-contract.js'
+import { engineMentionInput } from './engine-mention-input.js'
 
 export function buildClaudeIsolationEnv(
   baseEnv: NodeJS.ProcessEnv = process.env,
@@ -52,6 +53,18 @@ export async function buildClaudeUserMessage(
   }
 
   return { ...message, message: { role: 'user', content } }
+}
+
+export function buildCodexPromptInput(
+  prompt: string,
+  cwd: string,
+  singleMountName: string | undefined,
+  images?: readonly AgentTurnImageAttachment[]
+) {
+  return [
+    ...engineMentionInput(prompt, cwd, singleMountName).codex,
+    ...(images ?? []).map((image) => ({ type: 'localImage' as const, path: image.path }))
+  ]
 }
 
 export async function buildAcpPromptBlocks(

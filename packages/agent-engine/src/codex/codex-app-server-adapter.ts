@@ -1,5 +1,5 @@
 import { sessionResumeError } from '../session-resume-error.js'
-import { engineMentionInput } from '../engine-mention-input.js'
+import { buildCodexPromptInput } from '../engine-image-blocks.js'
 import { openSavedCodexSession } from './codex-session-resume.js'
 import { randomUUID } from 'node:crypto'
 import type { InteractionResponseInput, TokenUsage, UnifiedAgentEvent } from '@cowoo/shared'
@@ -56,13 +56,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
         {
           threadId: active.threadId,
           expectedTurnId: active.turnId,
-          input: [
-            ...engineMentionInput(prompt, cwd, active.singleMountName).codex,
-            ...(images ?? []).map((image) => ({
-              type: 'localImage' as const,
-              path: image.path
-            }))
-          ]
+          input: buildCodexPromptInput(prompt, cwd, active.singleMountName, images)
         },
         AbortSignal.timeout(10_000)
       )
@@ -327,13 +321,12 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
             cwd: input.cwd,
             ...(input.model ? { model: input.model } : {}),
             ...(input.effort ? { effort: input.effort } : {}),
-            input: [
-              ...engineMentionInput(input.prompt, input.cwd, input.singleMountName).codex,
-              ...(input.images ?? []).map((image) => ({
-                type: 'localImage' as const,
-                path: image.path
-              }))
-            ]
+            input: buildCodexPromptInput(
+              input.prompt,
+              input.cwd,
+              input.singleMountName,
+              input.images
+            )
           },
           input.signal
         )) as { turn?: { id?: string } } | undefined

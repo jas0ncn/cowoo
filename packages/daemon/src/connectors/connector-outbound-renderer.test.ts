@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type {
@@ -25,14 +25,16 @@ afterEach(() => {
 function setupProjectAndThread(name: string) {
   const dir = mkdtempSync(join(tmpdir(), `cowoo-outbound-${name}-`))
   tempDirs.push(dir)
-  const paths = resolveCowooPaths(dir)
+  const repoPath = join(dir, 'repo')
+  mkdirSync(repoPath)
+  const paths = resolveCowooPaths(join(dir, 'data'))
   const database = new CowooDatabase(paths.dbFile)
   const memoryStore = new AgentMemoryStore(paths)
   const repository = new ProjectRepository(database.db, paths, memoryStore)
   const connectorRepo = new ConnectorRepository(database.db)
 
   const { project, manager: managerAgent } = repository.createProjectWithManager(
-    { name, repoPaths: [dir], defaultWorkspaceMode: 'local' },
+    { name, repoPaths: [repoPath], defaultWorkspaceMode: 'local' },
     'claude'
   )
   const thread = repository.createThread({

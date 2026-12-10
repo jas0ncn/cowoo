@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BotCredentials, ConnectorProviderAdapter } from '@cowoo/connector'
@@ -21,14 +21,16 @@ describe('connector-channel-service thread sync isolation', () => {
   it('blocks standalone group creation only for topic-linked threads while allowing unlinked desktop threads', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cowoo-channel-svc-'))
     tempDirs.push(dir)
-    const paths = resolveCowooPaths(dir)
+    const repoPath = join(dir, 'repo')
+    mkdirSync(repoPath)
+    const paths = resolveCowooPaths(join(dir, 'data'))
     const database = new CowooDatabase(paths.dbFile)
     const memoryStore = new AgentMemoryStore(paths)
     const repository = new ProjectRepository(database.db, paths, memoryStore)
     const connectorRepo = new ConnectorRepository(database.db)
 
     const { project } = repository.createProjectWithManager(
-      { name: 'delta', repoPaths: [dir], defaultWorkspaceMode: 'local' },
+      { name: 'delta', repoPaths: [repoPath], defaultWorkspaceMode: 'local' },
       'claude'
     )
     const linkedThread = repository.createThread({
@@ -159,14 +161,16 @@ describe('connector-channel-service thread sync isolation', () => {
   it('prefers union_id for group creation and falls back to open_id when only open_id is paired', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cowoo-channel-owner-'))
     tempDirs.push(dir)
-    const paths = resolveCowooPaths(dir)
+    const repoPath = join(dir, 'repo')
+    mkdirSync(repoPath)
+    const paths = resolveCowooPaths(join(dir, 'data'))
     const database = new CowooDatabase(paths.dbFile)
     const memoryStore = new AgentMemoryStore(paths)
     const repository = new ProjectRepository(database.db, paths, memoryStore)
     const connectorRepo = new ConnectorRepository(database.db)
 
     const { project } = repository.createProjectWithManager(
-      { name: 'omega', repoPaths: [dir], defaultWorkspaceMode: 'local' },
+      { name: 'omega', repoPaths: [repoPath], defaultWorkspaceMode: 'local' },
       'claude'
     )
     const thread = repository.createThread({
