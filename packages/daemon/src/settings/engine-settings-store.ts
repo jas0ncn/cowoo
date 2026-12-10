@@ -146,6 +146,22 @@ export class EngineSettingsStore {
     this.cached = settings
   }
 
+  adoptLegacyInstallation(engine: EngineKind, executablePath: string, version: string): void {
+    const current = this.get(engine)
+    if (current.managedInstallation || current.executableOverride !== executablePath) return
+    const settings = {
+      ...this.cached,
+      [engine]: {
+        ...current,
+        executableOverride: '',
+        preferredSource: 'managed' as const,
+        managedInstallation: { executablePath, version, legacyExecutablePath: executablePath }
+      }
+    }
+    this.persist(settings)
+    this.cached = settings
+  }
+
   update(engine: EngineKind, patch: UpdateEngineCliSettingsInput): EngineCliSettings {
     const current = this.cached[engine]
     const defaultModel =

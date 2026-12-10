@@ -18,7 +18,12 @@ interface EngineOperationsState {
   operations: PerEngine<EngineOperation>
   pending: PerEngine<EngineOperationKind>
   requestFailures: PerEngine<EngineOperationKind>
-  start(daemon: DaemonRuntimeInfo, engine: EngineKind, kind: EngineOperationKind): Promise<void>
+  start(
+    daemon: DaemonRuntimeInfo,
+    engine: EngineKind,
+    kind: EngineOperationKind,
+    updateTarget?: string
+  ): Promise<void>
   refresh(daemon: DaemonRuntimeInfo, signal?: AbortSignal): Promise<void>
 }
 
@@ -28,6 +33,13 @@ function engineOperationPath(engine: EngineKind, action: 'install-preview' | 'op
 
 function sameOperation(a?: EngineOperation, b?: EngineOperation): boolean {
   return a?.id === b?.id && a?.status === b?.status && a?.error === b?.error
+}
+
+function needsEngineRefresh(operation?: EngineOperation): boolean {
+  return (
+    operation?.status === 'succeeded' ||
+    (operation?.kind === 'update' && operation.status === 'failed')
+  )
 }
 
 export async function fetchEngineInstallPreview(
@@ -50,7 +62,7 @@ export const useEngineOperationsStore = create<EngineOperationsState>((set, get)
   pending: {},
   requestFailures: {},
 
-  async start(daemon, engine, kind) {
+  async start(daemon, engine, kind, updateTarget) {
     const before = get().operations[engine]
     if (get().pending[engine] || before?.status === 'running') return
     set((state) => ({
@@ -60,7 +72,7 @@ export const useEngineOperationsStore = create<EngineOperationsState>((set, get)
     try {
       const result = await daemonFetch<unknown>(daemon, engineOperationPath(engine, 'operations'), {
         method: 'POST',
-        body: JSON.stringify({ kind, requestId: globalThis.crypto.randomUUID() })
+        body: JSON.stringify({ kind, requestId: globalThis.crypto.randomUUID(), updateTarget })
       })
       const { operation } = EngineOperationResponseSchema.parse(result)
       set((state) => {
@@ -68,7 +80,7 @@ export const useEngineOperationsStore = create<EngineOperationsState>((set, get)
         if (!sameOperation(current, before)) return state
         return { operations: { ...state.operations, [engine]: operation } }
       })
-      if (operation.status === 'succeeded')
+      if (needsEngineRefresh(operation))
         await useEngineSettingsStore
           .getState()
           .loadFromDaemon(daemon)
@@ -121,7 +133,9 @@ export const useEngineOperationsStore = create<EngineOperationsState>((set, get)
     })
     const completed = Object.values(get().operations).some(
       (operation) =>
-        operation?.status === 'succeeded' && !sameOperation(previous[operation.engine], operation)
+        operation &&
+        needsEngineRefresh(operation) &&
+        !sameOperation(previous[operation.engine], operation)
     )
     if (completed) await useEngineSettingsStore.getState().loadFromDaemon(daemon)
   }

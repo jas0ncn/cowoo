@@ -99,6 +99,17 @@ it('compares the external executable and managed version to their own release ch
     updates: [{ engine: 'codex', installedVersion: 'codex-cli 1.5.0', latestVersion: '3.0.0' }],
     managedUpdates: [
       { engine: 'codex', installedVersion: 'codex-cli 1.0.0', latestVersion: '2.0.0' }
+    ],
+    selectedUpdates: [
+      {
+        engine: 'codex',
+        executablePath: '/path/codex',
+        installedVersion: 'codex-cli 1.5.0',
+        latestVersion: '3.0.0',
+        action: 'manual',
+        reason: 'unknown-source',
+        manualUrl: 'https://developers.openai.com/codex/cli'
+      }
     ]
   })
   expect(metadata.mock.calls.map(([url]) => url)).toEqual(

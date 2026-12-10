@@ -1,9 +1,13 @@
-import type { EngineProbeStatus, EngineVersionUpdatesResponse } from '@cowoo/shared'
+import {
+  EngineVersionUpdatesResponseSchema,
+  type EngineProbeStatus,
+  type EngineSelectedVersionUpdate
+} from '@cowoo/shared'
 import { useEffect, useState } from 'react'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
-const EMPTY_UPDATES: EngineVersionUpdatesResponse = { updates: [], managedUpdates: [] }
+const EMPTY_UPDATES: readonly EngineSelectedVersionUpdate[] = []
 
 export function useEngineUpdates(engines: readonly EngineProbeStatus[]) {
   const daemon = useWorkspaceStore((state) => state.daemon)
@@ -12,11 +16,12 @@ export function useEngineUpdates(engines: readonly EngineProbeStatus[]) {
   useEffect(() => {
     if (!daemon || !engines.length) return
     const controller = new AbortController()
-    void daemonFetch<EngineVersionUpdatesResponse>(daemon, '/api/settings/engines/updates', {
+    void daemonFetch<unknown>(daemon, '/api/settings/engines/updates', {
       signal: controller.signal
     })
       .then((result) => {
-        if (!controller.signal.aborted) setUpdates(result)
+        if (!controller.signal.aborted)
+          setUpdates(EngineVersionUpdatesResponseSchema.parse(result).selectedUpdates)
       })
       .catch(() => {
         if (!controller.signal.aborted) setUpdates(EMPTY_UPDATES)
@@ -25,12 +30,11 @@ export function useEngineUpdates(engines: readonly EngineProbeStatus[]) {
     return () => controller.abort()
   }, [daemon, engines])
 
-  return (probe: EngineProbeStatus, managedVersion?: string) => ({
-    latestVersion: updates.updates.find(
-      (item) => item.engine === probe.engine && item.installedVersion === probe.version
-    )?.latestVersion,
-    latestManagedVersion: updates.managedUpdates?.find(
-      (item) => item.engine === probe.engine && item.installedVersion === managedVersion
-    )?.latestVersion
-  })
+  return (probe: EngineProbeStatus) =>
+    updates.find(
+      (item) =>
+        item.engine === probe.engine &&
+        item.executablePath === probe.executablePath &&
+        item.installedVersion === probe.version
+    )
 }

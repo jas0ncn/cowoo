@@ -56,6 +56,7 @@ export class JsonRpcRequestError extends Error {
 
 export class JsonRpcStdioClient {
   private readonly child: ChildProcessWithoutNullStreams
+  private readonly processClosed: Promise<void>
   private readonly pending = new Map<number, PendingCall>()
   private nextId = 1
   private closed = false
@@ -76,6 +77,7 @@ export class JsonRpcStdioClient {
       env: engineProcessEnvironment(options.env, options.nodeExecutable),
       stdio: ['pipe', 'pipe', 'pipe']
     })
+    this.processClosed = new Promise((resolve) => this.child.once('close', () => resolve()))
 
     const stdoutLines = createInterface({ input: this.child.stdout, crlfDelay: Infinity })
     stdoutLines.on('line', (line) => {
@@ -224,6 +226,24 @@ export class JsonRpcStdioClient {
     this.child.stdin.end()
     if (this.child.exitCode === null) {
       this.child.kill('SIGTERM')
+    }
+  }
+
+  async closeAndWait(): Promise<void> {
+    this.close()
+    const forceClose = setTimeout(() => {
+      this.child.stdin.destroy()
+      this.child.stdout.destroy()
+      this.child.stderr.destroy()
+      if (this.child.exitCode === null && this.child.signalCode === null) {
+        this.child.kill('SIGKILL')
+      }
+    }, 500)
+    forceClose.unref()
+    try {
+      await this.processClosed
+    } finally {
+      clearTimeout(forceClose)
     }
   }
 }

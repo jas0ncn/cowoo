@@ -16,14 +16,20 @@ export type EngineOperationKind = z.infer<typeof EngineOperationKindSchema>
 
 export const StartEngineOperationSchema = z.object({
   kind: EngineOperationKindSchema,
-  requestId: z.uuid().optional()
+  requestId: z.uuid().optional(),
+  updateTarget: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional()
 })
 export const EngineOperationErrorSchema = z.enum([
   'engine-in-use',
   'download-failed',
   'operation-failed',
   'not-installed',
-  'already-installed'
+  'already-installed',
+  'stale-update-target',
+  'version-unchanged'
 ])
 export type EngineOperationError = z.infer<typeof EngineOperationErrorSchema>
 

@@ -11,7 +11,22 @@ export type {
   SessionHandle,
   SteerTurnResult
 } from './engine-adapter-contract.js'
-export { checkEngineUpdates, probeInstalledEngines, readEngineVersion } from './engine-cli-probe.js'
+export {
+  checkEngineUpdates,
+  probeInstalledEngine,
+  probeInstalledEngines,
+  readEngineVersion
+} from './engine-cli-probe.js'
+export {
+  engineSignInCommand,
+  engineSignInMode,
+  engineSignOutMode,
+  engineTerminalSignOutCommand,
+  readEngineSignInStatus,
+  runEngineBackgroundSignIn,
+  runEngineSignOut,
+  type EngineAuthCommandResult
+} from './engine-sign-in.js'
 export { STANDARD_APPROVAL_OPTIONS } from './engine-interaction-normalizer.js'
 export { agentEngine, loadAllEngineModelCatalogs, refreshEngineModels } from './engine-registry.js'
 export type { EngineLogEvent } from './engine-turn-diagnostics.js'

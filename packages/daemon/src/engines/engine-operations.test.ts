@@ -58,20 +58,15 @@ it('deduplicates background operations and retains their result after request re
   expect(configuredEngineExecutable(settings.get('codex'))).toBe(staged.executablePath)
 })
 
-it('keeps existing selections on failure and protects a managed engine in use', async () => {
+it('rejects updates and uninstalls while an engine is in use', async () => {
   const old = { executablePath: join(home, 'old', 'pi.js'), version: '1.0.0' }
   settings.setManagedInstallation('pi', old, true)
-  installer.install.mockRejectedValue(new Error('Verification failed'))
   const release = operations.acquire('pi')
-  operations.start('pi', 'update', () => undefined)
-  await vi.waitFor(() => expect(operations.list()[0]?.status).toBe('failed'))
+  const update = vi.fn(async () => undefined)
+  operations.start('pi', 'update', () => undefined, undefined, { target: 'first', run: update })
+  await vi.waitFor(() => expect(operations.list()[0]?.error).toBe('engine-in-use'))
+  expect(update).not.toHaveBeenCalled()
   expect(settings.get('pi').managedInstallation).toEqual(old)
-
-  const newer = { executablePath: join(home, 'new', 'pi.js'), version: '2.0.0' }
-  installer.install.mockResolvedValue(newer)
-  operations.start('pi', 'update', () => undefined)
-  await vi.waitFor(() => expect(operations.list()[0]?.status).toBe('succeeded'))
-  expect(configuredEngineExecutable(settings.get('pi'))).toBe(newer.executablePath)
 
   operations.start('pi', 'uninstall', () => undefined)
   await vi.waitFor(() => expect(operations.list()[0]?.error).toBe('engine-in-use'))
@@ -94,18 +89,25 @@ it('preserves an executable override saved while installation is running', async
   expect(settings.get('codex').managedInstallation?.version).toBe('1.2.3')
 })
 
-it('rejects new requests and prevents a finishing update from activating after shutdown starts', async () => {
-  const pending = Promise.withResolvers<EngineManagedInstallation>()
-  const selected = { executablePath: join(home, 'old', 'codex.exe'), version: '1.0.0' }
-  settings.setManagedInstallation('codex', selected, true)
-  installer.install.mockReturnValue(pending.promise)
+it('blocks new use and conflicting requests during an update, then cancels it on shutdown', async () => {
+  const pending = Promise.withResolvers<void>()
   const notify = vi.fn()
-  operations.start('codex', 'update', notify)
+  const update = {
+    target: 'first',
+    run: async (signal: AbortSignal) => {
+      await pending.promise
+      return signal.aborted ? ('operation-failed' as const) : undefined
+    }
+  }
+  operations.start('codex', 'update', notify, undefined, update)
+  expect(() => operations.acquire('codex')).toThrow('Wait for the engine update')
+  expect(
+    operations.start('codex', 'update', notify, undefined, { ...update, target: 'other' })
+  ).toBeNull()
   const stopped = operations.stop()
-  expect(operations.start('codex', 'update', notify)).toBeNull()
-  pending.resolve({ executablePath: join(home, 'new', 'codex.exe'), version: '2.0.0' })
+  expect(operations.start('codex', 'update', notify, undefined, update)).toBeNull()
+  pending.resolve()
   await stopped
-  expect(settings.get('codex').managedInstallation).toEqual(selected)
   expect(operations.list()[0]?.status).toBe('failed')
   expect(notify).not.toHaveBeenCalled()
 })

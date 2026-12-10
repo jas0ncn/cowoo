@@ -1,3 +1,4 @@
+import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import {
   writeDiagnosticLog,
@@ -51,7 +52,7 @@ async function exitForWindowsDataError(error: unknown): Promise<void> {
     translateMain('app.name', 'Cowoo'),
     translateMain(
       'app.windowsDataUnavailable',
-      'Cowoo needs a private folder it can write to. Check that your local app data folder is writable. If you set COWOO_HOME, choose a folder only your account and system administrators can access.'
+      'Cowoo needs a private folder it can write to. Check that the data folder selected during setup is available and writable. If you set COWOO_HOME, choose a folder only your account and system administrators can access.'
     )
   )
   app.exit(1)
@@ -257,6 +258,16 @@ ipcMain.handle('cowoo:set-usage-enabled', (event, enabled: unknown) => {
 ipcMain.on('cowoo:record-usage', (event, input: unknown) => {
   if (mainWindow && event.senderFrame === mainWindow.webContents.mainFrame)
     usageStatistics.record(input)
+})
+
+ipcMain.handle('cowoo:get-user-home-directory', (event) => {
+  if (
+    process.platform !== 'darwin' ||
+    !mainWindow ||
+    event.senderFrame !== mainWindow.webContents.mainFrame
+  )
+    return null
+  return userInfo().homedir
 })
 
 ipcMain.handle('cowoo:get-daemon-connection', async () => {

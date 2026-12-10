@@ -11,11 +11,18 @@ import type { EngineInstaller } from './engine-installer.js'
 
 const REQUEST_HISTORY_LIMIT = 128
 
+interface RequestedEngineUpdate {
+  readonly target: string
+  run(signal: AbortSignal): Promise<EngineOperationError | undefined>
+}
+
 export class EngineOperations {
   private readonly operations = new Map<EngineKind, EngineOperation>()
   private readonly requestHistory = new Map<string, EngineOperation>()
   private readonly active = new Map<EngineKind, number>()
   private readonly jobs = new Set<Promise<void>>()
+  private readonly updateTargets = new WeakMap<EngineOperation, string>()
+  private readonly shutdown = new AbortController()
   private stopping = false
 
   constructor(
@@ -29,6 +36,7 @@ export class EngineOperations {
 
   async stop(): Promise<void> {
     this.stopping = true
+    this.shutdown.abort()
     await Promise.allSettled([this.installer.stop(), ...this.jobs])
   }
 
@@ -39,8 +47,10 @@ export class EngineOperations {
   readonly acquire = (engine: EngineKind): (() => void) => {
     if (this.stopping) throw new Error('Daemon shutting down')
     const operation = this.operations.get(engine)
-    if (operation?.kind === 'uninstall' && operation.status === 'running') {
-      throw new Error('Wait for the engine uninstall to finish before starting another task.')
+    if (operation?.status === 'running' && operation.kind !== 'install') {
+      throw new Error(
+        'Wait for the engine update or uninstall to finish before starting another task.'
+      )
     }
     this.active.set(engine, (this.active.get(engine) ?? 0) + 1)
     return () => {
@@ -54,18 +64,21 @@ export class EngineOperations {
     engine: EngineKind,
     kind: EngineOperationKind,
     onChanged: () => void,
-    requestId?: string
+    requestId?: string,
+    update?: RequestedEngineUpdate
   ): EngineOperation | null {
-    if (this.stopping) return null
+    if (this.stopping || (kind === 'update' && !update)) return null
     const previousRequest = requestId && this.requestHistory.get(requestId)
     if (previousRequest) {
-      return previousRequest.engine === engine && previousRequest.kind === kind
+      return previousRequest.engine === engine &&
+        previousRequest.kind === kind &&
+        this.updateTargets.get(previousRequest) === update?.target
         ? previousRequest
         : null
     }
     const current = this.operations.get(engine)
     if (current?.status === 'running') {
-      if (current.kind !== kind) return null
+      if (current.kind !== kind || this.updateTargets.get(current) !== update?.target) return null
       if (requestId) this.recordRequest(requestId, current)
       return current
     }
@@ -86,11 +99,12 @@ export class EngineOperations {
       status: 'running'
     }
     this.operations.set(engine, operation)
+    if (update) this.updateTargets.set(operation, update.target)
     if (requestId) this.recordRequest(requestId, operation)
-    const job = this.perform(engine, kind).then(
+    const job = this.perform(engine, kind, update).then(
       (error) => {
         this.finish(operation, error)
-        if (!error) {
+        if (!this.stopping && (!error || kind === 'update')) {
           try {
             onChanged()
           } catch {
@@ -125,6 +139,8 @@ export class EngineOperations {
       error
     }
     this.operations.set(operation.engine, result)
+    const target = this.updateTargets.get(operation)
+    if (target) this.updateTargets.set(result, target)
     for (const [requestId, entry] of this.requestHistory) {
       if (entry.id === operation.id) this.requestHistory.set(requestId, result)
     }
@@ -132,16 +148,23 @@ export class EngineOperations {
 
   private async perform(
     engine: EngineKind,
-    kind: EngineOperationKind
+    kind: EngineOperationKind,
+    update?: RequestedEngineUpdate
   ): Promise<EngineOperationError | undefined> {
+    if (kind === 'update') {
+      if (this.active.has(engine)) return 'engine-in-use'
+      return update?.run(this.shutdown.signal).catch(() => 'operation-failed' as const)
+    }
     const before = this.settings.get(engine)
     if (kind === 'install' && before.managedInstallation) return 'already-installed'
     if (kind !== 'install' && !before.managedInstallation) return 'not-installed'
 
     if (kind === 'uninstall') {
       if (this.active.has(engine)) return 'engine-in-use'
-      await this.installer.uninstall(engine, () =>
-        this.settings.setManagedInstallation(engine, undefined, false)
+      await this.installer.uninstall(
+        engine,
+        () => this.settings.setManagedInstallation(engine, undefined, false),
+        before.managedInstallation
       )
       return
     }
@@ -151,7 +174,6 @@ export class EngineOperations {
     if (!installed) return 'download-failed'
     const current = this.settings.get(engine)
     const select =
-      kind === 'install' &&
       !before.executableOverride &&
       !current.executableOverride &&
       current.enabled === before.enabled &&

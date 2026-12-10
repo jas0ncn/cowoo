@@ -94,7 +94,7 @@ Each Thread supports two workspace modes. The Agent working directory and right 
 
 Creating a specialized agent should require minimal ceremony—no hand-authoring massive system prompts.
 
-In **Settings → Agent Engines**, users can install a Cowoo-managed version of a supported engine. A confirmation shows the download source, any required runtime, the installation folder, and whether Cowoo will use the new version for future tasks. The confirmed installation continues while users work elsewhere in Cowoo. The engine row shows its current status and result when users return. Users can select a managed version or let Cowoo detect an external CLI, and they can update or uninstall the managed version from the same row.
+In **Settings → Agent Engines**, users can install a supported engine. The engine row shows the active executable and version. The gear panel accepts an explicit path, and clearing it restores normal selection. An available version beside the current one starts an update for that installation when Cowoo can verify its source. Other installations show manual update instructions. Installation and update progress remain visible when users return to settings. The gear panel also offers uninstall for a Cowoo-installed copy. Users sign in, sign out, and refresh account status in **Settings → Agent Accounts**, alongside usage and quotas.
 
 ### 4.1 Creating an Agent
 

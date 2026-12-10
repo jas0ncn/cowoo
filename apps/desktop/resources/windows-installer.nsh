@@ -1,5 +1,6 @@
 !ifndef BUILD_UNINSTALLER
   AllowRootDirInstall true
+  !include "${BUILD_RESOURCES_DIR}\windows-data-directory.nsh"
 !endif
 
 !macro customInit
@@ -11,6 +12,7 @@
     ${OrIf} $INSTDIR == "$0\"
       Abort
     ${EndIf}
+    Call CowooSelectSilentDataDirectory
   ${EndIf}
 !macroend
 
@@ -54,8 +56,20 @@
 
   !define MUI_PAGE_CUSTOMFUNCTION_PRE CowooPrepareDirectoryPage
   !insertmacro MUI_PAGE_DIRECTORY
-  # Resolve the page's selection after NSIS has saved it to $INSTDIR.
-  !define MUI_PAGE_CUSTOMFUNCTION_PRE CowooSelectInstallDirectory
+  !insertmacro CowooDataDirectoryPage
+!macroend
+
+!macro customInstall
+  ${If} $installMode == "CurrentUser"
+  ${AndIf} $CowooDataDirectory != ""
+    ClearErrors
+    WriteRegStr HKCU "Software\Cowoo" "DataDirectory" "$CowooDataDirectory"
+    ${If} ${Errors}
+      MessageBox MB_OK|MB_ICONSTOP "Cowoo could not save the selected data folder." /SD IDOK
+      SetErrorLevel 1
+      Abort
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 !macro customRemoveFiles
@@ -70,16 +84,17 @@
 !macro customUnInstall
   ${IfNot} ${Silent}
   ${AndIfNot} ${isUpdated}
-    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete Cowoo data for this Windows account? This removes project settings, conversations, and Cowoo-managed engines in the default data folder. Git repositories and worktrees will be kept." IDNO cowoo_keep_data
+  ${AndIf} $installMode == "CurrentUser"
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete Cowoo data for this Windows account? This removes project settings, conversations, and Cowoo-managed engines from the selected data folder. Git repositories and worktrees will be kept." IDNO cowoo_keep_data
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
     File /oname=cowoo-remove-data.ps1 "${BUILD_RESOURCES_DIR}\windows-remove-data.ps1"
     nsExec::ExecToLog /TIMEOUT=300000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "& ([ScriptBlock]::Create([IO.File]::ReadAllText([IO.Path]::GetFullPath($\'cowoo-remove-data.ps1$\'))))"'
     Pop $0
     ${If} $0 == "2"
-      MessageBox MB_OK|MB_ICONINFORMATION "Cowoo removed its local data and kept Git repositories or worktrees in your Local AppData Cowoo folder."
+      MessageBox MB_OK|MB_ICONINFORMATION "Cowoo removed its local data and kept Git repositories or worktrees in your Cowoo data folder."
     ${ElseIf} $0 != "0"
-      MessageBox MB_OK|MB_ICONEXCLAMATION "Cowoo could not remove all local data. Review the data in your Local AppData Cowoo folder."
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Cowoo could not remove all local data. Review your Cowoo data folder."
     ${EndIf}
     cowoo_keep_data:
   ${EndIf}

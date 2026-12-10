@@ -5,6 +5,7 @@ import {
   type EngineQuotaWindow
 } from '@cowoo/shared'
 import { AlertCircle, Loader2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EngineIcon } from '@/components/agents/EngineLabel'
 import { Badge } from '@/components/ui/badge'
@@ -101,7 +102,15 @@ function QuotaBucketRow({
   )
 }
 
-export function EngineQuotaCard({ quota, now }: { quota: EngineQuotaSnapshot; now: number }) {
+export function EngineQuotaCard({
+  quota,
+  now,
+  children
+}: {
+  quota: EngineQuotaSnapshot
+  now: number
+  children?: ReactNode
+}) {
   const { t } = useTranslation()
   const displayMode = useEngineQuotaStore((s) => s.displayMode)
   const name = t(`engineNames.${quota.engine}`, { defaultValue: engineDisplayName(quota.engine) })
@@ -183,6 +192,7 @@ export function EngineQuotaCard({ quota, now }: { quota: EngineQuotaSnapshot; no
           <span>{statusMessage}</span>
         </div>
       ) : null}
+      {children}
     </div>
   )
 }

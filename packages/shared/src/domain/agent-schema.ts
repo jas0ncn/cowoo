@@ -66,6 +66,10 @@ export function engineDisplayName(engine: EngineKind): string {
   return ENGINE_DISPLAY_NAMES[engine as keyof typeof ENGINE_DISPLAY_NAMES] ?? engine.slice(7)
 }
 
+export function formatEngineVersion(engine: EngineKind, version: string): string {
+  return engine === 'claude' ? version.replace(/\s+\(Claude Code\)$/i, '') : version
+}
+
 export function enginePreset(engine: EngineKind) {
   return (
     ENGINE_PRESETS[engine as keyof typeof ENGINE_PRESETS] ?? {
@@ -250,6 +254,15 @@ export const CreateAgentToolInputSchema = z.union([
   CreateAgentBatchInputSchema
 ])
 
+export const EngineSignInModeSchema = z.enum(['background', 'terminal'])
+export type EngineSignInMode = z.infer<typeof EngineSignInModeSchema>
+
+const EngineAuthTerminalReasonSchema = z.enum([
+  'browser-unavailable',
+  'browser-disabled',
+  'provider-interaction'
+])
+
 export const EngineProbeStatusSchema = z.object({
   engine: EngineKindSchema,
   transport: TransportKindSchema,
@@ -257,6 +270,12 @@ export const EngineProbeStatusSchema = z.object({
   executablePath: z.string().nullable(),
   version: z.string().nullable(),
   supportsModelDiscovery: z.boolean().optional(),
+  supportsSignIn: z.boolean().optional(),
+  signInMode: EngineSignInModeSchema.optional(),
+  signInTerminalReason: EngineAuthTerminalReasonSchema.optional(),
+  supportsSignOut: z.boolean().optional(),
+  signOutMode: EngineSignInModeSchema.optional(),
+  signOutTerminalReason: EngineAuthTerminalReasonSchema.optional(),
   installable: z.boolean().optional()
 })
 export type EngineProbeStatus = z.infer<typeof EngineProbeStatusSchema>
@@ -268,9 +287,24 @@ export const EngineVersionUpdateSchema = z.object({
 })
 export type EngineVersionUpdate = z.infer<typeof EngineVersionUpdateSchema>
 
+const EngineSelectedVersionSchema = EngineVersionUpdateSchema.extend({
+  executablePath: z.string().min(1)
+})
+
+export const EngineSelectedVersionUpdateSchema = z.discriminatedUnion('action', [
+  EngineSelectedVersionSchema.extend({ action: z.literal('update'), updateTarget: z.string() }),
+  EngineSelectedVersionSchema.extend({
+    action: z.literal('manual'),
+    reason: z.enum(['unknown-source', 'fixed-version', 'source-conflict']),
+    manualUrl: z.url().optional()
+  })
+])
+export type EngineSelectedVersionUpdate = z.infer<typeof EngineSelectedVersionUpdateSchema>
+
 export const EngineVersionUpdatesResponseSchema = z.object({
   updates: z.array(EngineVersionUpdateSchema),
-  managedUpdates: z.array(EngineVersionUpdateSchema)
+  managedUpdates: z.array(EngineVersionUpdateSchema),
+  selectedUpdates: z.array(EngineSelectedVersionUpdateSchema).default([])
 })
 export type EngineVersionUpdatesResponse = z.infer<typeof EngineVersionUpdatesResponseSchema>
 

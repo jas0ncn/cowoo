@@ -13,13 +13,12 @@ The [technical design](../../WINDOWS_AND_AGENT_INSTALLATION_TD.md) defines the a
 
 Task statuses progress from **Ready** to **In progress**, **Ready for acceptance**, and **Accepted**. Use **Partial** for a delivered change with unmet criteria and **Blocked** for an external dependency. The coordinator reviews each result and records a verdict. Release outcomes require actual signed artifacts and platform checks.
 
-## Open issues
-
-Implementation starts after explicit approval.
+## Issue status
 
 | Issue | Status |
 | --- | --- |
-| [Hide Install for detected engines](issues/01-hide-install-for-detected-engines.md) | Open |
-| [Remove duplicate Claude Code display](issues/02-claude-code-duplicate-display.md) | Open |
-| [Add provider sign-in actions](issues/03-engine-sign-in.md) | Open |
-| [Remove the managed version installed notice](issues/04-remove-managed-install-success-notice.md) | Open |
+| [Hide Install for detected engines](issues/01-hide-install-for-detected-engines.md) | Implemented and covered by automated checks |
+| [Remove duplicate Claude Code display](issues/02-claude-code-duplicate-display.md) | Implemented and covered by automated checks |
+| [Add provider sign-in actions](issues/03-engine-sign-in.md) | Antigravity sign-in and sign-out require confirmation before opening native `agy`. The daemon reads back the profile state over ACP. Live Google account authorization and Windows terminal execution are pending. |
+| [Remove the managed version installed notice](issues/04-remove-managed-install-success-notice.md) | Implemented and covered by automated checks |
+| [Place engine actions next to the controls they affect](issues/05-engine-settings-actions.md) | Desktop behavior checked at 520 px and 240 px. A fixture CLI verified background sign-in and sign-out through the daemon, including failure and retry. |

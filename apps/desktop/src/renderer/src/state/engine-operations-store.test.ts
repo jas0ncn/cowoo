@@ -99,3 +99,20 @@ it('keeps an accepted operation when an earlier status read returns no operation
 
   expect(useEngineOperationsStore.getState().operations.codex).toEqual(operation)
 })
+
+it('submits the exact update target and refreshes the selected executable after a failed update', async () => {
+  const target = 'a'.repeat(64)
+  fetchDaemon.mockResolvedValue({
+    operation: { ...operation, kind: 'update', status: 'failed', error: 'version-unchanged' }
+  })
+
+  await useEngineOperationsStore.getState().start(daemon, 'codex', 'update', target)
+
+  expect(JSON.parse(fetchDaemon.mock.calls[0]?.[2].body)).toEqual({
+    kind: 'update',
+    requestId: expect.any(String),
+    updateTarget: target
+  })
+  expect(useEngineOperationsStore.getState().operations.codex?.error).toBe('version-unchanged')
+  expect(loadSettings).toHaveBeenCalledWith(daemon)
+})

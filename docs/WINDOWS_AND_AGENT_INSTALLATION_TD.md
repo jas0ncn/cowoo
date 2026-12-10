@@ -24,7 +24,7 @@ There are no production users of the previous Windows build. Migration from its 
 | Topic | Decision |
 | --- | --- |
 | Integration | Integrate the latest `main` into the current branch, then reconcile the Windows and engine changes with the resulting code. Do not replace main with this branch's old tree. |
-| Windows data | Default to a private directory under `%LOCALAPPDATA%\Cowoo`, independent of the installation directory. Honor an explicit `COWOO_HOME` for daemon data. |
+| Windows data | Suggest `D:\CowooData` for first per-user installs when D: is a ready fixed drive, with `%LOCALAPPDATA%\Cowoo` as the fallback. Let users choose a private data folder independently of the program location. Honor `COWOO_HOME` for daemon data. |
 | Existing experimental data | Do not automatically migrate or delete data from `~/.cowoo` or an earlier installation-directory `data` folder. |
 | Application uninstall | Preserve user data by default. Offer a separate, explicit choice to remove Cowoo data, including Cowoo-managed engines. Never delete user repositories or third-party CLI credentials. |
 | Engine selection | Prefer an already detected external CLI by default. Installing or selecting a managed engine is an explicit user action. Keep configured executable overrides authoritative. |
@@ -75,7 +75,7 @@ The daemon owns installation state, downloads, staging, version selection, and t
 ### Installation and data
 
 - Provide an x64 NSIS installer with native minimize, maximize, close, and resize behavior. The installation directory may be chosen independently of user data; using a protected application directory must not require elevated privileges at each launch.
-- Resolve per-user desktop and daemon data paths before Electron creates sessions or the daemon starts. The default root is `%LOCALAPPDATA%\Cowoo`; an explicit `COWOO_HOME` overrides the daemon root. Document the exact subdirectories and precedence in the architecture guide and user documentation.
+- Resolve per-user desktop and daemon data paths before Electron creates sessions or the daemon starts. The per-user setup wizard saves the selected data directory in `HKCU\Software\Cowoo` as `DataDirectory`. The application keeps the previous Local AppData root when no selection was saved. An explicit `COWOO_HOME` overrides the daemon subdirectory.
 - Create data, logs, engine storage, SQLite files, and the daemon connection file with access limited to the current user and required system administrators. Enforce and verify the Windows ACL rather than treating POSIX `0600` as sufficient. If the requested data root cannot meet the security or write requirements, report an actionable startup error and do not expose an unauthenticated or publicly readable daemon endpoint.
 - Continue binding the daemon to loopback or a local socket and require its high-entropy token on every HTTP, WebSocket, and MCP request. Never log the token.
 - Use a standard-user-compatible workspace mount implementation, such as directory junctions where appropriate. Resolve and validate reparse points and target paths, retain the project workspace and agent-memory separation, and never expose non-worktree repositories as writable mounts in worktree mode.
@@ -96,7 +96,9 @@ Cover the existing built-in engines: Claude Code, Codex, Antigravity, Pi, OpenCo
 
 Discovery, version probing, model refresh, quotas, turns, and automations must use the same selected executable and environment. Windows discovery must support existing native executables, installed desktop distributions, and common npm `.cmd` entry points. A discovered path is not sufficient evidence of a usable engine: report unavailable or an actionable error when it cannot be launched. Any Windows command-shim handling must preserve argument boundaries and avoid shell injection.
 
-An explicit user-configured path takes precedence. Otherwise select an existing detected CLI by default; selecting or installing a managed version changes the selection only through an explicit user action. Display the active source, version, and availability in settings. Authentication remains the provider CLI's responsibility; Cowoo must not collect, store, or proxy provider keys or OAuth tokens.
+An explicit user-configured path takes precedence. Clearing it restores the persisted installation selection or PATH discovery. Display the active path, version, and availability in Agent Engines. Agent Accounts groups the sign-in, sign-out, status refresh, and quota for each engine. The provider CLI retains responsibility for authentication and credential storage.
+
+The engine probe reports sign-in and sign-out modes for usable CLI installations. Codex, Claude Code, and Cursor CLI can start native browser sign-in in the background. On macOS and Windows, users can explicitly select terminal sign-in where available. The provider handles browser authorization, callbacks, and credential storage. Use `GET /api/settings/engines/:engine/sign-in` to read the provider's state. **Sign out** runs supported background logout commands immediately and returns the observed status. For Antigravity, both sign-in and sign-out ask the user to confirm opening the native `agy` terminal. Follow the CLI sign-in prompts, entering any Google authorization code in the same terminal, or enter `/logout` to sign out. Cancel dismisses the prompt. Settings can then refresh the provider status. The [sign-in issue](feature/windows-support/issues/03-engine-sign-in.md) lists the provider-specific flows.
 
 ### Install, update, and uninstall
 
@@ -104,12 +106,12 @@ Clicking **Install** in Agent Engines opens a confirmation dialog with **Install
 
 The desktop submits the install request after confirmation. Cancelling or dismissing the dialog before confirmation leaves downloads, files, and engine selection untouched.
 
-1. The user requests an operation from settings. The daemon validates the engine, platform, selected source, and operation state. Serialize operations for the same managed engine.
+1. An available version beside the active executable starts an update for the identified installation. The daemon rechecks the update target before starting and serializes operations for the same engine. The first external sources are the macOS Claude Code native launcher and the Codex Volta shim. Update them through their original installers and keep the executable setting. Show manual instructions for pinned, unrecognized, or conflicting sources.
 2. Fetch only approved vendor sources over HTTPS. Verify each artifact against a trusted published checksum or integrity value and verify archive paths before extraction. Use versioned staging directories under the private Cowoo data root. Never execute package lifecycle scripts during npm installation.
 3. Verify the staged executable and its required runtime before activation. Launch JavaScript entry points with an appropriate Node runtime; honor the engine-specific runtime requirements. Keep Claude's bundled platform binaries excluded from Cowoo dependencies and point the SDK to the selected local CLI.
 4. Atomically activate the verified version and persist its selection. On download, verification, or activation failure, retain the previous working version and report a useful error. Clean up incomplete staging directories without deleting user-controlled paths.
-5. A turn or automation pins the selected engine version for its lifetime. An update may activate a new version for later turns; retain the old files until no turn uses them. Do not block an active turn waiting for another agent.
-6. Uninstall is available only for a Cowoo-managed installation. Refuse while it is in use, then remove only Cowoo-owned engine files and update the selection and availability state. Preserve external installations, provider authentication, agent identity, and memory.
+5. A turn or automation pins the selected engine version for its lifetime. Report the engine as busy when an update conflicts with an active lease. Check the active executable's version after the operation before reporting success.
+6. The engine gear panel offers uninstall for a Cowoo-managed installation. Refuse while it is in use, then remove only Cowoo-owned engine files and update the selection and availability state. Preserve external installations, provider authentication, agent identity, and memory.
 
 The daemon owns each install and update from acceptance through completion. The API returns an operation ID after accepting the request and exposes its current status and final result. Leaving settings, remounting an engine row, or disconnecting the initiating request does not cancel the operation while the daemon is running. The desktop can return to settings and read the operation status from the daemon. A duplicate request for the same operation returns the existing operation so repeated clicks cannot start another download.
 

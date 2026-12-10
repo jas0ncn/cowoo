@@ -52,6 +52,7 @@ export interface StayAwakeState {
 
 export interface CowooDesktopBridge {
   platform: NodeJS.Platform
+  getUserHomeDirectory(): Promise<string | null>
   getDaemonConnection(): Promise<DaemonRuntimeInfo>
   exportDaemonLog(): Promise<DaemonLogExportResult>
   getUsageSettings(): Promise<UsageSettings>
@@ -131,6 +132,7 @@ export interface CowooDesktopBridge {
 
 const bridge: CowooDesktopBridge = {
   platform: process.platform,
+  getUserHomeDirectory: () => ipcRenderer.invoke('cowoo:get-user-home-directory'),
   getDaemonConnection: () => ipcRenderer.invoke('cowoo:get-daemon-connection'),
   exportDaemonLog: () => ipcRenderer.invoke('cowoo:export-daemon-log'),
   getUsageSettings: () => ipcRenderer.invoke('cowoo:get-usage-settings'),

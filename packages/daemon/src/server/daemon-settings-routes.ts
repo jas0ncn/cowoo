@@ -1,7 +1,10 @@
 import { isDeepStrictEqual } from 'node:util'
 import {
+  type AllEngineCliSettings,
   CreateCustomEngineSchema,
   configuredEngineExecutable,
+  type EngineCliSettings,
+  type EngineKind,
   EngineKindSchema,
   EngineOrderInputSchema,
   EngineQuotaRefreshInputSchema,
@@ -23,10 +26,24 @@ import {
 import type { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
 import type { EngineInstaller } from '../engines/engine-installer.js'
 import type { EngineOperations } from '../engines/engine-operations.js'
+import {
+  EngineAuthentication,
+  engineAuthenticationCapabilities
+} from '../engines/engine-authentication.js'
 import { checkManagedEngineUpdates } from '../engines/managed-engine-updates.js'
+import { adoptLegacyEngineInstallations } from '../engines/adopt-legacy-engine-installations.js'
+import { EngineUpdateTargets } from '../engines/engine-update-targets.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { inspectRepoPaths } from '../workspace/workspace-provisioner.js'
 import { readJsonBody } from './daemon-route-helpers.js'
+import { registerEngineAuthenticationRoutes } from './engine-authentication-routes.js'
+
+function sameEngineSource(first: EngineCliSettings, second: EngineCliSettings): boolean {
+  return (
+    configuredEngineExecutable(first) === configuredEngineExecutable(second) &&
+    isDeepStrictEqual(first.env, second.env)
+  )
+}
 
 export function registerProjectAndSettingsRoutes(
   app: Hono,
@@ -34,9 +51,11 @@ export function registerProjectAndSettingsRoutes(
   engineSettingsStore: EngineSettingsStore,
   engineQuotaService?: EngineQuotaService,
   engineInstaller?: EngineInstaller,
-  engineOperations?: EngineOperations
+  engineOperations?: EngineOperations,
+  engineAuthentication = new EngineAuthentication()
 ): () => ReturnType<typeof probeInstalledEngines> {
   type Probes = Awaited<ReturnType<typeof probeInstalledEngines>>
+  const updateTargets = new EngineUpdateTargets(engineSettingsStore, engineInstaller)
   const ordered = (list: Probes) => {
     const settings = engineSettingsStore.getAll()
     const ids = Object.keys(settings)
@@ -47,18 +66,28 @@ export function registerProjectAndSettingsRoutes(
       .filter((p) => p.available && engineSettingsStore.get(p.engine).enabled)
       .map((p) => p.engine)
   let probes: ReturnType<typeof probeInstalledEngines> | undefined
+  let probedSettings: AllEngineCliSettings | undefined
   const refreshProbes = () => {
+    const settings = engineSettingsStore.getAll()
     const pending: Promise<Probes> = probeInstalledEngines(
-      engineSettingsStore.getAll(),
+      settings,
       engineInstaller?.resolveInstalledNode
     )
-      .then((list) => {
-        if (probes === pending) {
-          engineSettingsStore.reorder(activeOrder(list))
+      .then(async (list) => {
+        if (engineInstaller && probes === pending) {
+          await adoptLegacyEngineInstallations(
+            list,
+            settings,
+            engineSettingsStore,
+            engineInstaller,
+            () => probes === pending
+          )
         }
+        if (probes === pending) engineSettingsStore.reorder(activeOrder(list))
         return ordered(list).map((probe) => ({
           ...probe,
-          installable: engineInstaller?.supports(probe.engine) ?? false
+          installable: engineInstaller?.supports(probe.engine) ?? false,
+          ...engineAuthenticationCapabilities(probe, settings[probe.engine]!)
         }))
       })
       .catch((err) => {
@@ -67,7 +96,27 @@ export function registerProjectAndSettingsRoutes(
         }
         throw err
       })
+    probedSettings = settings
     return (probes = pending)
+  }
+  const authenticationTarget = async (engine: EngineKind) => {
+    const settings = engineSettingsStore.getAll()[engine]
+    if (!settings) return
+    const pending = probes ?? refreshProbes()
+    const source = probedSettings?.[engine]
+    if (!source || !sameEngineSource(source, settings)) return
+    const list = await pending
+    const current = engineSettingsStore.getAll()[engine]
+    if (
+      !current ||
+      !sameEngineSource(settings, current) ||
+      settings.extraArgs !== current.extraArgs
+    )
+      return
+    const probe = list.find((entry) => entry.engine === engine)
+    if (probe) {
+      return { probe: { ...probe, ...engineAuthenticationCapabilities(probe, settings) }, settings }
+    }
   }
 
   app.post('/api/projects/inspect-paths', async (c) => {
@@ -142,13 +191,29 @@ export function registerProjectAndSettingsRoutes(
       checkEngineUpdates(external),
       checkManagedEngineUpdates(settings)
     ])
-    return c.json({ updates, managedUpdates } satisfies EngineVersionUpdatesResponse)
+    const selectedUpdates = (
+      await Promise.all(
+        detected.map((probe) =>
+          updateTargets.candidate(probe, settings[probe.engine]!, {
+            external: updates.find(({ engine }) => engine === probe.engine)?.latestVersion,
+            managed: managedUpdates.find(({ engine }) => engine === probe.engine)?.latestVersion
+          })
+        )
+      )
+    ).filter((candidate) => candidate !== undefined)
+    return c.json({
+      updates,
+      managedUpdates,
+      selectedUpdates
+    } satisfies EngineVersionUpdatesResponse)
   })
 
   app.get('/api/settings/engines', async (c) => {
     const engines = await refreshProbes()
     return c.json({ settings: engineSettingsStore.getAll(), engines })
   })
+
+  registerEngineAuthenticationRoutes(app, engineAuthentication, authenticationTarget)
 
   app.post('/api/settings/engines', async (c) => {
     const body = await readJsonBody(c)
@@ -178,21 +243,34 @@ export function registerProjectAndSettingsRoutes(
 
   app.post('/api/settings/engines/:engine/operations', async (c) => {
     const engine = EngineKindSchema.safeParse(c.req.param('engine'))
-    if (!engine.success || !engineOperations || !engineInstaller?.supports(engine.data)) {
+    if (!engine.success || !engineOperations) {
       return c.json({ error: 'Managed installation is unavailable for this engine.' }, 400)
     }
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
     const input = StartEngineOperationSchema.safeParse(body.data)
     if (!input.success) return c.json({ error: 'Unknown engine operation.' }, 400)
+    const { kind, requestId, updateTarget } = input.data
+    if (kind === 'update' && !updateTarget) {
+      return c.json({ error: 'An update target is required.' }, 400)
+    }
+    if (kind !== 'update' && !engineInstaller?.supports(engine.data)) {
+      return c.json({ error: 'Managed installation is unavailable for this engine.' }, 400)
+    }
     const operation = engineOperations.start(
       engine.data,
-      input.data.kind,
+      kind,
       () => {
         probes = undefined
         engineQuotaService?.onSettingsChanged()
       },
-      input.data.requestId
+      requestId,
+      kind === 'update' && updateTarget
+        ? {
+            target: updateTarget,
+            run: (signal) => updateTargets.update(engine.data, updateTarget, signal)
+          }
+        : undefined
     )
     if (!operation)
       return c.json({ error: 'An operation is already running for this engine.' }, 409)
@@ -234,7 +312,12 @@ export function registerProjectAndSettingsRoutes(
       const executableChanged =
         configuredEngineExecutable(previous) !== configuredEngineExecutable(updated)
       const environmentChanged = !isDeepStrictEqual(previous.env, updated.env)
-      const engines = await (executableChanged || environmentChanged || !probes
+      const signOutModeChanged =
+        previous.extraArgs !== updated.extraArgs && engineParsed.data === 'antigravity'
+      const engines = await (executableChanged ||
+      environmentChanged ||
+      signOutModeChanged ||
+      !probes
         ? refreshProbes()
         : probes)
       if (previous.enabled !== updated.enabled) engineSettingsStore.reorder(activeOrder(engines))

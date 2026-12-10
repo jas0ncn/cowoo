@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 import {
   configuredEngineExecutable,
   createDefaultEngineCliSettings,
+  type EngineCliSettings,
   type EngineKind,
   type AllEngineCliSettings,
   type EngineVersionUpdate,
@@ -72,30 +73,36 @@ export async function probeInstalledEngines(
   return Promise.all(
     (Object.keys(settings) as EngineKind[])
       .filter((id) => id !== 'acp_custom' || settings[id].executableOverride.trim())
-      .map(async (engine) => {
-        const { command, transport, models } = agentEngine(engine)
-        const override = configuredEngineExecutable(settings[engine])
-        const executablePath =
-          command || override
-            ? await resolveCliExecutable(command ?? '', override, settings[engine]?.env)
-            : null
-        const version = executablePath
-          ? await readEngineVersion(
-              executablePath,
-              settings[engine]?.env,
-              await resolveInstalledNode?.(engine)
-            )
-          : null
-        return {
-          engine,
-          transport,
-          available:
-            executablePath !== null &&
-            (version !== null || engine.startsWith('custom:') || engine === 'acp_custom'),
-          supportsModelDiscovery: Boolean(models),
-          executablePath,
-          version
-        }
-      })
+      .map((engine) => probeInstalledEngine(engine, settings[engine]!, resolveInstalledNode))
   )
+}
+
+export async function probeInstalledEngine(
+  engine: EngineKind,
+  settings: EngineCliSettings,
+  resolveInstalledNode?: EngineNodeExecutableResolver,
+  signal?: AbortSignal
+): Promise<EngineProbeStatus> {
+  const { command, transport, models } = agentEngine(engine)
+  const override = configuredEngineExecutable(settings)
+  const executablePath =
+    command || override ? await resolveCliExecutable(command ?? '', override, settings.env) : null
+  const version = executablePath
+    ? await readEngineVersion(
+        executablePath,
+        settings.env,
+        await resolveInstalledNode?.(engine),
+        signal
+      )
+    : null
+  return {
+    engine,
+    transport,
+    available:
+      executablePath !== null &&
+      (version !== null || engine.startsWith('custom:') || engine === 'acp_custom'),
+    supportsModelDiscovery: Boolean(models),
+    executablePath,
+    version
+  }
 }

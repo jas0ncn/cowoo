@@ -22,19 +22,16 @@ import { EngineInstallDetails } from './EngineInstallDetails'
 interface EngineOperationButtonProps {
   readonly engine: EngineKind
   readonly name: string
-  readonly kind: EngineOperationKind
-  readonly disabled: boolean
+  readonly kind: Exclude<EngineOperationKind, 'update'>
 }
 
-export function EngineOperationButton({
-  engine,
-  name,
-  kind,
-  disabled
-}: EngineOperationButtonProps) {
+export function EngineOperationButton({ engine, name, kind }: EngineOperationButtonProps) {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
   const start = useEngineOperationsStore((s) => s.start)
+  const busy = useEngineOperationsStore(
+    (state) => Boolean(state.pending[engine]) || state.operations[engine]?.status === 'running'
+  )
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState<EngineInstallPreview | null>(null)
   const [previewFailed, setPreviewFailed] = useState(false)
@@ -59,38 +56,26 @@ export function EngineOperationButton({
     setOpen(next)
   }
 
-  const action =
-    kind === 'install'
-      ? t('settings.installEngine', 'Install')
-      : kind === 'update'
-        ? t('engineManagement.update', 'Update')
-        : t('engineManagement.uninstall', 'Uninstall')
-  const title =
-    kind === 'install'
-      ? t('engineManagement.installTitle', 'Install {{name}}?', { name })
-      : kind === 'update'
-        ? t('engineManagement.updateTitle', 'Update {{name}}?', { name })
-        : t('engineManagement.uninstallTitle', 'Uninstall {{name}}?', { name })
-  const description =
-    kind === 'install'
-      ? t(
-          'engineManagement.installDescription',
-          'You can return to the workspace while Cowoo installs this engine.'
-        )
-      : kind === 'update'
-        ? t(
-            'engineManagement.updateDescription',
-            'Cowoo downloads and verifies the new managed version in the background. Running tasks keep their current version.'
-          )
-        : t(
-            'engineManagement.uninstallDescription',
-            'This removes the version installed by Cowoo. Your external installations and provider sign-in are kept.'
-          )
+  const action = installing
+    ? t('settings.installEngine', 'Install')
+    : t('engineManagement.uninstall', 'Uninstall')
+  const title = installing
+    ? t('engineManagement.installTitle', 'Install {{name}}?', { name })
+    : t('engineManagement.uninstallTitle', 'Uninstall {{name}}?', { name })
+  const description = installing
+    ? t(
+        'engineManagement.installDescription',
+        'You can return to the workspace while Cowoo installs this engine.'
+      )
+    : t(
+        'engineManagement.uninstallDescription',
+        'This removes the version installed by Cowoo. Your external installations and provider sign-in are kept.'
+      )
 
   return (
     <Dialog open={open} onOpenChange={setDialogOpen}>
       <DialogTrigger asChild>
-        <Button type="button" size="sm" variant="secondary" disabled={disabled || !daemon}>
+        <Button type="button" size="sm" variant="secondary" disabled={busy || !daemon}>
           {action}
         </Button>
       </DialogTrigger>
@@ -118,7 +103,7 @@ export function EngineOperationButton({
           <Button
             type="button"
             variant={kind === 'uninstall' ? 'destructive' : 'default'}
-            disabled={disabled || !daemon || (installing && !preview)}
+            disabled={busy || !daemon || (installing && !preview)}
             onClick={() => {
               if (!daemon || (installing && !preview)) return
               setDialogOpen(false)

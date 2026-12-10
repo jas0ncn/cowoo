@@ -81,7 +81,27 @@ function Remove-OwnedDataEntries([IO.FileSystemInfo[]]$Entries) {
 try {
   $local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
   if ([string]::IsNullOrWhiteSpace($local)) { throw 'Could not resolve Local AppData.' }
-  $root = [IO.DirectoryInfo]::new((Join-Path $local 'Cowoo'))
+  $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Cowoo')
+  $configured = if ($null -ne $key) {
+    try { [string]$key.GetValue('DataDirectory', '') }
+    finally { $key.Dispose() }
+  }
+  if (-not $configured) {
+    $legacy = Join-Path $local 'Cowoo'
+    $configured = if ((Test-Path -LiteralPath (Join-Path $legacy 'daemon')) -or
+        (Test-Path -LiteralPath (Join-Path $legacy 'desktop'))) {
+      $legacy
+    } else {
+      Join-Path $local '.cowoo'
+    }
+  }
+  if ($configured -notmatch '^[A-Za-z]:\\.' -or $configured.Substring(2) -match '[<>:"/|?*\x00-\x1f]') {
+    throw 'The configured Cowoo data directory is invalid.'
+  }
+  $root = [IO.DirectoryInfo]::new([IO.Path]::GetFullPath($configured).TrimEnd('\'))
+  if ($null -eq $root.Parent -or $root.FullName -ine $configured.TrimEnd('\')) {
+    throw 'The configured Cowoo data directory is invalid.'
+  }
   if (-not $root.Exists) { exit 0 }
   Assert-PlainDirectory $root
   $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
@@ -117,8 +137,15 @@ try {
     $repositoryCount += $plan.RepositoryCount
   }
   if ($repositoryCount -gt 0) {
-    [Console]::WriteLine("Preserved $repositoryCount Git repositories or worktrees in Local AppData.")
+    [Console]::WriteLine("Preserved $repositoryCount Git repositories or worktrees.")
     exit 2
+  }
+  if (-not [IO.Directory]::Exists($defaultDaemon) -and -not [IO.Directory]::Exists($desktop)) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Cowoo', $true)
+    if ($null -ne $key) {
+      try { $key.DeleteValue('DataDirectory', $false) }
+      finally { $key.Dispose() }
+    }
   }
   exit 0
 } catch {

@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { chmod, lstat, mkdir, mkdtemp, realpath, rename, rm, stat } from 'node:fs/promises'
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat
+} from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { readEngineVersion } from '@cowoo/agent-engine'
 import type { EngineInstallPreview, EngineKind, EngineManagedInstallation } from '@cowoo/shared'
@@ -80,11 +90,11 @@ export class EngineInstaller {
     return pending
   }
 
-  private async managedDirectory(engine: EngineKind, create = false): Promise<string> {
+  private async engineDirectory(engine: EngineKind, create = false): Promise<string> {
     const home = dirname(this.root)
     if (create) await mkdir(home, { recursive: true })
     let directory = await realpath(home)
-    for (const name of ['engines', engine, 'managed']) {
+    for (const name of ['engines', engine]) {
       directory = join(directory, name)
       if (create) await mkdir(directory, { recursive: true })
       const entry = await lstat(directory)
@@ -95,24 +105,104 @@ export class EngineInstaller {
     return directory
   }
 
-  async uninstall(engine: EngineKind, deactivate: () => void): Promise<void> {
-    let dir: string
-    try {
-      dir = await this.managedDirectory(engine)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      deactivate()
-      return
+  private async managedDirectory(engine: EngineKind, create = false): Promise<string> {
+    const directory = join(await this.engineDirectory(engine, create), 'managed')
+    if (create) await mkdir(directory, { recursive: true })
+    if (!(await lstat(directory)).isDirectory()) {
+      throw new Error('The engine installation directory must be a regular directory.')
     }
-    const removed = join(dir, '..', `.removed-${randomUUID()}`)
-    await rename(dir, removed)
+    return directory
+  }
+
+  async legacyInstallationDirectory(
+    engine: EngineKind,
+    executablePath: string
+  ): Promise<string | undefined> {
+    if (!isAbsolute(executablePath) || !/[/\\]install-[a-zA-Z0-9]{6}[/\\]/u.test(executablePath))
+      return
+    const source = engineInstallSource(engine, process.platform, process.arch)
+    if (!source) return
     try {
+      const root = await this.engineDirectory(engine)
+      const lexical = relative(join(this.root, engine), executablePath)
+      const path = lexical.startsWith('install-') ? lexical : relative(root, executablePath)
+      const [folder, ...parts] = path.split(sep)
+      if (!folder || !/^install-[a-zA-Z0-9]{6}$/u.test(folder) || !parts.length) return
+      const directory = join(root, folder)
+      const entry = join(directory, ...parts)
+      if (!(await lstat(directory)).isDirectory() || !(await lstat(entry)).isFile()) return
+      if ((await realpath(executablePath)) !== entry) return
+
+      let expected: string
+      if ('vendor' in source) {
+        expected =
+          source.vendor === 'cursor'
+            ? join('dist-package', process.platform === 'win32' ? 'index.js' : 'cursor-agent')
+            : process.platform === 'win32'
+              ? 'agy.exe'
+              : 'agy'
+      } else if (source.entry && engine !== 'codex') {
+        expected = join('package', source.entry)
+      } else {
+        const packageDir = join(directory, 'node_modules', source.packageName)
+        if ((await realpath(packageDir)) !== packageDir) return
+        const manifest = join(packageDir, 'package.json')
+        const info = await lstat(manifest)
+        if (!info.isFile() || info.size > 131_072) return
+        const metadata = JSON.parse(await readFile(manifest, 'utf8'))
+        const bin = typeof metadata.bin === 'string' ? metadata.bin : metadata.bin?.[source.bin]
+        if (metadata.name !== source.packageName || typeof bin !== 'string' || isAbsolute(bin))
+          return
+        if (relative(packageDir, join(packageDir, bin)).startsWith('..')) return
+        expected = join('node_modules', source.packageName, bin)
+      }
+      return path === join(folder, expected) ? directory : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  async uninstall(
+    engine: EngineKind,
+    deactivate: () => void,
+    installation?: EngineManagedInstallation
+  ): Promise<void> {
+    const directories: string[] = []
+    const legacy = installation?.legacyExecutablePath
+    if (legacy) {
+      const directory = await this.legacyInstallationDirectory(engine, legacy)
+      if (directory) directories.push(directory)
+    }
+    if (!legacy || legacy !== installation?.executablePath) {
+      try {
+        directories.push(await this.managedDirectory(engine))
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+    }
+    const renamed: { from: string; to: string }[] = []
+    try {
+      for (const from of directories) {
+        const to = join(dirname(from), `.removed-${randomUUID()}`)
+        await rename(from, to)
+        renamed.push({ from, to })
+      }
       deactivate()
     } catch (error) {
-      await rename(removed, dir)
+      for (const { from, to } of renamed.toReversed()) await rename(to, from)
       throw error
     }
-    await rm(removed, { recursive: true, force: true })
+    await Promise.all(renamed.map(({ to }) => rm(to, { recursive: true, force: true })))
+  }
+
+  async ownsExecutable(engine: EngineKind, executablePath: string): Promise<boolean> {
+    try {
+      const entry = await realpath(executablePath)
+      const directory = await this.managedDirectory(engine)
+      const path = relative(directory, entry)
+      if (/^install-[^/\\]+[/\\]/u.test(path) && (await stat(entry)).isFile()) return true
+    } catch {}
+    return Boolean(await this.legacyInstallationDirectory(engine, executablePath))
   }
 
   private async installNew(engine: EngineKind): Promise<EngineManagedInstallation> {

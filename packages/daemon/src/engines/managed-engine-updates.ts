@@ -32,7 +32,11 @@ function prereleaseOrder(a: string[], b: string[]): number {
   return a.length - b.length
 }
 
-function newerManagedRelease(engine: EngineKind, installed: string, available: string): boolean {
+export function isNewerEngineRelease(
+  engine: EngineKind,
+  installed: string,
+  available: string
+): boolean {
   if (engine === 'cursor') {
     const build =
       /^(?:cursor(?:-agent)? )?(\d{4}\.\d{2}\.\d{2})(?:-(\d{2}-\d{2}-\d{2}))?-[a-f0-9]+$/i
@@ -64,7 +68,7 @@ export async function checkManagedEngineUpdates(
       if (!installedVersion) return
       try {
         const latestVersion = await readManagedEngineReleaseVersion(engine)
-        if (latestVersion && newerManagedRelease(engine, installedVersion, latestVersion)) {
+        if (latestVersion && isNewerEngineRelease(engine, installedVersion, latestVersion)) {
           return { engine, installedVersion, latestVersion }
         }
       } catch {

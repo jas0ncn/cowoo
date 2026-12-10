@@ -39,6 +39,7 @@
   --color-status-attention-solid: var(--status-attention-solid);
   --color-status-attention-solid-foreground: var(--status-attention-solid-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-on-white: var(--destructive-on-white);
   --shadow-floating: var(--floating-shadow);
 }
 
@@ -134,7 +135,8 @@
   --status-attention: oklch(0.64 0.205 42);
   --status-attention-solid: oklch(0.6 0.21 42);
   --status-attention-solid-foreground: oklch(0.99 0 0);
-  --destructive: oklch(0.577 0.235 27.3);
+  --destructive-on-white: oklch(0.577 0.235 27.3);
+  --destructive: var(--destructive-on-white);
   --floating-shadow: 0 10px 28px -4px rgb(0 0 0 / 14%), 0 2px 8px -2px rgb(0 0 0 / 8%);
 }
 

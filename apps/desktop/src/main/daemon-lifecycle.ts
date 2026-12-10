@@ -15,13 +15,16 @@ import {
 } from '@cowoo/shared/windows-private-data'
 import { app } from 'electron'
 import { resolveMacDaemonEnvironment } from './mac-daemon-environment'
+import { readWindowsDataDirectory } from './windows-data-directory.js'
 import { stopWindowsDaemonChild, type WindowsDaemonShutdown } from './windows-daemon-shutdown.js'
 
 const DAEMON_START_TIMEOUT_MS = 10_000
+let packagedWindowsDataRoot: string | undefined
 
 function windowsUserDataRoot(): string | undefined {
   if (process.platform === 'win32' && app.isPackaged) {
-    return join(process.env['LOCALAPPDATA'] || join(homedir(), 'AppData', 'Local'), 'Cowoo')
+    const localAppData = process.env['LOCALAPPDATA'] || join(homedir(), 'AppData', 'Local')
+    return (packagedWindowsDataRoot ??= readWindowsDataDirectory(localAppData))
   }
 }
 

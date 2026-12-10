@@ -1,10 +1,16 @@
 import { z } from 'zod'
 import { TurnReasoningSchema } from './turn-reasoning-schema.js'
-import { CustomEngineNameSchema, EngineKindSchema, mapEngineKinds } from './agent-schema.js'
+import {
+  CustomEngineNameSchema,
+  EngineKindSchema,
+  EngineSignInModeSchema,
+  mapEngineKinds
+} from './agent-schema.js'
 
 export const EngineManagedInstallationSchema = z.object({
   executablePath: z.string().min(1),
-  version: z.string().min(1)
+  version: z.string().min(1),
+  legacyExecutablePath: z.string().min(1).optional()
 })
 export type EngineManagedInstallation = z.infer<typeof EngineManagedInstallationSchema>
 
@@ -34,6 +40,24 @@ export const UpdateEngineCliSettingsInputSchema = z.object({
   env: z.record(z.string(), z.string()).optional()
 })
 export type UpdateEngineCliSettingsInput = z.infer<typeof UpdateEngineCliSettingsInputSchema>
+
+export const EngineSignInStatusResponseSchema = z.object({
+  status: z.enum(['signed-in', 'signed-out', 'unknown']),
+  signInOperation: z.enum(['running', 'failed']).optional()
+})
+export type EngineSignInStatusResponse = z.infer<typeof EngineSignInStatusResponseSchema>
+
+export const StartEngineSignInResponseSchema = z.object({
+  started: z.literal(true),
+  mode: EngineSignInModeSchema
+})
+export type StartEngineSignInResponse = z.infer<typeof StartEngineSignInResponseSchema>
+
+export const EngineSignOutResponseSchema = z.union([
+  EngineSignInStatusResponseSchema.pick({ status: true }),
+  z.object({ started: z.literal(true), mode: z.literal('terminal') })
+])
+export type EngineSignOutResponse = z.infer<typeof EngineSignOutResponseSchema>
 
 export function configuredEngineExecutable(settings?: EngineCliSettings): string | undefined {
   return (
