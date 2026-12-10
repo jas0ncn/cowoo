@@ -1,5 +1,10 @@
 import { groupTimelineMessages, messageOrder } from './thread-message-order'
-import type { DaemonRuntimeInfo, Message, QueuedTurnItem } from '@cowoo/shared'
+import {
+  createTurnActivity,
+  type DaemonRuntimeInfo,
+  type Message,
+  type QueuedTurnItem
+} from '@cowoo/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ensureThreadHistory, setHistoryConnection } from './thread-history-cache'
 import { useThreadMessagesStore } from './thread-messages-store'
@@ -603,4 +608,52 @@ it('groups adjacent publications without moving replies across another agent pub
   expect(
     groupTimelineMessages(messageOrder(messages)).map((group) => group.map(({ id }) => id))
   ).toEqual([['a', 'a1', 'a2'], ['b', 'b1'], ['a3']])
+})
+
+it('hides duration-only completed turns on reload while retaining visible activity and controls', () => {
+  const emptyTurn = makeMessage({ id: 'empty', turnAnchor: true, status: 'done' })
+  const activity = createTurnActivity()
+  const messages = [
+    { ...emptyTurn, activity },
+    { ...emptyTurn, id: 'legacy' },
+    { ...emptyTurn, id: 'active', status: 'streaming' as const },
+    { ...emptyTurn, id: 'stopped', status: 'aborted' as const },
+    { ...emptyTurn, id: 'failed', status: 'error' as const },
+    { ...emptyTurn, id: 'command', activity: { ...activity, commands: 1 } },
+    { ...emptyTurn, id: 'pending' },
+    { ...emptyTurn, id: 'published' },
+    makeMessage({ id: 'reply', turnId: 'published', content: 'Result' })
+  ]
+
+  const groups = groupTimelineMessages(messageOrder(messages), new Set(['pending']))
+  expect(groups.map((group) => group.map(({ id }) => id))).toEqual([
+    ['active'],
+    ['stopped'],
+    ['failed'],
+    ['command'],
+    ['pending'],
+    ['published', 'reply']
+  ])
+})
+
+it('removes a duration-only row when a live turn completes without changing its timestamp', () => {
+  const live = makeMessage({ turnAnchor: true })
+  useThreadMessagesStore.setState({
+    recentThreadIds: [live.threadId],
+    messagesByThread: { [live.threadId]: [live] }
+  })
+  const groups = () =>
+    groupTimelineMessages(
+      messageOrder(useThreadMessagesStore.getState().messagesByThread[live.threadId]!)
+    )
+  expect(groups()).toHaveLength(1)
+
+  useThreadMessagesStore
+    .getState()
+    .applyDaemonEventsBatch([
+      { kind: 'message_updated', message: { ...live, status: 'done', completedAt: 8_000 } }
+    ])
+
+  expect(groups()).toEqual([])
+  expect(useThreadMessagesStore.getState().messagesByThread[live.threadId]).toHaveLength(1)
 })

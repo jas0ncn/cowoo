@@ -5,9 +5,22 @@ type TimelineEntry = Pick<
   'id' | 'createdAt' | 'turnId' | 'turnAnchor' | 'senderType' | 'threadOrigin'
 > & {
   messageIndex: number
+  isSilentTurn: boolean
 }
 
-export function groupTimelineMessages(order: readonly TimelineEntry[]): TimelineEntry[][] {
+export function isSilentCompletedTurn(message: Message | undefined): boolean {
+  return (
+    message?.turnAnchor === true &&
+    message.status === 'done' &&
+    !message.content.trim() &&
+    !Object.values(message.activity ?? {}).some(Boolean)
+  )
+}
+
+export function groupTimelineMessages(
+  order: readonly TimelineEntry[],
+  pendingHandoffSources?: ReadonlySet<string>
+): TimelineEntry[][] {
   const groups: TimelineEntry[][] = []
   const anchors = new Map(
     order.filter((entry) => entry.turnAnchor).map((entry) => [entry.id, entry])
@@ -22,7 +35,12 @@ export function groupTimelineMessages(order: readonly TimelineEntry[]): Timeline
       continue
     }
     if (entry.turnAnchor) {
-      if (!publishedTurns.has(entry.id)) groups.push([entry])
+      if (
+        !publishedTurns.has(entry.id) &&
+        (!entry.isSilentTurn || pendingHandoffSources?.has(entry.id))
+      ) {
+        groups.push([entry])
+      }
       continue
     }
 
@@ -45,17 +63,16 @@ const orders = new WeakMap<readonly Message[], TimelineEntry[]>()
 export function messageOrder(messages: readonly Message[]) {
   let order = orders.get(messages)
   if (!order) {
-    order = messages.map(
-      ({ id, createdAt, turnId, turnAnchor, senderType, threadOrigin }, messageIndex) => ({
-        id,
-        createdAt,
-        turnId,
-        turnAnchor,
-        senderType,
-        threadOrigin,
-        messageIndex
-      })
-    )
+    order = messages.map((message, messageIndex) => ({
+      id: message.id,
+      createdAt: message.createdAt,
+      turnId: message.turnId,
+      turnAnchor: message.turnAnchor,
+      senderType: message.senderType,
+      threadOrigin: message.threadOrigin,
+      messageIndex,
+      isSilentTurn: isSilentCompletedTurn(message)
+    }))
     orders.set(messages, order)
   }
   return order

@@ -7,6 +7,8 @@ import {
 import { Loader2 } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
+import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { groupTimelineMessages, messageOrder } from '@/state/thread-message-order'
 import { EMPTY_MESSAGES, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
@@ -54,7 +56,17 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   )
   const messages = threadMessages ?? EMPTY_MESSAGES
   const order = useMemo(() => messageOrder(messages), [messages])
-  const rows = useMemo(() => groupTimelineMessages(order), [order])
+  const pendingHandoffSources = useThreadHandoffsStore(
+    useShallow((s) =>
+      ((threadId && s.handoffsByThread[threadId]) || EMPTY_HANDOFFS)
+        .filter((item) => item.status === 'pending_confirm')
+        .map((item) => item.sourceMessageId)
+    )
+  )
+  const rows = useMemo(
+    () => groupTimelineMessages(order, new Set(pendingHandoffSources)),
+    [order, pendingHandoffSources]
+  )
   const getItemKey = useCallback((index: number) => rows[index]?.[0]?.id ?? index, [rows])
   const isLoading = useThreadMessagesStore((s) =>
     threadId ? Boolean(s.loadingByThread[threadId]) : false

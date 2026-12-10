@@ -124,11 +124,11 @@ The task-thread composer uses `@` to select an agent. The first addressed mentio
 
 ### 5.2 Agent Publications and Activity
 
-Agents publish user-visible Markdown with `send_message`. Consecutive messages from one turn share an avatar and name. While a turn is active, its summary shows the current activity and elapsed time, and its header offers Stop. The finished summary retains counts and duration after detailed tool activity expires.
+Agents publish user-visible Markdown with `send_message`. Users see assignments and teammate replies in the thread, so follow-ups add new information, a decision, or a concise synthesis. Consecutive messages from one turn share an avatar and name. While a turn is active, its summary shows the current activity and elapsed time, and its header offers Stop. A finished summary retains counts and duration after detailed tool activity expires. Successful turns with no publication, activity, or pending handoff confirmation are hidden when the row would contain only the agent and elapsed time.
 
 ### 5.3 Asynchronous Collaboration
 
-The first recipient of a human message with at least two distinct agent mentions relays each other agent's assignment before beginning its own work. Each relay is a visible `send_message` publication. Agents can continue while their teammates work. Mentions that trip the frequency guard offer inline confirmation. Each agent has its own thread session and can retrieve eight messages at a time from the shared conversation.
+The first recipient of a human message with at least two distinct agent mentions relays each other agent's assignment before beginning its own work. Each relay is a visible `send_message` publication. Agents decide whether they need a result and can ask the teammate to report back with an `@` mention. After sending the assignment, the sender continues any independent work or ends the turn. A report addressed to the sender can start a new turn. Mentions that trip the frequency guard offer inline confirmation. Each agent has its own thread session and can retrieve eight messages at a time from the shared conversation.
 
 ### 5.4 Creating threads from a conversation
 
