@@ -80,6 +80,15 @@ export function DaemonSyncBridge() {
     (events: readonly DaemonWsEvent[]) => {
       applyDaemonEventsBatch(events)
       dispatchNotifications(events)
+      const publishedTurnIds = new Set<string>()
+      for (const event of events) {
+        if (
+          (event.kind === 'message_created' || event.kind === 'message_updated') &&
+          event.message.turnId
+        ) {
+          publishedTurnIds.add(event.message.turnId)
+        }
+      }
       for (const event of events) {
         if (event.kind === 'usage_event') {
           window.cowooDesktop?.recordUsage(event.event)
@@ -91,7 +100,9 @@ export function DaemonSyncBridge() {
               .getState()
               .recordUserMessageSent(event.message.threadId, event.message.createdAt)
           } else if (event.kind === 'message_updated') {
-            useThreadStatusStore.getState().recordMessageUpdate(event.message)
+            useThreadStatusStore
+              .getState()
+              .recordMessageUpdate(event.message, publishedTurnIds.has(event.message.id))
           }
         } else if (event.kind === 'agent_updated') {
           upsertAgent(event.agent)

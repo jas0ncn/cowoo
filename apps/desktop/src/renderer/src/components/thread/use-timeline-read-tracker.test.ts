@@ -506,4 +506,83 @@ describe('P2 entry settle + under-1-screen auto-clear regression', () => {
     flushAnimationFrames()
     expect(liveUnreadFor(threadId)).toBe(0)
   })
+
+  it('tracks grouped [turnAnchor, publication] rows as 1 unread message and clears cleanly when read', () => {
+    const threadId = 't-grouped-turn'
+    useWorkspaceStore.setState({ activeThreadId: threadId })
+
+    const anchor: Message = {
+      ...makeAgentMsg('res-turn', threadId, 2050),
+      turnAnchor: true,
+      content: '',
+      activity: {
+        explored: 3,
+        edits: 0,
+        commands: 1,
+        memoryUpdated: false,
+        memoryFailed: false,
+        other: 1
+      }
+    }
+    const pub: Message = {
+      ...makeAgentMsg('res-pub', threadId, 2045),
+      turnId: 'res-turn',
+      content: 'Research summary'
+    }
+
+    statusStore.useThreadStatusStore.getState().registerThreads([makeThread(threadId)])
+    statusStore.useThreadStatusStore.getState().recordMessageUpdate(anchor, true)
+    statusStore.useThreadStatusStore.getState().recordMessageUpdate(pub)
+    expect(liveUnreadFor(threadId)).toBe(1)
+
+    const nodes = [{ index: 0, bottom: 750 }]
+    const scrollEl = makeFakeScrollElement({
+      scrollHeight: 1000,
+      clientHeight: 500,
+      nodes
+    })
+    const { virtualizer } = makeFakeVirtualizer(scrollEl, [20], 1000)
+    const scrollRef = { current: scrollEl }
+    const visibleMessages = [anchor, pub]
+    const rows = [[{ id: anchor.id }, { id: pub.id }]]
+    let latestAnchor!: ReturnType<typeof anchorMod.useTimelineScrollAnchor>
+    let latestTracker!: ReturnType<typeof trackerMod.useTimelineReadTracker>
+
+    harness.renderFn = () => {
+      latestAnchor = anchorMod.useTimelineScrollAnchor({
+        threadId,
+        messages: visibleMessages,
+        rows,
+        historyReady: true,
+        scrollRef,
+        contentRef: { current: null },
+        virtualizer,
+        onAutoFollowChange: vi.fn()
+      })
+      latestTracker = trackerMod.useTimelineReadTracker({
+        threadId,
+        messages: visibleMessages,
+        rows,
+        settled: latestAnchor.settled,
+        scrollRef
+      })
+    }
+
+    flushRender()
+    flushAnimationFrames()
+
+    expect(latestAnchor.entrySnapshot).toEqual({
+      firstUnreadMessageId: 'res-turn',
+      initialUnreadCount: 1,
+      entryCursor: { at: 1000, id: null }
+    })
+    expect(liveUnreadFor(threadId)).toBe(1)
+
+    // Scroll until the grouped row's bottom enters the viewport -> unread clears from 1 to 0.
+    scrollEl.scrollTop = 300
+    nodes[0]!.bottom = 480
+    latestTracker.onScrollReadCheck()
+    flushAnimationFrames()
+    expect(liveUnreadFor(threadId)).toBe(0)
+  })
 })

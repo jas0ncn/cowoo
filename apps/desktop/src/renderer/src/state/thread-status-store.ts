@@ -30,7 +30,8 @@ import {
   reduceThreadStatusChanged,
   type ThreadStatusData
 } from './thread-status-reducer'
-import { setUserMessageSentListener } from './thread-messages-store'
+import { setUserMessageSentListener, useThreadMessagesStore } from './thread-messages-store'
+import { isSilentCompletedTurn } from './thread-message-order'
 import { useWorkspaceStore } from './workspace-store'
 
 interface ThreadStatusState extends ThreadStatusData {
@@ -45,7 +46,7 @@ interface ThreadStatusState extends ThreadStatusData {
     projectId?: string,
     directAgentId?: string
   ): void
-  recordMessageUpdate(message: Message): void
+  recordMessageUpdate(message: Message, hasPublications?: boolean): void
   recordUserMessageSent(threadId: string, createdAt: number): void
   applyHandoffUpdated(handoff: HandoffEvent): void
   removeThread(threadId: string): void
@@ -97,8 +98,8 @@ export const useThreadStatusStore = create<ThreadStatusState>((set, get) => ({
     set((state) => reduceThreadStatusChanged(state, threadId, status, projectId, directAgentId))
   },
 
-  recordMessageUpdate(message) {
-    if (message.senderType !== 'agent') return
+  recordMessageUpdate(message, hasPublications = false) {
+    if (message.senderType !== 'agent' || message.turnId) return
     let state = get()
     let prev = state.byThreadId[message.threadId]
     if (!prev) {
@@ -125,6 +126,16 @@ export const useThreadStatusStore = create<ThreadStatusState>((set, get) => ({
 
     if ((message.status !== 'done' && message.status !== 'error') || message.completedAt == null) {
       return
+    }
+
+    if (isSilentCompletedTurn(message) && !hasPublications) {
+      const hasCachedPub = (
+        useThreadMessagesStore.getState().messagesByThread[message.threadId] ?? []
+      ).some((item) => item.turnId === message.id)
+      const hasPendingHandoff = (
+        useThreadHandoffsStore.getState().handoffsByThread[message.threadId] ?? []
+      ).some((item) => item.sourceMessageId === message.id && item.status === 'pending_confirm')
+      if (!hasCachedPub && !hasPendingHandoff) return
     }
 
     // Advance watermark synchronously before storing completion ONLY when focused and settled at bottom.

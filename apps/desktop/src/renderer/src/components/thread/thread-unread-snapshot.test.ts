@@ -1,5 +1,6 @@
 import type { Message } from '@cowoo/shared'
 import { describe, expect, it } from 'vitest'
+import { groupTimelineMessages, messageOrder } from '@/state/thread-message-order'
 import {
   computeEntryUnreadSnapshot,
   findFirstLiveUnreadMessageId,
@@ -54,6 +55,110 @@ describe('thread-unread-snapshot', () => {
     expect(findFirstLiveUnreadMessageId(messages, { at: 3000, id: 'same-b' })).toBe('err-1')
     expect(computeEntryUnreadSnapshot(messages, { at: 4000, id: null })).toBeNull()
     expect(getLatestTerminalCompletedAt(messages)).toBe(4000)
+  })
+
+  it('counts a single agent turn with send_message publications once across grouped timeline rows', () => {
+    const rawMessages: Message[] = [
+      makeMsg({
+        id: 'u-1',
+        senderType: 'user',
+        senderAgentId: null,
+        content: '@Lead stop',
+        createdAt: 1000,
+        completedAt: 1000
+      }),
+      makeMsg({
+        id: 'lead-turn',
+        turnAnchor: true,
+        content: '',
+        createdAt: 1001,
+        completedAt: 1100,
+        activity: {
+          explored: 1,
+          edits: 0,
+          commands: 1,
+          memoryUpdated: false,
+          memoryFailed: false,
+          other: 1
+        }
+      }),
+      makeMsg({
+        id: 'lead-pub',
+        turnId: 'lead-turn',
+        content: 'Stopped local dev.',
+        createdAt: 1090,
+        completedAt: 1090
+      }),
+      makeMsg({
+        id: 'u-2',
+        senderType: 'user',
+        senderAgentId: null,
+        content: '@Research what are others saying?',
+        createdAt: 2000,
+        completedAt: 2000
+      }),
+      makeMsg({
+        id: 'research-turn',
+        turnAnchor: true,
+        content: '',
+        createdAt: 2001,
+        completedAt: 2050,
+        activity: {
+          explored: 3,
+          edits: 0,
+          commands: 1,
+          memoryUpdated: false,
+          memoryFailed: false,
+          other: 1
+        }
+      }),
+      makeMsg({
+        id: 'research-pub',
+        turnId: 'research-turn',
+        content: 'Here is what I found.',
+        createdAt: 2045,
+        completedAt: 2045
+      }),
+      // Silent turn hidden by groupTimelineMessages must never inflate counts.
+      makeMsg({
+        id: 'silent-turn',
+        turnAnchor: true,
+        content: '',
+        createdAt: 2060,
+        completedAt: 2065
+      }),
+      // In-progress streaming turn with an early publication must not count until turn completion.
+      makeMsg({
+        id: 'streaming-turn',
+        turnAnchor: true,
+        content: '',
+        status: 'streaming',
+        createdAt: 2100,
+        completedAt: null
+      }),
+      makeMsg({
+        id: 'streaming-pub',
+        turnId: 'streaming-turn',
+        content: 'Checking now...',
+        createdAt: 2110,
+        completedAt: 2110
+      })
+    ]
+
+    const rows = groupTimelineMessages(messageOrder(rawMessages))
+    const visibleMessages = rows.flatMap((row) =>
+      row.map(({ messageIndex }) => rawMessages[messageIndex]!)
+    )
+
+    expect(computeEntryUnreadSnapshot(visibleMessages, { at: 2000, id: null })).toEqual({
+      firstUnreadMessageId: 'research-turn',
+      initialUnreadCount: 1,
+      entryCursor: { at: 2000, id: null }
+    })
+    expect(findFirstLiveUnreadMessageId(visibleMessages, { at: 2000, id: null })).toBe(
+      'research-turn'
+    )
+    expect(getLatestTerminalCompletedAt(visibleMessages)).toBe(2050)
   })
 
   it('resolves all four Jump Pill states (A jump_to_unread, B unread_to_bottom, C scroll_to_bottom, hidden)', () => {

@@ -138,6 +138,30 @@ describe('thread-status-store', () => {
     ).toEqual([])
   })
 
+  it('ignores turnId publications and silent turns, counting each published turn once via its anchor', () => {
+    const store = statusStore.useThreadStatusStore.getState()
+    store.registerThreads([makeThread({ id: 'task-1' })])
+
+    // Publication sub-row must never be counted independently.
+    store.recordMessageUpdate(makeMessage({ id: 'pub-1', turnId: 'turn-1', completedAt: 2100 }))
+    // Silent completed turn without publications/activity must be ignored.
+    store.recordMessageUpdate(
+      makeMessage({ id: 'silent-1', turnAnchor: true, content: '', completedAt: 2200 })
+    )
+    expect(
+      statusStore.useThreadStatusStore.getState().byThreadId['task-1']!.recentCompletions
+    ).toEqual([])
+
+    // Anchor with publication (even with empty content/activity) counts once.
+    store.recordMessageUpdate(
+      makeMessage({ id: 'turn-1', turnAnchor: true, content: '', completedAt: 2300 }),
+      true
+    )
+    expect(
+      statusStore.useThreadStatusStore.getState().byThreadId['task-1']!.recentCompletions
+    ).toEqual([{ id: 'turn-1', completedAt: 2300 }])
+  })
+
   it('auto-advances watermark ONLY when focused AND settled at bottom; scrolled-up accumulates unread', () => {
     const store = statusStore.useThreadStatusStore.getState()
     store.registerThreads([makeThread({ id: 'task-1' })])

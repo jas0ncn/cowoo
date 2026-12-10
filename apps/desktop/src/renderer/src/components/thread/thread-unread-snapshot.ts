@@ -14,6 +14,7 @@ export function isTerminalAgentMessage(
 ): message is Message & { readonly completedAt: number } {
   return (
     message.senderType === 'agent' &&
+    !message.turnId &&
     (message.status === 'done' || message.status === 'error') &&
     message.completedAt != null
   )

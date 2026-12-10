@@ -132,7 +132,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
 
   const { onScrollReadCheck } = useTimelineReadTracker({
     threadId,
-    messages,
+    messages: visibleMessages,
     rows,
     settled,
     scrollRef
