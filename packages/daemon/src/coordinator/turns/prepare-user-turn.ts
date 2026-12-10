@@ -12,7 +12,7 @@ import type { EnqueueTurnInput } from './thread-turn-queue.js'
 export function prepareUserTurn(
   paths: CowooPaths,
   context: { project: Project; thread: Thread; agent: Agent; teammates: readonly Agent[] },
-  item: EnqueueTurnInput,
+  item: EnqueueTurnInput & { triggerMessageId?: string; appendThreadTitlePrompt?: boolean },
   createdAt: number
 ) {
   const learnFocus = extractLearnCommand(

@@ -14,22 +14,18 @@ export interface EnqueueTurnInput {
   readonly reasoning?: TurnReasoning
   readonly attachments?: MessageAttachment[]
   readonly diffReferences?: DiffQuoteReference[]
+  readonly recipientAgentIds?: readonly string[]
   readonly origin?: MessageOrigin
   readonly connectorContextHint?: string
-  readonly triggerMessageId?: string
   readonly otherMentionedAgents?: readonly string[]
-  readonly appendThreadTitlePrompt?: boolean
-  readonly alreadyRecordedUserMessage?: boolean
 }
 
 export interface InternalQueuedTurn extends QueuedTurnItem {
   readonly diffReferences?: DiffQuoteReference[]
+  readonly recipientAgentIds?: readonly string[]
   readonly origin?: MessageOrigin
   readonly connectorContextHint?: string
-  readonly triggerMessageId?: string
   readonly otherMentionedAgents?: readonly string[]
-  readonly appendThreadTitlePrompt?: boolean
-  readonly alreadyRecordedUserMessage?: boolean
 }
 
 export class ThreadTurnQueue {
@@ -44,13 +40,11 @@ export class ThreadTurnQueue {
       ...(input.reasoning ? { reasoning: input.reasoning } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.diffReferences?.length ? { diffReferences: input.diffReferences } : {}),
+      ...(input.recipientAgentIds?.length ? { recipientAgentIds: input.recipientAgentIds } : {}),
       ...(input.origin ? { origin: input.origin } : {}),
       ...(input.connectorContextHint ? { connectorContextHint: input.connectorContextHint } : {}),
       createdAt: Date.now(),
-      triggerMessageId: input.triggerMessageId,
-      otherMentionedAgents: input.otherMentionedAgents,
-      appendThreadTitlePrompt: input.appendThreadTitlePrompt,
-      alreadyRecordedUserMessage: input.alreadyRecordedUserMessage
+      otherMentionedAgents: input.otherMentionedAgents
     }
     const list = this.queues.get(input.threadId) ?? []
     list.push(item)

@@ -12,6 +12,7 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 import { SidebarThreadActionDialog } from './SidebarThreadActionDialog'
 import { SidebarThreadContextMenu } from './SidebarThreadContextMenu'
 import { SidebarThreadDetails } from './SidebarThreadDetails'
+import { UnreadCountBadge } from './SidebarStatusBadges'
 import { useThreadRowStatus } from './use-thread-row-status'
 
 export const SidebarThreadItem = memo(function SidebarThreadItem({
@@ -32,7 +33,8 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
   const trigger = useRef<HTMLButtonElement>(null)
   const draggingRef = useRef(false)
   const store = useWorkspaceStore.getState
-  const { RowIcon, running, highlight, iconLabel, isBusy, isArchived } = useThreadRowStatus(thread)
+  const { RowIcon, running, waiting, unreadCount, waitingSummary, iconLabel, isBusy, isArchived } =
+    useThreadRowStatus(thread)
 
   async function apply(operation: 'pin' | 'rename' | 'delete' | 'archive' | 'unarchive') {
     setRequest({ busy: true, error: '' })
@@ -107,19 +109,34 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
               aria-hidden="true"
               className={cn(
                 'h-[1lh] w-3.5 shrink-0',
-                running && 'motion-safe:animate-spin',
-                highlight ? 'text-brand-text' : 'opacity-50',
-                !active && !running && !highlight && !thread.pinned && 'text-muted-foreground'
+                waiting
+                  ? 'text-status-attention'
+                  : running
+                    ? 'motion-safe:animate-spin text-brand-text'
+                    : unreadCount > 0
+                      ? 'text-brand-text'
+                      : 'opacity-50',
+                !active &&
+                  !running &&
+                  !waiting &&
+                  unreadCount === 0 &&
+                  !thread.pinned &&
+                  'text-muted-foreground'
               )}
             />
             {iconLabel && <span className="sr-only">{iconLabel}</span>}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate">{thread.title}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+                {unreadCount > 0 && <UnreadCountBadge count={unreadCount} />}
+              </span>
               <SidebarThreadDetails
                 threadId={thread.id}
                 localWorkspaceSubpath={thread.localWorkspaceSubpath}
                 agentsById={agentsById}
                 archived={isArchived}
+                waiting={waiting}
+                waitingSummary={waitingSummary}
               />
             </span>
           </button>

@@ -61,7 +61,13 @@ async function navigateToNotification(click: NotificationClick): Promise<void> {
     )
     projectId = findProjectIdByThread(click.threadId)
   }
-  if (projectId) useWorkspaceStore.getState().selectThread(projectId, click.threadId)
+  if (projectId) {
+    const workspace = useWorkspaceStore.getState()
+    if (!workspace.threadsByProject[projectId]) {
+      void workspace.loadProjectChildren(projectId)
+    }
+    workspace.selectThread(projectId, click.threadId)
+  }
 }
 
 export function useNotificationDispatch(): (events: readonly DaemonWsEvent[]) => void {

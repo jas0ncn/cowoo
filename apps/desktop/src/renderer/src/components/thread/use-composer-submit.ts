@@ -1,4 +1,4 @@
-import type { Agent, DaemonRuntimeInfo, MessageAttachment } from '@cowoo/shared'
+import type { Agent, DaemonRuntimeInfo, MessageAttachment, Thread } from '@cowoo/shared'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLatestCallback } from '@/lib/use-latest-callback'
@@ -16,6 +16,7 @@ import { deleteAttachmentOrphans } from './composer-attachment-upload'
 export function useComposerSubmit(params: {
   readonly projectId: string
   readonly threadId: string
+  readonly directAgentId?: string
   readonly draftKey: string
   readonly draft: string
   readonly proposedMention?: string
@@ -41,7 +42,7 @@ export function useComposerSubmit(params: {
     const trimmed = params.draft.trim()
     const daemon = useWorkspaceStore.getState().daemon
     const primary = params.recipients[0]
-    if (!primary || !daemon || opening.current || !params.canSend) {
+    if (!primary || !daemon || opening.current || isSubmitting || !params.canSend) {
       return
     }
     if (params.proposedMention) {
@@ -54,18 +55,28 @@ export function useComposerSubmit(params: {
     params.onError('')
     useComposerAttachmentsStore.getState().setNotice(params.draftKey, null)
     let threadId = params.threadId
+    let taskThread: Thread | undefined
+    let createdForSend = false
+    let uploading = false
     let uploadedIds: string[] = []
     try {
       const diffRefs = useComposerDiffRefsStore.getState().refsByDraft[params.draftKey] ?? []
       params.onResetPicker()
       if (!threadId) {
-        threadId = (
-          await useWorkspaceStore.getState().ensureDirectThread(params.projectId, primary.id)
-        ).id
+        const workspace = useWorkspaceStore.getState()
+        if (params.directAgentId) {
+          threadId = (await workspace.ensureDirectThread(params.projectId, params.directAgentId)).id
+        } else {
+          createdForSend = !workspace.taskThreadDrafts[params.projectId]?.thread
+          taskThread = await workspace.ensureTaskDraftThread(params.projectId)
+          threadId = taskThread.id
+        }
       }
+      uploading = true
       const uploaded = await params.uploadAll(daemon, threadId, params.attachments)
       uploadedIds = uploaded.map((item) => item.id)
-      await useThreadMessagesStore
+      uploading = false
+      const messageId = await useThreadMessagesStore
         .getState()
         .sendMessage(
           daemon,
@@ -77,20 +88,32 @@ export function useComposerSubmit(params: {
           undefined,
           diffRefs
         )
-      if (!useThreadMessagesStore.getState().errorByThread[threadId]) {
+      if (messageId) {
         clearSentDraft(params.draftKey, params.draft)
         params.clearAttachments(params.attachments)
         useComposerDiffRefsStore.getState().removeDiffRefs(
           params.draftKey,
           diffRefs.map((ref) => ref.id)
         )
-      } else if (uploadedIds.length > 0) {
-        await deleteAttachmentOrphans(daemon, threadId, uploadedIds)
+        if (taskThread) useWorkspaceStore.getState().finishTaskThreadDraft(taskThread)
+      } else {
+        if (uploadedIds.length > 0) await deleteAttachmentOrphans(daemon, threadId, uploadedIds)
+        if (taskThread)
+          params.onError(
+            useThreadMessagesStore.getState().errorByThread[threadId] ??
+              t('workspace.error', 'Error')
+          )
       }
-    } catch {
+    } catch (error) {
       if (uploadedIds.length > 0 && threadId) {
         await deleteAttachmentOrphans(daemon, threadId, uploadedIds)
       }
+      if (!uploading) {
+        params.onError(error instanceof Error ? error.message : t('workspace.error', 'Error'))
+        return
+      }
+      if (taskThread && createdForSend)
+        await useWorkspaceStore.getState().discardEmptyTaskDraftThread(taskThread)
       const summary = t(
         'attachments.errUploadFailed',
         'Could not upload attachments. Your draft and files were kept—try sending again.'

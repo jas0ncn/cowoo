@@ -6,6 +6,7 @@ import { useExternalSessionsStore } from './external-sessions-store'
 import { removeThreadActivity, seedThreadActivity } from './thread-activity-store'
 import { useThreadArchiveToastStore } from './thread-archive-toast-store'
 import { nextActiveThreadAfterDelete } from './thread-focus-target'
+import { useThreadStatusStore } from './thread-status-store'
 import { useUiShellStore } from './ui-shell-store'
 import type { WorkspaceState } from './workspace-state'
 import { createThreadArchiveActions } from './workspace-thread-archive-actions'
@@ -95,6 +96,7 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
     if (draft) writeComposerDraft(composerDraftKey(projectId, thread.id), draft)
     useUiShellStore.getState().setWorkspaceView('chat')
     useExternalSessionsStore.getState().closeExternalSession(daemon)
+    useThreadStatusStore.getState().registerThreads([thread])
     set((state) => ({
       activeProjectId: projectId,
       activeThreadId: thread.id,
@@ -120,6 +122,7 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
       }
     )
     seedThreadActivity([thread])
+    useThreadStatusStore.getState().registerThreads([thread])
     set((state) => {
       const list = state.threadsByProject[thread.projectId] ?? []
       const exists = list.some((item) => item.id === thread.id)
@@ -146,6 +149,7 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
 
   removeThread(projectId, threadId) {
     removeThreadActivity(threadId)
+    useThreadStatusStore.getState().removeThread(threadId)
     writeComposerDraft(composerDraftKey(projectId, threadId), '')
     useThreadArchiveToastStore.getState().dismissIfThread(threadId)
     useUiShellStore.getState().removeSidebarSessions(projectId, threadId)

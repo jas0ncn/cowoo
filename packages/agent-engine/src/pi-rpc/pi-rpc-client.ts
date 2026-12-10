@@ -12,6 +12,8 @@ const ResponseSchema = RecordSchema.extend({
 })
 export type PiRecord = z.infer<typeof RecordSchema>
 
+export class PiRpcRejectedError extends Error {}
+
 export class PiRpcClient {
   private readonly child
   private readonly exited: Promise<void>
@@ -70,7 +72,7 @@ export class PiRpcClient {
           if (!request) continue
           if (response.command !== request.command) throw new Error('Command mismatch')
           request.complete(
-            response.success ? null : new Error(`Pi RPC rejected ${request.command}.`),
+            response.success ? null : new PiRpcRejectedError(`Pi RPC rejected ${request.command}.`),
             response.data
           )
         }

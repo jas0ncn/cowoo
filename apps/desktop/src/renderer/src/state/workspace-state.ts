@@ -13,6 +13,7 @@ import type {
   UpdateThreadAgentOptionsInput,
   UpdateThreadInput
 } from '@cowoo/shared'
+import type { TaskThreadDraft } from './workspace-thread-drafts'
 export interface WorkspaceState {
   bootstrapped: boolean
   daemon: DaemonRuntimeInfo | null
@@ -28,6 +29,12 @@ export interface WorkspaceState {
   openDirectChat(projectId: string, agentId: string): void
   ensureDirectThread(projectId: string, agentId: string): Promise<Thread>
   activeThreadId: string | null
+  taskThreadDrafts: Record<string, TaskThreadDraft>
+  openTaskThreadDraft(projectId: string, localWorkspace?: LocalThreadWorkspaceInput): void
+  updateTaskThreadDraftAgent(projectId: string, input: UpdateThreadAgentOptionsInput): Promise<void>
+  ensureTaskDraftThread(projectId: string): Promise<Thread>
+  finishTaskThreadDraft(thread: Thread): void
+  discardEmptyTaskDraftThread(thread: Thread): Promise<void>
 
   bootstrap(): Promise<void>
   loadProjectChildren(projectId: string): Promise<void>

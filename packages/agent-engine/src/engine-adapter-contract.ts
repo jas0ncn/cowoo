@@ -57,6 +57,8 @@ export interface AgentTurnInput {
   readonly signal: AbortSignal
 }
 
+export type SteerTurnResult = 'accepted' | 'rejected' | 'uncertain'
+
 export interface AgentEngineAdapter {
   readonly transport: TransportKind
   runTurn(input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent>
@@ -66,5 +68,5 @@ export interface AgentEngineAdapter {
     prompt: string,
     cwd: string,
     images?: readonly AgentTurnImageAttachment[]
-  ): Promise<boolean>
+  ): Promise<SteerTurnResult>
 }

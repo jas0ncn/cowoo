@@ -10,39 +10,34 @@ export function SidebarThreadDetails({
   threadId,
   localWorkspaceSubpath,
   agentsById,
-  archived = false
+  archived = false,
+  waiting,
+  waitingSummary
 }: {
   threadId: string
   localWorkspaceSubpath?: string
   agentsById: ReadonlyMap<string, Agent>
   archived?: boolean
+  waiting?: boolean
+  waitingSummary?: string
 }) {
   const compactSidebar = useUiShellStore((state) => state.compactSidebar)
   const activity = useThreadActivityStore((state) => (compactSidebar ? undefined : state[threadId]))
-  if (compactSidebar && archived) return null
+  if (compactSidebar) return null
+
   const latestText = activity?.latestTextMessage?.text
   const participants =
     activity?.participantAgentIds.flatMap((id) => {
       const agent = agentsById.get(id)
       return agent ? [agent] : []
     }) ?? []
-  if (!latestText && !participants.length && !localWorkspaceSubpath) return null
+  const hasWaitingLine = Boolean(!archived && waiting && waitingSummary)
+  if (!hasWaitingLine && !latestText && !participants.length && !localWorkspaceSubpath) return null
 
   const names = participants.map((agent) => agent.name).join(', ')
   const hiddenCount = participants.length - MAX_VISIBLE_AVATARS
   return (
-    <span className="flex min-w-0 items-center justify-between gap-2 text-xs font-normal text-muted-foreground">
-      {localWorkspaceSubpath ? (
-        <span
-          title={localWorkspaceSubpath}
-          className="inline-flex min-w-0 flex-1 items-center gap-1 leading-4"
-        >
-          <Folder className="size-3 shrink-0 text-brand-text opacity-85" />
-          <span className="truncate font-mono text-[11px]">{localWorkspaceSubpath}</span>
-        </span>
-      ) : (
-        <span className="min-w-0 flex-1 truncate leading-4">{latestText}</span>
-      )}
+    <span className="flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground">
       {participants.length > 0 && (
         <span
           role="img"
@@ -64,6 +59,24 @@ export function SidebarThreadDetails({
             </span>
           )}
         </span>
+      )}
+      {hasWaitingLine ? (
+        <span
+          title={waitingSummary}
+          className="min-w-0 flex-1 truncate leading-4 text-status-attention"
+        >
+          {waitingSummary}
+        </span>
+      ) : localWorkspaceSubpath ? (
+        <span
+          title={localWorkspaceSubpath}
+          className="inline-flex min-w-0 flex-1 items-center gap-1 leading-4"
+        >
+          <Folder className="size-3 shrink-0 text-brand-text opacity-85" />
+          <span className="truncate font-mono text-[11px]">{localWorkspaceSubpath}</span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 truncate leading-4">{latestText}</span>
       )}
     </span>
   )

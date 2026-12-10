@@ -5,11 +5,12 @@ import { memo, useState, type DragEvent, type KeyboardEvent, type PointerEvent }
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
-import { useDirectAgentStatus } from '@/state/direct-thread-status-store'
+import { useDirectAgentStatus } from '@/state/thread-status-hooks'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { AgentAvatar } from './AgentAvatar'
 import { DirectThinkingBubble, DirectUnreadBadge } from './DirectStatusBadges'
+import { DirectWaitingBadge } from './SidebarStatusBadges'
 
 interface ProjectAgentAvatarItemProps {
   readonly agent: Agent
@@ -38,16 +39,20 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
   onKeyDown
 }: ProjectAgentAvatarItemProps) {
   const { t } = useTranslation()
-  const { mode, loading, unreadCount } = useDirectAgentStatus(projectId, agent.id)
+  const { mode, waiting, loading, unreadCount } = useDirectAgentStatus(projectId, agent.id)
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const label = loading
+  const label = waiting
     ? unreadCount > 0
-      ? t('sidebar.dmThinkingWithUnread', { name: agent.name, count: unreadCount })
-      : t('sidebar.dmThinking', { name: agent.name })
-    : unreadCount > 0
-      ? t('sidebar.dmUnread', { name: agent.name, count: unreadCount })
-      : agent.name
+      ? t('sidebar.dmWaitingWithUnread', { name: agent.name, count: unreadCount })
+      : t('sidebar.dmWaiting', { name: agent.name })
+    : loading
+      ? unreadCount > 0
+        ? t('sidebar.dmThinkingWithUnread', { name: agent.name, count: unreadCount })
+        : t('sidebar.dmThinking', { name: agent.name })
+      : unreadCount > 0
+        ? t('sidebar.dmUnread', { name: agent.name, count: unreadCount })
+        : agent.name
 
   return (
     <ContextMenu.Root onOpenChange={setMenuOpen}>
@@ -72,6 +77,7 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
               )}
             >
               <AgentAvatar agent={agent} size="sm" className="size-6.5" />
+              {mode === 'waiting' && <DirectWaitingBadge variant="avatar" />}
               {mode === 'loading' && <DirectThinkingBubble variant="avatar" />}
               {mode === 'unread' && <DirectUnreadBadge count={unreadCount} variant="avatar" />}
             </button>

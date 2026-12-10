@@ -25,12 +25,11 @@ export function PickThreadDirectoryDialog({
 }) {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
-  const createThread = useWorkspaceStore((s) => s.createThread)
+  const openTaskThreadDraft = useWorkspaceStore((s) => s.openTaskThreadDraft)
   const rootRepo = project.repos[0]
 
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
   const [subdirs, setSubdirs] = useState<ProjectSubdirectory[]>([])
   const [selectedSubpath, setSelectedSubpath] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -66,17 +65,9 @@ export function PickThreadDirectoryDialog({
     return subdirs.filter((item) => item.subpath.toLowerCase().includes(q))
   }, [subdirs, query])
 
-  const submitPath = async (targetPath: string) => {
-    setSubmitting(true)
-    setError(null)
-    try {
-      await createThread(project.id, undefined, undefined, { mode: 'existing', path: targetPath })
-      onOpenChange(false)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setSubmitting(false)
-    }
+  const submitPath = (targetPath: string) => {
+    openTaskThreadDraft(project.id, { mode: 'existing', path: targetPath })
+    onOpenChange(false)
   }
 
   const handleBrowseSystem = async () => {
@@ -86,16 +77,11 @@ export function PickThreadDirectoryDialog({
         ...(rootRepo?.path ? { defaultPath: rootRepo.path } : {})
       })) ?? []
     if (!picked[0]) return
-    await submitPath(picked[0])
+    submitPath(picked[0])
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!submitting) onOpenChange(next)
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[460px]">
         <DialogTitle>{t('localWorkspace.pickDialogTitle', 'Choose project folder')}</DialogTitle>
         <DialogDescription className="mt-1">
@@ -138,9 +124,8 @@ export function PickThreadDirectoryDialog({
                   <li key={item.subpath}>
                     <button
                       type="button"
-                      disabled={submitting}
                       onClick={() => setSelectedSubpath(item.subpath)}
-                      onDoubleClick={() => void submitPath(item.subpath)}
+                      onDoubleClick={() => submitPath(item.subpath)}
                       className={cn(
                         'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] transition-colors',
                         selected
@@ -195,27 +180,20 @@ export function PickThreadDirectoryDialog({
             type="button"
             variant="outline"
             size="sm"
-            disabled={submitting}
             onClick={() => void handleBrowseSystem()}
           >
             <FolderOpen className="size-3.5 text-muted-foreground" />
             <span>{t('localWorkspace.browseSystemPicker', 'Browse in system picker')}</span>
           </Button>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={submitting}
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button
               type="button"
-              disabled={submitting || !selectedSubpath}
-              onClick={() => selectedSubpath && void submitPath(selectedSubpath)}
+              disabled={!selectedSubpath}
+              onClick={() => selectedSubpath && submitPath(selectedSubpath)}
             >
-              {submitting && <Loader2 className="size-3.5 animate-spin" />}
               {t('localWorkspace.createThreadButton', 'New thread')}
             </Button>
           </div>

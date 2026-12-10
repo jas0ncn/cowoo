@@ -1,8 +1,19 @@
 import type { DaemonRuntimeInfo, HandoffEvent } from '@cowoo/shared'
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import { daemonFetch } from '../lib/daemon-client'
 
 export const EMPTY_HANDOFFS: readonly HandoffEvent[] = []
+
+export function usePendingHandoffSources(threadId: string | null): readonly string[] {
+  return useThreadHandoffsStore(
+    useShallow((state) =>
+      ((threadId && state.handoffsByThread[threadId]) || EMPTY_HANDOFFS)
+        .filter((item) => item.status === 'pending_confirm')
+        .map((item) => item.sourceMessageId)
+    )
+  )
+}
 
 function upsertHandoff(list: readonly HandoffEvent[], incoming: HandoffEvent): HandoffEvent[] {
   const index = list.findIndex((item) => item.id === incoming.id)
@@ -76,6 +87,8 @@ interface ThreadHandoffsState {
   approveHandoff(daemon: DaemonRuntimeInfo, handoffId: string): Promise<void>
   cancelHandoff(daemon: DaemonRuntimeInfo, handoffId: string): Promise<void>
   applyHandoffUpdated(handoff: HandoffEvent, guardReason?: string): void
+  clearThread(threadId: string): void
+  clearThreads(threadIds: readonly string[]): void
 }
 
 export const useThreadHandoffsStore = create<ThreadHandoffsState>((set) => ({
@@ -172,6 +185,39 @@ export const useThreadHandoffsStore = create<ThreadHandoffsState>((set) => ({
         },
         guardReasonByHandoff: nextReasons
       }
+    })
+  },
+
+  clearThread(threadId) {
+    set((state) => {
+      const removed = state.handoffsByThread[threadId]
+      if (!removed) return state
+      const handoffsByThread = { ...state.handoffsByThread }
+      delete handoffsByThread[threadId]
+      const guardReasonByHandoff = { ...state.guardReasonByHandoff }
+      for (const item of removed) delete guardReasonByHandoff[item.id]
+      return { handoffsByThread, guardReasonByHandoff }
+    })
+  },
+
+  clearThreads(threadIds) {
+    if (threadIds.length === 0) return
+    set((state) => {
+      let handoffsByThread = state.handoffsByThread
+      let guardReasonByHandoff = state.guardReasonByHandoff
+      for (const threadId of threadIds) {
+        const removed = handoffsByThread[threadId]
+        if (!removed) continue
+        if (handoffsByThread === state.handoffsByThread) {
+          handoffsByThread = { ...state.handoffsByThread }
+          guardReasonByHandoff = { ...state.guardReasonByHandoff }
+        }
+        delete handoffsByThread[threadId]
+        for (const item of removed) delete guardReasonByHandoff[item.id]
+      }
+      return handoffsByThread === state.handoffsByThread
+        ? state
+        : { handoffsByThread, guardReasonByHandoff }
     })
   }
 }))

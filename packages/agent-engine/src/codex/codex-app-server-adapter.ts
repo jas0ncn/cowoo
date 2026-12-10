@@ -9,7 +9,8 @@ import { buildCodexLaunchArgs } from './codex-launch-args.js'
 import type {
   AgentEngineAdapter,
   AgentTurnImageAttachment,
-  AgentTurnInput
+  AgentTurnInput,
+  SteerTurnResult
 } from '../engine-adapter-contract.js'
 import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
 import {
@@ -20,7 +21,7 @@ import {
   mapCodexApprovalDecision,
   parseCodexUserInputQuestions
 } from '../engine-interaction-normalizer.js'
-import { JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
+import { JsonRpcRequestError, JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
 
 export class CodexAppServerAdapter implements AgentEngineAdapter {
   readonly transport = 'codex-app-server' as const
@@ -45,24 +46,28 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
     prompt: string,
     cwd: string,
     images?: readonly AgentTurnImageAttachment[]
-  ): Promise<boolean> {
+  ): Promise<SteerTurnResult> {
     const active = this.activeTurns.get(turnKey)
-    if (!active || !active.turnId) return false
+    if (!active?.turnId) return 'rejected'
     try {
-      await active.client.request('turn/steer', {
-        threadId: active.threadId,
-        expectedTurnId: active.turnId,
-        input: [
-          ...engineMentionInput(prompt, cwd, active.singleMountName).codex,
-          ...(images ?? []).map((image) => ({
-            type: 'localImage' as const,
-            path: image.path
-          }))
-        ]
-      })
-      return true
-    } catch {
-      return false
+      await active.client.request(
+        'turn/steer',
+        {
+          threadId: active.threadId,
+          expectedTurnId: active.turnId,
+          input: [
+            ...engineMentionInput(prompt, cwd, active.singleMountName).codex,
+            ...(images ?? []).map((image) => ({
+              type: 'localImage' as const,
+              path: image.path
+            }))
+          ]
+        },
+        AbortSignal.timeout(10_000)
+      )
+      return 'accepted'
+    } catch (error) {
+      return error instanceof JsonRpcRequestError ? 'rejected' : 'uncertain'
     }
   }
 

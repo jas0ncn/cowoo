@@ -1,0 +1,114 @@
+import type { AgentEngineAdapter, SteerTurnResult } from '@cowoo/agent-engine'
+import type { TransportKind } from '@cowoo/shared'
+import { resolveThreadAgent } from '@cowoo/shared'
+import {
+  currentAgentPermission,
+  currentAgentTurnModel
+} from '../../agents/agent-engine-preferences.js'
+import { publishUserMessage } from '../../chat/messages/record-user-message.js'
+import { hasUserMessagesInThread } from '../../chat/threads/thread-title.js'
+import type { ActiveTurnRecord } from './active-agent-turns.js'
+import { prepareUserTurn } from './prepare-user-turn.js'
+import { buildThreadTurnPrompt, enrichTurnInputWithSessionContext } from './thread-turn-input.js'
+import type { InternalQueuedTurn, ThreadTurnQueue } from './thread-turn-queue.js'
+import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
+
+async function deliverNativeSteer(
+  deps: ThreadTurnRunnerDeps,
+  adapter: AgentEngineAdapter,
+  item: InternalQueuedTurn,
+  active: ActiveTurnRecord
+): Promise<SteerTurnResult> {
+  const input = active.input
+  if (!adapter.steerTurn || !input?.turnKey) return 'rejected'
+
+  const thread = deps.repository.getThreadById(item.threadId)
+  const project = thread && deps.repository.getProjectById(thread.projectId)
+  if (!thread || !project) return 'rejected'
+  if (!thread.directAgentId && !hasUserMessagesInThread(deps.db, item.threadId)) return 'rejected'
+  const teammates = deps.repository.listProjectAgents(project.id)
+  const agent = teammates.find(({ id }) => id === item.targetAgentId)
+  if (!agent || agent.transport !== active.transport || agent.engine !== input.engine)
+    return 'rejected'
+  const effectiveAgent = resolveThreadAgent(agent, thread)
+  if (currentAgentPermission(deps, effectiveAgent) !== input.permissionMode) return 'rejected'
+  if (item.reasoning) {
+    const { model, effort } = currentAgentTurnModel(deps, effectiveAgent, item.reasoning)
+    if (model !== input.model || effort !== input.effort) return 'rejected'
+  }
+
+  const params = prepareUserTurn(
+    deps.paths,
+    { project, thread, teammates, agent },
+    item,
+    Date.now()
+  )
+  if (
+    active.transport === 'claude-sdk' &&
+    params.fileAttachments.length &&
+    !input.readonlyAttachmentDir
+  )
+    return 'rejected'
+  const prompt = await buildThreadTurnPrompt(deps, params)
+  const enriched = await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, {
+    ...input,
+    prompt
+  })
+  if (active.controller.signal.aborted || active.snapshot.status !== 'streaming') return 'rejected'
+  return adapter.steerTurn(input.turnKey, enriched.prompt, input.cwd, params.images)
+}
+
+export async function steerQueuedTurn(context: {
+  threadId: string
+  queueId: string
+  deps: ThreadTurnRunnerDeps
+  queue: ThreadTurnQueue
+  adapters: Record<TransportKind, AgentEngineAdapter>
+  findActiveTurn: (agentId: string) => ActiveTurnRecord | null
+  startQueuedTurn: (item: InternalQueuedTurn) => void
+  onQueueChanged: () => void
+}): Promise<{ steered: boolean }> {
+  const {
+    threadId,
+    queueId,
+    deps,
+    queue,
+    adapters,
+    findActiveTurn,
+    startQueuedTurn,
+    onQueueChanged
+  } = context
+  const item = queue.get(threadId, queueId)
+  if (!item) throw new Error(`Queued message not found: ${queueId}`)
+
+  const active = findActiveTurn(item.targetAgentId)
+  if (!active) {
+    queue.remove(threadId, queueId)
+    onQueueChanged()
+    startQueuedTurn(item)
+    return { steered: true }
+  }
+  if (active.steering) throw new Error('A steering request is already in progress for this agent.')
+  const completion = Promise.withResolvers<void>()
+  active.steering = { queueId: item.id, done: completion.promise }
+  try {
+    const delivery = await deliverNativeSteer(deps, adapters[active.transport], item, active)
+    if (delivery !== 'rejected') {
+      if (queue.remove(threadId, queueId)) {
+        onQueueChanged()
+        const { triggerMessageId } = publishUserMessage(deps, item, queueId)
+        if (delivery === 'accepted') active.triggerMessageId = triggerMessageId
+      }
+      return { steered: delivery === 'accepted' }
+    }
+    if (!active.controller.signal.aborted) {
+      queue.promoteToFrontForAgent(item.threadId, item.id)
+      active.steered = true
+      active.controller.abort(new Error('Steered by user'))
+    }
+    return { steered: true }
+  } finally {
+    active.steering = undefined
+    completion.resolve()
+  }
+}

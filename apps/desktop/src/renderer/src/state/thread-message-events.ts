@@ -7,7 +7,7 @@ import {
 } from '@cowoo/shared'
 import type { ThreadMessageHistory } from './thread-message-history'
 import type { ThreadLoadTracker } from './thread-message-merge'
-import { reuseMessageOrder } from './thread-message-order'
+import { isSilentCompletedTurn, reuseMessageOrder } from './thread-message-order'
 import { useTraceFoldStore } from './trace-fold-state'
 
 export interface MessageEventsSlice extends ThreadMessageHistory {
@@ -74,7 +74,9 @@ export function applyDaemonMessageEvents<T extends MessageEventsSlice>(
           ? applyLiveTurnEvent(previous!, event.event)
           : applyUnifiedAgentEventToMessage(previous!, event.event)
         : event.message
-    batch.orderChanged ||= previous?.createdAt !== message.createdAt
+    batch.orderChanged ||=
+      previous?.createdAt !== message.createdAt ||
+      isSilentCompletedTurn(previous) !== isSilentCompletedTurn(message)
     batch.messages[position] = message
     batch.positions.set(id, position)
   }

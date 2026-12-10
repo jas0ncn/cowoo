@@ -1,18 +1,25 @@
-import { isImageAttachment, type Agent, type MessageAttachment } from '@cowoo/shared'
+import {
+  displayStructuredAgentMentions,
+  isImageAttachment,
+  type Agent,
+  type MessageAttachment
+} from '@cowoo/shared'
 import { CornerDownRight, Image, Paperclip, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { EMPTY_QUEUE, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { renderTextWithMentions } from './AgentMentionText'
 import { splitFileName } from './file-attachment-meta'
 
 interface ComposerQueueDockProps {
   readonly threadId: string
   readonly agents: readonly Agent[]
   readonly isDirectChat?: boolean
+  readonly onError: (message: string) => void
 }
 
 function QueueAttachmentPill({
@@ -83,7 +90,12 @@ function QueueAttachmentPill({
   )
 }
 
-export function ComposerQueueDock({ threadId, agents, isDirectChat }: ComposerQueueDockProps) {
+export function ComposerQueueDock({
+  threadId,
+  agents,
+  isDirectChat,
+  onError
+}: ComposerQueueDockProps) {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
   const queue = useThreadMessagesStore((s) =>
@@ -93,6 +105,10 @@ export function ComposerQueueDock({ threadId, agents, isDirectChat }: ComposerQu
   const steerQueuedTurn = useThreadMessagesStore((s) => s.steerQueuedTurn)
   const removeQueuedTurn = useThreadMessagesStore((s) => s.removeQueuedTurn)
   const [steeringId, setSteeringId] = useState<string | null>(null)
+  const agentsByName = useMemo(
+    () => new Map(agents.map((agent) => [agent.name.toLowerCase(), agent])),
+    [agents]
+  )
 
   useEffect(() => {
     if (daemon && threadId) {
@@ -119,14 +135,14 @@ export function ComposerQueueDock({ threadId, agents, isDirectChat }: ComposerQu
                 {!isDirectChat && agent && (
                   <AgentAvatar agent={agent} className="size-4 shrink-0 text-[9px]" />
                 )}
-                {!isDirectChat && agent && (
-                  <span className="shrink-0 text-xs font-medium text-foreground">
-                    @{agent.name}
-                  </span>
-                )}
                 <QueueAttachmentPill attachments={attachments} hasContent={hasContent} />
                 {hasContent && (
-                  <span className="truncate text-xs text-muted-foreground">{item.content}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {renderTextWithMentions(
+                      displayStructuredAgentMentions(item.content),
+                      agentsByName
+                    )}
+                  </span>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -134,14 +150,26 @@ export function ComposerQueueDock({ threadId, agents, isDirectChat }: ComposerQu
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={!daemon || isSteering}
+                  disabled={!daemon || steeringId !== null}
                   className="h-6 gap-1 rounded-full px-2.5 text-[11px]"
                   onClick={() => {
                     if (!daemon) return
                     setSteeringId(item.id)
-                    void steerQueuedTurn(daemon, threadId, item.id).finally(() =>
-                      setSteeringId(null)
-                    )
+                    onError('')
+                    void steerQueuedTurn(daemon, threadId, item.id)
+                      .then((steered) => {
+                        if (!steered)
+                          onError(
+                            t(
+                              'workspace.steerUncertain',
+                              'The engine did not confirm delivery. Check whether it responded before sending again.'
+                            )
+                          )
+                      })
+                      .catch((error: unknown) =>
+                        onError(error instanceof Error ? error.message : String(error))
+                      )
+                      .finally(() => setSteeringId(null))
                   }}
                 >
                   <CornerDownRight className="size-3" />
@@ -151,7 +179,7 @@ export function ComposerQueueDock({ threadId, agents, isDirectChat }: ComposerQu
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  disabled={!daemon}
+                  disabled={!daemon || isSteering}
                   aria-label={t('common.delete', 'Delete')}
                   onClick={() => daemon && void removeQueuedTurn(daemon, threadId, item.id)}
                 >

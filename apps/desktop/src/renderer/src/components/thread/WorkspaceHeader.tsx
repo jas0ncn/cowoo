@@ -46,6 +46,11 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
     const list = s.threadsByProject[projectId] ?? EMPTY_THREADS
     return list.find((item) => item.id === threadId) ?? null
   })
+  const draftWorkspace = useWorkspaceStore((s) =>
+    projectId && !threadId && !directAgent
+      ? s.taskThreadDrafts[projectId]?.localWorkspace
+      : undefined
+  )
   const isArchived = Boolean(thread && !directAgent && isThreadArchived(thread))
 
   return (
@@ -90,10 +95,17 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
               <span className="text-xs text-muted-foreground">{t('agent.directChat')}</span>
             </>
           ) : (
-            thread && (
+            project && (
               <>
                 <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate text-muted-foreground">{thread.title}</span>
+                <span className="truncate text-muted-foreground">
+                  {thread?.title ?? t('sidebar.newThread', 'New Thread')}
+                </span>
+                {draftWorkspace && (
+                  <Badge variant="neutral" className="min-w-0 truncate" title={draftWorkspace.path}>
+                    {draftWorkspace.path}
+                  </Badge>
+                )}
                 {isArchived && (
                   <Badge variant="neutral" className="shrink-0 gap-1">
                     <Archive className="size-3" aria-hidden="true" />

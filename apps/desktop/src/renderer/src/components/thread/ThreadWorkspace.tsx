@@ -5,7 +5,6 @@ import { composerDraftKey } from '@/state/composer-drafts'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { useThreadInteractionsStore } from '@/state/thread-interactions-store'
-import { useMarkVisibleThreadRead } from '@/state/thread-read-state'
 import { ensureThreadHistory } from '@/state/thread-history-cache'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -24,7 +23,6 @@ export function ThreadWorkspace() {
   const activeProjectId = useWorkspaceStore((s) => s.activeProjectId)
   const activeThreadId = useWorkspaceStore((s) => s.activeThreadId)
   const activeExternalSession = useExternalSessionsStore((s) => s.activeExternalSession)
-  useMarkVisibleThreadRead(activeProjectId, activeExternalSession ? null : activeThreadId)
   const activeThread = useWorkspaceStore((s) =>
     activeProjectId && activeThreadId
       ? (s.threadsByProject[activeProjectId]?.find((thread) => thread.id === activeThreadId) ??
@@ -49,16 +47,14 @@ export function ThreadWorkspace() {
     activeThreadId ? Boolean(s.sendingByThread[activeThreadId]) : false
   )
 
-  const draftKey =
-    activeProjectId && (activeThreadId || directAgent)
-      ? composerDraftKey(activeProjectId, activeThreadId ?? '', directAgent?.id)
-      : null
+  const draftKey = activeProjectId
+    ? composerDraftKey(activeProjectId, activeThreadId ?? '', directAgent?.id)
+    : null
   const dropEnabled =
     !activeExternalSession &&
     !isArchivedTaskThread &&
     directAgent?.archivedAt == null &&
     Boolean(activeProjectId) &&
-    Boolean(activeThreadId || directAgent) &&
     Boolean(daemon)
 
   const onDropFiles = useCallback(
@@ -113,18 +109,14 @@ export function ThreadWorkspace() {
           </p>
         )}
         {isArchivedTaskThread && activeThread && <ArchivedThreadFooterBar thread={activeThread} />}
-        {!isArchivedTaskThread &&
-          directAgent?.archivedAt == null &&
-          activeProjectId &&
-          daemon &&
-          (activeThreadId || directAgent) && (
-            <ThreadComposer
-              key={`composer:${directAgent ? `${activeProjectId}/${directAgent.id}` : activeThreadId}`}
-              directAgent={directAgent}
-              projectId={activeProjectId}
-              threadId={activeThreadId ?? ''}
-            />
-          )}
+        {!isArchivedTaskThread && directAgent?.archivedAt == null && activeProjectId && daemon && (
+          <ThreadComposer
+            key={`composer:${activeProjectId}/${directAgent?.id ?? activeThreadId ?? ''}`}
+            directAgent={directAgent}
+            projectId={activeProjectId}
+            threadId={activeThreadId ?? ''}
+          />
+        )}
       </div>
     </main>
   )

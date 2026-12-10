@@ -37,7 +37,11 @@ export const ThreadComposer = memo(function ThreadComposer({
   const editor = useRef<EditorView | null>(null)
   const roster = useWorkspaceStore((s) => s.agentsByProject[projectId] ?? EMPTY_AGENTS)
   const thread = useWorkspaceStore((s) =>
-    threadId ? s.threadsByProject[projectId]?.find((item) => item.id === threadId) : undefined
+    threadId
+      ? s.threadsByProject[projectId]?.find((item) => item.id === threadId)
+      : directAgent
+        ? undefined
+        : s.taskThreadDrafts[projectId]
   )
   const agents = useMemo(() => roster.filter((agent) => agent.archivedAt == null), [roster])
   const isSending = useThreadMessagesStore((s) => Boolean(s.sendingByThread[threadId]))
@@ -89,6 +93,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   const { submit: handleSubmit, isSubmitting } = useComposerSubmit({
     projectId,
     threadId,
+    directAgentId: directAgent?.id,
     draftKey,
     draft,
     proposedMention: needsMention ? preferred.mention : undefined,
@@ -123,17 +128,13 @@ export const ThreadComposer = memo(function ThreadComposer({
     setSendError('')
     attachments.dismissNotice()
   })
-  const workspace = useMemo(
-    () => ({ projectId, threadId: threadId || null }),
-    [projectId, threadId]
-  )
 
   return (
     <div className="shrink-0 pb-5 pt-2">
       <div className="thread-content-column relative">
         {picker.pickerOpen && (
           <MentionPickerPopover
-            workspace={workspace}
+            workspace={{ projectId, threadId: threadId || null }}
             options={picker.options}
             activeIndex={picker.clampedIndex}
             totalSessionsInProject={picker.totalSessionsInProject}
@@ -153,6 +154,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           threadId={threadId}
           agents={agents}
           isDirectChat={Boolean(directAgent)}
+          onError={setSendError}
         />
         <div
           {...containerHandlers}

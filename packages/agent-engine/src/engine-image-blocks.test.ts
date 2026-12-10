@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildAcpPromptBlocks, buildClaudePromptInput } from './engine-image-blocks.js'
+import { buildAcpPromptBlocks, buildClaudeUserMessage } from './engine-image-blocks.js'
 
 describe('engine-image-blocks', () => {
   it('preserves exact attachment order for both Claude SDK and ACP prompts', async () => {
@@ -20,16 +20,12 @@ describe('engine-image-blocks', () => {
         { name: 'second.jpg', mimeType: 'image/jpeg' as const, path: secondPath }
       ]
 
-      const claudePrompt = await buildClaudePromptInput('Compare image 1 and image 2', images, 's1')
-      expect(typeof claudePrompt).not.toBe('string')
-      const claudeMessages = []
-      if (typeof claudePrompt !== 'string') {
-        for await (const msg of claudePrompt) {
-          claudeMessages.push(msg)
-        }
-      }
-      expect(claudeMessages).toHaveLength(1)
-      expect(claudeMessages[0]!.message.content).toEqual([
+      const claudeMessage = await buildClaudeUserMessage(
+        'Compare image 1 and image 2',
+        images,
+        's1'
+      )
+      expect(claudeMessage.message.content).toEqual([
         {
           type: 'image',
           source: { type: 'base64', media_type: 'image/png', data: firstBytes.toString('base64') }

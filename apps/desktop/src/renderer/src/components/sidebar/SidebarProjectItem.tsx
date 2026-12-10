@@ -10,7 +10,7 @@ import { sortActiveTaskThreads, sortArchivedTaskThreads } from '@/state/thread-f
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { CreateThreadDirectoryDialog } from './CreateThreadDirectoryDialog'
-import { CollapsedProjectDirectIndicator } from './DirectStatusBadges'
+import { CollapsedProjectIndicator } from './SidebarStatusBadges'
 import { NewThreadMenuButton } from './NewThreadMenuButton'
 import { PickThreadDirectoryDialog } from './PickThreadDirectoryDialog'
 import { ProjectAgentList } from './ProjectAgentList'
@@ -54,7 +54,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
     [projectAgents]
   )
   const toggleProject = useWorkspaceStore((s) => s.toggleProject)
-  const createThread = useWorkspaceStore((s) => s.createThread)
+  const openTaskThreadDraft = useWorkspaceStore((s) => s.openTaskThreadDraft)
   const openEditProject = useUiShellStore((s) => s.openEditProject)
   const pendingDirectAgentId = useWorkspaceStore((s) =>
     s.activeProjectId === project.id ? s.pendingDirectAgentId : null
@@ -118,7 +118,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
             <span className="truncate">{project.name}</span>
           </button>
 
-          {!expanded && <CollapsedProjectDirectIndicator projectId={project.id} />}
+          {!expanded && <CollapsedProjectIndicator projectId={project.id} />}
 
           <div className="flex shrink-0 items-center gap-0.5">
             <Tooltip>
@@ -139,7 +139,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
             </Tooltip>
             <NewThreadMenuButton
               project={project}
-              onCreateDefault={() => void createThread(project.id)}
+              onCreateDefault={() => openTaskThreadDraft(project.id)}
               onPickExistingDir={() => setDirDialog('pick')}
               onCreateNewDir={() => setDirDialog('create')}
             />

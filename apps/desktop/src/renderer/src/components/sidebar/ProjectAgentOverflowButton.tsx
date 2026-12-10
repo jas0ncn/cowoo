@@ -2,8 +2,9 @@ import { ChevronUp } from 'lucide-react'
 import { memo, type DragEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useDirectGroupStatus } from '@/state/direct-thread-status-store'
+import { useDirectGroupStatus } from '@/state/thread-status-hooks'
 import { DirectThinkingBubble, DirectUnreadBadge } from './DirectStatusBadges'
+import { DirectWaitingBadge } from './SidebarStatusBadges'
 
 interface ProjectAgentOverflowButtonProps {
   readonly projectId: string
@@ -32,17 +33,23 @@ export const ProjectAgentOverflowButton = memo(function ProjectAgentOverflowButt
   isDraggingAny
 }: ProjectAgentOverflowButtonProps) {
   const { t } = useTranslation()
-  const { mode, loadingCount, unreadCount } = useDirectGroupStatus(projectId, hiddenAgentIds)
+  const { mode, waitingCount, loadingCount, unreadCount } = useDirectGroupStatus(
+    projectId,
+    hiddenAgentIds
+  )
+
+  const detailParts: string[] = []
+  if (waitingCount > 0)
+    detailParts.push(t('sidebar.projectSummaryWaiting', { count: waitingCount }))
+  if (loadingCount > 0)
+    detailParts.push(t('sidebar.projectSummaryRunning', { count: loadingCount }))
+  if (unreadCount > 0) detailParts.push(t('sidebar.projectSummaryUnread', { count: unreadCount }))
 
   const label = expanded
     ? t('sidebar.collapseAgents')
-    : loadingCount > 0 && unreadCount > 0
-      ? t('sidebar.expandAgentsWithBoth', { loading: loadingCount, unread: unreadCount })
-      : loadingCount > 0
-        ? t('sidebar.expandAgentsWithLoading', { loading: loadingCount })
-        : unreadCount > 0
-          ? t('sidebar.expandAgentsWithUnread', { unread: unreadCount })
-          : t('sidebar.expandAgents')
+    : detailParts.length > 0
+      ? `${t('sidebar.expandAgents')} · ${detailParts.join(' · ')}`
+      : t('sidebar.expandAgents')
 
   return (
     <Tooltip open={isDraggingAny ? false : undefined}>
@@ -59,6 +66,7 @@ export const ProjectAgentOverflowButton = memo(function ProjectAgentOverflowButt
           className="relative inline-flex h-7 min-w-7 items-center justify-center rounded-[28%] bg-muted/80 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground transition hover:bg-sidebar-accent hover:text-foreground"
         >
           {expanded ? <ChevronUp className="size-3.5" /> : `+${hiddenCount}`}
+          {!expanded && mode === 'waiting' && <DirectWaitingBadge variant="overflow" />}
           {!expanded && mode === 'loading' && <DirectThinkingBubble variant="overflow" />}
           {!expanded && mode === 'unread' && (
             <DirectUnreadBadge count={unreadCount} variant="overflow" />

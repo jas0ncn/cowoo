@@ -1,0 +1,101 @@
+import { THREAD_COMPLETION_CAP, type ThreadStatus, type ThreadStatusSummary } from '@cowoo/shared'
+import type { DatabaseSync } from 'node:sqlite'
+
+interface ActiveThreadRow {
+  readonly thread_id: string
+  readonly project_id: string
+  readonly direct_agent_id: string | null
+  readonly status: ThreadStatus
+}
+
+interface CompletionRow {
+  readonly id: string
+  readonly completed_at: number
+}
+
+interface PendingHandoffRow {
+  readonly thread_id: string
+  readonly id: string
+}
+
+export function listThreadStatusSummaries(
+  db: DatabaseSync,
+  since = 0,
+  limit = THREAD_COMPLETION_CAP
+): ThreadStatusSummary[] {
+  const threads = db
+    .prepare(
+      `SELECT t.id AS thread_id, t.project_id, t.direct_agent_id, t.status
+       FROM threads t
+       JOIN projects p ON p.id = t.project_id
+       LEFT JOIN agents a ON a.id = t.direct_agent_id
+       WHERE p.archived_at IS NULL
+         AND t.archived_at IS NULL
+         AND t.status != 'archived'
+         AND (
+           t.direct_agent_id IS NULL
+           OR (
+             a.id IS NOT NULL
+             AND a.archived_at IS NULL
+             AND (
+               a.project_id = t.project_id
+               OR EXISTS (
+                 SELECT 1 FROM project_global_agents pga
+                 WHERE pga.project_id = t.project_id AND pga.agent_id = a.id
+               )
+             )
+           )
+         )`
+    )
+    .all() as unknown as ActiveThreadRow[]
+
+  if (threads.length === 0) return []
+
+  const pendingHandoffRows = db
+    .prepare(
+      `SELECT thread_id, id
+       FROM handoff_events
+       WHERE status = 'pending_confirm'
+       ORDER BY created_at ASC, id ASC`
+    )
+    .all() as unknown as PendingHandoffRow[]
+
+  const pendingHandoffsByThread = new Map<string, string[]>()
+  for (const row of pendingHandoffRows) {
+    const list = pendingHandoffsByThread.get(row.thread_id)
+    if (list) list.push(row.id)
+    else pendingHandoffsByThread.set(row.thread_id, [row.id])
+  }
+
+  // Inclusive >= since and deterministic (completed_at DESC, id DESC) preserve same-ms siblings across restarts.
+  const completionsStmt = db.prepare(
+    `SELECT id, completed_at
+     FROM messages
+     WHERE thread_id = ?
+       AND sender_type = 'agent'
+       AND status IN ('done', 'error')
+       AND completed_at IS NOT NULL
+       AND completed_at >= ?
+     ORDER BY completed_at DESC, id DESC
+     LIMIT ?`
+  )
+
+  return threads.map((row) => {
+    const completions = completionsStmt.all(
+      row.thread_id,
+      since,
+      limit
+    ) as unknown as CompletionRow[]
+    return {
+      threadId: row.thread_id,
+      projectId: row.project_id,
+      ...(row.direct_agent_id ? { directAgentId: row.direct_agent_id } : {}),
+      status: row.status,
+      recentCompletions: completions.map((item) => ({
+        id: item.id,
+        completedAt: item.completed_at
+      })),
+      pendingConfirmHandoffIds: pendingHandoffsByThread.get(row.thread_id) ?? []
+    }
+  })
+}

@@ -1,6 +1,7 @@
 import { workspaceMentions, type WorkspaceMention } from '@cowoo/shared'
 import { Children, cloneElement, isValidElement } from 'react'
 import type { Components } from 'react-markdown'
+import { MarkdownCodeBlock } from '@/components/markdown/MarkdownCodeBlock'
 
 type MessageReference = { mention: WorkspaceMention; token: string }
 
@@ -21,8 +22,8 @@ export function prepareUserMessageMarkdown(content: string): {
   }
 
   // The mention scanner can find references inside indented or nested code blocks.
-  const pre: Components['pre'] = ({ children }) => (
-    <pre>
+  const pre: Components['pre'] = ({ children, node }) => (
+    <MarkdownCodeBlock node={node}>
       {Children.map(children, (child) => {
         if (!isValidElement<{ children: string }>(child) || child.type !== 'code') return child
         const code = child.props.children.replace(
@@ -31,7 +32,7 @@ export function prepareUserMessageMarkdown(content: string): {
         )
         return cloneElement(child, {}, code)
       })}
-    </pre>
+    </MarkdownCodeBlock>
   )
   return { text: text + content.slice(end), references, pre: references.size ? pre : undefined }
 }

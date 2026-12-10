@@ -217,7 +217,21 @@ export class PendingInteractionRegistry {
         results.push(entry.interaction)
       }
     }
-    return results.toSorted((a, b) => a.createdAt - b.createdAt)
+    return results.toSorted(
+      (a, b) =>
+        a.createdAt - b.createdAt ||
+        (a.requestId < b.requestId ? -1 : a.requestId > b.requestId ? 1 : 0)
+    )
+  }
+
+  listAll(): PendingInteraction[] {
+    return [...this.entries.values()]
+      .map((entry) => entry.interaction)
+      .toSorted(
+        (a, b) =>
+          a.createdAt - b.createdAt ||
+          (a.requestId < b.requestId ? -1 : a.requestId > b.requestId ? 1 : 0)
+      )
   }
 
   peekThreadId(requestId: string): string | null {

@@ -21,6 +21,13 @@ import {
   upsertMessageByFreshness
 } from './thread-message-merge'
 
+type UserMessageSentListener = (threadId: string, createdAt: number) => void
+let onUserMessageSent: UserMessageSentListener | null = null
+
+export function setUserMessageSentListener(listener: UserMessageSentListener | null): void {
+  onUserMessageSent = listener
+}
+
 export const EMPTY_MESSAGES: readonly Message[] = []
 export const EMPTY_QUEUE: readonly QueuedTurnItem[] = []
 
@@ -45,8 +52,8 @@ interface ThreadMessagesState extends ThreadMessageHistory {
     attachments?: readonly MessageAttachment[],
     targetAgentIds?: readonly string[],
     diffReferences?: readonly DiffQuoteReference[]
-  ): Promise<Message | null>
-  steerQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<void>
+  ): Promise<string | null>
+  steerQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<boolean>
   removeQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<void>
   abortThread(daemon: DaemonRuntimeInfo, threadId: string): Promise<void>
   applyDaemonEventsBatch(events: readonly DaemonWsEvent[]): void
@@ -189,7 +196,10 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
           sendingByThread
         }
       })
-      return res.userMessage
+      if (res.userMessage || res.queuedItems?.length) {
+        onUserMessageSent?.(threadId, res.userMessage?.createdAt ?? Date.now())
+      }
+      return res.userMessage?.id ?? res.queuedItems?.[0]?.id ?? null
     } catch (error) {
       set((state) => ({
         sendingByThread: { ...state.sendingByThread, [threadId]: false },
@@ -203,9 +213,12 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
   },
 
   async steerQueuedTurn(daemon, threadId, queueId) {
-    await daemonFetch(daemon, `/api/threads/${threadId}/queue/${queueId}/steer`, {
-      method: 'POST'
-    })
+    const result = await daemonFetch<{ steered: boolean }>(
+      daemon,
+      `/api/threads/${threadId}/queue/${queueId}/steer`,
+      { method: 'POST' }
+    )
+    return result.steered
   },
 
   async removeQueuedTurn(daemon, threadId, queueId) {
@@ -216,26 +229,16 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
 
   async abortThread(daemon, threadId) {
     if (!threadId || get().abortingByThread[threadId]) return
-
-    set((state) => ({
-      abortingByThread: { ...state.abortingByThread, [threadId]: true }
-    }))
-
+    set((s) => ({ abortingByThread: { ...s.abortingByThread, [threadId]: true } }))
     try {
       await daemonFetch<{ aborted: boolean }>(daemon, `/api/threads/${threadId}/abort`, {
         method: 'POST'
       })
     } catch (error) {
-      set((state) => ({
-        errorByThread: {
-          ...state.errorByThread,
-          [threadId]: error instanceof Error ? error.message : String(error)
-        }
-      }))
+      const message = error instanceof Error ? error.message : String(error)
+      set((s) => ({ errorByThread: { ...s.errorByThread, [threadId]: message } }))
     } finally {
-      set((state) => ({
-        abortingByThread: { ...state.abortingByThread, [threadId]: false }
-      }))
+      set((s) => ({ abortingByThread: { ...s.abortingByThread, [threadId]: false } }))
     }
   },
 

@@ -42,8 +42,8 @@ export function EmptyThreadPlaceholder({
   const activeAgents = agents.filter((agent) => agent.archivedAt == null)
 
   const handleAppendMention = (agentName: string) => {
-    if (!projectId || !threadId) return
-    const key = composerDraftKey(projectId, threadId)
+    if (!projectId) return
+    const key = composerDraftKey(projectId, threadId ?? '')
     const current = readEditedComposerDraft(key) ?? ''
     const end = current.length
     const { nextText } = insertAgentMention(current, agentName, { start: end, end })

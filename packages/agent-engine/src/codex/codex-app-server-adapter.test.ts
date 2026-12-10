@@ -43,6 +43,22 @@ const turnInput = {
   signal: new AbortController().signal
 }
 
+it('steers the live Codex turn through turn/steer', async () => {
+  const adapter = new CodexAppServerAdapter()
+  onTurn.mockImplementationOnce(async ({ onNotification: notify }) => {
+    notify('turn/started', { threadId: 'session', turn: { id: 'new-turn' } })
+    expect(await adapter.steerTurn('active', 'Use another approach', '/workspace')).toBe('accepted')
+  })
+
+  await Array.fromAsync(adapter.runTurn({ ...turnInput, turnKey: 'active' }))
+  expect(request).toHaveBeenCalledWith('turn/steer', {
+    threadId: 'session',
+    expectedTurnId: 'new-turn',
+    input: [{ type: 'text', text: 'Use another approach', text_elements: [] }]
+  })
+  expect(await adapter.steerTurn('active', 'Too late', '/workspace')).toBe('rejected')
+})
+
 it('keeps the parent turn open and excludes child notifications after spawnAgent', async () => {
   onTurn.mockImplementationOnce(async ({ onNotification: notify }) => {
     notify('item/started', {

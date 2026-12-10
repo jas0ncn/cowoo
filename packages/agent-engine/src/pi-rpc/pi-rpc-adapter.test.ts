@@ -1,10 +1,11 @@
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentTurnInput } from '../engine-adapter-contract.js'
 import { PiRpcAdapter } from './pi-rpc-adapter.js'
 import { refreshPiModels } from './pi-models.js'
+import { PiRpcClient } from './pi-rpc-client.js'
 
 const FAKE_PI = `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -27,6 +28,11 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (command.type === 'extension_ui_response') {
     assistant(command.value || 'cancelled', 'stop');
     send({type: 'agent_settled', aborted: false});
+  }
+  if (command.type === 'steer') {
+    response(command, { disposition: 'queued' });
+    assistant(command.message, 'stop');
+    return send({type: 'agent_settled', aborted: false});
   }
   if (command.type !== 'prompt') return;
   if (command.message === 'incompatible') return response(command, {});
@@ -77,6 +83,27 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
   })
 
   afterEach(async () => rm(cwd, { recursive: true, force: true }))
+
+  it('sends a steer command on the active RPC process', async () => {
+    const adapter = new PiRpcAdapter()
+    const controller = new AbortController()
+    const steer = vi.spyOn(PiRpcClient.prototype, 'request')
+    const done = Array.fromAsync(
+      adapter.runTurn({ ...input, prompt: 'wait', turnKey: 'active', signal: controller.signal })
+    )
+    try {
+      await vi.waitFor(() => expect(steer).toHaveBeenCalledWith('prompt', { message: 'wait' }))
+      await vi.waitFor(async () => {
+        expect(await adapter.steerTurn('active', 'Change course', cwd)).toBe('accepted')
+      })
+      expect(await done).toContainEqual({ type: 'message_delta', text: 'Change course' })
+      expect(steer.mock.calls.filter(([command]) => command === 'steer')).toHaveLength(1)
+    } finally {
+      controller.abort()
+      await done
+      steer.mockRestore()
+    }
+  })
 
   it('rejects an incompatible prompt response even when Pi accepts the command', async () => {
     const events = await Array.fromAsync(

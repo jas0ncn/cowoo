@@ -6,18 +6,12 @@ import {
 import type { TurnMcpCredentials } from '../../mcp/turn-mcp-credentials.js'
 import type { DaemonWsEvent, PendingConnectorAuthInteraction } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
-import { cleanOrphanThreadAttachments } from '../../chat/messages/thread-attachment-orphans.js'
-import { createUserMessage } from '../../chat/messages/thread-message-store.js'
-import { publishUserMessage } from '../../chat/messages/record-user-message.js'
 import { compactHistoricalTurnSteps } from '../../db/migrate-thread-conversation.js'
 import type { ProjectRepository } from '../../db/project-repository.js'
 import type {
   LocalConnectorAuthRequest,
   PendingInteractionRegistry
 } from './pending-interaction-registry.js'
-import { prepareUserTurn } from './prepare-user-turn.js'
-import type { ThreadTurnRequest } from './thread-turn-input.js'
-import type { InternalQueuedTurn, ThreadTurnQueue } from './thread-turn-queue.js'
 import type { AgentMemoryStore } from '../../agents/agent-memory-store.js'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
 import type { SessionContextService } from '../../chat/session-history/session-context-loader.js'
@@ -112,57 +106,4 @@ export function createConnectorAuthInteractionHost(
       broadcast({ kind: 'interaction_resolved', threadId: entry.interaction.threadId, requestId })
     }
   }
-}
-
-export function cleanupRemovedQueuedTurn(
-  deps: Pick<ThreadTurnRunnerDeps, 'paths' | 'db'>,
-  turnQueue: ThreadTurnQueue,
-  threadId: string,
-  removed: InternalQueuedTurn
-): void {
-  if (removed.alreadyRecordedUserMessage) return
-  cleanOrphanThreadAttachments(
-    deps.paths,
-    deps.db,
-    threadId,
-    removed.attachments ?? [],
-    turnQueue.list(threadId)
-  )
-}
-
-export function buildQueuedTurnStartRequest(
-  deps: Pick<ThreadTurnRunnerDeps, 'db' | 'paths' | 'repository' | 'broadcast'>,
-  item: InternalQueuedTurn
-): (Omit<ThreadTurnRequest, 'agentMessage'> & { readonly createdAt: number }) | null {
-  const thread = deps.repository.getThreadById(item.threadId)
-  if (!thread) throw new Error(`Thread not found: ${item.threadId}`)
-  const project = deps.repository.getProjectById(thread.projectId)
-  if (!project) throw new Error(`Project not found: ${thread.projectId}`)
-  const teammates = deps.repository.listProjectAgents(project.id)
-  const agent = teammates.find(({ id }) => id === item.targetAgentId)
-  if (!agent) return null
-
-  const now = Date.now()
-  let triggerMessageId = item.triggerMessageId
-  if (!item.alreadyRecordedUserMessage) {
-    const message = createUserMessage(
-      thread.id,
-      agent.id,
-      item.content,
-      now,
-      item.attachments,
-      item.diffReferences,
-      [],
-      item.origin
-    )
-    publishUserMessage(deps, message)
-    triggerMessageId = message.id
-  }
-
-  return prepareUserTurn(
-    deps.paths,
-    { project, thread, teammates, agent },
-    { ...item, triggerMessageId },
-    now + 1
-  )
 }

@@ -36,6 +36,8 @@
   --color-status-ready: var(--status-ready);
   --color-status-working: var(--status-working);
   --color-status-attention: var(--status-attention);
+  --color-status-attention-solid: var(--status-attention-solid);
+  --color-status-attention-solid-foreground: var(--status-attention-solid-foreground);
   --color-destructive: var(--destructive);
   --shadow-floating: var(--floating-shadow);
 }
@@ -130,6 +132,8 @@
   --status-ready: oklch(0.59 0.175 151);
   --status-working: oklch(0.72 0.17 75);
   --status-attention: oklch(0.64 0.205 42);
+  --status-attention-solid: oklch(0.6 0.21 42);
+  --status-attention-solid-foreground: oklch(0.99 0 0);
   --destructive: oklch(0.577 0.235 27.3);
   --floating-shadow: 0 10px 28px -4px rgb(0 0 0 / 14%), 0 2px 8px -2px rgb(0 0 0 / 8%);
 }
@@ -158,6 +162,8 @@
   --status-ready: oklch(0.67 0.18 151);
   --status-working: oklch(0.79 0.165 78);
   --status-attention: oklch(0.7 0.19 45);
+  --status-attention-solid: var(--status-attention);
+  --status-attention-solid-foreground: oklch(0.15 0.03 45);
   --destructive: oklch(0.63 0.22 25);
   --floating-shadow: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 2px 10px -2px rgb(0 0 0 / 32%);
 }
@@ -458,6 +464,10 @@ pre code {
   line-height: 1.55;
 }
 
+.prose-cowoo .markdown-code-block > pre {
+  padding-right: 2.75rem;
+}
+
 .prose-cowoo code:not(pre code) {
   border-radius: 0.3rem;
   background: var(--muted);
@@ -560,6 +570,24 @@ pre code {
 .dm-collapsed-unread-badge-overflow {
   font-size: 9px;
   letter-spacing: -0.04em;
+}
+
+.sidebar-count-badge {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-count-badge-overflow {
+  font-size: 9px;
+  letter-spacing: -0.04em;
+}
+
+.dm-waiting-badge {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 @keyframes stay-awake-steam {
