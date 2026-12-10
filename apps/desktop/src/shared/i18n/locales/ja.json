@@ -938,7 +938,15 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage."
+    "error_unknown": "Unable to read engine usage.",
+    "stayAwakeActive": "起動中",
+    "stayAwakeOffTitle": "スリープ防止",
+    "stayAwakeOffBadge": "オフ",
+    "stayAwakeOffDesc": "アイドル時のスリープを防ぎ、画面ロック中も Cowoo とリモート接続を維持します。画面消灯やロックは可能で、ふたを閉じるとスリープします。",
+    "stayAwakeOnTitle": "スリープ防止中",
+    "stayAwakeOnDesc": "アイドル時のスリープを防止しており、画面ロック後も Cowoo とリモート接続が維持されます。",
+    "stayAwakeOnHint": "画面ロック可・閉蓋または終了で解除",
+    "stayAwakeClickOff": "クリックでオフ"
   },
   "notifications": {
     "someThread": "ある会話",

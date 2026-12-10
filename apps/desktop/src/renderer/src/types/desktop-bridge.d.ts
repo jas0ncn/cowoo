@@ -44,6 +44,11 @@ export type LocalFileInspection =
       readonly reason: 'not_found' | 'permission'
     }
 
+export interface StayAwakeState {
+  readonly enabled: boolean
+  readonly startedAt: number | null
+}
+
 export interface CowooDesktopBridge {
   platform: NodeJS.Platform
   getDaemonConnection(): Promise<DaemonRuntimeInfo>
@@ -73,6 +78,9 @@ export interface CowooDesktopBridge {
   onNotificationClicked(listener: (payload: NotificationClick) => void): () => void
   getNotificationPermission(): Promise<NotificationPermissionStatus>
   requestNotificationPermission(): Promise<NotificationPermissionStatus>
+  getStayAwake(): Promise<StayAwakeState>
+  setStayAwake(enabled: boolean): Promise<StayAwakeState>
+  onSystemResume(listener: () => void): () => void
   browser: {
     ensureTab(tabId: string, url: string): Promise<BrowserTabState | null>
     navigate(tabId: string, url: string): Promise<BrowserTabState | null>

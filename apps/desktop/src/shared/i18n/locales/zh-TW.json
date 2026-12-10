@@ -938,7 +938,15 @@
     "error_cli_unavailable": "找不到此 Engine 的 CLI 執行檔。",
     "error_unsupported_cli_version": "CLI 版本過低，無法安全查詢用量，請先升級。",
     "error_network": "無法連線至用量查詢介面。",
-    "error_unknown": "暫時無法取得用量資訊。"
+    "error_unknown": "暫時無法取得用量資訊。",
+    "stayAwakeActive": "清醒中",
+    "stayAwakeOffTitle": "保持背景運行",
+    "stayAwakeOffBadge": "已關閉",
+    "stayAwakeOffDesc": "阻止系統閒置休眠，鎖定螢幕後保持 Cowoo 與遠端連線在線。允許正常熄屏鎖定；闔蓋仍會休眠。",
+    "stayAwakeOnTitle": "保持背景運行中",
+    "stayAwakeOnDesc": "已阻止閒置休眠，鎖定螢幕後 Cowoo 與遠端連線持續在線。",
+    "stayAwakeOnHint": "允許正常鎖屏 · 闔蓋或結束自動釋放",
+    "stayAwakeClickOff": "點擊關閉"
   },
   "notifications": {
     "someThread": "一個會話",

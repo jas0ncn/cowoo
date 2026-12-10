@@ -3,7 +3,7 @@ import { useCallback, useEffect } from 'react'
 import { BrowserSyncBridge } from '@/app-shell/BrowserSyncBridge'
 import { useDaemonWebSocket } from '@/app-shell/use-daemon-websocket'
 import { useNotificationDispatch } from '@/app-shell/use-notifications'
-import { daemonFetch } from '@/lib/daemon-client'
+import { daemonFetch, recheckConnectorBot } from '@/lib/daemon-client'
 import { useAppUpdateStore } from '@/state/app-update-store'
 import { useAutomationsStore } from '@/state/automations-store'
 import { useConnectorsStore } from '@/state/connectors-store'
@@ -43,6 +43,30 @@ export function DaemonSyncBridge() {
   useEffect(() => {
     if (daemon) void useConnectorsStore.getState().hydrate(daemon)
   }, [daemon])
+
+  useEffect(() => {
+    const unsubscribe = window.cowooDesktop?.onSystemResume(() => {
+      const currentDaemon = useWorkspaceStore.getState().daemon
+      if (!currentDaemon) return
+      void useConnectorsStore
+        .getState()
+        .hydrate(currentDaemon)
+        .then(() => {
+          const feishu = useConnectorsStore.getState().providers.feishu
+          if (!feishu) return
+          const enabledBots = [
+            ...(feishu.defaultBot?.enabled ? [feishu.defaultBot] : []),
+            ...feishu.agentBots.filter((bot) => bot.enabled)
+          ]
+          for (const bot of enabledBots) {
+            void recheckConnectorBot(currentDaemon, 'feishu', bot.id).catch(() => undefined)
+          }
+        })
+    })
+    return () => {
+      unsubscribe?.()
+    }
+  }, [])
 
   useEffect(() => {
     void hydrateUpdateState()

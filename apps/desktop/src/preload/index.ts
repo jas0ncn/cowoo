@@ -45,6 +45,11 @@ export type LocalFileInspection =
       readonly reason: 'not_found' | 'permission'
     }
 
+export interface StayAwakeState {
+  readonly enabled: boolean
+  readonly startedAt: number | null
+}
+
 export interface CowooDesktopBridge {
   platform: NodeJS.Platform
   getDaemonConnection(): Promise<DaemonRuntimeInfo>
@@ -74,6 +79,9 @@ export interface CowooDesktopBridge {
   onNotificationClicked(listener: (payload: NotificationClick) => void): () => void
   getNotificationPermission(): Promise<NotificationPermissionStatus>
   requestNotificationPermission(): Promise<NotificationPermissionStatus>
+  getStayAwake(): Promise<StayAwakeState>
+  setStayAwake(enabled: boolean): Promise<StayAwakeState>
+  onSystemResume(listener: () => void): () => void
   browser: {
     ensureTab(tabId: string, url: string): Promise<BrowserTabState | null>
     navigate(tabId: string, url: string): Promise<BrowserTabState | null>
@@ -174,6 +182,13 @@ const bridge: CowooDesktopBridge = {
   },
   getNotificationPermission: () => ipcRenderer.invoke('cowoo:get-notification-permission'),
   requestNotificationPermission: () => ipcRenderer.invoke('cowoo:request-notification-permission'),
+  getStayAwake: () => ipcRenderer.invoke('cowoo:get-stay-awake'),
+  setStayAwake: (enabled) => ipcRenderer.invoke('cowoo:set-stay-awake', enabled),
+  onSystemResume: (listener) => {
+    const wrapped = () => listener()
+    ipcRenderer.on('cowoo:system-resume', wrapped)
+    return () => ipcRenderer.off('cowoo:system-resume', wrapped)
+  },
   browser: {
     ensureTab: (tabId, url) => ipcRenderer.invoke('cowoo:browser-ensure-tab', tabId, url),
     navigate: (tabId, url) => ipcRenderer.invoke('cowoo:browser-navigate', tabId, url),

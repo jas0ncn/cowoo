@@ -5,7 +5,17 @@ import {
   UiLanguageSchema,
   type AppUpdateState
 } from '@cowoo/shared'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  powerMonitor,
+  powerSaveBlocker,
+  screen,
+  shell
+} from 'electron'
 import { BrowserPolicyController } from './browser/browser-policy-controller.js'
 import { BrowserViewManager } from './browser/browser-view-manager.js'
 import {
@@ -21,6 +31,7 @@ import { setMainUiLanguage } from './i18n/main-i18n.js'
 import { inspectLocalFiles } from './inspect-local-files.js'
 import { registerAppMenu } from './menu/register-app-menu.js'
 import { registerNotificationIpc } from './notifications/register-notification-ipc.js'
+import { registerStayAwakeIpc, StayAwakeController } from './stay-awake-controller.js'
 import { AppUpdaterController } from './updater/app-updater.js'
 import { UsageStatistics } from './usage-statistics.js'
 
@@ -50,6 +61,8 @@ registerDaemonLogExport(() => mainWindow)
 registerFileManagerIpc(() => mainWindow)
 registerHtmlBrowserIpc(() => mainWindow)
 registerNotificationIpc(() => mainWindow)
+const stayAwake = new StayAwakeController(powerSaveBlocker)
+registerStayAwakeIpc(stayAwake, () => mainWindow)
 const browserViewManager = new BrowserViewManager(() => mainWindow)
 const browserPolicyController = new BrowserPolicyController(() => mainWindow)
 
@@ -64,6 +77,14 @@ function broadcastUpdateState(state: AppUpdateState): void {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) {
       win.webContents.send('cowoo:update-state', state)
+    }
+  }
+}
+
+function broadcastSystemResume(): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send('cowoo:system-resume')
     }
   }
 }
@@ -280,6 +301,7 @@ void app.whenReady().then(async () => {
 
   createMainWindow()
   updater.start()
+  stayAwake.attachPowerMonitor(powerMonitor, broadcastSystemResume)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -293,6 +315,10 @@ app.on('before-quit', () => {
   browserViewManager.dispose()
   updater.stop()
   supervisor.stopOwnedDaemon()
+})
+
+app.on('will-quit', () => {
+  stayAwake.dispose()
 })
 
 app.on('window-all-closed', () => {

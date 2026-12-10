@@ -942,7 +942,15 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage."
+    "error_unknown": "Unable to read engine usage.",
+    "stayAwakeActive": "Activo",
+    "stayAwakeOffTitle": "Mantener activo",
+    "stayAwakeOffBadge": "Desactivado",
+    "stayAwakeOffDesc": "Evita la suspensión por inactividad para que Cowoo y los conectores remotos sigan en línea tras bloquear la pantalla. La pantalla puede apagarse; cerrar la tapa sí suspende el equipo.",
+    "stayAwakeOnTitle": "Manteniendo activo",
+    "stayAwakeOnDesc": "La suspensión por inactividad está desactivada para mantener Cowoo y los conectores remotos en línea al bloquear la pantalla.",
+    "stayAwakeOnHint": "Permite bloqueo · Se libera al cerrar la tapa o salir",
+    "stayAwakeClickOff": "Clic para desactivar"
   },
   "notifications": {
     "someThread": "una conversación",

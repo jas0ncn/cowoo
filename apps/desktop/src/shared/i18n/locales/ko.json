@@ -938,7 +938,15 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage."
+    "error_unknown": "Unable to read engine usage.",
+    "stayAwakeActive": "깨어 있음",
+    "stayAwakeOffTitle": "절전 방지",
+    "stayAwakeOffBadge": "꺼짐",
+    "stayAwakeOffDesc": "유휴 절전을 방지해 화면을 잠근 뒤에도 Cowoo와 원격 커넥터를 온라인으로 유지합니다. 화면 끄기·잠금은 정상 동작하며 덮개를 닫으면 절전됩니다.",
+    "stayAwakeOnTitle": "절전 방지 중",
+    "stayAwakeOnDesc": "유휴 절전이 방지되어 화면 잠금 후에도 Cowoo와 원격 커넥터가 온라인으로 유지됩니다.",
+    "stayAwakeOnHint": "화면 잠금 가능 · 덮개 닫힘/종료 시 해제",
+    "stayAwakeClickOff": "클릭하여 끄기"
   },
   "notifications": {
     "someThread": "어느 대화",

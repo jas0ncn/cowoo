@@ -938,7 +938,15 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage."
+    "error_unknown": "Unable to read engine usage.",
+    "stayAwakeActive": "Aktif",
+    "stayAwakeOffTitle": "Tetap Aktif",
+    "stayAwakeOffBadge": "Mati",
+    "stayAwakeOffDesc": "Cegah tidur otomatis agar Cowoo dan konektor jarak jauh tetap online setelah layar dikunci. Layar tetap bisa mati; menutup laptop tetap akan membuatnya tidur.",
+    "stayAwakeOnTitle": "Menjaga Tetap Aktif",
+    "stayAwakeOnDesc": "Tidur otomatis dicegah sehingga Cowoo dan konektor jarak jauh tetap online setelah layar dikunci.",
+    "stayAwakeOnHint": "Layar boleh dikunci · Otomatis lepas saat tutup atau keluar",
+    "stayAwakeClickOff": "Klik untuk mematikan"
   },
   "notifications": {
     "someThread": "sebuah percakapan",

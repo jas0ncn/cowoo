@@ -946,7 +946,15 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage."
+    "error_unknown": "Unable to read engine usage.",
+    "stayAwakeActive": "Активен",
+    "stayAwakeOffTitle": "Не засыпать",
+    "stayAwakeOffBadge": "Выкл",
+    "stayAwakeOffDesc": "Предотвращает переход в сон при простое, чтобы Cowoo и удалённые каналы оставались онлайн после блокировки экрана. Экран может гаснуть; закрытие крышки усыпит компьютер.",
+    "stayAwakeOnTitle": "Режим активности",
+    "stayAwakeOnDesc": "Сон при простое отключён — Cowoo и удалённые каналы остаются онлайн после блокировки экрана.",
+    "stayAwakeOnHint": "Блокировка экрана работает · Сброс при закрытии крышки или выходе",
+    "stayAwakeClickOff": "Нажмите, чтобы выключить"
   },
   "notifications": {
     "someThread": "беседа",

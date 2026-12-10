@@ -938,7 +938,15 @@
     "error_cli_unavailable": "Engine CLI executable was not found.",
     "error_unsupported_cli_version": "CLI version is too old to query usage safely. Please upgrade.",
     "error_network": "Unable to reach usage endpoint.",
-    "error_unknown": "Unable to read engine usage."
+    "error_unknown": "Unable to read engine usage.",
+    "stayAwakeActive": "Awake",
+    "stayAwakeOffTitle": "Keep Awake",
+    "stayAwakeOffBadge": "Off",
+    "stayAwakeOffDesc": "Prevent idle sleep so Cowoo and remote connectors stay online after locking your screen. Display can still sleep; closing the lid will still sleep.",
+    "stayAwakeOnTitle": "Keeping Awake",
+    "stayAwakeOnDesc": "Prevents idle sleep so Cowoo and remote connectors stay online after locking your screen.",
+    "stayAwakeOnHint": "Display may lock · Lid close or quit releases",
+    "stayAwakeClickOff": "Click to turn off"
   },
   "notifications": {
     "someThread": "a conversation",
