@@ -128,7 +128,6 @@ export function useTimelineScrollAnchor({
   // Entry snapshot + P2 (unread start with 20px top breathing gap) / P3 (bottom).
   useLayoutEffect(() => {
     if (!historyReady || !threadId || positionedRef.current) return
-    if (pendingJump && pendingJump.threadId === threadId) return
 
     let snapshot = entrySnapshotRef.current
     if (!snapshotCapturedRef.current) {
@@ -185,7 +184,6 @@ export function useTimelineScrollAnchor({
     lockToRow,
     messages,
     onAutoFollowChange,
-    pendingJump,
     pinAnchorRow,
     rows,
     syncScrollMetrics,

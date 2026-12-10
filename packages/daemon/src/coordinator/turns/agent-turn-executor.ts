@@ -6,8 +6,7 @@ import {
   usageDuration,
   type Message,
   type TransportKind,
-  type UsageEvent,
-  type WorkingAgentItem
+  type UsageEvent
 } from '@cowoo/shared'
 import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import {
@@ -26,67 +25,8 @@ import {
   enrichTurnInputWithSessionContext,
   type ThreadTurnRequest
 } from './thread-turn-input.js'
-import type { ThreadTurnRunnerDeps } from './thread-turn-runner.js'
-
-export interface ActiveTurnRecord {
-  readonly threadId: string
-  readonly agentId: string
-  readonly agentName: string
-  readonly triggerMessageId?: string
-  engineStarted: boolean
-  readonly controller: AbortController
-  snapshot: Message
-  steered: boolean
-}
-
-export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {
-  private readonly tasks = new Set<Promise<void>>()
-  stopping = false
-
-  track(task: Promise<void>): void {
-    this.tasks.add(task)
-    void task.then(
-      () => this.tasks.delete(task),
-      () => this.tasks.delete(task)
-    )
-  }
-
-  listWorkingAgents(threadId: string, callerAgentId: string): WorkingAgentItem[] {
-    const working: WorkingAgentItem[] = []
-    for (const turn of this.values()) {
-      if (
-        turn.threadId !== threadId ||
-        turn.agentId === callerAgentId ||
-        !turn.engineStarted ||
-        turn.controller.signal.aborted ||
-        turn.snapshot.status !== 'streaming' ||
-        !turn.triggerMessageId
-      )
-        continue
-
-      working.push({
-        kind: 'agent_working',
-        agent_id: turn.agentId,
-        agent_name: turn.agentName,
-        trigger_message_id: turn.triggerMessageId
-      })
-    }
-    return working
-  }
-
-  async stop(): Promise<void> {
-    this.stopping = true
-    for (const turn of this.values()) turn.controller.abort(new Error('Daemon shutting down'))
-    await Promise.allSettled(this.tasks)
-  }
-}
-
-export function abortActiveTurn(entry: ActiveTurnRecord | undefined, threadId: string): boolean {
-  if (!entry || entry.threadId !== threadId || entry.controller.signal.aborted) return false
-  entry.steered = false
-  entry.controller.abort(new Error('Aborted by user'))
-  return true
-}
+import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
+import type { ActiveTurnRecord } from './active-agent-turns.js'
 
 export async function runStreamingAgentTurn(context: {
   readonly deps: ThreadTurnRunnerDeps
@@ -123,6 +63,7 @@ export async function runStreamingAgentTurn(context: {
       agentId: agent.id,
       agentName: agent.name,
       triggerMessageId: params.triggerMessageId,
+      transport: agent.transport,
       engineStarted: false,
       controller: abortController,
       snapshot: message,
@@ -201,6 +142,7 @@ export async function runStreamingAgentTurn(context: {
         .prepare('UPDATE messages SET turn_model = ? WHERE id = ?')
         .run(turnInput.model, message.id)
     }
+    record.input = turnInput
     record.engineStarted = true
     for await (const rawEvent of adapter.runTurn(turnInput)) {
       // The retry UI resumes a saved handle. A failed historical fork has no branch handle yet.
@@ -287,6 +229,7 @@ export async function runStreamingAgentTurn(context: {
     }
     message.completedAt = Date.now()
   } finally {
+    if (record?.steering) await record.steering.done
     abortController.abort()
     message.steps = []
     const firstPublication = deps.db

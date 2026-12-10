@@ -1,5 +1,5 @@
 import { engineMentionInput } from '../engine-mention-input.js'
-import { buildClaudeIsolationEnv, buildClaudePromptInput } from '../engine-image-blocks.js'
+import { buildClaudeIsolationEnv, buildClaudeUserMessage } from '../engine-image-blocks.js'
 export { buildClaudeIsolationEnv }
 import { randomUUID } from 'node:crypto'
 import { isAbsolute, resolve, sep } from 'node:path'
@@ -16,7 +16,13 @@ export {
 } from './claude-event-normalizer.js'
 import { sessionFailureReason, sessionResumeError } from '../session-resume-error.js'
 import { toSdkExtraArgsRecord } from '../cli-arg-parser.js'
-import type { AgentEngineAdapter, AgentTurnInput } from '../engine-adapter-contract.js'
+import type {
+  AgentEngineAdapter,
+  AgentTurnImageAttachment,
+  AgentTurnInput,
+  SteerTurnResult
+} from '../engine-adapter-contract.js'
+import { ClaudeUserStream } from './claude-user-stream.js'
 import { probeInstalledEngines } from '../engine-cli-probe.js'
 import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
 import {
@@ -63,12 +69,33 @@ export function toolTargetsReadonlyAttachmentDir(
 export class ClaudeSdkAdapter implements AgentEngineAdapter {
   readonly transport = 'claude-sdk' as const
   private readonly pendingInteractions = new InteractionWaiterMap()
+  private readonly activeTurns = new Map<
+    string,
+    {
+      stream: ClaudeUserStream
+      input: AgentTurnInput
+      sessionId: string
+    }
+  >()
   private cachedExecutable: { path: string; version?: string } | undefined
 
   constructor(
     private readonly log?: EngineLogWriter,
     private readonly onRateLimits?: (payload: Record<string, unknown>) => void
   ) {}
+
+  async steerTurn(
+    turnKey: string,
+    prompt: string,
+    cwd: string,
+    images?: readonly AgentTurnImageAttachment[]
+  ): Promise<SteerTurnResult> {
+    const turn = this.activeTurns.get(turnKey)
+    if (!turn?.stream.canSteer || turn.input.signal.aborted) return 'rejected'
+    const text = engineMentionInput(prompt, cwd, turn.input.singleMountName).text
+    const message = await buildClaudeUserMessage(text, images, turn.sessionId).catch(() => null)
+    return message && !turn.input.signal.aborted ? turn.stream.steer(message) : 'rejected'
+  }
 
   private async resolveClaudeExecutable(overridePath?: string) {
     const trimmed = overridePath?.trim()
@@ -246,14 +273,25 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
       let sdkStream: ReturnType<typeof query> | undefined
       let sessionId: string | undefined
       let producedOutput = false
+      let userStream: ClaudeUserStream | undefined
       try {
         diagnostics.mark('prompt')
-        const prompt = await buildClaudePromptInput(textPrompt, input.images, sourceId ?? '')
+        const initial = await buildClaudeUserMessage(textPrompt, input.images, sourceId ?? '')
+        userStream = new ClaudeUserStream(initial, () => {
+          channel.push({
+            type: 'error',
+            message: 'Claude did not report completion of the steering message.'
+          })
+          abortController.abort()
+        })
         diagnostics.mark('session_open')
-        sdkStream = query({ prompt, options })
+        sdkStream = query({ prompt: userStream.messages, options })
 
         for await (const sdkMsg of sdkStream) {
           const rawMsg = sdkMsg as Record<string, unknown>
+          const finalResult = userStream.observe(rawMsg)
+          if (finalResult && input.turnKey) this.activeTurns.delete(input.turnKey)
+          if (!finalResult && rawMsg['type'] === 'result') continue
           if (rawMsg['type'] === 'rate_limit_event') {
             this.onRateLimits?.(rawMsg)
           }
@@ -271,6 +309,9 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
                 diagnostics.mark('stream')
               }
               sessionId = evt.nativeSessionId
+              if (input.turnKey && !finalResult && userStream.canSteer) {
+                this.activeTurns.set(input.turnKey, { stream: userStream, input, sessionId })
+              }
             }
             if (evt.type === 'error') diagnostics.failed(evt.message)
             if (
@@ -286,14 +327,21 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
             channel.push(evt)
           }
         }
-        if (sessionId && !input.signal.aborted) {
+        if (
+          userStream.hasPendingSteer &&
+          !input.signal.aborted &&
+          !abortController.signal.aborted
+        ) {
+          throw new Error('Claude ended before reporting completion of the steering message.')
+        }
+        if (sessionId && !abortController.signal.aborted) {
           const info = await getSessionInfo(sessionId, { dir: input.cwd }).catch(() => undefined)
           const title =
             info?.customTitle || (info?.summary !== info?.firstPrompt ? info?.summary : undefined)
           if (title?.trim()) channel.push({ type: 'session_title', title })
         }
       } catch (error) {
-        if (!input.signal.aborted) {
+        if (!abortController.signal.aborted) {
           diagnostics.failed(error)
           const message = error instanceof Error ? error.message : String(error)
           channel.push(
@@ -305,6 +353,8 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
           )
         }
       } finally {
+        if (input.turnKey) this.activeTurns.delete(input.turnKey)
+        userStream?.close()
         input.signal.removeEventListener('abort', onAbort)
         sdkStream?.close()
         channel.close()

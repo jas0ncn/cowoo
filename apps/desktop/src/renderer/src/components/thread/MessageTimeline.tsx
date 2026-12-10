@@ -7,8 +7,7 @@ import {
 import { Loader2 } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useShallow } from 'zustand/react/shallow'
-import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
+import { usePendingHandoffSources } from '@/state/thread-handoffs-store'
 import { groupTimelineMessages, messageOrder } from '@/state/thread-message-order'
 import { EMPTY_MESSAGES, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
@@ -56,16 +55,14 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   )
   const messages = threadMessages ?? EMPTY_MESSAGES
   const order = useMemo(() => messageOrder(messages), [messages])
-  const pendingHandoffSources = useThreadHandoffsStore(
-    useShallow((s) =>
-      ((threadId && s.handoffsByThread[threadId]) || EMPTY_HANDOFFS)
-        .filter((item) => item.status === 'pending_confirm')
-        .map((item) => item.sourceMessageId)
-    )
-  )
+  const pendingHandoffSources = usePendingHandoffSources(threadId)
   const rows = useMemo(
     () => groupTimelineMessages(order, new Set(pendingHandoffSources)),
     [order, pendingHandoffSources]
+  )
+  const visibleMessages = useMemo(
+    () => rows.flatMap((row) => row.map(({ messageIndex }) => messages[messageIndex]!)),
+    [rows, messages]
   )
   const getItemKey = useCallback((index: number) => rows[index]?.[0]?.id ?? index, [rows])
   const isLoading = useThreadMessagesStore((s) =>
@@ -124,7 +121,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   const { entrySnapshot, settled, metrics, onScroll, jumpToMessage, jumpToBottom } =
     useTimelineScrollAnchor({
       threadId,
-      messages,
+      messages: visibleMessages,
       rows,
       historyReady,
       scrollRef,
@@ -222,7 +219,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
 
       <TimelineJumpControl
         threadId={threadId}
-        messages={messages}
+        messages={visibleMessages}
         rows={rows}
         entrySnapshot={entrySnapshot}
         settled={settled}

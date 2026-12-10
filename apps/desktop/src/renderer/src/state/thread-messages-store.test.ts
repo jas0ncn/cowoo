@@ -257,6 +257,29 @@ describe('useThreadMessagesStore', () => {
     expect(store().messagesByThread).not.toHaveProperty('thread-a')
   })
 
+  it('returns the future message ID without inserting a queued message into the timeline', async () => {
+    const queued = {
+      id: 'queued',
+      threadId: 'thread-a',
+      targetAgentId: 'agent-1',
+      content: 'Follow up',
+      createdAt: 1_000
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({ userMessage: null, agentMessage: null, queuedItems: [queued] })
+      )
+    )
+    const store = useThreadMessagesStore.getState
+    store().retainHistory(queued.threadId)
+
+    await expect(
+      store().sendMessage(DAEMON, queued.threadId, queued.targetAgentId, queued.content)
+    ).resolves.toBe(queued.id)
+    expect(store().messagesByThread[queued.threadId]).toEqual([])
+  })
+
   it('preserves row order and old snapshots across interleaved deltas and invalidates order on insert', () => {
     const original = [makeMessage({ id: 'a' }), makeMessage({ id: 'b' })]
     const order = messageOrder(original)

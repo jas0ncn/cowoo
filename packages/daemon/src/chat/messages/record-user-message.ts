@@ -2,7 +2,6 @@ import {
   resolveThreadAgent,
   type Agent,
   type DaemonWsEvent,
-  type Message,
   type SendMessageInput,
   type Thread
 } from '@cowoo/shared'
@@ -22,15 +21,32 @@ interface MessageRecordingDeps {
 }
 
 export function publishUserMessage(
-  deps: Pick<MessageRecordingDeps, 'db' | 'broadcast'>,
-  message: Message
-): void {
-  insertMessageRow(deps.db, message)
-  deps.broadcast({ kind: 'message_created', message })
+  deps: MessageRecordingDeps,
+  input: Pick<SendMessageInput, 'targetAgentId' | 'content' | 'attachments' | 'diffReferences'> & {
+    threadId: string
+  },
+  messageId?: string
+) {
+  const appendThreadTitlePrompt = !hasUserMessagesInThread(deps.db, input.threadId)
+  const userMessage = createUserMessage(
+    input.threadId,
+    input.targetAgentId,
+    input.content,
+    Date.now(),
+    input.attachments,
+    input.diffReferences
+  )
+  if (messageId) userMessage.id = messageId
+  insertMessageRow(deps.db, userMessage)
+  deps.broadcast({ kind: 'message_created', message: userMessage })
+
+  const touched = deps.repository.touchThreadUserMessage(input.threadId, userMessage.createdAt)
+  if (touched) deps.broadcast({ kind: 'thread_updated', thread: touched })
+  return { userMessage, appendThreadTitlePrompt, triggerMessageId: userMessage.id }
 }
 
-export function recordUserMessage(
-  deps: MessageRecordingDeps,
+export function prepareUserMessage(
+  deps: Pick<MessageRecordingDeps, 'engineSettingsStore'>,
   thread: Thread,
   teammates: readonly Agent[],
   input: SendMessageInput
@@ -48,22 +64,7 @@ export function recordUserMessage(
     [resolveThreadAgent(agent, thread)],
     input
   ).get(agent.id)
-  const isFirstUserMessage = !hasUserMessagesInThread(deps.db, thread.id)
-  const userMessage = createUserMessage(
-    thread.id,
-    agent.id,
-    input.content,
-    Date.now(),
-    input.attachments,
-    input.diffReferences
-  )
-  publishUserMessage(deps, userMessage)
-
-  const touched = deps.repository.touchThreadUserMessage(thread.id, userMessage.createdAt)
-  if (touched) deps.broadcast({ kind: 'thread_updated', thread: touched })
-
   return {
-    userMessage,
     agent,
     turn: {
       threadId: thread.id,
@@ -72,11 +73,8 @@ export function recordUserMessage(
       reasoning,
       attachments: input.attachments ?? [],
       diffReferences: input.diffReferences ?? [],
-      alreadyRecordedUserMessage: true,
-      triggerMessageId: userMessage.id,
       otherMentionedAgents:
-        mentions.length > 1 ? mentions.slice(1).map(({ name }) => name) : undefined,
-      appendThreadTitlePrompt: isFirstUserMessage
+        mentions.length > 1 ? mentions.slice(1).map(({ name }) => name) : undefined
     }
   }
 }

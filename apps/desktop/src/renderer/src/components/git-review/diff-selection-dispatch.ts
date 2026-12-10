@@ -115,12 +115,12 @@ export async function dispatchDiffInlineQuestion(
   const content = option.isDirectThread
     ? trimmed
     : `${formatStructuredAgentMention(option.agentName)} ${trimmed}`
-  const sent = await useThreadMessagesStore
+  const messageId = await useThreadMessagesStore
     .getState()
     .sendMessage(daemon, option.threadId, option.agentId, content, undefined, [], undefined, [
       ...quoteList
     ])
-  if (!sent) return null
-  useComposerDiffRefsStore.getState().jumpToMessage(option.threadId, sent.id)
-  return sent.id
+  if (!messageId) return null
+  useComposerDiffRefsStore.getState().jumpToMessage(option.threadId, messageId)
+  return messageId
 }

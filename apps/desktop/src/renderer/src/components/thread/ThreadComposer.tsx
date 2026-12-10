@@ -153,6 +153,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           threadId={threadId}
           agents={agents}
           isDirectChat={Boolean(directAgent)}
+          onError={setSendError}
         />
         <div
           {...containerHandlers}

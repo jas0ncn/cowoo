@@ -1,11 +1,58 @@
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import { describe, expect, it } from 'vitest'
+import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildClaudeIsolationEnv,
+  ClaudeSdkAdapter,
   createClaudeNormalizerState,
   normalizeClaudeSdkMessage,
   toolTargetsReadonlyAttachmentDir
 } from './claude-sdk-adapter.js'
+
+const { query } = vi.hoisted(() => ({ query: vi.fn() }))
+vi.mock('@anthropic-ai/claude-agent-sdk', () => ({ query, getSessionInfo: async () => undefined }))
+
+it('injects a high-priority prompt and keeps the SDK query open through an earlier result', async () => {
+  query.mockImplementationOnce(({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) => {
+    const messages = prompt[Symbol.asyncIterator]()
+    async function* respond() {
+      const first = (await messages.next()).value as SDKUserMessage
+      yield {
+        type: 'system',
+        subtype: 'init',
+        session_id: 'session',
+        user_message_uuids: [first.uuid]
+      }
+      const next = (await messages.next()).value as SDKUserMessage
+      expect(next).toMatchObject({
+        priority: 'now',
+        session_id: 'session',
+        message: { content: 'Change course' }
+      })
+      yield { type: 'result', session_id: 'session', user_message_uuid: first.uuid }
+      yield { type: 'command_lifecycle', state: 'queued', command_uuid: next.uuid }
+      yield { type: 'result', session_id: 'session', user_message_uuid: next.uuid }
+      expect((await messages.next()).done).toBe(true)
+    }
+    return Object.assign(respond(), { close: () => {} })
+  })
+  const adapter = new ClaudeSdkAdapter()
+  const turn = adapter.runTurn({
+    engine: 'claude',
+    turnKey: 'active',
+    executableOverride: '/mock/claude',
+    cwd: '/workspace',
+    systemContext: '',
+    prompt: 'Start',
+    signal: new AbortController().signal
+  })
+  const events = turn[Symbol.asyncIterator]()
+  expect((await events.next()).value).toEqual({ type: 'session_init', nativeSessionId: 'session' })
+  expect(await adapter.steerTurn('active', 'Change course', '/workspace')).toBe('accepted')
+  expect(await Array.fromAsync({ [Symbol.asyncIterator]: () => events })).toEqual([
+    { type: 'session_init', nativeSessionId: 'session' },
+    expect.objectContaining({ type: 'turn_complete' })
+  ])
+})
 
 describe('ClaudeSdkAdapter normalization & isolation', () => {
   it('forces CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 in subprocess env', () => {

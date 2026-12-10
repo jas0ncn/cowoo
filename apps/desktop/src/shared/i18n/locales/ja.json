@@ -256,6 +256,7 @@
     "jumpToBottom": "一番下に移動",
     "noMentionMatches": "一致する項目がありません",
     "queuedHeader": "キュー ({{count}})",
+    "steerUncertain": "エンジンから受信確認がありません。再送する前に応答があったか確認してください。",
     "steer": "ガイド",
     "copyCode": "コードをコピー",
     "copyCodeFailed": "コードをコピーできませんでした",

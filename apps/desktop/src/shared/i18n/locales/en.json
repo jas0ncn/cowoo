@@ -256,6 +256,7 @@
     "jumpToBottom": "Jump to bottom",
     "noMentionMatches": "No matches",
     "queuedHeader": "Queued ({{count}})",
+    "steerUncertain": "The engine did not confirm delivery. Check whether it responded before sending again.",
     "steer": "Steer",
     "copyMarkdown": "Copy markdown",
     "copiedMarkdown": "Copied",

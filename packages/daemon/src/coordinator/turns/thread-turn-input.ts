@@ -102,6 +102,28 @@ export function formatDiffReferencesPromptContext(
   return `Referenced Git Diff Context:\n\n${blocks.join('\n\n')}`
 }
 
+export async function buildThreadTurnPrompt(
+  deps: ThreadTurnRunnerDeps,
+  params: Omit<ThreadTurnRequest, 'agentMessage'>
+): Promise<string> {
+  const { thread, agent } = params
+  const openingRequest = openingRequestForTitle(deps.db, thread.id, agent.id)
+  const diffContext = formatDiffReferencesPromptContext(params.diffReferences)
+  const fileAttachments = params.fileAttachments ?? []
+  const attachmentContext = await buildAttachmentPromptContext(fileAttachments)
+  const rawPrompt = composeTurnPromptParts({
+    diffContext,
+    attachmentContext,
+    prompt: params.prompt,
+    hasFileAttachments: fileAttachments.length > 0
+  })
+  return appendTurnSystemNotes(rawPrompt, {
+    agentName: agent.name,
+    includeThreadTitle: Boolean(params.appendThreadTitlePrompt && openingRequest),
+    otherMentionedAgents: params.otherMentionedAgents
+  })
+}
+
 export async function buildThreadTurnInput(
   deps: ThreadTurnRunnerDeps,
   params: ThreadTurnRequest,
@@ -122,21 +144,8 @@ export async function buildThreadTurnInput(
     ensureProjectWorkspace(deps.paths, project.id, project.repos)
   }
 
-  const openingRequest = openingRequestForTitle(deps.db, thread.id, agent.id)
-  const diffContext = formatDiffReferencesPromptContext(params.diffReferences)
+  const prompt = await buildThreadTurnPrompt(deps, params)
   const fileAttachments = params.fileAttachments ?? []
-  const attachmentContext = await buildAttachmentPromptContext(fileAttachments)
-  const rawPrompt = composeTurnPromptParts({
-    diffContext,
-    attachmentContext,
-    prompt: params.prompt,
-    hasFileAttachments: fileAttachments.length > 0
-  })
-  const prompt = appendTurnSystemNotes(rawPrompt, {
-    agentName: agent.name,
-    includeThreadTitle: Boolean(params.appendThreadTitlePrompt && openingRequest),
-    otherMentionedAgents: params.otherMentionedAgents
-  })
   const attachmentDir = threadAttachmentsDir(deps.paths, thread.id)
   const readonlyAttachmentDir =
     fileAttachments.length > 0 || (params.images?.length ?? 0) > 0 || existsSync(attachmentDir)

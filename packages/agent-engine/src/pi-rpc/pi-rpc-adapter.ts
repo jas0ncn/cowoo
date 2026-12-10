@@ -5,12 +5,17 @@ import { join } from 'node:path'
 import type { InteractionResponseInput, UnifiedAgentEvent } from '@cowoo/shared'
 import { z } from 'zod'
 import { AsyncEventChannel } from '../async-event-channel.js'
-import type { AgentEngineAdapter, AgentTurnInput } from '../engine-adapter-contract.js'
+import type {
+  AgentEngineAdapter,
+  AgentTurnImageAttachment,
+  AgentTurnInput,
+  SteerTurnResult
+} from '../engine-adapter-contract.js'
 import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
 import { sessionResumeError } from '../session-resume-error.js'
 import { PiStreamEvents, routePiDialog } from './pi-event-normalizer.js'
 import { configurePiModel, PI_RPC_ARGS } from './pi-models.js'
-import { PiRpcClient } from './pi-rpc-client.js'
+import { PiRpcClient, PiRpcRejectedError } from './pi-rpc-client.js'
 import { preparePiMcp } from './pi-rpc-mcp.js'
 import {
   formatPiSessionHandle,
@@ -24,14 +29,53 @@ const TURN_TIMEOUT_MS = 30 * 60_000
 const DIALOG_TIMEOUT_MS = 2 * 60_000
 const SAFE_ARGS = new Set(['--no-skills', '--no-prompt-templates', '--no-themes'])
 
+function piImages(images: readonly AgentTurnImageAttachment[] | undefined, signal: AbortSignal) {
+  return Promise.all(
+    (images ?? []).map(async ({ path, mimeType }) => ({
+      type: 'image',
+      mimeType,
+      data: (await readFile(path, { signal })).toString('base64')
+    }))
+  )
+}
+
 export class PiRpcAdapter implements AgentEngineAdapter {
   readonly transport = 'pi-rpc' as const
+  private readonly activeTurns = new Map<
+    string,
+    { client: PiRpcClient; signal: AbortSignal; ask: boolean }
+  >()
   private readonly dialogs = new Map<
     string,
     (response?: InteractionResponseInput) => Promise<void>
   >()
 
   constructor(private readonly log?: EngineLogWriter) {}
+
+  async steerTurn(
+    turnKey: string,
+    prompt: string,
+    _cwd: string,
+    attachments?: readonly AgentTurnImageAttachment[]
+  ): Promise<SteerTurnResult> {
+    const turn = this.activeTurns.get(turnKey)
+    if (!turn || turn.signal.aborted) return 'rejected'
+    const images = await piImages(attachments, turn.signal).catch(() => null)
+    if (!images || turn.signal.aborted || this.activeTurns.get(turnKey) !== turn) return 'rejected'
+    try {
+      await turn.client.request(
+        'steer',
+        {
+          message: turn.ask && prompt.startsWith('/') ? `User request:\n${prompt}` : prompt,
+          ...(images.length > 0 && { images })
+        },
+        10_000
+      )
+      return 'accepted'
+    } catch (error) {
+      return error instanceof PiRpcRejectedError ? 'rejected' : 'uncertain'
+    }
+  }
 
   async *runTurn(input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
     const events = new AsyncEventChannel<UnifiedAgentEvent>()
@@ -71,8 +115,15 @@ export class PiRpcAdapter implements AgentEngineAdapter {
     let rpcFailure: Error | undefined
     let timeout: ReturnType<typeof setTimeout> | undefined
     const settled = Promise.withResolvers<{ aborted?: boolean }>()
+    const turnKey = input.turnKey
+    let finished = false
+    const finish = (result: { aborted?: boolean }) => {
+      finished = true
+      if (turnKey) this.activeTurns.delete(turnKey)
+      settled.resolve(result)
+    }
     const abort = () => {
-      settled.resolve({ aborted: true })
+      finish({ aborted: true })
       for (const id of dialogIds)
         void this.dialogs
           .get(id)?.()
@@ -179,11 +230,11 @@ export class PiRpcAdapter implements AgentEngineAdapter {
           if (!prompted) return
 
           stream.observe(event)
-          if (event.type === 'agent_settled') settled.resolve({ aborted: event.aborted === true })
+          if (event.type === 'agent_settled') finish({ aborted: event.aborted === true })
         },
         (error) => {
           rpcFailure = error
-          settled.resolve({})
+          finish({})
         }
       )
       rpc = client
@@ -208,13 +259,7 @@ export class PiRpcAdapter implements AgentEngineAdapter {
           })
       }
       await bridge?.verify(client)
-      const images = await Promise.all(
-        (input.images ?? []).map(async ({ path, mimeType }) => ({
-          type: 'image',
-          mimeType,
-          data: (await readFile(path, { signal })).toString('base64')
-        }))
-      )
+      const images = await piImages(input.images, signal)
 
       diagnostics.mark('prompt')
       prompted = true
@@ -235,9 +280,10 @@ export class PiRpcAdapter implements AgentEngineAdapter {
 
       const { disposition } = acceptance.data
       if (disposition !== 'handled') {
+        if (turnKey && !finished) this.activeTurns.set(turnKey, { client, signal, ask })
         timeout = setTimeout(() => {
           rpcFailure = new Error('Pi did not finish within the turn timeout.')
-          settled.resolve({})
+          finish({})
         }, TURN_TIMEOUT_MS)
         const result = await settled.promise
         if (rpcFailure) throw rpcFailure
@@ -273,6 +319,7 @@ export class PiRpcAdapter implements AgentEngineAdapter {
         emit({ type: 'error', message })
       }
     } finally {
+      if (turnKey) this.activeTurns.delete(turnKey)
       if (timeout) clearTimeout(timeout)
       signal.removeEventListener('abort', abort)
       const cancelledDialogs = [...dialogIds].map((id) => this.dialogs.get(id)?.())

@@ -256,6 +256,7 @@
     "jumpToBottom": "跳到底部",
     "noMentionMatches": "没有匹配项",
     "queuedHeader": "排队中 ({{count}})",
+    "steerUncertain": "引擎未确认收到消息。请先确认是否已有回复，再决定是否重发。",
     "steer": "引导",
     "copyMarkdown": "复制 Markdown",
     "copiedMarkdown": "已复制",

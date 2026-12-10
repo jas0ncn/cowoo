@@ -256,6 +256,7 @@
     "jumpToBottom": "跳至底部",
     "noMentionMatches": "沒有符合的項目",
     "queuedHeader": "排隊中 ({{count}})",
+    "steerUncertain": "引擎未確認收到訊息。請先確認是否已有回覆，再決定是否重送。",
     "steer": "引導",
     "copyMarkdown": "複製 Markdown",
     "copiedMarkdown": "已複製",

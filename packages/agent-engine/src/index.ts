@@ -7,7 +7,8 @@ export type {
   AgentTurnImageAttachment,
   AgentTurnInput,
   EngineMcpStdioSpec,
-  SessionHandle
+  SessionHandle,
+  SteerTurnResult
 } from './engine-adapter-contract.js'
 export { checkEngineUpdates, probeInstalledEngines } from './engine-cli-probe.js'
 export { STANDARD_APPROVAL_OPTIONS } from './engine-interaction-normalizer.js'

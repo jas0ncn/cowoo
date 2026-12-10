@@ -16,14 +16,17 @@ export function buildClaudeIsolationEnv(
   return merged
 }
 
-export async function buildClaudePromptInput(
+export async function buildClaudeUserMessage(
   text: string,
   images: readonly AgentTurnImageAttachment[] | undefined,
   sessionId: string
-): Promise<string | AsyncIterable<SDKUserMessage>> {
-  if (!images || images.length === 0) {
-    return text
+): Promise<SDKUserMessage> {
+  const message = {
+    type: 'user' as const,
+    parent_tool_use_id: null,
+    session_id: sessionId
   }
+  if (!images?.length) return { ...message, message: { role: 'user', content: text } }
   const content: Array<
     | {
         type: 'image'
@@ -48,17 +51,7 @@ export async function buildClaudePromptInput(
     content.push({ type: 'text', text })
   }
 
-  const userMessage: SDKUserMessage = {
-    type: 'user',
-    message: { role: 'user', content },
-    parent_tool_use_id: null,
-    session_id: sessionId
-  }
-
-  async function* singleTurn(): AsyncIterable<SDKUserMessage> {
-    yield userMessage
-  }
-  return singleTurn()
+  return { ...message, message: { role: 'user', content } }
 }
 
 export async function buildAcpPromptBlocks(

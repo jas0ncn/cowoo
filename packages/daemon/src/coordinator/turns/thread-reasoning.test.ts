@@ -94,7 +94,7 @@ it('uses the first structured recipient and preserves its reasoning through queu
       }
       yield { type: 'turn_complete' }
     })
-  const steer = vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue(true)
+  const steer = vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue('accepted')
   const send = (targetAgentId: string, content: string) => ({
     threadId: thread.id,
     targetAgentId,
@@ -151,9 +151,120 @@ it('uses the first structured recipient and preserves its reasoning through queu
   }
 })
 
+it.each(['accepted', 'uncertain'] as const)(
+  'does not replay a native steer when its delivery is %s as the active turn finishes',
+  async (delivery) => {
+    const { runner, thread, a } = setup()
+    const finish = Promise.withResolvers<void>()
+    const receipt = Promise.withResolvers<typeof delivery>()
+    const adapter = vi
+      .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+      .mockImplementation(async function* () {
+        await finish.promise
+        yield { type: 'turn_complete' }
+      })
+    const steer = vi
+      .spyOn(CodexAppServerAdapter.prototype, 'steerTurn')
+      .mockReturnValue(receipt.promise)
+    const send = (text: string) =>
+      runner.sendUserMessage({
+        threadId: thread.id,
+        targetAgentId: a.id,
+        content: `<mention>@${a.name}</mention> ${text}`
+      })
+
+    try {
+      const first = send('Start').agentMessage!
+      await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(1))
+      const { queuedItems, userMessage } = send('Change course')
+      const queued = queuedItems[0]!
+      const queueId = queued.id
+      expect(userMessage).toBeNull()
+      expect(runner.listThreadMessages(thread.id).map(({ id }) => id)).not.toContain(queueId)
+      const steering = runner.steerQueuedTurn(thread.id, queueId)
+      await vi.waitFor(() =>
+        expect(steer).toHaveBeenCalledWith(
+          expect.any(String),
+          queued.content,
+          expect.any(String),
+          []
+        )
+      )
+      expect(runner.removeQueuedTurn(thread.id, queueId)).toBe(false)
+      finish.resolve()
+      await vi.waitFor(() => expect(runner.activeMessageSnapshot(first).status).toBe('done'))
+      expect(runner.listThreadQueue(thread.id)).toHaveLength(1)
+      expect(runner.listThreadMessages(thread.id).map(({ id }) => id)).not.toContain(queueId)
+      receipt.resolve(delivery)
+      await expect(steering).resolves.toEqual({ steered: delivery === 'accepted' })
+      await vi.waitFor(() =>
+        expect(runner.listThreadMessages(thread.id).find(({ id }) => id === first.id)?.status).toBe(
+          'done'
+        )
+      )
+      expect(runner.listThreadQueue(thread.id)).toEqual([])
+      expect(runner.listThreadMessages(thread.id).filter(({ id }) => id === queueId)).toEqual([
+        expect.objectContaining({ senderType: 'user', content: queued.content })
+      ])
+      expect(
+        runner.listThreadMessages(thread.id).filter(({ turnAnchor }) => turnAnchor)
+      ).toHaveLength(1)
+      expect(adapter.mock.calls[0]?.[0].signal.reason?.message).not.toBe('Steered by user')
+      expect(adapter).toHaveBeenCalledTimes(1)
+    } finally {
+      finish.resolve()
+      receipt.resolve(delivery)
+      await runner.stop()
+    }
+  }
+)
+
+it('publishes queued messages only on dispatch and drops removed messages', async () => {
+  const { runner, thread, a } = setup()
+  const firstTurn = Promise.withResolvers<void>()
+  vi.spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementationOnce(async function* () {
+      await firstTurn.promise
+      yield { type: 'turn_complete' }
+    })
+    .mockImplementation(async function* () {
+      yield { type: 'turn_complete' }
+    })
+  const send = (text: string) =>
+    runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: a.id,
+      content: `<mention>@${a.name}</mention> ${text}`
+    })
+  try {
+    const initial = send('Start').userMessage!
+    const dropped = send('Remove this').queuedItems[0]!
+    const queued = send('Continue').queuedItems[0]!
+    expect(runner.removeQueuedTurn(thread.id, dropped.id)).toBe(true)
+    expect(
+      runner
+        .listThreadMessages(thread.id)
+        .filter(({ senderType }) => senderType === 'user')
+        .map(({ id }) => id)
+    ).toEqual([initial.id])
+    firstTurn.resolve()
+    await vi.waitFor(() => {
+      expect(
+        runner
+          .listThreadMessages(thread.id)
+          .filter(({ senderType }) => senderType === 'user')
+          .map(({ id }) => id)
+      ).toEqual([initial.id, queued.id])
+    })
+  } finally {
+    firstTurn.resolve()
+    await runner.stop()
+  }
+})
+
 it('discards native draft text and resumes in a new turn after steering', async () => {
   const { runner, thread, a } = setup()
-  vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue(true)
+  vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue('rejected')
   const adapter = vi
     .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
     .mockImplementationOnce(async function* ({ signal }) {

@@ -263,6 +263,7 @@
     "jumpToBottom": "Ir al final",
     "noMentionMatches": "No hay coincidencias",
     "queuedHeader": "En cola ({{count}})",
+    "steerUncertain": "El motor no confirmó la entrega. Comprueba si respondió antes de volver a enviarlo.",
     "steer": "Guiar",
     "copyCode": "Copiar código",
     "copyCodeFailed": "No se pudo copiar el código",

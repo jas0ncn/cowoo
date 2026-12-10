@@ -256,6 +256,7 @@
     "jumpToBottom": "Ke bagian bawah",
     "noMentionMatches": "Tidak ada yang cocok",
     "queuedHeader": "Antrean ({{count}})",
+    "steerUncertain": "Mesin belum mengonfirmasi penerimaan pesan. Periksa apakah sudah ada balasan sebelum mengirim ulang.",
     "steer": "Arahkan",
     "copyCode": "Salin kode",
     "copyCodeFailed": "Tidak dapat menyalin kode",

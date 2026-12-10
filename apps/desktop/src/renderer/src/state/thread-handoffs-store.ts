@@ -1,8 +1,19 @@
 import type { DaemonRuntimeInfo, HandoffEvent } from '@cowoo/shared'
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import { daemonFetch } from '../lib/daemon-client'
 
 export const EMPTY_HANDOFFS: readonly HandoffEvent[] = []
+
+export function usePendingHandoffSources(threadId: string | null): readonly string[] {
+  return useThreadHandoffsStore(
+    useShallow((state) =>
+      ((threadId && state.handoffsByThread[threadId]) || EMPTY_HANDOFFS)
+        .filter((item) => item.status === 'pending_confirm')
+        .map((item) => item.sourceMessageId)
+    )
+  )
+}
 
 function upsertHandoff(list: readonly HandoffEvent[], incoming: HandoffEvent): HandoffEvent[] {
   const index = list.findIndex((item) => item.id === incoming.id)

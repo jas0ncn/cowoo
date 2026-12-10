@@ -120,7 +120,7 @@ Archiving removes the agent from workspace rosters, mentions, and handoff target
 
 ### 5.1 Structured Agent Mentions
 
-The task-thread composer uses `@` to select an agent. The first addressed mention in body order receives the human message. Users can address an agent through the picker or by typing a known `@Name` anywhere in prose. Plain mentions in prose retain their agent color. Direct chats have a fixed recipient. Busy recipients queue work while the human's message appears immediately.
+The task-thread composer uses `@` to select an agent. The first addressed mention in body order receives the human message. Users can address an agent through the picker or by typing a known `@Name` anywhere in prose. Plain mentions in prose retain their agent color. Direct chats have a fixed recipient. A message for a busy recipient stays in the composer queue until dispatch. The user can steer it into the active turn or let it start when the recipient becomes available.
 
 ### 5.2 Agent Publications and Activity
 
