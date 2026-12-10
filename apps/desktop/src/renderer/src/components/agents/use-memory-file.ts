@@ -28,6 +28,12 @@ export function useMemoryFile(agentId: string) {
   // Last content known to be on disk; a mismatch at save time means someone else wrote the file.
   const base = useRef<string | null>(null)
   const latest = useRef({ file, draft })
+  const requestedFile = useRef(MEMORY_INDEX)
+  const requestVersion = useRef(0)
+  const saving = useRef<Promise<boolean> | null>(null)
+  const selecting = useRef(false)
+  const statusRef = useRef(status)
+  statusRef.current = status
   latest.current = { file, draft }
 
   const read = useCallback(
@@ -44,24 +50,38 @@ export function useMemoryFile(agentId: string) {
   )
 
   const write = useCallback(
-    async (target: string, content: string, force = false) => {
-      if (!daemon || base.current === null || content === base.current) return
-      setStatus('saving')
-      setError('')
-      try {
-        if (!force && (await read(target)) !== base.current) {
-          setStatus('conflict')
-          return
+    async (target: string, content: string, force = false): Promise<boolean> => {
+      if (saving.current) {
+        if (!(await saving.current)) return false
+      }
+      if (!daemon || base.current === null) return false
+      if (content === base.current) return true
+      const operation = (async () => {
+        setStatus('saving')
+        setError('')
+        try {
+          if (!force && (await read(target)) !== base.current) {
+            setStatus('conflict')
+            return false
+          }
+          await daemonFetch(daemon, memoryUrl(agentId, target), {
+            method: 'PUT',
+            body: JSON.stringify(target === MEMORY_INDEX ? { memoryIndexMd: content } : { content })
+          })
+          if (requestedFile.current === target) base.current = content
+          setStatus('saved')
+          return true
+        } catch (failure) {
+          setStatus('error')
+          setError(failure instanceof Error ? failure.message : String(failure))
+          return false
         }
-        await daemonFetch(daemon, memoryUrl(agentId, target), {
-          method: 'PUT',
-          body: JSON.stringify(target === MEMORY_INDEX ? { memoryIndexMd: content } : { content })
-        })
-        if (latest.current.file === target) base.current = content
-        setStatus('saved')
-      } catch (failure) {
-        setStatus('error')
-        setError(failure instanceof Error ? failure.message : String(failure))
+      })()
+      saving.current = operation
+      try {
+        return await operation
+      } finally {
+        if (saving.current === operation) saving.current = null
       }
     },
     [daemon, agentId, read]
@@ -69,17 +89,21 @@ export function useMemoryFile(agentId: string) {
 
   const open = useCallback(
     async (target: string) => {
+      const version = ++requestVersion.current
+      requestedFile.current = target
       setStatus('loading')
       setError('')
       base.current = null
       setFile(target)
       try {
         const content = await read(target)
-        if (latest.current.file !== target) return
+        if (requestVersion.current !== version) return
         base.current = content
+        latest.current = { file: target, draft: content }
         setDraft(content)
         setStatus('idle')
       } catch (failure) {
+        if (requestVersion.current !== version) return
         setStatus('error')
         setError(failure instanceof Error ? failure.message : String(failure))
       }
@@ -92,7 +116,15 @@ export function useMemoryFile(agentId: string) {
   }, [open])
 
   useEffect(() => {
-    if (status === 'conflict' || base.current === null || draft === base.current) return
+    if (
+      status === 'conflict' ||
+      status === 'error' ||
+      status === 'loading' ||
+      status === 'saving' ||
+      base.current === null ||
+      draft === base.current
+    )
+      return
     const timer = setTimeout(() => void write(file, draft), AUTOSAVE_DELAY_MS)
     return () => clearTimeout(timer)
   }, [file, draft, status, write])
@@ -100,15 +132,23 @@ export function useMemoryFile(agentId: string) {
   // Flush the pending edit when the editor closes so the debounce never drops it.
   useEffect(
     () => () => {
-      void write(latest.current.file, latest.current.draft)
+      if (statusRef.current !== 'conflict') void write(latest.current.file, latest.current.draft)
     },
     [write]
   )
 
   const select = async (target: string) => {
-    if (target === file) return
-    if (status !== 'conflict') await write(file, draft)
-    await open(target)
+    if (target === file || selecting.current || status === 'loading' || status === 'conflict')
+      return
+    selecting.current = true
+    try {
+      while (base.current !== null && latest.current.draft !== base.current) {
+        if (!(await write(file, latest.current.draft))) return
+      }
+      await open(target)
+    } finally {
+      selecting.current = false
+    }
   }
 
   return {
@@ -117,9 +157,10 @@ export function useMemoryFile(agentId: string) {
     draft,
     status,
     error,
+    canEdit: status !== 'loading' && base.current !== null,
     edit: (value: string) => {
       setDraft(value)
-      if (status === 'saved') setStatus('idle')
+      if (status === 'saved' || status === 'error') setStatus('idle')
     },
     select,
     loadLatest: () => open(file),

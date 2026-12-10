@@ -1,0 +1,95 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+
+const hooks = vi.hoisted(() => ({
+  slots: [] as unknown[],
+  index: 0,
+  effects: [] as Array<() => unknown>,
+  fetch: vi.fn()
+}))
+
+vi.mock('react', () => ({
+  useState: (initial: unknown) => {
+    const index = hooks.index++
+    if (!(index in hooks.slots)) hooks.slots[index] = initial
+    return [
+      hooks.slots[index],
+      (value: unknown) => {
+        hooks.slots[index] = value
+      }
+    ]
+  },
+  useRef: (initial: unknown) => {
+    const index = hooks.index++
+    if (!(index in hooks.slots)) hooks.slots[index] = { current: initial }
+    return hooks.slots[index]
+  },
+  useCallback: (callback: unknown) => callback,
+  useEffect: (effect: () => unknown) => {
+    hooks.effects.push(effect)
+  }
+}))
+vi.mock('@/lib/daemon-client', () => ({ daemonFetch: hooks.fetch }))
+vi.mock('@/state/workspace-store', () => ({
+  useWorkspaceStore: (selector: (state: unknown) => unknown) =>
+    selector({ daemon: { host: '127.0.0.1', port: 1, token: 'test' } })
+}))
+
+import { useMemoryFile } from './use-memory-file'
+
+function render() {
+  hooks.index = 0
+  hooks.effects = []
+  return useMemoryFile('agent')
+}
+
+beforeEach(() => {
+  hooks.slots = []
+  hooks.fetch.mockReset()
+})
+
+it('loads and saves the selected topic even when its response arrives before a render', async () => {
+  hooks.fetch.mockImplementation(async (_daemon, path: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') return { ok: true }
+    if (path.endsWith('/memory')) return { memoryIndexMd: 'Index', topics: ['topic'] }
+    return { content: 'Topic content' }
+  })
+  render()
+  hooks.effects[0]?.()
+  await vi.waitFor(() => expect(hooks.fetch).toHaveBeenCalledTimes(1))
+  await Promise.resolve()
+  const index = render()
+  expect(index.draft).toBe('Index')
+  await index.select('topic')
+  const topic = render()
+  expect(topic.file).toBe('topic')
+  expect(topic.draft).toBe('Topic content')
+  expect(topic.canEdit).toBe(true)
+  topic.edit('Updated topic')
+  const edited = render()
+  await edited.select('MEMORY.md')
+  expect(hooks.fetch).toHaveBeenCalledWith(
+    expect.anything(),
+    '/api/agents/agent/memory/topics/topic',
+    expect.objectContaining({ method: 'PUT', body: JSON.stringify({ content: 'Updated topic' }) })
+  )
+  expect(render().draft).toBe('Index')
+})
+
+it('keeps the current draft when saving fails during a file switch', async () => {
+  hooks.fetch.mockImplementation(async (_daemon, path: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') throw new Error('disk full')
+    if (path.endsWith('/memory')) return { memoryIndexMd: 'Index', topics: ['topic'] }
+    return { content: 'Topic content' }
+  })
+  render()
+  hooks.effects[0]?.()
+  await Promise.resolve()
+  await Promise.resolve()
+  render().edit('Unsaved edit')
+  await render().select('topic')
+  const current = render()
+  expect(current.file).toBe('MEMORY.md')
+  expect(current.draft).toBe('Unsaved edit')
+  expect(current.status).toBe('error')
+  expect(current.error).toContain('disk full')
+})

@@ -45,7 +45,10 @@ export function AgentMemoryPanel({ agentId }: { readonly agentId: string }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex h-5 items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <span className="truncate font-mono">memory/{displayName(memory.file)}</span>
-          <span aria-live="polite" className="shrink-0">
+          <span
+            aria-live="polite"
+            className={cn('shrink-0', memory.status === 'error' && 'text-destructive')}
+          >
             {statusLabel}
           </span>
         </div>
@@ -77,7 +80,7 @@ export function AgentMemoryPanel({ agentId }: { readonly agentId: string }) {
         )}
         <textarea
           aria-label={`memory/${displayName(memory.file)}`}
-          disabled={memory.status === 'loading'}
+          disabled={!memory.canEdit}
           className="min-h-0 flex-1 resize-none rounded-lg bg-muted/40 p-3 font-mono text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-ring"
           value={memory.draft}
           onChange={(event) => memory.edit(event.target.value)}
