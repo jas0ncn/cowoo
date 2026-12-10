@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -19,7 +19,7 @@ let home: string
 let installer: EngineInstaller
 
 beforeEach(async () => {
-  home = await mkdtemp(join(tmpdir(), 'cowoo-engine-install-'))
+  home = await mkdtemp(join(await realpath(tmpdir()), 'cowoo-engine-install-'))
   installer = new EngineInstaller(resolveCowooPaths(home))
   installPayload.mockReset()
   prepareNode.mockReset()
