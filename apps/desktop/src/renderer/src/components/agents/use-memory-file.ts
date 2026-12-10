@@ -3,7 +3,26 @@ import { daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
 export const MEMORY_INDEX = 'MEMORY.md'
+export const MEMORY_INDEX_MAX_LINES = 120
+export const STRUCTURED_MEMORY_TOPICS = ['pitfalls', 'decisions'] as const
 const AUTOSAVE_DELAY_MS = 800
+
+export function isStructuredMemoryTopic(topic: string): boolean {
+  return (STRUCTURED_MEMORY_TOPICS as readonly string[]).includes(topic)
+}
+
+export function countMemoryLines(content: string): number {
+  return content.length === 0 ? 0 : content.split(/\r?\n/).length
+}
+
+function isNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    (error as { status: unknown }).status === 404
+  )
+}
 
 export type MemorySaveStatus = 'idle' | 'loading' | 'saving' | 'saved' | 'conflict' | 'error'
 
@@ -21,6 +40,7 @@ function memoryUrl(agentId: string, file: string): string {
 export function useMemoryFile(agentId: string) {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const [topics, setTopics] = useState<string[]>([])
+  const [indexLineCount, setIndexLineCount] = useState(0)
   const [file, setFile] = useState(MEMORY_INDEX)
   const [draft, setDraft] = useState('')
   const [status, setStatus] = useState<MemorySaveStatus>('loading')
@@ -40,10 +60,19 @@ export function useMemoryFile(agentId: string) {
     async (target: string): Promise<string> => {
       if (!daemon) throw new Error('Daemon unavailable')
       if (target !== MEMORY_INDEX) {
-        return (await daemonFetch<{ content: string }>(daemon, memoryUrl(agentId, target))).content
+        try {
+          return (await daemonFetch<{ content: string }>(daemon, memoryUrl(agentId, target)))
+            .content
+        } catch (failure) {
+          if (isStructuredMemoryTopic(target) && isNotFoundError(failure)) {
+            return ''
+          }
+          throw failure
+        }
       }
       const data = await daemonFetch<MemoryIndexResponse>(daemon, memoryUrl(agentId, target))
       setTopics(data.topics)
+      setIndexLineCount(countMemoryLines(data.memoryIndexMd))
       return data.memoryIndexMd
     },
     [daemon, agentId]
@@ -69,6 +98,11 @@ export function useMemoryFile(agentId: string) {
             body: JSON.stringify(target === MEMORY_INDEX ? { memoryIndexMd: content } : { content })
           })
           if (requestedFile.current === target) base.current = content
+          if (target === MEMORY_INDEX) {
+            setIndexLineCount(countMemoryLines(content))
+          } else {
+            setTopics((prev) => (prev.includes(target) ? prev : [...prev, target].toSorted()))
+          }
           setStatus('saved')
           return true
         } catch (failure) {
@@ -153,6 +187,10 @@ export function useMemoryFile(agentId: string) {
 
   return {
     topics,
+    indexLineCount:
+      file === MEMORY_INDEX && status !== 'loading' && base.current !== null
+        ? countMemoryLines(draft)
+        : indexLineCount,
     file,
     draft,
     status,

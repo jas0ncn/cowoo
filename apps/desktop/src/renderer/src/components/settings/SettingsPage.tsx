@@ -9,6 +9,7 @@ import { BrowserSettingsSection } from './BrowserSettingsSection'
 import { ConnectorsSettingsSection } from './connectors/ConnectorsSettingsSection'
 import { EnginesSettingsSection } from './EnginesSettingsSection'
 import { ExternalSessionsSettingsSection } from './ExternalSessionsSettingsSection'
+import { GrowthSettingsSection } from '@/components/growth/GrowthSettingsSection'
 import { GeneralSettingsSection } from './GeneralSettingsSection'
 import { NotificationsSettingsSection } from './NotificationsSettingsSection'
 import { PrivacySettingsSection } from './PrivacySettingsSection'
@@ -65,6 +66,8 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
               <AgentAccountsSettingsSection />
             ) : activeSection === 'skills' ? (
               <SkillsSettingsSection />
+            ) : activeSection === 'growth' ? (
+              <GrowthSettingsSection />
             ) : activeSection === 'externalSessions' ? (
               <ExternalSessionsSettingsSection />
             ) : activeSection === 'archivedProjects' ? (

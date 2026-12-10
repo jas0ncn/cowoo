@@ -12,6 +12,7 @@ export type SettingsSectionId =
   | 'engines'
   | 'agentAccounts'
   | 'skills'
+  | 'growth'
   | 'externalSessions'
   | 'archivedProjects'
   | 'archivedAgents'
@@ -66,6 +67,9 @@ export interface UiShellState extends SidebarTabsState {
   agentConnector: AgentConnectorTarget | null
   openAgentConnector(projectId: string, agentId: string): void
   closeAgentConnector(): void
+  domainMapProjectId: string | null
+  openDomainMap(projectId: string): void
+  closeDomainMap(): void
 }
 
 const LANGUAGE_STORAGE_KEY = 'cowoo.ui.language'
@@ -117,7 +121,10 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   inspectAgent: (ref) => get().openTool({ kind: 'agent', ...ref }),
   agentConnector: null,
   openAgentConnector: (projectId, agentId) => set({ agentConnector: { projectId, agentId } }),
-  closeAgentConnector: () => set({ agentConnector: null })
+  closeAgentConnector: () => set({ agentConnector: null }),
+  domainMapProjectId: null,
+  openDomainMap: (domainMapProjectId) => set({ domainMapProjectId }),
+  closeDomainMap: () => set({ domainMapProjectId: null })
 }))
 
 export function useCurrentSidebarTabs() {

@@ -8,6 +8,7 @@ import { cn } from '@/lib/class-names'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { formatMessageMarkdownForCopy } from './message-copy-markdown'
 import { formatFullMessageTimestamp, formatMessageTimestamp } from './message-timestamp'
+import { DistillMessageButton } from './DistillMessageButton'
 import { MessageModelBadge } from './MessageModelBadge'
 import { MessageOriginBadge } from './MessageOriginBadge'
 
@@ -170,6 +171,18 @@ export const MessageActionBar = memo(function MessageActionBar({
           <TooltipContent side="bottom">{taskLabel}</TooltipContent>
         </Tooltip>
       )}
+
+      {!isUser &&
+        message.senderAgentId &&
+        message.content.length > 0 &&
+        message.status === 'done' &&
+        !message.turnPending && (
+          <DistillMessageButton
+            threadId={message.threadId}
+            agentId={message.senderAgentId}
+            onError={setError}
+          />
+        )}
 
       {!isUser && message.turnModel && <MessageModelBadge label={message.turnModel} />}
 

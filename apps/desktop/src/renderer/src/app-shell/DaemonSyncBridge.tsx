@@ -1,6 +1,7 @@
 import type { DaemonWsEvent } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
 import { BrowserSyncBridge } from '@/app-shell/BrowserSyncBridge'
+import { applyGrowthDaemonEvent, hydrateGrowthEvents } from '@/app-shell/growth-sync'
 import { useDaemonWebSocket } from '@/app-shell/use-daemon-websocket'
 import { useEngineOperationSync } from '@/app-shell/use-engine-operation-sync'
 import { useNotificationDispatch } from '@/app-shell/use-notifications'
@@ -41,7 +42,9 @@ export function DaemonSyncBridge() {
   }, [bootstrap])
 
   useEffect(() => {
-    if (daemon) void useConnectorsStore.getState().hydrate(daemon)
+    if (!daemon) return
+    void useConnectorsStore.getState().hydrate(daemon)
+    void hydrateGrowthEvents(daemon)
   }, [daemon])
 
   useEffect(() => {
@@ -177,6 +180,8 @@ export function DaemonSyncBridge() {
           useConnectorsStore.getState().applyAuthSession(event.session)
         } else if (event.kind === 'connector_pairing_updated') {
           useConnectorsStore.getState().applyPairing(event.provider, event.pairing)
+        } else {
+          applyGrowthDaemonEvent(event, useWorkspaceStore.getState().daemon)
         }
       }
     },

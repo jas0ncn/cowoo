@@ -1,13 +1,15 @@
 import type { Agent } from '@cowoo/shared'
-import { Plus } from 'lucide-react'
+import { Map as MapIcon, Plus } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { AgentReorderErrorBanner } from '@/components/agents/AgentReorderErrorBanner'
 import { buildFullActiveOrder } from '@/components/agents/agent-sort-geometry'
 import { useAgentPointerSort } from '@/components/agents/use-agent-pointer-sort'
+import { isDomainMapStale } from '@/components/growth/growth-helpers'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
+import { useGrowthEventsStore } from '@/state/growth-events-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
 import { WorkspaceAgentCard, WorkspaceAgentCardOverlay } from './WorkspaceAgentCard'
@@ -21,7 +23,11 @@ export function WorkspaceAgentsSection({ projectId }: WorkspaceAgentsSectionProp
   const agents = useWorkspaceStore((s) =>
     projectId ? (s.agentsByProject[projectId] ?? EMPTY_AGENTS) : EMPTY_AGENTS
   )
-  const { inspectAgent } = useUiShellStore.getState()
+  const freshness = useGrowthEventsStore((s) =>
+    projectId ? (s.freshnessByProject[projectId] ?? null) : null
+  )
+  const domainMapStale = isDomainMapStale(freshness)
+  const { inspectAgent, openDomainMap } = useUiShellStore.getState()
   const containerRef = useRef<HTMLDivElement>(null)
   const [announcement, setAnnouncement] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -90,7 +96,33 @@ export function WorkspaceAgentsSection({ projectId }: WorkspaceAgentsSectionProp
 
   return (
     <section>
-      <h2 className="mb-2 text-xs font-medium text-muted-foreground">{t('sidebar.agents')}</h2>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="text-xs font-medium text-muted-foreground">{t('sidebar.agents')}</h2>
+        {projectId && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => openDomainMap(projectId)}
+            aria-label={t('growth.openDomainMap', 'Domain Map')}
+            title={
+              domainMapStale
+                ? t('growth.domainMapStaleTooltip', 'Domain Map (stale paths detected)')
+                : t('growth.openDomainMap', 'Domain Map')
+            }
+            className="h-6 gap-1.5 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+          >
+            <MapIcon className="size-3" aria-hidden="true" />
+            <span>{t('growth.openDomainMap', 'Domain Map')}</span>
+            {domainMapStale && (
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-status-attention"
+              />
+            )}
+          </Button>
+        )}
+      </div>
       <div ref={containerRef} className="space-y-1">
         {previewIds.map((id) => {
           const agent = agentsById.get(id)
