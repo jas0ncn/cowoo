@@ -6,6 +6,7 @@ import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { buildConnectorBindingUrl } from '@/lib/connector-links'
 import {
   connectProjectConnectorChannel,
@@ -115,24 +116,27 @@ export function ProjectConnectorDisclosure({
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <FeishuGlyph className="shrink-0 text-brand-text" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <ConnectorChatLink
-                        label={binding.groupName}
-                        url={buildConnectorBindingUrl(feishu, binding)}
-                        tooltip={t('connectors.openInFeishu', 'Open in Feishu')}
-                      />
-                      <Badge variant={isActive ? 'ready' : 'attention'} className="text-[10px]">
-                        {isActive
-                          ? t('connectors.active', 'Active')
-                          : t('connectors.paused', 'Paused')}
-                      </Badge>
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex shrink-0 items-center">
+                        <FeishuGlyph className="text-brand-text" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
                       {t('connectors.feishuShort', 'Feishu')}
-                    </div>
-                  </div>
+                    </TooltipContent>
+                  </Tooltip>
+                  <ConnectorChatLink
+                    label={binding.groupName}
+                    url={buildConnectorBindingUrl(feishu, binding)}
+                    tooltip={t('connectors.openInFeishu', 'Open in Feishu')}
+                  />
+                  <Badge
+                    variant={isActive ? 'ready' : 'attention'}
+                    className="shrink-0 text-[10px]"
+                  >
+                    {isActive ? t('connectors.active', 'Active') : t('connectors.paused', 'Paused')}
+                  </Badge>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button
