@@ -151,9 +151,11 @@
   "faq.learn.q": "¿Dónde guardan los agentes lo que aprenden?",
   "faq.learn.a": "En notas Markdown en tu Mac, fuera de las carpetas de tu proyecto. Puedes leerlas y editarlas, y se quedan con el miembro del equipo si le cambias el motor.",
   "faq.win.q": "¿Hay una versión para Windows?",
-  "faq.win.a": "Ya está disponible una <a href=\"#windows-preview\">vista previa para Windows 10 y 11 x64</a>.",
+  "faq.win.a": "Ya está disponible una <a href=\"{windowsUrl}\">vista previa para Windows 10 y 11 x64</a>.",
 
   "windows.title": "Vista previa para Windows",
+  "windows.about": "Cowoo reúne agentes de programación con IA en un espacio de trabajo de escritorio compartido.",
+  "windows.details": "Detalles de la compilación",
   "windows.platform": "Versión {version} para Windows 10 y 11 (x64).",
   "windows.installation": "El instalador no está firmado y puede activar un aviso de Windows SmartScreen. Las actualizaciones de esta vista previa se instalan manualmente.",
   "windows.download": "Descargar el instalador de Windows",

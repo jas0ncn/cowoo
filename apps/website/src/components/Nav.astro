@@ -1,21 +1,24 @@
 ---
 import LanguageSwitcher from './LanguageSwitcher.astro'
 import { DOWNLOAD_ARM64, GITHUB_URL, APP_ICON, PRONUNCIATION_AUDIO } from '../site'
-import { localePath } from '../i18n/config'
+import { localePath, type InfoPagePath } from '../i18n/config'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
   locale: string
+  page?: InfoPagePath
 }
 
-const { locale } = Astro.props
+const { locale, page } = Astro.props
 const t = useTranslations(locale)
+const home = localePath(locale)
+const sectionPath = page ? home : ''
 ---
 
 <header class="nav">
   <div class="nav-inner">
     <div class="brand-group">
-      <a class="brand" href={localePath(locale)}
+      <a class="brand" href={home}
         ><img src={APP_ICON} alt="" width="24" height="24" />Cowoo</a
       >
       <a
@@ -26,14 +29,14 @@ const t = useTranslations(locale)
       >
     </div>
     <nav>
-      <a href="#features">{t('nav.features')}</a>
-      <a href="#teams">{t('nav.teams')}</a>
-      <a href="#faq">{t('nav.faq')}</a>
+      <a href={`${sectionPath}#features`}>{t('nav.features')}</a>
+      <a href={`${sectionPath}#teams`}>{t('nav.teams')}</a>
+      <a href={`${sectionPath}#faq`}>{t('nav.faq')}</a>
       <a href={GITHUB_URL}>{t('nav.github')}</a>
     </nav>
     <div class="nav-tools">
-      <LanguageSwitcher locale={locale} />
-      <a class="btn btn-sm" href={DOWNLOAD_ARM64}>{t('nav.download')}</a>
+      <LanguageSwitcher locale={locale} page={page} />
+      <a class="btn btn-sm" href={page ? `${home}#download` : DOWNLOAD_ARM64}>{t('nav.download')}</a>
     </div>
   </div>
 </header>

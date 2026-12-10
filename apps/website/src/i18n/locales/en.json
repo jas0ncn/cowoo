@@ -151,9 +151,11 @@
   "faq.learn.q": "Where do agents keep what they learn?",
   "faq.learn.a": "In Markdown notes on your Mac, outside your project folders. You can read and edit them, and they stay with the teammate if you switch its engine.",
   "faq.win.q": "Is there a Windows version?",
-  "faq.win.a": "A <a href=\"#windows-preview\">Windows 10 and 11 x64 preview</a> is available.",
+  "faq.win.a": "A <a href=\"{windowsUrl}\">Windows 10 and 11 x64 preview</a> is available.",
 
   "windows.title": "Windows preview",
+  "windows.about": "Cowoo brings AI coding agents together in a shared desktop workspace.",
+  "windows.details": "Build details",
   "windows.platform": "Version {version} for Windows 10 and 11 (x64).",
   "windows.installation": "This installer is unsigned and may trigger a Windows SmartScreen warning. This preview updates by manual installation.",
   "windows.download": "Download Windows installer",

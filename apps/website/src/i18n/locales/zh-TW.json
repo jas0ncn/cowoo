@@ -151,9 +151,11 @@
   "faq.learn.q": "代理程式把學到的內容存在哪裡？",
   "faq.learn.a": "存放在你 Mac 上的 Markdown 筆記中，位於專案資料夾之外。你可以閱讀與編輯，若更換隊友的引擎，這些筆記也會跟著該隊友。",
   "faq.win.q": "有 Windows 版嗎？",
-  "faq.win.a": "現已提供 <a href=\"#windows-preview\">Windows 10 和 11 x64 預覽版</a>。",
+  "faq.win.a": "現已提供 <a href=\"{windowsUrl}\">Windows 10 和 11 x64 預覽版</a>。",
 
   "windows.title": "Windows 預覽版",
+  "windows.about": "Cowoo 讓不同的 AI 程式設計代理程式在同一個桌面工作區協作。",
+  "windows.details": "組建詳細資訊",
   "windows.platform": "適用於 Windows 10 和 11（x64）的 {version} 版。",
   "windows.installation": "安裝程式尚未簽署，Windows 可能會顯示 SmartScreen 提示。預覽版需手動安裝新版本。",
   "windows.download": "下載 Windows 安裝程式",

@@ -2,6 +2,7 @@
 import AppWindow from './AppWindow.astro'
 import Icon from './Icon.astro'
 import { DOWNLOAD_ARM64, DOWNLOAD_X64 } from '../site'
+import { localePath } from '../i18n/config'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
@@ -22,7 +23,7 @@ const t = useTranslations(locale)
           <Icon name="apple" fill />{t('hero.download')}
         </a>
         <a class="download-alt" href={DOWNLOAD_X64}>{t('hero.intel')}</a>
-        <a class="download-alt" href="#windows-preview">{t('windows.title')}</a>
+        <a class="download-alt" id="windows-preview" href={localePath(locale, 'windows')}>{t('windows.title')}</a>
       </div>
       <a class="btn btn-lg btn-ghost" href="#features">{t('hero.how')}</a>
     </div>

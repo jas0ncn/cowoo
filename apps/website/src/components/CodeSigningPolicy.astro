@@ -1,0 +1,23 @@
+---
+import { useTranslations } from '../i18n/messages'
+import InfoPage from '../layouts/InfoPage.astro'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+---
+
+<InfoPage
+  locale={locale}
+  page="code-signing"
+  title={t('windows.policy.title')}
+  description={t('windows.policy.status')}
+>
+  <p>{t('windows.policy.status')}</p>
+  <p>{t('windows.policy.approvals')}</p>
+  <p id="privacy">{t('windows.policy.privacy')}</p>
+  <a class="text-link" href="https://signpath.org/terms">{t('windows.policy.terms')}</a>
+</InfoPage>

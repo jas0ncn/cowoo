@@ -1,0 +1,18 @@
+---
+import CodeSigningPolicy from '../components/CodeSigningPolicy.astro'
+import WindowsPreview from '../components/WindowsPreview.astro'
+import { LOCALES, localePath } from '../i18n/config'
+
+export function getStaticPaths() {
+  return LOCALES.flatMap(({ code }) =>
+    (['windows', 'code-signing'] as const).map((page) => ({
+      params: { info: localePath(code, page).slice(1, -1) },
+      props: { locale: code, page }
+    }))
+  )
+}
+
+const { locale, page } = Astro.props
+---
+
+{page === 'windows' ? <WindowsPreview locale={locale} /> : <CodeSigningPolicy locale={locale} />}

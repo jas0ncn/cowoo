@@ -151,9 +151,11 @@
   "faq.learn.q": "智能体学到的东西存在哪里？",
   "faq.learn.a": "保存在你 Mac 上的 Markdown 笔记里，位于项目文件夹之外。你可以随时查看和编辑；即使给队友换了引擎，笔记依然跟着它。",
   "faq.win.q": "有 Windows 版本吗？",
-  "faq.win.a": "现已提供 <a href=\"#windows-preview\">Windows 10 和 11 x64 预览版</a>。",
+  "faq.win.a": "现已提供 <a href=\"{windowsUrl}\">Windows 10 和 11 x64 预览版</a>。",
 
   "windows.title": "Windows 预览版",
+  "windows.about": "Cowoo 让不同的 AI 编程智能体在同一个桌面工作区协作。",
+  "windows.details": "构建详情",
   "windows.platform": "适用于 Windows 10 和 11（x64）的 {version} 版。",
   "windows.installation": "安装包尚未签名，Windows 可能会显示 SmartScreen 提示。预览版需手动安装新版本。",
   "windows.download": "下载 Windows 安装包",

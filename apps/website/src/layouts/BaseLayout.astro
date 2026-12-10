@@ -2,30 +2,31 @@
 import '../styles/main.css'
 import Sprite from '../components/Sprite.astro'
 import { APP_ICON } from '../site'
-import { DEFAULT_LOCALE, LOCALES, SITE_URL, getLocale, localePath } from '../i18n/config'
+import { DEFAULT_LOCALE, LOCALES, SITE_URL, getLocale, localePath, type InfoPagePath } from '../i18n/config'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
   locale: string
+  page?: InfoPagePath
   title?: string
   description?: string
   noindex?: boolean
 }
 
-const { locale, noindex = false } = Astro.props
+const { locale, page, noindex = false } = Astro.props
 const t = useTranslations(locale)
 const title = Astro.props.title ?? t('meta.title')
 const description = Astro.props.description ?? t('meta.description')
 const current = getLocale(locale)
-const canonical = new URL(localePath(locale), SITE_URL).href
+const canonical = new URL(localePath(locale, page), SITE_URL).href
 const image = new URL(APP_ICON, SITE_URL).href
 const alternates = LOCALES.map((item) => ({
   hreflang: item.hreflang,
-  href: new URL(localePath(item.code), SITE_URL).href
+  href: new URL(localePath(item.code, page), SITE_URL).href
 }))
 // Only the root page redirects, and only on a visitor's first visit (see the inline script).
 const redirectTargets = LOCALES.filter((item) => item.path).map((item) => item.path)
-const redirectsVisitors = locale === DEFAULT_LOCALE && !noindex
+const redirectsVisitors = locale === DEFAULT_LOCALE && !page && !noindex
 ---
 
 <!doctype html>
@@ -44,7 +45,7 @@ const redirectsVisitors = locale === DEFAULT_LOCALE && !noindex
     }
     {
       !noindex && (
-        <link rel="alternate" hreflang="x-default" href={new URL(localePath(DEFAULT_LOCALE), SITE_URL).href} />
+        <link rel="alternate" hreflang="x-default" href={new URL(localePath(DEFAULT_LOCALE, page), SITE_URL).href} />
       )
     }
     <meta property="og:type" content="website" />

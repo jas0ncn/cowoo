@@ -1,13 +1,14 @@
 ---
 import Icon from './Icon.astro'
-import { LOCALES, getLocale, localePath } from '../i18n/config'
+import { LOCALES, getLocale, localePath, type InfoPagePath } from '../i18n/config'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
   locale: string
+  page?: InfoPagePath
 }
 
-const { locale } = Astro.props
+const { locale, page } = Astro.props
 const t = useTranslations(locale)
 const current = getLocale(locale)
 ---
@@ -21,7 +22,7 @@ const current = getLocale(locale)
       LOCALES.map((item) => (
         <li>
           <a
-            href={localePath(item.code)}
+            href={localePath(item.code, page)}
             hreflang={item.hreflang}
             lang={item.hreflang}
             data-locale-path={item.path}

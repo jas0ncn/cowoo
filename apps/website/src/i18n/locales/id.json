@@ -151,9 +151,11 @@
   "faq.learn.q": "Di mana agen menyimpan apa yang mereka pelajari?",
   "faq.learn.a": "Dalam catatan Markdown di Mac Anda, di luar folder proyek. Anda dapat membaca dan mengeditnya, dan catatan itu tetap menyertai rekan satu tim meski Anda mengganti mesinnya.",
   "faq.win.q": "Apakah ada versi Windows?",
-  "faq.win.a": "<a href=\"#windows-preview\">Pratinjau untuk Windows 10 dan 11 x64</a> sudah tersedia.",
+  "faq.win.a": "<a href=\"{windowsUrl}\">Pratinjau untuk Windows 10 dan 11 x64</a> sudah tersedia.",
 
   "windows.title": "Pratinjau Windows",
+  "windows.about": "Cowoo menyatukan agen AI untuk pengodean di satu ruang kerja desktop.",
+  "windows.details": "Detail build",
   "windows.platform": "Versi {version} untuk Windows 10 dan 11 (x64).",
   "windows.installation": "Penginstal ini belum ditandatangani dan dapat memicu peringatan Windows SmartScreen. Pembaruan pratinjau harus dipasang secara manual.",
   "windows.download": "Unduh penginstal Windows",

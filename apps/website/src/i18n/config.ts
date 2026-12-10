@@ -22,6 +22,7 @@ export const LOCALES = [
 ] as const satisfies readonly LocaleInfo[]
 
 export type LocaleCode = (typeof LOCALES)[number]['code']
+export type InfoPagePath = 'windows' | 'code-signing'
 
 export const DEFAULT_LOCALE: LocaleCode = 'en'
 
@@ -32,7 +33,8 @@ export function getLocale(code: string): LocaleInfo {
 }
 
 /** Site-relative path for a locale, always with leading and trailing slashes. */
-export function localePath(code: string): string {
+export function localePath(code: string, page?: InfoPagePath): string {
   const { path } = getLocale(code)
-  return path ? `/${path}/` : '/'
+  const root = path ? `/${path}/` : '/'
+  return page ? `${root}${page}/` : root
 }

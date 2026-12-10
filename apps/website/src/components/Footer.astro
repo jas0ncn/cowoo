@@ -1,5 +1,6 @@
 ---
 import { APP_ICON, GITHUB_URL, LICENSE_URL } from '../site'
+import { localePath } from '../i18n/config'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
@@ -13,6 +14,6 @@ const t = useTranslations(locale)
 <footer>
   <span class="brand"><img src={APP_ICON} alt="" width="20" height="20" />Cowoo</span>
   <a href={LICENSE_URL}>{t('footer.license')}</a>
-  <a href="#code-signing-policy">{t('windows.policy.title')}</a>
+  <a id="code-signing-policy" href={localePath(locale, 'code-signing')}>{t('windows.policy.title')}</a>
   <a href={GITHUB_URL}>{t('footer.github')}</a>
 </footer>
