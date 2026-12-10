@@ -195,17 +195,18 @@ it('uses the provisioned Node executable for DeepSeek Harness turns', async () =
   expect(events.at(-1)?.type).toBe('turn_complete')
 })
 
+const modelConfig = (currentValue: string) => ({
+  configOptions: [{ id: 'provider-model', category: 'model', currentValue }]
+})
+
 it.each([true, false])(
   'waits for DeepSeek Harness to confirm the model (confirmed: %s)',
   async (confirmed) => {
     const model = '["deepseek-official","deepseek-v4-pro"]'
     const previous = '["deepseek-official","deepseek-v4-flash"]'
-    const config = (currentValue: string) => ({
-      configOptions: [{ id: 'provider-model', category: 'model', currentValue }]
-    })
     request.mockReset().mockImplementation(async (method) => {
-      if (method === 'session/new') return { sessionId: 's', ...config(previous) }
-      if (method === 'session/set_config_option') return config(confirmed ? model : previous)
+      if (method === 'session/new') return { sessionId: 's', ...modelConfig(previous) }
+      if (method === 'session/set_config_option') return modelConfig(confirmed ? model : previous)
       return {}
     })
     const events = await Array.fromAsync(

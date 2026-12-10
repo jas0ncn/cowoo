@@ -49,7 +49,7 @@ export function findMentionedAgents(text: string, agents: readonly Agent[]): Age
   const mentioned = new Set<Agent>()
   for (const { name } of messageAgentMentions(
     text,
-    agents.map(({ name }) => name)
+    agents.map((agent) => agent.name)
   )) {
     const agent = agents.find((item) => item.name.toLowerCase() === name.toLowerCase())
     if (agent) mentioned.add(agent)

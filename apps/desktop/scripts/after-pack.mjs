@@ -28,7 +28,7 @@ export default async function afterPack(context) {
 
   if (context.electronPlatformName === 'win32') {
     const uninstallCommands = readdirSync(context.appOutDir, { withFileTypes: true })
-      .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+      .toSorted((a, b) => a.name.localeCompare(b.name, 'en'))
       .map((entry) => {
         if (entry.name.toLowerCase() === 'data' || !/^[A-Za-z0-9_. -]+$/.test(entry.name)) {
           throw new Error('Invalid Windows program file for the uninstaller: ' + entry.name)
