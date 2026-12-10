@@ -464,6 +464,10 @@ pre code {
   line-height: 1.55;
 }
 
+.prose-cowoo .markdown-code-block > pre {
+  padding-right: 2.75rem;
+}
+
 .prose-cowoo code:not(pre code) {
   border-radius: 0.3rem;
   background: var(--muted);

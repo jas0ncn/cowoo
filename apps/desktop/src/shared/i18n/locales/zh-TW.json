@@ -259,6 +259,8 @@
     "steer": "引導",
     "copyMarkdown": "複製 Markdown",
     "copiedMarkdown": "已複製",
+    "copyCode": "複製程式碼",
+    "copyCodeFailed": "無法複製程式碼",
     "branchFromMessage": "從此訊息建立分支",
     "emptyThreadHint": "輸入 @ 提及智能體開始協作，也可引用工作區檔案或瀏覽器分頁。",
     "stopTurn": "停止 {{name}} 的目前回覆",

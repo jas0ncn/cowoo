@@ -271,6 +271,8 @@
     "noMentionMatches": "Совпадений нет",
     "queuedHeader": "В очереди ({{count}})",
     "steer": "Направить",
+    "copyCode": "Скопировать код",
+    "copyCodeFailed": "Не удалось скопировать код",
     "copyMarkdown": "Копировать Markdown",
     "copiedMarkdown": "Скопировано",
     "branchFromMessage": "Создать ветку в новый тред",

@@ -257,6 +257,8 @@
     "noMentionMatches": "ไม่พบรายการที่ตรงกัน",
     "queuedHeader": "กำลังรอคิว ({{count}})",
     "steer": "ชี้นำ",
+    "copyCode": "คัดลอกโค้ด",
+    "copyCodeFailed": "ไม่สามารถคัดลอกโค้ดได้",
     "copyMarkdown": "คัดลอก Markdown",
     "copiedMarkdown": "คัดลอกแล้ว",
     "branchFromMessage": "แตกแขนงเป็นเธรดใหม่จากข้อความนี้",

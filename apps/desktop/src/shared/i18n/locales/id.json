@@ -257,6 +257,8 @@
     "noMentionMatches": "Tidak ada yang cocok",
     "queuedHeader": "Antrean ({{count}})",
     "steer": "Arahkan",
+    "copyCode": "Salin kode",
+    "copyCodeFailed": "Tidak dapat menyalin kode",
     "copyMarkdown": "Salin Markdown",
     "copiedMarkdown": "Disalin",
     "branchFromMessage": "Buat cabang ke thread baru",

@@ -264,6 +264,8 @@
     "noMentionMatches": "No hay coincidencias",
     "queuedHeader": "En cola ({{count}})",
     "steer": "Guiar",
+    "copyCode": "Copiar código",
+    "copyCodeFailed": "No se pudo copiar el código",
     "copyMarkdown": "Copiar Markdown",
     "copiedMarkdown": "Copiado",
     "branchFromMessage": "Crear rama en un nuevo hilo",

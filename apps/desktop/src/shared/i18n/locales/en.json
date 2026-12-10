@@ -259,6 +259,8 @@
     "steer": "Steer",
     "copyMarkdown": "Copy markdown",
     "copiedMarkdown": "Copied",
+    "copyCode": "Copy code",
+    "copyCodeFailed": "Could not copy code",
     "branchFromMessage": "Branch into new thread",
     "emptyThreadHint": "Mention an @agent to start collaborating, or reference files and browser tabs with @.",
     "stopTurn": "Stop {{name}}’s current response",

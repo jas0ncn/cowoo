@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import remarkFrontmatter from 'remark-frontmatter'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { MarkdownCodeBlock } from '@/components/markdown/MarkdownCodeBlock'
 import { MarkdownCode } from './MarkdownCode'
 import { MermaidDiagram } from './MermaidDiagram'
 import { WorkspaceImage } from './WorkspaceImage'
@@ -71,7 +72,12 @@ export const FileMarkdown = memo(function FileMarkdown({
         ) : (
           <code>{children}</code>
         ),
-      pre: ({ children }) => (isMermaidBlock(children) ? <>{children}</> : <pre>{children}</pre>),
+      pre: ({ children, node }) =>
+        isMermaidBlock(children) ? (
+          <>{children}</>
+        ) : (
+          <MarkdownCodeBlock node={node}>{children}</MarkdownCodeBlock>
+        ),
       img: ({ src, alt }) => (
         <WorkspaceImage
           workspace={workspace}

@@ -4,6 +4,7 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { isInlineCodeFilePath } from '@/components/files/message-link-target'
 import { WorkspaceLink, linkMessageText, markdownLinkUrl } from '@/components/files/WorkspaceLink'
+import { MarkdownCodeBlock } from '@/components/markdown/MarkdownCodeBlock'
 import {
   EMPTY_REHYPE_PLUGINS,
   hasMarkdownMath,
@@ -72,7 +73,7 @@ export function useThreadMessageMarkdown(
       strong: ({ children }) => <strong>{decorate(children)}</strong>,
       em: ({ children }) => <em>{decorate(children)}</em>,
       li: ({ children }) => <li>{decorate(children)}</li>,
-      ...(userMarkdown?.pre && { pre: userMarkdown.pre }),
+      pre: userMarkdown?.pre ?? MarkdownCodeBlock,
       a: ({ href, children }) => {
         if (href && parseThreadLink(href))
           return <ConversationThreadLink href={href}>{children}</ConversationThreadLink>

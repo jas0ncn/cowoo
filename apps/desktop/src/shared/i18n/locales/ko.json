@@ -257,6 +257,8 @@
     "noMentionMatches": "일치하는 항목이 없습니다",
     "queuedHeader": "대기열 ({{count}})",
     "steer": "안내",
+    "copyCode": "코드 복사",
+    "copyCodeFailed": "코드를 복사할 수 없습니다",
     "copyMarkdown": "Markdown 복사",
     "copiedMarkdown": "복사됨",
     "branchFromMessage": "이 메시지에서 새 스레드로 분기",

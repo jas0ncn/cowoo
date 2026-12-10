@@ -257,6 +257,8 @@
     "noMentionMatches": "一致する項目がありません",
     "queuedHeader": "キュー ({{count}})",
     "steer": "ガイド",
+    "copyCode": "コードをコピー",
+    "copyCodeFailed": "コードをコピーできませんでした",
     "copyMarkdown": "Markdown をコピー",
     "copiedMarkdown": "コピーしました",
     "branchFromMessage": "このメッセージから新しいスレッドに分岐",
