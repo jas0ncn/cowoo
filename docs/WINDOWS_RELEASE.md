@@ -1,6 +1,6 @@
 # Windows Release
 
-Windows 10 and Windows 11 x64 use the NSIS installer. `pnpm dist:win` builds an internal installer. The Build Windows workflow also builds internal installers when dispatched without publication. Internal installers leave application updates disabled.
+Windows 10 and Windows 11 x64 use the NSIS installer. `pnpm dist:win` builds an internal installer. The Release Windows workflow also builds internal installers when dispatched without publication. Internal installers leave application updates disabled.
 
 ## Install and upgrade
 
@@ -16,7 +16,7 @@ Windows verifies Authenticode and the signing certificate fingerprint before mar
 
 ## R2 distribution
 
-Build Windows publishes stable `vX.Y.Z` tags to the existing R2 bucket and public download domain. Configure `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `CLOUDFLARE_ACCOUNT_ID` as CI secrets. Set `R2_BUCKET` if the bucket differs from `cowoo-downloads`. The release script accepts the R2 credentials through the standard `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables.
+Release Windows publishes stable `vX.Y.Z` tags to the existing R2 bucket and public download domain. Configure `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `CLOUDFLARE_ACCOUNT_ID` as CI secrets. Set `R2_BUCKET` if the bucket differs from `cowoo-downloads`. The release script accepts the R2 credentials through the standard `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables.
 
 The installer and its block map are immutable versioned objects under `windows/`. The stable download is `latest/Cowoo-Windows-x64-Setup.exe`. The updater reads `windows/latest.yml` after the referenced artifacts are publicly reachable. Conditional writes prevent an older release from advancing either the download alias or feed. Retry an interrupted publication with the original signed artifacts. To recover from a bad release, publish a corrected build under a new, higher version.
 
