@@ -18,7 +18,6 @@
   "hero.download": "Unduh untuk macOS",
   "hero.intel": "Unduh untuk Mac Intel",
   "hero.how": "Lihat cara kerjanya",
-  "hero.fine": "Gratis dan open source. Bekerja dengan langganan yang sudah Anda miliki.",
 
   "mock.aria": "Pratinjau aplikasi Cowoo",
   "mock.project": "peluncuran",
@@ -168,9 +167,6 @@
   "final.title": "Bentuk tim untuk proyek Anda.",
   "final.github": "Beri bintang di GitHub",
   "final.icon.alt": "Ikon aplikasi Cowoo",
-
-  "footer.license": "Gratis dan open source · Apache-2.0",
-  "footer.github": "GitHub",
 
   "notfound.title": "Halaman tidak ditemukan",
   "notfound.body": "Halaman itu tidak ada. Silakan kembali ke awal.",

@@ -15,7 +15,7 @@ const t = useTranslations(locale)
 <div>
   <div class="download-options" data-download="macos">
     <a class="btn btn-lg" href={DOWNLOAD_ARM64}>
-      <Icon name="apple" fill />{t('hero.download')}
+      <Icon name="apple" class="download-apple-icon" fill />{t('hero.download')}
     </a>
     <a class="download-alt" href={DOWNLOAD_X64}>{t('hero.intel')}</a>
   </div>
@@ -28,6 +28,13 @@ const t = useTranslations(locale)
 </div>
 
 <style>
+  .btn :global(.download-apple-icon) {
+    width: 22px;
+    height: 22px;
+    /* Center the apple body on the label, accounting for the leaf above it. */
+    transform: translateY(-2px);
+  }
+
   [data-download='macos'],
   [data-download='windows'] {
     display: none;

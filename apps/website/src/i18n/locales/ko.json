@@ -18,7 +18,6 @@
   "hero.download": "macOS용 다운로드",
   "hero.intel": "Intel Mac용 다운로드",
   "hero.how": "작동 방식 보기",
-  "hero.fine": "무료 오픈소스. 이미 구독 중인 요금제 그대로 사용할 수 있습니다.",
 
   "mock.aria": "Cowoo 앱 미리보기",
   "mock.project": "출시",
@@ -168,9 +167,6 @@
   "final.title": "프로젝트에 팀을 구성해 보세요.",
   "final.github": "GitHub에서 스타 누르기",
   "final.icon.alt": "Cowoo 앱 아이콘",
-
-  "footer.license": "무료 오픈소스 · Apache-2.0",
-  "footer.github": "GitHub",
 
   "notfound.title": "페이지를 찾을 수 없습니다",
   "notfound.body": "존재하지 않는 페이지입니다. 처음으로 돌아가 주세요.",

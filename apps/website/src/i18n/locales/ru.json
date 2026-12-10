@@ -18,7 +18,6 @@
   "hero.download": "Скачать для macOS",
   "hero.intel": "Скачать для Mac на Intel",
   "hero.how": "Как это работает",
-  "hero.fine": "Бесплатно и с открытым исходным кодом. Работает с подписками, которые у вас уже есть.",
 
   "mock.aria": "Предпросмотр приложения Cowoo",
   "mock.project": "запуск",
@@ -168,9 +167,6 @@
   "final.title": "Дайте проекту команду.",
   "final.github": "Поставить звезду на GitHub",
   "final.icon.alt": "Значок приложения Cowoo",
-
-  "footer.license": "Бесплатно и с открытым исходным кодом · Apache-2.0",
-  "footer.github": "GitHub",
 
   "notfound.title": "Страница не найдена",
   "notfound.body": "Такой страницы нет. Вернитесь на главную.",

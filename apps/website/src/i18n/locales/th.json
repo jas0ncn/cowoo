@@ -18,7 +18,6 @@
   "hero.download": "ดาวน์โหลดสำหรับ macOS",
   "hero.intel": "ดาวน์โหลดสำหรับ Mac ชิป Intel",
   "hero.how": "ดูวิธีการทำงาน",
-  "hero.fine": "ฟรีและโอเพนซอร์ส ใช้ได้กับแพ็กเกจที่คุณสมัครไว้แล้ว",
 
   "mock.aria": "ตัวอย่างแอป Cowoo",
   "mock.project": "เปิดตัว",
@@ -168,9 +167,6 @@
   "final.title": "สร้างทีมให้โปรเจกต์ของคุณ",
   "final.github": "ให้ดาวบน GitHub",
   "final.icon.alt": "ไอคอนแอป Cowoo",
-
-  "footer.license": "ฟรีและโอเพนซอร์ส · Apache-2.0",
-  "footer.github": "GitHub",
 
   "notfound.title": "ไม่พบหน้านี้",
   "notfound.body": "ไม่มีหน้านี้อยู่ กลับไปที่หน้าแรกได้เลย",

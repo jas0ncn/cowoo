@@ -44,6 +44,11 @@ html.js .nav:not(.scrolled) {
 .nav nav a:hover {
   color: var(--foreground);
 }
+.nav-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .nav-tools {
   display: flex;
   align-items: center;
@@ -96,17 +101,14 @@ html.js .nav:not(.scrolled) {
   font-size: 13px;
   cursor: pointer;
   list-style: none;
-  transition:
-    background 0.15s,
-    color 0.15s;
+  transition: color 0.15s;
 }
 .lang > summary::-webkit-details-marker {
   display: none;
 }
 .lang > summary:hover,
 .lang[open] > summary {
-  background: var(--muted);
-  color: var(--foreground);
+  color: var(--brand-text);
 }
 .lang > summary .ico {
   width: 15px;
@@ -213,11 +215,6 @@ html.js .nav:not(.scrolled) {
 }
 .download-alt:hover {
   color: var(--foreground);
-}
-.fine {
-  margin-top: 16px;
-  font-size: 13px;
-  color: var(--muted-foreground);
 }
 
 /* Engines */
@@ -607,6 +604,9 @@ footer .brand img {
   width: 20px;
   height: 20px;
 }
+footer a {
+  text-align: right;
+}
 footer a:hover {
   color: var(--foreground);
 }
@@ -681,8 +681,5 @@ footer a:hover {
   }
   .engines {
     margin-top: 72px;
-  }
-  footer {
-    flex-direction: column;
   }
 }

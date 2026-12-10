@@ -18,7 +18,6 @@
   "hero.download": "Download for macOS",
   "hero.intel": "Download for Intel Mac",
   "hero.how": "See how it works",
-  "hero.fine": "Free and open source. Works with the subscriptions you already have.",
 
   "mock.aria": "Cowoo app preview",
   "mock.project": "launch",
@@ -168,9 +167,6 @@
   "final.title": "Give your project a team.",
   "final.github": "Star on GitHub",
   "final.icon.alt": "Cowoo app icon",
-
-  "footer.license": "Free and open source · Apache-2.0",
-  "footer.github": "GitHub",
 
   "notfound.title": "Page not found",
   "notfound.body": "That page doesn't exist. Head back to the start.",

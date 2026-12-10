@@ -18,7 +18,6 @@
   "hero.download": "下載 macOS 版",
   "hero.intel": "下載 Intel Mac 版",
   "hero.how": "看看如何運作",
-  "hero.fine": "免費、開放原始碼。直接使用你現有的訂閱方案。",
 
   "mock.aria": "Cowoo 應用程式預覽",
   "mock.project": "產品上線",
@@ -168,9 +167,6 @@
   "final.title": "給你的專案一支團隊。",
   "final.github": "在 GitHub 加星號",
   "final.icon.alt": "Cowoo 應用程式圖示",
-
-  "footer.license": "免費且開放原始碼 · Apache-2.0",
-  "footer.github": "GitHub",
 
   "notfound.title": "找不到網頁",
   "notfound.body": "這個網頁不存在，回到起點吧。",

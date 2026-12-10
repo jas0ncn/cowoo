@@ -8,6 +8,5 @@ export const WINDOWS_PREVIEW = {
   commit: '482ff9dd0930ae0e28a9e327952fa2c12d0a9e82aeae70a6d59873857355c5be'
 }
 export const GITHUB_URL = 'https://github.com/jas0ncn/cowoo'
-export const LICENSE_URL = 'https://www.apache.org/licenses/LICENSE-2.0'
 export const PRONUNCIATION_AUDIO = '/cowoo-pronunciation.mp3'
 export const APP_ICON = '/cowoo-icon.png'

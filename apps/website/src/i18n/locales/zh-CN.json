@@ -1,6 +1,6 @@
 {
   "meta.title": "Cowoo — 有活儿，和 AI 队友一起干",
-  "meta.description": "几件事能同时开工。做上几轮，你就有了懂项目的行家，写代码、做调研，各有拿手活。",
+  "meta.description": "几件事同时开工。做上几轮，你就有了懂项目的行家，写代码、做调研，各有拿手活。",
 
   "a11y.skip": "跳到主要内容",
 
@@ -14,11 +14,10 @@
   "nav.pronounce.title": "听听 Cowoo 怎么读：KOH-woo",
 
   "hero.title": "有活儿，<br>和 AI 队友一起干。",
-  "hero.lede": "几件事能同时开工。做上几轮，你就有了懂项目的行家，写代码、做调研，各有拿手活。",
+  "hero.lede": "几件事同时开工。做上几轮，你就有了懂项目的行家，写代码、做调研，各有拿手活。",
   "hero.download": "下载 macOS 版",
   "hero.intel": "下载 Intel Mac 版",
   "hero.how": "看看它如何运作",
-  "hero.fine": "免费开源，可直接使用你已有的订阅。",
 
   "mock.aria": "Cowoo 应用预览",
   "mock.project": "新品发布",
@@ -168,9 +167,6 @@
   "final.title": "给你的项目配一支团队。",
   "final.github": "在 GitHub 上点 Star",
   "final.icon.alt": "Cowoo 应用图标",
-
-  "footer.license": "免费开源 · Apache-2.0",
-  "footer.github": "GitHub",
 
   "notfound.title": "找不到页面",
   "notfound.body": "这个页面不存在，回到首页吧。",
