@@ -13,6 +13,7 @@ import { SidebarThreadActionDialog } from './SidebarThreadActionDialog'
 import { SidebarThreadContextMenu } from './SidebarThreadContextMenu'
 import { SidebarThreadDetails } from './SidebarThreadDetails'
 import { UnreadCountBadge } from './SidebarStatusBadges'
+import { ThreadSubfolderIndicator } from './ThreadSubfolderIndicator'
 import { useThreadRowStatus } from './use-thread-row-status'
 
 export const SidebarThreadItem = memo(function SidebarThreadItem({
@@ -80,7 +81,6 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
           <button
             ref={trigger}
             type="button"
-            title={thread.title}
             onPointerDown={(event) => {
               beginSessionPointerDrag(
                 event,
@@ -127,12 +127,21 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
             {iconLabel && <span className="sr-only">{iconLabel}</span>}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1">
+                  <span className="min-w-0 truncate" title={thread.title}>
+                    {thread.title}
+                  </span>
+                  {thread.localWorkspaceSubpath && (
+                    <ThreadSubfolderIndicator
+                      subpath={thread.localWorkspaceSubpath}
+                      active={active}
+                    />
+                  )}
+                </span>
                 {unreadCount > 0 && <UnreadCountBadge count={unreadCount} />}
               </span>
               <SidebarThreadDetails
                 threadId={thread.id}
-                localWorkspaceSubpath={thread.localWorkspaceSubpath}
                 agentsById={agentsById}
                 archived={isArchived}
                 waiting={waiting}

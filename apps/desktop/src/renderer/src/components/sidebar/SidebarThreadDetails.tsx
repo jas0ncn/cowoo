@@ -1,5 +1,4 @@
 import type { Agent } from '@cowoo/shared'
-import { Folder } from 'lucide-react'
 import { useThreadActivityStore } from '@/state/thread-activity-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { AgentAvatar } from './AgentAvatar'
@@ -8,14 +7,12 @@ const MAX_VISIBLE_AVATARS = 4
 
 export function SidebarThreadDetails({
   threadId,
-  localWorkspaceSubpath,
   agentsById,
   archived = false,
   waiting,
   waitingSummary
 }: {
   threadId: string
-  localWorkspaceSubpath?: string
   agentsById: ReadonlyMap<string, Agent>
   archived?: boolean
   waiting?: boolean
@@ -32,7 +29,7 @@ export function SidebarThreadDetails({
       return agent ? [agent] : []
     }) ?? []
   const hasWaitingLine = Boolean(!archived && waiting && waitingSummary)
-  if (!hasWaitingLine && !latestText && !participants.length && !localWorkspaceSubpath) return null
+  if (!hasWaitingLine && !latestText && !participants.length) return null
 
   const names = participants.map((agent) => agent.name).join(', ')
   const hiddenCount = participants.length - MAX_VISIBLE_AVATARS
@@ -66,14 +63,6 @@ export function SidebarThreadDetails({
           className="min-w-0 flex-1 truncate leading-4 text-status-attention"
         >
           {waitingSummary}
-        </span>
-      ) : localWorkspaceSubpath ? (
-        <span
-          title={localWorkspaceSubpath}
-          className="inline-flex min-w-0 flex-1 items-center gap-1 leading-4"
-        >
-          <Folder className="size-3 shrink-0 text-brand-text opacity-85" />
-          <span className="truncate font-mono text-[11px]">{localWorkspaceSubpath}</span>
         </span>
       ) : (
         <span className="min-w-0 flex-1 truncate leading-4">{latestText}</span>

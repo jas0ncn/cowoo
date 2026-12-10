@@ -1,5 +1,5 @@
 import type { Project } from '@cowoo/shared'
-import { FolderOpen, FolderPlus, MessageSquarePlus } from 'lucide-react'
+import { FolderOpen, MessageSquarePlus } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,14 +14,12 @@ interface NewThreadMenuButtonProps {
   readonly project: Project
   onCreateDefault(): void
   onPickExistingDir(): void
-  onCreateNewDir(): void
 }
 
 export function NewThreadMenuButton({
   project,
   onCreateDefault,
-  onPickExistingDir,
-  onCreateNewDir
+  onPickExistingDir
 }: NewThreadMenuButtonProps) {
   const { t } = useTranslation()
   const supportsLocalSubdir = project.defaultWorkspaceMode === 'local' && project.repos.length > 0
@@ -101,9 +99,13 @@ export function NewThreadMenuButton({
           onOpenAutoFocus={(event) => event.preventDefault()}
           onMouseEnter={clearTimers}
           onMouseLeave={scheduleClose}
-          className="z-50 w-[216px] rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl outline-none animate-in fade-in-0 zoom-in-95"
+          className="z-50 min-w-[196px] w-max max-w-[260px] rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl outline-none animate-in fade-in-0 zoom-in-95"
         >
-          <div role="menu" aria-label={t('sidebar.newThread', 'New Thread')}>
+          <div
+            role="menu"
+            aria-label={t('sidebar.newThread', 'New Thread')}
+            className="space-y-0.5"
+          >
             <button
               type="button"
               role="menuitem"
@@ -117,14 +119,13 @@ export function NewThreadMenuButton({
               <span className="flex min-w-0 items-center gap-2">
                 <MessageSquarePlus className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate">
-                  {t('localWorkspace.createInProjectRoot', 'New in project folder')}
+                  {t('localWorkspace.createInProjectRoot', 'New Thread')}
                 </span>
               </span>
-              <span className="shrink-0 rounded bg-white/5 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
                 {t('common.default', 'Default')}
               </span>
             </button>
-            <div className="mx-1.5 my-1 h-px bg-border" />
             <button
               type="button"
               role="menuitem"
@@ -137,22 +138,7 @@ export function NewThreadMenuButton({
             >
               <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="truncate">
-                {t('localWorkspace.pickProjectFolder', 'Choose project folder')}
-              </span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                clearTimers()
-                setOpen(false)
-                onCreateNewDir()
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-foreground transition-colors hover:bg-accent"
-            >
-              <FolderPlus className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate">
-                {t('localWorkspace.createNewFolder', 'New working folder')}
+                {t('localWorkspace.pickProjectFolder', 'New in Subfolder')}
               </span>
             </button>
           </div>

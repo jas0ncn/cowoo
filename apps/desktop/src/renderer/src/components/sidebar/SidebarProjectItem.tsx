@@ -9,7 +9,6 @@ import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { sortActiveTaskThreads, sortArchivedTaskThreads } from '@/state/thread-focus-target'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
-import { CreateThreadDirectoryDialog } from './CreateThreadDirectoryDialog'
 import { CollapsedProjectIndicator } from './SidebarStatusBadges'
 import { NewThreadMenuButton } from './NewThreadMenuButton'
 import { PickThreadDirectoryDialog } from './PickThreadDirectoryDialog'
@@ -37,7 +36,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
   onMove
 }: SidebarProjectItemProps) {
   const { t } = useTranslation()
-  const [dirDialog, setDirDialog] = useState<'pick' | 'create' | null>(null)
+  const [pickDirOpen, setPickDirOpen] = useState(false)
 
   // Scope subscriptions strictly to this project so sibling branches never re-render.
   const isChatView = useUiShellStore((s) => s.workspaceView === 'chat')
@@ -140,21 +139,15 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
             <NewThreadMenuButton
               project={project}
               onCreateDefault={() => openTaskThreadDraft(project.id)}
-              onPickExistingDir={() => setDirDialog('pick')}
-              onCreateNewDir={() => setDirDialog('create')}
+              onPickExistingDir={() => setPickDirOpen(true)}
             />
           </div>
         </div>
       </ProjectContextMenu>
       <PickThreadDirectoryDialog
         project={project}
-        open={dirDialog === 'pick'}
-        onOpenChange={(open) => !open && setDirDialog(null)}
-      />
-      <CreateThreadDirectoryDialog
-        project={project}
-        open={dirDialog === 'create'}
-        onOpenChange={(open) => !open && setDirDialog(null)}
+        open={pickDirOpen}
+        onOpenChange={setPickDirOpen}
       />
       {/* Smooth CSS Grid accordion animation for collapsing/expanding project branches. */}
       <div
