@@ -78,7 +78,8 @@ export interface ConnectorStreamHandle {
 export interface CreateChannelInput {
   readonly name: string
   readonly chatMode: 'thread' | 'chat'
-  readonly ownerUnionId: string
+  readonly ownerId: string
+  readonly ownerIdType?: 'union_id' | 'open_id'
   readonly botAppIds: readonly string[]
   readonly idempotencyKey: string
 }

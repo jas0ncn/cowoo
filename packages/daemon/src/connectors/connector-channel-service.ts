@@ -282,10 +282,12 @@ export class ConnectorChannelService {
   }): Promise<ConnectorChannelBinding> {
     const adapter = this.deps.requireAdapter(input.provider)
     const state = this.deps.connectorRepo.ensureProvider(input.provider)
-    const owner = state.allowlist.find((e) => e.idType === 'union_id')
+    const owner =
+      state.allowlist.find((e) => e.idType === 'union_id') ??
+      state.allowlist.find((e) => e.idType === 'open_id')
     if (!owner) {
       throw new Error(
-        'No paired owner union_id found. Connect a Bot via QR scan or pair via 6-digit code first.'
+        'No paired owner found in allowlist. Connect a Bot via QR scan or pair via 6-digit code first.'
       )
     }
 
@@ -308,7 +310,8 @@ export class ConnectorChannelService {
     const created = await adapter.createChannel(creds, {
       name: input.groupName,
       chatMode: input.chatMode,
-      ownerUnionId: owner.id,
+      ownerId: owner.id,
+      ownerIdType: owner.idType,
       botAppIds: projectAgentBots.map((b) => b.externalAppId),
       idempotencyKey: randomUUID()
     })

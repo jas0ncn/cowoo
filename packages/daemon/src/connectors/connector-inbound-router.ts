@@ -99,15 +99,6 @@ export class ConnectorInboundRouter {
     const receivingBot = repo.getBotById(msg.receivingBotId)
     if (!receivingBot || !receivingBot.enabled) return
 
-    if (msg.senderUnionId && msg.senderOpenId) {
-      if (repo.upgradeAllowlistOpenIdToUnionId(msg.provider, msg.senderOpenId, msg.senderUnionId)) {
-        this.deps.broadcast({
-          kind: 'connector_updated',
-          overview: repo.getProviderOverview(msg.provider)
-        })
-      }
-    }
-
     const paired = await tryHandleInboundPairingCode({
       connectorRepo: repo,
       consumePairingCode: this.deps.consumePairingCode,
@@ -126,6 +117,17 @@ export class ConnectorInboundRouter {
         (entry.idType === 'open_id' && msg.senderOpenId === entry.id)
     )
     if (!isAuthorized) return
+
+    if (
+      msg.senderUnionId &&
+      msg.senderOpenId &&
+      repo.upgradeAllowlistOpenIdToUnionId(msg.provider, msg.senderOpenId, msg.senderUnionId)
+    ) {
+      this.deps.broadcast({
+        kind: 'connector_updated',
+        overview: repo.getProviderOverview(msg.provider)
+      })
+    }
 
     if (msg.chatType === 'p2p') {
       await this.handleDirectMessage(receivingBot, msg)

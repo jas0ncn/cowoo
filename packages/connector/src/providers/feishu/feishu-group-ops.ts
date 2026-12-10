@@ -51,12 +51,13 @@ export async function createFeishuChannel(
   const initialBots = cappedBots.slice(0, FEISHU_BOT_INVITE_BATCH_SIZE)
   const remainingBots = cappedBots.slice(FEISHU_BOT_INVITE_BATCH_SIZE)
 
+  const ownerIdType = input.ownerIdType ?? 'union_id'
   const createResp = await transport.requestJson<CreateChatData>(credentials, {
     method: 'POST',
     path: '/open-apis/im/v1/chats',
     query: {
       set_bot_manager: true,
-      user_id_type: 'union_id',
+      user_id_type: ownerIdType,
       uuid: input.idempotencyKey
     },
     body: {
@@ -64,8 +65,8 @@ export async function createFeishuChannel(
       group_message_type: input.chatMode,
       chat_type: 'private',
       name: input.name,
-      owner_id: input.ownerUnionId,
-      user_id_list: [input.ownerUnionId],
+      owner_id: input.ownerId,
+      user_id_list: [input.ownerId],
       ...(initialBots.length > 0 ? { bot_id_list: initialBots } : {})
     }
   })

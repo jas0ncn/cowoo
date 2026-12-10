@@ -46,7 +46,7 @@ describe('feishu-group-ops', () => {
     const created = await createFeishuChannel(transport, CREDS, {
       name: '[Cowoo] demo',
       chatMode: 'thread',
-      ownerUnionId: 'on_owner_1',
+      ownerId: 'on_owner_1',
       botAppIds,
       idempotencyKey: 'idem-uuid-1'
     })
@@ -81,6 +81,44 @@ describe('feishu-group-ops', () => {
     })
     expect(requests[2]?.body).toEqual({
       id_list: ['cli_bot_11', 'cli_bot_12', 'cli_bot_13', 'cli_bot_14']
+    })
+  })
+
+  it('supports open_id fallback when creating a Feishu group without union_id', async () => {
+    let capturedQuery: Record<string, unknown> | undefined
+    let capturedBody: Record<string, unknown> | undefined
+    const transport: FeishuApiTransport = {
+      requestJson: vi.fn(async (_creds, opts) => {
+        capturedQuery = opts.query as Record<string, unknown>
+        capturedBody = opts.body as Record<string, unknown>
+        return { code: 0, data: { chat_id: 'oc_open_id_group' } } as never
+      }),
+      uploadFormData: vi.fn(async () => ({ code: 0, data: {} }) as never),
+      downloadBinary: vi.fn(async () => ({ bytes: new Uint8Array() }))
+    }
+
+    const created = await createFeishuChannel(transport, CREDS, {
+      name: '[Cowoo] fallback',
+      chatMode: 'thread',
+      ownerId: 'ou_owner_only',
+      ownerIdType: 'open_id',
+      botAppIds: [],
+      idempotencyKey: 'idem-open-id-1'
+    })
+
+    expect(created.externalChatId).toBe('oc_open_id_group')
+    expect(capturedQuery).toEqual({
+      set_bot_manager: true,
+      user_id_type: 'open_id',
+      uuid: 'idem-open-id-1'
+    })
+    expect(capturedBody).toEqual({
+      chat_mode: 'group',
+      group_message_type: 'thread',
+      chat_type: 'private',
+      name: '[Cowoo] fallback',
+      owner_id: 'ou_owner_only',
+      user_id_list: ['ou_owner_only']
     })
   })
 
