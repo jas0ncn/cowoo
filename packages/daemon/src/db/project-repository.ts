@@ -20,6 +20,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { openingRequestForTitle } from '../chat/threads/thread-title.js'
+import { insertThreadRow } from '../chat/threads/thread-create-store.js'
 import { branchThreadFromMessage } from '../chat/threads/thread-branch.js'
 import type { DatabaseSync } from 'node:sqlite'
 import { AVATAR_COLOR_KEYS, PROJECT_MANAGER_NAME } from '@cowoo/shared'
@@ -361,29 +362,11 @@ export class ProjectRepository {
   }
 
   createThread(input: CreateThreadInput & { readonly localWorkspaceSubpath?: string }): Thread {
-    const now = Date.now()
-    const id = randomUUID()
     const project = this.getProjectById(input.projectId)
-    const workspaceMode = input.workspaceMode ?? project?.defaultWorkspaceMode ?? 'local'
-    const subpath = workspaceMode === 'local' ? input.localWorkspaceSubpath : undefined
-    const title = input.title ?? 'New Thread'
-    const source = input.title === undefined ? 'pending' : 'manual'
-    const sql = `INSERT INTO threads (id, project_id, title, title_source, workspace_mode, local_workspace_subpath, worktrees_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '[]', 'idle', ?, ?)`
-    this.db
-      .prepare(sql)
-      .run(id, input.projectId, title, source, workspaceMode, subpath ?? null, now, now)
-    return {
-      id,
-      projectId: input.projectId,
-      title,
-      workspaceMode,
-      ...(subpath ? { localWorkspaceSubpath: subpath } : {}),
-      worktrees: [],
-      pinned: false,
-      status: 'idle',
-      archivedAt: null,
-      createdAt: now,
-      updatedAt: now
-    }
+    return insertThreadRow(
+      this.db,
+      input,
+      input.workspaceMode ?? project?.defaultWorkspaceMode ?? 'local'
+    )
   }
 }

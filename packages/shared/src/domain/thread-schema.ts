@@ -127,7 +127,8 @@ export const CreateThreadInputSchema = z.object({
   projectId: z.string().min(1),
   title: z.string().trim().min(1).max(120).optional(),
   workspaceMode: WorkspaceModeSchema.optional(),
-  localWorkspace: LocalThreadWorkspaceInputSchema.optional()
+  localWorkspace: LocalThreadWorkspaceInputSchema.optional(),
+  agentOverrides: ThreadAgentOverridesSchema.optional()
 })
 export type CreateThreadInput = z.infer<typeof CreateThreadInputSchema>
 

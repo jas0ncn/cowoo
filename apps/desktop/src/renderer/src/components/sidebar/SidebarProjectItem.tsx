@@ -54,7 +54,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
     [projectAgents]
   )
   const toggleProject = useWorkspaceStore((s) => s.toggleProject)
-  const createThread = useWorkspaceStore((s) => s.createThread)
+  const openTaskThreadDraft = useWorkspaceStore((s) => s.openTaskThreadDraft)
   const openEditProject = useUiShellStore((s) => s.openEditProject)
   const pendingDirectAgentId = useWorkspaceStore((s) =>
     s.activeProjectId === project.id ? s.pendingDirectAgentId : null
@@ -139,7 +139,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
             </Tooltip>
             <NewThreadMenuButton
               project={project}
-              onCreateDefault={() => void createThread(project.id)}
+              onCreateDefault={() => openTaskThreadDraft(project.id)}
               onPickExistingDir={() => setDirDialog('pick')}
               onCreateNewDir={() => setDirDialog('create')}
             />

@@ -12,7 +12,7 @@ interface ComposerRoutingParams {
   readonly editor: React.RefObject<EditorView | null>
   readonly projectId: string
   readonly threadId: string
-  readonly thread?: Thread
+  readonly thread?: Pick<Thread, 'agentOverrides'>
 }
 
 export function useComposerRouting({

@@ -132,6 +132,8 @@ The first recipient of a human message with at least two distinct agent mentions
 
 ### 5.4 Creating threads from a conversation
 
+Opening a new task thread from the project sidebar shows a local draft for the chosen workspace. Cowoo creates the thread when the user submits the first message and lists it after that message is accepted. The draft keeps the working folder and per-agent model and permission choices until submission.
+
 A user can ask an agent in a task thread or direct chat to open a new task thread. The agent can carry over several opening messages in order. Each message can wake the first mentioned recipient. The new thread links back to its origin and the agent can share the new thread's link in the source conversation. Current-thread history marks which public messages other agents are actively working on.
 
 See [Thread Conversation Design](THREAD_CONVERSATION_DESIGN.md) for contracts, access rules and compatibility.

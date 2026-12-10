@@ -70,6 +70,11 @@ describe('thread-scoped agent options', () => {
     expect(repo.getAgentById(specialist.id)?.model).toBe('claude-opus-4-1')
     expect(repo.getAgentById(specialist.id)?.permissionMode).toBe('ask')
     expect(repo.getThreadById(threadB.id)?.agentOverrides).toBeUndefined()
+    const draftOptions = {
+      [specialist.id]: { model: null, permissionMode: 'full-access' as const }
+    }
+    const draftThread = repo.createThread({ projectId: project.id, agentOverrides: draftOptions })
+    expect(repo.getThreadById(draftThread.id)?.agentOverrides).toEqual(draftOptions)
 
     const resolvedA = resolveThreadAgent(specialist, updatedA1)
     expect(currentAgentTurnModel({}, resolvedA).model).toBe('claude-sonnet-4-5')

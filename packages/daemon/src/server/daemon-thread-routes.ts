@@ -66,6 +66,12 @@ export function registerThreadRoutes(
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     const project = repository.getProjectById(parsed.data.projectId)
     if (!project) return c.json({ error: 'Project not found' }, 404)
+    if (parsed.data.agentOverrides) {
+      const roster = new Set(repository.listProjectAgents(project.id).map((agent) => agent.id))
+      if (Object.keys(parsed.data.agentOverrides).some((agentId) => !roster.has(agentId))) {
+        return c.json({ error: 'Agent not found in thread project' }, 404)
+      }
+    }
 
     let localWorkspaceSubpath: string | undefined
     try {
