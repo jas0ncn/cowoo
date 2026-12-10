@@ -181,6 +181,13 @@ export class ThreadTurnRunner {
     return [...this.activeTurns.values()].some((entry) => entry.threadId === threadId)
   }
 
+  hasPendingTurn(threadId: string, agentId: string): boolean {
+    return (
+      Boolean(this.activeTurns.findForAgent(threadId, agentId)) ||
+      this.turnQueue.list(threadId).some((item) => item.targetAgentId === agentId)
+    )
+  }
+
   private setThreadStatus(threadId: string, status: ThreadStatus): void {
     this.deps.repository.updateThreadStatus(threadId, status)
     const meta = this.deps.repository.getThreadRoutingMeta(threadId)
@@ -222,6 +229,7 @@ export class ThreadTurnRunner {
     input: SendMessageInput & {
       readonly threadId: string
       readonly origin?: MessageOrigin
+      readonly forceTargetAgentId?: boolean
       readonly connectorContextHintByAgentId?: ReadonlyMap<string, string>
     }
   ): {

@@ -97,6 +97,9 @@ describe('CowooDatabase', () => {
         expect(migrated.db.prepare('SELECT output FROM automation_runs').get()).toEqual({
           output: 'Finished'
         })
+        expect(migrated.db.prepare('SELECT run_context, thread_id FROM automations').get()).toEqual(
+          { run_context: null, thread_id: null }
+        )
       } finally {
         migrated.close()
       }

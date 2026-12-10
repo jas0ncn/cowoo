@@ -109,17 +109,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   }
 
   const browserBridge = new BrowserCommandBridge(broadcast, options.log)
-  const automationScheduler = new AutomationScheduler({
-    store: automationStore,
-    memoryStore,
-    paths,
-    engineSettingsStore,
-    acquireEngineUse: engineOperations.acquire,
-    resolveNodeExecutable: engineInstaller.resolveNodeExecutable,
-    log: options.log,
-    broadcast
-  })
-  automationScheduler.start()
   const sessionIndexService = new SessionIndexService({
     db: database.db,
     paths,
@@ -162,6 +151,16 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     log: options.log,
     broadcast
   })
+
+  const automationScheduler = new AutomationScheduler({
+    store: automationStore,
+    repository,
+    turnRunner,
+    db: database.db,
+    log: options.log,
+    broadcast
+  })
+  automationScheduler.start()
 
   connectorManager = new ConnectorManager({
     db: database.db,

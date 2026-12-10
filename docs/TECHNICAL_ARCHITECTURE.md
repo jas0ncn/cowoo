@@ -153,9 +153,14 @@ Completed Claude and Codex turns record their native session and turn checkpoint
 
 ### Project Automations
 
-Each automation requires a project and an explicitly selected active member of that project's roster. The daemon validates the assignment when the automation is saved and when it runs. Manual and scheduled runs use the assigned agent's engine, model, reasoning, permissions, identity, and memory index. Output and errors are stored in the automation run history.
+Automations are configured per project agent in its profile's **Automations** tab; there is no global automation workspace. Every task stores a name, Markdown instructions, a cron schedule, an independent enable switch, and one run context:
 
-The automation HTTP API accepts `projectId` and `agentId`. The MCP `create_automation` tool takes `agent_id` in the caller's project. An automation stays paused until it has an assigned agent and an enabled schedule, and its run history is retained.
+- `new_thread`: each run creates a task thread with the project's default workspace mode and wakes the owning agent. The run record links to that thread.
+- `fixed_thread`: each run continues in a selected active task thread, or the agent's own direct chat, and wakes the owning agent. The selected thread must belong to the automation's project. Archiving or deleting it pauses the automation until a replacement is chosen.
+
+The daemon validates the agent and thread when the automation is saved and when it runs. Runs are dispatched through `ThreadTurnRunner` as user turns, so they use the selected thread's workspace and the agent's engine, model, reasoning, permissions, identity, and memory. A fixed thread skips a trigger while the agent still has an active or queued turn there. Missed triggers are skipped rather than backfilled; re-enabling starts from the next scheduled time. The run reaches a terminal status when the agent turn finishes, and output and errors remain in the run history.
+
+The HTTP API lists automations by `projectId` and optional `agentId`. The MCP `create_automation` tool takes `agent_id` in the caller's project and defaults to `new_thread`. Automations added before run contexts existed stay paused with an unset context until a user selects one.
 
 ### 3.1 Unified Adapter Contract & Event Stream
 

@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type {
-  Automation,
-  AutomationCreator,
-  AutomationRun,
-  AutomationRunStatus,
-  CreateAutomationInput,
-  UpdateAutomationInput
+import {
+  isThreadArchived,
+  type Automation,
+  type AutomationCreator,
+  type AutomationRun,
+  type AutomationRunContext,
+  type AutomationRunStatus,
+  type CreateAutomationInput,
+  type Thread,
+  type UpdateAutomationInput
 } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
 import type { DaemonLogWriter } from '../server/daemon-log.js'
@@ -19,6 +22,8 @@ interface AutomationRow {
   readonly prompt: string
   readonly agent_id: string | null
   readonly schedule: string
+  readonly run_context: AutomationRunContext | null
+  readonly thread_id: string | null
   readonly enabled: number
   readonly last_run_at: number | null
   readonly last_run_status: AutomationRunStatus | null
@@ -35,6 +40,7 @@ interface AutomationRunRow {
   readonly status: AutomationRunStatus
   readonly output: string
   readonly error_message: string | null
+  readonly thread_id: string | null
   readonly started_at: number
   readonly completed_at: number | null
 }
@@ -47,6 +53,8 @@ function rowToAutomation(row: AutomationRow): Automation {
     prompt: row.prompt,
     agentId: row.agent_id,
     schedule: row.schedule,
+    runContext: row.run_context,
+    threadId: row.thread_id,
     enabled: Boolean(row.enabled),
     lastRunAt: row.last_run_at,
     lastRunStatus: row.last_run_status,
@@ -65,6 +73,7 @@ function rowToRun(row: AutomationRunRow): AutomationRun {
     status: row.status,
     output: row.output,
     errorMessage: row.error_message,
+    threadId: row.thread_id,
     startedAt: row.started_at,
     completedAt: row.completed_at
   }
@@ -73,7 +82,10 @@ function rowToRun(row: AutomationRunRow): AutomationRun {
 export class AutomationStore {
   constructor(
     private readonly db: DatabaseSync,
-    private readonly repository: Pick<ProjectRepository, 'listProjects' | 'listProjectAgents'>,
+    private readonly repository: Pick<
+      ProjectRepository,
+      'listProjects' | 'listProjectAgents' | 'getThreadById'
+    >,
     private readonly log?: DaemonLogWriter
   ) {
     this.reconcileOrphanedRuns()
@@ -100,14 +112,11 @@ export class AutomationStore {
     }
   }
 
-  list(projectId?: string): Automation[] {
-    const rows = (projectId
-      ? this.db
-          .prepare('SELECT * FROM automations WHERE project_id = ? ORDER BY created_at DESC')
-          .all(projectId)
-      : this.db
-          .prepare('SELECT * FROM automations ORDER BY created_at DESC')
-          .all()) as unknown as AutomationRow[]
+  list(projectId?: string, agentId?: string): Automation[] {
+    const clauses = [projectId && 'project_id = ?', agentId && 'agent_id = ?'].filter(Boolean)
+    const values = [projectId, agentId].filter((value): value is string => Boolean(value))
+    const query = `SELECT * FROM automations${clauses.length ? ` WHERE ${clauses.join(' AND ')}` : ''} ORDER BY created_at DESC`
+    const rows = this.db.prepare(query).all(...values) as unknown as AutomationRow[]
     return rows.map(rowToAutomation)
   }
 
@@ -127,9 +136,45 @@ export class AutomationStore {
     return { project, agent }
   }
 
+  private resolveRunTarget(
+    projectId: string,
+    agentId: string,
+    runContext: AutomationRunContext | null,
+    threadId: string | null | undefined
+  ): { runContext: AutomationRunContext; threadId: string | null } {
+    if (!runContext) throw new Error('Select a run context for the automation.')
+    if (runContext === 'new_thread') return { runContext, threadId: null }
+    if (!threadId) throw new Error('Select a thread for the automation.')
+    const thread = this.repository.getThreadById(threadId)
+    if (!thread || thread.projectId !== projectId) {
+      throw new Error('Select an active thread in this project.')
+    }
+    if (isThreadArchived(thread)) throw new Error('The selected thread is archived.')
+    if (thread.directAgentId && thread.directAgentId !== agentId) {
+      throw new Error("A fixed thread must be a task thread or this agent's direct chat.")
+    }
+    return { runContext, threadId: thread.id }
+  }
+
+  resolveFixedThread(automation: Automation): Thread {
+    const target = this.resolveRunTarget(
+      automation.projectId ?? '',
+      automation.agentId ?? '',
+      automation.runContext,
+      automation.threadId
+    )
+    return this.repository.getThreadById(target.threadId!)!
+  }
+
   create(input: CreateAutomationInput, now: number = Date.now()): Automation {
     this.resolveTarget(input.projectId, input.agentId)
     parseCronSchedule(input.schedule)
+    const target = this.resolveRunTarget(
+      input.projectId,
+      input.agentId,
+      input.runContext,
+      input.threadId
+    )
     const id = randomUUID()
     const enabled = input.enabled ?? true
     const nextRunAt = enabled ? computeNextCronRun(input.schedule, now) : null
@@ -138,8 +183,8 @@ export class AutomationStore {
     this.db
       .prepare(
         `INSERT INTO automations
-          (id, project_id, agent_id, name, prompt, schedule, enabled, next_run_at, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          (id, project_id, agent_id, name, prompt, schedule, run_context, thread_id, enabled, next_run_at, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -148,6 +193,8 @@ export class AutomationStore {
         input.name,
         input.prompt,
         input.schedule,
+        target.runContext,
+        target.threadId,
         enabled ? 1 : 0,
         nextRunAt,
         createdBy,
@@ -164,6 +211,7 @@ export class AutomationStore {
 
     const projectId = patch.projectId ?? existing.projectId
     const agentId = patch.agentId ?? existing.agentId
+    if (!projectId || !agentId) throw new Error('Select an active project and a project agent.')
     const nextEnabled = patch.enabled ?? existing.enabled
     if (nextEnabled || patch.projectId !== undefined || patch.agentId !== undefined) {
       this.resolveTarget(projectId, agentId)
@@ -171,6 +219,20 @@ export class AutomationStore {
 
     const nextSchedule = patch.schedule ?? existing.schedule
     parseCronSchedule(nextSchedule)
+    const nextRunContext = patch.runContext ?? existing.runContext
+    const resolveNeeded =
+      nextEnabled || patch.runContext !== undefined || patch.threadId !== undefined
+    const target = resolveNeeded
+      ? this.resolveRunTarget(
+          projectId,
+          agentId,
+          nextRunContext,
+          patch.threadId !== undefined ? patch.threadId : existing.threadId
+        )
+      : { runContext: nextRunContext, threadId: existing.threadId }
+    if (nextEnabled && !target.runContext) {
+      throw new Error('Select a run context for the automation.')
+    }
     const scheduleOrEnableChanged =
       patch.schedule !== undefined || patch.enabled !== undefined || existing.nextRunAt === null
     const nextRunAt = nextEnabled
@@ -182,7 +244,7 @@ export class AutomationStore {
     this.db
       .prepare(
         `UPDATE automations
-         SET project_id = ?, agent_id = ?, name = ?, prompt = ?, schedule = ?, enabled = ?, next_run_at = ?, updated_at = ?
+         SET project_id = ?, agent_id = ?, name = ?, prompt = ?, schedule = ?, run_context = ?, thread_id = ?, enabled = ?, next_run_at = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
@@ -191,6 +253,8 @@ export class AutomationStore {
         patch.name ?? existing.name,
         patch.prompt ?? existing.prompt,
         nextSchedule,
+        target.runContext,
+        target.threadId,
         nextEnabled ? 1 : 0,
         nextRunAt,
         now,
@@ -228,18 +292,16 @@ export class AutomationStore {
 
   startRun(
     automationId: string,
-    now: number = Date.now()
-  ): {
-    readonly run: AutomationRun
-    readonly automation: Automation
-  } {
+    now: number = Date.now(),
+    threadId: string | null = null
+  ): { readonly run: AutomationRun; readonly automation: Automation } {
     const id = randomUUID()
     this.db
       .prepare(
-        `INSERT INTO automation_runs (id, automation_id, status, output, error_message, started_at, completed_at)
-         VALUES (?, ?, 'running', '', NULL, ?, NULL)`
+        `INSERT INTO automation_runs (id, automation_id, status, output, error_message, thread_id, started_at, completed_at)
+         VALUES (?, ?, 'running', '', NULL, ?, ?, NULL)`
       )
-      .run(id, automationId, now)
+      .run(id, automationId, threadId, now)
     this.db
       .prepare(
         `UPDATE automations
@@ -260,6 +322,7 @@ export class AutomationStore {
       readonly status: 'done' | 'error'
       readonly output: string
       readonly errorMessage?: string | null
+      readonly threadId?: string | null
     },
     now: number = Date.now()
   ): { readonly run: AutomationRun; readonly automation: Automation } {
@@ -267,10 +330,17 @@ export class AutomationStore {
     this.db
       .prepare(
         `UPDATE automation_runs
-         SET status = ?, output = ?, error_message = ?, completed_at = ?
+         SET status = ?, output = ?, error_message = ?, thread_id = COALESCE(?, thread_id), completed_at = ?
          WHERE id = ?`
       )
-      .run(result.status, result.output, result.errorMessage ?? null, now, runId)
+      .run(
+        result.status,
+        result.output,
+        result.errorMessage ?? null,
+        result.threadId ?? null,
+        now,
+        runId
+      )
     this.db
       .prepare(
         `UPDATE automations

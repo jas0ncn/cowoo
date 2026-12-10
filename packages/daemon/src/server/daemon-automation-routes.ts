@@ -20,7 +20,8 @@ export function registerAutomationRoutes(
 
   app.get('/api/automations', (c) => {
     const projectId = c.req.query('projectId') || undefined
-    return c.json({ automations: store.list(projectId) })
+    const agentId = c.req.query('agentId') || undefined
+    return c.json({ automations: store.list(projectId, agentId) })
   })
 
   app.post('/api/automations', async (c) => {

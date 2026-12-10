@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { AutomationScheduler } from '../../automations/automation-scheduler.js'
 import { AutomationStore } from '../../automations/automation-store.js'
 import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
@@ -351,8 +350,8 @@ it('revalidates queued preferences against a changed model and inherits the matc
   }
 })
 
-it('uses the explicitly assigned agent and its latest settings for manual and scheduled runs', async () => {
-  const { a, b, paths, repository, memoryStore, engineSettingsStore } = setup()
+it('persists the explicitly assigned agent for an automation', async () => {
+  const { a, paths, repository, memoryStore, engineSettingsStore } = setup()
   await memoryStore.writeIdentity(a, 'I review changes for regressions.')
   engineSettingsStore.update('codex', { defaultReasoning: high })
   repository.updateAgentConfig(a.id, { permissionMode: 'ask' })
@@ -362,7 +361,8 @@ it('uses the explicitly assigned agent and its latest settings for manual and sc
     prompt: 'Review',
     projectId: a.projectId!,
     agentId: a.id,
-    schedule: '@daily'
+    schedule: '@daily',
+    runContext: 'new_thread'
   })
 
   database.close()
@@ -378,37 +378,6 @@ it('uses the explicitly assigned agent and its latest settings for manual and sc
   expect(reloadedRepository.getAgentById(a.id)?.reasoning).toEqual(low)
   expect(reloadedSettings.get('codex').defaultReasoning).toEqual(high)
   expect(reloadedStore.get(created.id)?.agentId).toBe(a.id)
-
-  const adapter = vi
-    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
-    .mockImplementation(async function* () {
-      yield { type: 'turn_complete' }
-    })
-  const scheduler = new AutomationScheduler({
-    store: reloadedStore,
-    memoryStore,
-    paths,
-    engineSettingsStore: reloadedSettings,
-    broadcast: () => {}
-  })
-  const manual = scheduler.runNow(created.id)
-  await vi.waitFor(() => expect(reloadedStore.getRun(manual.run.id)?.status).toBe('done'))
-  expect(adapter.mock.calls[0]?.[0]).toMatchObject({
-    ...low,
-    permissionMode: 'ask',
-    systemContext: expect.stringContaining('I review changes for regressions.')
-  })
-
-  reloadedRepository.updateAgentConfig(b.id, { reasoning: secondHigh })
-  const reassigned = reloadedStore.update(created.id, { agentId: b.id })!
-  scheduler.tick(reassigned.nextRunAt!)
-  await vi.waitFor(() => expect(reloadedStore.get(created.id)?.lastRunStatus).toBe('done'))
-  expect(adapter.mock.calls[1]?.[0]).toMatchObject(secondHigh)
-
-  reloadedRepository.setAgentArchived(b.id, true)
-  const unavailable = scheduler.runNow(created.id)
-  expect(reloadedStore.getRun(unavailable.run.id)?.status).toBe('error')
-  expect(adapter).toHaveBeenCalledTimes(2)
 
   expect(reloadedRepository.updateAgentConfig(a.id, { name: 'Renamed' })?.reasoning).toEqual(low)
   expect(

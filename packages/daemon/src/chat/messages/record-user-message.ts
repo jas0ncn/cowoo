@@ -56,18 +56,20 @@ export function prepareUserMessage(
   teammates: readonly Agent[],
   input: SendMessageInput & {
     readonly origin?: MessageOrigin
+    readonly forceTargetAgentId?: boolean
     readonly connectorContextHintByAgentId?: ReadonlyMap<string, string>
   }
 ) {
   const mentions = thread.directAgentId
     ? []
     : resolveHumanMessageRecipients(input.content, teammates)
-  const explicitConnectorTargets = input.origin
-    ? (input.targetAgentIds?.length ? input.targetAgentIds : [input.targetAgentId])
-        .map((id) => teammates.find((item) => item.id === id))
-        .filter((item): item is Agent => Boolean(item))
-    : []
-  const resolvedTargets = explicitConnectorTargets.length > 0 ? explicitConnectorTargets : mentions
+  const explicitTargets =
+    input.origin || input.forceTargetAgentId
+      ? (input.targetAgentIds?.length ? input.targetAgentIds : [input.targetAgentId])
+          .map((id) => teammates.find((item) => item.id === id))
+          .filter((item): item is Agent => Boolean(item))
+      : []
+  const resolvedTargets = explicitTargets.length > 0 ? explicitTargets : mentions
   const agent = thread.directAgentId
     ? teammates.find((item) => item.id === thread.directAgentId)
     : resolvedTargets[0]

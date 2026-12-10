@@ -1,62 +1,38 @@
-import {
-  configuredEngineExecutable,
-  engineDisplayName,
-  type Automation,
-  type AutomationRun,
-  type DaemonWsEvent,
-  type EngineKind,
-  type TransportKind
-} from '@cowoo/shared'
-import {
-  createEngineAdapters,
-  splitCliArgs,
-  type AgentEngineAdapter,
-  type EngineNodeExecutableResolver
-} from '@cowoo/agent-engine'
-import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
-import {
-  currentAgentPermission,
-  currentAgentTurnModel
-} from '../agents/agent-engine-preferences.js'
-import type { CowooPaths } from '../paths/cowoo-paths.js'
+import type { Automation, AutomationRun, DaemonWsEvent, Message, Thread } from '@cowoo/shared'
+import type { DatabaseSync } from 'node:sqlite'
+import type { ProjectRepository } from '../db/project-repository.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { DaemonLogWriter } from '../server/daemon-log.js'
-import { fileWorkspace } from '../workspace/thread-workspace.js'
-import { ensureProjectWorkspace } from '../workspace/workspace-provisioner.js'
-import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import type { AutomationStore } from './automation-store.js'
 
 const TICK_INTERVAL_MS = 15_000
+const TURN_POLL_INTERVAL_MS = 2_000
 
 export interface AutomationSchedulerDeps {
   readonly store: AutomationStore
-  readonly memoryStore: AgentMemoryStore
-  readonly paths: CowooPaths
-  readonly engineSettingsStore?: EngineSettingsStore
-  readonly acquireEngineUse?: (engine: EngineKind) => () => void
-  readonly resolveNodeExecutable?: EngineNodeExecutableResolver
+  readonly repository: ProjectRepository
+  readonly turnRunner: ThreadTurnRunner
+  readonly db: DatabaseSync
   readonly broadcast: (event: DaemonWsEvent) => void
   readonly log?: DaemonLogWriter
-  readonly adapters?: Record<TransportKind, AgentEngineAdapter>
+}
+
+function runThreadTitle(automation: Automation): string {
+  const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  return `${automation.name} · ${timestamp}`.slice(0, 120)
 }
 
 export class AutomationScheduler {
-  private readonly adapters: Record<TransportKind, AgentEngineAdapter>
   private readonly runs = new Set<Promise<void>>()
   private readonly runningIds = new Set<string>()
   private readonly abortControllers = new Map<string, AbortController>()
   private timer: ReturnType<typeof setInterval> | null = null
 
-  constructor(private readonly deps: AutomationSchedulerDeps) {
-    this.adapters =
-      deps.adapters ??
-      createEngineAdapters({ log: deps.log, resolveNodeExecutable: deps.resolveNodeExecutable })
-  }
+  constructor(private readonly deps: AutomationSchedulerDeps) {}
 
   start(): void {
     if (this.timer) return
-    this.timer = setInterval(() => {
-      this.tick()
-    }, TICK_INTERVAL_MS)
+    this.timer = setInterval(() => this.tick(), TICK_INTERVAL_MS)
   }
 
   async stop(): Promise<void> {
@@ -71,8 +47,7 @@ export class AutomationScheduler {
   }
 
   tick(now: number = Date.now()): void {
-    const due = this.deps.store.listDue(now)
-    for (const automation of due) {
+    for (const automation of this.deps.store.listDue(now)) {
       if (this.runningIds.has(automation.id)) continue
       const advanced = this.deps.store.advanceNextRun(automation.id, now)
       if (advanced) this.deps.broadcast({ kind: 'automation_updated', automation: advanced })
@@ -86,124 +61,139 @@ export class AutomationScheduler {
     if (this.runningIds.has(automationId)) {
       throw new Error(`Automation "${automation.name}" is already running.`)
     }
-    const started = this.deps.store.startRun(automation.id)
+    if (!automation.runContext) {
+      throw new Error('Select a run context for the automation before running it.')
+    }
+    return this.executeAutomation(automation)
+  }
+
+  private executeAutomation(automation: Automation): {
+    readonly run: AutomationRun
+    readonly automation: Automation
+  } {
+    const started = this.deps.store.startRun(automation.id, Date.now())
     this.deps.broadcast({ kind: 'automation_run_updated', run: started.run })
     this.deps.broadcast({ kind: 'automation_updated', automation: started.automation })
-    this.trackRun(started.automation, started.run)
+    this.runningIds.add(automation.id)
+    const running = this.dispatch(automation, started.run)
+    this.runs.add(running)
+    void running.finally(() => this.runs.delete(running))
     return started
   }
 
-  private executeAutomation(automation: Automation): void {
-    if (this.runningIds.has(automation.id)) return
-    const started = this.deps.store.startRun(automation.id)
-    this.deps.broadcast({ kind: 'automation_run_updated', run: started.run })
-    this.deps.broadcast({ kind: 'automation_updated', automation: started.automation })
-    this.trackRun(started.automation, started.run)
-  }
-
-  private trackRun(automation: Automation, run: AutomationRun): void {
-    const running = this.runWithStartedRecord(automation, run)
-    this.runs.add(running)
-    void running.then(
-      () => this.runs.delete(running),
-      () => this.runs.delete(running)
-    )
-  }
-
-  private async runWithStartedRecord(automation: Automation, run: AutomationRun): Promise<void> {
-    this.runningIds.add(automation.id)
+  private async dispatch(automation: Automation, run: AutomationRun): Promise<void> {
     const controller = new AbortController()
     this.abortControllers.set(automation.id, controller)
-
-    let output = ''
-    let errorMessage: string | null = null
-    let releaseEngine: (() => void) | undefined
-    let failureKind: 'turn_setup_failed' | 'engine_error' | 'human_input_required' =
-      'turn_setup_failed'
-    const turnKey = `automation:${automation.id}:${run.id}`
-    const startedAt = performance.now()
-    this.deps.log?.({ event: 'turn_started', turnKey, source: 'automation' })
-
+    let threadId = automation.threadId
     try {
       const { project, agent } = this.deps.store.resolveTarget(
         automation.projectId,
         automation.agentId
       )
-      releaseEngine = this.deps.acquireEngineUse?.(agent.engine)
-      const engineCli = this.deps.engineSettingsStore?.get(agent.engine)
-      if (engineCli && !engineCli.enabled) {
-        throw new Error(
-          `Engine "${engineDisplayName(agent.engine)}" is disabled in Settings > Agent Engines.`
-        )
+      const thread =
+        automation.runContext === 'fixed_thread'
+          ? this.deps.store.resolveFixedThread(automation)
+          : this.deps.repository.createThread({
+              projectId: project.id,
+              title: runThreadTitle(automation)
+            })
+      threadId = thread.id
+      if (this.hasPendingTurn(thread, agent.id)) {
+        this.finish(automation.id, run.id, {
+          status: 'done',
+          output: `Skipped: ${agent.name} still has a pending turn in this thread.`,
+          threadId: thread.id
+        })
+        return
       }
 
-      const { root: cwd, mounts } = fileWorkspace(this.deps.paths, project, null)
-      ensureProjectWorkspace(this.deps.paths, project.id, project.repos)
-      const identity = (await this.deps.memoryStore.readIdentity(agent)).trim()
-      const memoryIndex = (await this.deps.memoryStore.readMemoryIndex(agent)).trim()
-      const systemContext = [
-        `You are ${JSON.stringify(agent.name)}, assigned to run the Cowoo automation ${JSON.stringify(automation.name)} for project ${JSON.stringify(project.name)}.`,
-        identity && `Role Identity:\n${identity}`,
-        memoryIndex && `Memory Index (MEMORY.md):\n${memoryIndex}`,
-        mounts.length > 0 &&
-          `Workspace top-level directories (search each explicitly, since tools may skip symlinks):\n${mounts.map((mount) => `- ./${mount.name}`).join('\n')}`,
-        'Complete the instruction and return a concise summary. Cowoo chat tools are unavailable during automation runs.'
-      ]
-        .filter(Boolean)
-        .join('\n\n')
-
-      const adapter = this.adapters[agent.transport]
-      const extraEnv =
-        engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
-      const extraArgs = engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
-
-      failureKind = 'engine_error'
-      for await (const event of adapter.runTurn({
-        turnKey,
-        engine: agent.engine,
-        cwd,
-        workspaceMountPaths: mounts.map((mount) => mount.path),
-        prompt: automation.prompt,
-        systemContext,
-        ...currentAgentTurnModel(this.deps, agent),
-        executableOverride: configuredEngineExecutable(engineCli),
-        extraArgs,
-        env: extraEnv,
-        permissionMode: currentAgentPermission(this.deps, agent),
-        signal: controller.signal
-      })) {
-        if (event.type === 'permission_request' || event.type === 'ask_user_request') {
-          failureKind = 'human_input_required'
-          errorMessage = 'The automation requires human input to continue.'
-          controller.abort(new Error(errorMessage))
-          break
-        }
-        if (event.type === 'message_delta') {
-          output += event.text
-        } else if (event.type === 'error') {
-          errorMessage = event.message
-        }
+      const result = this.deps.turnRunner.sendUserMessage({
+        threadId: thread.id,
+        targetAgentId: agent.id,
+        content: `[Automation: ${automation.name}]\n\n${automation.prompt}`,
+        forceTargetAgentId: true
+      })
+      if (result.queuedItems.length > 0) {
+        this.finish(automation.id, run.id, {
+          status: 'done',
+          output: 'Queued behind the agent turn already running in this thread.',
+          threadId: thread.id
+        })
+        return
       }
+      if (!result.agentMessage) {
+        throw new Error('The agent turn could not be started.')
+      }
+      const message = await this.waitForMessage(result.agentMessage, controller.signal)
+      this.finish(automation.id, run.id, {
+        status: message.status === 'done' ? 'done' : 'error',
+        output: message.content,
+        errorMessage:
+          message.status === 'done'
+            ? null
+            : message.status === 'aborted'
+              ? 'The agent turn was stopped before it finished.'
+              : 'The agent turn failed.',
+        threadId: thread.id
+      })
     } catch (error) {
-      errorMessage = error instanceof Error ? error.message : String(error)
-    } finally {
-      releaseEngine?.()
-      this.runningIds.delete(automation.id)
-      this.abortControllers.delete(automation.id)
-      const finished = this.deps.store.finishRun(run.id, automation.id, {
-        status: errorMessage ? 'error' : 'done',
-        output,
-        errorMessage
-      })
+      const message = error instanceof Error ? error.message : String(error)
+      if (automation.runContext === 'fixed_thread') this.pause(automation.id)
       this.deps.log?.({
-        event: 'turn_finished',
-        turnKey,
-        status: errorMessage ? 'error' : 'done',
-        elapsedMs: Math.round(performance.now() - startedAt),
-        ...(errorMessage && { failureKind })
+        event: 'automation_dispatch_failed',
+        automationId: automation.id,
+        error: message
       })
-      this.deps.broadcast({ kind: 'automation_run_updated', run: finished.run })
-      this.deps.broadcast({ kind: 'automation_updated', automation: finished.automation })
+      this.finish(automation.id, run.id, {
+        status: 'error',
+        output: '',
+        errorMessage: message,
+        threadId
+      })
+    } finally {
+      this.abortControllers.delete(automation.id)
+      this.runningIds.delete(automation.id)
     }
+  }
+
+  private hasPendingTurn(thread: Thread, agentId: string): boolean {
+    return this.deps.turnRunner.hasPendingTurn(thread.id, agentId)
+  }
+
+  private async waitForMessage(message: Message, signal: AbortSignal): Promise<Message> {
+    let current = message
+    while (!signal.aborted && current.status === 'streaming') {
+      await new Promise((resolve) => setTimeout(resolve, TURN_POLL_INTERVAL_MS))
+      const row = this.deps.db
+        .prepare('SELECT status, content FROM messages WHERE id = ?')
+        .get(current.id) as { status: Message['status']; content: string } | undefined
+      if (!row) return { ...current, status: 'error' }
+      current = { ...current, status: row.status, content: row.content }
+    }
+    if (signal.aborted && current.status === 'streaming') {
+      return { ...current, status: 'aborted' }
+    }
+    return current
+  }
+
+  private pause(automationId: string): void {
+    const paused = this.deps.store.update(automationId, { enabled: false })
+    if (paused) this.deps.broadcast({ kind: 'automation_updated', automation: paused })
+  }
+
+  private finish(
+    automationId: string,
+    runId: string,
+    result: {
+      readonly status: 'done' | 'error'
+      readonly output: string
+      readonly errorMessage?: string | null
+      readonly threadId: string | null
+    }
+  ): void {
+    const finished = this.deps.store.finishRun(runId, automationId, result)
+    const run = this.deps.store.getRun(runId)
+    if (run) this.deps.broadcast({ kind: 'automation_run_updated', run })
+    this.deps.broadcast({ kind: 'automation_updated', automation: finished.automation })
   }
 }

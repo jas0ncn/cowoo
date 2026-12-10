@@ -3,6 +3,9 @@ import { z } from 'zod'
 export const AutomationRunStatusSchema = z.enum(['running', 'done', 'error'])
 export type AutomationRunStatus = z.infer<typeof AutomationRunStatusSchema>
 
+export const AutomationRunContextSchema = z.enum(['new_thread', 'fixed_thread'])
+export type AutomationRunContext = z.infer<typeof AutomationRunContextSchema>
+
 export const AutomationCreatorSchema = z.enum(['user', 'agent'])
 export type AutomationCreator = z.infer<typeof AutomationCreatorSchema>
 
@@ -13,6 +16,8 @@ export const AutomationSchema = z.object({
   name: z.string().min(1).max(120),
   prompt: z.string().min(1),
   schedule: z.string().min(1).max(100),
+  runContext: AutomationRunContextSchema.nullable(),
+  threadId: z.string().min(1).nullable(),
   enabled: z.boolean(),
   lastRunAt: z.number().int().nullable(),
   lastRunStatus: AutomationRunStatusSchema.nullable(),
@@ -30,6 +35,7 @@ export const AutomationRunSchema = z.object({
   status: AutomationRunStatusSchema,
   output: z.string(),
   errorMessage: z.string().nullable(),
+  threadId: z.string().min(1).nullable(),
   startedAt: z.number().int(),
   completedAt: z.number().int().nullable()
 })
@@ -42,6 +48,8 @@ export const CreateAutomationInputSchema = z
     name: z.string().trim().min(1).max(120),
     prompt: z.string().trim().min(1),
     schedule: z.string().trim().min(1).max(100),
+    runContext: AutomationRunContextSchema.default('new_thread'),
+    threadId: z.string().min(1).nullable().optional(),
     enabled: z.boolean().optional(),
     createdBy: AutomationCreatorSchema.optional()
   })
@@ -55,6 +63,8 @@ export const UpdateAutomationInputSchema = z
     name: z.string().trim().min(1).max(120).optional(),
     prompt: z.string().trim().min(1).optional(),
     schedule: z.string().trim().min(1).max(100).optional(),
+    runContext: AutomationRunContextSchema.optional(),
+    threadId: z.string().min(1).nullable().optional(),
     enabled: z.boolean().optional()
   })
   .strict()

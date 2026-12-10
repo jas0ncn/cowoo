@@ -1,3 +1,4 @@
+import { migrateAutomationRunContext } from './migrate-automation-run-context.js'
 import { migrateBranchSessions } from './migrate-branch-sessions.js'
 import { migrateConnectors } from './migrate-connectors.js'
 import { migrateThreadAgentOverrides } from './migrate-thread-agent-overrides.js'
@@ -27,4 +28,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateThreadAgentOverrides(db)
   migrateHandoffPendingIndex(db)
   migrateConnectors(db)
+  migrateAutomationRunContext(db)
 }
