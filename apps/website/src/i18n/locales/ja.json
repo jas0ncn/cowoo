@@ -28,7 +28,7 @@
   "mock.preview.notes": "バージョン 2.4 のリリースノートを下書きしました。",
   "mock.user": "競合上位 3 社と自社の料金を比較して、見つかった課題を Product に引き継いでください。",
   "mock.research.reply": "3 つのプランを比較しました。メモは notes/pricing.md に保存しています。",
-  "mock.handoff.summary": "料金の課題 3 点を 1 ページの計画にまとめる",
+  "mock.research.handoff": "このメモをもとに、料金の課題 3 点を 1 ページのリリース計画にまとめてください。",
   "mock.composer": "相手の無料トライアルがどのくらい続くかも調べてください。",
   "mock.doc.title": "ローンチ計画",
   "mock.doc.intro": "リリース前に解消したい料金面の課題が 3 つあります。",

@@ -28,7 +28,7 @@
   "mock.preview.notes": "Redacté un borrador de las notas de la versión 2.4.",
   "mock.user": "Compara nuestros precios con los 3 principales competidores y pasa las brechas a Product.",
   "mock.research.reply": "Comparé los tres planes. Guardé las notas en notes/pricing.md.",
-  "mock.handoff.summary": "Convierte las 3 brechas en un plan de una página",
+  "mock.research.handoff": "Usa esas notas para convertir las tres brechas de precios en un plan de lanzamiento de una página.",
   "mock.composer": "Comprueba también cuánto duran sus pruebas gratuitas.",
   "mock.doc.title": "Plan de lanzamiento",
   "mock.doc.intro": "Tres brechas de precios por cerrar antes de lanzar.",

@@ -28,7 +28,7 @@
   "mock.preview.notes": "已起草 2.4 版本的发布说明。",
   "mock.user": "把我们的定价和排名前 3 的竞品做个对比，再把这些短板交给 Product 跟进。",
   "mock.research.reply": "已对比这三个套餐，笔记保存在 notes/pricing.md。",
-  "mock.handoff.summary": "把 3 处定价短板整理成一页计划",
+  "mock.research.handoff": "请根据这份笔记，把这 3 处定价短板整理成一页发布计划。",
   "mock.composer": "再查一下他们的免费试用期有多长。",
   "mock.doc.title": "发布计划",
   "mock.doc.intro": "发布前要补齐三处定价短板。",

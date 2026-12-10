@@ -1,6 +1,5 @@
 ---
 import AgentMessage from './chat/AgentMessage.astro'
-import HandoffRow from './chat/HandoffRow.astro'
 import UserMessage from './chat/UserMessage.astro'
 import Avatar from './Avatar.astro'
 import Icon from './Icon.astro'
@@ -60,10 +59,6 @@ const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idl
       <i class="w-ib"><Icon name="panel-left-close" /></i>
     </div>
     <div class="w-nav">
-      <div class="w-auto">
-        <span><Icon name="clock" />{a('sidebar.automations')}</span>
-        <em>2</em>
-      </div>
       <div class="w-seg">
         <span class="on">{a('sidebar.projects')}</span>
         <span>{a('externalSessions.sidebarTitle')}</span>
@@ -148,18 +143,13 @@ const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idl
           summary={`${a('trace.explored', { count: 6 })} · ${a('trace.edited', { count: 1 })}`}
           expandable
         >
-          <div class="ch-reply"><p>{t('mock.research.reply')}</p></div>
+          <div class="ch-reply">
+            <p>{t('mock.research.reply')}</p>
+            <p><span class="ch-mention">@{AGENTS.product}</span>{' '}{t('mock.research.handoff')}</p>
+          </div>
         </AgentMessage>
       </div>
       <div data-seq style="--q: 2">
-        <HandoffRow
-          locale={locale}
-          from={{ name: AGENTS.research, tone: 'green' }}
-          to={{ name: AGENTS.product, tone: 'orange' }}
-          title={t('mock.handoff.summary')}
-        />
-      </div>
-      <div data-seq style="--q: 3">
         <AgentMessage
           locale={locale}
           name={AGENTS.product}

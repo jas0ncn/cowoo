@@ -28,7 +28,7 @@
   "mock.preview.notes": "Drafted the release notes for version 2.4.",
   "mock.user": "Compare our pricing with the top 3 competitors, then hand the gaps to Product.",
   "mock.research.reply": "Compared the three plans. The notes are saved in notes/pricing.md.",
-  "mock.handoff.summary": "Turn the 3 pricing gaps into a one-page plan",
+  "mock.research.handoff": "Please use those notes to turn the three pricing gaps into a one-page launch plan.",
   "mock.composer": "Also check how long their free trials last.",
   "mock.doc.title": "Launch plan",
   "mock.doc.intro": "Three pricing gaps to close before we ship.",

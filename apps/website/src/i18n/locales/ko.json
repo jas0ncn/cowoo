@@ -28,7 +28,7 @@
   "mock.preview.notes": "2.4 버전 릴리스 노트 초안을 작성했습니다.",
   "mock.user": "우리 요금제를 상위 경쟁사 3곳과 비교하고, 보완점은 Product에게 넘겨 주세요.",
   "mock.research.reply": "세 가지 요금제를 비교했습니다. 메모는 notes/pricing.md에 저장했습니다.",
-  "mock.handoff.summary": "요금제 보완점 3가지를 1페이지 계획으로 정리",
+  "mock.research.handoff": "이 메모를 바탕으로 요금제 보완점 세 가지를 한 페이지 분량의 출시 계획으로 정리해 주세요.",
   "mock.composer": "상대방의 무료 체험 기간이 얼마나 되는지도 확인해 주세요.",
   "mock.doc.title": "출시 계획",
   "mock.doc.intro": "출시 전에 보완해야 할 요금제 항목 세 가지.",

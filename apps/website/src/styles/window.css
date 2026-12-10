@@ -114,33 +114,6 @@
   gap: 6px;
   padding: 6px 8px;
 }
-.w-auto {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  border-radius: 10px;
-  font-weight: 500;
-}
-.w-auto span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.w-auto .ico {
-  width: 14px;
-  height: 14px;
-}
-.w-auto em {
-  padding: 1px 6px;
-  border-radius: 99px;
-  background: var(--muted);
-  color: var(--muted-foreground);
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
 .w-seg {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -462,17 +435,6 @@
 .w-thread .ch-reply {
   font-size: 12px;
   line-height: 1.55;
-}
-.w-thread .ch-handoff {
-  gap: 6px;
-  margin: 8px 0 14px;
-  padding: 4px 8px;
-  border-radius: 12px;
-  font-size: 10.5px;
-}
-.w-thread .ch-handoff > .ico {
-  width: 12px;
-  height: 12px;
 }
 .w-comp-wrap {
   padding: 6px 44px 16px;
