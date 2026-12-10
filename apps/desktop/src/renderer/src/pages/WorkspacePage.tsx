@@ -1,6 +1,8 @@
+import { AgentConnectorDialog } from '@/components/agents/AgentConnectorDialog'
 import { AgentProfileDialog } from '@/components/agents/AgentProfileDialog'
 import { AutomationsWorkspace } from '@/components/automations/AutomationsWorkspace'
 import { AppLoadingScreen } from '@/app-shell/AppLoadingScreen'
+import { ProjectConnectorDialog } from '@/components/projects/ProjectConnectorDialog'
 import { ProjectEditorDialog } from '@/components/projects/ProjectEditorDialog'
 import { WorkspaceSidebar } from '@/components/sidebar/WorkspaceSidebar'
 import { WorkspaceRightSidebar } from '@/app-shell/WorkspaceRightSidebar'
@@ -23,7 +25,9 @@ export function WorkspacePage() {
       {workspaceView === 'automations' ? <AutomationsWorkspace /> : <ThreadWorkspace />}
       <WorkspaceRightSidebar />
       <ProjectEditorDialog />
+      <ProjectConnectorDialog />
       <AgentProfileDialog />
+      <AgentConnectorDialog />
     </div>
   )
 }

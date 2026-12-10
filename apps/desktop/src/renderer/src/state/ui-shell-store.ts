@@ -28,6 +28,11 @@ export interface AgentEditorTarget {
   agentId?: string
 }
 
+export interface AgentConnectorTarget {
+  readonly projectId: string
+  readonly agentId: string
+}
+
 export type WorkspaceView = 'chat' | 'automations'
 export type SidebarTab = 'projects' | 'external'
 
@@ -56,10 +61,16 @@ export interface UiShellState extends SidebarTabsState {
   openCreateProject(): void
   openEditProject(projectId: string): void
   closeProjectEditor(): void
+  projectConnectorId: string | null
+  openProjectConnector(projectId: string): void
+  closeProjectConnector(): void
   openCreateAgent(projectId: string): void
   agentEditor: AgentEditorTarget | null
   inspectAgent(ref: Required<AgentEditorTarget>): void
   closeAgentEditor(): void
+  agentConnector: AgentConnectorTarget | null
+  openAgentConnector(projectId: string, agentId: string): void
+  closeAgentConnector(): void
 }
 
 const LANGUAGE_STORAGE_KEY = 'cowoo.ui.language'
@@ -102,10 +113,16 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   openCreateProject: () => set({ projectEditor: { mode: 'create' } }),
   openEditProject: (projectId) => set({ projectEditor: { mode: 'edit', projectId } }),
   closeProjectEditor: () => set({ projectEditor: null }),
+  projectConnectorId: null,
+  openProjectConnector: (projectConnectorId) => set({ projectConnectorId }),
+  closeProjectConnector: () => set({ projectConnectorId: null }),
   agentEditor: null,
   openCreateAgent: (projectId) => set({ agentEditor: { projectId } }),
   inspectAgent: (ref) => set({ agentEditor: ref }),
-  closeAgentEditor: () => set({ agentEditor: null })
+  closeAgentEditor: () => set({ agentEditor: null }),
+  agentConnector: null,
+  openAgentConnector: (projectId, agentId) => set({ agentConnector: { projectId, agentId } }),
+  closeAgentConnector: () => set({ agentConnector: null })
 }))
 
 export function useCurrentSidebarTabs() {

@@ -1,9 +1,12 @@
 import type { Agent } from '@cowoo/shared'
-import { memo, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react'
+import { Plug, Settings2 } from 'lucide-react'
+import { ContextMenu } from 'radix-ui'
+import { memo, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useDirectAgentStatus } from '@/state/direct-thread-status-store'
+import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { AgentAvatar } from './AgentAvatar'
 import { DirectThinkingBubble, DirectUnreadBadge } from './DirectStatusBadges'
@@ -36,6 +39,7 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
 }: ProjectAgentAvatarItemProps) {
   const { t } = useTranslation()
   const { mode, loading, unreadCount } = useDirectAgentStatus(projectId, agent.id)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const label = loading
     ? unreadCount > 0
@@ -46,33 +50,60 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
       : agent.name
 
   return (
-    <Tooltip open={isDraggingAny ? false : undefined}>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          data-agent-sort-item="true"
-          data-agent-sort-id={agent.id}
-          draggable={false}
-          onDragStart={preventNativeDrag}
-          onPointerDown={canSort ? onPointerDown : undefined}
-          onKeyDown={canSort ? onKeyDown : undefined}
-          aria-label={label}
-          aria-description={canSort ? reorderHint : undefined}
-          aria-current={isActive ? 'page' : undefined}
-          onClick={() => useWorkspaceStore.getState().openDirectChat(projectId, agent.id)}
-          className={cn(
-            'relative inline-flex size-7 items-center justify-center rounded-[28%] hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:ring-2 aria-[current=page]:ring-brand-text',
-            canSort ? (isDraggingAny ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'
-          )}
+    <ContextMenu.Root onOpenChange={setMenuOpen}>
+      <Tooltip open={isDraggingAny || menuOpen ? false : undefined}>
+        <ContextMenu.Trigger asChild>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              data-agent-sort-item="true"
+              data-agent-sort-id={agent.id}
+              draggable={false}
+              onDragStart={preventNativeDrag}
+              onPointerDown={canSort ? onPointerDown : undefined}
+              onKeyDown={canSort ? onKeyDown : undefined}
+              aria-label={label}
+              aria-description={canSort ? reorderHint : undefined}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => useWorkspaceStore.getState().openDirectChat(projectId, agent.id)}
+              className={cn(
+                'relative inline-flex size-7 items-center justify-center rounded-[28%] hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:ring-2 aria-[current=page]:ring-brand-text',
+                canSort ? (isDraggingAny ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'
+              )}
+            >
+              <AgentAvatar agent={agent} size="sm" className="size-6.5" />
+              {mode === 'loading' && <DirectThinkingBubble variant="avatar" />}
+              {mode === 'unread' && <DirectUnreadBadge count={unreadCount} variant="avatar" />}
+            </button>
+          </TooltipTrigger>
+        </ContextMenu.Trigger>
+        <TooltipContent side="bottom" sideOffset={8}>
+          {label}
+        </TooltipContent>
+      </Tooltip>
+      <ContextMenu.Portal>
+        <ContextMenu.Content
+          collisionPadding={8}
+          className="z-50 min-w-36 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
         >
-          <AgentAvatar agent={agent} size="sm" className="size-6.5" />
-          {mode === 'loading' && <DirectThinkingBubble variant="avatar" />}
-          {mode === 'unread' && <DirectUnreadBadge count={unreadCount} variant="avatar" />}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={8}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
+          <ContextMenu.Item
+            className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent"
+            onSelect={() =>
+              useUiShellStore.getState().inspectAgent({ projectId, agentId: agent.id })
+            }
+          >
+            <Settings2 className="size-3.5" />
+            {t('agent.configure', 'Configure')}
+          </ContextMenu.Item>
+          <ContextMenu.Item
+            className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent"
+            onSelect={() => useUiShellStore.getState().openAgentConnector(projectId, agent.id)}
+          >
+            <Plug className="size-3.5" />
+            {t('settings.connectorsNav', 'Connectors')}
+          </ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   )
 })

@@ -47,7 +47,7 @@ export function ProjectContextMenu({
             <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
             <ContextMenu.Item
               className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent"
-              onSelect={() => useUiShellStore.getState().openEditProject(project.id)}
+              onSelect={() => useUiShellStore.getState().openProjectConnector(project.id)}
             >
               <Plug className="size-3.5" />
               {t('settings.connectorsNav', 'Connectors')}
