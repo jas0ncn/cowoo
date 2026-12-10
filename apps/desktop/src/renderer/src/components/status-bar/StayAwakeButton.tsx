@@ -85,8 +85,8 @@ export function StayAwakeButton() {
           aria-pressed={state.enabled}
           aria-label={
             state.enabled
-              ? t('statusBar.stayAwakeOnTitle', 'Keeping Awake')
-              : t('statusBar.stayAwakeOffTitle', 'Keep Awake')
+              ? t('statusBar.stayAwakeOnTitle', 'System Sleep Prevented')
+              : t('statusBar.stayAwakeOffTitle', 'Prevent System Sleep')
           }
           disabled={busy}
           onClick={toggle}
@@ -117,7 +117,7 @@ export function StayAwakeButton() {
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <StayAwakeCoffeeIcon active className="text-brand-text" />
-                {t('statusBar.stayAwakeOnTitle', 'Keeping Awake')}
+                {t('statusBar.stayAwakeOnTitle', 'System Sleep Prevented')}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums text-brand-text">
                 <Clock className="size-2.5 shrink-0" />
@@ -127,12 +127,12 @@ export function StayAwakeButton() {
             <p className="text-[11px] leading-relaxed text-muted-foreground">
               {t(
                 'statusBar.stayAwakeOnDesc',
-                'Prevents idle sleep so Cowoo and remote connectors stay online after locking your screen.'
+                "Your computer won't sleep automatically while idle or locked."
               )}
             </p>
             <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5 text-[10.5px]">
               <span className="text-muted-foreground">
-                {t('statusBar.stayAwakeOnHint', 'Display may lock · Lid close or quit releases')}
+                {t('statusBar.stayAwakeOnHint', 'Display may lock · Restores on lid close or quit')}
               </span>
               <span className="shrink-0 font-medium text-brand-text">
                 {t('statusBar.stayAwakeClickOff', 'Click to turn off')}
@@ -144,7 +144,7 @@ export function StayAwakeButton() {
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <StayAwakeCoffeeIcon active={false} className="text-muted-foreground" />
-                {t('statusBar.stayAwakeOffTitle', 'Keep Awake')}
+                {t('statusBar.stayAwakeOffTitle', 'Prevent System Sleep')}
               </span>
               <span className="text-[10.5px] text-muted-foreground">
                 {t('statusBar.stayAwakeOffBadge', 'Off')}
@@ -153,7 +153,7 @@ export function StayAwakeButton() {
             <p className="text-[11px] leading-relaxed text-muted-foreground">
               {t(
                 'statusBar.stayAwakeOffDesc',
-                'Prevent idle sleep so Cowoo and remote connectors stay online after locking your screen. Display can still sleep; closing the lid will still sleep.'
+                'Stops your computer from sleeping automatically while idle or locked so remote triggers stay reachable. Display can still lock; closing the lid or quitting restores normal sleep.'
               )}
             </p>
           </div>

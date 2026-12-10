@@ -940,12 +940,12 @@
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage.",
     "stayAwakeActive": "Awake",
-    "stayAwakeOffTitle": "Keep Awake",
+    "stayAwakeOffTitle": "Prevent System Sleep",
     "stayAwakeOffBadge": "Off",
-    "stayAwakeOffDesc": "Prevent idle sleep so Cowoo and remote connectors stay online after locking your screen. Display can still sleep; closing the lid will still sleep.",
-    "stayAwakeOnTitle": "Keeping Awake",
-    "stayAwakeOnDesc": "Prevents idle sleep so Cowoo and remote connectors stay online after locking your screen.",
-    "stayAwakeOnHint": "Display may lock · Lid close or quit releases",
+    "stayAwakeOffDesc": "Stops your computer from sleeping automatically while idle or locked so remote triggers stay reachable. Display can still lock; closing the lid or quitting restores normal sleep.",
+    "stayAwakeOnTitle": "System Sleep Prevented",
+    "stayAwakeOnDesc": "Your computer won't sleep automatically while idle or locked.",
+    "stayAwakeOnHint": "Display may lock · Restores on lid close or quit",
     "stayAwakeClickOff": "Click to turn off"
   },
   "notifications": {

@@ -940,12 +940,12 @@
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage.",
     "stayAwakeActive": "깨어 있음",
-    "stayAwakeOffTitle": "절전 방지",
+    "stayAwakeOffTitle": "시스템 절전 방지",
     "stayAwakeOffBadge": "꺼짐",
-    "stayAwakeOffDesc": "유휴 절전을 방지해 화면을 잠근 뒤에도 Cowoo와 원격 커넥터를 온라인으로 유지합니다. 화면 끄기·잠금은 정상 동작하며 덮개를 닫으면 절전됩니다.",
-    "stayAwakeOnTitle": "절전 방지 중",
-    "stayAwakeOnDesc": "유휴 절전이 방지되어 화면 잠금 후에도 Cowoo와 원격 커넥터가 온라인으로 유지됩니다.",
-    "stayAwakeOnHint": "화면 잠금 가능 · 덮개 닫힘/종료 시 해제",
+    "stayAwakeOffDesc": "유휴 상태나 화면 잠금 시 자동 절전을 방지해 원격으로 언제든 Cowoo를 호출할 수 있습니다. 화면 끄기 및 잠금은 정상 동작하며, 덮개를 닫거나 앱을 종료하면 기본 절전으로 돌아갑니다.",
+    "stayAwakeOnTitle": "시스템 절전 방지 중",
+    "stayAwakeOnDesc": "유휴 상태나 화면 잠금 후에도 자동으로 절전되지 않습니다.",
+    "stayAwakeOnHint": "화면 끄기·잠금 가능 · 덮개 닫힘/종료 시 복원",
     "stayAwakeClickOff": "클릭하여 끄기"
   },
   "notifications": {

@@ -940,12 +940,12 @@
     "error_network": "无法连接用量查询接口。",
     "error_unknown": "暂无法获取用量信息。",
     "stayAwakeActive": "清醒中",
-    "stayAwakeOffTitle": "保持后台运行",
+    "stayAwakeOffTitle": "防止系统休眠",
     "stayAwakeOffBadge": "已关闭",
-    "stayAwakeOffDesc": "阻止系统空闲休眠，锁屏后保持 Cowoo 与远程连接在线。允许正常熄屏锁屏；合盖仍会休眠。",
-    "stayAwakeOnTitle": "保持后台运行中",
-    "stayAwakeOnDesc": "已阻止空闲休眠，锁屏后 Cowoo 与远程连接持续在线。",
-    "stayAwakeOnHint": "允许正常锁屏 · 合盖或退出自动释放",
+    "stayAwakeOffDesc": "开启后阻止电脑空闲或锁屏时自动休眠，方便远程随时调用 Cowoo。屏幕仍可正常熄灭锁屏，合盖或退出应用后恢复默认休眠。",
+    "stayAwakeOnTitle": "已防止系统休眠",
+    "stayAwakeOnDesc": "电脑空闲或锁屏后不会自动休眠，Cowoo 持续待命中。",
+    "stayAwakeOnHint": "可正常熄屏锁屏 · 合盖或退出后自动恢复",
     "stayAwakeClickOff": "点击关闭"
   },
   "notifications": {

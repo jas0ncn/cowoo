@@ -944,12 +944,12 @@
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage.",
     "stayAwakeActive": "Activo",
-    "stayAwakeOffTitle": "Mantener activo",
+    "stayAwakeOffTitle": "Evitar suspensión del sistema",
     "stayAwakeOffBadge": "Desactivado",
-    "stayAwakeOffDesc": "Evita la suspensión por inactividad para que Cowoo y los conectores remotos sigan en línea tras bloquear la pantalla. La pantalla puede apagarse; cerrar la tapa sí suspende el equipo.",
-    "stayAwakeOnTitle": "Manteniendo activo",
-    "stayAwakeOnDesc": "La suspensión por inactividad está desactivada para mantener Cowoo y los conectores remotos en línea al bloquear la pantalla.",
-    "stayAwakeOnHint": "Permite bloqueo · Se libera al cerrar la tapa o salir",
+    "stayAwakeOffDesc": "Impide que tu equipo entre en suspensión automática al estar inactivo o bloqueado para que las llamadas remotas sigan disponibles. La pantalla puede bloquearse; cerrar la tapa o salir restaura la suspensión normal.",
+    "stayAwakeOnTitle": "Suspensión del sistema evitada",
+    "stayAwakeOnDesc": "Tu equipo no entrará en suspensión automática mientras esté inactivo o bloqueado.",
+    "stayAwakeOnHint": "La pantalla puede bloquearse · Se restaura al cerrar la tapa o salir",
     "stayAwakeClickOff": "Clic para desactivar"
   },
   "notifications": {

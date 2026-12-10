@@ -940,12 +940,12 @@
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage.",
     "stayAwakeActive": "起動中",
-    "stayAwakeOffTitle": "スリープ防止",
+    "stayAwakeOffTitle": "システムのスリープを防止",
     "stayAwakeOffBadge": "オフ",
-    "stayAwakeOffDesc": "アイドル時のスリープを防ぎ、画面ロック中も Cowoo とリモート接続を維持します。画面消灯やロックは可能で、ふたを閉じるとスリープします。",
-    "stayAwakeOnTitle": "スリープ防止中",
-    "stayAwakeOnDesc": "アイドル時のスリープを防止しており、画面ロック後も Cowoo とリモート接続が維持されます。",
-    "stayAwakeOnHint": "画面ロック可・閉蓋または終了で解除",
+    "stayAwakeOffDesc": "アイドル時や画面ロック時の自動スリープを防ぎ、リモートからいつでも Cowoo を呼び出せる状態を保ちます。画面の消灯・ロックは可能で、ふたを閉じるか終了すると通常のスリープに戻ります。",
+    "stayAwakeOnTitle": "システムのスリープを防止中",
+    "stayAwakeOnDesc": "アイドル時や画面ロック時に自動でスリープせず、Cowoo が待機しています。",
+    "stayAwakeOnHint": "画面消灯・ロック可 · 閉蓋または終了で復帰",
     "stayAwakeClickOff": "クリックでオフ"
   },
   "notifications": {

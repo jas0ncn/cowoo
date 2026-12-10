@@ -940,12 +940,12 @@
     "error_network": "Unable to reach usage endpoint.",
     "error_unknown": "Unable to read engine usage.",
     "stayAwakeActive": "Aktif",
-    "stayAwakeOffTitle": "Tetap Aktif",
+    "stayAwakeOffTitle": "Cegah Tidur Sistem",
     "stayAwakeOffBadge": "Mati",
-    "stayAwakeOffDesc": "Cegah tidur otomatis agar Cowoo dan konektor jarak jauh tetap online setelah layar dikunci. Layar tetap bisa mati; menutup laptop tetap akan membuatnya tidur.",
-    "stayAwakeOnTitle": "Menjaga Tetap Aktif",
-    "stayAwakeOnDesc": "Tidur otomatis dicegah sehingga Cowoo dan konektor jarak jauh tetap online setelah layar dikunci.",
-    "stayAwakeOnHint": "Layar boleh dikunci · Otomatis lepas saat tutup atau keluar",
+    "stayAwakeOffDesc": "Mencegah komputer tidur otomatis saat diam atau terkunci agar pemicu jarak jauh tetap terjangkau. Layar tetap bisa terkunci; menutup laptop atau keluar aplikasi mengembalikan tidur normal.",
+    "stayAwakeOnTitle": "Tidur Sistem Dicegah",
+    "stayAwakeOnDesc": "Komputer tidak akan tidur otomatis saat diam atau layar terkunci.",
+    "stayAwakeOnHint": "Layar boleh terkunci · Kembali normal saat tutup atau keluar",
     "stayAwakeClickOff": "Klik untuk mematikan"
   },
   "notifications": {

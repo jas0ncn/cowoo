@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   StayAwakeController,
   type StayAwakeBlockerAdapter,
@@ -49,6 +52,20 @@ function createFakePowerMonitor() {
   }
 }
 
+const tempDirs: string[] = []
+
+function createSettingsFile(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'cowoo-stay-awake-'))
+  tempDirs.push(dir)
+  return join(dir, 'stay-awake-settings.json')
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop()!, { recursive: true, force: true })
+  }
+})
+
 describe('StayAwakeController', () => {
   it('starts disabled by default and uses prevent-app-suspension when enabled', () => {
     let clock = 1_700_000_000_000
@@ -71,7 +88,6 @@ describe('StayAwakeController', () => {
     const blocker = createFakeBlocker()
     const controller = new StayAwakeController(blocker.adapter, () => clock)
 
-    // Repeated disable while already off is a no-op.
     expect(controller.setEnabled(false)).toEqual({ enabled: false, startedAt: null })
     expect(blocker.stopCalls).toEqual([])
 
@@ -123,5 +139,55 @@ describe('StayAwakeController', () => {
 
     powerMonitor.emitResume()
     expect(onResume).toHaveBeenCalledTimes(1)
+  })
+
+  it('persists enabled preference, preserves it across dispose, restores on startup, and clears on manual disable', () => {
+    const settingsFile = createSettingsFile()
+
+    // First session: enable stay-awake, then quit via dispose().
+    const blocker1 = createFakeBlocker()
+    const session1 = new StayAwakeController(blocker1.adapter, {
+      settingsFile,
+      now: () => 10_000
+    })
+    expect(session1.getState()).toEqual({ enabled: false, startedAt: null })
+    session1.setEnabled(true)
+    expect(JSON.parse(readFileSync(settingsFile, 'utf8'))).toEqual({ enabled: true })
+
+    session1.dispose()
+    expect(blocker1.active.size).toBe(0)
+    expect(JSON.parse(readFileSync(settingsFile, 'utf8'))).toEqual({ enabled: true })
+
+    // Second session: auto-restores stay-awake on startup.
+    const blocker2 = createFakeBlocker()
+    const session2 = new StayAwakeController(blocker2.adapter, {
+      settingsFile,
+      now: () => 20_000
+    })
+    expect(session2.getState()).toEqual({ enabled: true, startedAt: 20_000 })
+    expect(blocker2.startCalls).toEqual(['prevent-app-suspension'])
+
+    // Manual disable updates persisted preference so third session starts off.
+    session2.setEnabled(false)
+    expect(JSON.parse(readFileSync(settingsFile, 'utf8'))).toEqual({ enabled: false })
+    session2.dispose()
+
+    const blocker3 = createFakeBlocker()
+    const session3 = new StayAwakeController(blocker3.adapter, {
+      settingsFile,
+      now: () => 30_000
+    })
+    expect(session3.getState()).toEqual({ enabled: false, startedAt: null })
+    expect(blocker3.startCalls).toEqual([])
+  })
+
+  it('falls back to disabled when persisted preference file is malformed', () => {
+    const settingsFile = createSettingsFile()
+    writeFileSync(settingsFile, '{corrupt-json')
+    const blocker = createFakeBlocker()
+    const controller = new StayAwakeController(blocker.adapter, { settingsFile })
+
+    expect(controller.getState()).toEqual({ enabled: false, startedAt: null })
+    expect(blocker.startCalls).toEqual([])
   })
 })

@@ -940,12 +940,12 @@
     "error_network": "無法連線至用量查詢介面。",
     "error_unknown": "暫時無法取得用量資訊。",
     "stayAwakeActive": "清醒中",
-    "stayAwakeOffTitle": "保持背景運行",
+    "stayAwakeOffTitle": "防止系統休眠",
     "stayAwakeOffBadge": "已關閉",
-    "stayAwakeOffDesc": "阻止系統閒置休眠，鎖定螢幕後保持 Cowoo 與遠端連線在線。允許正常熄屏鎖定；闔蓋仍會休眠。",
-    "stayAwakeOnTitle": "保持背景運行中",
-    "stayAwakeOnDesc": "已阻止閒置休眠，鎖定螢幕後 Cowoo 與遠端連線持續在線。",
-    "stayAwakeOnHint": "允許正常鎖屏 · 闔蓋或結束自動釋放",
+    "stayAwakeOffDesc": "開啟後阻止電腦閒置或鎖屏時自動休眠，方便遠端隨時呼叫 Cowoo。螢幕仍可正常熄滅鎖定，闔蓋或結束應用後恢復預設休眠。",
+    "stayAwakeOnTitle": "已防止系統休眠",
+    "stayAwakeOnDesc": "電腦閒置或鎖屏後不會自動休眠，Cowoo 持續待命中。",
+    "stayAwakeOnHint": "可正常熄屏鎖屏 · 闔蓋或結束後自動恢復",
     "stayAwakeClickOff": "點擊關閉"
   },
   "notifications": {
