@@ -22,6 +22,8 @@ export type DaemonLogEvent =
   | { event: 'stopping'; signal: 'SIGINT' | 'SIGTERM' | 'desktop_disconnect' }
   | { event: 'request_failed'; status: number; route: string; code?: string }
   | { event: 'automation_dispatch_failed'; automationId: string; error: string }
+  | { event: 'distillation_failed'; threadId: string; agentId?: string; code?: string }
+  | { event: 'growth_retention_prune_failed'; error: string }
   | {
       event: 'turn_started'
       turnKey: string

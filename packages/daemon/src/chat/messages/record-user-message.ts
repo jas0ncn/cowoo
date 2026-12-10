@@ -1,12 +1,19 @@
+import { realpath } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
   resolveThreadAgent,
+  workspaceMentions,
   type Agent,
   type DaemonWsEvent,
+  type Message,
   type MessageOrigin,
   type SendMessageInput,
   type Thread
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
+import type { AgentGrowthStore } from '../../agents/agent-growth-store.js'
+import type { DistillationCoordinator } from '../../agents/distillation-coordinator.js'
 import type { ProjectRepository } from '../../db/project-repository.js'
 import type { EngineSettingsStore } from '../../settings/engine-settings-store.js'
 import { hasUserMessagesInThread } from '../threads/thread-title.js'
@@ -18,7 +25,48 @@ interface MessageRecordingDeps {
   readonly db: DatabaseSync
   readonly repository: ProjectRepository
   readonly engineSettingsStore?: EngineSettingsStore
+  readonly growthStore?: AgentGrowthStore
+  readonly distillationCoordinator?: DistillationCoordinator
   readonly broadcast: (event: DaemonWsEvent) => void
+}
+
+function isContainedOrEqual(parentDir: string, targetPath: string): boolean {
+  const rel = relative(parentDir, targetPath)
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel) && !rel.split(sep).includes('..'))
+}
+
+async function recordMentionedLocalSkills(
+  growthStore: AgentGrowthStore,
+  message: Message
+): Promise<void> {
+  const seenPaths = new Set<string>()
+  const userSkillRoots = ['.agents', '.claude', '.codex'].map((provider) =>
+    resolve(join(homedir(), provider))
+  )
+
+  for (const entry of workspaceMentions(message.content)) {
+    if (entry.mention.kind !== 'skill') continue
+    if (seenPaths.has(entry.mention.path)) continue
+    seenPaths.add(entry.mention.path)
+
+    const canonicalPath = await realpath(entry.mention.path).catch(() =>
+      resolve(entry.mention.path)
+    )
+    const skillScope = userSkillRoots.some((root) => isContainedOrEqual(root, canonicalPath))
+      ? 'user'
+      : 'workspace'
+    const skillName = entry.mention.name?.trim() || basename(dirname(entry.mention.path)) || 'skill'
+
+    growthStore.incrementSkillUsage({
+      skillKey: canonicalPath,
+      skillName,
+      skillScope,
+      ownerAgentId: null,
+      usedByAgentId: message.targetAgentId,
+      threadId: message.threadId,
+      usedAt: message.createdAt
+    })
+  }
 }
 
 export function publishUserMessage(
@@ -47,6 +95,10 @@ export function publishUserMessage(
 
   const touched = deps.repository.touchThreadUserMessage(input.threadId, userMessage.createdAt)
   if (touched) deps.broadcast({ kind: 'thread_updated', thread: touched })
+  deps.distillationCoordinator?.touchThreadActivity(input.threadId, userMessage.createdAt)
+  if (deps.growthStore) {
+    void recordMentionedLocalSkills(deps.growthStore, userMessage).catch(() => undefined)
+  }
   return { userMessage, appendThreadTitlePrompt, triggerMessageId: userMessage.id }
 }
 

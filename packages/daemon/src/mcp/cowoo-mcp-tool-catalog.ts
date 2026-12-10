@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   COWOO_MCP_TOOL_NAMES,
   CreateAgentThreadToolInputSchema,
+  GROWTH_COWOO_MCP_TOOLS,
   ListMyWorkToolInputSchema,
   ListProjectWorkToolInputSchema,
   ReadMyThreadWorkToolInputSchema
@@ -106,6 +107,7 @@ export const BASE_COWOO_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
       required: ['topic']
     }
   },
+  ...GROWTH_COWOO_MCP_TOOLS,
   {
     name: COWOO_MCP_TOOL_NAMES.createThread,
     description:

@@ -12,6 +12,7 @@ import {
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
+import type { DistillationCoordinator } from '../agents/distillation-coordinator.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { getHandoffById } from '../coordinator/handoffs/handoff-dispatcher.js'
 import { listThreadMessagePage } from '../chat/messages/thread-message-store.js'
@@ -43,6 +44,7 @@ export function registerThreadRoutes(
     readonly repository: ProjectRepository
     readonly turnRunner: ThreadTurnRunner
     readonly connectorManager?: ConnectorManager
+    readonly distillationCoordinator?: DistillationCoordinator
     readonly sessionContextService?: SessionContextService
     readonly log?: DaemonLogWriter
     readonly broadcast: (event: DaemonWsEvent) => void
@@ -94,6 +96,7 @@ export function registerThreadRoutes(
     repository,
     turnRunner,
     connectorManager: deps.connectorManager,
+    distillationCoordinator: deps.distillationCoordinator,
     broadcast
   })
 

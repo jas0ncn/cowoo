@@ -1,10 +1,6 @@
-import { timingSafeEqual } from 'node:crypto'
 import { serve } from '@hono/node-server'
-import { diagnosticErrorCode, type DaemonWsEvent } from '@cowoo/shared'
+import type { DaemonWsEvent } from '@cowoo/shared'
 import { Hono } from 'hono'
-import { cors } from 'hono/cors'
-import { HTTPException } from 'hono/http-exception'
-import { routePath } from 'hono/route'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
 import type { WebSocket } from 'ws'
@@ -16,6 +12,7 @@ import { ProjectRepository } from '../db/project-repository.js'
 import { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
 import { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
 import { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import { createGrowthServices } from '../agents/create-growth-services.js'
 import { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { resolveCowooPaths, type CowooPaths } from '../paths/cowoo-paths.js'
 import { BrowserStore } from '../settings/browser-store.js'
@@ -48,6 +45,7 @@ import { registerFileBrowserRoutes } from './daemon-file-browser-routes.js'
 import { registerGitRoutes } from './daemon-git-routes.js'
 import { registerProjectLifecycleRoutes } from './project-lifecycle-routes.js'
 import { registerWorkspaceRoutes } from './daemon-workspace-routes.js'
+import { configureDaemonMiddleware, tokensEqual } from './daemon-route-helpers.js'
 import { attachDaemonWebSocketUpgrade } from './daemon-ws-upgrade.js'
 
 export interface DaemonServerOptions {
@@ -64,12 +62,6 @@ export interface RunningDaemon {
   readonly paths: CowooPaths
   broadcast(event: DaemonWsEvent): void
   close(): Promise<void>
-}
-
-function tokensEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a)
-  const bufB = Buffer.from(b)
-  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB)
 }
 
 export async function startDaemonServer(options: DaemonServerOptions = {}): Promise<RunningDaemon> {
@@ -131,7 +123,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   engineQuotaService.start()
 
   const turnMcpCredentials = new TurnMcpCredentials()
-  const turnRunner = new ThreadTurnRunner({
+  const sharedRuntimeDeps = {
     db: database.db,
     paths,
     repository,
@@ -140,6 +132,16 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     acquireEngineUse: engineOperations.acquire,
     resolveNodeExecutable: engineInstaller.resolveNodeExecutable,
     engineQuotaService,
+    log: options.log,
+    broadcast
+  }
+  const growth = createGrowthServices({
+    ...sharedRuntimeDeps,
+    hasActiveTurnsInThread: (threadId) => turnRunner.hasActiveTurnsInThread(threadId)
+  })
+  const turnRunner = new ThreadTurnRunner({
+    ...sharedRuntimeDeps,
+    ...growth,
     browserStore,
     sessionContextService,
     onNativeSessionRecorded: (nativeSessionId) => {
@@ -147,9 +149,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     },
     getDaemonUrl: () => `http://${host}:${boundPort}`,
     daemonToken: token,
-    turnMcpCredentials,
-    log: options.log,
-    broadcast
+    turnMcpCredentials
   })
 
   const automationScheduler = new AutomationScheduler({
@@ -171,52 +171,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   })
 
   const app = new Hono()
-  app.onError((error, c) => {
-    if (error instanceof HTTPException) {
-      const response = error.getResponse()
-      return c.newResponse(response.body, response)
-    }
-    return c.text('Internal Server Error', 500)
-  })
-
-  // Allow local Electron renderer (file:// -> "null" origin) and Vite dev server on loopback only.
-  app.use(
-    '*',
-    cors({
-      origin: (origin) => {
-        if (origin === 'null' || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-          return origin
-        }
-        return ''
-      },
-      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Authorization', 'Content-Type']
-    })
-  )
-
-  app.use('*', async (c, next) => {
-    if (c.req.method === 'OPTIONS') {
-      return c.body(null, 204)
-    }
-    const authHeader = c.req.header('authorization')
-    const provided = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
-    if (
-      !provided ||
-      (!tokensEqual(provided, token) &&
-        !(await turnMcpCredentials.authorize(provided, c.req.raw, c.req.path)))
-    ) {
-      return c.json({ error: 'Unauthorized' }, 401)
-    }
-    await next()
-    if (c.res.status >= 500) {
-      options.log?.({
-        event: 'request_failed',
-        status: c.res.status,
-        route: routePath(c),
-        code: diagnosticErrorCode(c.error)
-      })
-    }
-  })
+  configureDaemonMiddleware(app, token, turnMcpCredentials, options.log)
 
   app.get('/health', (c) => {
     return c.json({ status: 'ok', version: '0.0.1', pid: process.pid })
@@ -273,10 +228,12 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     repository,
     turnRunner,
     connectorManager,
+    distillationCoordinator: growth.distillationCoordinator,
     sessionContextService,
     log: options.log,
     broadcast
   })
+  growth.registerRoutes(app)
   registerGitRoutes(app, { repository, db: database.db })
   registerSessionRoutes(app, {
     repository,
@@ -297,6 +254,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     paths,
     repository,
     memoryStore,
+    ...growth.mcpDeps,
     automationStore,
     connectorManager,
     requestLocalApproval: (params) => turnRunner.requestLocalApproval(params),
@@ -349,7 +307,11 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       connectorManager?.dispose()
       engineQuotaService.stop()
       const enginesStopped = Promise.all([engineOperations.stop(), engineAuthentication.stop()])
-      const turnsStopped = Promise.all([automationScheduler.stop(), turnRunner.stop()])
+      const turnsStopped = Promise.all([
+        automationScheduler.stop(),
+        growth.stop(),
+        turnRunner.stop()
+      ])
       browserBridge.dispose()
       sessionLiveWatcher.closeAll()
       workspaceFileWatcher.closeAll()

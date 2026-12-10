@@ -9,6 +9,7 @@ import {
 import { rm } from 'node:fs/promises'
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
+import type { DistillationCoordinator } from '../agents/distillation-coordinator.js'
 import { updateThreadAgentOptionsRow } from '../chat/threads/thread-agent-options-store.js'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -28,6 +29,7 @@ export function registerThreadLifecycleRoutes(
     readonly repository: ProjectRepository
     readonly turnRunner: ThreadTurnRunner
     readonly connectorManager?: ConnectorManager
+    readonly distillationCoordinator?: DistillationCoordinator
     readonly broadcast: (event: DaemonWsEvent) => void
   }
 ): void {
@@ -130,6 +132,7 @@ export function registerThreadLifecycleRoutes(
       }
       if (outcome.changed) {
         broadcast({ kind: 'thread_updated', thread: outcome.thread })
+        void deps.distillationCoordinator?.onThreadArchived(outcome.thread.id)
       }
       return c.json({ thread: outcome.thread, previousPinned: outcome.previousPinned })
     })
@@ -162,6 +165,7 @@ export function registerThreadLifecycleRoutes(
       }
       if (outcome.changed) {
         broadcast({ kind: 'thread_updated', thread: outcome.thread })
+        void deps.distillationCoordinator?.onThreadArchived(outcome.thread.id)
       }
       return c.json({ thread: outcome.thread })
     })

@@ -1,3 +1,4 @@
+import { AgentSkillSlugSchema, AgentSkillTriggersSchema } from '@cowoo/shared'
 import { z } from 'zod'
 
 export const UpdateIdentityToolInputSchema = z.object({
@@ -16,6 +17,31 @@ export const ReadMemoryToolInputSchema = z.object({
 
 export const DeleteMemoryToolInputSchema = z.object({
   topic: z.string().trim().min(1).max(64)
+})
+
+export const ReadDomainMapToolInputSchema = z.object({})
+
+export const WriteDomainMapToolInputSchema = z.object({
+  content: z.string().max(512 * 1024)
+})
+
+export const ReadAgentSkillToolInputSchema = z.object({
+  slug: AgentSkillSlugSchema
+})
+
+export const WriteAgentSkillToolInputSchema = z.object({
+  slug: AgentSkillSlugSchema,
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().trim().max(500).optional(),
+  triggers: AgentSkillTriggersSchema.optional(),
+  content: z
+    .string()
+    .min(1)
+    .max(512 * 1024)
+})
+
+export const DeleteAgentSkillToolInputSchema = z.object({
+  slug: AgentSkillSlugSchema
 })
 
 export const SetupThreadWorktreeToolInputSchema = z.object({
@@ -102,6 +128,11 @@ export const COWOO_MCP_TOOL_NAMES = {
   readMemory: 'read_memory',
   listMemories: 'list_memories',
   deleteMemory: 'delete_memory',
+  readDomainMap: 'read_domain_map',
+  writeDomainMap: 'write_domain_map',
+  readAgentSkill: 'read_agent_skill',
+  writeAgentSkill: 'write_agent_skill',
+  deleteAgentSkill: 'delete_agent_skill',
   createAgent: 'create_agent',
   setupThreadWorktree: 'setup_thread_worktree',
   readSessionContext: 'read_session_context',
@@ -113,3 +144,35 @@ export const COWOO_MCP_TOOL_NAMES = {
   readThreadAttachment: 'read_thread_attachment',
   searchThreadAttachment: 'search_thread_attachment'
 } as const
+
+export const GROWTH_COWOO_MCP_TOOLS = [
+  {
+    name: COWOO_MCP_TOOL_NAMES.readDomainMap,
+    description:
+      'Read the active project’s shared DOMAIN_MAP.md cross-repo layout and ownership map. Returns empty string if not initialized yet.',
+    inputSchema: z.toJSONSchema(ReadDomainMapToolInputSchema, { io: 'input' })
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.writeDomainMap,
+    description:
+      'Save the full updated shared DOMAIN_MAP.md for the active project using repository-relative paths wrapped in backticks.',
+    inputSchema: z.toJSONSchema(WriteDomainMapToolInputSchema, { io: 'input' })
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.readAgentSkill,
+    description:
+      'Read one of your own personal Cowoo skills (skills/<slug>/SKILL.md) on demand. Use this instead of engine-native Skill tools for skills listed under Your Personal Cowoo Skills.',
+    inputSchema: z.toJSONSchema(ReadAgentSkillToolInputSchema, { io: 'input' })
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.writeAgentSkill,
+    description:
+      'Create or update one of your own personal Cowoo skills (skills/<slug>/SKILL.md) with optional trigger keywords and path globs.',
+    inputSchema: z.toJSONSchema(WriteAgentSkillToolInputSchema, { io: 'input' })
+  },
+  {
+    name: COWOO_MCP_TOOL_NAMES.deleteAgentSkill,
+    description: 'Delete one of your own personal Cowoo skill directories.',
+    inputSchema: z.toJSONSchema(DeleteAgentSkillToolInputSchema, { io: 'input' })
+  }
+] as const

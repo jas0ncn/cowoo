@@ -22,7 +22,10 @@ import {
   type CowooMcpCallerContext
 } from '../mcp/cowoo-mcp-tool-executor.js'
 import { executeCowooMcpToolAsync } from '../mcp/session-context-mcp-tools.js'
+import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import type { AgentSkillStore } from '../agents/agent-skill-store.js'
+import type { ProjectDomainMapStore } from '../agents/project-domain-map-store.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import type { BrowserStore } from '../settings/browser-store.js'
@@ -59,6 +62,10 @@ export function registerMcpRoutes(
     readonly paths: CowooPaths
     readonly repository: ProjectRepository
     readonly memoryStore: AgentMemoryStore
+    readonly growthStore?: AgentGrowthStore
+    readonly domainMapStore?: ProjectDomainMapStore
+    readonly skillStore?: AgentSkillStore
+    readonly onDomainMapUpdated?: (projectId: string) => void
     readonly automationStore?: AutomationStore
     readonly connectorManager?: ConnectorManager
     readonly requestLocalApproval?: (
@@ -114,6 +121,13 @@ export function registerMcpRoutes(
         db,
         paths,
         memoryStore,
+        growthStore: deps.growthStore,
+        domainMapStore: deps.domainMapStore,
+        skillStore: deps.skillStore,
+        onGrowthEventCreated: (event) => {
+          broadcast({ kind: 'agent_growth_event_created', event })
+        },
+        onDomainMapUpdated: deps.onDomainMapUpdated,
         automationStore,
         connectorManager: deps.connectorManager,
         requestConnectorApproval: deps.requestLocalApproval

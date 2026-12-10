@@ -30,6 +30,9 @@ import {
   readInheritedProjectInstructions
 } from '../../workspace/thread-local-workspace.js'
 import { ensureProjectWorkspace } from '../../workspace/workspace-provisioner.js'
+import { AgentSkillStore } from '../../agents/agent-skill-store.js'
+import { ProjectDomainMapStore } from '../../agents/project-domain-map-store.js'
+import { matchAgentSkillSlugs } from '../../agents/skill-trigger-matcher.js'
 import { appendTurnSystemNotes, buildAgentSystemContext } from './agent-system-context.js'
 import type { ResolvedFileAttachment } from '../../workspace/thread-attachments.js'
 import { loadAgentSessionHandle } from './agent-session-store.js'
@@ -104,9 +107,28 @@ export function formatDiffReferencesPromptContext(
   return `Referenced Git Diff Context:\n\n${blocks.join('\n\n')}`
 }
 
+function collectDiffReferencePaths(refs: readonly DiffQuoteReference[] | undefined): string[] {
+  if (!refs || refs.length === 0) return []
+  const paths: string[] = []
+  for (const ref of refs) {
+    if (ref.path) {
+      paths.push(ref.path)
+      if (ref.repoName) paths.push(`${ref.repoName}/${ref.path}`)
+    }
+    if (ref.filePaths) {
+      for (const filePath of ref.filePaths) {
+        paths.push(filePath)
+        if (ref.repoName) paths.push(`${ref.repoName}/${filePath}`)
+      }
+    }
+  }
+  return paths
+}
+
 export async function buildThreadTurnPrompt(
   deps: ThreadTurnRunnerDeps,
-  params: Omit<ThreadTurnRequest, 'agentMessage'>
+  params: Omit<ThreadTurnRequest, 'agentMessage'>,
+  preloadedSkills?: Awaited<ReturnType<AgentSkillStore['listSkills']>>
 ): Promise<string> {
   const { thread, agent } = params
   const openingRequest = openingRequestForTitle(deps.db, thread.id, agent.id)
@@ -119,11 +141,23 @@ export async function buildThreadTurnPrompt(
     prompt: params.prompt,
     hasFileAttachments: fileAttachments.length > 0
   })
+  const skills =
+    preloadedSkills ??
+    (await (deps.skillStore ?? new AgentSkillStore(deps.paths)).listSkills(agent))
+  const matchedSkillSlugs =
+    skills.length > 0
+      ? matchAgentSkillSlugs({
+          skills,
+          messageText: params.prompt,
+          activePaths: collectDiffReferencePaths(params.diffReferences)
+        })
+      : undefined
   return appendTurnSystemNotes(rawPrompt, {
     agentName: agent.name,
     includeThreadTitle: Boolean(params.appendThreadTitlePrompt && openingRequest),
     otherMentionedAgents: params.otherMentionedAgents,
-    connectorContextHint: params.connectorContextHint
+    connectorContextHint: params.connectorContextHint,
+    matchedSkillSlugs
   })
 }
 
@@ -148,7 +182,14 @@ export async function buildThreadTurnInput(
     ensureProjectWorkspace(deps.paths, project.id, project.repos)
   }
 
-  const prompt = await buildThreadTurnPrompt(deps, params)
+  const domainMapStore = deps.domainMapStore ?? new ProjectDomainMapStore(deps.paths)
+  const skillStore = deps.skillStore ?? new AgentSkillStore(deps.paths)
+  const [domainMap, agentSkills] = await Promise.all([
+    domainMapStore.read(project.id),
+    skillStore.listSkills(agent)
+  ])
+
+  const prompt = await buildThreadTurnPrompt(deps, params, agentSkills)
   const fileAttachments = params.fileAttachments ?? []
   const attachmentDir = threadAttachmentsDir(deps.paths, thread.id)
   const readonlyAttachmentDir =
@@ -162,7 +203,8 @@ export async function buildThreadTurnInput(
     agent,
     teammates,
     { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
-    thread
+    thread,
+    { domainMap, agentSkills }
   )
   const resumeHandle = loadAgentSessionHandle(deps.db, thread.id, agent)
   const checkpoint = resumeHandle
