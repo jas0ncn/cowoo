@@ -1,4 +1,8 @@
-import { buildFeishuBatchImportJson, buildFeishuOpenPlatformUrl } from '@cowoo/connector'
+import {
+  buildFeishuBatchImportJson,
+  buildFeishuOpenPlatformUrl,
+  FEISHU_REQUIRED_TENANT_SCOPES
+} from '@cowoo/connector'
 import {
   ConnectorBindingWarningSchema,
   type ConnectorBindingWarning,
@@ -108,11 +112,18 @@ export function rowToBotRecord(row: ConnectorBotRow): ConnectorBotRecord {
   }
 }
 
+const FEISHU_REQUIRED_SCOPE_SET = new Set<string>(FEISHU_REQUIRED_TENANT_SCOPES)
+
 export function toBotSummary(
   bot: ConnectorBotRecord,
   includeOptionalMentionFreeScope: boolean
 ): ConnectorBotSummary {
-  const repairScopes = [...bot.missingRequiredScopes]
+  // Drop retired required scopes (e.g. im:chat, im:chat:readonly) persisted by earlier versions.
+  const missingRequiredScopes =
+    bot.provider === 'feishu'
+      ? bot.missingRequiredScopes.filter((scope) => FEISHU_REQUIRED_SCOPE_SET.has(scope))
+      : [...bot.missingRequiredScopes]
+  const repairScopes = [...missingRequiredScopes]
   if (
     includeOptionalMentionFreeScope &&
     bot.missingOptionalScopes.includes('im:message.group_msg')
@@ -133,7 +144,7 @@ export function toBotSummary(
     status: bot.status,
     enabled: bot.enabled,
     lastError: bot.lastError,
-    missingRequiredScopes: [...bot.missingRequiredScopes],
+    missingRequiredScopes,
     missingOptionalScopes: [...bot.missingOptionalScopes],
     batchImportJson: repairScopes.length > 0 ? buildFeishuBatchImportJson(repairScopes) : null,
     openPlatformUrl: buildFeishuOpenPlatformUrl(bot.externalAppId, bot.domain),
