@@ -35,12 +35,14 @@ function insertMessage(
     status: 'streaming' | 'done' | 'error' | 'aborted'
     createdAt: number
     completedAt: number | null
+    turnAnchor?: boolean
+    turnId?: string | null
   }
 ) {
   cowooDb.db
     .prepare(
-      `INSERT INTO messages (id, thread_id, sender_type, content, status, created_at, completed_at)
-       VALUES (?, ?, ?, '', ?, ?, ?)`
+      `INSERT INTO messages (id, thread_id, sender_type, content, status, created_at, completed_at, turn_anchor, turn_id)
+       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?)`
     )
     .run(
       params.id,
@@ -48,7 +50,9 @@ function insertMessage(
       params.senderType,
       params.status,
       params.createdAt,
-      params.completedAt
+      params.completedAt,
+      params.turnAnchor ? 1 : 0,
+      params.turnId ?? null
     )
 }
 
@@ -334,6 +338,49 @@ describe('direct-thread-summary-store', () => {
         projectId: project.id
       })
       expect(getThreadRoutingMeta(cowooDb.db, 'missing')).toBeNull()
+    } finally {
+      cowooDb.close()
+    }
+  })
+
+  it('excludes turn_id publication sub-rows and silent turns from direct thread completions', () => {
+    const { cowooDb, repository } = setupDb()
+    try {
+      const { thread } = repository.createProjectWithManager({
+        name: 'DirectDedup',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      })
+      insertMessage(cowooDb, {
+        id: 'dm-turn',
+        threadId: thread.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 100,
+        completedAt: 250,
+        turnAnchor: true
+      })
+      insertMessage(cowooDb, {
+        id: 'dm-pub',
+        threadId: thread.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 200,
+        completedAt: 200,
+        turnId: 'dm-turn'
+      })
+      insertMessage(cowooDb, {
+        id: 'dm-silent',
+        threadId: thread.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 300,
+        completedAt: 310,
+        turnAnchor: true
+      })
+
+      const summaries = listDirectThreadSummaries(cowooDb.db, 0)
+      expect(summaries[0]?.recentCompletions).toEqual([{ id: 'dm-turn', completedAt: 250 }])
     } finally {
       cowooDb.close()
     }

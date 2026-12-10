@@ -1,5 +1,6 @@
 import { THREAD_COMPLETION_CAP, type ThreadStatus, type ThreadStatusSummary } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
+import { COUNTABLE_AGENT_COMPLETION_SQL } from './thread-listing-sql.js'
 
 interface ActiveThreadRow {
   readonly thread_id: string
@@ -69,14 +70,12 @@ export function listThreadStatusSummaries(
 
   // Inclusive >= since and deterministic (completed_at DESC, id DESC) preserve same-ms siblings across restarts.
   const completionsStmt = db.prepare(
-    `SELECT id, completed_at
-     FROM messages
-     WHERE thread_id = ?
-       AND sender_type = 'agent'
-       AND status IN ('done', 'error')
-       AND completed_at IS NOT NULL
-       AND completed_at >= ?
-     ORDER BY completed_at DESC, id DESC
+    `SELECT m.id, m.completed_at
+     FROM messages m
+     WHERE m.thread_id = ?
+       AND ${COUNTABLE_AGENT_COMPLETION_SQL}
+       AND m.completed_at >= ?
+     ORDER BY m.completed_at DESC, m.id DESC
      LIMIT ?`
   )
 

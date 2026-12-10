@@ -35,20 +35,28 @@ function insertMessage(
     status: 'streaming' | 'done' | 'error' | 'aborted'
     createdAt: number
     completedAt: number | null
+    content?: string
+    turnAnchor?: boolean
+    turnId?: string | null
+    activityJson?: string | null
   }
 ) {
   cowooDb.db
     .prepare(
-      `INSERT INTO messages (id, thread_id, sender_type, content, status, created_at, completed_at)
-       VALUES (?, ?, ?, '', ?, ?, ?)`
+      `INSERT INTO messages (id, thread_id, sender_type, content, status, created_at, completed_at, turn_anchor, turn_id, activity_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       params.id,
       params.threadId,
       params.senderType,
+      params.content ?? '',
       params.status,
       params.createdAt,
-      params.completedAt
+      params.completedAt,
+      params.turnAnchor ? 1 : 0,
+      params.turnId ?? null,
+      params.activityJson ?? null
     )
 }
 
@@ -320,6 +328,156 @@ describe('thread-status-summary-store', () => {
         completedAt: 999
       })
       expect(repository.getThreadById(task.id)?.lastCompletedAt).toBe(999)
+    } finally {
+      cowooDb.close()
+    }
+  })
+
+  it('counts each published agent turn once (excluding turn_id publications and silent turns)', () => {
+    const { cowooDb, repository } = setupDb()
+    try {
+      const { project } = repository.createProjectWithManager({
+        name: 'TurnDedup',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      })
+      const task = repository.createThread({ projectId: project.id, title: 'Support' })
+
+      // 1. Completed turn with 2 send_message publications -> must count as 1 (anchor only).
+      insertMessage(cowooDb, {
+        id: 'turn-1',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 1000,
+        completedAt: 1050,
+        turnAnchor: true,
+        activityJson: JSON.stringify({
+          explored: 2,
+          edits: 0,
+          commands: 1,
+          memoryUpdated: false,
+          memoryFailed: false,
+          other: 2
+        })
+      })
+      insertMessage(cowooDb, {
+        id: 'pub-1a',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 1030,
+        completedAt: 1030,
+        content: 'First update',
+        turnId: 'turn-1'
+      })
+      insertMessage(cowooDb, {
+        id: 'pub-1b',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 1045,
+        completedAt: 1045,
+        content: 'Final answer',
+        turnId: 'turn-1'
+      })
+
+      // 2. Anchor with publication even when activity_json is NULL -> must still count as 1.
+      insertMessage(cowooDb, {
+        id: 'turn-2',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 2000,
+        completedAt: 2020,
+        turnAnchor: true
+      })
+      insertMessage(cowooDb, {
+        id: 'pub-2',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 2010,
+        completedAt: 2010,
+        content: 'Reply without activity summary',
+        turnId: 'turn-2'
+      })
+
+      // 3. Silent completed turns (no content, no activity, no publication) -> excluded.
+      insertMessage(cowooDb, {
+        id: 'silent-null',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 3000,
+        completedAt: 3010,
+        turnAnchor: true
+      })
+      insertMessage(cowooDb, {
+        id: 'silent-zero',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 3020,
+        completedAt: 3030,
+        turnAnchor: true,
+        activityJson: JSON.stringify({
+          explored: 0,
+          edits: 0,
+          commands: 0,
+          memoryUpdated: false,
+          memoryFailed: false,
+          other: 0
+        })
+      })
+
+      // 4. Activity-only turn (memoryUpdated: true) -> visible, counts as 1.
+      insertMessage(cowooDb, {
+        id: 'turn-mem',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 3100,
+        completedAt: 3150,
+        turnAnchor: true,
+        activityJson: JSON.stringify({
+          explored: 0,
+          edits: 0,
+          commands: 0,
+          memoryUpdated: true,
+          memoryFailed: false,
+          other: 0
+        })
+      })
+
+      // 5. In-progress streaming turn that already emitted a mid-turn publication -> 0 until turn finishes.
+      insertMessage(cowooDb, {
+        id: 'turn-live',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'streaming',
+        createdAt: 4000,
+        completedAt: null,
+        turnAnchor: true
+      })
+      insertMessage(cowooDb, {
+        id: 'pub-live',
+        threadId: task.id,
+        senderType: 'agent',
+        status: 'done',
+        createdAt: 4050,
+        completedAt: 4050,
+        content: 'Working on it...',
+        turnId: 'turn-live'
+      })
+
+      const summary = listThreadStatusSummaries(cowooDb.db, 0).find((s) => s.threadId === task.id)!
+      expect(summary.recentCompletions).toEqual([
+        { id: 'turn-mem', completedAt: 3150 },
+        { id: 'turn-2', completedAt: 2020 },
+        { id: 'turn-1', completedAt: 1050 }
+      ])
+      expect(repository.getThreadById(task.id)?.lastCompletedAt).toBe(3150)
     } finally {
       cowooDb.close()
     }
