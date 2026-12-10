@@ -3,7 +3,6 @@ import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
-import { MessageOriginBadge } from './MessageOriginBadge'
 import { TurnActivitySummary } from './TurnActivitySummary'
 import { PendingMentionDelivery } from './PublishedMention'
 import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
@@ -47,7 +46,7 @@ export const MessageItem = memo(function MessageItem({
     const attachments = message.attachments ?? []
 
     return (
-      <div data-message-id={message.id} className="flex flex-col items-end gap-1 py-2">
+      <div data-message-id={message.id} className="flex justify-end py-2">
         <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-muted/85 p-3 text-sm leading-relaxed text-foreground">
           <MessageDiffRefCards
             projectId={projectId}
@@ -66,7 +65,6 @@ export const MessageItem = memo(function MessageItem({
             </div>
           )}
         </div>
-        <MessageOriginBadge origin={message.origin} />
       </div>
     )
   }

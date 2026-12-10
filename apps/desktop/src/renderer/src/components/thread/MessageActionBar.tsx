@@ -9,6 +9,7 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 import { formatMessageMarkdownForCopy } from './message-copy-markdown'
 import { formatFullMessageTimestamp, formatMessageTimestamp } from './message-timestamp'
 import { MessageModelBadge } from './MessageModelBadge'
+import { MessageOriginBadge } from './MessageOriginBadge'
 
 interface MessageActionBarProps {
   readonly projectId: string
@@ -109,6 +110,8 @@ export const MessageActionBar = memo(function MessageActionBar({
           {error}
         </span>
       )}
+
+      {isUser && <MessageOriginBadge origin={message.origin} />}
 
       {isUser && timestampNode}
 

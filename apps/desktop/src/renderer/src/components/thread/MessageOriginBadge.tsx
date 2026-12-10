@@ -15,7 +15,7 @@ export function MessageOriginBadge({ origin }: { readonly origin?: MessageOrigin
           <span>{t('connectors.feishuShort', 'Feishu')}</span>
         </span>
       </TooltipTrigger>
-      <TooltipContent side="top">
+      <TooltipContent side="bottom">
         {t('connectors.sentFromFeishu', 'Sent from Feishu')}
       </TooltipContent>
     </Tooltip>
