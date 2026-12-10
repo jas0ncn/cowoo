@@ -226,6 +226,7 @@
     "welcomeTitle": "Cowoo Workspace",
     "localEngines": "Local Engine Probes",
     "installed": "Installed",
+    "engineVersionCheckFailed": "Version check failed",
     "notInstalled": "Not installed",
     "composerPlaceholder": "Type @ to mention an agent, skill, file or folder…",
     "assignTo": "Assign to",

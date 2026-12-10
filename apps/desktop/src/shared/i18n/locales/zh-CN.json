@@ -226,6 +226,7 @@
     "welcomeTitle": "Cowoo 工作区",
     "localEngines": "本地引擎检测",
     "installed": "已安装",
+    "engineVersionCheckFailed": "版本检查失败",
     "notInstalled": "未安装",
     "composerPlaceholder": "输入 @ 提及智能体、技能、文件或文件夹…",
     "assignTo": "指派给",

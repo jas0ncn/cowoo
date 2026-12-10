@@ -240,6 +240,7 @@
     "welcomeTitle": "Рабочее пространство Cowoo",
     "localEngines": "Проверка локальных движков",
     "installed": "Установлен",
+    "engineVersionCheckFailed": "Не удалось проверить версию",
     "notInstalled": "Не установлен",
     "composerPlaceholder": "Введите @, чтобы упомянуть агента, навык, файл или папку…",
     "assignTo": "Назначить",

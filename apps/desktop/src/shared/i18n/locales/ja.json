@@ -226,6 +226,7 @@
     "welcomeTitle": "Cowoo ワークスペース",
     "localEngines": "ローカルエンジンの検出",
     "installed": "インストール済み",
+    "engineVersionCheckFailed": "バージョンの確認に失敗しました",
     "notInstalled": "未インストール",
     "composerPlaceholder": "@ を入力してエージェント、スキル、ファイル、フォルダーに言及…",
     "assignTo": "割り当て先",

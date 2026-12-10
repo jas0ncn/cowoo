@@ -226,6 +226,7 @@
     "welcomeTitle": "Ruang Kerja Cowoo",
     "localEngines": "Deteksi mesin lokal",
     "installed": "Terpasang",
+    "engineVersionCheckFailed": "Pemeriksaan versi gagal",
     "notInstalled": "Belum terpasang",
     "composerPlaceholder": "Ketik @ untuk menyebut agen, keterampilan, file, atau folder…",
     "assignTo": "Tetapkan ke",

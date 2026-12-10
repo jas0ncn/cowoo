@@ -226,6 +226,7 @@
     "welcomeTitle": "Cowoo 작업 공간",
     "localEngines": "로컬 엔진 감지",
     "installed": "설치됨",
+    "engineVersionCheckFailed": "버전 확인 실패",
     "notInstalled": "설치되지 않음",
     "composerPlaceholder": "@를 입력하여 에이전트, 스킬, 파일 또는 폴더 멘션…",
     "assignTo": "할당 대상",

@@ -75,6 +75,23 @@ it('leaves authentication on the account page and uninstall in the engine settin
   expect(render({})).not.toContain('>Uninstall</button>')
 })
 
+it('keeps the detected version visible when an installed engine is disabled', () => {
+  const html = render({ installable: true }, { enabled: false })
+  expect(html).toContain('2.1.337')
+  expect(html).not.toContain('Not installed')
+  expect(html).not.toContain('<button>Install</button>')
+})
+
+it('distinguishes a failed version check from a missing executable', () => {
+  const failed = render({ available: false, version: null }, { enabled: false })
+  expect(failed).toContain('Version check failed')
+  expect(failed).toContain('/usr/bin/claude')
+  expect(failed).not.toContain('Not installed')
+
+  const missing = render({ available: false, executablePath: null, version: null })
+  expect(missing).toContain('Not installed')
+})
+
 it('places Install immediately before Models only if a supported engine is unavailable', () => {
   expect(render({ available: false, installable: true })).toContain(
     '<button>Install</button><button>Models</button>'

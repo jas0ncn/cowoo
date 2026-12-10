@@ -16,8 +16,15 @@ export function EngineVersionStatus({
   update?: EngineSelectedVersionUpdate
 }) {
   const { t } = useTranslation()
-  if (!probe.available)
-    return <Badge variant="outline">{t('workspace.notInstalled', 'Not installed')}</Badge>
+  if (!probe.available) {
+    return (
+      <Badge variant="outline">
+        {probe.executablePath
+          ? t('workspace.engineVersionCheckFailed', 'Version check failed')
+          : t('workspace.notInstalled', 'Not installed')}
+      </Badge>
+    )
+  }
 
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

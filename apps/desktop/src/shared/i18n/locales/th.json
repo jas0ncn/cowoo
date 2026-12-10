@@ -226,6 +226,7 @@
     "welcomeTitle": "พื้นที่ทำงาน Cowoo",
     "localEngines": "ตรวจหาเอนจินในเครื่อง",
     "installed": "ติดตั้งแล้ว",
+    "engineVersionCheckFailed": "ตรวจสอบเวอร์ชันไม่สำเร็จ",
     "notInstalled": "ยังไม่ได้ติดตั้ง",
     "composerPlaceholder": "พิมพ์ @ เพื่อกล่าวถึงเอเจนต์ ทักษะ ไฟล์ หรือโฟลเดอร์…",
     "assignTo": "มอบหมายให้",

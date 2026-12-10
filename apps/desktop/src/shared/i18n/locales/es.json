@@ -233,6 +233,7 @@
     "welcomeTitle": "Espacio de trabajo de Cowoo",
     "localEngines": "Detección de motores locales",
     "installed": "Instalado",
+    "engineVersionCheckFailed": "No se pudo comprobar la versión",
     "notInstalled": "Sin instalar",
     "composerPlaceholder": "Escribe @ para mencionar un agente, una habilidad, un archivo o una carpeta…",
     "assignTo": "Asignar a",
