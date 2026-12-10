@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ApprovalOption } from '@cowoo/shared'
@@ -54,12 +54,14 @@ describe('connector-mcp-tools security gates', () => {
   it('rejects plaintext app_secret in configure_connector_bot and enforces local QR interaction + Allow once/Deny only', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cowoo-mcp-conn-'))
     tempDirs.push(dir)
-    const paths = resolveCowooPaths(dir)
+    const repoPath = join(dir, 'repo')
+    mkdirSync(repoPath)
+    const paths = resolveCowooPaths(join(dir, 'data'))
     const database = new CowooDatabase(paths.dbFile)
     const memoryStore = new AgentMemoryStore(paths)
     const repository = new ProjectRepository(database.db, paths, memoryStore)
     const { project, manager: managerAgent } = repository.createProjectWithManager(
-      { name: 'proj', repoPaths: [dir], defaultWorkspaceMode: 'local' },
+      { name: 'proj', repoPaths: [repoPath], defaultWorkspaceMode: 'local' },
       'claude'
     )
     const thread = project

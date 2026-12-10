@@ -1,14 +1,14 @@
-import { isQuotaSupportedEngine, type EngineQuotaSnapshot } from '@cowoo/shared'
+import { isQuotaSupportedEngine, type EngineKind, type EngineQuotaSnapshot } from '@cowoo/shared'
 import { RefreshCw } from 'lucide-react'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { EngineQuotaCard } from '@/components/status-bar/EngineQuotaCard'
 import { useResetCountdown } from '@/components/status-bar/use-reset-countdown'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useEngineQuotaStore, type QuotaDisplayMode } from '@/state/engine-quota-store'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { AgentEngineAccountCard } from './AgentEngineAccountCard'
 import { SettingsGroup, SettingsRow, SettingsSection } from './SettingsGroup'
 
 const DISPLAY_MODES: readonly QuotaDisplayMode[] = ['remaining', 'used']
@@ -16,6 +16,7 @@ const DISPLAY_MODES: readonly QuotaDisplayMode[] = ['remaining', 'used']
 export function AgentAccountsSettingsSection() {
   const { t } = useTranslation()
   const engines = useEngineSettingsStore((s) => s.engines)
+  const engineSettings = useEngineSettingsStore((s) => s.engineSettings)
   const quotas = useEngineQuotaStore((s) => s.quotas)
   const refreshing = useEngineQuotaStore((s) => s.refreshing)
   const displayMode = useEngineQuotaStore((s) => s.displayMode)
@@ -54,6 +55,24 @@ export function AgentAccountsSettingsSection() {
     })
   }, [engines, quotas])
 
+  const quotaByEngine = new Map<EngineKind, EngineQuotaSnapshot>(
+    detectedQuotas.map((quota) => [quota.engine, quota])
+  )
+  const authenticationByEngine = new Map(
+    engines
+      .filter(
+        (probe) =>
+          probe.available &&
+          (probe.supportsSignIn ||
+            probe.supportsSignOut ||
+            (probe.engine === 'antigravity' && probe.executablePath))
+      )
+      .map((probe) => [probe.engine, probe] as const)
+  )
+  const accountEngines = Array.from(
+    new Set([...quotaByEngine.keys(), ...authenticationByEngine.keys()])
+  )
+
   const resetTimestamps = useMemo(
     () =>
       detectedQuotas.flatMap((q) => [
@@ -80,7 +99,7 @@ export function AgentAccountsSettingsSection() {
       headerAction={
         <Button variant="secondary" size="sm" disabled={anyFetching} onClick={handleRefresh}>
           <RefreshCw className={cn('size-3.5', anyFetching && 'animate-spin')} />
-          <span>{t('settings.refreshClis')}</span>
+          <span>{t('settings.refreshEngineQuotas', 'Refresh usage')}</span>
         </Button>
       }
     >
@@ -123,14 +142,21 @@ export function AgentAccountsSettingsSection() {
             {t('settings.detectedEngineAccounts')}
           </h3>
         </div>
-        {detectedQuotas.length === 0 ? (
+        {accountEngines.length === 0 ? (
           <div className="rounded-xl border border-border bg-card px-4 py-6 text-center text-xs text-muted-foreground">
             {t('settings.noDetectedEngineAccounts')}
           </div>
         ) : (
           <div className="space-y-3">
-            {detectedQuotas.map((quota) => (
-              <EngineQuotaCard key={quota.engine} quota={quota} now={now} />
+            {accountEngines.map((engine) => (
+              <AgentEngineAccountCard
+                key={engine}
+                engine={engine}
+                probe={authenticationByEngine.get(engine)}
+                settings={engineSettings[engine]}
+                quota={quotaByEngine.get(engine)}
+                now={now}
+              />
             ))}
           </div>
         )}

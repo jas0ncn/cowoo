@@ -2,6 +2,7 @@ import type { DaemonWsEvent } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
 import { BrowserSyncBridge } from '@/app-shell/BrowserSyncBridge'
 import { useDaemonWebSocket } from '@/app-shell/use-daemon-websocket'
+import { useEngineOperationSync } from '@/app-shell/use-engine-operation-sync'
 import { useNotificationDispatch } from '@/app-shell/use-notifications'
 import { daemonFetch, recheckConnectorBot } from '@/lib/daemon-client'
 import { useAppUpdateStore } from '@/state/app-update-store'
@@ -182,6 +183,7 @@ export function DaemonSyncBridge() {
   )
 
   useDaemonWebSocket(daemon, handleEventsBatch)
+  useEngineOperationSync(daemon)
 
   return <BrowserSyncBridge />
 }

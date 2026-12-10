@@ -27,3 +27,13 @@ export function parseEnvLines(text: string): Record<string, string> {
   }
   return result
 }
+
+export function formatEngineExecutablePath(path: string, macHomeDirectory?: string): string {
+  const home = macHomeDirectory?.replace(/\/+$/, '')
+  if (!home?.startsWith('/')) return path
+  if (path === home) return '~'
+  if (path.startsWith(`${home}/`) && !path.split('/').includes('..')) {
+    return `~${path.slice(home.length)}`
+  }
+  return path
+}

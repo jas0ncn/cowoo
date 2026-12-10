@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/class-names'
 import { ModelPickerContent } from './ModelPickerContent'
 import type { ModelReasoning } from './ModelReasoningOptions'
+import { defaultModelOptionId } from './model-options'
 
 interface ModelSelectProps {
   readonly value: string | null
@@ -33,7 +34,7 @@ export const ModelSelect = memo(function ModelSelect({
 }: ModelSelectProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const defaultId = catalog?.defaultModel
+  const defaultId = defaultModelOptionId(catalog)
   const defaultName = catalog?.models.find((model) => model.id === defaultId)?.label ?? defaultId
   const defaultLabel = defaultName ?? t('agent.defaultModel', 'Engine Default')
   const selectedLabel = value

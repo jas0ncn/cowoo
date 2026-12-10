@@ -94,6 +94,8 @@ Each Thread supports two workspace modes. The Agent working directory and right 
 
 Creating a specialized agent should require minimal ceremony—no hand-authoring massive system prompts.
 
+In **Settings → Agent Engines**, users can install a supported engine. The engine row shows the active executable and version. The gear panel accepts an explicit path, and clearing it restores normal selection. An available version beside the current one starts an update for that installation when Cowoo can verify its source. Other installations show manual update instructions. Installation and update progress remain visible when users return to settings. The gear panel also offers uninstall for a Cowoo-installed copy. Users sign in, sign out, and refresh account status in **Settings → Agent Accounts**, alongside usage and quotas.
+
 ### 4.1 Creating an Agent
 
 1. Choose an avatar and name in the agent dialog. Cowoo selects the first available, enabled engine, with Claude as the fallback. Cowoo opens the new direct chat and shows a welcome message asking what the agent should own and which conventions to follow. Names can include spaces, and mentions match the longest complete agent name in the project roster. The mention picker appends a comma when a selected name also starts a longer name, so subsequent text cannot change the recipient.

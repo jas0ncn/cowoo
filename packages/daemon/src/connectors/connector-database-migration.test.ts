@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -23,7 +23,9 @@ describe('connector SQLite migration v35', () => {
   it('creates all 6 connector tables, origin_json on messages, partial unique indexes, and cascades on delete', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cowoo-v35-'))
     tempDirs.push(dir)
-    const paths = resolveCowooPaths(dir)
+    const repoPath = join(dir, 'repo')
+    mkdirSync(repoPath)
+    const paths = resolveCowooPaths(join(dir, 'data'))
     const database = new CowooDatabase(paths.dbFile)
     const memoryStore = new AgentMemoryStore(paths)
     const projectRepo = new ProjectRepository(database.db, paths, memoryStore)
@@ -35,7 +37,7 @@ describe('connector SQLite migration v35', () => {
     expect(migration?.version).toBe(35)
 
     const { project, manager: managerAgent } = projectRepo.createProjectWithManager(
-      { name: 'demo', repoPaths: [dir], defaultWorkspaceMode: 'local' },
+      { name: 'demo', repoPaths: [repoPath], defaultWorkspaceMode: 'local' },
       'claude'
     )
     const thread = projectRepo.createThread({

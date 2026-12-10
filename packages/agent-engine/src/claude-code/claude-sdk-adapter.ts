@@ -23,7 +23,8 @@ import type {
   SteerTurnResult
 } from '../engine-adapter-contract.js'
 import { ClaudeUserStream } from './claude-user-stream.js'
-import { probeInstalledEngines } from '../engine-cli-probe.js'
+import { resolveCliExecutable } from '../resolve-cli-executable.js'
+import { engineProcessEnvironment } from '../engine-executable-command.js'
 import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
 import {
   InteractionWaiterMap,
@@ -77,7 +78,6 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
       sessionId: string
     }
   >()
-  private cachedExecutable: { path: string; version?: string } | undefined
 
   constructor(
     private readonly log?: EngineLogWriter,
@@ -97,29 +97,25 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
     return message && !turn.input.signal.aborted ? turn.stream.steer(message) : 'rejected'
   }
 
-  private async resolveClaudeExecutable(overridePath?: string) {
+  private async resolveClaudeExecutable(overridePath?: string, env?: Record<string, string>) {
     const trimmed = overridePath?.trim()
-    if (trimmed) return { path: trimmed }
-    if (this.cachedExecutable) return this.cachedExecutable
-    const probes = await probeInstalledEngines()
-    const claude = probes.find((probe) => probe.engine === 'claude')
-    if (!claude?.available || !claude.executablePath) {
-      throw new Error('Claude CLI executable ("claude") was not found in PATH.')
-    }
-    this.cachedExecutable = { path: claude.executablePath, version: claude.version ?? undefined }
-    return this.cachedExecutable
+    if (trimmed && process.platform !== 'win32') return trimmed
+    const path = await resolveCliExecutable('claude', trimmed, env)
+    if (!path) throw new Error('The configured Claude Code executable could not be resolved.')
+    return path
   }
 
   async *runTurn(input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
     const diagnostics = createEngineTurnDiagnostics(input, this.transport, this.log)
     diagnostics.mark('resolve_cli')
-    const executable = await this.resolveClaudeExecutable(input.executableOverride).catch(
-      (error) => {
-        diagnostics.failed(error, 'executable_not_found')
-        throw error
-      }
-    )
-    diagnostics.mark('cli_resolved', executable.version)
+    const executable = await this.resolveClaudeExecutable(
+      input.executableOverride,
+      input.env
+    ).catch((error) => {
+      diagnostics.failed(error, 'executable_not_found')
+      throw error
+    })
+    diagnostics.mark('cli_resolved')
 
     diagnostics.mark('load_sdk')
     const { query, getSessionInfo } = await import('@anthropic-ai/claude-agent-sdk').catch(
@@ -167,9 +163,9 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
         diagnostics.stderr(text)
         if (sessionFailureReason(text) === 'busy') lockReported = true
       },
-      pathToClaudeCodeExecutable: executable.path,
+      pathToClaudeCodeExecutable: executable,
       cwd: input.cwd,
-      env: buildClaudeIsolationEnv(process.env, input.env),
+      env: buildClaudeIsolationEnv(engineProcessEnvironment(input.env)),
       includePartialMessages: true,
       abortController,
       mcpServersDelivery: 'argv',

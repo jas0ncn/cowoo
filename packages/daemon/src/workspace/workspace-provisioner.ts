@@ -1,13 +1,4 @@
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readlinkSync,
-  readdirSync,
-  statSync,
-  symlinkSync,
-  unlinkSync
-} from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import type { ProjectRepo, WorkspaceMode } from '@cowoo/shared'
 import {
@@ -16,6 +7,12 @@ import {
   threadNotesDir,
   type CowooPaths
 } from '../paths/cowoo-paths.js'
+import {
+  checkWorkspaceDirectory,
+  ensureWorkspaceMount,
+  removeStaleWorkspaceMounts,
+  workspaceMountNameKey
+} from './workspace-mount.js'
 
 export function inspectRepoPaths(repoPaths: readonly string[]): ProjectRepo[] {
   const usedNames = new Set<string>()
@@ -24,14 +21,14 @@ export function inspectRepoPaths(repoPaths: readonly string[]): ProjectRepo[] {
     if (!existsSync(absPath) || !statSync(absPath).isDirectory()) {
       throw new Error(`Repository folder does not exist: ${absPath}`)
     }
-    const baseName = basename(absPath)
+    const baseName = basename(absPath) || 'root'
     let uniqueName = baseName
     let suffix = 2
-    while (usedNames.has(uniqueName)) {
+    while (usedNames.has(workspaceMountNameKey(uniqueName))) {
       uniqueName = `${baseName}-${suffix}`
       suffix += 1
     }
-    usedNames.add(uniqueName)
+    usedNames.add(workspaceMountNameKey(uniqueName))
     return {
       name: uniqueName,
       path: absPath,
@@ -66,18 +63,10 @@ export function ensureProjectWorkspace(
   repos: readonly ProjectRepo[]
 ): string {
   const workspaceRoot = projectWorkspaceDir(paths, projectId)
-  mkdirSync(workspaceRoot, { recursive: true })
+  checkWorkspaceDirectory(paths.rootDir, workspaceRoot, true)
 
   for (const repo of repos) {
-    const linkPath = join(workspaceRoot, repo.name)
-    const info = lstatSync(linkPath, { throwIfNoEntry: false })
-    if (info) {
-      if (!info.isSymbolicLink())
-        throw new Error(`Workspace mount path already exists: ${linkPath}`)
-      if (resolve(workspaceRoot, readlinkSync(linkPath)) === repo.path) continue
-      unlinkSync(linkPath)
-    }
-    symlinkSync(repo.path, linkPath, 'dir')
+    ensureWorkspaceMount(paths.rootDir, workspaceRoot, repo.name, repo.path)
   }
   return workspaceRoot
 }
@@ -91,12 +80,10 @@ export function provisionProjectWorkspace(
   // Keep agents/ as a sibling directory outside workspace/ so repo search tools never scan memories.
   mkdirSync(projectAgentsDir(paths, projectId), { recursive: true })
 
-  const mountNames = new Set(repos.map((repo) => repo.name))
-  for (const entry of readdirSync(workspaceRoot)) {
-    if (mountNames.has(entry)) continue
-    const linkPath = join(workspaceRoot, entry)
-    if (lstatSync(linkPath).isSymbolicLink()) unlinkSync(linkPath)
-  }
+  removeStaleWorkspaceMounts(
+    workspaceRoot,
+    repos.map((repo) => repo.name)
+  )
   return workspaceRoot
 }
 

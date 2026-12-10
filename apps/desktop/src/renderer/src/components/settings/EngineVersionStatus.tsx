@@ -1,32 +1,32 @@
-import type { EngineProbeStatus } from '@cowoo/shared'
-import { CircleArrowUp } from 'lucide-react'
+import {
+  formatEngineVersion,
+  type EngineProbeStatus,
+  type EngineSelectedVersionUpdate
+} from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { engineVersionLabel } from './engine-cli-metadata'
+import { EngineUpdateAction } from './EngineUpdateAction'
 
 export function EngineVersionStatus({
   probe,
-  latestVersion
+  update
 }: {
   probe: EngineProbeStatus
-  latestVersion?: string
+  update?: EngineSelectedVersionUpdate
 }) {
   const { t } = useTranslation()
   if (!probe.available)
     return <Badge variant="outline">{t('workspace.notInstalled', 'Not installed')}</Badge>
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       <span className="size-1.5 rounded-full bg-status-ready" />
       <span className="font-mono" title={probe.version ?? undefined}>
-        {engineVersionLabel(probe.version) ?? t('workspace.installed')}
+        {(probe.version && engineVersionLabel(formatEngineVersion(probe.engine, probe.version))) ||
+          t('workspace.installed')}
       </span>
-      {latestVersion && (
-        <Badge variant="outline" className="border-brand-text/30 bg-brand-soft text-brand-text">
-          <CircleArrowUp aria-hidden="true" className="size-3.5" />
-          {t('settings.engineUpdateAvailable', { version: `v${latestVersion}` })}
-        </Badge>
-      )}
+      {update && <EngineUpdateAction update={update} />}
     </span>
   )
 }

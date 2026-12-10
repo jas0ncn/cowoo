@@ -9,12 +9,20 @@ type Handlers = {
   onRequest(method: string, params: unknown): Promise<unknown>
 }
 let handlers: Handlers
-const { launch, request } = vi.hoisted(() => ({ launch: vi.fn(), request: vi.fn() }))
+const { launch, request, processOptions } = vi.hoisted(() => ({
+  launch: vi.fn(),
+  request: vi.fn(),
+  processOptions: vi.fn()
+}))
+vi.mock('../resolve-cli-executable.js', () => ({
+  resolveCliExecutable: async (command: string, override?: string) => override || command
+}))
 vi.mock('../jsonrpc-stdio-client.js', () => ({
   JsonRpcStdioClient: class {
-    constructor(command: string, args: string[], _opts: unknown, callbacks: Handlers) {
+    constructor(command: string, args: string[], opts: unknown, callbacks: Handlers) {
       handlers = callbacks
       launch(command, args)
+      processOptions(opts)
     }
     request = request
     close() {}
@@ -139,6 +147,86 @@ it('requires confirmation of a native ACP permission change before sending the p
     'session/set_config_option'
   ])
 })
+
+it('passes a Cursor model selection as a single launch argument', async () => {
+  request
+    .mockReset()
+    .mockImplementation(async (method) => (method === 'session/new' ? { sessionId: 's' } : {}))
+  const model = 'composer[fast=false]'
+  const events = await Array.fromAsync(
+    new AcpEngineAdapter().runTurn({
+      engine: 'cursor',
+      cwd: process.cwd(),
+      prompt: 'Review',
+      systemContext: '',
+      model,
+      signal: new AbortController().signal
+    })
+  )
+  expect(launch).toHaveBeenLastCalledWith('agent', ['acp', `--model=${model}`])
+  expect(request.mock.calls.map(([method]) => method)).toEqual([
+    'initialize',
+    'session/new',
+    'session/prompt'
+  ])
+  expect(events.at(-1)?.type).toBe('turn_complete')
+})
+
+it('uses the provisioned Node executable for DeepSeek Harness turns', async () => {
+  request
+    .mockReset()
+    .mockImplementation(async (method) => (method === 'session/new' ? { sessionId: 's' } : {}))
+  const signal = new AbortController().signal
+  const resolveNodeExecutable = vi.fn(async () => process.execPath)
+  const events = await Array.fromAsync(
+    new AcpEngineAdapter(undefined, resolveNodeExecutable).runTurn({
+      engine: 'deepseek_harness',
+      executableOverride: process.execPath,
+      cwd: process.cwd(),
+      prompt: 'Review',
+      systemContext: '',
+      signal
+    })
+  )
+  expect(resolveNodeExecutable).toHaveBeenCalledWith('deepseek_harness', signal)
+  expect(processOptions).toHaveBeenLastCalledWith(
+    expect.objectContaining({ nodeExecutable: process.execPath })
+  )
+  expect(events.at(-1)?.type).toBe('turn_complete')
+})
+
+it.each([true, false])(
+  'waits for DeepSeek Harness to confirm the model (confirmed: %s)',
+  async (confirmed) => {
+    const model = '["deepseek-official","deepseek-v4-pro"]'
+    const previous = '["deepseek-official","deepseek-v4-flash"]'
+    const config = (currentValue: string) => ({
+      configOptions: [{ id: 'provider-model', category: 'model', currentValue }]
+    })
+    request.mockReset().mockImplementation(async (method) => {
+      if (method === 'session/new') return { sessionId: 's', ...config(previous) }
+      if (method === 'session/set_config_option') return config(confirmed ? model : previous)
+      return {}
+    })
+    const events = await Array.fromAsync(
+      new AcpEngineAdapter().runTurn({
+        engine: 'deepseek_harness',
+        cwd: process.cwd(),
+        prompt: 'Review',
+        systemContext: '',
+        model,
+        signal: new AbortController().signal
+      })
+    )
+    const calls = request.mock.calls
+    expect(calls[2]?.slice(0, 2)).toEqual([
+      'session/set_config_option',
+      { sessionId: 's', configId: 'provider-model', value: model }
+    ])
+    expect(calls[3]?.[0]).toBe(confirmed ? 'session/prompt' : undefined)
+    expect(events.at(-1)?.type).toBe(confirmed ? 'turn_complete' : 'error')
+  }
+)
 
 it.each(['unsupported', 'busy', 'fork', 'invalid-fork'] as const)(
   'preserves the original ACP session during %s recovery',

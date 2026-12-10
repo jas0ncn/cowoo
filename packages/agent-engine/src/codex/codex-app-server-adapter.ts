@@ -1,5 +1,5 @@
 import { sessionResumeError } from '../session-resume-error.js'
-import { engineMentionInput } from '../engine-mention-input.js'
+import { buildCodexPromptInput } from '../engine-image-blocks.js'
 import { openSavedCodexSession } from './codex-session-resume.js'
 import { randomUUID } from 'node:crypto'
 import type { InteractionResponseInput, TokenUsage, UnifiedAgentEvent } from '@cowoo/shared'
@@ -22,6 +22,7 @@ import {
   parseCodexUserInputQuestions
 } from '../engine-interaction-normalizer.js'
 import { JsonRpcRequestError, JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
+import { resolveCliExecutable } from '../resolve-cli-executable.js'
 
 export class CodexAppServerAdapter implements AgentEngineAdapter {
   readonly transport = 'codex-app-server' as const
@@ -55,13 +56,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
         {
           threadId: active.threadId,
           expectedTurnId: active.turnId,
-          input: [
-            ...engineMentionInput(prompt, cwd, active.singleMountName).codex,
-            ...(images ?? []).map((image) => ({
-              type: 'localImage' as const,
-              path: image.path
-            }))
-          ]
+          input: buildCodexPromptInput(prompt, cwd, active.singleMountName, images)
         },
         AbortSignal.timeout(10_000)
       )
@@ -86,13 +81,16 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
     let lastUsage: TokenUsage | null = null
     let turnSettled = false
     let streaming = false
-    let resolveTurnFinished: (() => void) | null = null
-    const turnFinished = new Promise<void>((resolve) => {
-      resolveTurnFinished = resolve
-    })
+    const { promise: turnFinished, resolve: resolveTurnFinished } = Promise.withResolvers<void>()
 
+    const executable = await resolveCliExecutable('codex', input.executableOverride, input.env)
+    if (!executable && process.platform === 'win32') {
+      const error = new Error('The configured Codex executable could not be resolved.')
+      diagnostics.failed(error, 'executable_not_found')
+      throw error
+    }
     const client = new JsonRpcStdioClient(
-      input.executableOverride?.trim() || 'codex',
+      executable ?? (input.executableOverride?.trim() || 'codex'),
       args,
       { cwd: input.cwd, env: input.env },
       {
@@ -323,13 +321,12 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
             cwd: input.cwd,
             ...(input.model ? { model: input.model } : {}),
             ...(input.effort ? { effort: input.effort } : {}),
-            input: [
-              ...engineMentionInput(input.prompt, input.cwd, input.singleMountName).codex,
-              ...(input.images ?? []).map((image) => ({
-                type: 'localImage' as const,
-                path: image.path
-              }))
-            ]
+            input: buildCodexPromptInput(
+              input.prompt,
+              input.cwd,
+              input.singleMountName,
+              input.images
+            )
           },
           input.signal
         )) as { turn?: { id?: string } } | undefined

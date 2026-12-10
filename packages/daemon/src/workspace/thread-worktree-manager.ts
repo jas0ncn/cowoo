@@ -1,9 +1,10 @@
-import { access, mkdir, rm } from 'node:fs/promises'
-import { join, relative, resolve } from 'node:path'
+import { access, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { diagnosticErrorCode, type Project, type Thread, type WorktreeRef } from '@cowoo/shared'
 import type { DaemonLogWriter } from '../server/daemon-log.js'
 import { threadWorkspaceDir, type CowooPaths } from '../paths/cowoo-paths.js'
 import { runGitChecked, runGitReadOnly } from './git-command-runner.js'
+import { checkedWorktreePath, checkWorkspaceDirectory } from './workspace-mount.js'
 
 const exists = (path: string) =>
   access(path).then(
@@ -64,20 +65,15 @@ export async function provisionThreadWorktrees(
     }
 
     const existing = existingByRepo.get(repo.name)
-    if (existing && (await exists(existing.path))) {
+    const targetDir = checkedWorktreePath(paths.rootDir, workspaceRoot, repo.name, existing?.path)
+    if (existing && (await exists(targetDir))) {
       continue
-    }
-
-    const targetDir = resolve(join(workspaceRoot, repo.name))
-    const rel = relative(workspaceRoot, targetDir)
-    if (!rel || rel.startsWith('..') || rel.includes('/') || rel.includes('\\')) {
-      throw new Error(`Unsafe worktree path for repository "${repo.name}".`)
     }
 
     planned.push({ repoPath: repo.path, repoName: repo.name, targetDir })
   }
 
-  await mkdir(workspaceRoot, { recursive: true })
+  checkWorkspaceDirectory(paths.rootDir, workspaceRoot, true)
   const created: typeof planned = []
   try {
     for (const mount of planned) {
@@ -131,11 +127,13 @@ export async function removeThreadWorktrees(
   log?: DaemonLogWriter
 ): Promise<void> {
   const reposByName = new Map(project.repos.map((r) => [r.name, r]))
+  const workspaceRoot = threadWorkspaceDir(paths, thread.id)
   for (const wt of thread.worktrees) {
+    const worktreePath = checkedWorktreePath(paths.rootDir, workspaceRoot, wt.repoName, wt.path)
     const repo = reposByName.get(wt.repoName)
     if (repo?.isGit && (await exists(repo.path))) {
       try {
-        await runGitChecked(repo.path, ['worktree', 'remove', '--force', wt.path])
+        await runGitChecked(repo.path, ['worktree', 'remove', '--force', worktreePath])
       } catch (error) {
         log?.({
           event: 'worktree_cleanup_issue',
@@ -143,14 +141,13 @@ export async function removeThreadWorktrees(
           stage: 'git_remove',
           code: diagnosticErrorCode(error)
         })
-        await rm(wt.path, { recursive: true, force: true })
+        await rm(worktreePath, { recursive: true, force: true })
       }
     } else {
-      await rm(wt.path, { recursive: true, force: true })
+      await rm(worktreePath, { recursive: true, force: true })
     }
   }
-  const workspaceRoot = threadWorkspaceDir(paths, thread.id)
-  if (await exists(workspaceRoot)) {
+  if (checkWorkspaceDirectory(paths.rootDir, workspaceRoot)) {
     await rm(workspaceRoot, { recursive: true, force: true })
   }
 }

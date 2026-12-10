@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import {
+  configuredEngineExecutable,
   createDefaultEngineCliSettings,
+  type EngineCliSettings,
   type EngineKind,
   type AllEngineCliSettings,
   type EngineVersionUpdate,
@@ -10,18 +12,34 @@ import {
 
 import { hasNewerRelease } from './engine-releases.js'
 import { agentEngine } from './engine-registry.js'
+import { engineExecutableCommand, engineProcessEnvironment } from './engine-executable-command.js'
 import { resolveCliExecutable } from './resolve-cli-executable.js'
+import type { EngineNodeExecutableResolver } from './engine-adapter-contract.js'
 
 const execFileAsync = promisify(execFile)
 
-async function readVersion(
+export async function readEngineVersion(
   executablePath: string,
-  args: readonly string[]
+  env?: Record<string, string>,
+  nodeExecutable?: string,
+  signal?: AbortSignal
 ): Promise<string | null> {
   try {
-    const { stdout, stderr } = await execFileAsync(executablePath, [...args], { timeout: 3_000 })
-    const output = (stdout || stderr).trim().split(/\r?\n/)[0]?.trim()
-    return output || null
+    signal?.throwIfAborted()
+    const invocation = engineExecutableCommand(executablePath, ['--version'], nodeExecutable)
+    const command = execFileAsync(invocation.command, invocation.args, {
+      timeout: 10_000,
+      env: engineProcessEnvironment(env, nodeExecutable),
+      ...(signal && { signal, killSignal: 'SIGKILL' })
+    })
+    const closed = new Promise<void>((resolve) => command.child.once('close', () => resolve()))
+    try {
+      const { stdout, stderr } = await command
+      const output = (stdout || stderr).trim().split(/\r?\n/)[0]?.trim()
+      return output || null
+    } finally {
+      await closed
+    }
   } catch {
     return null
   }
@@ -49,24 +67,42 @@ export async function checkEngineUpdates(
 }
 
 export async function probeInstalledEngines(
-  settings: AllEngineCliSettings = createDefaultEngineCliSettings()
+  settings: AllEngineCliSettings = createDefaultEngineCliSettings(),
+  resolveInstalledNode?: EngineNodeExecutableResolver
 ): Promise<EngineProbeStatus[]> {
   return Promise.all(
     (Object.keys(settings) as EngineKind[])
       .filter((id) => id !== 'acp_custom' || settings[id].executableOverride.trim())
-      .map(async (engine) => {
-        const { command, transport } = agentEngine(engine)
-        const override = settings?.[engine]?.executableOverride?.trim() || ''
-        const targetCommand = override || command
-        const executablePath = targetCommand ? await resolveCliExecutable(targetCommand) : null
-        const version = executablePath ? await readVersion(executablePath, ['--version']) : null
-        return {
-          engine,
-          transport,
-          available: executablePath !== null,
-          executablePath,
-          version
-        }
-      })
+      .map((engine) => probeInstalledEngine(engine, settings[engine]!, resolveInstalledNode))
   )
+}
+
+export async function probeInstalledEngine(
+  engine: EngineKind,
+  settings: EngineCliSettings,
+  resolveInstalledNode?: EngineNodeExecutableResolver,
+  signal?: AbortSignal
+): Promise<EngineProbeStatus> {
+  const { command, transport, models } = agentEngine(engine)
+  const override = configuredEngineExecutable(settings)
+  const executablePath =
+    command || override ? await resolveCliExecutable(command ?? '', override, settings.env) : null
+  const version = executablePath
+    ? await readEngineVersion(
+        executablePath,
+        settings.env,
+        await resolveInstalledNode?.(engine),
+        signal
+      )
+    : null
+  return {
+    engine,
+    transport,
+    available:
+      executablePath !== null &&
+      (version !== null || engine.startsWith('custom:') || engine === 'acp_custom'),
+    supportsModelDiscovery: Boolean(models),
+    executablePath,
+    version
+  }
 }

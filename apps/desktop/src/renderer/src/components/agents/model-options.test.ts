@@ -1,6 +1,6 @@
 import type { EngineModelCatalog } from '@cowoo/shared'
 import { describe, expect, it } from 'vitest'
-import { filterModelOptions, modelOptions } from './model-options'
+import { defaultModelOptionId, filterModelOptions, modelOptions } from './model-options'
 
 const catalog: EngineModelCatalog = {
   engine: 'codex',
@@ -12,6 +12,17 @@ const catalog: EngineModelCatalog = {
 }
 
 describe('model choices', () => {
+  it.each(['cursor', 'deepseek_harness'] as const)(
+    'keeps native inheritance and an explicit selection of the current %s model available',
+    (engine) => {
+      const engineCatalog = { ...catalog, engine }
+      expect(defaultModelOptionId(engineCatalog)).toBeNull()
+      expect(
+        modelOptions(null, engineCatalog, 'Engine Default').map((option) => option.value)
+      ).toEqual([null, 'swift', 'deep-v2'])
+    }
+  )
+
   it('preserves a configured model that is absent from the current catalog without duplicating a default row', () => {
     expect(modelOptions('legacy-model', catalog, 'Default (Swift)')).toEqual([
       { value: 'legacy-model', label: 'legacy-model' },

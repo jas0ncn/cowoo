@@ -1,4 +1,4 @@
-import { cpSync, existsSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -25,6 +25,22 @@ export default async function afterPack(context) {
     recursive: true,
     verbatimSymlinks: true
   })
+
+  if (context.electronPlatformName === 'win32') {
+    const uninstallCommands = readdirSync(context.appOutDir, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+      .map((entry) => {
+        if (entry.name.toLowerCase() === 'data' || !/^[A-Za-z0-9_. -]+$/.test(entry.name)) {
+          throw new Error('Invalid Windows program file for the uninstaller: ' + entry.name)
+        }
+        const command = entry.isDirectory() ? 'RMDir /r' : 'Delete'
+        return command + ' "$INSTDIR\\' + entry.name + '"'
+      })
+    writeFileSync(
+      resolve(stagedDaemonDir, '../windows-uninstall-files.nsh'),
+      uninstallCommands.join('\n') + '\n'
+    )
+  }
 
   console.log(`[after-pack] embedded daemon bundle into ${targetDaemonDir}`)
 }

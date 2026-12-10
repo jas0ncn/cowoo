@@ -1,7 +1,7 @@
 import { engineDisplayName } from '@cowoo/shared'
 import type { EngineKind, UpdateEngineCliSettingsInput } from '@cowoo/shared'
 import { GripVertical, RefreshCw } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -15,12 +15,28 @@ import { SettingsGroup, SettingsSection } from './SettingsGroup'
 export function EnginesSettingsSection() {
   const { t } = useTranslation()
   const engines = useEngineSettingsStore((s) => s.engines)
-  const latestVersion = useEngineUpdates(engines)
+  const engineUpdates = useEngineUpdates(engines)
   const engineSettings = useEngineSettingsStore((s) => s.engineSettings)
   const modelCatalogs = useEngineSettingsStore((s) => s.modelCatalogs)
   const refreshing = useEngineSettingsStore((s) => s.refreshing)
   const updateEngineSettings = useEngineSettingsStore((s) => s.updateEngineSettings)
   const refreshEngines = useEngineSettingsStore((s) => s.refreshEngines)
+  const [macHomeDirectory, setMacHomeDirectory] = useState<string>()
+
+  useEffect(() => {
+    const desktop = window.cowooDesktop
+    if (desktop?.platform !== 'darwin' || !desktop.getUserHomeDirectory) return
+    let active = true
+    void desktop.getUserHomeDirectory().then(
+      (home) => {
+        if (active && home) setMacHomeDirectory(home)
+      },
+      () => {}
+    )
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleRefresh = useCallback(() => {
     const daemon = useWorkspaceStore.getState().daemon
@@ -117,7 +133,8 @@ export function EnginesSettingsSection() {
               >
                 <EngineCliRow
                   probe={probe}
-                  latestVersion={latestVersion(probe)}
+                  macHomeDirectory={macHomeDirectory}
+                  update={engineUpdates(probe)}
                   settings={engineSettings[probe.engine]!}
                   catalog={modelCatalogs[probe.engine]}
                   onUpdate={(patch) => handleUpdate(probe.engine, patch)}
@@ -182,7 +199,8 @@ export function EnginesSettingsSection() {
             <EngineCliRow
               key={probe.engine}
               probe={probe}
-              latestVersion={latestVersion(probe)}
+              macHomeDirectory={macHomeDirectory}
+              update={engineUpdates(probe)}
               settings={engineSettings[probe.engine]!}
               catalog={modelCatalogs[probe.engine]}
               onUpdate={(patch) => handleUpdate(probe.engine, patch)}

@@ -27,11 +27,25 @@ for (const name of packages) {
 rmSync(stageDir, { recursive: true, force: true })
 mkdirSync(stageDir, { recursive: true })
 
-// Deploy @cowoo/daemon with self-contained production dependencies for packaging inside Cowoo.app.
-execFileSync('pnpm', ['--filter', '@cowoo/daemon', 'deploy', '--prod', stageDir], {
-  cwd: repoRoot,
-  stdio: 'inherit'
-})
+// Avoid Windows .cmd shims when invoking pnpm without a shell.
+const pnpmEntry = process.env.npm_execpath
+if (!pnpmEntry)
+  throw new Error('Run daemon staging through pnpm so its executable can be resolved.')
+const pnpmArgs = [
+  '--filter',
+  '@cowoo/daemon',
+  'deploy',
+  '--legacy',
+  '--prod',
+  '--config.node-linker=hoisted',
+  stageDir
+]
+const standalonePnpm = /\.exe$/i.test(pnpmEntry)
+execFileSync(
+  standalonePnpm ? pnpmEntry : process.execPath,
+  standalonePnpm ? pnpmArgs : [pnpmEntry, ...pnpmArgs],
+  { cwd: repoRoot, stdio: 'inherit' }
+)
 
 // Guarantee fresh dist/ outputs are present in the staged daemon and workspace dependencies.
 const stagedDaemonDist = resolve(stageDir, 'dist')

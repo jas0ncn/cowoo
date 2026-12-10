@@ -37,6 +37,10 @@ An engine definition gives the default executable and transport, model discovery
 
 The Pi engine keeps the `pi` engine ID and **Pi** display name, uses the `pi-rpc` transport, and defaults to the installed `pi` executable. Generic ACP remains available for other engines.
 
+### Managed engine selection
+
+The daemon's settings store records the installed managed version independently of any executable override. Probes, model refresh, quota requests and turn input use the configured override first, then the selected managed version, then normal engine discovery. On Windows, supported npm shims resolve to a package-declared entry point. The shell never interprets the engine's launch arguments. Installing a missing engine can select its managed version if the user has no explicit override. Updates keep the previous files while tasks can still use them. See [technical architecture](./TECHNICAL_ARCHITECTURE.md) for the operation API and lifecycle.
+
 ## 3. Pi RPC execution
 
 ### Process and events

@@ -10,20 +10,22 @@ import { ALWAYS_AUTO_APPROVE_COWOO_TOOLS, buildCowooMcpStdioSpecs } from './cowo
 import { executeCowooMcpTool, listCowooMcpToolsForCaller } from './cowoo-mcp-tool-executor.js'
 import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 
-const tempDirs: string[] = []
+const fixtures: Array<{ root: string; database?: CowooDatabase }> = []
 
 afterEach(async () => {
-  while (tempDirs.length > 0) {
-    const dir = tempDirs.pop()
-    if (dir) await rm(dir, { recursive: true, force: true })
+  for (const { root, database } of fixtures.splice(0)) {
+    database?.close()
+    await rm(root, { recursive: true, force: true })
   }
 })
 
 async function createFixture() {
   const root = await mkdtemp(join(tmpdir(), 'cowoo-attach-mcp-'))
-  tempDirs.push(root)
+  const fixture: (typeof fixtures)[number] = { root }
+  fixtures.push(fixture)
   const paths = resolveCowooPaths(join(root, '.cowoo'))
   const cowooDb = new CowooDatabase(paths.dbFile)
+  fixture.database = cowooDb
   const realRepo = await mkdtemp(join(root, 'repo-'))
   const repo = new ProjectRepository(cowooDb.db, paths)
   const project = repo.createProject({

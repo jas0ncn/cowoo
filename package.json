@@ -16,6 +16,7 @@
     "build": "pnpm --filter @cowoo/shared build && pnpm --filter @cowoo/connector build && pnpm --filter @cowoo/agent-engine build && pnpm --filter @cowoo/daemon build && pnpm --filter @cowoo/desktop build",
     "bump": "node scripts/bump-version.mjs",
     "dist:mac": "pnpm build && pnpm --filter @cowoo/desktop dist:mac",
+    "dist:win": "pnpm build && pnpm --filter @cowoo/desktop dist:win",
     "publish:r2": "node --env-file-if-exists=.env scripts/publish-mac-r2-local.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",

@@ -4,6 +4,9 @@ import type { EngineLogEvent } from '../engine-turn-diagnostics.js'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({ query, getSessionInfo: async () => null }))
+vi.mock('../resolve-cli-executable.js', () => ({
+  resolveCliExecutable: async (command: string, override?: string) => override || command
+}))
 
 it.each(['locked', 'fork', 'wrong-id', 'stderr-lock'] as const)(
   'handles Claude session recovery: %s',

@@ -51,6 +51,7 @@ export interface StayAwakeState {
 
 export interface CowooDesktopBridge {
   platform: NodeJS.Platform
+  getUserHomeDirectory(): Promise<string | null>
   getDaemonConnection(): Promise<DaemonRuntimeInfo>
   exportDaemonLog(): Promise<DaemonLogExportResult>
   getUsageSettings(): Promise<UsageSettings>

@@ -4,7 +4,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readlinkSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync
@@ -45,7 +45,11 @@ describe('thread-local-workspace', () => {
     const outsideDir = join(base, 'outside')
     mkdirSync(join(projectRoot, 'apps', 'desktop'), { recursive: true })
     mkdirSync(outsideDir, { recursive: true })
-    symlinkSync(outsideDir, join(projectRoot, 'escape-link'), 'dir')
+    symlinkSync(
+      outsideDir,
+      join(projectRoot, 'escape-link'),
+      process.platform === 'win32' ? 'junction' : 'dir'
+    )
 
     expect(resolveLocalThreadSubpath(projectRoot, 'apps/desktop', 'existing')).toBe('apps/desktop')
     expect(
@@ -93,11 +97,30 @@ describe('thread-local-workspace', () => {
     expect(wsRoot).toBe(threadWorkspaceDir(paths, 'thread-1'))
     const linkPath = join(wsRoot, 'video')
     expect(lstatSync(linkPath).isSymbolicLink()).toBe(true)
-    expect(readlinkSync(linkPath)).toBe(targetDir)
+    expect(realpathSync(linkPath)).toBe(realpathSync(targetDir))
 
     removeLocalThreadWorkspace(paths, 'thread-1')
     expect(existsSync(wsRoot)).toBe(false)
     expect(existsSync(join(targetDir, 'notes.md'))).toBe(true)
+  })
+
+  it('rejects a redirected workspace container and leaves its target alone', () => {
+    const base = makeTempDir('cowoo-local-redirect-')
+    const paths = resolveCowooPaths(join(base, 'cowoo-home'))
+    const target = join(base, 'repo')
+    mkdirSync(target)
+    writeFileSync(join(target, 'notes.md'), 'keep me')
+    const workspace = threadWorkspaceDir(paths, 'thread-1')
+    mkdirSync(join(workspace, '..'), { recursive: true })
+    symlinkSync(target, workspace, process.platform === 'win32' ? 'junction' : 'dir')
+
+    expect(() => ensureLocalThreadWorkspace(paths, 'thread-1', target, 'repo')).toThrow(
+      'Workspace path must be a real directory.'
+    )
+    expect(() => removeLocalThreadWorkspace(paths, 'thread-1')).toThrow(
+      'Workspace path must be a real directory.'
+    )
+    expect(existsSync(join(target, 'notes.md'))).toBe(true)
   })
 
   it('reads ancestor AGENTS.md and CLAUDE.md while excluding the target subdir itself', () => {

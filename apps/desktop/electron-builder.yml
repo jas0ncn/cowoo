@@ -46,5 +46,18 @@ dmg:
   artifactName: Cowoo-${version}-${arch}.${ext}
 win:
   icon: resources/icons/cowoo.ico
+  artifactName: Cowoo-${version}-${arch}-Setup.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+  publish:
+    - provider: generic
+      url: https://download.cowoo.dev/windows
+  verifyUpdateCodeSignature: true
+nsis:
+  oneClick: false
+  perMachine: false
+  include: resources/windows-installer.nsh
 linux:
   icon: resources/icons/linux

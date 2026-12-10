@@ -40,6 +40,9 @@ import {
 } from './daemon-runtime-file.js'
 import { registerSessionRoutes } from './daemon-session-routes.js'
 import { registerProjectAndSettingsRoutes } from './daemon-settings-routes.js'
+import { EngineAuthentication } from '../engines/engine-authentication.js'
+import { EngineInstaller } from '../engines/engine-installer.js'
+import { EngineOperations } from '../engines/engine-operations.js'
 import { registerThreadRoutes } from './daemon-thread-routes.js'
 import { registerFileBrowserRoutes } from './daemon-file-browser-routes.js'
 import { registerGitRoutes } from './daemon-git-routes.js'
@@ -76,6 +79,9 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const database = new CowooDatabase(paths.dbFile)
   const memoryStore = new AgentMemoryStore(paths)
   const engineSettingsStore = new EngineSettingsStore(paths)
+  const engineInstaller = new EngineInstaller(paths)
+  const engineOperations = new EngineOperations(engineInstaller, engineSettingsStore)
+  const engineAuthentication = new EngineAuthentication(engineOperations.acquire)
   const repository = new ProjectRepository(database.db, paths, memoryStore, engineSettingsStore)
   const externalSessionSettingsStore = new ExternalSessionSettingsStore(paths)
   const skillSettingsStore = new SkillSettingsStore(paths)
@@ -108,6 +114,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     memoryStore,
     paths,
     engineSettingsStore,
+    acquireEngineUse: engineOperations.acquire,
+    resolveNodeExecutable: engineInstaller.resolveNodeExecutable,
     log: options.log,
     broadcast
   })
@@ -140,6 +148,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     repository,
     memoryStore,
     engineSettingsStore,
+    acquireEngineUse: engineOperations.acquire,
+    resolveNodeExecutable: engineInstaller.resolveNodeExecutable,
     engineQuotaService,
     browserStore,
     sessionContextService,
@@ -226,7 +236,10 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     app,
     repository,
     engineSettingsStore,
-    engineQuotaService
+    engineQuotaService,
+    engineInstaller,
+    engineOperations,
+    engineAuthentication
   )
   registerBrowserRoutes(app, browserStore, browserBridge)
   registerConnectorRoutes(app, connectorManager)
@@ -336,6 +349,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     async close(): Promise<void> {
       connectorManager?.dispose()
       engineQuotaService.stop()
+      const enginesStopped = Promise.all([engineOperations.stop(), engineAuthentication.stop()])
       const turnsStopped = Promise.all([automationScheduler.stop(), turnRunner.stop()])
       browserBridge.dispose()
       sessionLiveWatcher.closeAll()
@@ -347,7 +361,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       await new Promise<void>((resolveClose) => {
         server.close(() => resolveClose())
       })
-      await Promise.all([turnsStopped, sessionsStopped])
+      await Promise.all([turnsStopped, sessionsStopped, enginesStopped])
       database.close()
       removeDaemonRuntimeFileIfOwned(paths.daemonRuntimeFile, process.pid)
     }

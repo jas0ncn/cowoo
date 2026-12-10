@@ -1,4 +1,5 @@
 import {
+  configuredEngineExecutable,
   isQuotaSupportedEngine,
   QUOTA_SUPPORTED_ENGINES,
   type AllEngineCliSettings,
@@ -190,7 +191,7 @@ export class EngineQuotaService {
     const promise = (async () => {
       try {
         const result = await this.fetchers[engine]({
-          executableOverride: settings.executableOverride,
+          executableOverride: configuredEngineExecutable(settings),
           env: settings.env,
           now: this.now
         })

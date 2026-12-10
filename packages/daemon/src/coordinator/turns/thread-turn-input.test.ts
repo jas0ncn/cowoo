@@ -10,7 +10,7 @@ import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
 import { hasUserMessagesInThread } from '../../chat/threads/thread-title.js'
 import { AgentMemoryStore } from '../../agents/agent-memory-store.js'
-import { resolveCowooPaths } from '../../paths/cowoo-paths.js'
+import { resolveCowooPaths, threadWorkspaceDir } from '../../paths/cowoo-paths.js'
 import {
   createStreamingAgentMessage,
   createUserMessage,
@@ -78,7 +78,7 @@ function setupHarness() {
     daemonToken: 'test-token',
     broadcast: () => {}
   }
-  return { db, repository, project, agentA, agentB, deps }
+  return { root, db, repository, project, agentA, agentB, deps }
 }
 
 describe('buildThreadTurnInput thread title prompt', () => {
@@ -190,7 +190,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
 })
 
 it('resolves tree paths from the same cwd used by private chats and task threads', async () => {
-  const { db, repository, project, agentA, deps } = setupHarness()
+  const { root, db, repository, project, agentA, deps } = setupHarness()
   try {
     const thread = repository.createThread({ projectId: project.id })
     const build = (currentThread = thread) =>
@@ -224,8 +224,8 @@ it('resolves tree paths from the same cwd used by private chats and task threads
     }
     const empty = await build()
     expect(empty.systemContext).toContain('No directories are mounted')
-    const first = mkdtempSync(join(deps.paths.rootDir, 'first-'))
-    const second = mkdtempSync(join(deps.paths.rootDir, 'second-'))
+    const first = mkdtempSync(join(root, 'first-'))
+    const second = mkdtempSync(join(root, 'second-'))
     mkdirSync(join(first, '.git'), { recursive: true })
     mkdirSync(join(second, '.git'), { recursive: true })
     writeFileSync(join(first, 'example.txt'), first)
@@ -636,10 +636,10 @@ it('retries a persisted Codex resume failure on the original reply and session e
 })
 
 it('guides agents to name worktrees on demand for unmounted repositories in the current thread', async () => {
-  const { db, repository, project, agentA, deps } = setupHarness()
+  const { root, db, repository, project, agentA, deps } = setupHarness()
   try {
-    const repoGit = join(deps.paths.rootDir, 'backend')
-    const frontend = join(deps.paths.rootDir, 'frontend')
+    const repoGit = join(root, 'backend')
+    const frontend = join(root, 'frontend')
     mkdirSync(join(repoGit, '.git'), { recursive: true })
     mkdirSync(join(frontend, '.git'), { recursive: true })
     const manager = repository.listProjectAgents(project.id).find((a) => a.scope === 'builtin')!
@@ -678,7 +678,11 @@ it('guides agents to name worktrees on demand for unmounted repositories in the 
       await build(agentA, {
         ...taskThread,
         worktrees: [
-          { repoName: 'backend', branch: 'cowoo/test', path: join(deps.paths.rootDir, 'wt') }
+          {
+            repoName: 'backend',
+            branch: 'cowoo/test',
+            path: join(threadWorkspaceDir(deps.paths, taskThread.id), 'backend')
+          }
         ]
       })
     ).systemContext

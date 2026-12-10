@@ -11,6 +11,9 @@ const { request, onTurn, delay } = vi.hoisted(() => ({
   onTurn: vi.fn<(handlers: Handlers) => Promise<void>>()
 }))
 vi.mock('node:timers/promises', () => ({ setTimeout: delay }))
+vi.mock('../resolve-cli-executable.js', () => ({
+  resolveCliExecutable: async (command: string, override?: string) => override || command
+}))
 vi.mock('../jsonrpc-stdio-client.js', () => ({
   JsonRpcStdioClient: class {
     constructor(

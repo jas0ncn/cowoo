@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import { engineProcessEnvironment } from '../engine-executable-command.js'
 import type { EngineCliSettings, EngineModelCatalog } from '@cowoo/shared'
 import { z } from 'zod'
 import { PiRpcClient } from './pi-rpc-client.js'
@@ -19,7 +20,7 @@ export async function refreshPiModels(
   executable: string,
   settings: EngineCliSettings
 ): Promise<EngineModelCatalog> {
-  const options = { cwd: homedir(), env: { ...process.env, ...settings.env } }
+  const options = { cwd: homedir(), env: engineProcessEnvironment(settings.env) }
   const rpc = new PiRpcClient(executable, [...PI_RPC_ARGS, '--no-session', '--no-mcp'], options)
 
   try {

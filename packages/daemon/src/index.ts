@@ -1,11 +1,27 @@
 import { diagnosticErrorCode, writeDiagnosticLog } from '@cowoo/shared'
+import {
+  WINDOWS_PRIVATE_DATA_EXIT_CODE,
+  WindowsPrivateDataError
+} from '@cowoo/shared/windows-private-data'
 import { startDaemonServer } from './server/daemon-http-server.js'
 import { resolveCowooPaths } from './paths/cowoo-paths.js'
 import { createDaemonLog } from './server/daemon-log.js'
+import { prepareWindowsDaemonStorage } from './server/daemon-runtime-file.js'
 
-const log = createDaemonLog(resolveCowooPaths().rootDir)
+const paths = resolveCowooPaths()
+const log = createDaemonLog(paths.rootDir)
+let storageReady = false
+const shutdown = Promise.withResolvers<'SIGINT' | 'SIGTERM' | 'desktop_disconnect'>()
+process.once('SIGINT', () => shutdown.resolve('SIGINT'))
+process.once('SIGTERM', () => shutdown.resolve('SIGTERM'))
+if (process.send) {
+  process.once('disconnect', () => shutdown.resolve('desktop_disconnect'))
+  if (!process.connected) shutdown.resolve('desktop_disconnect')
+}
 
 async function main(): Promise<void> {
+  prepareWindowsDaemonStorage(paths)
+  storageReady = true
   const portEnv = process.env['COWOO_DAEMON_PORT']
   const parsedPort = portEnv ? Number.parseInt(portEnv, 10) : 0
   log.write({ event: 'starting' })
@@ -18,15 +34,11 @@ async function main(): Promise<void> {
 
   writeDiagnosticLog(console.info, 'daemon', 'listening', { port: daemon.port })
 
-  const shutdown = async (signal: 'SIGINT' | 'SIGTERM') => {
-    log.write({ event: 'stopping', signal })
-    await daemon.close()
-    await log.close()
-    process.exit(0)
-  }
-
-  process.once('SIGINT', () => void shutdown('SIGINT'))
-  process.once('SIGTERM', () => void shutdown('SIGTERM'))
+  const signal = await shutdown.promise
+  log.write({ event: 'stopping', signal })
+  await daemon.close()
+  await log.close()
+  process.exit(0)
 }
 
 process.on('uncaughtExceptionMonitor', (error) => {
@@ -37,8 +49,10 @@ process.on('uncaughtExceptionMonitor', (error) => {
 
 void main().catch(async (error) => {
   const code = diagnosticErrorCode(error)
-  log.write({ event: 'startup_failed', code })
-  await log.close()
+  if (storageReady) {
+    log.write({ event: 'startup_failed', code })
+    await log.close()
+  }
   writeDiagnosticLog(console.error, 'daemon', 'startup_failed', { code })
-  process.exit(1)
+  process.exit(error instanceof WindowsPrivateDataError ? WINDOWS_PRIVATE_DATA_EXIT_CODE : 1)
 })

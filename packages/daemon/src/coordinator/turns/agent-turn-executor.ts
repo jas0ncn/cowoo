@@ -54,6 +54,7 @@ export async function runStreamingAgentTurn(context: {
   const turnKey = `${thread.id}:${agent.id}:${message.id}`
   let failureKind: Extract<UsageEvent, { name: 'agent_turn_finished' }>['failure_kind'] =
     'turn_setup_failed'
+  let releaseEngine: (() => void) | undefined
 
   deps.log?.({ event: 'turn_started', turnKey, source: 'thread', transport: agent.transport })
 
@@ -72,6 +73,7 @@ export async function runStreamingAgentTurn(context: {
     // Register activeTurns synchronously before any await so immediate abort/queue calls observe it.
     activeTurns.set(message.id, record)
     onRunning(thread.id)
+    releaseEngine = deps.acquireEngineUse?.(agent.engine)
     const baseInput = await buildThreadTurnInput(deps, params, abortController.signal)
     abortController.signal.throwIfAborted()
 
@@ -231,6 +233,7 @@ export async function runStreamingAgentTurn(context: {
   } finally {
     if (record?.steering) await record.steering.done
     abortController.abort()
+    releaseEngine?.()
     message.steps = []
     const firstPublication = deps.db
       .prepare('SELECT min(created_at) AS time FROM messages WHERE turn_id = ? AND thread_id = ?')

@@ -28,6 +28,7 @@ function initRepo(dir: string): void {
   execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' })
   execFileSync('git', ['config', 'user.email', 'test@cowoo.local'], { cwd: dir, stdio: 'ignore' })
   execFileSync('git', ['config', 'user.name', 'Cowoo Test'], { cwd: dir, stdio: 'ignore' })
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: dir, stdio: 'ignore' })
   writeFileSync(join(dir, 'app.ts'), 'export const v = 1\n', 'utf8')
   execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'ignore' })
   execFileSync('git', ['commit', '-m', 'init'], { cwd: dir, stdio: 'ignore' })
@@ -157,10 +158,11 @@ describe('thread-git-review', () => {
     const repoPath = join(root, 'repo')
     initRepo(repoPath)
 
-    writeFileSync(join(repoPath, '*.txt'), 'wild-v1\n', 'utf8')
+    const wildcardPath = '[ab].txt'
+    writeFileSync(join(repoPath, wildcardPath), 'wild-v1\n', 'utf8')
     writeFileSync(join(repoPath, 'a.txt'), 'a-v1\n', 'utf8')
     writeFileSync(join(repoPath, 'b.txt'), 'b-v1\n', 'utf8')
-    execFileSync('git', ['--literal-pathspecs', 'add', '--', '*.txt', 'a.txt', 'b.txt'], {
+    execFileSync('git', ['--literal-pathspecs', 'add', '--', wildcardPath, 'a.txt', 'b.txt'], {
       cwd: repoPath,
       stdio: 'ignore'
     })
@@ -189,21 +191,27 @@ describe('thread-git-review', () => {
       updatedAt: 1
     }
 
-    writeFileSync(join(repoPath, '*.txt'), 'wild-v2\n', 'utf8')
+    writeFileSync(join(repoPath, wildcardPath), 'wild-v2\n', 'utf8')
     writeFileSync(join(repoPath, 'a.txt'), 'a-v2\n', 'utf8')
     writeFileSync(join(repoPath, 'b.txt'), 'b-v2\n', 'utf8')
 
-    // Staging `*.txt` must stage ONLY `*.txt`.
-    const staged = await stageThreadGitFiles(project, thread, { repoId: 'repo', paths: ['*.txt'] })
-    expect(staged.repos[0]?.staged.map((f) => f.path)).toEqual(['*.txt'])
+    const staged = await stageThreadGitFiles(project, thread, {
+      repoId: 'repo',
+      paths: [wildcardPath]
+    })
+    expect(staged.repos[0]?.staged.map((f) => f.path)).toEqual([wildcardPath])
     expect(staged.repos[0]?.unstaged.map((f) => f.path).toSorted()).toEqual(['a.txt', 'b.txt'])
 
-    // Unstaging `*.txt` must leave `a.txt` and `b.txt` untouched in unstaged.
     const unstaged = await unstageThreadGitFiles(project, thread, {
       repoId: 'repo',
-      paths: ['*.txt']
+      paths: [wildcardPath]
     })
     expect(unstaged.repos[0]?.staged).toHaveLength(0)
+    expect(unstaged.repos[0]?.unstaged.map((f) => f.path).toSorted()).toEqual([
+      wildcardPath,
+      'a.txt',
+      'b.txt'
+    ])
 
     // Pathspec magic like `:(glob)*.txt` must also be treated literally and never widen to a.txt/b.txt.
     await expect(
@@ -211,9 +219,8 @@ describe('thread-git-review', () => {
     ).rejects.toThrow()
     expect((await collectThreadGitStatus(project, thread)).totalStaged).toBe(0)
 
-    // Discarding `*.txt` must revert ONLY `*.txt` and preserve edits in a.txt and b.txt.
-    await discardThreadGitFiles(project, thread, { repoId: 'repo', paths: ['*.txt'] })
-    expect(readFileSync(join(repoPath, '*.txt'), 'utf8')).toBe('wild-v1\n')
+    await discardThreadGitFiles(project, thread, { repoId: 'repo', paths: [wildcardPath] })
+    expect(readFileSync(join(repoPath, wildcardPath), 'utf8')).toBe('wild-v1\n')
     expect(readFileSync(join(repoPath, 'a.txt'), 'utf8')).toBe('a-v2\n')
     expect(readFileSync(join(repoPath, 'b.txt'), 'utf8')).toBe('b-v2\n')
   })

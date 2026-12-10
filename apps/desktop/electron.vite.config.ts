@@ -48,6 +48,7 @@ const localEnv = existsSync(rootEnvPath) ? parseEnv(readFileSync(rootEnvPath, 'u
 export default defineConfig({
   main: {
     define: {
+      COWOO_WINDOWS_UPDATE_SIGNERS: JSON.stringify(process.env.COWOO_WINDOWS_UPDATE_SIGNERS ?? ''),
       COWOO_APTABASE_APP_KEY: JSON.stringify(
         process.env.COWOO_APTABASE_APP_KEY ?? localEnv.COWOO_APTABASE_APP_KEY ?? ''
       )

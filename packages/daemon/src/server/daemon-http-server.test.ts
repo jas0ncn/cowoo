@@ -156,14 +156,16 @@ it('registers custom engines and requires an agent assignment for automations', 
 }, 30000)
 
 it('starts Lead familiarization only after confirmation and only once for a project with content', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'cowoo-project-onboarding-'))
-  tempDirs.push(home)
+  const fixture = mkdtempSync(join(tmpdir(), 'cowoo-project-onboarding-'))
+  tempDirs.push(fixture)
+  const home = join(fixture, 'cowoo')
+  mkdirSync(home)
   writeFileSync(
     join(home, 'engine-settings.json'),
     JSON.stringify({ claude: { executableOverride: process.execPath } })
   )
-  const repoPath = join(home, 'linked')
-  const secondRepoPath = join(home, 'second')
+  const repoPath = join(fixture, 'linked')
+  const secondRepoPath = join(fixture, 'second')
   mkdirSync(join(repoPath, '.git'), { recursive: true })
   mkdirSync(join(secondRepoPath, '.git'), { recursive: true })
   const runTurn = vi

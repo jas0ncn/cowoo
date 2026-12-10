@@ -7,7 +7,8 @@ import {
   type AppUpdateState
 } from '@cowoo/shared'
 import { app } from 'electron'
-import electronUpdater, { type UpdateInfo } from 'electron-updater'
+import electronUpdater, { type UpdateDownloadedEvent, type UpdateInfo } from 'electron-updater'
+import { configureWindowsUpdater, type WindowsUpdateVerifier } from './windows-update-signature.js'
 
 const { autoUpdater } = electronUpdater
 
@@ -33,7 +34,8 @@ function normalizeReleaseNotes(raw: UpdateInfo['releaseNotes']): string | null {
 export interface AppUpdaterOptions {
   readonly settingsFile: string
   readonly onStateChange: (state: AppUpdateState) => void
-  readonly onBeforeInstall: () => void
+  readonly onBeforeInstall: () => void | Promise<void>
+  readonly onInstallFailure?: () => void
 }
 
 export class AppUpdaterController {
@@ -43,11 +45,18 @@ export class AppUpdaterController {
   private lastProgressEmitAt = 0
   private initialized = false
   private interactiveCheck = false
+  private readonly updateSupported: boolean
+  private readonly verifyWindowsUpdate: WindowsUpdateVerifier | null
+  private installRequested = false
+  private installation: Promise<void> | null = null
 
   constructor(private readonly options: AppUpdaterOptions) {
+    const verifier = app.isPackaged && configureWindowsUpdater(autoUpdater)
+    this.updateSupported = verifier !== false
+    this.verifyWindowsUpdate = verifier || null
     this.state = {
       ...createInitialAppUpdateState(app.getVersion()),
-      phase: app.isPackaged ? 'idle' : 'unsupported'
+      phase: this.updateSupported ? 'idle' : 'unsupported'
     }
     try {
       const saved: unknown = JSON.parse(readFileSync(options.settingsFile, 'utf8'))?.autoUpdate
@@ -83,7 +92,7 @@ export class AppUpdaterController {
   }
 
   start(): void {
-    if (!app.isPackaged || this.initialized) {
+    if (!this.updateSupported || this.initialized) {
       return
     }
     this.initialized = true
@@ -133,22 +142,11 @@ export class AppUpdaterController {
       })
     })
 
-    autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
-      writeDiagnosticLog(console.info, 'updater', 'download_ready', {
-        installOnQuit: autoUpdater.autoInstallOnAppQuit
-      })
-      this.updateState({
-        phase: 'downloaded',
-        availableVersion: info.version,
-        releaseName: info.releaseName ?? this.state.releaseName,
-        releaseNotes: normalizeReleaseNotes(info.releaseNotes) ?? this.state.releaseNotes,
-        downloadPercent: 100,
-        errorMessage: null,
-        lastCheckedAt: Date.now()
-      })
+    autoUpdater.on('update-downloaded', (info: UpdateDownloadedEvent) => {
+      void this.recordDownload(info).catch((error) => this.reportFailure(error))
     })
 
-    autoUpdater.on('error', (error: Error) => this.reportFailure(error))
+    autoUpdater.on('error', (error: Error) => this.handleUpdateFailure(error))
 
     this.initialTimer = setTimeout(() => {
       void this.checkForUpdates()
@@ -159,6 +157,26 @@ export class AppUpdaterController {
       void this.checkForUpdates()
     }, PERIODIC_CHECK_INTERVAL_MS)
     this.intervalTimer.unref()
+  }
+
+  private async recordDownload(info: UpdateDownloadedEvent): Promise<void> {
+    if (this.verifyWindowsUpdate) {
+      // electron-updater can reuse the cached installer without calling its signature hook.
+      const error = await this.verifyWindowsUpdate(info.downloadedFile)
+      if (error) throw new Error(error)
+    }
+    writeDiagnosticLog(console.info, 'updater', 'download_ready', {
+      installOnQuit: this.state.autoUpdate
+    })
+    this.updateState({
+      phase: 'downloaded',
+      availableVersion: info.version,
+      releaseName: info.releaseName ?? this.state.releaseName,
+      releaseNotes: normalizeReleaseNotes(info.releaseNotes) ?? this.state.releaseNotes,
+      downloadPercent: 100,
+      errorMessage: null,
+      lastCheckedAt: Date.now()
+    })
   }
 
   stop(): void {
@@ -179,7 +197,12 @@ export class AppUpdaterController {
     mkdirSync(dirname(settingsFile), { recursive: true })
     writeFileSync(temporary, JSON.stringify({ autoUpdate: enabled }), { mode: 0o600 })
     renameSync(temporary, settingsFile)
-    if (!enabled && this.state.phase === 'downloading') autoUpdater.autoInstallOnAppQuit = false
+    if (
+      !this.verifyWindowsUpdate &&
+      (this.state.phase === 'downloading' || this.state.phase === 'downloaded')
+    ) {
+      autoUpdater.autoInstallOnAppQuit = enabled
+    }
     this.updateState({ autoUpdate: enabled, ...(enabled && { showUpdatePrompt: false }) })
     if (enabled) void this.downloadUpdate()
   }
@@ -189,7 +212,7 @@ export class AppUpdaterController {
   }
 
   async checkForUpdates(interactive = false): Promise<AppUpdateState> {
-    if (!app.isPackaged) {
+    if (!this.updateSupported) {
       this.updateState({
         phase: 'unsupported',
         lastCheckedAt: Date.now()
@@ -227,7 +250,7 @@ export class AppUpdaterController {
       (!this.state.autoUpdate && !this.state.showUpdatePrompt)
     )
       return
-    autoUpdater.autoInstallOnAppQuit = this.state.autoUpdate
+    autoUpdater.autoInstallOnAppQuit = !this.verifyWindowsUpdate && this.state.autoUpdate
     this.updateState({ phase: 'downloading', showUpdatePrompt: false })
     try {
       await autoUpdater.downloadUpdate()
@@ -236,13 +259,43 @@ export class AppUpdaterController {
     }
   }
 
-  quitAndInstall(): void {
-    if (!app.isPackaged || this.state.phase !== 'downloaded') {
-      return
+  quitAndInstall(): Promise<void> {
+    return this.installDownloadedUpdate(true)
+  }
+
+  installOnQuit(): Promise<void> {
+    if (this.installation) return this.installation
+    if (this.verifyWindowsUpdate && this.state.autoUpdate)
+      return this.installDownloadedUpdate(false)
+    return Promise.resolve()
+  }
+
+  private installDownloadedUpdate(restart: boolean): Promise<void> {
+    if (this.installation) return this.installation
+    if (!this.updateSupported || this.state.phase !== 'downloaded' || this.installRequested) {
+      return Promise.resolve()
     }
-    // Stop owned cowoo-daemon before replacing the app bundle so SQLite locks close cleanly.
-    writeDiagnosticLog(console.info, 'updater', 'restart_to_install')
-    this.options.onBeforeInstall()
-    autoUpdater.quitAndInstall(false, true)
+    this.installRequested = true
+    const install = async () => {
+      const beforeInstall = this.options.onBeforeInstall()
+      if (beforeInstall) await beforeInstall
+      if (!this.installRequested) return
+      writeDiagnosticLog(console.info, 'updater', 'restart_to_install')
+      autoUpdater.quitAndInstall(!restart, restart)
+    }
+    this.installation = install()
+      .catch((error) => this.handleUpdateFailure(error))
+      .finally(() => {
+        this.installation = null
+      })
+    return this.installation
+  }
+
+  private handleUpdateFailure(error: unknown): void {
+    if (this.installRequested) {
+      this.installRequested = false
+      this.options.onInstallFailure?.()
+    }
+    this.reportFailure(error)
   }
 }

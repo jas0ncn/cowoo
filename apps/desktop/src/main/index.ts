@@ -1,3 +1,4 @@
+import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import {
   writeDiagnosticLog,
@@ -5,6 +6,7 @@ import {
   UiLanguageSchema,
   type AppUpdateState
 } from '@cowoo/shared'
+import { WindowsPrivateDataError } from '@cowoo/shared/windows-private-data'
 import {
   app,
   BrowserWindow,
@@ -23,11 +25,12 @@ import {
   configureBrowserWebAuthn
 } from './browser/browser-webauthn.js'
 import { registerBrowserIpc } from './browser/register-browser-ipc.js'
-import { DaemonSupervisor } from './daemon-lifecycle.js'
+import { configureWindowsDesktopData, DaemonSupervisor } from './daemon-lifecycle.js'
+import { createDesktopQuitHandler } from './desktop-quit.js'
 import { registerDaemonLogExport } from './daemon-log-export.js'
 import { registerFileManagerIpc } from './file-manager-ipc.js'
 import { registerHtmlBrowserIpc } from './html-browser-ipc.js'
-import { setMainUiLanguage } from './i18n/main-i18n.js'
+import { setMainUiLanguage, translateMain } from './i18n/main-i18n.js'
 import { inspectLocalFiles } from './inspect-local-files.js'
 import { registerAppMenu } from './menu/register-app-menu.js'
 import { registerNotificationIpc } from './notifications/register-notification-ipc.js'
@@ -41,7 +44,27 @@ const TITLEBAR_HEIGHT = 38
 const TRAFFIC_LIGHT_X = 14
 const TRAFFIC_LIGHT_RADIUS = 6
 
+async function exitForWindowsDataError(error: unknown): Promise<void> {
+  writeDiagnosticLog(console.error, 'desktop', 'windows_data_unavailable', {
+    code: diagnosticErrorCode(error)
+  })
+  await setMainUiLanguage('system').catch(() => {})
+  dialog.showErrorBox(
+    translateMain('app.name', 'Cowoo'),
+    translateMain(
+      'app.windowsDataUnavailable',
+      'Cowoo needs a private folder it can write to. Check that the data folder selected during setup is available and writable. If you set COWOO_HOME, choose a folder only your account and system administrators can access.'
+    )
+  )
+  app.exit(1)
+}
+
 app.setName(app.isPackaged ? 'Cowoo' : 'Cowoo Dev')
+try {
+  configureWindowsDesktopData()
+} catch (error) {
+  await exitForWindowsDataError(error)
+}
 configureBrowserWebAuthn()
 
 const supervisor = new DaemonSupervisor()
@@ -91,10 +114,16 @@ function broadcastSystemResume(): void {
   }
 }
 
+const quitHandler = createDesktopQuitHandler(
+  supervisor,
+  (): Promise<void> => updater.installOnQuit(),
+  createMainWindow
+)
 const updater = new AppUpdaterController({
   settingsFile: join(app.getPath('userData'), 'update-settings.json'),
   onStateChange: broadcastUpdateState,
-  onBeforeInstall: () => supervisor.stopOwnedDaemon()
+  onBeforeInstall: quitHandler.beforeInstall,
+  onInstallFailure: quitHandler.onInstallFailure
 })
 
 function applyAppMenu(): void {
@@ -130,12 +159,7 @@ function createMainWindow(): BrowserWindow {
     acceptFirstMouse: true,
     autoHideMenuBar: true,
     backgroundColor: isDark ? '#0e0f14' : '#ffffff',
-    titleBarStyle:
-      process.platform === 'darwin'
-        ? 'hiddenInset'
-        : process.platform === 'win32'
-          ? 'hidden'
-          : undefined,
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : undefined,
     ...(process.platform === 'linux' ? { frame: false } : {}),
     ...(process.platform === 'darwin'
       ? {
@@ -222,6 +246,16 @@ ipcMain.on('cowoo:record-usage', (event, input: unknown) => {
     usageStatistics.record(input)
 })
 
+ipcMain.handle('cowoo:get-user-home-directory', (event) => {
+  if (
+    process.platform !== 'darwin' ||
+    !mainWindow ||
+    event.senderFrame !== mainWindow.webContents.mainFrame
+  )
+    return null
+  return userInfo().homedir
+})
+
 ipcMain.handle('cowoo:get-daemon-connection', async () => {
   return supervisor.ensureRunning()
 })
@@ -262,9 +296,7 @@ ipcMain.handle('cowoo:set-auto-update', (_event, enabled: unknown) => {
 ipcMain.handle('cowoo:dismiss-update-prompt', () => updater.dismissUpdatePrompt())
 ipcMain.handle('cowoo:download-update', () => updater.downloadUpdate())
 
-ipcMain.handle('cowoo:install-update', () => {
-  updater.quitAndInstall()
-})
+ipcMain.handle('cowoo:install-update', () => updater.quitAndInstall())
 
 ipcMain.handle('cowoo:download-image', (event, rawUrl: unknown) => {
   if (typeof rawUrl !== 'string' || !['https:', 'http:'].includes(new URL(rawUrl).protocol))
@@ -296,6 +328,10 @@ void app.whenReady().then(async () => {
   try {
     await supervisor.ensureRunning()
   } catch (error) {
+    if (error instanceof WindowsPrivateDataError) {
+      await exitForWindowsDataError(error)
+      return
+    }
     writeDiagnosticLog(console.error, 'desktop', 'daemon_boot_failed', {
       code: diagnosticErrorCode(error)
     })
@@ -312,11 +348,12 @@ void app.whenReady().then(async () => {
   })
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if (quitHandler.waitForWindowsQuit(event)) return
   usageStatistics.cancelPending()
   browserViewManager.dispose()
   updater.stop()
-  supervisor.stopOwnedDaemon()
+  if (process.platform !== 'win32') supervisor.stopOwnedDaemon()
 })
 
 app.on('will-quit', () => {

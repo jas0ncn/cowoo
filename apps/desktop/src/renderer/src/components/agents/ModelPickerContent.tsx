@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/class-names'
-import { filterModelOptions, modelOptions } from './model-options'
+import { defaultModelOptionId, filterModelOptions, modelOptions } from './model-options'
 import { ModelReasoningOptions, type ModelReasoning } from './ModelReasoningOptions'
 
 interface ModelPickerContentProps {
@@ -27,7 +27,7 @@ export function ModelPickerContent({
 }: ModelPickerContentProps) {
   const { t } = useTranslation()
   const listId = useId()
-  const defaultId = catalog?.defaultModel
+  const defaultId = defaultModelOptionId(catalog)
   const defaultName = catalog?.models.find((model) => model.id === defaultId)?.label ?? defaultId
   const defaultLabel = defaultName ?? t('agent.defaultModel', 'Engine Default')
   const selectedValue = value ?? defaultId ?? null
