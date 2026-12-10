@@ -1093,6 +1093,9 @@
     "syncedViaProjectGroupNote": "已通过项目话题群同步，已禁止重复创建独立群。",
     "topicMessageGroup": "话题消息群",
     "verifyAndSave": "验证并保存",
-    "verifyingBot": "正在校验机器人权限并建立连接..."
+    "verifyingBot": "正在校验机器人权限并建立连接...",
+    "loadErrorTitle": "加载连接器失败",
+    "retry": "重试",
+    "loading": "正在加载连接器…"
   }
 }

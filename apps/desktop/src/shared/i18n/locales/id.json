@@ -1093,6 +1093,9 @@
     "syncedViaProjectGroupNote": "Disinkronkan melalui grup topik proyek. Grup terpisah dinonaktifkan untuk menghindari duplikat.",
     "topicMessageGroup": "Grup pesan topik",
     "verifyAndSave": "Verifikasi & Simpan",
-    "verifyingBot": "Memverifikasi izin bot dan menghubungkan..."
+    "verifyingBot": "Memverifikasi izin bot dan menghubungkan...",
+    "loadErrorTitle": "Gagal memuat Konektor",
+    "retry": "Coba lagi",
+    "loading": "Memuat konektor…"
   }
 }

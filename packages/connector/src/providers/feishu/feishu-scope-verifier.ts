@@ -4,7 +4,8 @@ import {
   buildFeishuBatchImportJson,
   buildFeishuOpenPlatformUrl,
   FEISHU_OPTIONAL_TENANT_SCOPES,
-  FEISHU_REQUIRED_TENANT_SCOPES
+  FEISHU_REQUIRED_TENANT_SCOPES,
+  isFeishuTenantScopeSatisfied
 } from './feishu-scopes.js'
 
 interface BotInfoPayload {
@@ -69,7 +70,7 @@ export async function verifyAndEnforceFeishuBot(
         .filter(Boolean)
     )
     missingRequiredScopes = FEISHU_REQUIRED_TENANT_SCOPES.filter(
-      (scope) => !grantedTenantScopes.has(scope)
+      (scope) => !isFeishuTenantScopeSatisfied(scope, grantedTenantScopes)
     )
     missingOptionalScopes = FEISHU_OPTIONAL_TENANT_SCOPES.filter(
       (scope) => !grantedTenantScopes.has(scope)

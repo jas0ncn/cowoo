@@ -1099,6 +1099,9 @@
     "syncedViaProjectGroupNote": "Sincronizado mediante el grupo de temas del proyecto. El grupo independiente está desactivado para evitar duplicados.",
     "topicMessageGroup": "Grupo de mensajes por tema",
     "verifyAndSave": "Verificar y guardar",
-    "verifyingBot": "Verificando permisos del bot y conectando..."
+    "verifyingBot": "Verificando permisos del bot y conectando...",
+    "loadErrorTitle": "No se pudieron cargar los conectores",
+    "retry": "Reintentar",
+    "loading": "Cargando conectores…"
   }
 }

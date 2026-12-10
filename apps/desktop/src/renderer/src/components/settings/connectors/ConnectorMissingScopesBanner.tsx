@@ -28,6 +28,15 @@ export function ConnectorMissingScopesBanner({
     })
   }
 
+  const handleOpenPlatform = () => {
+    if (!bot.openPlatformUrl) return
+    if (window.cowooDesktop?.openExternalUrl) {
+      void window.cowooDesktop.openExternalUrl(bot.openPlatformUrl)
+    } else {
+      window.open(bot.openPlatformUrl, '_blank', 'noopener,noreferrer')
+    }
+  }
+
   return (
     <div className="space-y-2.5 rounded-xl border border-status-attention/40 bg-status-attention/10 p-3.5">
       <div className="flex items-start gap-2">
@@ -58,11 +67,9 @@ export function ConnectorMissingScopesBanner({
           </Button>
         )}
         {bot.openPlatformUrl && (
-          <Button type="button" size="xs" variant="outline" asChild>
-            <a href={bot.openPlatformUrl} target="_blank" rel="noreferrer">
-              <ExternalLink className="size-3" />
-              {t('connectors.openPlatform', 'Open Platform')}
-            </a>
+          <Button type="button" size="xs" variant="outline" onClick={handleOpenPlatform}>
+            <ExternalLink className="size-3" />
+            {t('connectors.openPlatform', 'Open Platform')}
           </Button>
         )}
         <Button type="button" size="xs" disabled={busy} onClick={onRecheck}>

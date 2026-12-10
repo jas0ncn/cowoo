@@ -1093,6 +1093,9 @@
     "syncedViaProjectGroupNote": "Synced via project topic-message group. Standalone group is disabled to avoid duplicates.",
     "topicMessageGroup": "Topic-message group",
     "verifyAndSave": "Verify & Save",
-    "verifyingBot": "Verifying bot permissions and connecting..."
+    "verifyingBot": "Verifying bot permissions and connecting...",
+    "loadErrorTitle": "Failed to load Connectors",
+    "retry": "Retry",
+    "loading": "Loading connectors…"
   }
 }

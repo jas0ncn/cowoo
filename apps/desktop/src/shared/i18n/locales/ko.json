@@ -1093,6 +1093,9 @@
     "syncedViaProjectGroupNote": "프로젝트 토픽 그룹으로 동기화 중이므로 중복 방지를 위해 개별 그룹은 비활성화됩니다.",
     "topicMessageGroup": "토픽 메시지 그룹",
     "verifyAndSave": "확인 및 저장",
-    "verifyingBot": "봇 권한 확인 및 연결 중..."
+    "verifyingBot": "봇 권한 확인 및 연결 중...",
+    "loadErrorTitle": "커넥터를 불러오지 못했습니다",
+    "retry": "다시 시도",
+    "loading": "커넥터를 불러오는 중…"
   }
 }

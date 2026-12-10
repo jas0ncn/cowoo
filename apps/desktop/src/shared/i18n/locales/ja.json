@@ -1093,6 +1093,9 @@
     "syncedViaProjectGroupNote": "プロジェクトのトピックグループ経由で同期中のため、個別グループ作成は無効です。",
     "topicMessageGroup": "トピックメッセージグループ",
     "verifyAndSave": "検証して保存",
-    "verifyingBot": "Bot の権限を確認して接続中..."
+    "verifyingBot": "Bot の権限を確認して接続中...",
+    "loadErrorTitle": "コネクタの読み込みに失敗しました",
+    "retry": "再試行",
+    "loading": "コネクタを読み込み中…"
   }
 }

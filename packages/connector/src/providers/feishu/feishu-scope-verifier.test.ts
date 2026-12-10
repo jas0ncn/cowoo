@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BotCredentials } from '../../connector-provider-adapter.js'
 import type { FeishuApiTransport } from './feishu-http-client.js'
-import { FEISHU_REQUIRED_TENANT_SCOPES } from './feishu-scopes.js'
+import { FEISHU_CHAT_GRANULAR_SCOPES, FEISHU_REQUIRED_TENANT_SCOPES } from './feishu-scopes.js'
 import { resolveFeishuUserIdentity, verifyAndEnforceFeishuBot } from './feishu-scope-verifier.js'
 
 const CREDS: BotCredentials = {
@@ -20,6 +20,30 @@ function createMockTransport(
     uploadFormData: vi.fn(async () => ({ code: 0, data: {} }) as never),
     downloadBinary: vi.fn(async () => ({ bytes: new Uint8Array() }))
   }
+}
+
+function createScopeMockTransport(granted: readonly string[]): FeishuApiTransport {
+  return createMockTransport((_method, path) => {
+    if (path === '/open-apis/bot/v3/info') {
+      return { code: 0, bot: { app_name: 'Cowoo Bot', open_id: 'ou_bot_1' } }
+    }
+    if (path === '/open-apis/application/v6/scopes') {
+      return {
+        code: 0,
+        data: {
+          scopes: granted.map((scope) => ({
+            scope_name: scope,
+            scope_type: 'tenant',
+            grant_status: 1
+          }))
+        }
+      }
+    }
+    if (path.includes('/application/v6/applications/')) {
+      return { code: 0, data: { app: { event: { subscription_type: 'websocket' } } } }
+    }
+    return { code: 0, data: {} }
+  })
 }
 
 describe('feishu-scope-verifier', () => {
@@ -143,6 +167,29 @@ describe('feishu-scope-verifier', () => {
       }
     })
     expect(calls.some((line) => line.startsWith('PATCH '))).toBe(false)
+  })
+
+  it('treats broad im:chat as satisfying granular chat scopes and reports missing granular scopes otherwise', async () => {
+    const nonChatRequired = FEISHU_REQUIRED_TENANT_SCOPES.filter(
+      (scope) => !(FEISHU_CHAT_GRANULAR_SCOPES as readonly string[]).includes(scope)
+    )
+
+    // Broad im:chat satisfies all three granular chat scopes without false positives.
+    const withBroad = await verifyAndEnforceFeishuBot(
+      createScopeMockTransport([...nonChatRequired, 'im:chat']),
+      CREDS,
+      { includeOptionalMentionFreeScope: false }
+    )
+    expect(withBroad.missingRequiredScopes).toEqual([])
+    expect(withBroad.batchImportJson).toBeNull()
+
+    // Missing one granular scope without broad im:chat reports only that granular scope.
+    const withPartialGranular = await verifyAndEnforceFeishuBot(
+      createScopeMockTransport([...nonChatRequired, 'im:chat:readonly', 'im:chat:update']),
+      CREDS,
+      { includeOptionalMentionFreeScope: false }
+    )
+    expect(withPartialGranular.missingRequiredScopes).toEqual(['im:chat.members:write_only'])
   })
 
   it('returns null unionId gracefully when contact:user.base:readonly is not granted', async () => {

@@ -1,7 +1,8 @@
-import { Hash, MessageSquare } from 'lucide-react'
+import { AlertCircle, Hash, Loader2, MessageSquare, RefreshCw } from 'lucide-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -13,12 +14,19 @@ export function ConnectorsSettingsSection() {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const feishu = useConnectorsStore((s) => s.providers.feishu)
   const loaded = useConnectorsStore((s) => s.loaded)
+  const loading = useConnectorsStore((s) => s.loading)
+  const error = useConnectorsStore((s) => s.error)
 
   useEffect(() => {
-    if (daemon && !loaded) {
+    if (daemon && !loaded && !loading && !error) {
       void useConnectorsStore.getState().hydrate(daemon)
     }
-  }, [daemon, loaded])
+  }, [daemon, loaded, loading, error])
+
+  const handleRetry = () => {
+    if (!daemon) return
+    void useConnectorsStore.getState().hydrate(daemon)
+  }
 
   const feishuConnected = feishu?.defaultBot?.status === 'connected'
 
@@ -96,6 +104,40 @@ export function ConnectorsSettingsSection() {
           </div>
         </div>
       </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4"
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[13px] font-semibold text-foreground">
+                {t('connectors.loadErrorTitle', 'Failed to load Connectors')}
+              </p>
+              <p className="break-words text-xs text-muted-foreground">{error}</p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={!daemon || loading}
+            onClick={handleRetry}
+          >
+            <RefreshCw className={cn('size-3', loading && 'motion-safe:animate-spin')} />
+            {t('connectors.retry', 'Retry')}
+          </Button>
+        </div>
+      )}
+
+      {!loaded && loading && !error && (
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-card/50 p-4 text-xs text-muted-foreground">
+          <Loader2 className="size-3.5 motion-safe:animate-spin" />
+          <span>{t('connectors.loading', 'Loading connectors…')}</span>
+        </div>
+      )}
 
       {feishu && <FeishuConnectorPanel overview={feishu} />}
     </div>

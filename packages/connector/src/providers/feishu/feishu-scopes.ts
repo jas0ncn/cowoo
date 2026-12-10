@@ -1,6 +1,12 @@
 import type { ConnectorRegion } from '@cowoo/shared'
 import type { ConnectorSetupGuide } from '../../connector-provider-adapter.js'
 
+export const FEISHU_CHAT_GRANULAR_SCOPES = [
+  'im:chat:readonly',
+  'im:chat:update',
+  'im:chat.members:write_only'
+] as const
+
 export const FEISHU_REQUIRED_TENANT_SCOPES = [
   'im:message',
   'im:message:send_as_bot',
@@ -8,10 +14,21 @@ export const FEISHU_REQUIRED_TENANT_SCOPES = [
   'im:message.group_at_msg:readonly',
   'im:message:readonly',
   'im:message:update',
-  'im:chat',
+  ...FEISHU_CHAT_GRANULAR_SCOPES,
   'im:chat:create',
   'im:resource'
 ] as const
+
+const FEISHU_CHAT_GRANULAR_SCOPE_SET = new Set<string>(FEISHU_CHAT_GRANULAR_SCOPES)
+
+/** Treat broad legacy `im:chat` as satisfying the three granular chat scopes during readback. */
+export function isFeishuTenantScopeSatisfied(
+  requiredScope: string,
+  grantedScopes: ReadonlySet<string>
+): boolean {
+  if (grantedScopes.has(requiredScope)) return true
+  return FEISHU_CHAT_GRANULAR_SCOPE_SET.has(requiredScope) && grantedScopes.has('im:chat')
+}
 
 export const FEISHU_OPTIONAL_TENANT_SCOPES = [
   'im:message.group_msg',

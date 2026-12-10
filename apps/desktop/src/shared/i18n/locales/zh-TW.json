@@ -1093,6 +1093,9 @@
     "syncedViaProjectGroupNote": "已透過專案話題群組同步，已停用獨立群組以避免重複。",
     "topicMessageGroup": "話題訊息群組",
     "verifyAndSave": "驗證並儲存",
-    "verifyingBot": "正在驗證機器人權限並建立連線..."
+    "verifyingBot": "正在驗證機器人權限並建立連線...",
+    "loadErrorTitle": "載入連接器失敗",
+    "retry": "重試",
+    "loading": "正在載入連接器…"
   }
 }
