@@ -293,7 +293,7 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 
 ### 4.1 Cowoo Data Directory Layout
 
-On a first per-user Windows installation, the installer lets users select a data folder independently of the application folder. It suggests `D:\CowooData` when D: is a ready fixed drive and otherwise suggests `%LOCALAPPDATA%\Cowoo`. The chosen location ends in a `.cowoo` directory. Upgrades retain the recorded folder or an existing legacy data root. The desktop stores preferences and Electron sessions in the `desktop` subdirectory. The daemon keeps its database, logs, connection file, and managed engines in the `daemon` subdirectory. `COWOO_HOME` can override just the daemon directory. Other builds default to `~/.cowoo` for daemon data.
+On a first per-user Windows installation, the installer lets users select a data folder independently of the application folder. It suggests `D:\.cowoo` when D: is a ready fixed drive and otherwise suggests `%LOCALAPPDATA%\.cowoo`. The chosen location ends in a `.cowoo` directory. Upgrades retain the recorded folder or an existing legacy data root. The desktop stores preferences and Electron sessions in the `desktop` subdirectory. The daemon keeps its database, logs, connection file, and managed engines in the `daemon` subdirectory. `COWOO_HOME` can override just the daemon directory. Other builds default to `~/.cowoo` for daemon data.
 
 `workspace-0/` (repository mounts) and `agents/` (agent memories) are separate sibling directories. Windows uses junctions for local repository mounts. Other platforms use directory symlinks. Thread worktrees are normal Git checkouts in the thread workspace.
 

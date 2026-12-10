@@ -1,13 +1,13 @@
 # Windows Support and Agent Engine Installation
 
-- **Status:** Implementation and independent review recorded. Windows release acceptance remains open. See the [task tracker](feature/windows-support/README.md).
+- **Status:** Windows release acceptance remains open. See the [Windows release guide](WINDOWS_RELEASE.md).
 - **Initial review baseline:** `origin/main` at `8c125557c05f2db2e6824e189d9e2117dd1d32f508de6c93dc6ae162afdf8a39`
 - **Integrated baseline:** `origin/main` at `963407d`, merged into `codex/windows-support` in `d6ddc97`
 - **Companion documents:** [Product design](./PRODUCT_DESIGN.md), [Technical architecture](./TECHNICAL_ARCHITECTURE.md), [Agent engine](./AGENT_ENGINE.md), [Style guide](./STYLEGUIDE.md)
 
 ## 1. Problem and goals
 
-Cowoo needs a first Windows release and a way for users to install and manage supported agent CLIs from settings. The initial branch review found gaps in the Windows data location, CLI launch, and local security. The integrated results are recorded in the [independent assessment](feature/windows-support/plans/06-final-assessment.md).
+Cowoo needs a first Windows release and a way for users to install and manage supported agent CLIs from settings. The initial branch review found gaps in the Windows data location, CLI launch, and local security.
 
 The release must:
 
@@ -24,7 +24,7 @@ There are no production users of the previous Windows build. Migration from its 
 | Topic | Decision |
 | --- | --- |
 | Integration | Integrate the latest `main` into the current branch, then reconcile the Windows and engine changes with the resulting code. Do not replace main with this branch's old tree. |
-| Windows data | Suggest `D:\CowooData` for first per-user installs when D: is a ready fixed drive, with `%LOCALAPPDATA%\Cowoo` as the fallback. Let users choose a private data folder independently of the program location. Honor `COWOO_HOME` for daemon data. |
+| Windows data | Suggest `D:\.cowoo` for first per-user installs when D: is a ready fixed drive, with `%LOCALAPPDATA%\.cowoo` as the fallback. Let users choose a private data folder independently of the program location. Honor `COWOO_HOME` for daemon data. |
 | Existing experimental data | Do not automatically migrate or delete data from `~/.cowoo` or an earlier installation-directory `data` folder. |
 | Application uninstall | Preserve user data by default. Offer a separate, explicit choice to remove Cowoo data, including Cowoo-managed engines. Never delete user repositories or third-party CLI credentials. |
 | Engine selection | Prefer an already detected external CLI by default. Installing or selecting a managed engine is an explicit user action. Keep configured executable overrides authoritative. |
@@ -37,7 +37,7 @@ There are no production users of the previous Windows build. Migration from its 
 
 ## 3. Initial branch review
 
-This review compared the pre-merge branch with its merge base with `origin/main`, including the uncommitted installer and typography edits. The selected main snapshot had 74 commits absent from the branch. The [independent assessment](feature/windows-support/plans/06-final-assessment.md) covers the result after integration.
+This review compared the pre-merge branch with its merge base with `origin/main`, including the uncommitted installer and typography edits. The selected main snapshot had 74 commits absent from the branch.
 
 ### Standards
 
@@ -98,7 +98,7 @@ Discovery, version probing, model refresh, quotas, turns, and automations must u
 
 An explicit user-configured path takes precedence. Clearing it restores the persisted installation selection or PATH discovery. Display the active path, version, and availability in Agent Engines. Agent Accounts groups the sign-in, sign-out, status refresh, and quota for each engine. The provider CLI retains responsibility for authentication and credential storage.
 
-The engine probe reports sign-in and sign-out modes for usable CLI installations. Codex, Claude Code, and Cursor CLI can start native browser sign-in in the background. On macOS and Windows, users can explicitly select terminal sign-in where available. The provider handles browser authorization, callbacks, and credential storage. Use `GET /api/settings/engines/:engine/sign-in` to read the provider's state. **Sign out** runs supported background logout commands immediately and returns the observed status. For Antigravity, both sign-in and sign-out ask the user to confirm opening the native `agy` terminal. Follow the CLI sign-in prompts, entering any Google authorization code in the same terminal, or enter `/logout` to sign out. Cancel dismisses the prompt. Settings can then refresh the provider status. The [sign-in issue](feature/windows-support/issues/03-engine-sign-in.md) lists the provider-specific flows.
+The engine probe reports sign-in and sign-out modes for usable CLI installations. Codex, Claude Code, and Cursor CLI can start native browser sign-in in the background. On macOS and Windows, users can explicitly select terminal sign-in where available. The provider handles browser authorization, callbacks, and credential storage. Use `GET /api/settings/engines/:engine/sign-in` to read the provider's state. **Sign out** runs supported background logout commands immediately and returns the observed status. For Antigravity, both sign-in and sign-out ask the user to confirm opening the native `agy` terminal. Follow the CLI sign-in prompts, entering any Google authorization code in the same terminal, or enter `/logout` to sign out. Cancel dismisses the prompt. Settings can then refresh the provider status.
 
 ### Install, update, and uninstall
 
@@ -140,6 +140,6 @@ Represent operation status and user-visible errors through shared Zod schemas an
 
 ## 9. Implementation and release tracking
 
-- Windows initializes and validates the private data roots using the current Windows user SID, SYSTEM, and Administrators. The exact data paths and validation evidence are recorded in [Windows runtime and workspaces](feature/windows-support/plans/02-windows-runtime.md).
-- The [shared engine operation schemas](../packages/shared/src/domain/engine-operation-schema.ts) define the preview, operation, and status payloads. The [engine lifecycle task](feature/windows-support/plans/03-engine-lifecycle.md) records vendor metadata and launch coverage.
-- Release artifact paths, signing configuration, and publication verification are tracked in [Windows installer and release](feature/windows-support/plans/05-windows-release.md). A production release still needs a trusted certificate, R2 access, and checks in the supported Windows environments.
+- Windows initializes and validates the private data roots using the current Windows user SID, SYSTEM, and Administrators. See the [Windows release guide](WINDOWS_RELEASE.md#install-and-upgrade) for data paths.
+- The [shared engine operation schemas](../packages/shared/src/domain/engine-operation-schema.ts) define the preview, operation, and status payloads.
+- The [Windows release guide](WINDOWS_RELEASE.md) covers signing, publication, and release verification.

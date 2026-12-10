@@ -2,6 +2,12 @@
 
 Windows 10 and Windows 11 x64 use the NSIS installer. `pnpm dist:win` builds an internal installer. The Build Windows workflow also builds internal installers when dispatched without publication. Internal installers leave application updates disabled.
 
+## Install and upgrade
+
+On a first installation for the current user, setup lets the user choose the application location and the data location separately. The data directory defaults to `D:\.cowoo` when D: is a ready fixed drive and to `%LOCALAPPDATA%\.cowoo` otherwise. Setup uses the selected folder directly if it is named `.cowoo`, or creates a `.cowoo` subdirectory. Desktop preferences go under `desktop` and the database, projects, conversations, and managed engines go under `daemon`. `COWOO_HOME` overrides only the daemon data path.
+
+Upgrades retain the existing program and data locations. App startup also recognizes existing data in the legacy `%LOCALAPPDATA%\Cowoo` directory.
+
 ## Signing and verification
 
 Configure `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` as repository CI signing secrets. Set the `COWOO_WINDOWS_UPDATE_SIGNERS` CI variable to the comma separated SHA-256 fingerprints of trusted signer certificates. The workflow embeds the fingerprints in the Windows application and fails production packaging without signing configuration. A Windows release requires PowerShell 7 and AWS CLI v2. Before publication, the workflow verifies Authenticode on the installed executable and the installer, compares both signers with the configured fingerprints, and checks that `latest.yml` describes the signed installer bytes.
@@ -16,4 +22,10 @@ The installer and its block map are immutable versioned objects under `windows/`
 
 ## Uninstall and data
 
-Application upgrades and silent uninstalls keep all current user data. Interactive uninstall separately offers to remove the default Windows user data with preservation selected by default. Cleanup verifies the private data roots and their ownership markers before deleting any of the selected data. It unlinks junctions without entering their targets. It preserves nested Git repositories or worktrees, their parent directories, and the retained data root's ownership marker while removing the remaining Cowoo data. The uninstaller tells the user when it retained worktrees or repositories. A custom `COWOO_HOME` and the earlier experimental data locations stay outside automatic cleanup.
+Application upgrades and silent uninstalls keep all current user data. An interactive per-user uninstall separately offers to remove Cowoo data from the selected data directory, with preservation selected by default. Cleanup verifies the private data roots and their ownership markers, unlinks junctions without entering their targets, and preserves nested Git repositories or worktrees and their parent directories. The uninstaller tells the user when it retained repositories or worktrees. A separate `COWOO_HOME` and earlier experimental data locations stay outside automatic cleanup.
+
+## Before releasing
+
+1. On disposable Windows 10 and 11 x64 systems, test as a standard user. Check first install with and without D:, a custom data location, launch, upgrade with existing data, uninstall that keeps data, and explicit data removal that preserves Git repositories and worktrees.
+2. Verify a signed staging release end to end. Check the public download and update feed, signature verification, update opt-out, and installation of a verified update on quit.
+3. Validate recovery from an interrupted application replacement, including disk-full and locked-file cases. The current NSIS flow removes the previous application files before extracting the replacement, so an interruption can leave no launchable version. Recovery remains a release requirement.
