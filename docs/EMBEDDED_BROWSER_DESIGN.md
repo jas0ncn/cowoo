@@ -1,230 +1,134 @@
 # Cowoo Embedded Browser Design
 
-> **Scope**: `packages/shared`, `packages/daemon`, `apps/desktop` (Electron `>= 45`, Node `>= 24`)
-
-This document defines the architecture, data contracts, UI behavior, and security boundaries for Cowoo's embedded browser.
+This document defines the product design, user workflows, settings experience, and safety boundaries for Cowoo's embedded browser.
 
 ---
 
-## 1. Confirmed Product Decisions
+## 1. Product Goals & Confirmed Decisions
 
-1. **Multi-Tab Right Sidebar**: The right sidebar supports multiple concurrent browser tabs alongside the `file` and `changes` tabs.
-2. **Element Picker -> Direct Composer Insertion**: Selecting an element on a page immediately inserts its structured DOM/style context and cropped screenshot into the active Thread's Composer.
-3. **Chrome Import Scope**: Support listing local Chrome profiles and importing **Cookies only**. Password import/sync is intentionally excluded due to security risk.
-4. **Codex-Style Site Permissions**: Provide a `default` row plus custom host/pattern exception rules, with paginated permission columns (`browse` and `download` on the first page, followed by standard Web permissions) and tri-state decisions (`allow` / `ask` / `deny`).
+Cowoo's embedded browser lets developers and builders preview local applications, read documentation, and inspect live web UI side-by-side with their Project Threads—without context-switching to external windows.
+
+1. **Multi-Tab Right Sidebar**: The right sidebar supports multiple concurrent browser tabs alongside the **Files** and **Changes** tabs.
+2. **Element Picker → Direct Composer Insertion**: Selecting an element on a page captures its structured UI context and a cropped screenshot directly into the active Thread's Composer.
+3. **Cookies-Only Chrome Import**: Users can list local Chrome profiles and import **Cookies only** to stay signed into web tools. Password import and sync are intentionally excluded for security.
+4. **Unified Site Permissions**: A `Default` policy plus custom host/pattern rules govern browsing, downloads, and web capabilities across both interactive browsing and agent browser tools.
 
 ---
 
-## 2. Architecture & Layer Boundaries
+## 2. User Flow & Safety Boundaries
 
 ```mermaid
 flowchart LR
-  subgraph Renderer["apps/desktop Renderer (React)"]
-    Home["WorkspaceToolsHome\n(URL Address Input)"]
-    RightBar["WorkspaceRightSidebar\n(Multi-Tab Browser Views)"]
-    BrowserPanel["BrowserPanel\n(Toolbar / Find Bar / Device Bar / Menu)"]
-    Composer["ThreadComposer\n(Picked Element Context + Screenshot)"]
-    Settings["Settings -> Integrations -> Browser\n(General / Passwords & Cookies / Downloads / Permissions)"]
-  end
-
-  subgraph Main["apps/desktop Main (Electron 45)"]
-    ViewMgr["BrowserViewManager\n(Multi-Tab WebContentsView + Bounds Sync)"]
-    Picker["ElementPickerController\n(Isolated World Injection + Cropped Capture)"]
-    ChromeImp["ChromeCookieImporter\n(Local State + Keychain + node:sqlite)"]
-    DlPerm["Download & Permission Bridge\n(will-download / setPermissionRequestHandler)"]
-    WebAuthn["WebAuthn Setup\n(app.configureWebAuthn touchID)"]
-  end
-
-  subgraph Daemon["packages/daemon (Pure Node 24)"]
-    SettingsStore["browser-settings-store.ts\n(General / Downloads / Site Permissions)"]
-    HistoryStore["browser-history-store.ts\n(Paginated History / Search / Clear)"]
-    SQLite["cowoo.sqlite\n(browser_settings / browser_site_permissions / browser_history)"]
-  end
-
-  Home --> RightBar
-  RightBar --> BrowserPanel
-  BrowserPanel <-->|IPC| ViewMgr
-  BrowserPanel <-->|IPC| Picker
-  Picker -->|Context + PNG| Composer
-  Settings <-->|HTTP / WS| SettingsStore
-  Settings <-->|HTTP| HistoryStore
-  Settings <-->|IPC| ChromeImp
-  ViewMgr --> DlPerm
-  DlPerm <-->|Rules & History| Daemon
-  SettingsStore --> SQLite
-  HistoryStore --> SQLite
+  Link["Click Link or Enter URL"] --> Route{"Target Setting"}
+  Route -->|System Browser| External["Open in Default OS Browser"]
+  Route -->|Cowoo Browser| Tab["Open / Focus Browser Tab"]
+  Tab --> Perm{"Site Permission Rule"}
+  Perm -->|Deny| Block["Block Navigation / Download"]
+  Perm -->|Ask| Prompt["Prompt User"]
+  Perm -->|Allow| View["Render Live Page"]
+  View --> Pick["Element Picker / Screenshot"]
+  Pick --> Composer["Insert Context + Image into Thread Composer"]
 ```
 
-### Hard Invariant Alignment (`AGENTS.md`)
+### Safety & Trust Boundaries
 
-* **Pure Electron `WebContentsView`**: Use an isolated persistent partition `session.fromPartition('persist:cowoo-browser')` instead of deprecated `<webview>` tags.
-* **Zero C++ Native Addons**: Parse Chrome's `Cookies` SQLite file using Node's built-in `node:sqlite` (`DatabaseSync`) and decrypt `v10` values with `node:crypto` + macOS `security` CLI.
-* **Strict Daemon / Electron Decoupling**:
-  * `apps/desktop/src/main/browser/` owns `WebContentsView` instances, bounds tracking, session events, downloads, Keychain decryption, and WebAuthn configuration.
-  * `packages/daemon` owns persisted browser settings, site permission rules, and browsing history in SQLite, serving as the single source of truth (and enabling Cowoo MCP browser tools to share the same permission rules).
-  * `packages/shared` owns all Zod schemas and TypeScript contracts.
-* **Native View Occlusion Handling**: Because `WebContentsView` renders above DOM layers, whenever an overlay (`...` overflow menu, FloatingFileTree, Settings view, or any modal Dialog) occludes the browser viewport, the renderer notifies Main (`browser:set-overlay-occluded`), which captures a static frame for a placeholder `<img>` and temporarily hides the native `WebContentsView` until the overlay closes.
+* **Isolated Browser Profile**: Browsing cookies, cache, and site storage are stored in an isolated Cowoo browser session, separate from external browsers.
+* **Unified Permission Enforcement**: Site rules for browsing, downloading, and device capabilities (`Allow` / `Ask` / `Deny`) are persisted centrally and enforced consistently for both interactive user tabs and agent browser tools.
+* **Clean Visual Layering**: When in-app menus, floating file trees, settings views, or modal dialogs open over the browser area, the embedded viewport yields cleanly so overlays never suffer from visual bleed-through.
+* **No Credential Harvesting**: Chrome password import is never offered; only session cookies can be imported with explicit OS authorization.
 
 ---
 
-## 3. Shared Schemas & Daemon Persistence
+## 3. Multi-Tab Right Sidebar & Browser Controls
 
-### 3.1 Shared Domain Contracts (`packages/shared/src/domain/browser-schema.ts`)
+### 3.1 Tab Lifecycle & Home Entry
 
-```ts
-export type BrowserUrlOpenTarget = 'cowoo' | 'system'
-export type BrowserPermissionDecision = 'allow' | 'ask' | 'deny'
+* **Quick URL Entry**: The right sidebar's home panel includes a URL bar. Entering an address normalizes common inputs automatically (for example, `localhost:3000` becomes `http://localhost:3000`, and a bare domain becomes `https://...`) and opens a new browser tab.
+* **Concurrent Tabs**: Users can open multiple browser tabs alongside **Files** and **Changes** tabs. Only the active tab is displayed at a time, and closing a tab immediately ends its page session.
 
-export type BrowserPermissionType =
-  | 'browse'        // Page 1 (aligned with Codex, shared with Agent browser tools)
-  | 'download'      // Page 1
-  | 'clipboard'     // Page 2
-  | 'notifications' // Page 2
-  | 'camera'        // Page 3
-  | 'microphone'    // Page 3
-  | 'geolocation'   // Page 4
+### 3.2 Unified Link Routing
 
-export interface BrowserSitePermissionRule {
-  id: string
-  pattern: string // 'default' | 'github.com' | '*.example.com' | 'localhost:*'
-  permissions: Partial<Record<BrowserPermissionType, BrowserPermissionDecision>>
-  updatedAt: string
-}
+Clicking links across Cowoo respects independent user preferences for local and external addresses:
 
-export interface BrowserSettings {
-  webUrlOpenTarget: BrowserUrlOpenTarget
-  localUrlOpenTarget: BrowserUrlOpenTarget
-  downloadDir: string | null // null => OS default Downloads directory
-  askBeforeDownload: boolean
-}
+* **Local URLs** (`localhost`, `127.0.0.1`, `::1`, `*.local`) open according to the **Local URL open target** setting.
+* **External Web URLs** open according to the **Web URL open target** setting.
+* **One-Click Override**: `Shift`-clicking a public web link opens it in the alternate browser for that click only.
 
-export interface BrowserHistoryEntry {
-  id: string
-  url: string
-  title: string
-  faviconUrl: string | null
-  visitedAt: string
-}
+### 3.3 Address Bar
 
-export interface PickedBrowserElement {
-  pageUrl: string
-  pageTitle: string
-  selector: string
-  tagName: string
-  textSnippet: string
-  outerHtmlSnippet: string
-  boundingRect: { x: number; y: number; width: number; height: number }
-  computedStyles: Record<string, string>
-  sourceHint?: { filePath: string; line?: number; componentName?: string }
-  screenshotDataUrl?: string
-}
-```
+* **Navigation Controls**: Back, Forward, and Reload (which switches to Stop while a page is loading).
+* **Element Picker Toggle**: Highlights while active; exits on `Escape` or a second click.
+* **Address Pill**:
+  * **Unfocused**: Centered display showing a security indicator (green lock for HTTPS, muted warning for HTTP or certificate issues) and a concise host label (preserving the port for `localhost`).
+  * **Focused**: Expands to a full-width editable URL field with text pre-selected (`Enter` navigates; `Escape` reverts and blurs).
+* **Overflow Menu (`...`)**: Quick access to page utilities, browsing data, and settings.
 
-### 3.2 SQLite Schema Additions (`packages/daemon/src/db/cowoo-database.ts`)
+### 3.4 Overflow Menu Actions
 
-* `browser_settings`: Single-row JSON settings record (`webUrlOpenTarget`, `localUrlOpenTarget`, `downloadDir`, `askBeforeDownload`).
-* `browser_site_permissions`: `id`, `pattern` (`UNIQUE`), `permissions_json`, `updated_at`. Seeded with `pattern = 'default'` (`browse: 'ask'`, `download: 'ask'`).
-* `browser_history`: `id`, `url`, `title`, `favicon_url`, `visited_at`, indexed on `visited_at DESC` and `url` for fast pagination and search.
-
-### 3.3 Daemon HTTP Endpoints (`packages/daemon/src/server/daemon-browser-routes.ts`)
-
-* `GET /api/browser/settings` / `PATCH /api/browser/settings`
-* `GET /api/browser/permissions` / `PUT /api/browser/permissions` / `DELETE /api/browser/permissions/:id`
-* `GET /api/browser/history?page=1&pageSize=30&q=...`
-* `POST /api/browser/history` / `DELETE /api/browser/history/:id` / `DELETE /api/browser/history`
-
----
-
-## 4. Multi-Tab Right Sidebar & Browser Chrome
-
-### 4.1 Tab State Extension (`workspace-tool-tabs.ts`)
-
-```ts
-export type WorkspaceBrowserTab = {
-  kind: 'browser'
-  tabId: string
-  url: string
-  title?: string
-  faviconUrl?: string
-}
-```
-
-* **Welcome Page Entry (`WorkspaceToolsHome.tsx`)**: Add a URL input bar at the top of the right-sidebar home panel. Pressing Enter normalizes input (`localhost:3000` -> `http://localhost:3000`, bare host -> `https://...`) and opens a new `WorkspaceBrowserTab`.
-* **Multi-Tab Lifecycle**: `BrowserViewManager` maps `tabId -> WebContentsView`. Only the active visible browser tab is attached and sized via `ResizeObserver`; closing a tab immediately destroys its `WebContentsView`.
-* **Unified URL Routing (`WorkspaceLink.tsx`)**: Shift-clicking a public web link uses the alternate browser for that click. Route ordinary HTTP/HTTPS clicks according to `browserSettings`:
-  * Local URLs (`localhost`, `127.0.0.1`, `::1`, `*.local`) follow `localUrlOpenTarget`.
-  * External web URLs follow `webUrlOpenTarget`.
-
-### 4.2 Address Bar (`BrowserToolbar.tsx`)
-
-* **Left Pill**: Back / Forward | Reload (switches to Stop while loading).
-* **Element Picker Button**: Circular toggle button; highlights when active; exits on `Escape` or second click.
-* **Center Address Pill**:
-  * **Unfocused**: Centered display showing a green HTTPS lock icon (`Lock` in `text-emerald-600`) plus the domain (`hostname`, keeping port for `localhost`). HTTP or certificate errors show a muted warning indicator.
-  * **Focused**: Switches to a full-width `<input>` displaying the complete URL with text selected; `Enter` navigates, `Escape` reverts and blurs.
-* **Right Button**: Circular `...` overflow menu button.
-
-### 4.3 Overflow Menu (`BrowserOverflowMenu.tsx`)
-
-| Group | Action | Implementation |
+| Group | Action | Behavior |
 | :--- | :--- | :--- |
-| Page | **Find in page** | Toggles inline `BrowserFindBar` backed by `webContents.findInPage()` / `stopFindInPage()` |
-| | **Print** | Calls `webContents.print()` |
-| | **Zoom** (`- \| 100% \| +` + reset) | Calls `webContents.setZoomFactor()` (25%–300%) |
-| | **Device toolbar `>`** | Presets: Desktop (responsive), Mobile (390×844), Tablet (768×1024), via `webContents.enableDeviceEmulation` |
-| | **Capture screenshot** | Calls `webContents.capturePage()` and inserts the image into the Composer |
-| Data & Tools | **Import cookies...** | Opens Chrome profile picker & cookie import dialog |
-| | **Downloads** | Opens downloads dialog (progress, cancel, reveal in Finder, open) |
-| | **History** | Opens paginated history dialog (shared with Settings) |
-| | **Clear browsing data** | Opens clear-data dialog (shared with Settings) |
-| Settings | **Browser settings** | Navigates to Settings -> Integrations -> Browser |
+| **Page** | **Find in page** | Opens an inline find bar to search text on the current page |
+| | **Print** | Opens the system print dialog for the current page |
+| | **Zoom** (`- \| 100% \| +` + reset) | Adjusts page zoom between 25% and 300% |
+| | **Device toolbar** | Switches viewport presets: **Desktop** (responsive), **Mobile** (390×844), and **Tablet** (768×1024) |
+| | **Capture screenshot** | Captures the visible page and attaches it to the active Thread's Composer |
+| **Data & Tools** | **Import cookies...** | Opens the Chrome profile picker and cookie import dialog |
+| | **Downloads** | Opens the downloads manager (progress, cancel, open file, reveal in file manager) |
+| | **History** | Opens the searchable, paginated browsing history dialog |
+| | **Clear browsing data** | Opens the selective data-clearing dialog |
+| **Settings** | **Browser settings** | Navigates directly to **Settings → Integrations → Browser** |
 
 ---
 
-## 5. Element Picker (Direct Composer Insertion)
+## 4. Element Picker (Direct Composer Insertion)
 
-1. **Isolated World Injection**: When activated, Main executes a self-contained inspector script via `webContents.executeJavaScriptInIsolatedWorld(1001, ...)` rendering its hover highlight box and tag/dimension badge inside a closed Shadow DOM.
-2. **Capture Flow**:
-   * `mousemove`: Updates bounding-box overlay and tooltip (`<tag>#id.class (W×H)`).
-   * `click` (capture phase with `preventDefault` + `stopPropagation`): Extracts `PickedBrowserElement` (concise CSS selector, truncated `outerHTML` <= 1500 chars, `innerText` <= 300 chars, key computed styles, plus React `__reactFiber$` `_debugSource` / Vue `__file` hint when available).
-   * `keydown(Escape)`: Cancels picker and tears down overlay.
-3. **Cropped Screenshot**: Main calls `webContents.capturePage(paddedClampedRect)` to produce a PNG data URL.
-4. **Composer Insertion**:
-   * Attaches the cropped PNG via the existing draft image pipeline (`composer-draft-images.ts`).
-   * Inserts a concise structured element reference into the active Thread's Composer.
+The Element Picker bridges live rendered UI with AI agents in a single click:
+
+1. **Hover Inspection**: Activating the Element Picker highlights hovered elements with a bounding-box overlay and a compact dimension/tag badge (`<tag>#id.class (W×H)`). Pressing `Escape` or clicking the toggle button again cancels inspection.
+2. **Capture on Click**: Clicking an element suppresses the page's normal click action and captures:
+   * Concise selector, tag name, bounding dimensions, key computed styles, and truncated HTML and visible text snippets.
+   * Framework component or source hints when available (such as React or Vue component metadata).
+   * A cropped screenshot of the selected element with padding.
+3. **Composer Insertion**: The cropped screenshot attaches as a draft image and a structured element reference is inserted into the active Thread's Composer, ready for a prompt to an agent.
 
 ---
 
-## 6. Settings: Integrations -> Browser
+## 5. Settings: Integrations → Browser
 
-Add a new top-level `Integrations` navigation group in `SettingsSidebar.tsx` (sibling to `Workspace`) with a `Browser` section (`SettingsSectionId` adds `'browser'`), updating every locale catalog in lockstep.
+Browser preferences live under **Settings → Integrations → Browser** and are localized across all supported languages.
 
-### 6.1 General
-* **Web URL open target**: `Cowoo` | `Default browser`
-* **Local URL open target**: `Cowoo` | `Default browser`
-* **View history**: Opens paginated history dialog (30 items/page, search, open in browser, delete item).
-* **Clear data**: Opens dialog with checkboxes for Browsing history, Cookies, Cache, and Site storage.
+### 5.1 General
 
-### 6.2 Passwords & Cookies
+* **Web URL open target**: Choose **Cowoo** or **Default browser**.
+* **Local URL open target**: Choose **Cowoo** or **Default browser**.
+* **View history**: Opens a searchable, paginated history dialog (30 items per page) where users can reopen pages in Cowoo or delete individual entries.
+* **Clear data**: Allows selectively clearing **Browsing history**, **Cookies**, **Cache**, and **Site storage**.
+
+### 5.2 Cookies & Passkeys
+
 * **Import Chrome Cookies (macOS)**:
-  1. Read `~/Library/Application Support/Google/Chrome/Local State` (`profile.info_cache`) to list local profiles (display name, account email, profile directory).
-  2. Copy the selected profile's `Cookies` (plus `-wal`/`-shm` if present) to a temporary directory and read with `node:sqlite`.
-  3. Retrieve the macOS Keychain secret via `security find-generic-password -s "Chrome Safe Storage" -w` (triggers standard macOS Keychain authorization prompt).
-  4. Derive the 16-byte AES key with `node:crypto` PBKDF2-HMAC-SHA1 (`saltysalt`, 1003 iterations), decrypt `v10` blobs with AES-128-CBC (IV = 16 spaces), and strip the 32-byte `SHA256(host_key)` prefix when SQLite `meta.version >= 24` (Chrome 130+).
-  5. Inject decrypted cookies into `persist:cowoo-browser` via `session.cookies.set()`, report imported/skipped counts, and immediately remove temporary files.
-* **macOS Passkey Support**:
-  * Configure `app.configureWebAuthn({ touchID: { keychainAccessGroup } })` before `app.whenReady()` (enabled when signed with `keychain-access-groups` entitlement; gracefully skipped in unsigned local dev builds) and handle `select-webauthn-account`.
-  * Enables Touch ID (Secure Enclave), USB FIDO2 keys, and hybrid/caBLE phone QR passkeys across arbitrary websites.
-  * *Platform boundary note*: Apple's `ASAuthorizationController` (`platformPasskeys: true` for iCloud Keychain) strictly requires Associated Domains + AASA files on domains owned by the app; third-party websites (e.g., `github.com`) cannot invoke iCloud Keychain passkeys without Apple's restricted browser entitlement (`com.apple.developer.web-browser.public-key-credential`).
+  1. Lists available local Chrome profiles (showing display name and account email).
+  2. Prompts for standard macOS Keychain authorization when reading Chrome's encrypted cookie store.
+  3. Imports decrypted cookies into Cowoo's browser session, displays imported and skipped counts, and cleans up any temporary working copies immediately.
+  4. Never imports saved passwords.
+* **Passkeys (macOS)**:
+  * Signed desktop builds support Touch ID passkeys, USB security keys, and phone QR passkeys across websites.
+  * *Platform boundary*: iCloud Keychain passkeys require domain ownership verification or Apple's restricted web-browser entitlement, so third-party websites cannot invoke iCloud Keychain passkeys inside an embedded desktop browser.
 
-### 6.3 Downloads
-* **Download location**: Display current path + `Change` (native folder picker) + `Reset` (OS default Downloads).
-* **Ask where to save before downloading**: Toggle switch.
-* Enforced in `browserSession.on('will-download')` after checking site `download` permission (`deny` cancels, `ask` prompts, `allow` proceeds).
+### 5.3 Downloads
 
-### 6.4 Site Permissions (Codex-Aligned)
-* Table header: `Site or pattern` | 2 visible permission columns with `< >` pagination (`Browse`, `Download` on Page 1; `Clipboard`, `Notifications` on Page 2; `Camera`, `Microphone` on Page 3; `Location` on Page 4).
-* Fixed `Default` row at the top (defaults: `Browse: Ask`, `Download: Ask`).
-* `+ Add` button opens a dialog to add a custom site/pattern rule (`github.com`, `*.internal.dev`, `localhost:*`); table displays only sites with custom rules plus `Default`.
-* Precedence: exact host > wildcard/port pattern > `default`. Enforced via `setPermissionRequestHandler` / `setPermissionCheckHandler`, `will-download`, and persisted in the daemon for Agent browser tools.
+* **Download location**: Displays the current target folder alongside **Change** (folder picker) and **Reset** (restore OS default Downloads folder).
+* **Ask where to save before downloading**: Toggle switch controlling save-as prompts.
+* Every download checks the site's `Download` permission first (`Deny` cancels, `Ask` prompts, `Allow` proceeds).
 
+### 5.4 Site Permissions
+
+* **Permission Matrix**: Displays `Site or pattern` alongside two visible capability columns at a time with pagination controls:
+  * Page 1: **Browse**, **Download**
+  * Page 2: **Clipboard**, **Notifications**
+  * Page 3: **Camera**, **Microphone**
+  * Page 4: **Location**
+* **Tri-State Decisions**: Every capability supports **Allow**, **Ask**, or **Deny**.
+* **Default Rule**: A fixed `Default` row sits at the top (defaulting to **Browse: Ask** and **Download: Ask**).
+* **Custom Rules (`+ Add`)**: Users can add rules for exact hosts (`github.com`), wildcard subdomains (`*.internal.dev`), or local port patterns (`localhost:*`). Only sites with custom rules appear below `Default`.
+* **Precedence**: Exact host matches take priority over wildcard or port patterns, which take priority over `Default`.
