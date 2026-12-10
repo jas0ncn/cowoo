@@ -2,6 +2,69 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.13.3] - 2026-12-10
+
+Changes since `v0.13.2`:
+
+### Features
+
+- **desktop:** edit agents in right sidebar tabs (8572f81)
+- complete Windows data setup and engine management (8eb97e8)
+- support Windows and managed agent engines (2d92c59)
+- provision desktop engine installs and model discovery (c884a84)
+- add Windows desktop support (77fc72c)
+- **desktop:** persist Stay Awake preference and refine system-sleep copy (0372112)
+- create task threads on first message submission (0915591)
+- **desktop:** add Stay Awake status bar toggle with Electron powerSaveBlocker (6760663)
+- **desktop:** add standalone Project/Agent connector dialogs and sidebar agent context menu (23b6311)
+- **desktop:** open Feishu group or bot chat when clicking connector name (7cfedb0)
+- use native steering for queued chat messages (bcaacd6)
+- **desktop:** add copy buttons to Markdown code blocks (ca0b95a)
+- **connector:** use Feishu message reactions instead of Thinking placeholder cards (cc885c6)
+- **connector:** send via agent bot directly with fallback and drop im:chat:readonly requirement (7bb6878)
+- **desktop:** add unread counts, entry anchor positioning, and sidebar waiting indicators (49caf3e)
+- **daemon:** add global thread status summary endpoint and pending handoff index (beb1e20)
+- **shared:** add thread status summary schemas and completion cap (32915a8)
+- add Connectors Platform and Feishu Connector (93b825e)
+
+### Bug Fixes
+
+- **desktop:** keep automatic sidebar reveals temporary (9b9d86a)
+- retain main compatibility after Windows cherry-picks (dea4648)
+- **desktop:** center the project thread list toggle (14201f7)
+- clarify async handoffs and hide silent turns (3aca9e4)
+- **connector:** support open_id fallback for group creation and upgrade allowlist after auth (7fdc416)
+- **daemon:** filter retired Feishu scopes from persisted bot summaries (b6ccf35)
+- **connector:** only treat topic-linked threads as synced via project topic group (3d05c12)
+- **desktop:** prevent Agent dialog connector QR clipping and watch connector in dev (4c9af1f)
+- **connector:** use granular Feishu chat scopes, external URL bridge, and connectors error state (b72e91b)
+
+### Refactors
+
+- **daemon:** separate agents, chat, and turn coordination (c6d168c)
+
+### Documentation
+
+- consolidate Windows release guidance (30c01ac)
+- document unread message counts, entry anchoring, and waiting indicators (1cc0df1)
+
+### Styling
+
+- **desktop:** reveal the add-agent button on row hover (2c8e400)
+- **desktop:** tighten project connector card with tooltip on Feishu glyph (0b1ce7c)
+- **desktop:** align Feishu origin badge inline with user message timestamp (53430da)
+- **desktop:** simplify project topic-group sync note in connector popover (530f523)
+- **desktop:** remove redundant Feishu icon from sidebar thread rows (679eed4)
+
+### Chores
+
+- merge origin/main (14201f7) into feat-feishu-connector (a2e9d9a)
+- merge origin/main (v0.13.2) into feat-feishu-connector (b468a5a)
+
+### Other Changes
+
+- Merge pull request #5 from jas0ncn/windows-support-rebase (7ccb118)
+
 ## [v0.13.2] - 2026-12-09
 
 Changes since `v0.13.1`:
