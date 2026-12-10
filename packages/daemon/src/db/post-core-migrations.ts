@@ -1,3 +1,4 @@
+import { migrateAgentGrowth } from './migrate-agent-growth.js'
 import { migrateAutomationRunContext } from './migrate-automation-run-context.js'
 import { migrateBranchSessions } from './migrate-branch-sessions.js'
 import { migrateConnectors } from './migrate-connectors.js'
@@ -29,4 +30,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateHandoffPendingIndex(db)
   migrateConnectors(db)
   migrateAutomationRunContext(db)
+  migrateAgentGrowth(db)
 }
