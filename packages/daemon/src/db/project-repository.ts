@@ -1,21 +1,25 @@
-import { insertAgent, listProjectAgents, updateStoredAgentConfig } from './project-agent-store.js'
+import {
+  insertAgent,
+  listProjectAgents,
+  updateStoredAgentConfig
+} from '../agents/project-agent-store.js'
 import {
   getThreadRoutingMeta as queryThreadRoutingMeta,
   listDirectThreadSummaries as queryDirectThreadSummaries
-} from './direct-thread-summary-store.js'
+} from '../chat/threads/direct-thread-summary-store.js'
 import { assertUniqueProject } from './project-conflict.js'
-import { listArchivedAgents, setAgentArchived } from './agent-archive-store.js'
+import { listArchivedAgents, setAgentArchived } from '../agents/agent-archive-store.js'
 import {
   archiveTaskThreadRow,
   deleteTaskThreadRow,
   getThreadWithActivityById as queryThreadWithActivityById,
   unarchiveTaskThreadRow
-} from './thread-archive-store.js'
+} from '../chat/threads/thread-archive-store.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { openingRequestForTitle } from './thread-title.js'
-import { branchThreadFromMessage } from './thread-branch.js'
+import { openingRequestForTitle } from '../chat/threads/thread-title.js'
+import { branchThreadFromMessage } from '../chat/threads/thread-branch.js'
 import type { DatabaseSync } from 'node:sqlite'
 import { AVATAR_COLOR_KEYS, PROJECT_MANAGER_NAME } from '@cowoo/shared'
 import type {
@@ -33,15 +37,15 @@ import type {
   UpdateThreadInput,
   WorktreeRef
 } from '@cowoo/shared'
-import { insertMessageRow } from '../orchestrator/thread-message-store.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import { insertMessageRow } from '../chat/messages/thread-message-store.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import {
   managerWelcome,
   projectManagerIdentity,
   PROJECT_MANAGER_SCOPE
-} from '../prompts/project-manager.js'
+} from '../agents/project-manager.js'
 import {
   assertWorkspaceModeRepos,
   hasProjectContent,
@@ -58,7 +62,7 @@ import {
   type ThreadRow
 } from './row-mappers.js'
 
-import { LATEST_COMPLETION_SQL, THREAD_WITH_ACTIVITY_SQL } from './thread-listing-sql.js'
+import { getThreadById, listProjectThreads } from '../chat/threads/thread-listing-sql.js'
 
 export class ProjectRepository {
   constructor(
@@ -254,9 +258,7 @@ export class ProjectRepository {
   }
 
   listProjectThreads(projectId: string): Thread[] {
-    const sql = `${THREAD_WITH_ACTIVITY_SQL} WHERE project_id = ? ORDER BY pinned DESC, COALESCE(last_user_message_at, created_at) DESC, updated_at DESC`
-    const rows = this.db.prepare(sql).all(projectId) as unknown as ThreadRow[]
-    return rows.map(rowToThread)
+    return listProjectThreads(this.db, projectId)
   }
 
   touchThreadUserMessage(threadId: string, at: number = Date.now()): Thread | null {
@@ -265,10 +267,7 @@ export class ProjectRepository {
   }
 
   getThreadById(threadId: string): Thread | null {
-    const row = this.db
-      .prepare(`SELECT threads.*, ${LATEST_COMPLETION_SQL} FROM threads WHERE id = ?`)
-      .get(threadId) as ThreadRow | undefined
-    return row ? rowToThread(row) : null
+    return getThreadById(this.db, threadId)
   }
 
   getThreadWithActivityById(threadId: string): Thread | null {

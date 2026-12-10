@@ -8,7 +8,7 @@ import { resolveCowooPaths, threadAttachmentsDir } from '../paths/cowoo-paths.js
 import { COWOO_MCP_TOOL_NAMES } from './cowoo-mcp-contract.js'
 import { ALWAYS_AUTO_APPROVE_COWOO_TOOLS, buildCowooMcpStdioSpecs } from './cowoo-mcp-launcher.js'
 import { executeCowooMcpTool, listCowooMcpToolsForCaller } from './cowoo-mcp-tool-executor.js'
-import { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 
 const tempDirs: string[] = []
 

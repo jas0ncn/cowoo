@@ -5,7 +5,7 @@ import {
 } from '@cowoo/shared'
 import { z } from 'zod'
 import type { AutomationStore } from '../automations/automation-store.js'
-import type { CowooMcpToolDefinition } from '../prompts/cowoo-mcp-tool-catalog.js'
+import type { CowooMcpToolDefinition } from './cowoo-mcp-tool-catalog.js'
 
 export const AUTOMATION_MCP_TOOL_NAMES = {
   listAutomations: 'list_automations',

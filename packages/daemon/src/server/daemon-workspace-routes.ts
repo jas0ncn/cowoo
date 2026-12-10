@@ -14,13 +14,13 @@ import { z } from 'zod'
 import {
   listAffectedProjectIdsForAgent,
   reorderProjectAgents
-} from '../db/project-agent-order-store.js'
+} from '../agents/project-agent-order-store.js'
 import { ProjectAlreadyExistsError } from '../db/project-conflict.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { UnsupportedReasoningError } from '@cowoo/agent-engine'
-import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
-import { projectFamiliarizationPrompt } from '../prompts/project-manager.js'
+import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
+import { projectFamiliarizationPrompt } from '../agents/project-manager.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { listProjectSubdirectories } from '../workspace/thread-local-workspace.js'
 import { hasProjectContent } from '../workspace/workspace-provisioner.js'

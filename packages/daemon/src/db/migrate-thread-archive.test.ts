@@ -10,7 +10,7 @@ import {
   createStreamingAgentMessage,
   createUserMessage,
   insertMessageRow
-} from '../orchestrator/thread-message-store.js'
+} from '../chat/messages/thread-message-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 
 const tempDirs: string[] = []

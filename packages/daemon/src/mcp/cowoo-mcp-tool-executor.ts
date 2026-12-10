@@ -18,7 +18,7 @@ import {
   isAutomationMcpTool
 } from './automation-mcp-tools.js'
 import { rowToAgent, type AgentRow } from '../db/row-mappers.js'
-import type { AgentMemoryStore } from '../memory/agent-memory-store.js'
+import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import {
   COWOO_MCP_TOOL_NAMES,
   DeleteMemoryToolInputSchema,
@@ -37,7 +37,7 @@ import {
   THREAD_ATTACHMENT_MCP_TOOLS,
   WORKTREE_COWOO_MCP_TOOL,
   type CowooMcpToolDefinition
-} from '../prompts/cowoo-mcp-tool-catalog.js'
+} from './cowoo-mcp-tool-catalog.js'
 import { isDirectThread, isProjectManager } from './cowoo-mcp-caller.js'
 import { executeThreadConversationTool } from './thread-conversation-mcp-tools.js'
 import { executeWorkAwarenessMcpTool } from './work-awareness-mcp-tools.js'
@@ -45,11 +45,11 @@ import {
   executeThreadAttachmentMcpTool,
   isThreadAttachmentMcpTool
 } from './thread-attachment-mcp-tools.js'
-import type { SessionContextService } from '../sessions/session-context-loader.js'
+import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { hasThreadAttachments } from '../workspace/thread-attachments.js'
 
-export type { CowooMcpToolDefinition } from '../prompts/cowoo-mcp-tool-catalog.js'
+export type { CowooMcpToolDefinition } from './cowoo-mcp-tool-catalog.js'
 
 export interface CowooMcpCallerContext {
   readonly projectId: string

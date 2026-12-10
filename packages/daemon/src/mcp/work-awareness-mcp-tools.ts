@@ -10,8 +10,8 @@ import type {
   CowooMcpToolResult
 } from './cowoo-mcp-tool-executor.js'
 import { isProjectManager } from './cowoo-mcp-caller.js'
-import { listMyWork, listProjectWork } from '../orchestrator/agent-work-ledger.js'
-import { readMyThreadWork } from '../orchestrator/agent-work-reader.js'
+import { listMyWork, listProjectWork } from '../coordinator/work/agent-work-ledger.js'
+import { readMyThreadWork } from '../coordinator/work/agent-work-reader.js'
 
 const WORK_AWARENESS_TOOL_NAMES = new Set<string>([
   COWOO_MCP_TOOL_NAMES.listMyWork,

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { formatThreadLink, type Message } from '@cowoo/shared'
 import { withTransaction } from '../db/row-mappers.js'
-import { insertAgentPublication } from '../orchestrator/agent-publication.js'
-import { insertMessageRow } from '../orchestrator/thread-message-store.js'
+import { insertAgentPublication } from '../chat/messages/agent-publication.js'
+import { insertMessageRow } from '../chat/messages/thread-message-store.js'
 import { CreateAgentThreadToolInputSchema } from './cowoo-mcp-contract.js'
 import type { CowooMcpCallerContext, CowooMcpExecutorDeps } from './cowoo-mcp-tool-executor.js'
 

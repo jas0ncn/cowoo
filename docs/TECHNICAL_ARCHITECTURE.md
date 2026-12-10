@@ -93,10 +93,11 @@ cowoo/
 │           ├── paths/            # Canonical ~/.cowoo/ directory resolution
 │           ├── db/               # node:sqlite database, migrations, repositories
 │           ├── workspace/        # Project symlink & Thread worktree provisioning
-│           ├── memory/           # Sandboxed IDENTITY.md / MEMORY.md store & Roster builder
+│           ├── agents/           # Agent definitions, engine preferences, identity and learned memory
+│           ├── chat/             # Threads, visible messages, recipients and searchable session history
 │           ├── engine-quota/     # Daemon quota scheduling and snapshots
 │           ├── mcp/              # Cowoo MCP tool contracts, HTTP endpoint & stdio shim
-│           ├── orchestrator/     # @mention routing, Async Relay queue, sliding-window rate limiter
+│           ├── coordinator/      # Per-thread agent turns, queues, steering, async handoffs and work records
 │           └── server/           # Authenticated Hono HTTP + WebSocket server & runtime file
 └── apps/
     └── desktop/                  # Electron desktop app (electron-vite)
@@ -176,7 +177,9 @@ ACP adapters preserve tool input and file locations received after a call starts
 
 The project agent creation endpoint accepts optional `welcomeMessage` text. When supplied, the daemon creates the agent, its direct thread, and a completed welcome message in one SQLite transaction, then returns the agent and thread. The next user message starts or resumes the engine session through the normal turn runner.
 
-Cowoo's agent-facing prompt sources live in [`packages/daemon/src/prompts/`](../packages/daemon/src/prompts/). `agent-system-context.ts` builds the per-turn context and optional naming instruction. `learn-prompt.ts` handles `/learn`. `handoff-prompt.ts` formats both sides of an async relay. `cowoo-mcp-tool-catalog.ts` defines the tool and parameter descriptions exposed to engines. The adapters deliver the assembled context through their native transports.
+Chat resolves the recipient and records the visible message. The coordinator checks activity for `(thread_id, agent_id)` and starts or queues the turn. Steering promotes a queued item for that agent and interrupts its active turn so the selected message receives a separate reply. An idle recipient can start the selected item immediately.
+
+The coordinator builds per-turn context in `coordinator/turns/agent-system-context.ts` and relay prompts in `coordinator/handoffs/handoff-prompt.ts`. Agents own the `/learn` instructions in `agents/learn-prompt.ts`. The MCP tool descriptions live in `mcp/cowoo-mcp-tool-catalog.ts`. The adapters deliver the assembled context through their native transports.
 
 Thread message history is returned in pages of up to 100 messages. `GET /api/threads/:threadId/messages` returns `nextCursor` when another page exists. Pass it as the `cursor` query parameter to fetch the next page in chronological order.
 
@@ -234,7 +237,7 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 
 ### 3.4 Live Read-Only External Sessions & Unified Session Context
 
-* **Zero-Migration Read-Through (`packages/daemon/src/sessions/`)**: Cowoo never copies external transcripts into `cowoo.db`. Read-only providers (`AntigravitySessionProvider`, `CodexSessionProvider`, `CursorSessionProvider`, `ClaudeSessionProvider`) read local SQLite (`node:sqlite` `readOnly: true` + `PRAGMA query_only = ON` + short `busy_timeout`) and JSONL / `.jsonl.zst` (`node:zlib` `zstdDecompressSync`) live alongside `CowooInternalSessionProvider`.
+* **Zero-Migration Read-Through (`packages/daemon/src/chat/session-history/`)**: Cowoo never copies external transcripts into `cowoo.db`. Read-only providers (`AntigravitySessionProvider`, `CodexSessionProvider`, `CursorSessionProvider`, `ClaudeSessionProvider`) read local SQLite (`node:sqlite` `readOnly: true` + `PRAGMA query_only = ON` + short `busy_timeout`) and JSONL / `.jsonl.zst` (`node:zlib` `zstdDecompressSync`) live alongside `CowooInternalSessionProvider`.
 * **Subagent Sessions**: External session discovery uses provider metadata to exclude recognized Codex child threads, Claude sidechains, Cursor subagents, and nested Antigravity conversations. Codex uses source fields and recorded spawn relationships when present.
 * **Four-Layer Cowoo Anti-Echo Filter (`cowoo-origin-filter.ts`)**: Excludes Cowoo-spawned native sessions from external listings via (1) `~/.cowoo/` workspace path isolation, (2) protocol client `originator = 'cowoo'` filtering, (3) permanent `owned_native_sessions` tombstone table (no cascade delete), and (4) lazy opening system-context fingerprint detection.
 * **Project Attribution & Live Watch (`session-project-matcher.ts`, `session-live-watcher.ts`)**: Matches external `cwd`/`workspace_uris` by canonical `realpath` prefix (deepest project wins) and `.git` `commondir` for external worktrees without spawning `git`. Active read-only center views register on-demand throttled `fs.watch` listeners emitting `external_session_updated` WebSocket events.

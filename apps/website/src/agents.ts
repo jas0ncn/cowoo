@@ -19,5 +19,5 @@ export function avatarText(name: string): string {
   return name.slice(0, 2).toUpperCase()
 }
 
-/** The Lead's role line as the daemon writes it (packages/daemon/src/prompts/project-manager.ts). */
+/** The Lead's role line as the daemon writes it (packages/daemon/src/agents/project-manager.ts). */
 export const LEAD_SCOPE = 'Manages project planning, teammate setup, and workspace coordination.'

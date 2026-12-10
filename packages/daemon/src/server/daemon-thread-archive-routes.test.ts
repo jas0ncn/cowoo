@@ -10,8 +10,8 @@ import {
   createStreamingAgentMessage,
   createUserMessage,
   insertMessageRow
-} from '../orchestrator/thread-message-store.js'
-import type { ThreadTurnRunner } from '../orchestrator/thread-turn-runner.js'
+} from '../chat/messages/thread-message-store.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { resolveCowooPaths, threadAttachmentsDir } from '../paths/cowoo-paths.js'
 import { SkillSettingsStore } from '../settings/skill-settings-store.js'
 import { saveThreadAttachment } from '../workspace/thread-attachments.js'
