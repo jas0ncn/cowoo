@@ -1,7 +1,8 @@
 import {
   buildFeishuInteractiveCard,
   type BotCredentials,
-  type ConnectorProviderAdapter
+  type ConnectorProviderAdapter,
+  type MessageReactionState
 } from '@cowoo/connector'
 import type { ConnectorProviderId, DaemonWsEvent, PendingInteraction } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -311,5 +312,59 @@ export async function sendCardWithSpeakerFallback(
     } catch {
       return null
     }
+  }
+}
+
+export async function addMessageReactionWithFallback(
+  deps: OutboundDispatchDeps,
+  input: {
+    readonly destination: ResolvedOutboundDestination
+    readonly bot: ConnectorBotRecord
+    readonly credentials: BotCredentials
+    readonly fallback?: OutboundSpeakerFallback
+    readonly externalMessageId: string
+    readonly state: MessageReactionState
+  }
+): Promise<{ readonly credentials: BotCredentials; readonly reactionId: string | null } | null> {
+  const adapter = deps.getAdapter(input.destination.provider)
+  if (!adapter?.addMessageReaction) return null
+  try {
+    const res = await adapter.addMessageReaction(
+      input.credentials,
+      input.externalMessageId,
+      input.state
+    )
+    return { credentials: input.credentials, reactionId: res.reactionId }
+  } catch {
+    if (!input.fallback) return null
+    if (input.destination.chatIdForMembership) {
+      markBotNotInChat(deps, input.destination.chatIdForMembership, input.bot.externalAppId)
+    }
+    try {
+      const res = await adapter.addMessageReaction(
+        input.fallback.credentials,
+        input.externalMessageId,
+        input.state
+      )
+      return { credentials: input.fallback.credentials, reactionId: res.reactionId }
+    } catch {
+      return null
+    }
+  }
+}
+
+export async function removeMessageReactionBestEffort(
+  deps: OutboundDispatchDeps,
+  provider: ConnectorProviderId,
+  credentials: BotCredentials,
+  externalMessageId: string,
+  reactionId: string
+): Promise<void> {
+  const adapter = deps.getAdapter(provider)
+  if (!adapter?.removeMessageReaction) return
+  try {
+    await adapter.removeMessageReaction(credentials, externalMessageId, reactionId)
+  } catch {
+    // Best-effort reaction cleanup.
   }
 }

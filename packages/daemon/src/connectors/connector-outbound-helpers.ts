@@ -2,11 +2,14 @@ import { fitFeishuCardContent, isCardWithinPatchAge, type BotCredentials } from 
 import type { DatabaseSync } from 'node:sqlite'
 import type { Message, UnifiedAgentEvent } from '@cowoo/shared'
 import {
+  addMessageReactionWithFallback,
+  removeMessageReactionBestEffort,
   sendCardWithSpeakerFallback,
   type OutboundDispatchDeps,
   type OutboundSpeakerFallback,
   type ResolvedOutboundDestination
 } from './connector-outbound-dispatch.js'
+import type { ConnectorProviderId } from '@cowoo/shared'
 import type { ConnectorBotRecord } from './connector-repository.js'
 
 export function summarizeAgentStage(
@@ -99,9 +102,9 @@ export async function deliverFinalFeishuCard(
     readonly externalMessageId: string | null
   },
   message: Message
-): Promise<void> {
+): Promise<boolean> {
   const adapter = deps.getAdapter(target.destination.provider)
-  if (!adapter) return
+  if (!adapter) return false
 
   const modifiedFiles = listModifiedFilesForMessage(deps.db, message.id)
   const finalStatus = message.status === 'streaming' ? 'done' : message.status
@@ -135,7 +138,7 @@ export async function deliverFinalFeishuCard(
           return fitted.cardJson
         }
       })
-      if (!sent) return
+      if (!sent) return false
       activeBot = sent.bot
       activeCreds = sent.credentials
     }
@@ -162,7 +165,110 @@ export async function deliverFinalFeishuCard(
         botId: activeBot.id
       })
     }
+    return true
   } catch {
     // Never crash daemon broadcast loop on remote delivery failure.
+    return false
+  }
+}
+
+export interface ResolvedTurnSpeaker {
+  readonly destination: ResolvedOutboundDestination
+  readonly bot: ConnectorBotRecord
+  readonly credentials: BotCredentials
+  readonly speakerFallbackName?: string
+  readonly fallback?: OutboundSpeakerFallback
+}
+
+interface ActiveReactionGroup {
+  readonly provider: ConnectorProviderId
+  readonly externalMessageId: string
+  readonly activeTurnIds: Set<string>
+  anyDeliveredReply: boolean
+  anyErrorOrAbort: boolean
+  loadingPromise: Promise<{
+    readonly credentials: BotCredentials
+    readonly reactionId: string | null
+  } | null> | null
+  lastSpeaker: ResolvedTurnSpeaker | null
+}
+
+export class OutboundReactionTracker {
+  private readonly groups = new Map<string, ActiveReactionGroup>()
+
+  clear(): void {
+    this.groups.clear()
+  }
+
+  attachLoading(
+    deps: OutboundDispatchDeps,
+    turnMessageId: string,
+    externalMessageId: string,
+    resolved: ResolvedTurnSpeaker
+  ): void {
+    let group = this.groups.get(externalMessageId)
+    if (!group) {
+      group = {
+        provider: resolved.destination.provider,
+        externalMessageId,
+        activeTurnIds: new Set(),
+        anyDeliveredReply: false,
+        anyErrorOrAbort: false,
+        loadingPromise: null,
+        lastSpeaker: resolved
+      }
+      this.groups.set(externalMessageId, group)
+    }
+    group.activeTurnIds.add(turnMessageId)
+    group.lastSpeaker = resolved
+    if (!group.loadingPromise) {
+      group.loadingPromise = addMessageReactionWithFallback(deps, {
+        destination: resolved.destination,
+        bot: resolved.bot,
+        credentials: resolved.credentials,
+        fallback: resolved.fallback,
+        externalMessageId,
+        state: 'loading'
+      })
+    }
+  }
+
+  async finishTurn(
+    deps: OutboundDispatchDeps,
+    input: {
+      readonly turnMessageId: string
+      readonly externalMessageId: string
+      readonly deliveredReply: boolean
+      readonly status: 'done' | 'aborted' | 'error'
+    }
+  ): Promise<void> {
+    const group = this.groups.get(input.externalMessageId)
+    if (!group) return
+    group.activeTurnIds.delete(input.turnMessageId)
+    if (input.status === 'done' && input.deliveredReply) group.anyDeliveredReply = true
+    if (input.status === 'error' || input.status === 'aborted') group.anyErrorOrAbort = true
+    if (group.activeTurnIds.size > 0) return
+
+    this.groups.delete(input.externalMessageId)
+    const loading = group.loadingPromise ? await group.loadingPromise : null
+    if (loading?.reactionId) {
+      await removeMessageReactionBestEffort(
+        deps,
+        group.provider,
+        loading.credentials,
+        input.externalMessageId,
+        loading.reactionId
+      )
+    }
+    if (!group.anyErrorOrAbort && group.anyDeliveredReply && group.lastSpeaker) {
+      await addMessageReactionWithFallback(deps, {
+        destination: group.lastSpeaker.destination,
+        bot: group.lastSpeaker.bot,
+        credentials: group.lastSpeaker.credentials,
+        fallback: group.lastSpeaker.fallback,
+        externalMessageId: input.externalMessageId,
+        state: 'done'
+      })
+    }
   }
 }

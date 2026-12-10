@@ -102,6 +102,8 @@ export interface RemoveBotsResult {
   readonly failedAppIds: readonly string[]
 }
 
+export type MessageReactionState = 'loading' | 'done'
+
 export interface SendCardInput {
   readonly receiveIdType: 'chat_id' | 'union_id' | 'open_id'
   readonly receiveId: string
@@ -177,6 +179,18 @@ export interface ConnectorProviderAdapter {
   ): Promise<{ readonly externalMessageId: string }>
 
   patchCard(credentials: BotCredentials, externalMessageId: string, cardJson: string): Promise<void>
+
+  addMessageReaction?(
+    credentials: BotCredentials,
+    messageId: string,
+    state: MessageReactionState
+  ): Promise<{ readonly reactionId: string | null }>
+
+  removeMessageReaction?(
+    credentials: BotCredentials,
+    messageId: string,
+    reactionId: string
+  ): Promise<void>
 
   uploadFile(
     credentials: BotCredentials,

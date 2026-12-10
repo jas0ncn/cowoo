@@ -1,12 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BotCredentials, ConnectorProviderAdapter } from '@cowoo/connector'
+import type {
+  BotCredentials,
+  ConnectorProviderAdapter,
+  MessageReactionState
+} from '@cowoo/connector'
 import type { Message } from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
-import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { ConnectorOutboundRenderer } from './connector-outbound-renderer.js'
 import { ConnectorRepository } from './connector-repository.js'
@@ -18,92 +22,94 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
+function setupProjectAndThread(name: string) {
+  const dir = mkdtempSync(join(tmpdir(), `cowoo-outbound-${name}-`))
+  tempDirs.push(dir)
+  const paths = resolveCowooPaths(dir)
+  const database = new CowooDatabase(paths.dbFile)
+  const memoryStore = new AgentMemoryStore(paths)
+  const repository = new ProjectRepository(database.db, paths, memoryStore)
+  const connectorRepo = new ConnectorRepository(database.db)
+
+  const { project, manager: managerAgent } = repository.createProjectWithManager(
+    { name, repoPaths: [dir], defaultWorkspaceMode: 'local' },
+    'claude'
+  )
+  const thread = repository.createThread({
+    projectId: project.id,
+    title: 'Fix login refresh',
+    workspaceMode: 'local'
+  })
+  const defaultBot = connectorRepo.upsertBot({
+    provider: 'feishu',
+    scope: 'global',
+    agentId: null,
+    defaultProjectId: null,
+    externalAppId: 'cli_default',
+    botName: 'Cowoo Default',
+    botOpenId: 'ou_def',
+    domain: 'feishu',
+    secretCiphertext: 'v1:x',
+    secretHint: '••••1111',
+    status: 'connected',
+    enabled: true,
+    lastError: null,
+    missingRequiredScopes: [],
+    missingOptionalScopes: []
+  })
+  connectorRepo.createBinding({
+    provider: 'feishu',
+    scope: 'thread',
+    projectId: project.id,
+    threadId: thread.id,
+    externalChatId: 'oc_thread_1',
+    chatMode: 'chat',
+    groupName: '[Cowoo] Fix login refresh',
+    creatingBotId: defaultBot.id,
+    warning: null
+  })
+
+  return { database, repository, connectorRepo, project, managerAgent, thread, defaultBot }
+}
+
 describe('connector-outbound-renderer', () => {
-  it('streams throttled interactive cards, consumes Desktop prompt quote, resolves fallback speaker, and attaches .md on >26KB overflow', async () => {
+  it('omits Thinking placeholder card, preserves Desktop prompt quote, handles >26KB .md overflow and send_message publications, and never forwards connector_auth', async () => {
     vi.useFakeTimers()
-    const dir = mkdtempSync(join(tmpdir(), 'cowoo-outbound-'))
-    tempDirs.push(dir)
-    const paths = resolveCowooPaths(dir)
-    const database = new CowooDatabase(paths.dbFile)
-    const memoryStore = new AgentMemoryStore(paths)
-    const repository = new ProjectRepository(database.db, paths, memoryStore)
-    const connectorRepo = new ConnectorRepository(database.db)
+    const env = setupProjectAndThread('gamma')
 
-    const { project, manager: managerAgent } = repository.createProjectWithManager(
-      { name: 'gamma', repoPaths: [dir], defaultWorkspaceMode: 'local' },
-      'claude'
-    )
-    const thread = repository.createThread({
-      projectId: project.id,
-      title: 'Fix login refresh',
-      workspaceMode: 'local'
-    })
-    const defaultBot = connectorRepo.upsertBot({
-      provider: 'feishu',
-      scope: 'global',
-      agentId: null,
-      defaultProjectId: null,
-      externalAppId: 'cli_default',
-      botName: 'Cowoo Default',
-      botOpenId: 'ou_def',
-      domain: 'feishu',
-      secretCiphertext: 'v1:x',
-      secretHint: '••••1111',
-      status: 'connected',
-      enabled: true,
-      lastError: null,
-      missingRequiredScopes: [],
-      missingOptionalScopes: []
-    })
-    connectorRepo.createBinding({
-      provider: 'feishu',
-      scope: 'thread',
-      projectId: project.id,
-      threadId: thread.id,
-      externalChatId: 'oc_thread_1',
-      chatMode: 'chat',
-      groupName: '[Cowoo] Fix login refresh',
-      creatingBotId: defaultBot.id,
-      warning: null
-    })
-
-    const sendCard = vi.fn(async (_c: BotCredentials, _i: unknown) => ({
-      externalMessageId: 'om_card_1'
+    const sendCard = vi.fn(async (_c: BotCredentials, _i: { cardJson: string }) => ({
+      externalMessageId: `om_card_${sendCard.mock.calls.length}`
     }))
-    const patchCard = vi.fn(async () => undefined)
     const uploadFile = vi.fn(async () => ({ fileKey: 'file_key_md_1' }))
     const sendFileMessage = vi.fn(async () => ({ externalMessageId: 'om_file_1' }))
-
     const mockAdapter = {
       provider: 'feishu',
       sendCard,
-      patchCard,
+      patchCard: vi.fn(async () => undefined),
       uploadFile,
-      sendFileMessage,
-      listChannelBots: vi.fn(async () => ['cli_default'])
+      sendFileMessage
     } as unknown as ConnectorProviderAdapter
 
     const renderer = new ConnectorOutboundRenderer({
-      db: database.db,
-      repository,
-      connectorRepo,
+      db: env.database.db,
+      repository: env.repository,
+      connectorRepo: env.connectorRepo,
       getAdapter: () => mockAdapter,
       getBotCredentials: async (bot) => ({
         appId: bot.externalAppId,
         appSecret: 'sec',
         domain: 'feishu'
-      }),
-      throttleMs: 1500
+      })
     })
 
-    // Desktop user prompt (no origin) -> captured as Desktop quote.
+    // Desktop user prompt -> captured as Desktop quote, NO Thinking card sent on streaming start.
     const desktopUserMsg: Message = {
       id: 'u1',
-      threadId: thread.id,
+      threadId: env.thread.id,
       senderType: 'user',
       senderAgentId: null,
-      targetAgentId: managerAgent.id,
-      recipientAgentIds: [managerAgent.id],
+      targetAgentId: env.managerAgent.id,
+      recipientAgentIds: [env.managerAgent.id],
       content: 'Investigate token refresh after sleep',
       steps: [],
       status: 'done',
@@ -113,12 +119,11 @@ describe('connector-outbound-renderer', () => {
     }
     renderer.handleDaemonEvent({ kind: 'message_created', message: desktopUserMsg })
 
-    // Streaming agent message -> sends initial interactive card immediately.
     const streamingMsg: Message = {
       id: 'a1',
-      threadId: thread.id,
+      threadId: env.thread.id,
       senderType: 'agent',
-      senderAgentId: managerAgent.id,
+      senderAgentId: env.managerAgent.id,
       targetAgentId: null,
       content: '',
       steps: [],
@@ -129,33 +134,9 @@ describe('connector-outbound-renderer', () => {
     }
     renderer.handleDaemonEvent({ kind: 'message_created', message: streamingMsg })
     await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).not.toHaveBeenCalled()
 
-    expect(sendCard).toHaveBeenCalledTimes(1)
-    const firstCardJson = (sendCard.mock.calls[0]![1] as { cardJson: string }).cardJson
-    expect(firstCardJson).toContain('💻 From Desktop: Investigate token refresh after sleep')
-    expect(firstCardJson).toContain(`**🤖 @${managerAgent.name}**`)
-
-    // Rapid tool events within 1.5s coalesce into a single throttled patchCard call.
-    renderer.handleDaemonEvent({
-      kind: 'agent_event',
-      threadId: thread.id,
-      messageId: 'a1',
-      agentId: managerAgent.id,
-      event: { type: 'tool_start', toolCallId: 't1', name: 'read_file' }
-    })
-    renderer.handleDaemonEvent({
-      kind: 'agent_event',
-      threadId: thread.id,
-      messageId: 'a1',
-      agentId: managerAgent.id,
-      event: { type: 'tool_start', toolCallId: 't2', name: 'edit_file' }
-    })
-    expect(patchCard).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(1500)
-    expect(patchCard).toHaveBeenCalledTimes(1)
-    expect(patchCard.mock.calls[0]![2] as string).toContain('Editing 1 file')
-
-    // Finalize with >26KB content -> patches truncated card AND uploads/sends .md attachment.
+    // Finalize with >26KB content -> sends card with Desktop quote + uploads .md attachment.
     const hugeBody = Array.from({ length: 500 }, (_, i) => `Section ${i}: ${'a'.repeat(80)}`).join(
       '\n'
     )
@@ -165,9 +146,43 @@ describe('connector-outbound-renderer', () => {
     })
     await vi.advanceTimersByTimeAsync(10)
 
-    expect(patchCard).toHaveBeenCalledTimes(2)
+    expect(sendCard).toHaveBeenCalledTimes(1)
+    expect(sendCard.mock.calls[0]![1].cardJson).toContain(
+      '💻 From Desktop: Investigate token refresh after sleep'
+    )
+    expect(sendCard.mock.calls[0]![1].cardJson).toContain(`**🤖 @${env.managerAgent.name}**`)
     expect(uploadFile).toHaveBeenCalledTimes(1)
     expect(sendFileMessage).toHaveBeenCalledTimes(1)
+
+    // Published send_message reply sends card immediately and anchor turn completion does not duplicate.
+    sendCard.mockClear()
+    const anchorMsg: Message = { ...streamingMsg, id: 'a2', turnAnchor: true }
+    renderer.handleDaemonEvent({ kind: 'message_created', message: anchorMsg })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).not.toHaveBeenCalled()
+
+    renderer.handleDaemonEvent({
+      kind: 'message_created',
+      message: {
+        ...anchorMsg,
+        id: 'pub_1',
+        turnAnchor: undefined,
+        turnId: 'a2',
+        status: 'done',
+        content: 'Published answer via send_message',
+        completedAt: 4000
+      }
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).toHaveBeenCalledTimes(1)
+    expect(sendCard.mock.calls[0]![1].cardJson).toContain('Published answer via send_message')
+
+    renderer.handleDaemonEvent({
+      kind: 'message_updated',
+      message: { ...anchorMsg, status: 'done', content: '', completedAt: 4001 }
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).toHaveBeenCalledTimes(1)
 
     // connector_auth interactions MUST NEVER be forwarded to Feishu.
     sendCard.mockClear()
@@ -176,9 +191,9 @@ describe('connector-outbound-renderer', () => {
       interaction: {
         requestId: 'req_auth',
         kind: 'connector_auth',
-        threadId: thread.id,
+        threadId: env.thread.id,
         messageId: 'a1',
-        agentId: managerAgent.id,
+        agentId: env.managerAgent.id,
         provider: 'feishu',
         scope: 'global',
         targetAgentId: null,
@@ -195,80 +210,190 @@ describe('connector-outbound-renderer', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(sendCard).not.toHaveBeenCalled()
 
-    // Published send_message reply fills the active turn anchor card without being overwritten on turn end.
-    sendCard.mockClear()
-    patchCard.mockClear()
-    const anchorMsg: Message = { ...streamingMsg, id: 'a2', turnAnchor: true }
-    renderer.handleDaemonEvent({ kind: 'message_created', message: anchorMsg })
-    await vi.advanceTimersByTimeAsync(10)
-    expect(sendCard).toHaveBeenCalledTimes(1)
+    renderer.dispose()
+    env.database.close()
+  })
 
-    const publishedReply: Message = {
-      ...anchorMsg,
-      id: 'pub_1',
-      turnAnchor: undefined,
-      turnId: 'a2',
-      status: 'done',
-      content: 'Published answer via send_message',
-      completedAt: 4000
+  it('uses loading/done reactions for Feishu-origin turns without Thinking card, removes loading without done on abort/error, and waits for all parallel turns', async () => {
+    vi.useFakeTimers()
+    const env = setupProjectAndThread('reactions')
+    const qaAgent = env.repository.createAgent({
+      scope: 'project',
+      projectId: env.project.id,
+      name: 'QA',
+      engine: 'claude',
+      model: null,
+      config: {}
+    })
+
+    const sendCard = vi.fn(async (_c: BotCredentials, _i: { cardJson: string }) => ({
+      externalMessageId: `om_card_${sendCard.mock.calls.length}`
+    }))
+    const addMessageReaction = vi.fn(
+      async (_c: BotCredentials, messageId: string, state: MessageReactionState) => ({
+        reactionId: `rx_${messageId}_${state}`
+      })
+    )
+    const removeMessageReaction = vi.fn(async () => undefined)
+    const mockAdapter = {
+      provider: 'feishu',
+      sendCard,
+      patchCard: vi.fn(async () => undefined),
+      addMessageReaction,
+      removeMessageReaction
+    } as unknown as ConnectorProviderAdapter
+
+    const renderer = new ConnectorOutboundRenderer({
+      db: env.database.db,
+      repository: env.repository,
+      connectorRepo: env.connectorRepo,
+      getAdapter: () => mockAdapter,
+      getBotCredentials: async (bot) => ({
+        appId: bot.externalAppId,
+        appSecret: 'sec',
+        domain: 'feishu'
+      })
+    })
+
+    // 1. Feishu inbound message waking two agents concurrently -> adds loading once, sends NO Thinking card.
+    renderer.handleDaemonEvent({
+      kind: 'message_created',
+      message: {
+        id: 'u_feishu_1',
+        threadId: env.thread.id,
+        senderType: 'user',
+        senderAgentId: null,
+        targetAgentId: env.managerAgent.id,
+        recipientAgentIds: [env.managerAgent.id, qaAgent.id],
+        content: '@Lead @QA check this',
+        origin: { provider: 'feishu', externalMessageId: 'om_in_1', externalChatId: 'oc_thread_1' },
+        steps: [],
+        status: 'done',
+        usage: null,
+        createdAt: 1000,
+        completedAt: 1000
+      }
+    })
+    const turn1: Message = {
+      id: 't1',
+      threadId: env.thread.id,
+      senderType: 'agent',
+      senderAgentId: env.managerAgent.id,
+      targetAgentId: null,
+      turnAnchor: true,
+      content: '',
+      steps: [],
+      status: 'streaming',
+      usage: null,
+      createdAt: 1001,
+      completedAt: null
     }
-    renderer.handleDaemonEvent({ kind: 'message_created', message: publishedReply })
+    const turn2: Message = { ...turn1, id: 't2', senderAgentId: qaAgent.id }
+    renderer.handleDaemonEvent({ kind: 'message_created', message: turn1 })
+    renderer.handleDaemonEvent({ kind: 'message_created', message: turn2 })
     await vi.advanceTimersByTimeAsync(10)
-    expect(patchCard).toHaveBeenCalledTimes(1)
-    expect(patchCard.mock.calls[0]![2] as string).toContain('Published answer via send_message')
 
-    // Anchor turn completion must not clobber the published card.
+    expect(sendCard).not.toHaveBeenCalled()
+    expect(addMessageReaction).toHaveBeenCalledTimes(1)
+    expect(addMessageReaction).toHaveBeenCalledWith(expect.anything(), 'om_in_1', 'loading')
+
+    // First agent publishes and finishes -> still waiting on second agent (no DONE yet).
+    renderer.handleDaemonEvent({
+      kind: 'message_created',
+      message: {
+        ...turn1,
+        id: 'pub_t1',
+        turnAnchor: undefined,
+        turnId: 't1',
+        status: 'done',
+        content: 'Lead reply',
+        completedAt: 1010
+      }
+    })
     renderer.handleDaemonEvent({
       kind: 'message_updated',
-      message: { ...anchorMsg, status: 'done', content: '', completedAt: 4001 }
+      message: { ...turn1, status: 'done', completedAt: 1011 }
     })
     await vi.advanceTimersByTimeAsync(10)
-    expect(patchCard).toHaveBeenCalledTimes(1)
+    expect(sendCard).toHaveBeenCalledTimes(1)
+    expect(removeMessageReaction).not.toHaveBeenCalled()
+
+    // Second agent finishes -> removes loading reaction AND adds done reaction.
+    renderer.handleDaemonEvent({
+      kind: 'message_created',
+      message: {
+        ...turn2,
+        id: 'pub_t2',
+        turnAnchor: undefined,
+        turnId: 't2',
+        status: 'done',
+        content: 'QA reply',
+        completedAt: 1020
+      }
+    })
+    renderer.handleDaemonEvent({
+      kind: 'message_updated',
+      message: { ...turn2, status: 'done', completedAt: 1021 }
+    })
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(sendCard).toHaveBeenCalledTimes(2)
+    expect(removeMessageReaction).toHaveBeenCalledWith(
+      expect.anything(),
+      'om_in_1',
+      'rx_om_in_1_loading'
+    )
+    expect(addMessageReaction).toHaveBeenLastCalledWith(expect.anything(), 'om_in_1', 'done')
+
+    // 2. Aborted Feishu turn -> removes loading reaction, MUST NOT add done reaction.
+    addMessageReaction.mockClear()
+    removeMessageReaction.mockClear()
+    renderer.handleDaemonEvent({
+      kind: 'message_created',
+      message: {
+        id: 'u_feishu_2',
+        threadId: env.thread.id,
+        senderType: 'user',
+        senderAgentId: null,
+        targetAgentId: env.managerAgent.id,
+        recipientAgentIds: [env.managerAgent.id],
+        content: 'run long task',
+        origin: { provider: 'feishu', externalMessageId: 'om_in_2', externalChatId: 'oc_thread_1' },
+        steps: [],
+        status: 'done',
+        usage: null,
+        createdAt: 2000,
+        completedAt: 2000
+      }
+    })
+    const abortTurn: Message = { ...turn1, id: 't_abort', createdAt: 2001 }
+    renderer.handleDaemonEvent({ kind: 'message_created', message: abortTurn })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(addMessageReaction).toHaveBeenCalledWith(expect.anything(), 'om_in_2', 'loading')
+
+    renderer.handleDaemonEvent({
+      kind: 'message_updated',
+      message: { ...abortTurn, status: 'aborted', completedAt: 2010 }
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(removeMessageReaction).toHaveBeenCalledWith(
+      expect.anything(),
+      'om_in_2',
+      'rx_om_in_2_loading'
+    )
+    expect(addMessageReaction).toHaveBeenCalledTimes(1)
 
     renderer.dispose()
-    database.close()
+    env.database.close()
   })
 
   it('sends directly via dedicated agent bot without listChannelBots, falls back to creating bot on send error with negative cache, and clears cache on invite invalidation', async () => {
     vi.useFakeTimers()
-    const dir = mkdtempSync(join(tmpdir(), 'cowoo-outbound-fallback-'))
-    tempDirs.push(dir)
-    const paths = resolveCowooPaths(dir)
-    const database = new CowooDatabase(paths.dbFile)
-    const memoryStore = new AgentMemoryStore(paths)
-    const repository = new ProjectRepository(database.db, paths, memoryStore)
-    const connectorRepo = new ConnectorRepository(database.db)
-
-    const { project, manager: leadAgent } = repository.createProjectWithManager(
-      { name: 'epsilon', repoPaths: [dir], defaultWorkspaceMode: 'local' },
-      'claude'
-    )
-    const thread = repository.createThread({
-      projectId: project.id,
-      title: 'Direct vs Fallback',
-      workspaceMode: 'local'
-    })
-    const defaultBot = connectorRepo.upsertBot({
-      provider: 'feishu',
-      scope: 'global',
-      agentId: null,
-      defaultProjectId: null,
-      externalAppId: 'cli_default',
-      botName: 'Cowoo Default',
-      botOpenId: 'ou_def',
-      domain: 'feishu',
-      secretCiphertext: 'v1:x',
-      secretHint: '••••1111',
-      status: 'connected',
-      enabled: true,
-      lastError: null,
-      missingRequiredScopes: [],
-      missingOptionalScopes: []
-    })
-    connectorRepo.upsertBot({
+    const env = setupProjectAndThread('epsilon')
+    env.connectorRepo.upsertBot({
       provider: 'feishu',
       scope: 'agent',
-      agentId: leadAgent.id,
+      agentId: env.managerAgent.id,
       defaultProjectId: null,
       externalAppId: 'cli_lead_bot',
       botName: 'Lead Bot',
@@ -282,17 +407,6 @@ describe('connector-outbound-renderer', () => {
       missingRequiredScopes: [],
       missingOptionalScopes: []
     })
-    connectorRepo.createBinding({
-      provider: 'feishu',
-      scope: 'thread',
-      projectId: project.id,
-      threadId: thread.id,
-      externalChatId: 'oc_chat_fb',
-      chatMode: 'chat',
-      groupName: '[Cowoo] Direct vs Fallback',
-      creatingBotId: defaultBot.id,
-      warning: null
-    })
 
     let failAgentBot = false
     const listChannelBots = vi.fn(async () => ['cli_default'])
@@ -302,19 +416,18 @@ describe('connector-outbound-renderer', () => {
       }
       return { externalMessageId: `om_${creds.appId}_${sendCard.mock.calls.length}` }
     })
-    const patchCard = vi.fn(async () => undefined)
     const mockAdapter = {
       provider: 'feishu',
       sendCard,
-      patchCard,
+      patchCard: vi.fn(async () => undefined),
       listChannelBots
     } as unknown as ConnectorProviderAdapter
 
     let now = 1_700_000_000_000
     const renderer = new ConnectorOutboundRenderer({
-      db: database.db,
-      repository,
-      connectorRepo,
+      db: env.database.db,
+      repository: env.repository,
+      connectorRepo: env.connectorRepo,
       getAdapter: () => mockAdapter,
       getBotCredentials: async (bot) => ({
         appId: bot.externalAppId,
@@ -324,56 +437,60 @@ describe('connector-outbound-renderer', () => {
       now: () => now
     })
 
-    const mkStreaming = (id: string): Message => ({
-      id,
-      threadId: thread.id,
-      senderType: 'agent',
-      senderAgentId: leadAgent.id,
-      targetAgentId: null,
-      content: '',
-      steps: [],
-      status: 'streaming',
-      usage: null,
-      createdAt: now,
-      completedAt: null
-    })
+    const sendTurn = async (id: string) => {
+      const streaming: Message = {
+        id,
+        threadId: env.thread.id,
+        senderType: 'agent',
+        senderAgentId: env.managerAgent.id,
+        targetAgentId: null,
+        content: '',
+        steps: [],
+        status: 'streaming',
+        usage: null,
+        createdAt: now,
+        completedAt: null
+      }
+      renderer.handleDaemonEvent({ kind: 'message_created', message: streaming })
+      renderer.handleDaemonEvent({
+        kind: 'message_updated',
+        message: { ...streaming, status: 'done', content: `Reply ${id}`, completedAt: now + 1 }
+      })
+      await vi.advanceTimersByTimeAsync(10)
+    }
 
-    // 1. Direct send via dedicated Agent Bot succeeds WITHOUT ever calling listChannelBots.
-    renderer.handleDaemonEvent({ kind: 'message_created', message: mkStreaming('m1') })
-    await vi.advanceTimersByTimeAsync(10)
+    // 1. Direct send via dedicated Agent Bot succeeds WITHOUT calling listChannelBots.
+    await sendTurn('m1')
     expect(listChannelBots).not.toHaveBeenCalled()
     expect(sendCard).toHaveBeenCalledTimes(1)
     expect(sendCard.mock.calls[0]![0].appId).toBe('cli_lead_bot')
     expect(sendCard.mock.calls[0]![1].cardJson).not.toContain('🤖 @')
 
-    // 2. When Agent Bot is not in chat (230002), seamlessly falls back to creating Bot with 🤖 @AgentName.
+    // 2. When Agent Bot is not in chat (230002), falls back to creating Bot with 🤖 @AgentName.
     sendCard.mockClear()
     failAgentBot = true
-    renderer.handleDaemonEvent({ kind: 'message_created', message: mkStreaming('m2') })
-    await vi.advanceTimersByTimeAsync(10)
+    await sendTurn('m2')
     expect(sendCard).toHaveBeenCalledTimes(2)
     expect(sendCard.mock.calls[0]![0].appId).toBe('cli_lead_bot')
     expect(sendCard.mock.calls[1]![0].appId).toBe('cli_default')
-    expect(sendCard.mock.calls[1]![1].cardJson).toContain(`**🤖 @${leadAgent.name}**`)
+    expect(sendCard.mock.calls[1]![1].cardJson).toContain(`**🤖 @${env.managerAgent.name}**`)
 
-    // 3. Subsequent send within negative-cache TTL goes straight to creating Bot (1 call, no wasted failure).
+    // 3. Subsequent send within negative-cache TTL goes straight to creating Bot (1 call).
     sendCard.mockClear()
-    renderer.handleDaemonEvent({ kind: 'message_created', message: mkStreaming('m3') })
-    await vi.advanceTimersByTimeAsync(10)
+    await sendTurn('m3')
     expect(sendCard).toHaveBeenCalledTimes(1)
     expect(sendCard.mock.calls[0]![0].appId).toBe('cli_default')
 
     // 4. After chat membership invalidation (e.g. bot invited), tries Agent Bot directly again.
     sendCard.mockClear()
     failAgentBot = false
-    renderer.invalidateChatMembership('oc_chat_fb')
-    renderer.handleDaemonEvent({ kind: 'message_created', message: mkStreaming('m4') })
-    await vi.advanceTimersByTimeAsync(10)
+    renderer.invalidateChatMembership('oc_thread_1')
+    await sendTurn('m4')
     expect(sendCard).toHaveBeenCalledTimes(1)
     expect(sendCard.mock.calls[0]![0].appId).toBe('cli_lead_bot')
     expect(listChannelBots).not.toHaveBeenCalled()
 
     renderer.dispose()
-    database.close()
+    env.database.close()
   })
 })

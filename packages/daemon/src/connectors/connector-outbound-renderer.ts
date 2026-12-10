@@ -1,6 +1,4 @@
 import {
-  buildFeishuInteractiveCard,
-  isCardWithinPatchAge,
   truncateDesktopPromptQuote,
   type BotCredentials,
   type ConnectorProviderAdapter
@@ -13,35 +11,27 @@ import {
   dispatchInteractionPrompt,
   resolveOutboundDestination,
   resolveOutboundSpeaker,
-  sendCardWithSpeakerFallback,
-  type OutboundDispatchDeps,
-  type OutboundSpeakerFallback,
-  type ResolvedOutboundDestination
+  type OutboundDispatchDeps
 } from './connector-outbound-dispatch.js'
-import { deliverFinalFeishuCard, summarizeAgentStage } from './connector-outbound-helpers.js'
+import {
+  deliverFinalFeishuCard,
+  OutboundReactionTracker,
+  type ResolvedTurnSpeaker
+} from './connector-outbound-helpers.js'
 import type { ConnectorBotRecord, ConnectorRepository } from './connector-repository.js'
 
-const PATCH_THROTTLE_MS = 1_500
-
-interface ActiveCardState {
+interface ActiveTurnState {
   readonly messageId: string
   readonly threadId: string
   readonly agentId: string
-  bot: ConnectorBotRecord
-  credentials: BotCredentials
-  readonly destination: ResolvedOutboundDestination
-  readonly desktopQuote?: string
-  speakerFallbackName?: string
-  readonly fallback?: OutboundSpeakerFallback
+  readonly readyPromise: Promise<ResolvedTurnSpeaker | null>
+  readonly sourceExternalMessageId?: string
+  desktopQuote?: string
   readonly createdAt: number
-  externalMessageId: string | null
-  readonly createPromise: Promise<string | null>
-  stageLabel: string
-  editedFilesCount: number
-  lastPatchedAt: number
-  pendingTimer: ReturnType<typeof setTimeout> | null
-  finalized: boolean
   usedByPublication: boolean
+  deliveredReply: boolean
+  finalized: boolean
+  pendingDelivery: Promise<void>
 }
 
 export interface ConnectorOutboundRendererDeps {
@@ -57,14 +47,14 @@ export interface ConnectorOutboundRendererDeps {
 }
 
 export class ConnectorOutboundRenderer {
-  private readonly activeCards = new Map<string, ActiveCardState>()
+  private readonly activeTurns = new Map<string, ActiveTurnState>()
   private readonly desktopQuotes = new Map<string, string>()
+  private readonly pendingSourceMessages = new Map<string, string>()
+  private readonly reactions = new OutboundReactionTracker()
   private readonly botNotInChatCache = new Map<string, number>()
-  private readonly throttleMs: number
   private readonly dispatchDeps: OutboundDispatchDeps
 
   constructor(private readonly deps: ConnectorOutboundRendererDeps) {
-    this.throttleMs = deps.throttleMs ?? PATCH_THROTTLE_MS
     this.dispatchDeps = {
       repository: deps.repository,
       connectorRepo: deps.connectorRepo,
@@ -87,22 +77,23 @@ export class ConnectorOutboundRenderer {
   }
 
   clearThread(threadId: string): void {
-    for (const [messageId, card] of this.activeCards.entries()) {
-      if (card.threadId === threadId) {
-        if (card.pendingTimer) clearTimeout(card.pendingTimer)
-        card.finalized = true
-        this.activeCards.delete(messageId)
+    for (const [messageId, turn] of this.activeTurns.entries()) {
+      if (turn.threadId === threadId) {
+        turn.finalized = true
+        this.activeTurns.delete(messageId)
+        if (turn.sourceExternalMessageId) {
+          void this.finishTurnReaction(turn, 'aborted')
+        }
       }
     }
   }
 
   dispose(): void {
-    for (const card of this.activeCards.values()) {
-      if (card.pendingTimer) clearTimeout(card.pendingTimer)
-      card.finalized = true
-    }
-    this.activeCards.clear()
+    for (const turn of this.activeTurns.values()) turn.finalized = true
+    this.activeTurns.clear()
     this.desktopQuotes.clear()
+    this.pendingSourceMessages.clear()
+    this.reactions.clear()
     this.botNotInChatCache.clear()
   }
 
@@ -110,9 +101,6 @@ export class ConnectorOutboundRenderer {
     switch (event.kind) {
       case 'message_created':
         this.onMessageCreated(event.message)
-        break
-      case 'agent_event':
-        this.onAgentEvent(event.messageId, event.event)
         break
       case 'message_updated':
         this.onMessageUpdated(event.message)
@@ -134,24 +122,30 @@ export class ConnectorOutboundRenderer {
 
   private onMessageCreated(message: Message): void {
     if (message.senderType === 'user') {
-      if (!message.origin) {
+      const targets = message.recipientAgentIds?.length
+        ? message.recipientAgentIds
+        : message.targetAgentId
+          ? [message.targetAgentId]
+          : []
+      if (message.origin?.externalMessageId) {
+        for (const agentId of targets) {
+          const key = `${message.threadId}:${agentId}`
+          this.pendingSourceMessages.set(key, message.origin.externalMessageId)
+          this.desktopQuotes.delete(key)
+        }
+      } else {
         const summary = truncateDesktopPromptQuote(message.content)
-        if (summary) {
-          const targets = message.recipientAgentIds?.length
-            ? message.recipientAgentIds
-            : message.targetAgentId
-              ? [message.targetAgentId]
-              : []
-          for (const agentId of targets) {
-            this.desktopQuotes.set(`${message.threadId}:${agentId}`, summary)
-          }
+        for (const agentId of targets) {
+          const key = `${message.threadId}:${agentId}`
+          this.pendingSourceMessages.delete(key)
+          if (summary) this.desktopQuotes.set(key, summary)
         }
       }
       return
     }
 
     if (message.senderType === 'agent' && message.status === 'streaming' && message.senderAgentId) {
-      void this.startStreamingCard(message)
+      this.startTurnTracking(message)
       return
     }
 
@@ -166,177 +160,147 @@ export class ConnectorOutboundRenderer {
     }
   }
 
-  private async handleAgentPublication(message: Message): Promise<void> {
+  private startTurnTracking(message: Message): void {
     if (!message.senderAgentId) return
-    const state = message.turnId ? this.activeCards.get(message.turnId) : undefined
-    if (state && !state.usedByPublication && !state.finalized) {
-      state.usedByPublication = true
-      if (state.pendingTimer) {
-        clearTimeout(state.pendingTimer)
-        state.pendingTimer = null
+    const key = `${message.threadId}:${message.senderAgentId}`
+    const sourceExternalMessageId = this.pendingSourceMessages.get(key)
+    if (sourceExternalMessageId) this.pendingSourceMessages.delete(key)
+    const desktopQuote = this.desktopQuotes.get(key)
+    if (desktopQuote) this.desktopQuotes.delete(key)
+
+    const readyPromise = this.resolveTurnSpeaker(message.threadId, message.senderAgentId).then(
+      (resolved) => {
+        if (!resolved || !sourceExternalMessageId) return resolved
+        this.reactions.attachLoading(
+          this.dispatchDeps,
+          message.id,
+          sourceExternalMessageId,
+          resolved
+        )
+        return resolved
       }
-      await this.finalizeCard(state, message)
-      return
-    }
-    const destination = resolveOutboundDestination(this.dispatchDeps, message.threadId)
-    if (!destination) return
-    const speaker = await resolveOutboundSpeaker(
-      this.dispatchDeps,
-      destination,
-      message.senderAgentId
     )
-    if (!speaker) return
-    await this.finalizeCard(
+
+    const turn: ActiveTurnState = {
+      messageId: message.id,
+      threadId: message.threadId,
+      agentId: message.senderAgentId,
+      readyPromise,
+      sourceExternalMessageId,
+      desktopQuote,
+      createdAt: this.now(),
+      usedByPublication: false,
+      deliveredReply: false,
+      finalized: false,
+      pendingDelivery: Promise.resolve()
+    }
+    this.activeTurns.set(message.id, turn)
+  }
+
+  private async resolveTurnSpeaker(
+    threadId: string,
+    agentId: string
+  ): Promise<ResolvedTurnSpeaker | null> {
+    const destination = resolveOutboundDestination(this.dispatchDeps, threadId)
+    if (!destination) return null
+    const speaker = await resolveOutboundSpeaker(this.dispatchDeps, destination, agentId)
+    if (!speaker) return null
+    return { destination, ...speaker }
+  }
+
+  private deliverReply(
+    resolved: ResolvedTurnSpeaker,
+    threadId: string,
+    createdAt: number,
+    message: Message,
+    desktopQuote?: string
+  ): Promise<boolean> {
+    return deliverFinalFeishuCard(
+      { ...this.dispatchDeps, db: this.deps.db },
       {
-        messageId: message.id,
-        threadId: message.threadId,
-        agentId: message.senderAgentId,
-        bot: speaker.bot,
-        credentials: speaker.credentials,
-        destination,
-        speakerFallbackName: speaker.speakerFallbackName,
-        fallback: speaker.fallback,
-        createdAt: this.now(),
-        externalMessageId: null,
-        createPromise: Promise.resolve(null),
-        stageLabel: '',
-        editedFilesCount: 0,
-        lastPatchedAt: this.now(),
-        pendingTimer: null,
-        finalized: true,
-        usedByPublication: true
+        threadId,
+        bot: resolved.bot,
+        credentials: resolved.credentials,
+        destination: resolved.destination,
+        desktopQuote,
+        speakerFallbackName: resolved.speakerFallbackName,
+        fallback: resolved.fallback,
+        createdAt,
+        externalMessageId: null
       },
       message
     )
   }
 
-  private async startStreamingCard(message: Message): Promise<void> {
+  private async handleAgentPublication(message: Message): Promise<void> {
     if (!message.senderAgentId) return
-    const destination = resolveOutboundDestination(this.dispatchDeps, message.threadId)
-    if (!destination) return
-
-    const speaker = await resolveOutboundSpeaker(
-      this.dispatchDeps,
-      destination,
-      message.senderAgentId
-    )
-    const adapter = this.deps.getAdapter(destination.provider)
-    if (!speaker || !adapter) return
-
-    const quoteKey = `${message.threadId}:${message.senderAgentId}`
-    const desktopQuote = this.desktopQuotes.get(quoteKey)
-    if (desktopQuote) this.desktopQuotes.delete(quoteKey)
-
-    const state: ActiveCardState = {
-      messageId: message.id,
-      threadId: message.threadId,
-      agentId: message.senderAgentId,
-      bot: speaker.bot,
-      credentials: speaker.credentials,
-      destination,
-      desktopQuote,
-      speakerFallbackName: speaker.speakerFallbackName,
-      fallback: speaker.fallback,
-      createdAt: this.now(),
-      externalMessageId: null,
-      createPromise: Promise.resolve(null),
-      stageLabel: 'Thinking…',
-      editedFilesCount: 0,
-      lastPatchedAt: this.now(),
-      pendingTimer: null,
-      finalized: false,
-      usedByPublication: false
+    const turn = message.turnId ? this.activeTurns.get(message.turnId) : undefined
+    if (turn) {
+      turn.usedByPublication = true
+      const quote = turn.desktopQuote
+      turn.desktopQuote = undefined
+      const task = (async () => {
+        const resolved = await turn.readyPromise
+        if (!resolved) return
+        if (await this.deliverReply(resolved, turn.threadId, turn.createdAt, message, quote)) {
+          turn.deliveredReply = true
+        }
+      })()
+      turn.pendingDelivery = turn.pendingDelivery.then(() => task)
+      await task
+      return
     }
 
-    const createPromise = sendCardWithSpeakerFallback(this.dispatchDeps, {
-      threadId: message.threadId,
-      cowooMessageId: message.id,
-      destination,
-      bot: speaker.bot,
-      credentials: speaker.credentials,
-      fallback: speaker.fallback,
-      speakerFallbackName: speaker.speakerFallbackName,
-      buildCard: (name) =>
-        buildFeishuInteractiveCard({
-          markdown: '_Thinking…_',
-          desktopQuote,
-          speakerFallbackName: name
-        })
-    }).then((sent) => {
-      if (!sent) return null
-      state.bot = sent.bot
-      state.credentials = sent.credentials
-      state.speakerFallbackName = sent.speakerFallbackName
-      return sent.externalMessageId
-    })
-
-    ;(state as { createPromise: Promise<string | null> }).createPromise = createPromise
-    this.activeCards.set(message.id, state)
-    state.externalMessageId = await createPromise
-  }
-
-  private onAgentEvent(
-    messageId: string,
-    event: Extract<DaemonWsEvent, { kind: 'agent_event' }>['event']
-  ): void {
-    const state = this.activeCards.get(messageId)
-    if (!state || state.finalized) return
-    const nextStage = summarizeAgentStage(event, state.editedFilesCount)
-    if (!nextStage) return
-    state.editedFilesCount = nextStage.editedFilesCount
-    if (nextStage.label === state.stageLabel) return
-    state.stageLabel = nextStage.label
-    this.scheduleStagePatch(state)
-  }
-
-  private scheduleStagePatch(state: ActiveCardState): void {
-    if (state.pendingTimer || state.finalized) return
-    const delay = Math.max(0, this.throttleMs - (this.now() - state.lastPatchedAt))
-    state.pendingTimer = setTimeout(() => {
-      state.pendingTimer = null
-      if (!state.finalized) void this.flushStagePatch(state)
-    }, delay)
-  }
-
-  private async flushStagePatch(state: ActiveCardState): Promise<void> {
-    const externalMessageId = state.externalMessageId ?? (await state.createPromise)
-    if (!externalMessageId || state.finalized) return
-    if (!isCardWithinPatchAge(state.createdAt, this.now())) return
-    const adapter = this.deps.getAdapter(state.destination.provider)
-    if (!adapter) return
-    const cardJson = buildFeishuInteractiveCard({
-      markdown: `_${state.stageLabel}_`,
-      desktopQuote: state.desktopQuote,
-      speakerFallbackName: state.speakerFallbackName
-    })
-    try {
-      await adapter.patchCard(state.credentials, externalMessageId, cardJson)
-      state.lastPatchedAt = this.now()
-    } catch {
-      // Ignore transient patch errors; final message_updated reconciles.
-    }
+    const resolved = await this.resolveTurnSpeaker(message.threadId, message.senderAgentId)
+    if (resolved) await this.deliverReply(resolved, message.threadId, this.now(), message)
   }
 
   private onMessageUpdated(message: Message): void {
     if (message.senderType !== 'agent' || message.status === 'streaming') return
-    const state = this.activeCards.get(message.id)
-    if (!state) return
-    if (state.pendingTimer) {
-      clearTimeout(state.pendingTimer)
-      state.pendingTimer = null
-    }
-    state.finalized = true
-    this.activeCards.delete(message.id)
-    if (state.usedByPublication && message.status === 'done') return
-    void this.finalizeCard(state, message)
+    const turn = this.activeTurns.get(message.id)
+    if (!turn) return
+    turn.finalized = true
+    this.activeTurns.delete(message.id)
+    void this.finalizeTurn(turn, message)
   }
 
-  private async finalizeCard(state: ActiveCardState, message: Message): Promise<void> {
-    const externalMessageId = state.externalMessageId ?? (await state.createPromise)
-    await deliverFinalFeishuCard(
-      { ...this.dispatchDeps, db: this.deps.db },
-      { ...state, externalMessageId },
-      message
-    )
+  private async finalizeTurn(turn: ActiveTurnState, message: Message): Promise<void> {
+    await turn.pendingDelivery
+    const resolved = await turn.readyPromise
+    if (resolved) {
+      const shouldSendDirect =
+        (!turn.usedByPublication &&
+          ((message.status === 'done' && Boolean(message.content.trim())) ||
+            message.status === 'error')) ||
+        (turn.usedByPublication && message.status === 'error')
+      if (
+        shouldSendDirect &&
+        (await this.deliverReply(
+          resolved,
+          turn.threadId,
+          turn.createdAt,
+          message,
+          turn.desktopQuote
+        ))
+      ) {
+        turn.deliveredReply = true
+      }
+    }
+    if (turn.sourceExternalMessageId) {
+      await this.finishTurnReaction(turn, message.status === 'streaming' ? 'done' : message.status)
+    }
+  }
+
+  private finishTurnReaction(
+    turn: ActiveTurnState,
+    status: 'done' | 'aborted' | 'error'
+  ): Promise<void> {
+    if (!turn.sourceExternalMessageId) return Promise.resolve()
+    return this.reactions.finishTurn(this.dispatchDeps, {
+      turnMessageId: turn.messageId,
+      externalMessageId: turn.sourceExternalMessageId,
+      deliveredReply: turn.deliveredReply,
+      status
+    })
   }
 }

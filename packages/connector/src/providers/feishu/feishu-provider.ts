@@ -8,6 +8,7 @@ import type {
   CreatedChannel,
   CreateChannelInput,
   InviteBotsResult,
+  MessageReactionState,
   QrRegistrationInput,
   QrRegistrationResult,
   RemoveBotsResult,
@@ -27,6 +28,7 @@ import {
   type FeishuApiTransport
 } from './feishu-http-client.js'
 import { startFeishuQrRegistration, type RegisterAppFn } from './feishu-qr-registration.js'
+import { addFeishuMessageReaction, removeFeishuMessageReaction } from './feishu-reactions.js'
 import { resolveFeishuUserIdentity, verifyAndEnforceFeishuBot } from './feishu-scope-verifier.js'
 import { buildFeishuSetupGuide } from './feishu-scopes.js'
 import { connectFeishuBotStream } from './feishu-ws-session.js'
@@ -148,6 +150,22 @@ export class FeishuConnectorProvider implements ConnectorProviderAdapter {
       body: { content: cardJson }
     })
     assertFeishuOk(resp, 'Feishu patch interactive card failed')
+  }
+
+  addMessageReaction(
+    credentials: BotCredentials,
+    messageId: string,
+    state: MessageReactionState
+  ): Promise<{ readonly reactionId: string | null }> {
+    return addFeishuMessageReaction(this.transport, credentials, messageId, state)
+  }
+
+  removeMessageReaction(
+    credentials: BotCredentials,
+    messageId: string,
+    reactionId: string
+  ): Promise<void> {
+    return removeFeishuMessageReaction(this.transport, credentials, messageId, reactionId)
   }
 
   async uploadFile(
