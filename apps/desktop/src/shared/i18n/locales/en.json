@@ -1090,7 +1090,7 @@
     "status_error": "Error",
     "status_waiting_for_events": "Waiting for events",
     "syncToChannel": "Sync to channel...",
-    "syncedViaProjectGroupNote": "Synced via project topic-message group. Standalone group is disabled to avoid duplicates.",
+    "syncedViaProjectGroupNote": "Synced via project topic-message group.",
     "topicMessageGroup": "Topic-message group",
     "verifyAndSave": "Verify & Save",
     "verifyingBot": "Verifying bot permissions and connecting...",

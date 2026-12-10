@@ -1090,7 +1090,7 @@
     "status_error": "오류",
     "status_waiting_for_events": "이벤트 대기 중",
     "syncToChannel": "채널에 동기화...",
-    "syncedViaProjectGroupNote": "프로젝트 토픽 그룹으로 동기화 중이므로 중복 방지를 위해 개별 그룹은 비활성화됩니다.",
+    "syncedViaProjectGroupNote": "프로젝트 토픽 그룹으로 동기화 중입니다.",
     "topicMessageGroup": "토픽 메시지 그룹",
     "verifyAndSave": "확인 및 저장",
     "verifyingBot": "봇 권한 확인 및 연결 중...",

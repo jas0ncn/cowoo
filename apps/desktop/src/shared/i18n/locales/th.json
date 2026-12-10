@@ -1090,7 +1090,7 @@
     "status_error": "ข้อผิดพลาด",
     "status_waiting_for_events": "รอรับอีเวนต์",
     "syncToChannel": "ซิงค์ไปยังช่องทาง...",
-    "syncedViaProjectGroupNote": "ซิงค์ผ่านกลุ่มหัวข้อของโปรเจกต์แล้ว ปิดการสร้างกลุ่มแยกเพื่อป้องกันการซ้ำซ้อน",
+    "syncedViaProjectGroupNote": "ซิงค์ผ่านกลุ่มหัวข้อของโปรเจกต์แล้ว",
     "topicMessageGroup": "กลุ่มข้อความหัวข้อ",
     "verifyAndSave": "ตรวจสอบและบันทึก",
     "verifyingBot": "กำลังตรวจสอบสิทธิ์บอตและเชื่อมต่อ...",

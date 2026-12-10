@@ -1102,7 +1102,7 @@
     "status_error": "Ошибка",
     "status_waiting_for_events": "Ожидание событий",
     "syncToChannel": "Синхронизировать с каналом...",
-    "syncedViaProjectGroupNote": "Синхронизировано через группу тем проекта. Отдельная группа отключена во избежание дубликатов.",
+    "syncedViaProjectGroupNote": "Синхронизировано через группу тем проекта.",
     "topicMessageGroup": "Группа тем",
     "verifyAndSave": "Проверить и сохранить",
     "verifyingBot": "Проверка прав бота и подключение...",

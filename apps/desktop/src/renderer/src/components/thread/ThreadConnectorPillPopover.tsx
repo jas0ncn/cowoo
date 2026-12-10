@@ -116,10 +116,7 @@ export function ThreadConnectorPillPopover({
 
         {isViaProject && (
           <p className="rounded-lg border border-border bg-muted/35 p-2.5 text-xs leading-relaxed text-muted-foreground">
-            {t(
-              'connectors.syncedViaProjectGroupNote',
-              'Synced via project topic-message group. Standalone group is disabled to avoid duplicates.'
-            )}
+            {t('connectors.syncedViaProjectGroupNote', 'Synced via project topic-message group.')}
           </p>
         )}
 

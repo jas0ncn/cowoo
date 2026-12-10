@@ -1090,7 +1090,7 @@
     "status_error": "エラー",
     "status_waiting_for_events": "イベント待機中",
     "syncToChannel": "チャネルに同期...",
-    "syncedViaProjectGroupNote": "プロジェクトのトピックグループ経由で同期中のため、個別グループ作成は無効です。",
+    "syncedViaProjectGroupNote": "プロジェクトのトピックグループ経由で同期中。",
     "topicMessageGroup": "トピックメッセージグループ",
     "verifyAndSave": "検証して保存",
     "verifyingBot": "Bot の権限を確認して接続中...",

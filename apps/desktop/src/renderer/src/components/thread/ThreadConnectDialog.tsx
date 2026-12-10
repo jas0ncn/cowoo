@@ -67,10 +67,7 @@ export function ThreadConnectDialog({
 
         {projectBinding ? (
           <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-            {t(
-              'connectors.syncedViaProjectGroupNote',
-              'Synced via project topic-message group. Standalone group is disabled to avoid duplicates.'
-            )}
+            {t('connectors.syncedViaProjectGroupNote', 'Synced via project topic-message group.')}
           </p>
         ) : !hasReadyBot ? (
           <div className="space-y-2 text-xs text-muted-foreground">

@@ -1090,7 +1090,7 @@
     "status_error": "Kesalahan",
     "status_waiting_for_events": "Menunggu peristiwa",
     "syncToChannel": "Sinkronkan ke saluran...",
-    "syncedViaProjectGroupNote": "Disinkronkan melalui grup topik proyek. Grup terpisah dinonaktifkan untuk menghindari duplikat.",
+    "syncedViaProjectGroupNote": "Disinkronkan melalui grup topik proyek.",
     "topicMessageGroup": "Grup pesan topik",
     "verifyAndSave": "Verifikasi & Simpan",
     "verifyingBot": "Memverifikasi izin bot dan menghubungkan...",

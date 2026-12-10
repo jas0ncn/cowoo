@@ -1090,7 +1090,7 @@
     "status_error": "錯誤",
     "status_waiting_for_events": "等待事件",
     "syncToChannel": "同步至頻道...",
-    "syncedViaProjectGroupNote": "已透過專案話題群組同步，已停用獨立群組以避免重複。",
+    "syncedViaProjectGroupNote": "已透過專案話題群組同步",
     "topicMessageGroup": "話題訊息群組",
     "verifyAndSave": "驗證並儲存",
     "verifyingBot": "正在驗證機器人權限並建立連線...",

@@ -1096,7 +1096,7 @@
     "status_error": "Error",
     "status_waiting_for_events": "Esperando eventos",
     "syncToChannel": "Sincronizar con canal...",
-    "syncedViaProjectGroupNote": "Sincronizado mediante el grupo de temas del proyecto. El grupo independiente está desactivado para evitar duplicados.",
+    "syncedViaProjectGroupNote": "Sincronizado mediante el grupo de temas del proyecto.",
     "topicMessageGroup": "Grupo de mensajes por tema",
     "verifyAndSave": "Verificar y guardar",
     "verifyingBot": "Verificando permisos del bot y conectando...",

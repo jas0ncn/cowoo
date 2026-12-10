@@ -1090,7 +1090,7 @@
     "status_error": "错误",
     "status_waiting_for_events": "等待事件",
     "syncToChannel": "同步到渠道...",
-    "syncedViaProjectGroupNote": "已通过项目话题群同步，已禁止重复创建独立群。",
+    "syncedViaProjectGroupNote": "已通过项目话题群同步",
     "topicMessageGroup": "话题消息群",
     "verifyAndSave": "验证并保存",
     "verifyingBot": "正在校验机器人权限并建立连接...",
