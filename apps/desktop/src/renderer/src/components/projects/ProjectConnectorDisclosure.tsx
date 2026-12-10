@@ -1,5 +1,5 @@
 import { AlertTriangle, ChevronDown, ChevronRight, Pause, Play, Plug } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FeishuGlyph } from '@/components/settings/connectors/FeishuGlyph'
 import { Badge } from '@/components/ui/badge'
@@ -27,6 +27,15 @@ export function ProjectConnectorDisclosure({
   const [groupName, setGroupName] = useState(`[Cowoo] ${projectName}`)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const frame = window.requestAnimationFrame(() => {
+      panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [open])
 
   const binding =
     feishu?.bindings.find((b) => b.scope === 'project' && b.projectId === projectId) ?? null
@@ -52,7 +61,7 @@ export function ProjectConnectorDisclosure({
   }
 
   return (
-    <div className="rounded-xl border border-border bg-muted/15">
+    <div ref={panelRef} className="rounded-xl border border-border bg-muted/15">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}

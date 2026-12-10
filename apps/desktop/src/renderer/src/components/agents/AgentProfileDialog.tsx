@@ -76,7 +76,7 @@ function AgentProfileForm({ projectId, agentId }: { projectId: string; agentId?:
       >
         <form
           noValidate
-          className="flex min-h-0 flex-col"
+          className="flex min-h-0 flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault()
             if (!validName) {
@@ -93,84 +93,83 @@ function AgentProfileForm({ projectId, agentId }: { projectId: string; agentId?:
               {agentId ? t('agent.inspectorSubtitle') : t('agent.createDescription')}
             </DialogDescription>
           </header>
-          <fieldset
-            disabled={!ready || saving || uploading}
-            className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto p-4"
-          >
-            <AgentAvatarEditor
-              agent={{ id: agentId ?? '', scope: original?.scope ?? 'project', name }}
-              avatar={avatar}
-              onChange={setAvatar}
-              onLoading={setUploading}
-            />
-            <FormField label={t('agent.nameLabel')} htmlFor={`${formId}-name`}>
-              <Input
-                id={`${formId}-name`}
-                required
-                maxLength={40}
-                aria-invalid={showNameError}
-                aria-describedby={showNameError ? `${formId}-name-error` : undefined}
-                className="aria-invalid:border-destructive"
-                onBlur={() => setNameTouched(true)}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+            <fieldset disabled={!ready || saving || uploading} className="min-w-0 space-y-3 p-4">
+              <AgentAvatarEditor
+                agent={{ id: agentId ?? '', scope: original?.scope ?? 'project', name }}
+                avatar={avatar}
+                onChange={setAvatar}
+                onLoading={setUploading}
               />
-              {showNameError && (
-                <p id={`${formId}-name-error`} className="text-xs text-destructive">
-                  {t('agent.nameFormat')}
-                </p>
-              )}
-            </FormField>
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label={t('agent.engineLabel')}>
-                <Select
-                  value={selectedEngine ?? ''}
-                  disabled={!options.length}
-                  onValueChange={(v) => selectEngine(v as EngineKind)}
-                >
-                  <SelectTrigger
-                    className="w-full min-w-0 [&>span:first-child]:flex [&>span:first-child]:min-w-0 [&>span:first-child]:items-center"
-                    aria-label={t('agent.engineLabel')}
-                  >
-                    <SelectValue placeholder={t('agent.noEnabledEngine')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {options.map((e) => (
-                      <SelectItem key={e.engine} value={e.engine}>
-                        <EngineLabel engine={e.engine} />
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-              <FormField label={t('agent.modelLabel')}>
-                <ModelSelect
-                  value={model}
-                  catalog={catalog}
-                  reasoning={modelReasoning}
-                  disabled={!selectedEngine}
-                  onChange={selectModel}
-                  align="end"
-                  triggerClassName="min-w-0 [&>span:first-child]:truncate"
+              <FormField label={t('agent.nameLabel')} htmlFor={`${formId}-name`}>
+                <Input
+                  id={`${formId}-name`}
+                  required
+                  maxLength={40}
+                  aria-invalid={showNameError}
+                  aria-describedby={showNameError ? `${formId}-name-error` : undefined}
+                  className="aria-invalid:border-destructive"
+                  onBlur={() => setNameTouched(true)}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                 />
-              </FormField>
-            </div>
-            {agentId && (
-              <>
-                <AgentRoleFields formId={formId} {...profile} />
-                <AgentDocumentTabs
-                  identity={identity}
-                  setIdentity={setIdentity}
-                  memory={memory}
-                  setMemory={setMemory}
-                  topics={topics}
-                />
-                {original && (
-                  <AgentConnectorDisclosure agent={original} currentProjectId={projectId} />
+                {showNameError && (
+                  <p id={`${formId}-name-error`} className="text-xs text-destructive">
+                    {t('agent.nameFormat')}
+                  </p>
                 )}
-              </>
-            )}
-          </fieldset>
+              </FormField>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField label={t('agent.engineLabel')}>
+                  <Select
+                    value={selectedEngine ?? ''}
+                    disabled={!options.length}
+                    onValueChange={(v) => selectEngine(v as EngineKind)}
+                  >
+                    <SelectTrigger
+                      className="w-full min-w-0 [&>span:first-child]:flex [&>span:first-child]:min-w-0 [&>span:first-child]:items-center"
+                      aria-label={t('agent.engineLabel')}
+                    >
+                      <SelectValue placeholder={t('agent.noEnabledEngine')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {options.map((e) => (
+                        <SelectItem key={e.engine} value={e.engine}>
+                          <EngineLabel engine={e.engine} />
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField label={t('agent.modelLabel')}>
+                  <ModelSelect
+                    value={model}
+                    catalog={catalog}
+                    reasoning={modelReasoning}
+                    disabled={!selectedEngine}
+                    onChange={selectModel}
+                    align="end"
+                    triggerClassName="min-w-0 [&>span:first-child]:truncate"
+                  />
+                </FormField>
+              </div>
+              {agentId && (
+                <>
+                  <AgentRoleFields formId={formId} {...profile} />
+                  <AgentDocumentTabs
+                    identity={identity}
+                    setIdentity={setIdentity}
+                    memory={memory}
+                    setMemory={setMemory}
+                    topics={topics}
+                  />
+                  {original && (
+                    <AgentConnectorDisclosure agent={original} currentProjectId={projectId} />
+                  )}
+                </>
+              )}
+            </fieldset>
+          </div>
           {error && (
             <p role="alert" className="select-text px-4 text-xs text-destructive">
               {error}

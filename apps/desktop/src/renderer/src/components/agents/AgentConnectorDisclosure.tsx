@@ -1,6 +1,6 @@
 import type { Agent } from '@cowoo/shared'
 import { ChevronDown, ChevronRight, Plug, QrCode } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConnectorManualForm } from '@/components/settings/connectors/ConnectorManualForm'
 import { ConnectorQrPanel } from '@/components/settings/connectors/ConnectorQrPanel'
@@ -41,10 +41,19 @@ export function AgentConnectorDisclosure({
   const [defaultProjectId, setDefaultProjectId] = useState<string>(currentProjectId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
 
   const bot = feishu?.agentBots.find((b) => b.agentId === agent.id) ?? null
   const activeSession = sessionId ? (authSessions[sessionId] ?? null) : null
   const isGlobalAgent = agent.scope === 'global'
+
+  useEffect(() => {
+    if (!open) return
+    const frame = window.requestAnimationFrame(() => {
+      panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [open, manualOpen, activeSession?.status, activeSession?.qrUrl])
 
   const startQr = async () => {
     const daemon = useWorkspaceStore.getState().daemon
@@ -68,7 +77,7 @@ export function AgentConnectorDisclosure({
   }
 
   return (
-    <div className="rounded-xl border border-border bg-muted/15">
+    <div ref={panelRef} className="rounded-xl border border-border bg-muted/15">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}

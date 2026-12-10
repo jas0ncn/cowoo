@@ -112,6 +112,8 @@ const tscPackages = [
   '--filter',
   '@cowoo/shared',
   '--filter',
+  '@cowoo/connector',
+  '--filter',
   '@cowoo/agent-engine',
   '--filter',
   '@cowoo/daemon'
