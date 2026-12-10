@@ -46,7 +46,7 @@ import {
 import type { ThreadTurnRequest } from './thread-turn-input.js'
 import { steerQueuedTurn } from './steer-queued-turn.js'
 import { ThreadTurnQueue, type InternalQueuedTurn } from './thread-turn-queue.js'
-import { prepareUserTurn } from './prepare-user-turn.js'
+import { prepareUserTurn, tryDispatchDistillCommand } from './prepare-user-turn.js'
 import { prepareUserMessage, publishUserMessage } from '../../chat/messages/record-user-message.js'
 
 export class ThreadTurnRunner {
@@ -240,6 +240,9 @@ export class ThreadTurnRunner {
   } {
     const { project, thread } = this.resolveThreadAndProject(input.threadId)
     const teammates = this.deps.repository.listProjectAgents(project.id)
+    if (tryDispatchDistillCommand(this.deps, thread, teammates, input)) {
+      return { userMessage: null, agentMessage: null, agentMessages: [], queuedItems: [] }
+    }
     const { agent, turn } = prepareUserMessage(this.deps, thread, teammates, input)
 
     if (this.activeTurns.findForAgent(thread.id, agent.id)) {

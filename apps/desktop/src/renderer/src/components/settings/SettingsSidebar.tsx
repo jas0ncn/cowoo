@@ -12,6 +12,7 @@ import {
   Plug,
   Shield,
   Sparkles,
+  Sprout,
   UserCheck
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -69,6 +70,11 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
       id: 'skills',
       label: t('settings.skillsNav', 'Skills'),
       icon: Sparkles
+    },
+    {
+      id: 'growth',
+      label: t('growth.settingsTitle', 'Compounding Growth'),
+      icon: Sprout
     },
     {
       id: 'externalSessions',

@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import type { Agent } from '@cowoo/shared'
 import { agentRootDir, type CowooPaths } from '../paths/cowoo-paths.js'
 
-const TOPIC_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
+export const TOPIC_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
 type MemoryAgent = Pick<Agent, 'id' | 'scope' | 'projectId'>
 
 function ignoreMissing(error: unknown): null {
@@ -58,8 +58,12 @@ export class AgentMemoryStore {
   }
 
   async readIdentity(agent: MemoryAgent): Promise<string> {
+    return (await this.readIdentitySnapshot(agent)) ?? ''
+  }
+
+  async readIdentitySnapshot(agent: MemoryAgent): Promise<string | null> {
     const file = await identityFile(this.agentDir(agent))
-    return (await readFile(file, 'utf8').catch(ignoreMissing)) ?? ''
+    return readFile(file, 'utf8').catch(ignoreMissing)
   }
 
   async writeIdentity(agent: MemoryAgent, content: string): Promise<void> {
@@ -67,8 +71,12 @@ export class AgentMemoryStore {
   }
 
   async readMemoryIndex(agent: MemoryAgent): Promise<string> {
+    return (await this.readMemoryIndexSnapshot(agent)) ?? ''
+  }
+
+  async readMemoryIndexSnapshot(agent: MemoryAgent): Promise<string | null> {
     const file = join(this.resolveAgentMemoryDir(agent), 'MEMORY.md')
-    return (await readFile(file, 'utf8').catch(ignoreMissing)) ?? ''
+    return readFile(file, 'utf8').catch(ignoreMissing)
   }
 
   async writeMemoryIndex(agent: MemoryAgent, content: string): Promise<void> {

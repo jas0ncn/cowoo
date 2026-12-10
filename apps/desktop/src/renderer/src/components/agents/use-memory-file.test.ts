@@ -93,3 +93,36 @@ it('keeps the current draft when saving fails during a file switch', async () =>
   expect(current.status).toBe('error')
   expect(current.error).toContain('disk full')
 })
+
+it('treats missing structured topics as empty and creates them lazily on save', async () => {
+  hooks.fetch.mockImplementation(async (_daemon, path: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') return { ok: true }
+    if (path.endsWith('/memory')) return { memoryIndexMd: 'Line 1\nLine 2', topics: [] }
+    if (path.endsWith('/memory/topics/pitfalls')) {
+      throw Object.assign(new Error('Daemon 404: Memory topic not found'), { status: 404 })
+    }
+    return { content: '' }
+  })
+  render()
+  hooks.effects[0]?.()
+  await vi.waitFor(() => expect(hooks.fetch).toHaveBeenCalledTimes(1))
+  await Promise.resolve()
+  const index = render()
+  expect(index.indexLineCount).toBe(2)
+  await index.select('pitfalls')
+  const pitfalls = render()
+  expect(pitfalls.file).toBe('pitfalls')
+  expect(pitfalls.draft).toBe('')
+  expect(pitfalls.canEdit).toBe(true)
+  expect(pitfalls.indexLineCount).toBe(2)
+  pitfalls.edit('Avoid raw SQL')
+  await render().select('MEMORY.md')
+  expect(hooks.fetch).toHaveBeenCalledWith(
+    expect.anything(),
+    '/api/agents/agent/memory/topics/pitfalls',
+    expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ content: 'Avoid raw SQL' })
+    })
+  )
+})

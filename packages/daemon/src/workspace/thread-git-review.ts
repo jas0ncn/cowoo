@@ -237,6 +237,27 @@ async function collectRepoStatus(
   }
 }
 
+export async function collectThreadGitChangedPaths(
+  project: Project,
+  thread: Thread
+): Promise<string[]> {
+  const repos = await mapGitRepos(
+    await resolveThreadGitTargets(project, thread),
+    async (target) => {
+      const raw = await runGitReadOnly(target.repoPath, ['status', '--porcelain=v1', '-z', '-uall'])
+      const { staged, unstaged } = parsePorcelainStatus(raw ?? '', new Map(), new Map())
+      const paths = [...staged, ...unstaged].flatMap(({ path, originalPath }) =>
+        originalPath ? [path, originalPath] : [path]
+      )
+      const prefix = target.scopePathPrefix
+      return paths
+        .filter((path) => !prefix || path === prefix || path.startsWith(`${prefix}/`))
+        .flatMap((path) => [path, `${target.workspacePrefix}/${path}`])
+    }
+  )
+  return [...new Set(repos.flat())]
+}
+
 export async function collectThreadGitStatus(
   project: Project,
   thread: Thread,

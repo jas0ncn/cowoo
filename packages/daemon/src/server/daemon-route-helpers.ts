@@ -1,4 +1,71 @@
-import type { Context } from 'hono'
+import { timingSafeEqual } from 'node:crypto'
+import { diagnosticErrorCode } from '@cowoo/shared'
+import type { Context, Hono } from 'hono'
+import { cors } from 'hono/cors'
+import { HTTPException } from 'hono/http-exception'
+import { routePath } from 'hono/route'
+import type { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
+import type { DaemonLogWriter } from './daemon-log.js'
+
+export function tokensEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a)
+  const bufB = Buffer.from(b)
+  return bufA.length === bufB.length && timingSafeEqual(bufA, bufB)
+}
+
+export function configureDaemonMiddleware(
+  app: Hono,
+  token: string,
+  turnMcpCredentials: TurnMcpCredentials,
+  log?: DaemonLogWriter
+): void {
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) {
+      const response = error.getResponse()
+      return c.newResponse(response.body, response)
+    }
+    return c.text('Internal Server Error', 500)
+  })
+
+  // Allow local Electron renderer (file:// -> "null" origin) and Vite dev server on loopback only.
+  app.use(
+    '*',
+    cors({
+      origin: (origin) => {
+        if (origin === 'null' || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+          return origin
+        }
+        return ''
+      },
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowHeaders: ['Authorization', 'Content-Type']
+    })
+  )
+
+  app.use('*', async (c, next) => {
+    if (c.req.method === 'OPTIONS') {
+      return c.body(null, 204)
+    }
+    const authHeader = c.req.header('authorization')
+    const provided = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+    if (
+      !provided ||
+      (!tokensEqual(provided, token) &&
+        !(await turnMcpCredentials.authorize(provided, c.req.raw, c.req.path)))
+    ) {
+      return c.json({ error: 'Unauthorized' }, 401)
+    }
+    await next()
+    if (c.res.status >= 500) {
+      log?.({
+        event: 'request_failed',
+        status: c.res.status,
+        route: routePath(c),
+        code: diagnosticErrorCode(c.error)
+      })
+    }
+  })
+}
 
 export async function readJsonBody<T = Record<string, unknown>>(
   c: Context

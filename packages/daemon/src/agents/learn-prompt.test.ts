@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { buildLearnPrompt, extractDistillCommand, extractLearnCommand } from './learn-prompt.js'
+
+describe('learn-prompt', () => {
+  it('requires Out-of-Scope & Handoff Boundaries in IDENTITY.md and guides specialists to read DOMAIN_MAP.md', () => {
+    const prompt = buildLearnPrompt('Backend', 'Learn the checkout service')
+
+    expect(prompt).toContain('[Cowoo /learn task for "Backend"]')
+    expect(prompt).toContain('Out-of-Scope & Handoff Boundaries')
+    expect(prompt).toContain('update_identity')
+    expect(prompt).toContain('read_domain_map')
+    expect(prompt).toContain('write_memory')
+  })
+
+  it('instructs project managers to populate DOMAIN_MAP.md via write_domain_map', () => {
+    const prompt = buildLearnPrompt('Lead', 'Map the project repos', {
+      isProjectManager: true
+    })
+
+    expect(prompt).toContain('write_domain_map')
+    expect(prompt).toContain('DOMAIN_MAP.md')
+    expect(prompt).toContain('Out-of-Scope & Handoff Boundaries')
+  })
+
+  it('focuses on refreshing stale or missing paths during incremental project manager /learn', () => {
+    const prompt = buildLearnPrompt('Lead', 'Refresh stale domain map paths', {
+      isProjectManager: true,
+      incremental: true,
+      missingPaths: ['order-svc/src/legacy-cart.ts', 'shop-fe/src/old-checkout/']
+    })
+
+    expect(prompt).toContain('incremental')
+    expect(prompt).toContain('order-svc/src/legacy-cart.ts')
+    expect(prompt).toContain('shop-fe/src/old-checkout/')
+    expect(prompt).toContain('read_domain_map')
+    expect(prompt).toContain('write_domain_map')
+  })
+
+  it('extracts /learn commands with optional mentions and focus', () => {
+    expect(extractLearnCommand('/learn', ['Lead', 'FE'])).toBe(
+      'Inspect the project workspace and define your role and key conventions.'
+    )
+    expect(extractLearnCommand('@FE /learn focus on checkout UI', ['Lead', 'FE'])).toBe(
+      'focus on checkout UI'
+    )
+    expect(extractLearnCommand('<mention>@Lead</mention>, /learn map repos', ['Lead', 'FE'])).toBe(
+      'map repos'
+    )
+    expect(extractLearnCommand('/learning something', ['Lead'])).toBeNull()
+  })
+
+  it('extracts /distill commands with optional focus and mentions', () => {
+    expect(extractDistillCommand('/distill', ['Lead', 'FE'])).toEqual({})
+    expect(extractDistillCommand('@FE /distill capture retry pitfalls', ['Lead', 'FE'])).toEqual({
+      focus: 'capture retry pitfalls'
+    })
+    expect(extractDistillCommand('<mention>@FE</mention> /distill', ['Lead', 'FE'])).toEqual({})
+    expect(extractDistillCommand('/distillery tour', ['FE'])).toBeNull()
+    expect(extractDistillCommand('Please distill this later', ['FE'])).toBeNull()
+  })
+})

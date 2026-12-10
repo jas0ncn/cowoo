@@ -4,6 +4,7 @@ import {
   applyLiveTurnEvent,
   BuiltinEngineKindSchema,
   usageDuration,
+  type DiffQuoteReference,
   type Message,
   type TransportKind,
   type UsageEvent
@@ -286,6 +287,49 @@ export async function runStreamingAgentTurn(context: {
     deps.broadcast({ kind: 'message_updated', message })
     for (const publication of publications) {
       deps.broadcast({ kind: 'message_updated', message: rowToMessage(publication) })
+    }
+    if (deps.distillationCoordinator) {
+      const triggerRow = params.triggerMessageId
+        ? (deps.db
+            .prepare(
+              'SELECT sender_type, content, diff_refs_json, created_at FROM messages WHERE id = ?'
+            )
+            .get(params.triggerMessageId) as
+            | {
+                sender_type: string
+                content: string
+                diff_refs_json: string | null
+                created_at: number
+              }
+            | undefined)
+        : undefined
+      const isUserTrigger = triggerRow?.sender_type === 'user'
+      let parsedDiffRefs: readonly DiffQuoteReference[] | undefined = params.diffReferences
+      if ((!parsedDiffRefs || parsedDiffRefs.length === 0) && triggerRow?.diff_refs_json) {
+        try {
+          const parsed = JSON.parse(triggerRow.diff_refs_json)
+          if (Array.isArray(parsed)) parsedDiffRefs = parsed as DiffQuoteReference[]
+        } catch {
+          parsedDiffRefs = undefined
+        }
+      }
+      const hasPriorAgentTurn = isUserTrigger
+        ? Boolean(
+            deps.db
+              .prepare(
+                "SELECT 1 FROM messages WHERE thread_id = ? AND sender_type = 'agent' AND status = 'done' AND created_at <= ? AND id != ? LIMIT 1"
+              )
+              .get(thread.id, triggerRow.created_at, message.id)
+          )
+        : false
+      deps.distillationCoordinator.recordTurnSignals({
+        threadId: thread.id,
+        agentId: agent.id,
+        status: message.status,
+        diffRefs: isUserTrigger || !params.triggerMessageId ? parsedDiffRefs : undefined,
+        userMessageText: isUserTrigger ? triggerRow.content : undefined,
+        hasPriorAgentTurn
+      })
     }
     const engine = BuiltinEngineKindSchema.safeParse(agent.engine)
     deps.broadcast({

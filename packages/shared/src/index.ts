@@ -1,6 +1,7 @@
 export * from './domain/project-schema.js'
 export * from './domain/project-creation-schema.js'
 export * from './domain/agent-schema.js'
+export * from './domain/agent-growth-schema.js'
 export * from './domain/engine-settings-schema.js'
 export * from './domain/engine-operation-schema.js'
 export * from './domain/engine-quota-schema.js'

@@ -13,7 +13,11 @@ import type {
   LocalConnectorAuthRequest,
   PendingInteractionRegistry
 } from './pending-interaction-registry.js'
+import type { AgentGrowthStore } from '../../agents/agent-growth-store.js'
 import type { AgentMemoryStore } from '../../agents/agent-memory-store.js'
+import type { AgentSkillStore } from '../../agents/agent-skill-store.js'
+import type { DistillationCoordinator } from '../../agents/distillation-coordinator.js'
+import type { ProjectDomainMapStore } from '../../agents/project-domain-map-store.js'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
 import type { SessionContextService } from '../../chat/session-history/session-context-loader.js'
 import type { BrowserStore } from '../../settings/browser-store.js'
@@ -26,6 +30,10 @@ export interface ThreadTurnRunnerDeps {
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
+  readonly domainMapStore?: ProjectDomainMapStore
+  readonly skillStore?: AgentSkillStore
+  readonly growthStore?: AgentGrowthStore
+  readonly distillationCoordinator?: DistillationCoordinator
   readonly engineSettingsStore?: EngineSettingsStore
   readonly acquireEngineUse?: (engine: EngineKind) => () => void
   readonly resolveNodeExecutable?: EngineNodeExecutableResolver

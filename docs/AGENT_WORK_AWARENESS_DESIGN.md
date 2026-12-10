@@ -1,8 +1,8 @@
 # Cowoo Agent Work Awareness Design
 
-> **Scope**: `packages/shared`, `packages/daemon`
+> **Purpose**: Defines how agents inspect their own cross-thread work and how a Project Lead inspects project-wide progress without creating a second source of truth.
 
-This document defines how agents become aware of work across all threads in a project without introducing a second source of truth. Work state is always derived from the existing records—Thread timeline messages, handoff events, per-thread sessions, and Git change attributions. The chat history is the single source of truth. It defines two audiences: every agent's view of its own work, and the project coordinator's on-demand view of every agent's work.
+This document defines how agents become aware of work across all threads in a project without introducing a second source of truth. Work state is always derived on demand from existing records—thread timeline messages, handoff events, per-thread sessions, and attributed file changes. The conversation history remains the single source of truth. It defines two audiences: every agent's view of its own work, and the Project Lead's on-demand view of every agent's work.
 
 ---
 
@@ -11,247 +11,156 @@ This document defines how agents become aware of work across all threads in a pr
 **Goals**
 
 1. Let any agent, in any thread, see a bounded summary of the work it has done in other threads of the same project: last activity, latest contribution, open handoffs, and files it changed.
-2. Keep that summary derived on read so it never drifts from the actual message, handoff, session, and attribution records.
+2. Keep that summary derived on read so it never drifts from the actual message, handoff, session, and file-change records.
 3. Let an agent pull the details of its own prior work in a specific thread on demand.
-4. Let the project coordinator see a bounded, derived view of every agent's work across all threads on demand, so it can plan and route without polling transcripts.
-5. Keep the added context cost proportional to relevance: a small bounded index by default, full details only when requested.
+4. Let the Project Lead see a bounded, derived view of every agent's work across all project threads on demand, so it can plan and route without polling transcripts.
+5. Keep added context cost proportional to relevance: a small bounded index by default, full details only when requested.
 
 **Non-Goals**
 
-1. No maintained "progress ledger" table, Markdown progress file, or `write_thread_progress` style write tool. A writable progress artifact duplicates the timeline and drifts from it.
-2. No proactive push, no cross-agent digest, and no notification-driven monitoring. Both the self view and the coordinator view are pulled on demand; nothing is delivered in the background.
-3. No reading of other agents' or the user's conversation content beyond the fields explicitly defined here: derived facts, truncated latest-text snippets, and the coordinator's own-project detail reads.
-4. No thread-scoped memory or competing store. This design adds only read-side projections over existing records.
-5. No change to the per-thread native session continuity. Within a thread, continuity already comes from the resumed engine session; this design only fills the cross-thread gap.
+1. No maintained "progress ledger," separate Markdown progress file, or writable progress log. A writable progress artifact duplicates the timeline and drifts from it.
+2. No proactive push, no cross-agent digest, and no notification-driven monitoring. Both the self view and the Lead view are pulled on demand; nothing is delivered in the background.
+3. No reading of other agents' or the user's conversation content beyond the boundaries explicitly defined here: derived metrics, truncated latest-reply snippets, and the Project Lead's own-project public transcript reads.
+4. No thread-scoped memory or competing store. This capability provides read-only projections over existing project records.
+5. No change to per-thread session continuity. Within a thread, continuity already comes from the agent's resumed session; this design only bridges the cross-thread gap.
 
 ---
 
 ## 2. Design Principles
 
-1. **Derive, never store.** Every field in the awareness view is computed at read time from existing rows. There is no persisted projection to keep in sync.
-2. **Chat history is authoritative.** "Progress" means the objective state inferable from records: what was said, what was handed off, what changed in Git. Intent and next steps already live in the agent's latest messages and need no separate copy.
-3. **Scoped reads.** An agent's own view and detail reads are filtered to the calling agent. The coordinator's view is filtered to the coordinator's project; it does not cross project boundaries.
-4. **Bounded by default, paged on demand.** Every view returns the most recently active threads with a fixed field budget; details are fetched per thread with pagination.
-5. **Pull over push.** Awareness is exposed as MCP tools the agent calls, not as per-turn injected content, so the per-turn system context and its prompt cache stay stable.
+1. **Derive, never store.** Every field in the awareness view is computed at read time from authoritative records. There is no persisted projection to keep in sync.
+2. **Chat history is authoritative.** "Progress" means the objective state inferable from records: what was published, what was handed off, and what files changed. Intent and next steps already live in the agent's latest messages and need no separate copy.
+3. **Scoped reads.** An agent's own work view and detail reads are filtered strictly to the calling agent. The Lead's overview is filtered to the Lead's active project and never crosses project boundaries.
+4. **Bounded by default, paged on demand.** Every overview returns the most recently active threads within a fixed field budget; details are fetched per thread with pagination.
+5. **Pull over push.** Awareness is accessed on demand by the agent rather than injected into every turn, keeping base instructions stable and avoiding unnecessary context bloat.
 
 ---
 
-## 3. Architecture & Layer Boundaries
+## 3. Conceptual Model & Scoping
 
-The daemon already persists every relevant fact. The awareness feature is a **read-side projection** over those tables; it adds no producer and no new write path.
+Cowoo already records every relevant fact during normal work. Work awareness is a **read-only derived view** over those records; it adds no producer and no new write path.
 
 ```mermaid
 flowchart LR
-  subgraph Daemon["packages/daemon (Pure Node 24)"]
-    Ledger["AgentWorkLedgerService\n(derived read-only queries)"]
-    MCP["Cowoo MCP tool executor\n(caller-scoped)"]
-    subgraph DB["cowoo.db (node:sqlite)"]
-      Msg["messages"]
-      Handoff["handoff_events"]
-      Sessions["thread_agent_sessions"]
-      Attrib["git_change_attributions"]
-      Threads["threads / projects / agents"]
-    end
+  subgraph Turn["Active Agent Turn"]
+    Self["Any Agent\n(Self Work Summary &\nOwn Thread Detail)"]
+    Lead["Project Lead\n(Project Work Overview &\nCross-Thread Public Transcript)"]
   end
 
-  subgraph Engine["Agent engine turn"]
-    SelfTool["MCP: list_my_work /\nread_my_thread_work"]
-    CoordTool["MCP (manager): list_project_work /\nread_thread_messages"]
+  subgraph Projection["Read-Only Derived View\n(Scoped by Agent & Project)"]
+    Query["On-Demand Derivation\n(bounded & paginated)"]
   end
 
-  SelfTool --> MCP --> Ledger
-  CoordTool --> MCP
-  Ledger --> Msg
-  Ledger --> Handoff
-  Ledger --> Sessions
-  Ledger --> Attrib
-  Ledger --> Threads
+  subgraph Records["Authoritative Thread Records"]
+    History["Public & Directed Messages"]
+    Handoffs["Pending & Active Handoffs"]
+    Sessions["Per-Thread Agent Sessions"]
+    Changes["Attributed File Changes"]
+    Meta["Thread & Project Status"]
+  end
+
+  Self --> Query
+  Lead --> Query
+  Query --> History
+  Query --> Handoffs
+  Query --> Sessions
+  Query --> Changes
+  Query --> Meta
 ```
 
-### Hard invariant alignment (`AGENTS.md`)
+### Authorization & Scoping Rules
 
-* The projection lives in `packages/daemon` and never imports `electron`.
-* Caller identity (`agentId`, `projectId`, `threadId`) comes from the scoped MCP caller context established at turn start, the same context used for `create_agent` authorization. The service trusts only that context for scoping.
-* The coordinator tools reuse the existing `isProjectManager` gate (`projects.manager_agent_id = caller.agentId`), the same single source of truth already used to authorize `create_agent`. No second "is Lead" flag is introduced.
+* Every work-awareness request is scoped strictly to the calling agent's identity and active project established for that turn.
+* Project-wide work overview and cross-thread transcript capabilities are available **only** to the project's currently designated Lead, checked on each request.
+* Archived agents never run turns and cannot invoke work-awareness queries.
 
 ---
 
-## 4. Data Sources
+## 4. Derived Work Signals
 
-| Fact | Source | Notes |
+| Fact | Authoritative Source | Rules |
 | :--- | :--- | :--- |
-| Threads an agent participated in | `thread_agent_sessions`, `messages.sender_agent_id`, `messages.target_agent_id`, `handoff_events.from_agent_id`, `handoff_events.to_agent_id` | Union of all participation signals; `thread_agent_sessions` alone is insufficient because a turn can be dispatched before a session row is written. |
-| My last activity in a thread | `messages` where `sender_agent_id = me` | `MAX(completed_at)` with `created_at` fallback. |
-| My latest contribution | `messages` where `sender_agent_id = me` | Trimmed, truncated text of the most recent authored message. |
-| My contribution count | `messages` where `sender_agent_id = me AND sender_type = 'agent' AND status = 'done'` | Covered by the existing partial index `idx_messages_agent_completion`. |
-| Open incoming handoffs | `handoff_events` where `to_agent_id = me` | `status IN ('queued', 'pending_confirm', 'dispatched')`. |
-| Open outgoing handoffs | `handoff_events` where `from_agent_id = me` | Same status filter; indicates the agent is waiting on a teammate. |
-| Files I changed | `git_change_attributions` where `agent_id = me AND thread_id = thread` | Count and distinct `file_path` values; line ranges available for detail. |
-| Thread metadata | `threads` joined to `projects` | Title, thread `status`, `direct_agent_id`, project name. |
+| **Participated threads** | Thread sessions, authored or addressed messages, and incoming/outgoing handoffs | Union of all participation signals so recently dispatched turns appear immediately. |
+| **Last activity in a thread** | Completed replies authored by the agent | Most recent completion timestamp (falling back to creation time if needed). |
+| **Latest contribution** | Most recent message authored by the agent | Trimmed and truncated to a fixed snippet budget (~320 characters). |
+| **Completed turns** | Completed replies authored by the agent | Count of successfully finished turns in that thread. |
+| **Open incoming handoffs** | Handoffs addressed to the agent | Queued, pending-confirmation, or active handoffs waiting on the agent. |
+| **Open outgoing handoffs** | Handoffs sent by the agent | Queued, pending-confirmation, or active handoffs waiting on a teammate. |
+| **Changed files** | Attributed file edits by the agent in that thread | Total file count plus a bounded sample of changed paths. |
+| **Thread metadata** | Project and thread state | Thread title, status (`idle`, `running`, `paused for guard confirmation`, `archived`), direct-chat flag, and project name. |
 
-Archived projects and archived threads are excluded from the index. Archived agents are never callers.
-
----
-
-## 5. MCP Tool Contracts
-
-Four tools are defined. The two self tools are registered for every agent on task threads and direct threads. The two coordinator tools are additionally registered only when `listCowooMcpToolsForCaller` resolves `isProjectManager`, matching the existing `create_agent` gating. All schemas are stable across turns so task-thread prompt caches remain intact.
-
-### 5.1 `list_my_work`
-
-Returns a bounded, derived summary of the caller's work across threads in the active project.
-
-Input schema:
-
-```jsonc
-{
-  "type": "object",
-  "properties": {
-    "limit": { "type": "integer", "minimum": 1, "maximum": 30 },
-    "include_archived": { "type": "boolean" }
-  },
-  "required": []
-}
-```
-
-Output (JSON text):
-
-```jsonc
-{
-  "total_threads": 7,          // all threads the caller participated in
-  "returned_threads": 5,       // bounded by `limit` (default 10)
-  "threads": [
-    {
-      "thread_id": "…",
-      "title": "Fix login redirect",
-      "project": "Cowoo",
-      "thread_status": "idle",          // idle | running | paused_guard | archived
-      "direct": false,
-      "my_last_activity_at": 1733600000000,
-      "my_completed_turns": 4,
-      "my_latest_text": "Pushed the redirect fix; tests pass.",  // truncated
-      "open_incoming_handoffs": 0,      // tasks waiting on me
-      "open_outgoing_handoffs": 1,      // tasks I am waiting on
-      "my_changed_files": { "count": 3, "sample": ["src/auth.ts", "src/router.ts"] }
-    }
-  ]
-}
-```
-
-Rules:
-
-1. Threads are ordered by `my_last_activity_at` descending; the caller's current thread is included but flagged by `thread_id` equality with the caller context so the agent can recognize it.
-2. `limit` defaults to `10`; `total_threads` and `returned_threads` are always present so truncation is explicit.
-3. Text fields are trimmed and truncated to a fixed budget (for example 320 characters, matching `THREAD_PREVIEW_LENGTH`).
-4. The response is JSON so engines can reason over fields without prose parsing.
-
-### 5.2 `read_my_thread_work`
-
-Returns the caller's own history inside one thread, paged.
-
-Input schema:
-
-```jsonc
-{
-  "type": "object",
-  "properties": {
-    "thread_id": { "type": "string" },
-    "mode": { "type": "string", "enum": ["outline", "recent", "range"] },
-    "start_message": { "type": "integer", "minimum": 1 },
-    "limit": { "type": "integer", "minimum": 1, "maximum": 40 }
-  },
-  "required": ["thread_id"]
-}
-```
-
-Rules:
-
-1. Results are filtered to `sender_agent_id = me OR target_agent_id = me`; content authored by other agents or sent to them is not returned.
-2. `outline` returns one line per own message: turn index, role, status, and a truncated text preview plus tool step names.
-3. `recent` returns the latest `limit` own messages; `range` returns from `start_message` (1-based over the caller's own ordered messages).
-4. Tool-step detail (names, status, truncated input/output) is included only for the caller's own messages.
-5. Output mirrors the existing session-context dialogue formatting so agents see a familiar shape, and it never recursively expands nested session references.
-
-### 5.3 `list_project_work` (coordinator only)
-
-Returns a bounded, derived view of every agent's work across all threads in the coordinator's project, so the coordinator can see progress without reading transcripts.
-
-Input schema:
-
-```jsonc
-{
-  "type": "object",
-  "properties": {
-    "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
-    "agent_id": { "type": "string" },
-    "include_archived": { "type": "boolean" }
-  },
-  "required": []
-}
-```
-
-Output (JSON text):
-
-```jsonc
-{
-  "total_threads": 12,
-  "returned_threads": 8,
-  "threads": [
-    {
-      "thread_id": "…",
-      "title": "Fix login redirect",
-      "thread_status": "running",
-      "participants": [
-        {
-          "agent_id": "…",
-          "agent_name": "FE",
-          "last_activity_at": 1733600000000,
-          "completed_turns": 3,
-          "latest_text": "Pushed the redirect fix; tests pass.",  // truncated
-          "open_incoming_handoffs": 0,
-          "open_outgoing_handoffs": 1,
-          "changed_files": { "count": 3, "sample": ["src/auth.ts"] }
-        }
-      ]
-    }
-  ]
-}
-```
-
-Rules:
-
-1. Threads are ordered by their latest participant activity descending; participants within a thread follow the same order.
-2. Optional `agent_id` narrows the result to one agent; `limit` defaults to `10` and `total_threads` / `returned_threads` make truncation explicit.
-3. Fields match `list_my_work` but are computed per participant instead of for the caller; text fields share the same truncation budget.
-4. Archived projects and archived threads are excluded unless `include_archived` is set.
-
-### 5.4 `read_thread_messages` (coordinator only)
-
-Read the public conversation in a task thread in the current project, including human messages and published agent text. Pass `thread_id` and optionally `before` from the previous page. Page size is fixed at eight. Current-thread conversations are also available through `read_current_thread_messages`. See [Thread Conversation Design](THREAD_CONVERSATION_DESIGN.md).
-
-### 5.5 Authorization and scoping
-
-Self-work tools require a thread the caller participated in. Coordinator work tools check the current Lead role and project on each call. Public transcript tools use the caller's active turn and keep other agents' direct chats private. External session tools retain their own authorization rules.
-
-## 6. Token & Prompt-Cache Considerations
-
-1. **Tool registration, not context injection.** Awareness is delivered through tool results so `buildAgentSystemContext` output does not change every turn. This preserves the prompt-cache stability the executor already maintains for task-thread tool schemas.
-2. **Bounded index.** `list_my_work` and `list_project_work` return fixed field sets with truncated text and an explicit limit, so cost is predictable regardless of project size.
-3. **Paged detail.** `read_my_thread_work` caps `limit`. `read_thread_messages` always returns at most eight records.
-4. **Optional single-line hint.** When the caller has actionable cross-thread items—an open incoming handoff, or another thread it is waiting on—the turn system notes may append one short line inviting a `list_my_work` call. The coordinator may receive a one-line count of active threads and open handoffs inviting `list_project_work`. Hints carry counts only, never transcript content, and are added by the existing `appendTurnSystemNotes` path outside the stable system context block.
-5. **No background cost.** Neither view is polled or pushed by the daemon. The coordinator pays tokens only when it chooses to inspect; the human user can always ask it to.
+Archived projects and archived threads are excluded from default summaries unless archived threads are explicitly requested.
 
 ---
 
-## 7. Boundaries and Relationship to Existing Tools
+## 5. Work Awareness Capabilities
 
-* **`read_session_context` / `search_session_context`** remain the mechanism for reading explicitly referenced sessions under their own access policy. They are not reused for self-awareness because they reject the active thread and authorize by reference or `project_search`, which would either block self-reads or expose other content. `read_my_thread_work` is deliberately narrower: self-authored or self-addressed only.
-* **Per-thread native sessions** already provide in-thread conversational continuity. This design only bridges the cross-thread gap.
-* **Agent memory** stays agent-global (`IDENTITY.md`, `MEMORY.md`). Work awareness is a derived read view and does not introduce thread-scoped memory or a competing store.
-* **Coordinator distinction is capability-only.** The self tools are identical for every agent. The coordinator additionally receives the two project-scoped read tools, gated by the existing `manager_agent_id` check. There is no separate Lead identity, no per-turn coordinator context injection, and no push channel.
+Four read-only capabilities are exposed. Self-work capabilities are available to every agent in both task threads and direct chats. Project-wide coordinator capabilities are available only when the caller is the project's designated Lead.
+
+### 5.1 Self Work Summary (All Agents)
+
+Returns a bounded, derived summary of the calling agent's work across threads in the active project.
+
+* **Ordering**: Threads are ordered by the caller's most recent activity descending. The caller's current thread is included and identifiable so the agent can distinguish current work from other threads.
+* **Bounds**: Defaults to **10 threads** (configurable up to **30**). Both total participated threads and returned thread count are always reported so truncation is explicit.
+* **Archiving**: Excludes archived threads by default, with an option to include archived threads when needed.
+* **Per-Thread Fields**: Thread ID, title, project name, thread status, direct-chat indicator, caller's last activity timestamp, completed turn count, truncated latest reply (~320 characters), open incoming handoff count, open outgoing handoff count, and changed file count with sample paths.
+
+### 5.2 Own Thread Detail (All Agents)
+
+Returns the calling agent's own history inside one participated thread, paged on demand.
+
+* **Strict Self-Scoping**: Filtered exclusively to messages authored by or addressed to the calling agent; messages authored by or sent to other teammates are never exposed.
+* **Reading Modes**:
+  * **Outline**: One-line summary per own message showing turn index, role, status, and a truncated text preview.
+  * **Recent**: Returns the latest `N` own messages.
+  * **Range**: Returns own messages starting from a 1-based message offset.
+* **Bounds**: Capped at **40 messages** per request, and never recursively expands nested referenced sessions.
+
+### 5.3 Project Work Overview (Project Lead Only)
+
+Returns a bounded, derived view of every participant's work across all threads in the Lead's project, enabling the Lead to coordinate and route without reading full transcripts.
+
+* **Ordering**: Threads are ordered by latest participant activity descending; participants within each thread follow the same order.
+* **Filtering & Bounds**: Can optionally filter to a single agent; defaults to **10 threads** (configurable up to **50**), always reporting total vs. returned thread counts.
+* **Archiving**: Excludes archived projects and archived threads by default, with an option to include archived threads.
+* **Per-Participant Fields**: Mirrors the self-work metrics computed per participant: agent ID and name, last activity timestamp, completed turns, truncated latest reply (~320 characters), open incoming/outgoing handoff counts, and changed file count with sample paths.
+
+### 5.4 Cross-Thread Public Transcript (Project Lead Only)
+
+Allows the Project Lead to read the public conversation (human messages and published agent replies) of any task thread in the current project.
+
+* **Pagination**: Fixed at **8 published messages** per page, fetching the newest page first and paging backward chronologically.
+* **Privacy Boundary**: Cross-thread reading covers task threads in the Lead's project only—never other agents' direct chats. Current-thread history remains readable to all participants in that thread (including the Lead's own direct chat). See [Thread Conversations, Agent Sessions, and Mention Routing](THREAD_CONVERSATION_DESIGN.md).
+
+### 5.5 Authorization and Scoping
+
+* Self-work detail requires that the calling agent actually participated in the requested thread.
+* Coordinator capabilities verify the caller's current Lead role and active project on every request.
+* Public transcript reading strictly honors the active turn's project scope and keeps teammates' direct chats private.
+* Explicit referenced-session reads retain their own access policies.
 
 ---
 
-## 8. Extension Points (out of scope here)
+## 6. Context Budget & Efficiency
 
-The same derived projection can later feed proactive digests, notifications, or a rendered dashboard, but those require their own design documents because they change the delivery model, token budget, and authorization. This document intentionally excludes them; every capability here is pull-based and read-only.
+1. **Pull-based, not upfront injection.** Awareness is delivered only through explicit on-demand inspection so base turn instructions remain lean and consistent.
+2. **Bounded overview.** Both self and project overviews return fixed fields with ~320-character text caps and explicit thread limits, keeping cost predictable regardless of project size.
+3. **Paged detail.** Own-thread detail caps at 40 messages; public transcript reads always return at most 8 messages per page.
+4. **Optional single-line cue.** When an agent has actionable cross-thread items (such as an open incoming handoff or a thread waiting on a teammate), or when the Lead has active threads and open handoffs in the project, turn notes may include one brief line inviting a summary check—carrying counts only, never transcript content.
+5. **No background cost.** Neither view is polled or pushed proactively. Tokens are spent only when an agent or Lead chooses to inspect.
+
+---
+
+## 7. Boundaries and Relationship to Other Capabilities
+
+* **Explicitly Referenced Sessions** remain the mechanism for reading other threads or external sessions referenced by `@` in a message under their own access policy. Own-thread detail is intentionally narrower (self-authored or self-addressed only) and works inside any participated thread.
+* **Per-Thread Native Sessions** already provide in-thread conversational continuity. Work awareness strictly bridges the cross-thread gap.
+* **Agent Memory (`IDENTITY.md`, `MEMORY.md`)** remains agent-global. Work awareness is a derived read view and never introduces thread-scoped memory or a competing store.
+* **Lead Distinction Is Capability-Only.** Self-awareness capabilities are identical for every agent. The Project Lead additionally receives the two project-scoped inspection capabilities—with no separate Lead context bloat and no background push channel.
+
+---
+
+## 8. Out of Scope (Future Extensions)
+
+The same derived view can later support proactive digests, scheduled summaries, or dedicated progress dashboards, but those require separate product designs because they alter the delivery model, token budget, and notification behavior. Every capability defined here is strictly pull-based and read-only.

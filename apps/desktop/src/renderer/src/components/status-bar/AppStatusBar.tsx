@@ -1,5 +1,8 @@
 import { useMemo } from 'react'
+import { refreshDomainMapViaLearn } from '@/app-shell/growth-sync'
+import { StatusBarGrowthNotiButton } from '@/components/growth/StatusBarGrowthNotiButton'
 import { useEngineQuotaStore } from '@/state/engine-quota-store'
+import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { EngineQuotaPopover } from './EngineQuotaPopover'
 import { useResetCountdown } from './use-reset-countdown'
@@ -22,16 +25,21 @@ export function AppStatusBar() {
   )
   const now = useResetCountdown(resetTimestamps)
 
-  if (!bootstrapped || visibleQuotas.length === 0) {
+  if (!bootstrapped) {
     return null
   }
 
   return (
     <footer className="flex h-6 min-h-[24px] shrink-0 items-center justify-between border-t border-border/80 bg-sidebar/80 px-2 text-[11px] whitespace-nowrap select-none dark:bg-background">
       <div className="flex min-w-0 items-center gap-2 overflow-hidden">
-        <EngineQuotaPopover quotas={visibleQuotas} now={now} />
+        {visibleQuotas.length > 0 && <EngineQuotaPopover quotas={visibleQuotas} now={now} />}
       </div>
-      <div className="shrink-0" />
+      <div className="flex shrink-0 items-center gap-1">
+        <StatusBarGrowthNotiButton
+          onOpenDomainMap={(projectId) => useUiShellStore.getState().openDomainMap(projectId)}
+          onRefreshViaLearn={refreshDomainMapViaLearn}
+        />
+      </div>
     </footer>
   )
 }

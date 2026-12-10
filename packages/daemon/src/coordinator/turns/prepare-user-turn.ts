@@ -2,12 +2,56 @@ import {
   displayStructuredAgentMentions,
   type Agent,
   type Project,
+  type SendMessageInput,
   type Thread
 } from '@cowoo/shared'
-import { buildLearnPrompt, extractLearnCommand } from '../../agents/learn-prompt.js'
+import {
+  buildLearnPrompt,
+  extractDistillCommand,
+  extractLearnCommand
+} from '../../agents/learn-prompt.js'
+import { resolveHumanMessageRecipients } from '../../chat/messages/agent-message-recipients.js'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
 import { resolveTurnAttachments } from '../../workspace/thread-attachments.js'
 import type { EnqueueTurnInput } from './thread-turn-queue.js'
+import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
+
+export function tryDispatchDistillCommand(
+  deps: Pick<ThreadTurnRunnerDeps, 'distillationCoordinator' | 'log'>,
+  thread: Thread,
+  teammates: readonly Agent[],
+  input: SendMessageInput & { readonly origin?: unknown; readonly forceTargetAgentId?: boolean }
+): boolean {
+  const distillCommand = extractDistillCommand(
+    displayStructuredAgentMentions(input.content),
+    teammates.map(({ name }) => name)
+  )
+  if (!distillCommand) return false
+  if (!deps.distillationCoordinator) return true
+
+  const resolvedTargets = thread.directAgentId
+    ? teammates.filter((item) => item.id === thread.directAgentId)
+    : input.origin || input.forceTargetAgentId
+      ? (input.targetAgentIds?.length ? input.targetAgentIds : [input.targetAgentId])
+          .map((id) => teammates.find((item) => item.id === id))
+          .filter((item): item is Agent => Boolean(item))
+      : resolveHumanMessageRecipients(input.content, teammates)
+  const targetAgentId = resolvedTargets[0]?.id
+  void deps.distillationCoordinator
+    .distillThreadNow(thread.id, {
+      ...(targetAgentId ? { agentId: targetAgentId } : {}),
+      ...(distillCommand.focus ? { focus: distillCommand.focus } : {})
+    })
+    .catch((error) => {
+      deps.log?.({
+        event: 'distillation_failed',
+        threadId: thread.id,
+        agentId: targetAgentId,
+        code: error instanceof Error ? error.message : String(error)
+      })
+    })
+  return true
+}
 
 export function prepareUserTurn(
   paths: CowooPaths,
@@ -27,7 +71,11 @@ export function prepareUserTurn(
 
   return {
     ...context,
-    prompt: learnFocus ? buildLearnPrompt(context.agent.name, learnFocus) : item.content,
+    prompt: learnFocus
+      ? buildLearnPrompt(context.agent.name, learnFocus, {
+          isProjectManager: context.agent.id === context.project.managerAgentId
+        })
+      : item.content,
     createdAt,
     triggerMessageId: item.triggerMessageId,
     otherMentionedAgents: item.otherMentionedAgents,

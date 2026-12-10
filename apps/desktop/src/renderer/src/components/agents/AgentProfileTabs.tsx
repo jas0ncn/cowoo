@@ -1,10 +1,11 @@
-import { Brain, Clock, FileText, Plug } from 'lucide-react'
+import { Brain, Clock, FileText, Plug, Sparkles } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentAutomationsPanel } from '@/components/automations/AgentAutomationsPanel'
 import { cn } from '@/lib/class-names'
 import { AgentMemoryPanel } from './AgentMemoryPanel'
+import { AgentSkillsPanel } from './AgentSkillsPanel'
 
 // Shared with the basic-info block so every column edge lines up.
 export const PROFILE_COLUMN = 'mx-auto w-full max-w-3xl'
@@ -27,6 +28,7 @@ export function AgentProfileTabs({
   const tabs = [
     { value: 'identity', label: t('agent.tabIdentity', 'Identity'), icon: FileText },
     { value: 'memory', label: t('agent.tabMemory', 'Memory'), icon: Brain },
+    { value: 'skills', label: t('agent.tabSkills', 'Skills'), icon: Sparkles },
     { value: 'automations', label: t('agent.tabAutomations', 'Automations'), icon: Clock },
     ...(connector
       ? [{ value: 'connectors', label: t('settings.connectorsNav', 'Connectors'), icon: Plug }]
@@ -66,7 +68,10 @@ export function AgentProfileTabs({
       </Tabs.Content>
       {/* forceMount keeps the memory editor's pending autosave alive across tab switches. */}
       <Tabs.Content value="memory" forceMount className={cn(panelClass, 'flex min-h-80 flex-col')}>
-        <AgentMemoryPanel agentId={agentId} />
+        <AgentMemoryPanel agentId={agentId} projectId={projectId} />
+      </Tabs.Content>
+      <Tabs.Content value="skills" className={cn(panelClass, 'flex min-h-80 flex-col')}>
+        <AgentSkillsPanel agentId={agentId} />
       </Tabs.Content>
       <Tabs.Content value="automations" className={cn(panelClass, PROFILE_COLUMN)}>
         <AgentAutomationsPanel projectId={projectId} agentId={agentId} />

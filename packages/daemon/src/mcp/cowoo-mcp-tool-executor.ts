@@ -27,12 +27,8 @@ import { rowToAgent, type AgentRow } from '../db/row-mappers.js'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import {
   COWOO_MCP_TOOL_NAMES,
-  DeleteMemoryToolInputSchema,
-  ReadMemoryToolInputSchema,
   SetThreadTitleInputSchema,
-  SetupThreadWorktreeToolInputSchema,
-  UpdateIdentityToolInputSchema,
-  WriteMemoryToolInputSchema
+  SetupThreadWorktreeToolInputSchema
 } from './cowoo-mcp-contract.js'
 import {
   BASE_COWOO_MCP_TOOLS,
@@ -54,6 +50,7 @@ import {
 import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { hasThreadAttachments } from '../workspace/thread-attachments.js'
+import { executeGrowthMcpTool, isGrowthMcpTool, type GrowthMcpDeps } from './growth-mcp-tools.js'
 
 export type { CowooMcpToolDefinition } from './cowoo-mcp-tool-catalog.js'
 
@@ -69,7 +66,7 @@ export interface CowooMcpToolResult {
   readonly content: ReadonlyArray<{ readonly type: 'text'; readonly text: string }>
 }
 
-export interface CowooMcpExecutorDeps extends ConnectorMcpDeps {
+export interface CowooMcpExecutorDeps extends ConnectorMcpDeps, GrowthMcpDeps {
   readonly repository?: ProjectRepository
   readonly getActiveTurnTrigger?: (caller: CowooMcpCallerContext) => string | undefined
   readonly listWorkingAgents?: (caller: CowooMcpCallerContext) => readonly WorkingAgentItem[]
@@ -176,6 +173,9 @@ export async function executeCowooMcpTool(
     if (isConnectorMcpTool(toolName)) {
       return executeConnectorMcpTool(deps, caller, toolName, rawArgs)
     }
+    if (isGrowthMcpTool(toolName)) {
+      return await executeGrowthMcpTool(deps, caller, callerAgent, toolName, rawArgs)
+    }
     switch (toolName) {
       case COWOO_MCP_TOOL_NAMES.setThreadTitle: {
         const parsed = SetThreadTitleInputSchema.safeParse(rawArgs)
@@ -184,60 +184,6 @@ export async function executeCowooMcpTool(
         return deps.onSetThreadTitle?.(caller, parsed.data.title)
           ? textResult('Thread title saved.')
           : textResult('Title unavailable or unchanged.')
-      }
-      case COWOO_MCP_TOOL_NAMES.updateIdentity: {
-        const parsed = UpdateIdentityToolInputSchema.safeParse(rawArgs)
-        if (!parsed.success) {
-          return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-        }
-        await deps.memoryStore.writeIdentity(callerAgent, parsed.data.identity_md)
-        deps.db
-          .prepare('UPDATE agents SET scope_summary = ?, updated_at = ? WHERE id = ?')
-          .run(parsed.data.scope_summary, Date.now(), callerAgent.id)
-        deps.onIdentityUpdated?.(callerAgent.id, parsed.data.scope_summary)
-        return textResult(
-          `Identity updated for "${callerAgent.name}". Project Roster scope_summary is now: "${parsed.data.scope_summary}".`
-        )
-      }
-
-      case COWOO_MCP_TOOL_NAMES.writeMemory: {
-        const parsed = WriteMemoryToolInputSchema.safeParse(rawArgs)
-        if (!parsed.success) return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-        const topic = parsed.data.topic.toLowerCase()
-        if (topic === 'index' || topic === 'memory') {
-          await deps.memoryStore.writeMemoryIndex(callerAgent, parsed.data.content)
-          return textResult(`Updated MEMORY.md index for "${callerAgent.name}".`)
-        }
-        await deps.memoryStore.writeTopicMemory(callerAgent, topic, parsed.data.content)
-        return textResult(`Saved memory topic "${topic}" for "${callerAgent.name}".`)
-      }
-
-      case COWOO_MCP_TOOL_NAMES.readMemory: {
-        const parsed = ReadMemoryToolInputSchema.safeParse(rawArgs)
-        if (!parsed.success) return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-        const topic = parsed.data.topic.toLowerCase()
-        const content =
-          topic === 'index' || topic === 'memory'
-            ? await deps.memoryStore.readMemoryIndex(callerAgent)
-            : await deps.memoryStore.readTopicMemory(callerAgent, topic)
-        return textResult(content || `No memory found for topic "${topic}".`)
-      }
-
-      case COWOO_MCP_TOOL_NAMES.listMemories: {
-        const hasIndex = (await deps.memoryStore.readMemoryIndex(callerAgent)).length > 0
-        const topics = await deps.memoryStore.listTopics(callerAgent)
-        return textResult(JSON.stringify({ hasIndex, topics }))
-      }
-
-      case COWOO_MCP_TOOL_NAMES.deleteMemory: {
-        const parsed = DeleteMemoryToolInputSchema.safeParse(rawArgs)
-        if (!parsed.success) return textResult(`Invalid arguments: ${parsed.error.message}`, true)
-        const removed = await deps.memoryStore.deleteTopicMemory(callerAgent, parsed.data.topic)
-        return textResult(
-          removed
-            ? `Deleted memory topic "${parsed.data.topic}".`
-            : `Memory topic "${parsed.data.topic}" did not exist.`
-        )
       }
 
       case COWOO_MCP_TOOL_NAMES.createAgent: {

@@ -19,6 +19,7 @@ import {
 import { ProjectAlreadyExistsError } from '../db/project-conflict.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { UnsupportedReasoningError } from '@cowoo/agent-engine'
+import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { projectFamiliarizationPrompt } from '../agents/project-manager.js'
@@ -40,13 +41,16 @@ export function registerWorkspaceRoutes(
     readonly db: DatabaseSync
     readonly repository: ProjectRepository
     readonly memoryStore: AgentMemoryStore
+    readonly growthStore?: AgentGrowthStore
     readonly turnRunner: ThreadTurnRunner
     readonly connectorManager?: ConnectorManager
     readonly selectManagerEngine: () => Promise<EngineKind>
     readonly broadcast: (event: DaemonWsEvent) => void
   }
 ): void {
-  const { repository, memoryStore, broadcast } = deps
+  const { repository, memoryStore, broadcast, growthStore } = deps
+  const mutateAssets = <T>(write: () => Promise<T>) =>
+    growthStore ? growthStore.withAssetMutation(write) : write()
 
   app.get('/api/projects', (c) => {
     return c.json({ projects: repository.listProjects() })
@@ -231,15 +235,17 @@ export function registerWorkspaceRoutes(
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
-    if (parsed.data.identityMd !== undefined) {
-      await memoryStore.writeIdentity(agent, parsed.data.identityMd)
-    }
-    if (parsed.data.memoryIndexMd !== undefined) {
-      await memoryStore.writeMemoryIndex(agent, parsed.data.memoryIndexMd)
-    }
-    if (parsed.data.scopeSummary !== undefined) {
-      repository.updateAgentScopeSummary(agent.id, parsed.data.scopeSummary)
-    }
+    await mutateAssets(async () => {
+      if (parsed.data.identityMd !== undefined) {
+        await memoryStore.writeIdentity(agent, parsed.data.identityMd)
+      }
+      if (parsed.data.memoryIndexMd !== undefined) {
+        await memoryStore.writeMemoryIndex(agent, parsed.data.memoryIndexMd)
+      }
+      if (parsed.data.scopeSummary !== undefined) {
+        repository.updateAgentScopeSummary(agent.id, parsed.data.scopeSummary)
+      }
+    })
     const updated = repository.getAgentById(agent.id) ?? agent
     return c.json({
       agent: updated,
@@ -266,7 +272,9 @@ export function registerWorkspaceRoutes(
     const parsed = TopicMemoryBodySchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      await memoryStore.writeTopicMemory(agent, c.req.param('topic'), parsed.data.content)
+      await mutateAssets(() =>
+        memoryStore.writeTopicMemory(agent, c.req.param('topic'), parsed.data.content)
+      )
       return c.json({ ok: true })
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
