@@ -4,6 +4,7 @@ import { memo, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/class-names'
 import { useHiddenTaskThreadsStatus } from '@/state/thread-status-hooks'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { ArchivedThreadSection } from './ArchivedThreadSection'
@@ -81,13 +82,13 @@ export const ProjectThreadList = memo(function ProjectThreadList({
         <Button
           variant="ghost-sidebar"
           size="xs"
-          className="w-full justify-start pl-0 text-muted-foreground/70"
+          className={cn('relative w-full text-muted-foreground/70', hasHiddenSignals && 'px-14')}
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => useWorkspaceStore.getState().toggleProjectThreadList(projectId)}
         >
           <Chevron aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate text-left">
+          <span className="min-w-0 truncate">
             {expanded
               ? t('sidebar.collapseThreads', 'Collapse thread list')
               : t('sidebar.expandThreads', 'Show all threads')}
@@ -97,7 +98,7 @@ export const ProjectThreadList = memo(function ProjectThreadList({
               <TooltipTrigger asChild>
                 <span
                   aria-label={hiddenTooltip}
-                  className="ml-auto flex shrink-0 items-center gap-1"
+                  className="absolute inset-y-0 end-2 flex items-center gap-1"
                 >
                   {waitingCount > 0 && <WaitingAlertBadge />}
                   {unreadCount > 0 && <UnreadCountBadge count={unreadCount} variant="soft" />}
