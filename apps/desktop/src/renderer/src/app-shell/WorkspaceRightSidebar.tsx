@@ -1,3 +1,4 @@
+import { AgentProfileTab } from '@/components/agents/AgentProfileTab'
 import { BrowserPanel } from '@/components/browser/BrowserPanel'
 import { FloatingFileTree } from '@/components/files/FloatingFileTree'
 import { WorkspaceFilePanel } from '@/components/files/WorkspaceFilePanel'
@@ -10,6 +11,7 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GitDiffDrawer } from '@/components/thread/GitDiffDrawer'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/class-names'
 import { EMPTY_TABS, isRightSidebarVisible, sidebarDrawer } from '@/state/right-sidebar-session'
 import { parseSidebarScope, useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -36,7 +38,11 @@ export function WorkspaceRightSidebar() {
   const { toolTabs: tabs, activeToolTab: active } = session
   const open = useUiShellStore((s) => isRightSidebarVisible(s.rightSidebarOpen, session))
   const overlayOccluded = useUiShellStore(
-    (s) => s.settingsOpen || s.welcomeOpen || s.projectEditor !== null || s.agentEditor !== null
+    (s) =>
+      s.settingsOpen ||
+      s.welcomeOpen ||
+      s.projectEditor !== null ||
+      s.agentCreationProjectId !== null
   )
   const { width, isResizing, startResize, resize } = useSidebarResize('right')
   const current = tabs.find((tab) => toolTabId(tab) === active)
@@ -146,7 +152,8 @@ export function WorkspaceRightSidebar() {
             const visible = owner === scope
             const id = toolTabId(tab)
             const selected = visible && open && active === id
-            if (tab.kind === 'file' ? !selected && !tab.dirty : !visible) return []
+            if (tab.kind === 'file' ? !selected && !tab.dirty : !visible && tab.kind !== 'agent')
+              return []
             if (tab.kind === 'browser' && !selected) return []
             const panelKey = JSON.stringify([group.mountKey ?? owner, id])
             return (
@@ -154,10 +161,15 @@ export function WorkspaceRightSidebar() {
                 key={panelKey}
                 value={visible ? id : panelKey}
                 forceMount
-                className="min-h-0 flex-1 overflow-auto bg-background outline-none data-[state=inactive]:hidden"
+                className={cn(
+                  'min-h-0 flex-1 overflow-auto bg-background outline-none data-[state=inactive]:hidden',
+                  tab.kind === 'agent' && 'flex flex-col'
+                )}
               >
                 {tab.kind === 'file' ? (
                   <WorkspaceFilePanel tab={tab} scope={owner} />
+                ) : tab.kind === 'agent' ? (
+                  <AgentProfileTab tab={tab} scope={owner} />
                 ) : tab.kind === 'git-diff' ? (
                   <GitDiffTabPanel tab={tab} active={selected} />
                 ) : tab.kind === 'browser' ? (

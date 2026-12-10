@@ -74,6 +74,34 @@ it('temporarily reveals file previews even when the session already has other ta
   ).toBe(true)
 })
 
+it('combines temporary drawers and agent tabs without restoring the editor on restart', () => {
+  const ui = shell.getState()
+  const ref = { projectId: 'project', agentId: 'agent' }
+  const editor = toolTabId({ kind: 'agent', ...ref })
+  ui.toggleRightSidebar()
+  ui.setSidebarDrawer('changes')
+  ui.inspectAgent(ref)
+  expect(isRightSidebarVisible(false, shell.getState().sessions[a])).toBe(true)
+  expect(shell.getState().sessions[a]?.activeToolTab).toBe(editor)
+  expect(restoreRightSidebar(localStorage)).toEqual({
+    rightSidebarOpen: false,
+    sessions: { [a]: { activeToolTab: 'home', toolTabs: [] } }
+  })
+  ui.setAgentTabBusy(editor, a, true)
+  ui.inspectAgent(ref)
+  expect(shell.getState().sessions[a]?.toolTabs).toEqual([{ kind: 'agent', ...ref, busy: true }])
+  ui.setSidebarDrawer(null)
+  expect(isRightSidebarVisible(false, shell.getState().sessions[a])).toBe(true)
+  context.key = b
+  ui.inspectAgent(ref)
+  ui.closeTool(editor, a)
+  expect(isRightSidebarVisible(false, shell.getState().sessions[a])).toBe(false)
+  expect(isRightSidebarVisible(false, shell.getState().sessions[b])).toBe(true)
+  ui.toggleRightSidebar()
+  expect(isRightSidebarVisible(false, shell.getState().sessions[b])).toBe(false)
+  expect(shell.getState().sessions[b]?.activeToolTab).toBe(editor)
+})
+
 it('shows a drawer only when the session explicitly opened it, ignoring pinned preferences', () => {
   localStorage.setItem('cowoo.changesDrawer.pinned', 'true')
   localStorage.setItem('cowoo.fileTree.pinned', 'true')

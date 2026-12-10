@@ -1,5 +1,5 @@
 import { formatBrowserDisplayHost } from '@cowoo/shared'
-import { FileDiff, FileText, Globe, X } from 'lucide-react'
+import { FileDiff, FileText, Globe, Settings2, X } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { memo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -17,18 +17,22 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
 }) {
   const { t } = useTranslation()
   const name = useWorkspaceStore((s) =>
-    tab.kind === 'changes'
-      ? s.threadsByProject[tab.projectId]?.find((thread) => thread.id === tab.threadId)?.title
-      : tab.kind === 'file'
-        ? (tab.displayName ?? tab.path.split(/[\\/]/).pop())
-        : tab.kind === 'git-diff'
-          ? tab.path.split(/[\\/]/).pop()
-          : tab.title || formatBrowserDisplayHost(tab.url).host
+    tab.kind === 'agent'
+      ? s.agentsByProject[tab.projectId]?.find((agent) => agent.id === tab.agentId)?.name
+      : tab.kind === 'changes'
+        ? s.threadsByProject[tab.projectId]?.find((thread) => thread.id === tab.threadId)?.title
+        : undefined
   )
   const label =
-    tab.kind === 'changes'
-      ? t('diff.title')
-      : (name ?? (tab.kind === 'file' || tab.kind === 'git-diff' ? tab.path : tab.url))
+    tab.kind === 'agent'
+      ? (name ?? t('agent.configure'))
+      : tab.kind === 'changes'
+        ? t('diff.title')
+        : tab.kind === 'browser'
+          ? tab.title || formatBrowserDisplayHost(tab.url).host
+          : ((tab.kind === 'file' ? tab.displayName : undefined) ??
+            tab.path.split(/[\\/]/).pop() ??
+            tab.path)
   const title =
     tab.kind === 'file'
       ? tab.path
@@ -72,6 +76,8 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
             ) : (
               <Globe />
             )
+          ) : tab.kind === 'agent' ? (
+            <Settings2 />
           ) : (
             <FileDiff />
           )}
@@ -85,6 +91,7 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
         size="icon-xs"
         variant="ghost"
         aria-label={t('sidebar.closeTab', { name: title })}
+        disabled={tab.kind === 'agent' && tab.busy}
         onClick={() => {
           if (tab.kind !== 'file' || !tab.dirty || window.confirm(t('files.discard')))
             useUiShellStore.getState().closeTool(id)

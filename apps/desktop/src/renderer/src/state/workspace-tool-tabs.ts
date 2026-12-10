@@ -32,7 +32,15 @@ export type WorkspaceBrowserTab = {
   faviconUrl?: string | null
 }
 
+export type WorkspaceAgentTab = {
+  kind: 'agent'
+  projectId: string
+  agentId: string
+  busy?: boolean
+}
+
 export type WorkspaceToolTab =
+  | WorkspaceAgentTab
   | WorkspaceFileTab
   | WorkspaceGitDiffTab
   | WorkspaceBrowserTab
@@ -43,6 +51,7 @@ export function toolTabId(tab: WorkspaceToolTab): string {
   if (tab.kind === 'git-diff')
     return JSON.stringify(['git-diff', tab.threadId, tab.repoId, tab.section, tab.path])
   if (tab.kind === 'browser') return `browser/${tab.tabId}`
+  if (tab.kind === 'agent') return JSON.stringify(['agent', tab.projectId, tab.agentId])
   return `changes/${tab.threadId}`
 }
 
@@ -63,7 +72,9 @@ export function openToolTab(state: WorkspaceTabs, tab: WorkspaceToolTab): Worksp
       (existing.kind === 'file' && tab.kind === 'file') ||
       (existing.kind === 'git-diff' && tab.kind === 'git-diff')
         ? { ...existing, ...tab }
-        : tab
+        : tab.kind === 'agent'
+          ? existing
+          : tab
     return {
       activeToolTab: id,
       toolTabs: state.toolTabs.map((item) => (item === existing ? next : item))

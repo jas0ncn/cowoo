@@ -36,7 +36,8 @@ export interface SidebarTabsState {
   pinGitDiffTab(id: string): void
   openTool(tab: WorkspaceToolTab, scope?: string): void
   selectToolTab(id: string): void
-  closeTool(id: string): void
+  closeTool(id: string, scope?: string): void
+  setAgentTabBusy(id: string, scope: string, busy: boolean): void
   removeSidebarSessions(projectId: string, threadId?: string): void
   promoteDirectSidebar(projectId: string, agentId: string, threadId: string): void
 }
@@ -134,7 +135,7 @@ export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsSt
     pinGitDiffTab: (id) => patch(currentSidebarKey(), id, { pinned: true }),
     openTool: (
       tab,
-      scope = tab.kind !== 'browser' && tab.threadId
+      scope = 'threadId' in tab && tab.threadId
         ? sidebarKey(tab.projectId, tab.threadId)
         : currentSidebarKey()
     ) => change(scope, (s) => openToolTab(s, tab), toolTabId(tab)),
@@ -144,8 +145,9 @@ export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsSt
           ? { ...s, activeToolTab: id }
           : s
       ),
-    closeTool: (id) =>
-      change(currentSidebarKey(), (s) => {
+    setAgentTabBusy: (id, scope, busy) => patch(scope, id, { busy }),
+    closeTool: (id, scope = currentSidebarKey()) =>
+      change(scope, (s) => {
         const tab = s.toolTabs.find((t) => toolTabId(t) === id)
         if (!tab) return s
         if (tab.kind === 'browser') void window.cowooDesktop?.browser.closeTab(tab.tabId)

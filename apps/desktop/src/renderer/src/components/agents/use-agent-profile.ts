@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { DaemonRequestError, daemonFetch } from '@/lib/daemon-client'
 import { useLatestCallback } from '@/lib/use-latest-callback'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
-import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import {
   agentProfileReducer,
@@ -17,7 +16,7 @@ import {
 } from './agent-profile-state'
 import { modelReasoningControl } from './model-reasoning'
 
-export function useAgentProfile(projectId: string, agentId?: string) {
+export function useAgentProfile(projectId: string, agentId: string | undefined, close: () => void) {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const original = useWorkspaceStore((s) =>
     s.agentsByProject[projectId]?.find((a) => a.id === agentId)
@@ -50,7 +49,7 @@ export function useAgentProfile(projectId: string, agentId?: string) {
   )
 
   useEffect(() => {
-    if (!daemon || !agentId) return
+    if (!daemon || !agentId || baseline.current) return
     let active = true
     void daemonFetch<ProfileMemory>(daemon, `/api/agents/${agentId}/memory`)
       .then((data) => {
@@ -65,8 +64,6 @@ export function useAgentProfile(projectId: string, agentId?: string) {
       active = false
     }
   }, [daemon, agentId])
-
-  const close = useUiShellStore((s) => s.closeAgentEditor)
 
   const save = useLatestCallback(async (welcomeMessage: string) => {
     if (!daemon || !state.ready || state.saving || !selectedEngine) return
@@ -217,7 +214,6 @@ export function useAgentProfile(projectId: string, agentId?: string) {
     ready: state.ready,
     saving: state.saving,
     error: state.error,
-    close,
     save
   }
 }

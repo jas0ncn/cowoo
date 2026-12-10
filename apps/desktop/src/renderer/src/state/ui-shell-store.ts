@@ -23,11 +23,6 @@ export type ProjectEditorTarget =
   | { readonly mode: 'create' }
   | { readonly mode: 'edit'; readonly projectId: string }
 
-export interface AgentEditorTarget {
-  projectId: string
-  agentId?: string
-}
-
 export interface AgentConnectorTarget {
   readonly projectId: string
   readonly agentId: string
@@ -64,10 +59,10 @@ export interface UiShellState extends SidebarTabsState {
   projectConnectorId: string | null
   openProjectConnector(projectId: string): void
   closeProjectConnector(): void
+  agentCreationProjectId: string | null
   openCreateAgent(projectId: string): void
-  agentEditor: AgentEditorTarget | null
-  inspectAgent(ref: Required<AgentEditorTarget>): void
-  closeAgentEditor(): void
+  closeAgentCreation(): void
+  inspectAgent(ref: { projectId: string; agentId: string }): void
   agentConnector: AgentConnectorTarget | null
   openAgentConnector(projectId: string, agentId: string): void
   closeAgentConnector(): void
@@ -116,10 +111,10 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   projectConnectorId: null,
   openProjectConnector: (projectConnectorId) => set({ projectConnectorId }),
   closeProjectConnector: () => set({ projectConnectorId: null }),
-  agentEditor: null,
-  openCreateAgent: (projectId) => set({ agentEditor: { projectId } }),
-  inspectAgent: (ref) => set({ agentEditor: ref }),
-  closeAgentEditor: () => set({ agentEditor: null }),
+  agentCreationProjectId: null,
+  openCreateAgent: (projectId) => set({ agentCreationProjectId: projectId }),
+  closeAgentCreation: () => set({ agentCreationProjectId: null }),
+  inspectAgent: (ref) => get().openTool({ kind: 'agent', ...ref }),
   agentConnector: null,
   openAgentConnector: (projectId, agentId) => set({ agentConnector: { projectId, agentId } }),
   closeAgentConnector: () => set({ agentConnector: null })

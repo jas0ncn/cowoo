@@ -40,7 +40,9 @@ export function parseSidebarScope(scope: string): ParsedSidebarScope {
 type RightSidebar = { sessions: Record<string, SidebarSession>; rightSidebarOpen: boolean }
 const storageKey = 'cowoo.rightSidebar'
 
-function isToolTab(value: unknown): value is WorkspaceToolTab {
+type PersistedToolTab = Exclude<WorkspaceToolTab, { kind: 'agent' }>
+
+function isToolTab(value: unknown): value is PersistedToolTab {
   if (!value || typeof value !== 'object' || !('kind' in value)) return false
   if (value.kind === 'browser') {
     return (
@@ -125,7 +127,7 @@ export function restoreRightSidebar(storage: Storage): RightSidebar {
         }
       }
     } else if (Array.isArray(saved.toolTabs)) {
-      const tabs: WorkspaceToolTab[] = saved.toolTabs.filter(isToolTab)
+      const tabs: PersistedToolTab[] = saved.toolTabs.filter(isToolTab)
       const selected = tabs.find((t) => toolTabId(t) === saved.activeToolTab)
       for (const tab of tabs) {
         // Legacy browser tabs have no recorded project or thread.
@@ -143,16 +145,24 @@ export function restoreRightSidebar(storage: Storage): RightSidebar {
 }
 
 export function saveRightSidebar(storage: Storage, { rightSidebarOpen, sessions }: RightSidebar) {
+  const savedSessions = Object.fromEntries(
+    Object.entries(sessions).map(([scope, { toolTabs, activeToolTab }]) => {
+      const tabs = toolTabs.filter((tab) => tab.kind !== 'agent')
+      return [
+        scope,
+        {
+          toolTabs: tabs,
+          activeToolTab: tabs.some((tab) => toolTabId(tab) === activeToolTab)
+            ? activeToolTab
+            : 'home'
+        }
+      ]
+    })
+  )
   storage.setItem(
     storageKey,
-    JSON.stringify({ rightSidebarOpen, sessions }, (key, value) =>
-      key === 'dirty' ||
-      key === 'lineRequest' ||
-      key === 'drawer' ||
-      key === 'mountKey' ||
-      key === 'revealedTools'
-        ? undefined
-        : value
+    JSON.stringify({ rightSidebarOpen, sessions: savedSessions }, (key, value) =>
+      key === 'dirty' || key === 'lineRequest' ? undefined : value
     )
   )
 }
