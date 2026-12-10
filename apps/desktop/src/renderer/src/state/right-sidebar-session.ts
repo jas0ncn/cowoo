@@ -4,6 +4,11 @@ export type SidebarDrawer = 'files' | 'changes' | null
 export interface SidebarSession extends WorkspaceTabs {
   mountKey?: string
   drawer?: SidebarDrawer
+  revealedTools?: string[]
+}
+
+export function isRightSidebarVisible(open: boolean, session?: SidebarSession): boolean {
+  return open || Boolean(session?.revealedTools?.length)
 }
 export function sidebarDrawer(session: SidebarSession): SidebarDrawer {
   return session.drawer ?? null
@@ -141,7 +146,11 @@ export function saveRightSidebar(storage: Storage, { rightSidebarOpen, sessions 
   storage.setItem(
     storageKey,
     JSON.stringify({ rightSidebarOpen, sessions }, (key, value) =>
-      key === 'dirty' || key === 'lineRequest' || key === 'drawer' || key === 'mountKey'
+      key === 'dirty' ||
+      key === 'lineRequest' ||
+      key === 'drawer' ||
+      key === 'mountKey' ||
+      key === 'revealedTools'
         ? undefined
         : value
     )

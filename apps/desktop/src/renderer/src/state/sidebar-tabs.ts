@@ -3,6 +3,7 @@ import type { UiShellState } from './ui-shell-store'
 import { currentSidebarKey } from './sidebar-context'
 import {
   EMPTY_TABS,
+  isRightSidebarVisible,
   restoreRightSidebar,
   sidebarKey,
   type SidebarDrawer,
@@ -67,19 +68,30 @@ export function countDirtyFileTabsForThread(
   return count
 }
 
+const drawerTool = 'drawer'
+
 export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsState> = (
   set,
   get
 ) => {
-  function change(scope: string, update: (tabs: SidebarSession) => SidebarSession, reveal = false) {
+  function change(
+    scope: string,
+    update: (tabs: SidebarSession) => SidebarSession,
+    reveal?: string
+  ) {
     set((s) => {
       const previous = s.sessions[scope] ?? EMPTY_TABS
-      const next = update(previous)
-      if (previous === next) return s
-      return {
-        sessions: { ...s.sessions, [scope]: { ...previous, ...next } },
-        ...(reveal && scope === currentSidebarKey() && { rightSidebarOpen: true })
+      const updated = update(previous)
+      if (previous === updated) return s
+      const next = { ...previous, ...updated }
+      let revealedTools = previous.revealedTools?.filter((id) =>
+        id === drawerTool ? next.drawer : next.toolTabs.some((tab) => toolTabId(tab) === id)
+      )
+      if (reveal && !s.rightSidebarOpen && scope === currentSidebarKey()) {
+        revealedTools ??= []
+        if (!revealedTools.includes(reveal)) revealedTools.push(reveal)
       }
+      return { sessions: { ...s.sessions, [scope]: { ...next, revealedTools } } }
     })
   }
   function patch(scope: string, id: string, values: Partial<WorkspaceToolTab>) {
@@ -95,8 +107,19 @@ export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsSt
   return {
     ...restoreRightSidebar(localStorage),
     setSidebarDrawer: (drawer) =>
-      change(currentSidebarKey(), (s) => ({ ...s, drawer }), Boolean(drawer)),
-    toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
+      change(currentSidebarKey(), (s) => ({ ...s, drawer }), drawer ? drawerTool : undefined),
+    toggleRightSidebar: () =>
+      set((s) => {
+        if (!isRightSidebarVisible(s.rightSidebarOpen, s.sessions[currentSidebarKey()])) {
+          return { rightSidebarOpen: true }
+        }
+        const sessions = { ...s.sessions }
+        for (const [scope, session] of Object.entries(sessions)) {
+          if (session.revealedTools?.length)
+            sessions[scope] = { ...session, revealedTools: undefined }
+        }
+        return { rightSidebarOpen: false, sessions }
+      }),
     openBrowserTab(url, scope = currentSidebarKey()) {
       const tabId = crypto.randomUUID()
       get().openTool({ kind: 'browser', tabId, url }, scope)
@@ -114,7 +137,7 @@ export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsSt
       scope = tab.kind !== 'browser' && tab.threadId
         ? sidebarKey(tab.projectId, tab.threadId)
         : currentSidebarKey()
-    ) => change(scope, (s) => openToolTab(s, tab), true),
+    ) => change(scope, (s) => openToolTab(s, tab), toolTabId(tab)),
     selectToolTab: (id) =>
       change(currentSidebarKey(), (s) =>
         id === 'home' || s.toolTabs.some((t) => toolTabId(t) === id)
@@ -149,6 +172,10 @@ export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsSt
       sessions[target] = {
         ...pending,
         mountKey: key,
+        revealedTools: [
+          ...(existing.revealedTools ?? []).filter((id) => id !== drawerTool),
+          ...(pending.revealedTools ?? [])
+        ],
         toolTabs: [
           ...existing.toolTabs,
           ...pending.toolTabs.filter(

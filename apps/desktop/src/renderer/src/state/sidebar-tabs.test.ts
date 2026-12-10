@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
+  isRightSidebarVisible,
   restoreRightSidebar,
   saveRightSidebar,
   sidebarDrawer,
@@ -51,6 +52,28 @@ it('keeps previews, selections and background browser updates with their owner',
   expect(restored.sessions[a]?.toolTabs[0]).not.toHaveProperty('dirty')
 })
 
+it('temporarily reveals file previews even when the session already has other tabs', () => {
+  const ui = shell.getState()
+  ui.openBrowserTab('https://example.com')
+  ui.toggleRightSidebar()
+  ui.openTool(file)
+  const replacement = { ...file, path: 'replacement.md' }
+  ui.openTool(replacement)
+  expect(isRightSidebarVisible(false, shell.getState().sessions[a])).toBe(true)
+  expect(isRightSidebarVisible(false, shell.getState().sessions[b])).toBe(false)
+  expect(restoreRightSidebar(localStorage).rightSidebarOpen).toBe(false)
+  ui.closeTool(toolTabId(replacement))
+  expect(isRightSidebarVisible(false, shell.getState().sessions[a])).toBe(false)
+  expect(shell.getState().sessions[a]?.toolTabs).toHaveLength(1)
+  ui.toggleRightSidebar()
+  expect(restoreRightSidebar(localStorage).rightSidebarOpen).toBe(true)
+  ui.openTool(file)
+  ui.closeTool(toolTabId(file))
+  expect(
+    isRightSidebarVisible(shell.getState().rightSidebarOpen, shell.getState().sessions[a])
+  ).toBe(true)
+})
+
 it('shows a drawer only when the session explicitly opened it, ignoring pinned preferences', () => {
   localStorage.setItem('cowoo.changesDrawer.pinned', 'true')
   localStorage.setItem('cowoo.fileTree.pinned', 'true')
@@ -89,12 +112,16 @@ it('migrates legacy tabs by workspace and keeps unowned browser tabs in the no-p
 it('moves pending direct tabs to their thread and closes native views on project removal', () => {
   const ui = shell.getState()
   context.key = JSON.stringify(['project', null, 'direct', 'agent'])
+  ui.toggleRightSidebar()
   const direct = ui.openBrowserTab('https://direct.example')
   ui.promoteDirectSidebar('project', 'agent', 'a')
   expect(shell.getState().sessions[a]?.activeToolTab).toBe(`browser/${direct}`)
+  expect(isRightSidebarVisible(false, shell.getState().sessions[a])).toBe(true)
   expect(shell.getState().sessions[context.key]).toBeUndefined()
-  ui.openBrowserTab('https://other.example', sidebarKey('other', 'c'))
+  const other = sidebarKey('other', 'c')
+  ui.openBrowserTab('https://other.example', other)
+  expect(isRightSidebarVisible(false, shell.getState().sessions[other])).toBe(false)
   ui.removeSidebarSessions('project')
-  expect(Object.keys(shell.getState().sessions)).toEqual([sidebarKey('other', 'c')])
+  expect(Object.keys(shell.getState().sessions)).toEqual([other])
   expect(closeTab).toHaveBeenCalledExactlyOnceWith(direct)
 })

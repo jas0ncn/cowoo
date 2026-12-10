@@ -1,6 +1,6 @@
 import { UiLanguageSchema, type UiLanguage } from '@cowoo/shared'
 import { create } from 'zustand'
-import { EMPTY_TABS, saveRightSidebar } from './right-sidebar-session'
+import { EMPTY_TABS, isRightSidebarVisible, saveRightSidebar } from './right-sidebar-session'
 import { useSidebarKey } from './sidebar-context'
 import { createSidebarTabs, type SidebarTabsState } from './sidebar-tabs'
 import { setRendererUiLanguage } from '@/i18n/renderer-i18n'
@@ -128,6 +128,11 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
 export function useCurrentSidebarTabs() {
   const key = useSidebarKey()
   return useUiShellStore((s) => s.sessions[key] ?? EMPTY_TABS)
+}
+
+export function useRightSidebarVisible() {
+  const scope = useSidebarKey()
+  return useUiShellStore((s) => isRightSidebarVisible(s.rightSidebarOpen, s.sessions[scope]))
 }
 
 useUiShellStore.subscribe((state, previous) => {

@@ -10,7 +10,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { FLOATING_CHANGES_ID } from '@/components/git-review/FloatingGitChanges'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { sidebarDrawer } from '@/state/right-sidebar-session'
-import { useCurrentSidebarTabs, useUiShellStore } from '@/state/ui-shell-store'
+import {
+  useCurrentSidebarTabs,
+  useRightSidebarVisible,
+  useUiShellStore
+} from '@/state/ui-shell-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { LocalWorkspaceBadgePopover } from './LocalWorkspaceBadgePopover'
 import { ThreadConnectorPillPopover } from './ThreadConnectorPillPopover'
@@ -27,7 +31,7 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
   const { t } = useTranslation()
   const sidebarOpen = useUiShellStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiShellStore((s) => s.setSidebarOpen)
-  const rightOpen = useUiShellStore((s) => s.rightSidebarOpen)
+  const rightOpen = useRightSidebarVisible()
   const toggleRight = useUiShellStore((s) => s.toggleRightSidebar)
   const rightLabel = t(rightOpen ? 'sidebar.collapseRight' : 'sidebar.expandRight')
   const changesOpen = sidebarDrawer(useCurrentSidebarTabs()) === 'changes'

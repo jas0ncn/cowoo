@@ -10,7 +10,7 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GitDiffDrawer } from '@/components/thread/GitDiffDrawer'
 import { Button } from '@/components/ui/button'
-import { EMPTY_TABS, sidebarDrawer } from '@/state/right-sidebar-session'
+import { EMPTY_TABS, isRightSidebarVisible, sidebarDrawer } from '@/state/right-sidebar-session'
 import { parseSidebarScope, useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
@@ -34,7 +34,7 @@ export function WorkspaceRightSidebar() {
   const sessions = useUiShellStore((s) => s.sessions)
   const session = sessions[scope] ?? EMPTY_TABS
   const { toolTabs: tabs, activeToolTab: active } = session
-  const open = useUiShellStore((s) => s.rightSidebarOpen)
+  const open = useUiShellStore((s) => isRightSidebarVisible(s.rightSidebarOpen, session))
   const overlayOccluded = useUiShellStore(
     (s) => s.settingsOpen || s.welcomeOpen || s.projectEditor !== null || s.agentEditor !== null
   )

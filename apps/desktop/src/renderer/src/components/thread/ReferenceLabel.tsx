@@ -13,7 +13,6 @@ import { useSingleMountName } from '@/components/files/workspace-display-path'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { toolTabId } from '@/state/workspace-tool-tabs'
 import { SessionReferenceChip } from './SessionReferenceChip'
 
 const mentionIcons = {
@@ -137,8 +136,7 @@ export function ReferenceLabel({
         onClick={() => {
           const shell = useUiShellStore.getState()
           if (matchedBrowserTab) {
-            shell.selectToolTab(toolTabId(matchedBrowserTab))
-            if (!shell.rightSidebarOpen) shell.toggleRightSidebar()
+            shell.openTool(matchedBrowserTab, scope)
           } else {
             shell.openBrowserTab(mention.path)
           }

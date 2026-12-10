@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type FocusEvent, type PointerEvent } from 'react'
 import { useGitReviewStore } from '@/state/git-review-store'
-import { useUiShellStore } from '@/state/ui-shell-store'
+import { useRightSidebarVisible } from '@/state/ui-shell-store'
 
 const AUTO_REFRESH_COOLDOWN_MS = 800
 
@@ -15,7 +15,7 @@ export function useChangesAutoRefresh({
   readonly context: string
   readonly activeDiffKey: string | null
 }) {
-  const rightSidebarOpen = useUiShellStore((s) => s.rightSidebarOpen)
+  const rightSidebarOpen = useRightSidebarVisible()
   const hadFocusInsideRef = useRef(false)
 
   const softRefresh = useCallback(() => {

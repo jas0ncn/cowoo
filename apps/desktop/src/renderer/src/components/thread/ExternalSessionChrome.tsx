@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useUiShellStore } from '@/state/ui-shell-store'
+import { useRightSidebarVisible, useUiShellStore } from '@/state/ui-shell-store'
 import { SessionSourceIcon, sessionGroupLabel } from './SessionSourceIcon'
 
 export function ExternalSessionHeader({
@@ -31,7 +31,7 @@ export function ExternalSessionHeader({
   const { t } = useTranslation()
   const sidebarOpen = useUiShellStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiShellStore((s) => s.setSidebarOpen)
-  const rightOpen = useUiShellStore((s) => s.rightSidebarOpen)
+  const rightOpen = useRightSidebarVisible()
   const toggleRight = useUiShellStore((s) => s.toggleRightSidebar)
   const rightLabel = t(rightOpen ? 'sidebar.collapseRight' : 'sidebar.expandRight')
   const sourceLabel = sessionGroupLabel(sessionSourceToGroup(source))
