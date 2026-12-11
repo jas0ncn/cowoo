@@ -46,8 +46,9 @@ export function registerFileBrowserRoutes(
     }
     const project = projectId ? repository.getProjectById(projectId) : null
     const thread = threadId ? repository.getThreadById(threadId) : null
-    if (!project || (threadId && thread?.projectId !== project.id))
+    if (!project || (threadId && thread?.projectId !== project.id)) {
       return c.json({ error: 'Workspace not found' }, 404)
+    }
     return c.json(
       await listSkillCatalog(
         fileWorkspace(paths, project, thread).mounts.map((m) => m.path),
@@ -58,23 +59,30 @@ export function registerFileBrowserRoutes(
 
   app.get('/api/settings/skills/content', async (c) => {
     const path = c.req.query('path') ?? ''
-    if (!path) return c.json({ error: 'Missing skill path' }, 400)
+    if (!path) {
+      return c.json({ error: 'Missing skill path' }, 400)
+    }
     const rawScope = c.req.query('scope')
     const scope = rawScope === 'workspace' ? 'workspace' : 'user'
     try {
       return c.json(await readSkillDocument(path, { scope, isEnabled: isSkillEnabled }))
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         return c.json({ error: 'Skill not found' }, 404)
+      }
       return c.json({ error: error instanceof Error ? error.message : 'Skill unavailable' }, 400)
     }
   })
 
   app.patch('/api/settings/skills', async (c) => {
     const body = await readJsonBody(c)
-    if (!body) return c.json({ error: 'Invalid JSON body' }, 400)
-    const parsed = UpdateSkillEnabledInputSchema.safeParse(body)
-    if (!parsed.success) return c.json({ error: 'Invalid skill toggle payload' }, 400)
+    if (!body.ok) {
+      return body.response
+    }
+    const parsed = UpdateSkillEnabledInputSchema.safeParse(body.data)
+    if (!parsed.success) {
+      return c.json({ error: 'Invalid skill toggle payload' }, 400)
+    }
     const enabled = skillSettings.setEnabled(parsed.data.path, parsed.data.enabled)
     return c.json({ path: parsed.data.path, enabled })
   })
@@ -82,8 +90,9 @@ export function registerFileBrowserRoutes(
     const project = repository.getProjectById(c.req.param('projectId'))
     const threadId = c.req.query('threadId')
     const thread = threadId ? repository.getThreadById(threadId) : null
-    if (!project || (threadId && thread?.projectId !== project.id))
+    if (!project || (threadId && thread?.projectId !== project.id)) {
       return c.json({ error: 'Workspace not found' }, 404)
+    }
     const workspace = fileWorkspace(paths, project, thread)
     const path = c.req.query('path') ?? ''
     try {
@@ -91,18 +100,25 @@ export function registerFileBrowserRoutes(
         if (thread && isThreadArchived(thread)) {
           return c.json({ error: 'Thread is archived.' }, 409)
         }
-        if (!path || c.req.param('operation') !== 'preview')
+        if (!path || c.req.param('operation') !== 'preview') {
           return c.json({ error: 'Invalid file request' }, 400)
+        }
         const body = await readJsonBody(c)
-        if (!body) return c.json({ error: 'Invalid JSON body' }, 400)
-        const parsed = SaveFileInputSchema.safeParse(body)
-        if (!parsed.success) return c.json({ error: 'Invalid file edit' }, 400)
+        if (!body.ok) {
+          return body.response
+        }
+        const parsed = SaveFileInputSchema.safeParse(body.data)
+        if (!parsed.success) {
+          return c.json({ error: 'Invalid file edit' }, 400)
+        }
         const saved = await saveFile(
           workspace,
           path,
           parsed.data,
           async ({ canonicalPath, previousContent }) => {
-            if (!db) return
+            if (!db) {
+              return
+            }
             try {
               await recordHumanFileSaveAttribution(db, {
                 projectId: project.id,
@@ -126,25 +142,34 @@ export function registerFileBrowserRoutes(
           'Content-Security-Policy': "default-src 'none'; sandbox"
         })
       }
-      if (c.req.param('operation') === 'mentions')
+      if (c.req.param('operation') === 'mentions') {
         return c.json(
           await searchWorkspaceMentions(workspace, path, c.req.raw.signal, isSkillEnabled)
         )
-      if (c.req.param('operation') === 'tree')
+      }
+      if (c.req.param('operation') === 'tree') {
         return c.json({ entries: await listWorkspaceDirectory(workspace, path) })
+      }
       if (c.req.param('operation') === 'resolve' && path) {
-        if (path.includes('\0')) return c.json({ error: 'Invalid file path' }, 400)
+        if (path.includes('\0')) {
+          return c.json({ error: 'Invalid file path' }, 400)
+        }
         return c.json({ localPath: resolveWorkspaceFileTargetPath(workspace, path) })
       }
-      if (c.req.param('operation') === 'preview' && path)
+      if (c.req.param('operation') === 'preview' && path) {
         return c.json(await previewFile(workspace, path))
-      if (c.req.param('operation') === 'blame' && path)
+      }
+      if (c.req.param('operation') === 'blame' && path) {
         return c.json(await getWorkspaceFileBlame(workspace, path))
+      }
       return c.json({ error: 'Invalid file request' }, 400)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         return c.json({ error: 'File not found' }, 404)
-      if (error instanceof FileEditConflict) return c.json({ error: error.message }, 409)
+      }
+      if (error instanceof FileEditConflict) {
+        return c.json({ error: error.message }, 409)
+      }
       return c.json({ error: error instanceof Error ? error.message : 'File unavailable' }, 400)
     }
   })
@@ -153,12 +178,17 @@ export function registerFileBrowserRoutes(
     const project = repository.getProjectById(c.req.param('projectId'))
     const threadId = c.req.query('threadId')
     const thread = threadId ? repository.getThreadById(threadId) : null
-    if (!project || (threadId && thread?.projectId !== project.id))
+    if (!project || (threadId && thread?.projectId !== project.id)) {
       return c.json({ error: 'Workspace not found' }, 404)
+    }
     const body = await readJsonBody(c)
-    if (!body.ok) return body.response
+    if (!body.ok) {
+      return body.response
+    }
     const parsed = WorkspaceFileWatchInputSchema.safeParse(body.data)
-    if (!parsed.success) return c.json({ error: 'Invalid watch request' }, 400)
+    if (!parsed.success) {
+      return c.json({ error: 'Invalid watch request' }, 400)
+    }
     const workspace = fileWorkspace(paths, project, thread)
     const watchId = await fileWatcher.subscribe({
       projectId: project.id,
