@@ -32,6 +32,21 @@ it('adds one button per code block without adding one to inline code or front ma
   expect(html).toContain('<code>  const x = 1\n</code>')
 })
 
+it('locates rendered text, formatted selections, and individual code lines in the source', () => {
+  const html = renderToStaticMarkup(
+    createElement(FileMarkdown, {
+      text: '# Title\n\nFirst line\nsecond **highlight**\n\n```js\none\ntwo\n```',
+      sourceLines: true,
+      path: 'note.md',
+      projectId: 'p',
+      threadId: 't'
+    })
+  )
+  expect(html).toContain('data-source-line="4">second ')
+  expect(html).toContain('data-source-line="4">highlight')
+  expect(html).toContain('data-source-line="8">two\n')
+})
+
 it('keeps the original code text when chat prepares workspace references', () => {
   const { text, pre } = prepareUserMessageMarkdown('    @[file:src%2Fmain.ts]')
   const html = renderToStaticMarkup(

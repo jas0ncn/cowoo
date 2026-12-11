@@ -118,6 +118,8 @@
     "projectSummaryUnreadBreakdown": "{{total}} непрочит. ({{task}} в задачах, {{direct}} в личных)"
   },
   "files": {
+    "selectionComment": "Комментарий",
+    "addCommentToMessage": "Добавить в сообщение",
     "frontmatter": "Метаданные документа (YAML)",
     "pin": "Закрепить дерево файлов",
     "unpin": "Открепить дерево файлов",

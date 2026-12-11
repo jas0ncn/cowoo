@@ -112,6 +112,8 @@
     "projectSummaryUnreadBreakdown": "{{total}} unread ({{task}} task, {{direct}} direct)"
   },
   "files": {
+    "selectionComment": "Comment",
+    "addCommentToMessage": "Add to message",
     "frontmatter": "Document metadata (YAML)",
     "pin": "Pin file tree",
     "unpin": "Unpin file tree",

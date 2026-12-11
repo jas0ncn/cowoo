@@ -3,12 +3,12 @@ import type { Agent } from '@cowoo/shared'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLatestCallback } from '@/lib/use-latest-callback'
-import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { composerDraftKey, useComposerDraft, writeComposerDraft } from '@/state/composer-drafts'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
 import { ComposerActionBar } from './ComposerActionBar'
 import { ComposerAttachmentStrip } from './ComposerAttachmentStrip'
+import { ComposerMarkdownComments, useHasComposerReferences } from './ComposerMarkdownComments'
 import { ComposerDiffRefStrip } from './ComposerDiffRefStrip'
 import { ComposerEditor } from './ComposerEditor'
 import { ComposerQueueDock } from './ComposerQueueDock'
@@ -47,7 +47,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   const isSending = useThreadMessagesStore((s) => Boolean(s.sendingByThread[threadId]))
   const errorMessage = useThreadMessagesStore((s) => s.errorByThread[threadId] ?? null)
   const draftKey = composerDraftKey(projectId, threadId, directAgent?.id)
-  const hasDiffRefs = useComposerDiffRefsStore((s) => (s.refsByDraft[draftKey]?.length ?? 0) > 0)
+  const hasReferences = useHasComposerReferences(draftKey)
   const preferred = useDefaultComposerAgent(projectId, threadId, agents, directAgent)
   const draft = useComposerDraft(draftKey, preferred.mention)
   const [sendError, setSendError] = useState('')
@@ -84,19 +84,18 @@ export const ThreadComposer = memo(function ThreadComposer({
   })
   const hasDraftContent =
     (directAgent ? draft.trim() : stripLeadingAgentMentions(draft, agents)).length > 0
-  const needsMention = !directAgent && !hasMention
   const canSend =
     !isSending &&
     !savingOptions &&
     recipients.length > 0 &&
-    (hasDraftContent || attachments.items.length > 0 || hasDiffRefs)
+    (hasDraftContent || attachments.items.length > 0 || hasReferences)
   const { submit: handleSubmit, isSubmitting } = useComposerSubmit({
     projectId,
     threadId,
     directAgentId: directAgent?.id,
     draftKey,
     draft,
-    proposedMention: needsMention ? preferred.mention : undefined,
+    proposedMention: !directAgent && !hasMention ? preferred.mention : undefined,
     recipients,
     attachments: attachments.items,
     canSend,
@@ -169,6 +168,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               {t('externalSessions.dropToMention', 'Drop to @-mention this session')}
             </div>
           )}
+          <ComposerMarkdownComments draftKey={draftKey} submitting={isSubmitting} />
           <ComposerDiffRefStrip
             projectId={projectId}
             threadId={threadId}

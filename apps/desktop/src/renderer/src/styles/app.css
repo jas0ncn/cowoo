@@ -5,6 +5,15 @@
 /* Bind Tailwind dark: utilities to Cowoo's .dark root class rather than OS prefers-color-scheme. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+::highlight(markdown-draft-comments) {
+  text-decoration: underline solid var(--color-amber-400) 2px;
+}
+
+::highlight(markdown-comment-jump),
+::highlight(markdown-comment-selection) {
+  background-color: color-mix(in srgb, var(--brand) 34%, transparent);
+}
+
 @theme inline {
   --font-mono: var(--code-font);
   --radius-md: 0.75rem;

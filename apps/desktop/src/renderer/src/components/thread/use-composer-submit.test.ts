@@ -1,5 +1,6 @@
 import type { Agent } from '@cowoo/shared'
 import { afterEach, expect, it, vi } from 'vitest'
+import { addMarkdownComment, useMarkdownComments } from '@/state/markdown-comments'
 import { readEditedComposerDraft, writeComposerDraft } from '@/state/composer-drafts'
 
 const storeState = {
@@ -118,6 +119,57 @@ it.each([true, false])(
     ])
     expect(readEditedComposerDraft(draftKey)).toBe(accepted ? null : 'My message')
     expect(clearAttachments).toHaveBeenCalledTimes(accepted ? 1 : 0)
+  }
+)
+
+it.each([true, false])(
+  'submits multiple comments with an empty composer and keeps unsent comments (accepted: %s)',
+  async (accepted) => {
+    const draftKey = `comments-${accepted}`
+    const item = {
+      id: 'a',
+      path: 'note.md',
+      start: 3,
+      end: 4,
+      quote: '``` @Other',
+      comment: 'Explain this'
+    }
+    addMarkdownComment(draftKey, item)
+    addMarkdownComment(draftKey, { ...item, id: 'b', comment: 'Add an example' })
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json(
+        accepted ? { userMessage: { id: 'sent' }, agentMessage: null } : { error: 'Failed' },
+        { status: accepted ? 201 : 400 }
+      )
+    )
+    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('localStorage', { setItem: vi.fn(), removeItem: vi.fn() })
+    const { submit } = useComposerSubmit({
+      projectId: 'project',
+      threadId: draftKey,
+      draftKey,
+      draft: '',
+      proposedMention: '<mention>@Lead</mention> ',
+      recipients: [{ id: 'lead' } as Agent],
+      attachments: [],
+      canSend: true,
+      uploadAll: async () => {
+        addMarkdownComment(draftKey, { ...item, id: 'late' })
+        return []
+      },
+      clearAttachments: vi.fn(),
+      onResetPicker: vi.fn(),
+      onError: vi.fn()
+    })
+    await submit()
+    const payload = JSON.parse(String(fetch.mock.calls[0]?.[1].body))
+    expect(payload.content).toContain('<mention>@Lead</mention>')
+    expect(payload.content).toContain('````cowoo-comment 10\nnote.md:3-4\n\n``` @Other')
+    expect(payload.content).toContain('Comment: Explain this')
+    expect(payload.content).toContain('Comment: Add an example')
+    expect(useMarkdownComments.getState().drafts[draftKey]?.map(({ id }) => id)).toEqual(
+      accepted ? ['late'] : ['a', 'b', 'late']
+    )
   }
 )
 

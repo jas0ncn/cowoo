@@ -112,6 +112,8 @@
     "projectSummaryUnreadBreakdown": "{{total}}개 읽지 않음 (작업 {{task}}개, 1:1 {{direct}}개)"
   },
   "files": {
+    "selectionComment": "댓글",
+    "addCommentToMessage": "메시지에 추가",
     "frontmatter": "문서 메타데이터(YAML)",
     "pin": "파일 트리 고정",
     "unpin": "파일 트리 고정 해제",

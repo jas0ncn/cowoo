@@ -112,6 +112,8 @@
     "projectSummaryUnreadBreakdown": "未読 {{total}} 件（タスク {{task}} 件、ダイレクト {{direct}} 件）"
   },
   "files": {
+    "selectionComment": "コメント",
+    "addCommentToMessage": "メッセージに追加",
     "frontmatter": "ドキュメントのメタデータ（YAML）",
     "pin": "ファイルツリーをピン留め",
     "unpin": "ファイルツリーのピン留めを解除",

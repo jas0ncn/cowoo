@@ -112,6 +112,8 @@
     "projectSummaryUnreadBreakdown": "ยังไม่ได้อ่าน {{total}} (งาน {{task}}, แชตส่วนตัว {{direct}})"
   },
   "files": {
+    "selectionComment": "แสดงความคิดเห็น",
+    "addCommentToMessage": "เพิ่มลงในข้อความ",
     "frontmatter": "ข้อมูลเมตาของเอกสาร (YAML)",
     "pin": "ปักหมุดผังไฟล์",
     "unpin": "เลิกปักหมุดผังไฟล์",

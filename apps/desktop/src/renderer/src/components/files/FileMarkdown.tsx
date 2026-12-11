@@ -1,9 +1,10 @@
-import { isValidElement, memo, useMemo, type ComponentProps, type ReactNode } from 'react'
+import { memo, useMemo, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import remarkFrontmatter from 'remark-frontmatter'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { MarkdownCodeBlock } from '@/components/markdown/MarkdownCodeBlock'
+import { markdownSourceLines } from './markdown-source-lines'
 import { MarkdownCode } from './MarkdownCode'
 import { MermaidDiagram } from './MermaidDiagram'
 import { WorkspaceImage } from './WorkspaceImage'
@@ -16,23 +17,22 @@ import {
   withMathRemarkPlugins
 } from '@/components/markdown/markdown-math'
 
+const sourcePlugins = [markdownSourceLines]
 const plugins = [remarkFrontmatter, remarkGfm]
-function isMermaidBlock(children: ReactNode): boolean {
-  const list = Array.isArray(children) ? children : [children]
-  return list.some((child) => isValidElement(child) && child.type === MermaidDiagram)
-}
 export const FileMarkdown = memo(function FileMarkdown({
   text,
   path,
   projectId,
-  threadId
-}: BrowserWorkspace & { text: string; path: string }) {
+  threadId,
+  sourceLines = false
+}: BrowserWorkspace & { text: string; path: string; sourceLines?: boolean }) {
   const { t } = useTranslation()
   const options = useMemo<ComponentProps<typeof Markdown>['remarkRehypeOptions']>(
     () => ({
       handlers: {
         yaml: (_, node) => ({
           type: 'element',
+          position: node.position,
           tagName: 'details',
           properties: {},
           children: [
@@ -46,13 +46,25 @@ export const FileMarkdown = memo(function FileMarkdown({
               type: 'element',
               tagName: 'pre',
               properties: {},
-              children: [{ type: 'text', value: node.value }]
+              children:
+                sourceLines && node.position
+                  ? String(node.value)
+                      .split('\n')
+                      .map((value, index, lines) => ({
+                        type: 'element',
+                        tagName: 'span',
+                        properties: { 'data-source-line': node.position!.start.line + 1 + index },
+                        children: [
+                          { type: 'text', value: value + (index + 1 < lines.length ? '\n' : '') }
+                        ]
+                      }))
+                  : [{ type: 'text', value: node.value }]
             }
           ]
         })
       }
     }),
-    [t]
+    [t, sourceLines]
   )
   const components = useMemo<Components>(() => {
     const workspace = { projectId, threadId }
@@ -62,19 +74,42 @@ export const FileMarkdown = memo(function FileMarkdown({
           <table>{children}</table>
         </div>
       ),
-      code: ({ className, children }) =>
-        className?.startsWith('language-') && typeof children === 'string' ? (
-          className.slice(9) === 'mermaid' ? (
-            <MermaidDiagram code={children} />
-          ) : (
-            <MarkdownCode key={children} text={children} language={className.slice(9)} />
+      code: ({ className, children, node }) => {
+        const pos = node?.position
+        const offset = pos?.start.offset
+        const fenced = offset != null && /^(?:`{3,}|~{3,})/.test(text.slice(offset, offset + 3))
+        const block = typeof children === 'string' && children.endsWith('\n')
+        if (block && typeof children === 'string') {
+          const language = className?.replace(/^language-/, '') ?? ''
+          if (language === 'mermaid') {
+            return (
+              <div data-source-line={pos?.start.line} data-source-end={pos?.end.line}>
+                <MermaidDiagram code={children} />
+              </div>
+            )
+          }
+          return (
+            <MarkdownCode
+              key={children}
+              text={children}
+              language={language}
+              firstLine={sourceLines && pos ? pos.start.line + Number(fenced) : undefined}
+            />
           )
-        ) : (
-          <code>{children}</code>
-        ),
+        }
+        return <code data-source-line={sourceLines ? pos?.start.line : undefined}>{children}</code>
+      },
       pre: ({ children, node }) =>
-        isMermaidBlock(children) ? (
+        node?.children.some(
+          (child) =>
+            child.type === 'element' &&
+            child.properties.className?.toString().includes('language-mermaid')
+        ) ? (
           <>{children}</>
+        ) : sourceLines && node?.position ? (
+          <div data-source-line={node.position.start.line} data-source-end={node.position.end.line}>
+            <MarkdownCodeBlock node={node}>{children}</MarkdownCodeBlock>
+          </div>
         ) : (
           <MarkdownCodeBlock node={node}>{children}</MarkdownCodeBlock>
         ),
@@ -92,14 +127,17 @@ export const FileMarkdown = memo(function FileMarkdown({
         </WorkspaceLink>
       )
     }
-  }, [projectId, threadId, path])
+  }, [projectId, threadId, path, sourceLines, text])
   const math = hasMarkdownMath(text)
   return (
     <article className="prose-cowoo chat-content select-text break-words p-4">
       <Markdown
         remarkRehypeOptions={options}
         remarkPlugins={withMathRemarkPlugins(plugins, math)}
-        rehypePlugins={withMathRehypePlugins(EMPTY_REHYPE_PLUGINS, math)}
+        rehypePlugins={withMathRehypePlugins(
+          sourceLines ? sourcePlugins : EMPTY_REHYPE_PLUGINS,
+          math
+        )}
         components={components}
         urlTransform={markdownLinkUrl}
       >

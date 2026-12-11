@@ -6,6 +6,8 @@ export type WorkspaceFileTab = {
   threadId: string | null
   path: string
   line?: number
+  commentAnchor?: { offset: number; text: string }
+  commentQuote?: string
   lineRequest?: number
   workspacePath?: string | null
   displayName?: string
@@ -65,6 +67,9 @@ export function openToolTab(state: WorkspaceTabs, tab: WorkspaceToolTab): Worksp
   const id = toolTabId(tab)
   const existing = state.toolTabs.find((item) => toolTabId(item) === id)
   if (tab.kind === 'file' && tab.line != null) {
+    if (existing?.kind === 'file' && existing.commentQuote) {
+      tab = { ...tab, commentQuote: tab.commentQuote, commentAnchor: tab.commentAnchor }
+    }
     const previousRequest = existing?.kind === 'file' ? existing.lineRequest : undefined
     tab = { ...tab, lineRequest: (previousRequest ?? 0) + 1 }
   }

@@ -11,7 +11,7 @@ import { FileAddressBar } from './FileAddressBar'
 import { FileDocumentNotices } from './FileDocumentNotices'
 import { FileFindBar } from './FileFindBar'
 import { FileHtmlPreview } from './FileHtmlPreview'
-import { FileMarkdown } from './FileMarkdown'
+import { FileMarkdownPreview } from './FileMarkdownPreview'
 import { markdownPath } from './file-preview-usage'
 import { useFileFind } from './use-file-find'
 import type { FileEditorSession } from './FileCodePreview'
@@ -52,10 +52,15 @@ export function FileDocument({
   const markdown = markdownPath.test(nameForKind)
   const html = isLocalHtmlFilePath(nameForKind)
   const previewable = markdown || html
-  const [preview, setPreview] = useState(previewable && tab.line == null)
+  const [preview, setPreview] = useState(markdown || (html && tab.line == null))
   useEffect(() => {
-    if (tab.line != null) setPreview(false)
-  }, [tab.line, tab.lineRequest])
+    if (tab.line != null) {
+      if (markdown) {
+        setRendered(session.current.text())
+      }
+      setPreview(markdown)
+    }
+  }, [markdown, tab.line, tab.lineRequest])
   const [rendered, setRendered] = useState(file.content)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -179,14 +184,18 @@ export function FileDocument({
               dirty={Boolean(tab.dirty)}
             />
           ) : (
-            <div ref={find.markdownRef}>
-              <FileMarkdown
-                text={rendered}
-                path={file.path}
-                projectId={tab.projectId}
-                threadId={tab.threadId}
-              />
-            </div>
+            <FileMarkdownPreview
+              origin={tab}
+              commentAnchor={tab.commentAnchor}
+              commentQuote={tab.commentQuote}
+              findRef={find.markdownRef}
+              line={tab.line}
+              lineRequest={tab.lineRequest}
+              text={rendered}
+              path={file.path}
+              projectId={tab.projectId}
+              threadId={tab.threadId}
+            />
           )
         ) : (
           <Suspense fallback={null}>

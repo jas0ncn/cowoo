@@ -112,6 +112,8 @@
     "projectSummaryUnreadBreakdown": "{{total}} belum dibaca ({{task}} tugas, {{direct}} langsung)"
   },
   "files": {
+    "selectionComment": "Komentar",
+    "addCommentToMessage": "Tambahkan ke pesan",
     "frontmatter": "Metadata dokumen (YAML)",
     "pin": "Sematkan pohon file",
     "unpin": "Lepas sematan pohon file",

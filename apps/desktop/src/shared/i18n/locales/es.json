@@ -115,6 +115,8 @@
     "projectSummaryUnreadBreakdown": "{{total}} sin leer ({{task}} en tareas, {{direct}} directos)"
   },
   "files": {
+    "selectionComment": "Comentar",
+    "addCommentToMessage": "Añadir al mensaje",
     "frontmatter": "Metadatos del documento (YAML)",
     "pin": "Fijar el árbol de archivos",
     "unpin": "Desfijar el árbol de archivos",

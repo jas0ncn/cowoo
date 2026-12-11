@@ -7,6 +7,11 @@ import {
   type PendingComposerAttachment
 } from '@/state/composer-attachments-store'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
+import {
+  formatMarkdownComments,
+  removeMarkdownComments,
+  useMarkdownComments
+} from '@/state/markdown-comments'
 import { clearSentDraft, writeComposerDraft } from '@/state/composer-drafts'
 import { selectedReasoningByAgent } from '@/state/composer-reasoning'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
@@ -45,7 +50,8 @@ export function useComposerSubmit(params: {
     if (!primary || !daemon || opening.current || isSubmitting || !params.canSend) {
       return
     }
-    if (params.proposedMention) {
+    const comments = useMarkdownComments.getState().drafts[params.draftKey] ?? []
+    if (params.proposedMention && !comments.length) {
       writeComposerDraft(params.draftKey, params.proposedMention + params.draft)
       return
     }
@@ -82,13 +88,16 @@ export function useComposerSubmit(params: {
           daemon,
           threadId,
           primary.id,
-          trimmed,
+          [(params.proposedMention ?? '') + trimmed, formatMarkdownComments(comments)]
+            .filter(Boolean)
+            .join('\n\n'),
           selectedReasoningByAgent(params.recipients, params.draftKey),
           uploaded,
           undefined,
           diffRefs
         )
       if (messageId) {
+        removeMarkdownComments(params.draftKey, comments)
         clearSentDraft(params.draftKey, params.draft)
         params.clearAttachments(params.attachments)
         useComposerDiffRefsStore.getState().removeDiffRefs(

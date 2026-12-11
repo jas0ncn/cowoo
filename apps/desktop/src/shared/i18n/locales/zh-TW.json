@@ -112,6 +112,8 @@
     "projectSummaryUnreadBreakdown": "{{total}} 則未讀（{{task}} 則任務對話，{{direct}} 則單聊）"
   },
   "files": {
+    "selectionComment": "評論",
+    "addCommentToMessage": "加入訊息",
     "frontmatter": "文件中繼資料（YAML）",
     "pin": "固定檔案樹",
     "unpin": "取消固定檔案樹",
