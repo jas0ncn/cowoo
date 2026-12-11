@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify, stripVTControlCharacters } from 'node:util'
+import { stripVTControlCharacters } from 'node:util'
 import type {
   EngineCliSettings,
   EngineProbeStatus,
@@ -16,7 +16,6 @@ import { JsonRpcRequestError, JsonRpcStdioClient } from './jsonrpc-stdio-client.
 type Status = EngineSignInStatusResponse['status']
 export type EngineAuthCommandResult = 'completed' | 'failed' | 'interrupted'
 
-const execFileAsync = promisify(execFile)
 const codexAuthOptions = ['-c', 'features.memories=false'] as const
 
 export function engineSignInArgs(probe: EngineProbeStatus): readonly string[] | undefined {
@@ -293,19 +292,22 @@ export async function readEngineSignInStatus(
         : ['status', '--format', 'json']
   const env = engineAuthEnvironment(engine, settings)
   const invocation = authInvocation(engine, executablePath, args, settings)
-  try {
-    const { stdout, stderr } = await execFileAsync(invocation.command, invocation.args, {
-      cwd: homedir(),
-      env,
-      signal,
-      killSignal: 'SIGKILL',
-      maxBuffer: 64 * 1024,
-      windowsHide: true
-    })
-    return statusFromOutput(engine, stdout || stderr, true)
-  } catch (error) {
-    const failed = error as { code?: unknown; stdout?: string; stderr?: string }
-    if (typeof failed.code !== 'number') return 'unknown'
-    return statusFromOutput(engine, failed.stdout || failed.stderr || '', false)
-  }
+  return new Promise<Status>((resolve) => {
+    const child = execFile(
+      invocation.command,
+      invocation.args,
+      { cwd: homedir(), env, signal, maxBuffer: 64 * 1024, windowsHide: true },
+      (error, stdout, stderr) => {
+        if (!error) {
+          resolve(statusFromOutput(engine, stdout || stderr, true))
+          return
+        }
+        const failed = error as { code?: unknown; stdout?: string; stderr?: string }
+        if (typeof failed.code !== 'number') resolve('unknown')
+        else resolve(statusFromOutput(engine, failed.stdout || failed.stderr || '', false))
+      }
+    )
+    // execFile ignores killSignal, so an aborted probe would leave the CLI running.
+    signal.addEventListener('abort', () => child.kill('SIGKILL'), { once: true })
+  })
 }

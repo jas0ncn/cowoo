@@ -1,4 +1,4 @@
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -206,21 +206,25 @@ it('bounds a native logout and status probe when the CLI does not exit on SIGTER
       executablePath,
       `import { writeFileSync } from 'node:fs'
 process.on('SIGTERM', () => {})
-writeFileSync(${JSON.stringify(directory)} + '/' + process.argv[3], '')
+writeFileSync(${JSON.stringify(directory)} + '/' + process.argv[3], String(process.pid))
 setInterval(() => {}, 1000)
 `
     )
     const logout = new AbortController()
     const pendingLogout = runEngineSignOut(installed, settings, logout.signal)
     await vi.waitFor(() => access(join(directory, 'logout')))
+    const logoutPid = Number(await readFile(join(directory, 'logout'), 'utf8'))
     logout.abort()
     await expect(pendingLogout).resolves.toBe('interrupted')
+    await vi.waitFor(() => expect(() => process.kill(logoutPid, 0)).toThrow())
 
     const status = new AbortController()
     const pendingStatus = readEngineSignInStatus(installed, settings, status.signal)
     await vi.waitFor(() => access(join(directory, 'status')))
+    const statusPid = Number(await readFile(join(directory, 'status'), 'utf8'))
     status.abort()
     await expect(pendingStatus).resolves.toBe('unknown')
+    await vi.waitFor(() => expect(() => process.kill(statusPid, 0)).toThrow())
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   }
