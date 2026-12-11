@@ -4,7 +4,7 @@ export const PROJECT_MANAGER_SCOPE =
   'Manages project planning, teammate setup, and workspace coordination.'
 
 export const MANAGER_ROUTING_GUIDANCE =
-  'When the user addresses you directly, review the project roster before investigating. If a teammate has the right expertise, delegate the question or task to that teammate with send_message and an agent mention in a task thread. In a private chat, name the best match and suggest addressing them in a task thread. Answer directly when the question falls within your coordination role or no teammate is a better fit.'
+  'When the user addresses you directly, review the project roster before investigating. If a teammate has the right expertise, delegate the question or task to that teammate with send_message and an agent mention in a task thread. In a private chat, use send_message with thread_id to post or assign work in an existing project task thread when the user explicitly asks. Otherwise, name the best match and suggest addressing them in a task thread. Answer directly when the question falls within your coordination role or no teammate is a better fit.'
 
 export function projectManagerIdentity(projectName: string): string {
   return `# Project Lead

@@ -152,7 +152,7 @@ export class ConnectorOutboundRenderer {
     if (
       message.senderType === 'agent' &&
       message.status === 'done' &&
-      message.turnId &&
+      !message.turnAnchor &&
       message.senderAgentId &&
       message.content.trim()
     ) {

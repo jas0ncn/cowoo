@@ -372,6 +372,88 @@ it('delivers a published relay while its sender is still running', async () => {
   }
 })
 
+it('publishes from a direct conversation into an existing task thread and wakes its recipient', async () => {
+  const { db, repository, project, agentA, agentB, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const direct = repository.getOrCreateDirectThread(project.id, agentA.id)!
+  const destination = repository.createThread({ projectId: project.id, title: 'API review' })
+  const archived = repository.createThread({ projectId: project.id, title: 'Archived review' })
+  repository.archiveTaskThread(archived.id)
+  const otherProject = repository.createProject({
+    name: 'Other',
+    repoPaths: [],
+    defaultWorkspaceMode: 'local'
+  })
+  const otherThread = repository.createThread({ projectId: otherProject.id, title: 'Other review' })
+  const otherDirect = repository.getOrCreateDirectThread(project.id, agentB.id)!
+  const sender = vi.spyOn(ClaudeSdkAdapter.prototype, 'runTurn').mockImplementation(waitForStop)
+  const recipient = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(waitForStop)
+  try {
+    const request = runner.sendUserMessage({
+      threadId: direct.id,
+      targetAgentId: agentA.id,
+      content: 'Private notes. Please ask BE to verify the API in the API review thread.'
+    })
+    await vi.waitFor(() => expect(sender).toHaveBeenCalledOnce())
+    expect(sender.mock.calls[0]![0].systemContext).toContain('pass its ID as thread_id')
+    const caller = {
+      projectId: project.id,
+      threadId: direct.id,
+      agentId: agentA.id,
+      sourceMessageId: request.agentMessage!.id
+    }
+    const published = vi.fn()
+    const dispatch = vi.fn((threadId: string) => runner.dispatchPublishedMessages(threadId))
+    const publish = (thread_id: string) =>
+      executeCowooMcpTool(
+        {
+          db: db.db,
+          memoryStore: deps.memoryStore,
+          onMessagePublished: published,
+          onPublicDeliveriesCommitted: dispatch
+        },
+        caller,
+        'send_message',
+        { thread_id, text: '@BE Please verify the API.' },
+        'cross-thread-call'
+      )
+
+    for (const threadId of [archived.id, otherThread.id, otherDirect.id, 'missing-thread']) {
+      expect((await publish(threadId)).isError).toBe(true)
+    }
+    expect(published).not.toHaveBeenCalled()
+    expect(dispatch).not.toHaveBeenCalled()
+    const result = await publish(destination.id)
+    expect(result.isError).not.toBe(true)
+    expect(await publish(destination.id)).toEqual(result)
+    expect(published).toHaveBeenCalledOnce()
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(destination.id)
+
+    await vi.waitFor(() => expect(recipient).toHaveBeenCalledOnce())
+    const { message_id: publishedId } = JSON.parse(result.content[0]!.text)
+    const message = runner.listThreadMessages(destination.id).find(({ id }) => id === publishedId)
+    expect(message).toMatchObject({
+      senderAgentId: agentA.id,
+      content: '@BE Please verify the API.'
+    })
+    expect(message?.turnId).toBeUndefined()
+    expect(repository.getThreadById(destination.id)?.lastCompletedAt).toBe(message?.completedAt)
+    expect(runner.listThreadHandoffs(destination.id)).toMatchObject([
+      { toAgentId: agentB.id, sourceMessageId: publishedId }
+    ])
+    expect(runner.listThreadMessages(direct.id)).toHaveLength(2)
+    expect(recipient.mock.calls[0]![0].prompt).toContain('@BE Please verify the API.')
+    expect(recipient.mock.calls[0]![0].prompt).not.toContain('Private notes.')
+  } finally {
+    await runner.stop()
+    sender.mockRestore()
+    recipient.mockRestore()
+    db.close()
+  }
+})
+
 it('creates a thread from a direct conversation and anchors live work to the opening message', async () => {
   const { db, repository, project, agentA, agentB, deps } = setupHarness()
   const runner = new ThreadTurnRunner(deps)

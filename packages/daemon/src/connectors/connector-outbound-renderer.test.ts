@@ -186,6 +186,19 @@ describe('connector-outbound-renderer', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(sendCard).toHaveBeenCalledTimes(1)
 
+    const standalonePublication: Message = {
+      ...anchorMsg,
+      id: 'cross_thread_pub',
+      turnAnchor: undefined,
+      status: 'done',
+      content: 'Update posted from another thread',
+      completedAt: 4002
+    }
+    renderer.handleDaemonEvent({ kind: 'message_created', message: standalonePublication })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(sendCard).toHaveBeenCalledTimes(2)
+    expect(sendCard.mock.calls[1]![1].cardJson).toContain(standalonePublication.content)
+
     // connector_auth interactions MUST NEVER be forwarded to Feishu.
     sendCard.mockClear()
     renderer.handleDaemonEvent({

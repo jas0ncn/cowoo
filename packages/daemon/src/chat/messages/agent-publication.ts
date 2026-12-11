@@ -14,6 +14,7 @@ export function insertAgentPublication(
     text: string
     now: number
     direct?: boolean
+    standalone?: boolean
     invocationId?: string
   },
   roster: readonly Pick<Agent, 'id' | 'name'>[]
@@ -30,8 +31,7 @@ export function insertAgentPublication(
     senderType: 'agent',
     senderAgentId: agentId,
     targetAgentId: null,
-    turnId,
-    turnPending: true,
+    ...(input.standalone ? {} : { turnId, turnPending: true }),
     ...(typeof anchor?.turn_model === 'string' && { turnModel: anchor.turn_model }),
     content: text,
     steps: [],

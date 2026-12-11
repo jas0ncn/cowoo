@@ -16,7 +16,12 @@ export const CurrentThreadMessagesInput = z.strictObject({ before: z.string().ma
 export const ThreadMessagesInput = CurrentThreadMessagesInput.extend({
   thread_id: z.string().min(1).max(200)
 })
-export const PublishMessageInput = z.strictObject({ text: PublicationTextSchema })
+export const PublishMessageInput = z.strictObject({
+  text: PublicationTextSchema,
+  thread_id: ThreadMessagesInput.shape.thread_id
+    .optional()
+    .describe('Destination task thread ID in the current project. Omit to publish here.')
+})
 
 export function executeThreadConversationTool(
   deps: CowooMcpExecutorDeps,
@@ -40,11 +45,10 @@ export function executeThreadConversationTool(
 
   const input = crossThread ? ThreadMessagesInput.parse(args) : undefined
   const threadId = input?.thread_id ?? caller.threadId
-  const thread = deps.db
-    .prepare(
-      'SELECT direct_agent_id, status, archived_at FROM threads WHERE id = ? AND project_id = ?'
-    )
-    .get(threadId, caller.projectId) as
+  const findThread = deps.db.prepare(
+    'SELECT direct_agent_id, status, archived_at FROM threads WHERE id = ? AND project_id = ?'
+  )
+  const thread = findThread.get(threadId, caller.projectId) as
     | { direct_agent_id: string | null; status: string; archived_at: number | null }
     | undefined
   if (
@@ -75,11 +79,23 @@ export function executeThreadConversationTool(
   if (tool === names.createThread) {
     result = createAgentThread(deps, caller, args, invocationId)
   } else if (tool === names.sendMessage) {
+    const publication = PublishMessageInput.parse(args)
+    const destinationId = publication.thread_id ?? caller.threadId
+    if (destinationId !== caller.threadId) {
+      const destination = findThread.get(destinationId, caller.projectId)
+      if (!destination || destination.direct_agent_id) {
+        throw new Error('Destination task thread is unavailable to this agent.')
+      }
+      if (destination.status === 'archived' || destination.archived_at != null) {
+        throw new Error('Destination thread is archived.')
+      }
+    }
     result = publishMessage(
       deps,
       caller,
-      PublishMessageInput.parse(args).text,
-      Boolean(thread.direct_agent_id),
+      destinationId,
+      publication.text,
+      destinationId === caller.threadId && Boolean(thread.direct_agent_id),
       Math.max(Date.now(), active.created_at),
       invocationId
     )
@@ -152,45 +168,54 @@ function readTranscript(
 function publishMessage(
   deps: CowooMcpExecutorDeps,
   caller: CowooMcpCallerContext,
+  threadId: string,
   text: string,
   direct: boolean,
   now: number,
   invocationId?: string
 ) {
   const { db } = deps
-  const previous =
-    invocationId &&
-    (db
-      .prepare('SELECT * FROM messages WHERE turn_id = ? AND publication_call_id = ?')
-      .get(caller.sourceMessageId, invocationId) as MessageRow | undefined)
-  if (previous) return publicationResult(db, previous.id)
+  const standalone = threadId !== caller.threadId
+  // Standalone publications have no local turn anchor, so scope their retry key to the source turn.
+  const standaloneCallId = invocationId
+    ? JSON.stringify([caller.sourceMessageId, invocationId])
+    : undefined
+  const publication = withTransaction(db, () => {
+    if (invocationId && standaloneCallId) {
+      const previous = db
+        .prepare(`SELECT id FROM messages WHERE (turn_id = ? AND publication_call_id = ?)
+          OR (turn_id IS NULL AND publication_call_id = ?)`)
+        .get(caller.sourceMessageId, invocationId, standaloneCallId) as { id: string } | undefined
+      if (previous) return { messageId: previous.id }
+    }
 
-  const roster = db
-    .prepare(`SELECT id, name FROM agents WHERE archived_at IS NULL AND
-    (project_id = ? OR id IN (SELECT agent_id FROM project_global_agents WHERE project_id = ?))`)
-    .all(caller.projectId, caller.projectId) as Pick<Agent, 'id' | 'name'>[]
-  const { message, delivery } = withTransaction(db, () =>
-    insertAgentPublication(
+    const roster = db
+      .prepare(`SELECT id, name FROM agents WHERE archived_at IS NULL AND
+        (project_id = ? OR id IN (SELECT agent_id FROM project_global_agents WHERE project_id = ?))`)
+      .all(caller.projectId, caller.projectId) as Pick<Agent, 'id' | 'name'>[]
+    const { message, delivery } = insertAgentPublication(
       db,
       {
-        threadId: caller.threadId,
+        threadId,
         turnId: caller.sourceMessageId,
         agentId: caller.agentId,
         text,
         direct,
         now,
-        invocationId
+        standalone,
+        invocationId: standalone ? standaloneCallId : invocationId
       },
       roster
     )
-  )
+    return { messageId: message.id, message, delivery }
+  })
 
-  deps.onMessagePublished?.(message)
-  if (delivery) {
-    deps.onHandoffQueued?.(delivery)
-    deps.onPublicDeliveriesCommitted?.(caller.threadId)
+  if (publication.message) deps.onMessagePublished?.(publication.message)
+  if (publication.delivery) {
+    deps.onHandoffQueued?.(publication.delivery)
+    deps.onPublicDeliveriesCommitted?.(threadId)
   }
-  return publicationResult(db, message.id)
+  return publicationResult(db, publication.messageId)
 }
 
 function publicationResult(db: CowooMcpExecutorDeps['db'], messageId: string) {
