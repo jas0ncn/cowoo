@@ -35,7 +35,7 @@ export function GitDiffFloatingBar({
       role="toolbar"
       aria-label={t('diff.selectionActions', 'Diff selection actions')}
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-border/90 bg-popover/95 px-2.5 py-1.5 font-sans text-[11.5px] shadow-xl ring-1 ring-brand/15 backdrop-blur-md"
+      className="pointer-events-auto inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-border/90 bg-popover/95 px-2.5 py-1.5 font-sans text-[11.5px] shadow-sm"
     >
       <span className="flex items-center gap-1.5 border-r border-border/80 pr-2">
         <span className="font-mono text-[11px] font-semibold text-brand-text">{rangeLabel}</span>

@@ -1,10 +1,11 @@
 import type { GitChangeSection, GitDiffLineAttribution } from '@cowoo/shared'
 import { Check } from 'lucide-react'
-import { memo, useEffect, type RefObject } from 'react'
+import { memo, useEffect, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
 import { useGitReviewAskStore } from '@/state/git-review-ask-store'
 import type { DiffHunk } from './diff-patch-parser'
+import { DiffSelectionPopover } from './DiffSelectionPopover'
 import { GitDiffFloatingBar } from './GitDiffFloatingBar'
 import { GitDiffHunkBlock } from './GitDiffHunkBlock'
 import { GitDiffInlineAskCard } from './GitDiffInlineAskCard'
@@ -44,6 +45,7 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
   onAskFile
 }: GitDiffCodeViewProps) {
   const { t } = useTranslation()
+  const viewport = useRef<HTMLDivElement>(null)
   const sel = useDiffLineSelection({
     projectId,
     threadId,
@@ -115,6 +117,7 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
       )}
 
       <div
+        ref={viewport}
         className={cn(
           'min-h-0 flex-1 overflow-auto font-mono text-[11.5px] leading-[1.55] outline-none',
           hasSelectionDock && (sel.inlineAskOpen ? 'pb-40' : 'pb-20')
@@ -146,8 +149,12 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
         ))}
       </div>
 
-      {hasSelectionDock && sel.activeQuote && (
-        <div className="pointer-events-none absolute inset-x-4 bottom-3.5 z-20 flex justify-center">
+      {sel.selection && sel.activeQuote && (
+        <DiffSelectionPopover
+          viewport={viewport}
+          selection={sel.selection}
+          editing={sel.inlineAskOpen}
+        >
           {!sel.inlineAskOpen ? (
             <GitDiffFloatingBar
               rangeLabel={rangeLabel}
@@ -172,7 +179,7 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
               onSubmit={sel.handleSubmitInlineAsk}
             />
           )}
-        </div>
+        </DiffSelectionPopover>
       )}
     </div>
   )

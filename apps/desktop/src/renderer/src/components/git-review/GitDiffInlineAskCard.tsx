@@ -1,6 +1,7 @@
 import { FileDiff, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Textarea } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { authorAccentClass, type DiffRoutingOption } from './diff-selection-routing'
@@ -42,7 +43,7 @@ export function GitDiffInlineAskCard({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    textareaRef.current?.focus()
+    textareaRef.current?.focus({ preventScroll: true })
   }, [])
 
   const activeOption = options.find((o) => o.key === selectedOptionKey) ?? options[0]
@@ -56,12 +57,83 @@ export function GitDiffInlineAskCard({
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto w-full max-w-[680px] overflow-hidden rounded-xl border border-brand/35 bg-popover/97 p-2.5 font-sans shadow-2xl ring-1 ring-brand/15 backdrop-blur-md"
+      className="pointer-events-auto relative w-full max-w-[560px] overflow-hidden rounded-xl border border-border bg-popover p-2 font-sans text-popover-foreground shadow-sm"
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="absolute top-2 right-2"
+        aria-label={t('common.close')}
+        title={t('common.close')}
+        onClick={onCancel}
+      >
+        <X className="size-4" />
+      </Button>
+      <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 pr-8 text-[11px]">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-brand-soft px-2 py-0.5 font-mono text-[10.5px] text-brand-text">
+            <FileDiff className="size-3 shrink-0 opacity-80" />
+            <span className="max-w-[160px] truncate">{fileName}</span>
+            {rangeLabel && <span className="opacity-85">{rangeLabel}</span>}
+            {additions > 0 && (
+              <span className="text-emerald-600 dark:text-emerald-400">+{additions}</span>
+            )}
+            {deletions > 0 && (
+              <span className="text-rose-600 dark:text-rose-400">-{deletions}</span>
+            )}
+          </span>
+        </div>
+      </div>
+
+      {fileTags && fileTags.length > 1 && (
+        <div className="mb-2 flex max-h-20 flex-wrap gap-1 overflow-y-auto">
+          {fileTags.map((tag) => (
+            <span
+              key={tag.key}
+              className="inline-flex items-center gap-1 rounded-md border border-brand/25 bg-brand-soft/70 px-1.5 py-0.5 font-mono text-[10px] text-brand-text"
+            >
+              <span className="max-w-[140px] truncate">{tag.label}</span>
+              {tag.additions > 0 && (
+                <span className="text-emerald-600 dark:text-emerald-400">+{tag.additions}</span>
+              )}
+              {tag.deletions > 0 && (
+                <span className="text-rose-600 dark:text-rose-400">-{tag.deletions}</span>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-col items-end gap-1">
+        <Textarea
+          ref={textareaRef}
+          rows={2}
+          style={{ fontSize: 13 }}
+          value={question}
+          disabled={submitting}
+          placeholder={t(
+            'diff.inlineAskPlaceholder',
+            'Ask about these selected changes… (⌘↵ to send)'
+          )}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              onCancel()
+              return
+            }
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+              e.preventDefault()
+              void submit()
+            }
+          }}
+          className="field-sizing-content max-h-32 min-h-12 resize-none border-0 bg-transparent px-1.5 leading-relaxed focus-visible:ring-0"
+        />
+
+        <div className="flex w-full min-w-0 items-center gap-2">
           {options.length > 0 && (
-            <div className="inline-flex max-w-[280px] items-center gap-1.5 rounded-lg border border-border/80 bg-secondary/70 px-2 py-0.5">
+            <div className="inline-flex min-w-0 max-w-[280px] items-center gap-1.5 rounded-lg border border-border/80 bg-secondary/70 px-2 py-0.5">
               <span
                 className={cn(
                   'size-1.5 shrink-0 rounded-full',
@@ -92,99 +164,17 @@ export function GitDiffInlineAskCard({
               </select>
             </div>
           )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-brand-soft px-2 py-0.5 font-mono text-[10.5px] text-brand-text">
-            <FileDiff className="size-3 shrink-0 opacity-80" />
-            <span className="max-w-[160px] truncate">{fileName}</span>
-            {rangeLabel && <span className="opacity-85">{rangeLabel}</span>}
-            {additions > 0 && (
-              <span className="text-emerald-600 dark:text-emerald-400">+{additions}</span>
-            )}
-            {deletions > 0 && (
-              <span className="text-rose-600 dark:text-rose-400">-{deletions}</span>
-            )}
-          </span>
-          <button
-            type="button"
-            title={t('common.cancel', 'Cancel')}
-            aria-label={t('common.cancel', 'Cancel')}
-            onClick={onCancel}
-            className="inline-flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          <Button
+            size="xs"
+            disabled={!question.trim() || submitting || !activeOption}
+            onClick={() => void submit()}
+            className="ml-auto gap-1"
           >
-            <X className="size-3.5" />
-          </button>
+            <Send className="size-3" />
+            <span>{t('diff.askNow', 'Ask now')}</span>
+          </Button>
         </div>
       </div>
-
-      {fileTags && fileTags.length > 1 && (
-        <div className="mb-2 flex max-h-20 flex-wrap gap-1 overflow-y-auto">
-          {fileTags.map((tag) => (
-            <span
-              key={tag.key}
-              className="inline-flex items-center gap-1 rounded-md border border-brand/25 bg-brand-soft/70 px-1.5 py-0.5 font-mono text-[10px] text-brand-text"
-            >
-              <span className="max-w-[140px] truncate">{tag.label}</span>
-              {tag.additions > 0 && (
-                <span className="text-emerald-600 dark:text-emerald-400">+{tag.additions}</span>
-              )}
-              {tag.deletions > 0 && (
-                <span className="text-rose-600 dark:text-rose-400">-{tag.deletions}</span>
-              )}
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className="flex items-end gap-2">
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={question}
-          disabled={submitting}
-          placeholder={t(
-            'diff.inlineAskPlaceholder',
-            'Ask about these selected changes… (⌘↵ to send)'
-          )}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return
-            if (e.key === 'Escape') {
-              e.preventDefault()
-              onCancel()
-              return
-            }
-            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-              e.preventDefault()
-              void submit()
-            }
-          }}
-          className="block field-sizing-content max-h-32 min-h-[36px] min-w-0 flex-1 resize-none overflow-y-auto rounded-lg border border-border/80 bg-background/80 px-2.5 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground outline-none focus:border-ring"
-        />
-
-        <Button
-          size="sm"
-          disabled={!question.trim() || submitting || !activeOption}
-          onClick={() => void submit()}
-          className="h-9 shrink-0 gap-1.5 rounded-lg px-3"
-        >
-          <Send className="size-3" />
-          <span>{t('diff.askNow', 'Ask now')}</span>
-          <kbd className="font-mono text-[9.5px] opacity-80">⌘↵</kbd>
-        </Button>
-      </div>
-
-      {activeOption && !activeOption.isCurrentThread && (
-        <div className="mt-1.5 truncate text-[10.5px] text-muted-foreground">
-          {t('diff.willSwitchThread', {
-            title: activeOption.isDirectThread
-              ? `@${activeOption.agentName}`
-              : activeOption.threadTitle,
-            defaultValue: 'Will route to {{title}}'
-          })}
-        </div>
-      )}
     </div>
   )
 }
