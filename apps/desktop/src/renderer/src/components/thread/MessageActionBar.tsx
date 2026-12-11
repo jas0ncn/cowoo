@@ -117,8 +117,6 @@ export const MessageActionBar = memo(function MessageActionBar({
         </span>
       )}
 
-      {isUser && <MessageOriginBadge origin={message.origin} />}
-
       {!isUser && timestampNode}
       <div className="pointer-events-none flex items-center gap-1.5 opacity-0 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out group-hover/message:pointer-events-auto group-hover/message:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
         {!isUser && message.turnModel && <MessageModelBadge label={message.turnModel} />}
@@ -213,6 +211,7 @@ export const MessageActionBar = memo(function MessageActionBar({
             </Tooltip>
           )}
       </div>
+      {isUser && <MessageOriginBadge origin={message.origin} />}
       {isUser && timestampNode}
     </div>
   )
