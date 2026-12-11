@@ -1285,8 +1285,6 @@
     "settingsDistillationGroup": "백그라운드 정제",
     "autoDistillLabel": "자동 백그라운드 정제",
     "autoDistillHint": "수정 지시나 주요 스레드 보관 후 재사용 가능한 메모리와 스킬을 조용히 추출합니다.",
-    "idleWindowLabel": "대기 시간(분)",
-    "idleWindowHint": "마지막 수정 후 누적된 신호를 정제 작업으로 묶기 전 대기 시간(1–240).",
     "settingsModelGroup": "정제 모델",
     "engineModeLabel": "엔진 선택",
     "engineModeHint": "에이전트 기본 엔진 사용, 경량 모델 자동 선택 또는 고정 모델 지정을 선택합니다.",

@@ -1285,8 +1285,6 @@
     "settingsDistillationGroup": "靜默背景沉澱",
     "autoDistillLabel": "自動背景沉澱",
     "autoDistillHint": "在糾偏對話或重要工作階段封存後，於背景靜默提煉可重複使用的記憶與技能。",
-    "idleWindowLabel": "靜默視窗（分鐘）",
-    "idleWindowHint": "最後一次糾偏後等待的靜默時長，逾時後將累積訊號合併提煉（1–240）。",
     "settingsModelGroup": "沉澱模型",
     "engineModeLabel": "引擎選擇",
     "engineModeHint": "選擇背景沉澱使用智能體預設引擎、自動輕量模型，或指定固定模型。",

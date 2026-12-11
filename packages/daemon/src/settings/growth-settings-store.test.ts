@@ -28,7 +28,6 @@ describe('GrowthSettingsStore', () => {
 
     expect(store.get()).toEqual({
       autoDistillEnabled: true,
-      idleWindowMinutes: 15,
       engineMode: 'agent_default',
       customEngine: null,
       customModel: null
@@ -36,7 +35,6 @@ describe('GrowthSettingsStore', () => {
 
     const updated = await store.update({
       autoDistillEnabled: false,
-      idleWindowMinutes: 30,
       engineMode: 'custom',
       customEngine: 'codex',
       customModel: 'gpt-5.4-mini'
@@ -44,7 +42,6 @@ describe('GrowthSettingsStore', () => {
 
     expect(updated).toEqual({
       autoDistillEnabled: false,
-      idleWindowMinutes: 30,
       engineMode: 'custom',
       customEngine: 'codex',
       customModel: 'gpt-5.4-mini'
@@ -57,15 +54,16 @@ describe('GrowthSettingsStore', () => {
     expect(reloaded.get()).toEqual(updated)
   })
 
-  it('rejects out-of-range idleWindowMinutes and falls back on corrupted JSON', async () => {
+  it('falls back on corrupted JSON and ignores the retired idleWindowMinutes field', async () => {
     const root = makeTempDir('cowoo-growth-settings-corrupt-')
     const paths = resolveCowooPaths(root)
-    writeFileSync(join(paths.rootDir, 'growth-settings.json'), '{not-valid-json')
+    const file = join(paths.rootDir, 'growth-settings.json')
+    writeFileSync(file, '{not-valid-json')
+    expect(new GrowthSettingsStore(paths).get().autoDistillEnabled).toBe(true)
 
-    const store = new GrowthSettingsStore(paths)
-    expect(store.get().idleWindowMinutes).toBe(15)
-
-    await expect(store.update({ idleWindowMinutes: 0 })).rejects.toThrow()
-    await expect(store.update({ idleWindowMinutes: 241 })).rejects.toThrow()
+    writeFileSync(file, JSON.stringify({ autoDistillEnabled: false, idleWindowMinutes: 15 }))
+    const legacy = new GrowthSettingsStore(paths).get()
+    expect(legacy.autoDistillEnabled).toBe(false)
+    expect(legacy).not.toHaveProperty('idleWindowMinutes')
   })
 })

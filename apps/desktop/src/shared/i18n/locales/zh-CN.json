@@ -1285,8 +1285,6 @@
     "settingsDistillationGroup": "静默后台沉淀",
     "autoDistillLabel": "自动后台沉淀",
     "autoDistillHint": "在纠偏对话或重要会话归档后，于后台静默提炼可复用的记忆与技能。",
-    "idleWindowLabel": "静默窗口（分钟）",
-    "idleWindowHint": "最后一次纠偏后等待的静默时长，超时后将累积信号合并提炼（1–240）。",
     "settingsModelGroup": "沉淀模型",
     "engineModeLabel": "引擎选择",
     "engineModeHint": "选择后台沉淀使用智能体默认引擎、自动轻量模型，或指定固定模型。",

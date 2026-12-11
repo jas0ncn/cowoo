@@ -230,4 +230,4 @@ To keep storage and history bounded over months of continuous use, Cowoo automat
 6. **Bottom-Right Toast & Status Bar Growth Center**:
    - Non-blocking toast stack, Status Bar notification popover, and unified Diff inspection dialog.
 7. **Settings → Compounding Growth**:
-   - Toggle automatic background distillation on or off, and choose the distillation engine/model policy (`Agent Default`, `Auto Lightweight`, or `Custom`).
+   - Toggle automatic background distillation on or off (the 6-hour batch cadence is fixed), and choose the distillation engine/model policy (`Agent Default`, `Auto Lightweight`, or `Custom`).

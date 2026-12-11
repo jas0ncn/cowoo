@@ -180,7 +180,6 @@ export type DistillationEngineMode = z.infer<typeof DistillationEngineModeSchema
 
 export const GrowthSettingsSchema = z.object({
   autoDistillEnabled: z.boolean().default(true),
-  idleWindowMinutes: z.number().int().min(1).max(240).default(15),
   engineMode: DistillationEngineModeSchema.default('agent_default'),
   customEngine: EngineKindSchema.nullable().default(null),
   customModel: z.string().trim().min(1).nullable().default(null)
@@ -189,7 +188,6 @@ export type GrowthSettings = z.infer<typeof GrowthSettingsSchema>
 
 export const UpdateGrowthSettingsInputSchema = z.object({
   autoDistillEnabled: z.boolean().optional(),
-  idleWindowMinutes: z.number().int().min(1).max(240).optional(),
   engineMode: DistillationEngineModeSchema.optional(),
   customEngine: EngineKindSchema.nullable().optional(),
   customModel: z.string().trim().min(1).nullable().optional()

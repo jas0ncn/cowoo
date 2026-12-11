@@ -1285,8 +1285,6 @@
     "settingsDistillationGroup": "Distilasi Latar Belakang",
     "autoDistillLabel": "Distilasi latar belakang otomatis",
     "autoDistillHint": "Mengekstrak memori dan skill yang dapat digunakan ulang secara diam-diam setelah koreksi atau pengarsipan utas.",
-    "idleWindowLabel": "Jendela hening (menit)",
-    "idleWindowHint": "Waktu tunggu setelah koreksi terakhir sebelum menggabungkan sinyal menjadi satu distilasi (1–240).",
     "settingsModelGroup": "Model Distilasi",
     "engineModeLabel": "Pilihan mesin",
     "engineModeHint": "Pilih menggunakan mesin bawaan agen, model ringan otomatis, atau model khusus.",

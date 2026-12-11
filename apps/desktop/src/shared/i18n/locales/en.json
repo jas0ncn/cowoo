@@ -1285,8 +1285,6 @@
     "settingsDistillationGroup": "Sleep-Time Distillation",
     "autoDistillLabel": "Automatic background distillation",
     "autoDistillHint": "Silently extract reusable memories and skills after corrections or substantive thread archives.",
-    "idleWindowLabel": "Quiet window (minutes)",
-    "idleWindowHint": "Wait time after the last correction before batching pending signals into a distillation run (1–240).",
     "settingsModelGroup": "Distillation Model",
     "engineModeLabel": "Engine selection",
     "engineModeHint": "Choose whether background distillation reuses each agent’s engine, picks a lightweight model, or uses a fixed custom model.",

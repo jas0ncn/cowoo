@@ -63,9 +63,6 @@ export class GrowthSettingsStore {
       ...(validatedPatch.autoDistillEnabled !== undefined && {
         autoDistillEnabled: validatedPatch.autoDistillEnabled
       }),
-      ...(validatedPatch.idleWindowMinutes !== undefined && {
-        idleWindowMinutes: validatedPatch.idleWindowMinutes
-      }),
       ...(validatedPatch.engineMode !== undefined && { engineMode: validatedPatch.engineMode }),
       ...(validatedPatch.customEngine !== undefined && {
         customEngine: validatedPatch.customEngine

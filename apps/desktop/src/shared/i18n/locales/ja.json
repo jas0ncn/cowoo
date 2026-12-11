@@ -1285,8 +1285,6 @@
     "settingsDistillationGroup": "バックグラウンド蒸留",
     "autoDistillLabel": "自動バックグラウンド蒸留",
     "autoDistillHint": "修正指示や重要なスレッドのアーカイブ後に、再利用可能なメモリとスキルを静かに抽出します。",
-    "idleWindowLabel": "待機ウィンドウ（分）",
-    "idleWindowHint": "最後の修正後に蒸留を実行するまでの待機時間（1〜240）。",
     "settingsModelGroup": "蒸留モデル",
     "engineModeLabel": "エンジン選択",
     "engineModeHint": "エージェントの既定エンジンを使うか、軽量モデルの自動選択または固定モデルを指定します。",

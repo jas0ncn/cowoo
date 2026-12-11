@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { EngineLabel } from '@/components/agents/EngineLabel'
 import { ModelSelect } from '@/components/agents/ModelSelect'
 import { SettingsGroup, SettingsRow, SettingsSection } from '@/components/settings/SettingsGroup'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -14,7 +13,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
-import { clampIdleMinutes, useGrowthSettings } from './use-growth-settings'
+import { useGrowthSettings } from './use-growth-settings'
 
 const ENGINE_MODES: readonly DistillationEngineMode[] = [
   'agent_default',
@@ -27,8 +26,7 @@ export function GrowthSettingsSection() {
   const engines = useEngineSettingsStore((s) => s.engines)
   const engineSettings = useEngineSettingsStore((s) => s.engineSettings)
   const modelCatalogs = useEngineSettingsStore((s) => s.modelCatalogs)
-  const { daemon, settings, idleDraft, setIdleDraft, loading, saving, error, commitPatch } =
-    useGrowthSettings()
+  const { daemon, settings, loading, saving, error, commitPatch } = useGrowthSettings()
 
   const availableEngines = useMemo(
     () =>
@@ -48,14 +46,6 @@ export function GrowthSettingsSection() {
       return
     }
     void commitPatch({ engineMode: mode })
-  }
-
-  const commitIdleWindow = () => {
-    const next = clampIdleMinutes(idleDraft, settings.idleWindowMinutes)
-    setIdleDraft(String(next))
-    if (next !== settings.idleWindowMinutes) {
-      void commitPatch({ idleWindowMinutes: next })
-    }
   }
 
   const activeCustomEngine = settings.customEngine ?? availableEngines[0]?.engine ?? null
@@ -85,29 +75,6 @@ export function GrowthSettingsSection() {
               checked={settings.autoDistillEnabled}
               disabled={loading || saving || !daemon}
               onCheckedChange={(checked) => void commitPatch({ autoDistillEnabled: checked })}
-            />
-          }
-        />
-        <SettingsRow
-          label={t('growth.idleWindowLabel', 'Quiet window (minutes)')}
-          description={t(
-            'growth.idleWindowHint',
-            'Wait time after the last correction before batching pending signals into a distillation run (1–240).'
-          )}
-          control={
-            <Input
-              type="number"
-              min={1}
-              max={240}
-              aria-label={t('growth.idleWindowLabel', 'Quiet window (minutes)')}
-              disabled={loading || saving || !daemon || !settings.autoDistillEnabled}
-              value={idleDraft}
-              onChange={(event) => setIdleDraft(event.target.value)}
-              onBlur={commitIdleWindow}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') commitIdleWindow()
-              }}
-              className="w-24 text-right tabular-nums"
             />
           }
         />

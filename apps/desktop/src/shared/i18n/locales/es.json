@@ -1297,8 +1297,6 @@
     "settingsDistillationGroup": "Destilación en segundo plano",
     "autoDistillLabel": "Destilación automática en segundo plano",
     "autoDistillHint": "Extrae en silencio memorias y habilidades reutilizables tras correcciones o archivos de hilos.",
-    "idleWindowLabel": "Ventana de espera (minutos)",
-    "idleWindowHint": "Tiempo tras la última corrección antes de agrupar señales en una destilación (1–240).",
     "settingsModelGroup": "Modelo de destilación",
     "engineModeLabel": "Selección de motor",
     "engineModeHint": "Elige si se reutiliza el motor del agente, un modelo ligero automático o un modelo personalizado.",
