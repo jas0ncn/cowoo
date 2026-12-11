@@ -42,7 +42,7 @@ export function buildLearnPrompt(
     '3. Call the Cowoo MCP tool `update_identity` with a concise 1-line `scope_summary` (<= 160 chars) and a clear `identity_md` containing both `Ownership & Conventions` and an explicit `Out-of-Scope & Handoff Boundaries` section specifying which directories, domains, or changes must be handed off via `send_message` (`<mention>@Teammate</mention>`) rather than edited directly. If the intended role is unclear, ask the user before assigning yourself ownership.'
 
   const memoryStep =
-    '4. Call the Cowoo MCP tool `write_memory` with `topic="index"` to keep `MEMORY.md` a concise index (under 100 lines) of verified, reusable paths, commands, and architecture notes, moving deep-dive details into topic notes (such as `pitfalls`, `decisions`, or `<topic>`). Use repository-relative paths so notes work across thread workspaces.'
+    '4. Call the Cowoo MCP tool `write_memory` with `topic="index"` to keep `MEMORY.md` a concise index (under 100 lines) of verified, reusable paths, commands, and architecture notes, moving deep-dive details into topic notes (such as `pitfalls`, `decisions`, or `<topic>`). Use repository-relative paths so notes work across thread workspaces. Do not record commit hashes or commit/push status.'
 
   const replyStep =
     '5. Reply with a brief summary of your role, handoff boundaries, and what you learned so the user can review or refine it.'

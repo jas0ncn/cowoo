@@ -43,7 +43,7 @@ Project
     ├── memory/                # Layer 2: Semantic & episodic notes
     │   ├── MEMORY.md          #   Concise always-injected index (soft cap 100 lines, active-context cap 120 lines)
     │   ├── pitfalls.md        #   Structured episodic log: Symptom -> Wrong Intuition -> Verified Fix
-    │   ├── decisions.md       #   Structured decision log: Date, Status [local/open-pr/merged/released], Source Thread
+    │   ├── decisions.md       #   Structured decision log: Date, Decision & Rationale, Status [decided/superseded], Source Thread (no commit hashes or push status)
     │   └── <topic>.md         #   Additional domain deep-dive topics (loaded on demand)
     └── skills/                # Layer 3: Agent-owned procedural skills (SOPs)
         └── <slug>/
@@ -72,6 +72,7 @@ Global agents have no project-bound `DOMAIN_MAP.md` of their own; when attached 
 ### 2.4 Layer 2 — Layered `memory/`, Anti-Injection Fence & Memory GC
 
 - **Structured Topics**: `pitfalls.md` and `decisions.md` act as well-known episodic and decision logs—receiving first-class grouping in the UI and explicit structure in distillation—alongside custom `<topic>.md` notes.
+- **Write Policy (Background-First)**: Agents write memory rarely during a turn—only for explicit "remember this" requests, standing preferences or corrections, or verified non-obvious facts that change future unrelated work. Finishing a task is not a reason to write memory; feature summaries, completed-work logs, task progress, commit hashes, and push status are never recorded. Lessons are otherwise extracted by the background batch distillation, which merges into existing topics instead of creating one topic per task.
 - **Prompt-Injection Safety Boundary**:
   - When `MEMORY.md` (and any `DOMAIN_MAP.md` summary) is supplied to an agent, it is wrapped in an explicit untrusted-reference boundary:
     ```text

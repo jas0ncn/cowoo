@@ -55,7 +55,7 @@ export const BASE_COWOO_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
   {
     name: COWOO_MCP_TOOL_NAMES.writeMemory,
     description:
-      'Save the full updated note for a topic, preserving relevant existing entries. Use topic="index" for the concise MEMORY.md index, or a lowercase slug for a durable project note.',
+      'Save the full updated note for a topic, preserving relevant existing entries. Use topic="index" for the concise MEMORY.md index, or a lowercase slug for a durable project note. Only for durable knowledge that changes how future, unrelated tasks are done: standing user preferences and corrections, conventions, verified pitfalls, decisions with rationale. Skip: completed-work logs, feature summaries, task progress, commit hashes or push status, and anything easily re-discovered from code or Git. Do not call it just because a task finished.',
     inputSchema: {
       type: 'object',
       properties: {
