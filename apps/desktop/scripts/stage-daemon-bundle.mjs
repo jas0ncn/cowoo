@@ -27,7 +27,7 @@ for (const name of packages) {
 rmSync(stageDir, { recursive: true, force: true })
 mkdirSync(stageDir, { recursive: true })
 
-// Avoid Windows .cmd shims when invoking pnpm without a shell.
+// Invoke pnpm's JavaScript entry with Node and standalone binaries directly.
 const pnpmEntry = process.env.npm_execpath
 if (!pnpmEntry)
   throw new Error('Run daemon staging through pnpm so its executable can be resolved.')
@@ -40,10 +40,10 @@ const pnpmArgs = [
   '--config.node-linker=hoisted',
   stageDir
 ]
-const standalonePnpm = /\.exe$/i.test(pnpmEntry)
+const javascriptPnpm = /\.(?:[cm])?js$/i.test(pnpmEntry)
 execFileSync(
-  standalonePnpm ? pnpmEntry : process.execPath,
-  standalonePnpm ? pnpmArgs : [pnpmEntry, ...pnpmArgs],
+  javascriptPnpm ? process.execPath : pnpmEntry,
+  javascriptPnpm ? [pnpmEntry, ...pnpmArgs] : pnpmArgs,
   { cwd: repoRoot, stdio: 'inherit' }
 )
 
