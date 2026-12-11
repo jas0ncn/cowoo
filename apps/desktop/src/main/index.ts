@@ -79,15 +79,18 @@ const usageStatistics = new UsageStatistics(
     isDebug: !app.isPackaged
   }
 )
+
 let mainWindow: BrowserWindow | null = null
 registerDaemonLogExport(() => mainWindow)
 registerFileManagerIpc(() => mainWindow)
 registerHtmlBrowserIpc(() => mainWindow)
 registerNotificationIpc(() => mainWindow)
+
 const stayAwake = new StayAwakeController(powerSaveBlocker, {
   settingsFile: join(app.getPath('userData'), 'stay-awake-settings.json')
 })
 registerStayAwakeIpc(stayAwake, () => mainWindow)
+
 const browserViewManager = new BrowserViewManager(() => mainWindow)
 const browserPolicyController = new BrowserPolicyController(() => mainWindow)
 
