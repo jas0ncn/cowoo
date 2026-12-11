@@ -4,13 +4,13 @@ import type { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
 import { buildMarkdownDecorations } from './markdown-live-decorations'
 
-function decorationsFor(doc: string, cursor = 0) {
+function decorationsFor(doc: string, cursor = 0, hasFocus = true) {
   const state = EditorState.create({
     doc,
     selection: { anchor: cursor },
     extensions: [markdown({ base: markdownLanguage })]
   })
-  return buildMarkdownDecorations({ state } as EditorView)
+  return buildMarkdownDecorations({ state, hasFocus } as unknown as EditorView)
 }
 
 describe('buildMarkdownDecorations', () => {
@@ -42,5 +42,11 @@ describe('buildMarkdownDecorations', () => {
     const onMark = decorationsFor(doc, doc.indexOf('bold'))
 
     expect(onMark.size).toBeLessThan(elsewhere.size)
+  })
+
+  it('hides syntax markers while the editor is not focused', () => {
+    const doc = '# Heading\n\n- bullet\n'
+
+    expect(decorationsFor(doc, 0, false).size).toBeGreaterThan(decorationsFor(doc, 0, true).size)
   })
 })

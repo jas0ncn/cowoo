@@ -28,6 +28,7 @@ const hidden = Decoration.replace({})
 const bullet = Decoration.replace({ widget: new BulletWidget() })
 
 function isActive(view: EditorView, from: number, to: number): boolean {
+  if (!view.hasFocus) return false
   const line = view.state.doc.lineAt(from).number
   return view.state.selection.ranges.some((range) => {
     if (view.state.doc.lineAt(range.head).number === line) return true
@@ -37,6 +38,11 @@ function isActive(view: EditorView, from: number, to: number): boolean {
 
 function withTrailingSpace(doc: Text, to: number): number {
   return doc.sliceString(to, to + 1) === ' ' ? to + 1 : to
+}
+
+function isMarkerActive(view: EditorView, from: number, to: number): boolean {
+  if (!view.hasFocus) return false
+  return view.state.selection.ranges.some((range) => range.head >= from && range.head <= to)
 }
 
 export function buildMarkdownDecorations(view: EditorView): DecorationSet {
@@ -56,11 +62,12 @@ export function buildMarkdownDecorations(view: EditorView): DecorationSet {
     enter(node) {
       const name = node.name
       const active = isActive(view, node.from, node.to)
-      const heading = /^ATXHeading([1-6])$/.exec(name)
+      const heading = /^(?:ATX|Setext)Heading([1-6])$/.exec(name)
       if (heading) {
         addLine(node.from, `md-h${heading[1]}`)
         const mark = node.node.getChild('HeaderMark')
-        if (mark && !active) replace(mark.from, withTrailingSpace(doc, mark.to))
+        if (mark && !isMarkerActive(view, mark.from, mark.to))
+          replace(mark.from, withTrailingSpace(doc, mark.to))
         return
       }
       if (name === 'StrongEmphasis' || name === 'Emphasis' || name === 'Strikethrough') {
@@ -107,7 +114,8 @@ export function buildMarkdownDecorations(view: EditorView): DecorationSet {
         return
       }
       if (name === 'QuoteMark') {
-        if (!active) replace(node.from, withTrailingSpace(doc, node.to))
+        if (!isMarkerActive(view, node.from, node.to))
+          replace(node.from, withTrailingSpace(doc, node.to))
         return
       }
       if (name === 'ListItem') {
@@ -117,7 +125,7 @@ export function buildMarkdownDecorations(view: EditorView): DecorationSet {
       if (name === 'ListMark') {
         if (/^\d/.test(doc.sliceString(node.from, node.to))) {
           addMark(node.from, node.to, 'md-list-number')
-        } else if (!active) {
+        } else if (!isMarkerActive(view, node.from, node.to)) {
           replace(node.from, node.to, bullet)
         }
         return
@@ -135,7 +143,11 @@ export function buildMarkdownDecorations(view: EditorView): DecorationSet {
         addLine(node.from, 'md-code-text')
         return
       }
-      if (name === 'HorizontalRule') addLine(node.from, 'md-rule')
+      if (name === 'HorizontalRule') {
+        if (active) return
+        addLine(node.from, 'md-rule')
+        replace(node.from, node.to)
+      }
     }
   })
 
@@ -150,7 +162,7 @@ export const markdownDecorations = ViewPlugin.fromClass(
       this.decorations = buildMarkdownDecorations(view)
     }
     update(update: ViewUpdate) {
-      if (update.docChanged || update.selectionSet)
+      if (update.docChanged || update.selectionSet || update.focusChanged)
         this.decorations = buildMarkdownDecorations(update.view)
     }
   },
