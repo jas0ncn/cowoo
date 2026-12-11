@@ -122,6 +122,8 @@ Archiving removes the agent from workspace rosters, mention pickers, and handoff
 
 ### 5.1 Structured Agent Mentions
 
+Users can quote public assistant or user text from the same thread. Quoting a user message snapshots its own body; mentions inside the snapshot do not wake agents. The turn action snapshots all publications from that turn visible at click time, including publications separated by other speakers. A selection records the selected text per publication and its position in the rendered text. Each user message may carry one quote. The composer and timeline link the snapshot to its source. Agents receive the excerpt as context and recipient resolution uses the user's own message body.
+
 The task-thread composer uses `@` to select an agent. The first addressed mention in message order receives the human message. Users can address an agent through the picker or by typing a known `@Name` anywhere in prose; plain mentions in prose retain their agent color. Direct chats have a fixed recipient. A message addressed to a busy recipient stays in the composer queue until dispatch, where the user can steer it into the active turn or wait for the recipient to finish.
 
 ### 5.2 Agent Publications and Activity

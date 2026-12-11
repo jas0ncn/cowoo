@@ -349,6 +349,7 @@ export class CowooDatabase {
       this.db.prepare('INSERT INTO schema_migrations VALUES (19, ?)').run(Date.now())
     })
     runPostCoreMigrations(this.db)
+    this.runSqlMigration(40, 'ALTER TABLE messages ADD COLUMN quote_json TEXT')
   }
 
   close(): void {

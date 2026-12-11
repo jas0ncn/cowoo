@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto'
 import type {
   DiffQuoteReference,
   MessageAttachment,
+  MessageQuote,
   MessageOrigin,
   QueuedTurnItem,
   TurnReasoning
 } from '@cowoo/shared'
 
 export interface EnqueueTurnInput {
+  readonly quote?: MessageQuote
   readonly threadId: string
   readonly targetAgentId: string
   readonly content: string
@@ -21,6 +23,7 @@ export interface EnqueueTurnInput {
 }
 
 export interface InternalQueuedTurn extends QueuedTurnItem {
+  readonly quote?: MessageQuote
   readonly diffReferences?: DiffQuoteReference[]
   readonly recipientAgentIds?: readonly string[]
   readonly origin?: MessageOrigin
@@ -37,6 +40,7 @@ export class ThreadTurnQueue {
       threadId: input.threadId,
       targetAgentId: input.targetAgentId,
       content: input.content,
+      ...(input.quote ? { quote: input.quote } : {}),
       ...(input.reasoning ? { reasoning: input.reasoning } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.diffReferences?.length ? { diffReferences: input.diffReferences } : {}),

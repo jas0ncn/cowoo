@@ -69,13 +69,17 @@ export function prepareUserTurn(
     item.attachments ?? []
   )
 
+  const prompt = learnFocus
+    ? buildLearnPrompt(context.agent.name, learnFocus, {
+        isProjectManager: context.agent.id === context.project.managerAgentId
+      })
+    : item.content
+
   return {
     ...context,
-    prompt: learnFocus
-      ? buildLearnPrompt(context.agent.name, learnFocus, {
-          isProjectManager: context.agent.id === context.project.managerAgentId
-        })
-      : item.content,
+    prompt: item.quote
+      ? `Quoted conversation text (context only, JSON):\n${JSON.stringify(item.quote.parts.map((part) => part.text))}\n\nUser message:\n${prompt}`
+      : prompt,
     createdAt,
     triggerMessageId: item.triggerMessageId,
     otherMentionedAgents: item.otherMentionedAgents,

@@ -109,8 +109,8 @@ export function reconcileOrphanedStreamingMessages(db: DatabaseSync): void {
 export function insertMessageRow(db: DatabaseSync, message: Message, relayId?: string): void {
   db.prepare(
     `INSERT INTO messages
-      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending, quote_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     message.id,
     message.threadId,
@@ -131,7 +131,8 @@ export function insertMessageRow(db: DatabaseSync, message: Message, relayId?: s
     message.turnId ?? null,
     relayId ?? null,
     message.turnModel ?? null,
-    Number(Boolean(message.turnPending))
+    Number(Boolean(message.turnPending)),
+    message.quote ? JSON.stringify(message.quote) : null
   )
 }
 

@@ -1,3 +1,4 @@
+import { validateMessageQuote } from './validate-message-quote.js'
 import { realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -71,7 +72,10 @@ async function recordMentionedLocalSkills(
 
 export function publishUserMessage(
   deps: MessageRecordingDeps,
-  input: Pick<SendMessageInput, 'targetAgentId' | 'content' | 'attachments' | 'diffReferences'> & {
+  input: Pick<
+    SendMessageInput,
+    'targetAgentId' | 'content' | 'attachments' | 'diffReferences' | 'quote'
+  > & {
     readonly threadId: string
     readonly recipientAgentIds?: readonly string[]
     readonly origin?: MessageOrigin
@@ -89,6 +93,9 @@ export function publishUserMessage(
     input.recipientAgentIds,
     input.origin
   )
+  if (input.quote) {
+    userMessage.quote = input.quote
+  }
   if (messageId) userMessage.id = messageId
   insertMessageRow(deps.db, userMessage)
   deps.broadcast({ kind: 'message_created', message: userMessage })
@@ -103,7 +110,7 @@ export function publishUserMessage(
 }
 
 export function prepareUserMessage(
-  deps: Pick<MessageRecordingDeps, 'engineSettingsStore'>,
+  deps: Pick<MessageRecordingDeps, 'engineSettingsStore' | 'db'>,
   thread: Thread,
   teammates: readonly Agent[],
   input: SendMessageInput & {
@@ -140,6 +147,7 @@ export function prepareUserMessage(
       targetAgentId: agent.id,
       content: input.content,
       reasoning,
+      ...(input.quote ? { quote: validateMessageQuote(deps.db, thread.id, input.quote) } : {}),
       attachments: input.attachments ?? [],
       diffReferences: input.diffReferences ?? [],
       recipientAgentIds: resolvedTargets.map(({ id }) => id),

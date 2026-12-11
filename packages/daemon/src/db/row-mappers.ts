@@ -77,6 +77,7 @@ export interface MessageRow {
   content: string
   resume_retry_json?: string | null
   attachments_json?: string
+  quote_json?: string | null
   diff_refs_json?: string | null
   origin_json?: string | null
   thread_origin_json?: string | null
@@ -219,6 +220,7 @@ export function rowToMessage(row: MessageRow): Message {
     ...(row.turn_id && { turnId: row.turn_id }),
     ...(activity && { activity }),
     attachments: normalizeMessageAttachments(row.attachments_json),
+    ...(row.quote_json ? { quote: JSON.parse(row.quote_json) as Message['quote'] } : {}),
     ...(row.diff_refs_json
       ? { diffReferences: JSON.parse(row.diff_refs_json) as Message['diffReferences'] }
       : {}),

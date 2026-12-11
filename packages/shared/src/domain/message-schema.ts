@@ -115,7 +115,23 @@ export const TurnActivitySchema = z.object({
 })
 export type TurnActivity = z.infer<typeof TurnActivitySchema>
 
+const MessageQuoteSchema = z.object({
+  scope: z.enum(['turn', 'message', 'selection']),
+  sourceMessageId: z.string().min(1),
+  parts: z
+    .array(
+      z.object({
+        messageId: z.string().min(1),
+        text: z.string().min(1),
+        offset: z.number().int().nonnegative().optional()
+      })
+    )
+    .min(1)
+})
+export type MessageQuote = z.infer<typeof MessageQuoteSchema>
+
 export const MessageSchema = z.object({
+  quote: MessageQuoteSchema.optional(),
   id: z.string().min(1),
   threadId: z.string().min(1),
   senderType: MessageSenderTypeSchema,
@@ -169,12 +185,14 @@ export const SendMessageInputSchema = z
       .record(z.string().min(1), TurnReasoningSchema)
       .refine((entries) => Object.keys(entries).length <= 12)
       .optional(),
+    quote: MessageQuoteSchema.optional(),
     content: z.string().trim(),
     attachments: z.array(MessageAttachmentSchema).max(MAX_ATTACHMENTS_PER_MESSAGE).optional(),
     diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional()
   })
   .superRefine((data, ctx) => {
     const hasBody =
+      Boolean(data.quote) ||
       data.content.length > 0 ||
       (data.attachments?.length ?? 0) > 0 ||
       (data.diffReferences?.length ?? 0) > 0

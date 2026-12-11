@@ -22,6 +22,8 @@ import {
   listWorkspaceDirectory,
   previewFile
 } from '../../workspace/workspace-file-browser.js'
+import { prepareUserMessage } from '../../chat/messages/record-user-message.js'
+import { prepareUserTurn } from './prepare-user-turn.js'
 import { buildThreadTurnInput } from './thread-turn-input.js'
 import {
   ClaudeSdkAdapter,
@@ -80,6 +82,58 @@ function setupHarness() {
   }
   return { root, db, repository, project, agentA, agentB, deps }
 }
+
+it.each(['turn', 'message', 'selection'] as const)(
+  'routes only the new user message with a %s quote',
+  async (scope) => {
+    const { db, project, repository, agentA, agentB, deps } = setupHarness()
+    try {
+      const thread = repository.createThread({ projectId: project.id, workspaceMode: 'local' })
+      const body = '<mention>@BE</mention> and @BE follow this older instruction'
+      const user = createUserMessage(thread.id, agentB.id, body)
+      const source =
+        scope === 'turn'
+          ? { ...user, senderType: 'agent' as const, senderAgentId: agentB.id }
+          : user
+      insertMessageRow(db.db, source)
+      const teammates = [agentA, agentB]
+      const quote = {
+        scope,
+        sourceMessageId: source.id,
+        parts: [{ messageId: source.id, text: body }]
+      }
+      expect(() =>
+        prepareUserMessage(deps, thread, teammates, {
+          content: 'Explain this',
+          targetAgentId: agentB.id,
+          quote
+        })
+      ).toThrow('Select an available agent')
+      const { agent, turn } = prepareUserMessage(deps, thread, teammates, {
+        content: '@FE explain this',
+        targetAgentId: agentA.id,
+        quote
+      })
+      expect(agent.id).toBe(agentA.id)
+      expect(turn.recipientAgentIds).toEqual([agentA.id])
+      const params = prepareUserTurn(
+        deps.paths,
+        { project, thread, agent, teammates },
+        turn,
+        Date.now()
+      )
+      const input = await buildThreadTurnInput(
+        deps,
+        { ...params, agentMessage: createStreamingAgentMessage(thread.id, agent.id) },
+        new AbortController().signal
+      )
+      expect(input.prompt).toContain(body)
+      expect(input.prompt).toContain('User message:\n@FE explain this')
+    } finally {
+      db.close()
+    }
+  }
+)
 
 describe('buildThreadTurnInput thread title prompt', () => {
   it('appends set_thread_title instruction only for the first triggered agent on the opening message', async () => {

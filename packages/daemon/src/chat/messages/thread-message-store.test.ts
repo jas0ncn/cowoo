@@ -18,6 +18,7 @@ it('paginates messages without skipping rows with the same timestamp', () => {
         attachments_json TEXT, diff_refs_json TEXT,
         steps_json TEXT, status TEXT, usage_json TEXT, origin_json TEXT,
         created_at INTEGER, completed_at INTEGER,
+        quote_json TEXT,
         turn_anchor INTEGER, turn_id TEXT, relay_id TEXT, turn_model TEXT, turn_pending INTEGER
       );
       CREATE INDEX idx_messages_thread_time ON messages (thread_id, created_at);
@@ -62,14 +63,27 @@ it('persists and reads back the explicit recipient list', () => {
         attachments_json TEXT, diff_refs_json TEXT,
         steps_json TEXT, status TEXT, usage_json TEXT, origin_json TEXT,
         created_at INTEGER, completed_at INTEGER,
+        quote_json TEXT,
         turn_anchor INTEGER, turn_id TEXT, relay_id TEXT, turn_model TEXT, turn_pending INTEGER
       );
     `)
-    insertMessageRow(
-      db,
-      createUserMessage('thread', 'agent-a', 'hi', 100, [], [], ['agent-a', 'agent-b'])
+    const message = createUserMessage(
+      'thread',
+      'agent-a',
+      'hi',
+      100,
+      [],
+      [],
+      ['agent-a', 'agent-b']
     )
+    message.quote = {
+      scope: 'selection',
+      sourceMessageId: 'publication',
+      parts: [{ messageId: 'publication', text: 'line', offset: 4 }]
+    }
+    insertMessageRow(db, message)
     const [stored] = listThreadMessagesFromDb(db, 'thread')
+    expect(stored?.quote).toEqual(message.quote)
     expect(stored?.recipientAgentIds).toEqual(['agent-a', 'agent-b'])
   } finally {
     db.close()
