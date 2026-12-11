@@ -1,6 +1,18 @@
 import type { BotCredentials } from '../../connector-provider-adapter.js'
 import { feishuApiBaseUrl } from './feishu-scopes.js'
 
+export class FeishuApiError extends Error {
+  readonly code: number | undefined
+  readonly httpStatus: number | undefined
+
+  constructor(message: string, options?: { readonly code?: number; readonly httpStatus?: number }) {
+    super(message)
+    this.name = 'FeishuApiError'
+    this.code = options?.code
+    this.httpStatus = options?.httpStatus
+  }
+}
+
 export interface FeishuJsonResponse<T = Record<string, unknown>> {
   readonly code?: number
   readonly msg?: string
@@ -146,7 +158,8 @@ export class FetchFeishuApiTransport implements FeishuApiTransport {
         Authorization: `Bearer ${token}`,
         ...(options.body !== undefined ? { 'Content-Type': 'application/json; charset=utf-8' } : {})
       },
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {})
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      signal: AbortSignal.timeout(15_000)
     })
 
     const rawText = await response.text()
@@ -158,7 +171,9 @@ export class FetchFeishuApiTransport implements FeishuApiTransport {
     }
 
     if (!response.ok && payload.code === undefined) {
-      throw new Error(`Feishu API error (${response.status}): ${response.statusText}`)
+      throw new FeishuApiError(`Feishu API error (${response.status}): ${response.statusText}`, {
+        httpStatus: response.status
+      })
     }
 
     return payload
@@ -200,12 +215,26 @@ export class FetchFeishuApiTransport implements FeishuApiTransport {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`
-      }
+      },
+      signal: AbortSignal.timeout(25_000)
     })
     if (!response.ok) {
-      throw new Error(
-        `Feishu resource download failed (${response.status}): ${response.statusText}`
-      )
+      let code: number | undefined
+      let detail = response.statusText
+      try {
+        const raw = await response.text()
+        const parsed = raw ? (JSON.parse(raw) as { code?: number; msg?: string }) : null
+        if (parsed?.code !== undefined) {
+          code = parsed.code
+          detail = `${parsed.code}: ${parsed.msg ?? response.statusText}`
+        }
+      } catch {
+        // Keep HTTP statusText when error body is not JSON.
+      }
+      throw new FeishuApiError(`Feishu resource download failed (${response.status} / ${detail})`, {
+        code,
+        httpStatus: response.status
+      })
     }
     const bytes = new Uint8Array(await response.arrayBuffer())
     return {
@@ -218,7 +247,10 @@ export class FetchFeishuApiTransport implements FeishuApiTransport {
 
 export function assertFeishuOk<T>(response: FeishuJsonResponse<T>, context: string): T {
   if (response.code !== undefined && response.code !== 0) {
-    throw new Error(`${context} (${response.code}): ${response.msg ?? 'Unknown Feishu API error'}`)
+    throw new FeishuApiError(
+      `${context} (${response.code}): ${response.msg ?? 'Unknown Feishu API error'}`,
+      { code: response.code }
+    )
   }
   return (response.data ?? ({} as T)) as T
 }

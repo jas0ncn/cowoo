@@ -33,12 +33,69 @@ export interface FeishuRawMessageEvent {
   }
 }
 
-interface ParsedBody {
+export interface ParsedFeishuMessageBody {
   readonly rawText: string
   readonly attachments: NormalizedInboundAttachment[]
 }
 
-function parsePostContent(parsed: Record<string, unknown>): ParsedBody {
+const PARAGRAPH_BLOCK_PATTERN = /<p\b[^>]*>([\s\S]*?)<\/p>/gi
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_match, dec: string) => {
+      const code = Number.parseInt(dec, 10)
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _match
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => {
+      const code = Number.parseInt(hex, 16)
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _match
+    })
+    .replace(/&amp;/gi, '&')
+}
+
+function unwrapParagraphInner(inner: string): string {
+  const normalized = inner
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(
+      /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+      (_match, href: string, label: string) => {
+        const plainLabel = label.replace(/<[^>]+>/g, '').trim()
+        return plainLabel && plainLabel !== href ? `[${plainLabel}](${href})` : href
+      }
+    )
+    .replace(/<at\b[^>]*>([\s\S]*?)<\/at>/gi, '$1')
+  return decodeHtmlEntities(normalized)
+}
+
+/**
+ * Strictly unwraps Feishu rich-text `<p>...</p>` wrappers only when the entire string
+ * consists exclusively of `<p>...</p>` blocks plus whitespace, leaving HTML discussions intact.
+ */
+export function unwrapParagraphWrappedText(input: string): string {
+  if (!input || !/<p\b/i.test(input)) return input
+  const paragraphs: string[] = []
+  const remainder = input.replace(PARAGRAPH_BLOCK_PATTERN, (_match, inner: string) => {
+    paragraphs.push(unwrapParagraphInner(inner))
+    return ''
+  })
+  if (paragraphs.length === 0 || remainder.trim().length > 0) {
+    return input
+  }
+  return paragraphs
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function parsePostContent(
+  parsed: Record<string, unknown>,
+  sourceMessageId?: string
+): ParsedFeishuMessageBody {
   const attachments: NormalizedInboundAttachment[] = []
   const lines: string[] = []
   const localeBlock =
@@ -47,7 +104,7 @@ function parsePostContent(parsed: Record<string, unknown>): ParsedBody {
     parsed
 
   if (typeof localeBlock.title === 'string' && localeBlock.title.trim()) {
-    lines.push(localeBlock.title.trim())
+    lines.push(unwrapParagraphWrappedText(localeBlock.title.trim()))
   }
 
   const contentRows = Array.isArray(localeBlock.content) ? localeBlock.content : []
@@ -57,59 +114,130 @@ function parsePostContent(parsed: Record<string, unknown>): ParsedBody {
     for (const node of row) {
       if (!node || typeof node !== 'object') continue
       const elem = node as Record<string, unknown>
-      if (elem.tag === 'text' && typeof elem.text === 'string') {
-        parts.push(elem.text)
+      if ((elem.tag === 'text' || elem.tag === 'md') && typeof elem.text === 'string') {
+        parts.push(elem.tag === 'text' ? unwrapParagraphWrappedText(elem.text) : elem.text)
+      } else if (elem.tag === 'code_block' && typeof elem.text === 'string') {
+        const lang = typeof elem.language === 'string' ? elem.language.trim() : ''
+        parts.push(`\n\`\`\`${lang}\n${elem.text}\n\`\`\`\n`)
       } else if (elem.tag === 'a' && typeof elem.text === 'string') {
-        parts.push(typeof elem.href === 'string' ? `[${elem.text}](${elem.href})` : elem.text)
+        const label = unwrapParagraphWrappedText(elem.text)
+        parts.push(typeof elem.href === 'string' ? `[${label}](${elem.href})` : label)
       } else if (elem.tag === 'at' && typeof elem.user_name === 'string') {
         parts.push(`@${elem.user_name}`)
       } else if (elem.tag === 'img' && typeof elem.image_key === 'string') {
-        attachments.push({ kind: 'image', fileKey: elem.image_key })
+        attachments.push({ kind: 'image', fileKey: elem.image_key, sourceMessageId })
+      } else if (elem.tag === 'media' && typeof elem.file_key === 'string') {
+        attachments.push({
+          kind: 'file',
+          fileKey: elem.file_key,
+          fileName: typeof elem.file_name === 'string' ? elem.file_name : undefined,
+          sourceMessageId
+        })
+      } else if (elem.tag === 'emotion' && typeof elem.emoji_type === 'string') {
+        parts.push(`[${elem.emoji_type}]`)
       }
     }
-    if (parts.length > 0) lines.push(parts.join(''))
+    const line = parts.join('').trim()
+    if (line) lines.push(line)
   }
 
   return { rawText: lines.join('\n').trim(), attachments }
 }
 
-function parseMessageContent(messageType: string, rawContent: string): ParsedBody {
+function extractInteractiveTexts(node: unknown, out: string[], depth = 0): void {
+  if (!node || depth > 8) return
+  if (typeof node === 'string') {
+    const cleaned = unwrapParagraphWrappedText(node).trim()
+    if (cleaned) out.push(cleaned)
+    return
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) extractInteractiveTexts(item, out, depth + 1)
+    return
+  }
+  if (typeof node !== 'object') return
+  const obj = node as Record<string, unknown>
+  if (typeof obj.title === 'string') {
+    const title = unwrapParagraphWrappedText(obj.title).trim()
+    if (title) out.push(title)
+  } else if (obj.title && typeof obj.title === 'object') {
+    extractInteractiveTexts(obj.title, out, depth + 1)
+  }
+  if (obj.header && typeof obj.header === 'object') {
+    extractInteractiveTexts(obj.header, out, depth + 1)
+  }
+  if (typeof obj.content === 'string') {
+    const cleaned = unwrapParagraphWrappedText(obj.content).trim()
+    if (cleaned) out.push(cleaned)
+  }
+  if (typeof obj.text === 'string') {
+    const cleaned = unwrapParagraphWrappedText(obj.text).trim()
+    if (cleaned) out.push(cleaned)
+  } else if (obj.text && typeof obj.text === 'object') {
+    extractInteractiveTexts(obj.text, out, depth + 1)
+  }
+  if (Array.isArray(obj.elements)) {
+    extractInteractiveTexts(obj.elements, out, depth + 1)
+  }
+  if (obj.body && typeof obj.body === 'object') {
+    extractInteractiveTexts(obj.body, out, depth + 1)
+  }
+}
+
+export function parseFeishuMessageContent(
+  messageType: string,
+  rawContent: string,
+  sourceMessageId?: string
+): ParsedFeishuMessageBody {
+  if (messageType === 'merge_forward') {
+    return { rawText: '', attachments: [] }
+  }
   if (!rawContent) return { rawText: '', attachments: [] }
   try {
     const parsed = JSON.parse(rawContent) as Record<string, unknown>
     if (messageType === 'text') {
       return {
-        rawText: typeof parsed.text === 'string' ? parsed.text : '',
+        rawText: typeof parsed.text === 'string' ? unwrapParagraphWrappedText(parsed.text) : '',
         attachments: []
       }
     }
     if (messageType === 'image' && typeof parsed.image_key === 'string') {
       return {
         rawText: '',
-        attachments: [{ kind: 'image', fileKey: parsed.image_key }]
+        attachments: [{ kind: 'image', fileKey: parsed.image_key, sourceMessageId }]
       }
     }
-    if (messageType === 'file' && typeof parsed.file_key === 'string') {
+    if (
+      (messageType === 'file' || messageType === 'media' || messageType === 'audio') &&
+      typeof parsed.file_key === 'string'
+    ) {
       return {
         rawText: '',
         attachments: [
           {
             kind: 'file',
             fileKey: parsed.file_key,
-            fileName: typeof parsed.file_name === 'string' ? parsed.file_name : undefined
+            fileName: typeof parsed.file_name === 'string' ? parsed.file_name : undefined,
+            sourceMessageId
           }
         ]
       }
     }
-    if (messageType === 'post') {
-      return parsePostContent(parsed)
+    if (messageType === 'post') return parsePostContent(parsed, sourceMessageId)
+    if (messageType === 'interactive') {
+      const parts: string[] = []
+      extractInteractiveTexts(parsed, parts)
+      return { rawText: [...new Set(parts)].join('\n').trim(), attachments: [] }
     }
+    if (messageType === 'sticker') return { rawText: '[Sticker]', attachments: [] }
+    if (messageType === 'share_chat') return { rawText: '[Shared chat]', attachments: [] }
+    if (messageType === 'share_user') return { rawText: '[Shared contact]', attachments: [] }
     if (typeof parsed.text === 'string') {
-      return { rawText: parsed.text, attachments: [] }
+      return { rawText: unwrapParagraphWrappedText(parsed.text), attachments: [] }
     }
     return { rawText: '', attachments: [] }
   } catch {
-    return { rawText: rawContent, attachments: [] }
+    return { rawText: unwrapParagraphWrappedText(rawContent), attachments: [] }
   }
 }
 
@@ -117,10 +245,12 @@ function stripFeishuMentionKeys(
   rawText: string,
   mentions: readonly NormalizedInboundMention[]
 ): string {
-  let cleaned = rawText
-  for (const mention of mentions) {
-    if (mention.key) {
-      cleaned = cleaned.split(mention.key).join('')
+  if (!rawText || mentions.length === 0) return rawText.trim()
+  const keySet = new Set(mentions.map((m) => m.key).filter(Boolean))
+  let cleaned = rawText.replace(/@_user_\d+/g, (token) => (keySet.has(token) ? '' : token))
+  for (const key of keySet) {
+    if (!/^@_user_\d+$/.test(key)) {
+      cleaned = cleaned.split(key).join('')
     }
   }
   return cleaned.replace(/[ \t]{2,}/g, ' ').trim()
@@ -134,6 +264,7 @@ export function normalizeFeishuMessageEvent(
   if (!message?.message_id || !message.chat_id) return null
 
   const chatType = message.chat_type === 'p2p' ? 'p2p' : 'group'
+  const messageType = message.message_type || 'text'
   const rawSenderType = event.sender?.sender_type
   const senderType =
     rawSenderType === 'user'
@@ -150,9 +281,10 @@ export function normalizeFeishuMessageEvent(
       name: item.name
     }))
 
-  const { rawText, attachments } = parseMessageContent(
-    message.message_type ?? 'text',
-    message.content ?? ''
+  const { rawText, attachments } = parseFeishuMessageContent(
+    messageType,
+    message.content ?? '',
+    message.message_id
   )
   const text = stripFeishuMentionKeys(rawText, mentions)
   const parsedTime = Number(message.create_time)
@@ -164,10 +296,12 @@ export function normalizeFeishuMessageEvent(
     messageId: message.message_id,
     chatId: message.chat_id,
     chatType,
+    messageType,
     senderType,
     senderOpenId: event.sender?.sender_id?.open_id,
     senderUnionId: event.sender?.sender_id?.union_id,
     rootId: message.root_id || undefined,
+    parentId: message.parent_id || undefined,
     threadId: message.thread_id || undefined,
     text,
     rawText,

@@ -12,6 +12,7 @@ import type {
   QrRegistrationInput,
   QrRegistrationResult,
   RemoveBotsResult,
+  ResolvedRemoteMessage,
   SendCardInput,
   SendFileInput
 } from '../../connector-provider-adapter.js'
@@ -24,9 +25,14 @@ import {
 } from './feishu-group-ops.js'
 import {
   assertFeishuOk,
+  FeishuApiError,
   FetchFeishuApiTransport,
   type FeishuApiTransport
 } from './feishu-http-client.js'
+import {
+  fetchFeishuMessageContent,
+  type FetchFeishuMessageOptions
+} from './feishu-message-fetcher.js'
 import { startFeishuQrRegistration, type RegisterAppFn } from './feishu-qr-registration.js'
 import { addFeishuMessageReaction, removeFeishuMessageReaction } from './feishu-reactions.js'
 import { resolveFeishuUserIdentity, verifyAndEnforceFeishuBot } from './feishu-scope-verifier.js'
@@ -222,21 +228,58 @@ export class FeishuConnectorProvider implements ConnectorProviderAdapter {
 
   async downloadResource(
     credentials: BotCredentials,
-    input: { readonly messageId: string; readonly fileKey: string; readonly type: 'image' | 'file' }
+    input: {
+      readonly messageId: string
+      readonly candidateMessageIds?: readonly string[]
+      readonly fileKey: string
+      readonly type: 'image' | 'file'
+    }
   ): Promise<{
     readonly bytes: Uint8Array
     readonly fileName?: string
     readonly mimeType?: string
   }> {
-    const result = await this.transport.downloadBinary(credentials, {
-      path: `/open-apis/im/v1/messages/${encodeURIComponent(input.messageId)}/resources/${encodeURIComponent(input.fileKey)}`,
-      query: { type: input.type }
-    })
-    return {
-      bytes: result.bytes,
-      fileName: result.fileName,
-      mimeType: result.contentType
+    const orderedIds: string[] = []
+    const seen = new Set<string>()
+    for (const id of [...(input.candidateMessageIds ?? []), input.messageId]) {
+      const trimmed = id.trim()
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed)
+        orderedIds.push(trimmed)
+      }
     }
+
+    let lastError: unknown
+    for (let i = 0; i < orderedIds.length; i += 1) {
+      const candidateId = orderedIds[i]!
+      try {
+        const result = await this.transport.downloadBinary(credentials, {
+          path: `/open-apis/im/v1/messages/${encodeURIComponent(candidateId)}/resources/${encodeURIComponent(input.fileKey)}`,
+          query: { type: input.type }
+        })
+        return {
+          bytes: result.bytes,
+          fileName: result.fileName,
+          mimeType: result.contentType
+        }
+      } catch (error) {
+        lastError = error
+        const canFallback =
+          i < orderedIds.length - 1 &&
+          error instanceof FeishuApiError &&
+          (error.code === 234003 || error.code === 234043)
+        if (!canFallback) break
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('Feishu resource download failed')
+  }
+
+  resolveMessageContent(
+    credentials: BotCredentials,
+    messageId: string,
+    options?: FetchFeishuMessageOptions
+  ): Promise<ResolvedRemoteMessage | null> {
+    return fetchFeishuMessageContent(this.transport, credentials, messageId, options)
   }
 
   buildSetupGuide(missingScopes?: readonly string[]): ConnectorSetupGuide {

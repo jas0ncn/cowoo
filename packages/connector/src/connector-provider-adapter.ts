@@ -40,6 +40,8 @@ export interface NormalizedInboundAttachment {
   readonly fileKey: string
   readonly fileName?: string
   readonly mimeType?: string
+  readonly sourceMessageId?: string
+  readonly candidateMessageIds?: readonly string[]
 }
 
 export interface NormalizedInboundMention {
@@ -54,16 +56,29 @@ export interface NormalizedInboundMessage {
   readonly messageId: string
   readonly chatId: string
   readonly chatType: 'p2p' | 'group'
+  readonly messageType?: string
   readonly senderType: 'user' | 'bot' | 'unknown'
   readonly senderOpenId?: string
   readonly senderUnionId?: string
   readonly rootId?: string
+  readonly parentId?: string
   readonly threadId?: string
   readonly text: string
   readonly rawText: string
   readonly mentions: readonly NormalizedInboundMention[]
   readonly attachments: readonly NormalizedInboundAttachment[]
   readonly createTimeMs: number
+}
+
+export interface ResolvedRemoteMessage {
+  readonly messageId: string
+  readonly messageType: string
+  readonly text: string
+  readonly attachments: readonly NormalizedInboundAttachment[]
+  readonly senderLabel?: string
+  readonly senderOpenId?: string
+  readonly senderIsFallback?: boolean
+  readonly createTimeMs?: number
 }
 
 export interface ConnectorStreamHandlers {
@@ -204,12 +219,28 @@ export interface ConnectorProviderAdapter {
 
   downloadResource(
     credentials: BotCredentials,
-    input: { readonly messageId: string; readonly fileKey: string; readonly type: 'image' | 'file' }
+    input: {
+      readonly messageId: string
+      readonly candidateMessageIds?: readonly string[]
+      readonly fileKey: string
+      readonly type: 'image' | 'file'
+    }
   ): Promise<{
     readonly bytes: Uint8Array
     readonly fileName?: string
     readonly mimeType?: string
   }>
+
+  resolveMessageContent?(
+    credentials: BotCredentials,
+    messageId: string,
+    options?: {
+      readonly knownNamesById?: ReadonlyMap<string, string>
+      readonly isContactApiSkipped?: (openId: string) => boolean
+      readonly onContactApiError?: (openId: string, code: number | undefined) => void
+      readonly onIdentityLearned?: (openId: string, name: string) => void
+    }
+  ): Promise<ResolvedRemoteMessage | null>
 
   buildSetupGuide(missingScopes?: readonly string[]): ConnectorSetupGuide
 }

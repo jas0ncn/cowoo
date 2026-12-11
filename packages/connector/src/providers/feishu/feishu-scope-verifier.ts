@@ -36,6 +36,7 @@ interface ContactUserData {
   readonly user?: {
     readonly union_id?: string
     readonly name?: string
+    readonly en_name?: string
   }
 }
 
@@ -144,11 +145,15 @@ export async function verifyAndEnforceFeishuBot(
   }
 }
 
-export async function resolveFeishuUserIdentity(
+export async function resolveFeishuUserIdentityDetailed(
   transport: FeishuApiTransport,
   credentials: BotCredentials,
   openId: string
-): Promise<{ readonly unionId: string | null; readonly displayName?: string }> {
+): Promise<{
+  readonly unionId: string | null
+  readonly displayName?: string
+  readonly errorCode?: number
+}> {
   try {
     const resp = await transport.requestJson<ContactUserData>(credentials, {
       method: 'GET',
@@ -156,13 +161,25 @@ export async function resolveFeishuUserIdentity(
       query: { user_id_type: 'open_id' }
     })
     if (resp.code !== undefined && resp.code !== 0) {
-      return { unionId: null }
+      return { unionId: null, errorCode: resp.code }
     }
     return {
       unionId: resp.data?.user?.union_id ?? null,
-      displayName: resp.data?.user?.name
+      displayName: resp.data?.user?.name || resp.data?.user?.en_name
     }
   } catch {
     return { unionId: null }
+  }
+}
+
+export async function resolveFeishuUserIdentity(
+  transport: FeishuApiTransport,
+  credentials: BotCredentials,
+  openId: string
+): Promise<{ readonly unionId: string | null; readonly displayName?: string }> {
+  const result = await resolveFeishuUserIdentityDetailed(transport, credentials, openId)
+  return {
+    unionId: result.unionId,
+    ...(result.displayName ? { displayName: result.displayName } : {})
   }
 }
