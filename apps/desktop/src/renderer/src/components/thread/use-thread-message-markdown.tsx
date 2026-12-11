@@ -15,6 +15,7 @@ import { renderTextWithMentions } from './AgentMentionText'
 import { ConversationThreadLink } from './ConversationThreadLink'
 import { PublishedMention } from './PublishedMention'
 import { ReferenceLabel } from './ReferenceLabel'
+import { splitMessageComments } from './message-markdown-comments'
 import { prepareUserMessageMarkdown } from './user-message-markdown'
 
 const MessageMarkdown = memo(Markdown)
@@ -39,10 +40,11 @@ export function useThreadMessageMarkdown(
   mentionPattern: RegExp | null
 ) {
   const isStreaming = message.status === 'streaming'
-  const userMarkdown = useMemo(
-    () => (message.senderType === 'user' ? prepareUserMessageMarkdown(message.content) : null),
-    [message.senderType, message.content]
-  )
+  const userMarkdown = useMemo(() => {
+    if (message.senderType !== 'user') return null
+    const { text, comments } = splitMessageComments(message.content)
+    return { ...prepareUserMessageMarkdown(text), comments }
+  }, [message.senderType, message.content])
 
   const workspace = useMemo(
     () => ({ projectId, threadId: message.threadId }),

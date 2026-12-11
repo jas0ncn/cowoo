@@ -9,6 +9,7 @@ import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-
 import { SessionResumeRetry } from './SessionResumeRetry'
 import { MessageTurnStatus } from './MessageTurnStatus'
 import { MessageAttachmentGallery } from './MessageAttachmentGallery'
+import { MarkdownCommentChips } from './MarkdownCommentChips'
 import { MessageDiffRefCards } from './MessageDiffRefCards'
 import { MessageFileAttachments } from './MessageFileAttachments'
 import { useThreadMessageMarkdown } from './use-thread-message-markdown'
@@ -58,6 +59,10 @@ export const MessageItem = memo(function MessageItem({
             projectId={projectId}
             threadId={message.threadId}
             attachments={attachments}
+          />
+          <MarkdownCommentChips
+            comments={userMarkdown.comments}
+            workspace={{ projectId, threadId: message.threadId }}
           />
           {userMarkdown.text && (
             <div className="prose-cowoo select-text overflow-x-auto break-words">
