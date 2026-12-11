@@ -305,7 +305,7 @@ On a first per-user Windows installation, the installer lets users select a data
 ```text
 ~/.cowoo/
 ├── cowoo.db                               # node:sqlite (WAL mode)
-├── daemon.json                            # Active daemon host, port, PID, Bearer token (0600)
+├── daemon.json                            # Active daemon host, port, PID, app version, Bearer token (0600)
 ├── logs/                                 # Current six-hour daemon diagnostics log (0600)
 ├── agents/                                # Global Agents (e.g. @PR)
 │   └── {agent_id}/
@@ -522,7 +522,9 @@ Conversation migration 27 adds `thread_origin_json` and an invocation ledger for
 1. **Loopback Auth**: `cowoo-daemon` binds strictly to `127.0.0.1` on an ephemeral port by default and publishes its 256-bit random Bearer token through an atomic connection-file replacement. The connection file uses mode `0600` on POSIX. Windows startup creates missing data directories with a private ACL for the current user, SYSTEM, and Administrators, and verifies existing data directories and the connection file before opening them. Every HTTP, WebSocket, and MCP call is validated with constant-time token comparison.
 2. **Process Supervision**: Electron Main checks `daemon.json` in the daemon data root for a healthy running daemon before spawning one via `ELECTRON_RUN_AS_NODE=1` using Electron's embedded Node 24+ runtime. Cowoo Dev uses `daemon-dev.json` for the same discovery and startup flow. If an override points to a shared, redirected, or unwritable Windows location, startup stops and asks the user to choose a private data folder.
 
-   On Windows, the desktop closes the private IPC channel to request shutdown from its own daemon. The daemon stops its services, closes SQLite and the log, and exits. Normal quit waits for a confirmed exit and can fall back to termination after a bounded wait. The Windows updater requires a clean exit before invoking the installer. A connected daemon owned by another process is left alone.
+   The connection file records the daemon's app version (`COWOO_DAEMON_APP_VERSION`, taken from the desktop version). A discovered daemon is reused only when its `health` check passes and its version matches the running desktop; otherwise the desktop terminates it with `SIGTERM` and spawns its own. This keeps a daemon left behind by a crashed, force-quit, or auto-updated desktop from serving routes the current renderer no longer matches. Older connection files without a version parse as `unknown` and are replaced the same way.
+
+   Every spawned daemon shares an IPC channel with the desktop, so its `disconnect` handler shuts it down when the desktop process dies. On Windows, the desktop also closes that channel to request shutdown from its own daemon. The daemon stops its services, closes SQLite and the log, and exits. Normal quit waits for a confirmed exit and can fall back to termination after a bounded wait. The Windows updater requires a clean exit before invoking the installer. A connected daemon owned by another process is left alone instead of being stopped by a quit.
 3. **Transparent Permission Flow**: Destructive tool operations surface via `permission_request` events in the UI and await explicit user approval before resuming.
 4. **Zero Credential Custody**: Cowoo never stores or proxies third-party model API keys or OAuth tokens, relying solely on each installed CLI's native authentication state.
 

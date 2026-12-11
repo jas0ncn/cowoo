@@ -30,7 +30,8 @@ const daemon: DaemonRuntimeInfo = {
   port: 3000,
   pid: 1,
   token: 'test-daemon-token',
-  startedAt: 0
+  startedAt: 0,
+  appVersion: '0.14.1'
 }
 const original: ExternalSessionSettingsResponse = {
   settings: {

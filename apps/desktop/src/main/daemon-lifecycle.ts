@@ -86,6 +86,20 @@ async function isDaemonHealthy(info: DaemonRuntimeInfo): Promise<boolean> {
   }
 }
 
+async function stopStaleDaemon(info: DaemonRuntimeInfo): Promise<void> {
+  try {
+    process.kill(info.pid, 'SIGTERM')
+  } catch {
+    return
+  }
+  const deadline = Date.now() + 3_000
+  while (Date.now() < deadline) {
+    if (!(await isDaemonHealthy(info))) return
+    await new Promise((done) => setTimeout(done, 100))
+  }
+  writeDiagnosticLog(console.warn, 'desktop', 'stale_daemon_stop_timeout', { pid: info.pid })
+}
+
 function resolveDaemonEntryScript(): string {
   if (process.env['COWOO_DAEMON_ENTRY']) {
     return resolve(process.env['COWOO_DAEMON_ENTRY'])
@@ -115,14 +129,23 @@ export class DaemonSupervisor {
     const runtimeFile = runtimeFilePath(cowooHome)
     const existing = readRuntimeInfo(runtimeFile)
     if (existing && (await isDaemonHealthy(existing))) {
-      this.currentInfo = existing
-      writeDiagnosticLog(console.info, 'desktop', 'daemon_attached', { pid: existing.pid })
-      return existing
-    }
-    if (existing)
+      if (existing.appVersion === app.getVersion()) {
+        this.currentInfo = existing
+        writeDiagnosticLog(console.info, 'desktop', 'daemon_attached', { pid: existing.pid })
+        return existing
+      }
+      // A daemon left behind by another app version serves stale routes; replace it.
+      writeDiagnosticLog(console.warn, 'desktop', 'daemon_version_mismatch', {
+        pid: existing.pid,
+        daemon: existing.appVersion,
+        app: app.getVersion()
+      })
+      await stopStaleDaemon(existing)
+    } else if (existing) {
       writeDiagnosticLog(console.warn, 'desktop', 'daemon_health_check_failed', {
         pid: existing.pid
       })
+    }
 
     const entryScript = resolveDaemonEntryScript()
     if (!existsSync(entryScript)) {
@@ -140,12 +163,11 @@ export class DaemonSupervisor {
           : {}),
         ...(process.platform === 'win32' ? { COWOO_HOME: cowooHome } : {}),
         COWOO_DAEMON_RUNTIME_FILE: runtimeFile,
+        COWOO_DAEMON_APP_VERSION: app.getVersion(),
         ELECTRON_RUN_AS_NODE: '1'
       },
-      stdio:
-        process.platform === 'win32'
-          ? ['ignore', 'pipe', 'pipe', 'ipc']
-          : ['ignore', 'pipe', 'pipe']
+      // The IPC channel lets the daemon exit when its desktop process dies.
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc']
     })
     this.spawnedChild = child
     let spawnError: Error | undefined

@@ -26,7 +26,9 @@ export const DaemonRuntimeInfoSchema = z.object({
   host: z.string().min(1),
   port: z.number().int().positive(),
   token: z.string().min(16),
-  startedAt: z.number().int()
+  startedAt: z.number().int(),
+  // Daemons that predate this field are reported as incompatible so the desktop restarts them.
+  appVersion: z.string().min(1).default('unknown')
 })
 export type DaemonRuntimeInfo = z.infer<typeof DaemonRuntimeInfoSchema>
 

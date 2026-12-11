@@ -15,7 +15,8 @@ const DAEMON: DaemonRuntimeInfo = {
   host: '127.0.0.1',
   port: 43123,
   token: 'test-token-1234567890',
-  startedAt: 1_000
+  startedAt: 1_000,
+  appVersion: '0.14.1'
 }
 
 function makeMessage(overrides: Partial<Message> = {}): Message {

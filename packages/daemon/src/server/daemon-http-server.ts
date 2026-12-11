@@ -294,7 +294,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     host,
     port: address.port,
     token,
-    startedAt: Date.now()
+    startedAt: Date.now(),
+    appVersion: process.env['COWOO_DAEMON_APP_VERSION'] || 'unknown'
   })
 
   connectorManager.start()

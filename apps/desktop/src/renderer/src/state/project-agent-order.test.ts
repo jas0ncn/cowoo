@@ -29,7 +29,8 @@ const DAEMON: DaemonRuntimeInfo = {
   host: '127.0.0.1',
   port: 41234,
   token: 'test-token-1234567890',
-  startedAt: 1
+  startedAt: 1,
+  appVersion: '0.14.1'
 }
 
 function createHarness(initialAgents: Agent[], options?: ProjectAgentOrderActionOptions) {

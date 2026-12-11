@@ -254,7 +254,14 @@ describe('thread-status-store', () => {
     )
 
     try {
-      const daemon = { host: '127.0.0.1', port: 1234, token: 'tok', pid: 1, startedAt: 1 }
+      const daemon = {
+        host: '127.0.0.1',
+        port: 1234,
+        token: 'tok',
+        pid: 1,
+        startedAt: 1,
+        appVersion: '0.14.1'
+      }
       const store = statusStore.useThreadStatusStore.getState()
       const sync1 = store.syncFromDaemon(daemon)
 
