@@ -1,6 +1,6 @@
 {
   "name": "cowoo",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "private": true,
   "type": "module",
   "description": "A team of specialist AI agents for any project.",

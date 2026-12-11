@@ -2,6 +2,35 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.14.2] - 2026-12-11
+
+Changes since `v0.14.1`:
+
+### Features
+
+- **desktop:** quote timeline messages from selection and hover actions (28f3967)
+- persist message quotes and pass them as turn context (fc18a5a)
+- **desktop:** anchor diff questions beneath selected lines (65b90eb)
+- **desktop:** display sent markdown comments as reference chips (aa5b51c)
+- **desktop:** navigate and comment on rendered markdown selections (216372b)
+- prune R2 release artifacts older than the newest three versions (88489cb)
+- **daemon:** serialize Feishu inbound routing with forward buffer and identity cache (0d2e839)
+- **connector:** expand Feishu merge_forward messages and improve inbound parsing (6228b75)
+
+### Bug Fixes
+
+- **desktop:** replace daemons left behind by another app version (d97ad78)
+- **desktop:** buffer thread status updates during daemon sync (9fb8262)
+- **daemon:** settle thread status on shutdown and reconcile stale running state (ac948af)
+
+### Refactors
+
+- **desktop:** share selection action styling and positioning (d8c50fb)
+
+### Styling
+
+- **desktop:** separate main process setup blocks (d746f3b)
+
 ## [v0.14.1] - 2026-12-11
 
 Changes since `v0.14.0`:
