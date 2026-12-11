@@ -13,6 +13,7 @@ import {
 } from '@cowoo/shared'
 import type { EngineLogEvent } from '@cowoo/agent-engine'
 import type { DaemonOperationalEvent } from './daemon-operational-events.js'
+import type { GrowthLogEvent } from '../agents/growth-log-events.js'
 
 export type DaemonLogEvent =
   | DaemonOperationalEvent
@@ -23,6 +24,7 @@ export type DaemonLogEvent =
   | { event: 'request_failed'; status: number; route: string; code?: string }
   | { event: 'automation_dispatch_failed'; automationId: string; error: string }
   | { event: 'distillation_failed'; threadId: string; agentId?: string; code?: string }
+  | GrowthLogEvent
   | {
       event:
         | 'growth_retention_prune_failed'

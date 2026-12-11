@@ -22,6 +22,7 @@ import { AgentSkillStore } from './agent-skill-store.js'
 import { detectChatCorrectionSignal, DistillationCoordinator } from './distillation-coordinator.js'
 import { ProjectDomainMapStore } from './project-domain-map-store.js'
 
+const HOUR = 60 * 60 * 1000
 const tempDirs: string[] = []
 const openDbs: CowooDatabase[] = []
 
@@ -49,6 +50,7 @@ function createHarness(options?: {
   readonly onRunTurn?: (input: AgentTurnInput) => AsyncGenerator<UnifiedAgentEvent>
   readonly catalogs?: Partial<Record<EngineKind, EngineModelCatalog>>
 }) {
+  const logs: Array<Record<string, unknown>> = []
   const root = mkdtempSync(join(tmpdir(), 'cowoo-distill-test-'))
   tempDirs.push(root)
   const paths = resolveCowooPaths(join(root, '.cowoo'))
@@ -151,6 +153,7 @@ function createHarness(options?: {
     getQuotas: () => [],
     hasActiveTurnsInThread: () => options?.activeThread?.() ?? false,
     now: () => nowValue,
+    log: (entry) => logs.push(entry as Record<string, unknown>),
     broadcast: (event) => events.push(event)
   })
 
@@ -168,6 +171,7 @@ function createHarness(options?: {
     thread,
     events,
     turnCalls,
+    logs,
     coordinator,
     setNow: (value: number) => {
       nowValue = value
@@ -327,7 +331,7 @@ describe('DistillationCoordinator', () => {
       pendingReasons: ['chat_correction']
     })
 
-    const next = await h.coordinator.sweepDueIdleDistillations(20_002 + 15 * 60_000)
+    const next = await h.coordinator.sweepDueIdleDistillations(1_000_000 + 6 * HOUR)
     expect(next[0]?.status).toBe('no_change')
     expect(h.turnCalls[1]?.prompt).toContain('Second verified fix')
     expect(h.turnCalls[1]?.prompt).not.toContain('First verified fix')
@@ -345,6 +349,8 @@ describe('DistillationCoordinator', () => {
       threadId: h.thread.id,
       agentId: h.agent.id,
       status: 'done',
+      userMessageText: 'Wrong, retries must reuse the idempotency key',
+      hasPriorAgentTurn: true,
       diffRefs: [
         {
           id: 'diff-1',
@@ -387,12 +393,12 @@ describe('DistillationCoordinator', () => {
     expect(stateBefore?.pendingSignalCount).toBe(2)
     expect(stateBefore?.pendingReasons).toEqual(['diff_correction', 'chat_correction'])
 
-    // Before 15m idle window: nothing sweeps
-    const tooEarly = await h.coordinator.sweepDueIdleDistillations(40_000 + 5 * 60_000)
+    // Before the oldest signal is 6h old: nothing sweeps
+    const tooEarly = await h.coordinator.sweepDueIdleDistillations(20_000 + 5 * HOUR)
     expect(tooEarly).toHaveLength(0)
 
-    // After 15m idle window: coalesces into 1 distillation turn
-    const dueTime = 40_000 + 16 * 60_000
+    // Once due: coalesces into 1 distillation turn
+    const dueTime = 20_000 + 6 * HOUR
     h.setNow(dueTime)
     const results = await h.coordinator.sweepDueIdleDistillations(dueTime)
     expect(results).toHaveLength(1)
@@ -499,18 +505,24 @@ describe('DistillationCoordinator', () => {
     ).toBe(agentMsgId)
   })
 
-  it('flushes substantive thread archive and skips trivial single-turn archive', async () => {
+  it('records a pending signal on substantive thread archive instead of distilling immediately', async () => {
     const h = createHarness()
     seedTurn(h, '@Backend hi', 'Hello', 10_000)
 
-    // Only 1 turn, no signals, no git edits -> skipped
-    expect(await h.coordinator.onThreadArchived(h.thread.id)).toEqual([])
+    // Only 1 turn, no signals, no git edits -> nothing recorded
+    h.coordinator.onThreadArchived(h.thread.id)
+    expect(h.growthStore.getDistillationState(h.thread.id, h.agent.id)).toBeNull()
 
-    // Second completed turn -> substantive threshold >= 2 met
     seedTurn(h, '@Backend implement feature', 'Implemented', 20_000)
-    const flushed = await h.coordinator.onThreadArchived(h.thread.id)
-    expect(flushed).toHaveLength(1)
-    expect(flushed[0]?.status).toBe('distilled')
+    h.coordinator.onThreadArchived(h.thread.id)
+    expect(h.turnCalls).toHaveLength(0)
+    expect(h.growthStore.getDistillationState(h.thread.id, h.agent.id)).toMatchObject({
+      pendingSignalCount: 1,
+      pendingReasons: ['thread_archive']
+    })
+
+    const results = await h.coordinator.sweepDueIdleDistillations(1_000_000 + 6 * HOUR)
+    expect(results.map((r) => r.status)).toEqual(['distilled'])
   })
 
   it('counts one completed turn even when the agent publishes several messages', async () => {
@@ -532,8 +544,8 @@ describe('DistillationCoordinator', () => {
         completedAt: 10_001 + sequence
       })
     }
-    expect(await h.coordinator.onThreadArchived(h.thread.id)).toEqual([])
-    expect(h.turnCalls).toHaveLength(0)
+    h.coordinator.onThreadArchived(h.thread.id)
+    expect(h.growthStore.getDistillationState(h.thread.id, h.agent.id)).toBeNull()
   })
 
   it('serializes concurrent distillation jobs via max-1 FIFO queue', async () => {
@@ -644,5 +656,175 @@ describe('DistillationCoordinator', () => {
     expect(results[0]?.status).toBe('no_change')
     expect(observedSessionDir).toContain('distill-pi-sessions')
     expect(existsSync(observedSessionDir!)).toBe(false)
+  })
+
+  it('ignores diff quotes without a correction cue', () => {
+    const h = createHarness()
+    seedTurn(h, 'Commit and push this', 'Pushed.', 10_000)
+    h.coordinator.recordTurnSignals({
+      threadId: h.thread.id,
+      agentId: h.agent.id,
+      status: 'done',
+      userMessageText: 'Please commit and push this',
+      hasPriorAgentTurn: true,
+      diffRefs: [
+        {
+          id: 'diff-q',
+          scope: 'file',
+          repoId: 'r1',
+          repoName: 'order-svc',
+          path: 'src/retry.ts',
+          section: 'unstaged',
+          additions: 1,
+          deletions: 0
+        }
+      ],
+      activityAt: 20_000
+    })
+    expect(h.growthStore.getDistillationState(h.thread.id, h.agent.id)).toBeNull()
+  })
+
+  it("batches all of an agent's pending threads into one run every 6h, surviving restarts", async () => {
+    const h = createHarness({
+      onRunTurn: async function* () {
+        yield { type: 'message_delta', text: '{"noChange":true}' }
+        yield { type: 'turn_complete' }
+      }
+    })
+    const signal = (threadId: string, activityAt: number) =>
+      h.coordinator.recordTurnSignals({
+        threadId,
+        agentId: h.agent.id,
+        status: 'done',
+        userMessageText: '不对，漏了幂等校验',
+        hasPriorAgentTurn: true,
+        activityAt
+      })
+    const seedOther = (title: string, at: number) => {
+      const thread = h.repository.createThread({
+        projectId: h.project.id,
+        title,
+        workspaceMode: 'local'
+      })
+      insertMessageRow(h.db.db, createUserMessage(thread.id, h.agent.id, `Fix ${title}`, at))
+      insertMessageRow(h.db.db, {
+        id: `${title}-agent-${at}`,
+        threadId: thread.id,
+        senderType: 'agent',
+        senderAgentId: h.agent.id,
+        targetAgentId: null,
+        content: `Fixed ${title}`,
+        turnAnchor: true,
+        steps: [],
+        status: 'done',
+        usage: null,
+        createdAt: at + 1,
+        completedAt: at + 2
+      })
+      return thread
+    }
+
+    seedTurn(h, 'Fix A', 'Fixed A', 10_000)
+    signal(h.thread.id, 10_003)
+    const threadB = seedOther('B', 2 * HOUR)
+    signal(threadB.id, 2 * HOUR + 3)
+
+    const first = 10_003 + 6 * HOUR
+    h.setNow(first)
+    const results = await h.coordinator.sweepDueIdleDistillations(first)
+    expect(results).toHaveLength(1)
+    expect(h.turnCalls).toHaveLength(1)
+    expect(h.turnCalls[0]?.prompt).toContain('Fixed A')
+    expect(h.turnCalls[0]?.prompt).toContain('Fixed B')
+    expect(h.growthStore.getDistillationState(threadB.id, h.agent.id)?.pendingSignalCount).toBe(0)
+
+    const threadC = seedOther('C', first + 10)
+    signal(threadC.id, first + 13)
+
+    // A fresh coordinator simulates an app restart; schedule state comes from SQLite.
+    const restarted = new DistillationCoordinator({
+      db: h.db.db,
+      paths: h.paths,
+      repository: h.repository,
+      memoryStore: h.memoryStore,
+      domainMapStore: h.domainMapStore,
+      skillStore: h.skillStore,
+      growthStore: h.growthStore,
+      growthSettingsStore: h.growthSettingsStore,
+      adapters: {
+        'claude-sdk': makeMockAdapter('claude-sdk', async function* () {
+          yield { type: 'message_delta', text: '{"noChange":true}' }
+          yield { type: 'turn_complete' }
+        }),
+        'codex-app-server': makeMockAdapter('codex-app-server', async function* () {}),
+        acp: makeMockAdapter('acp', async function* () {}),
+        'pi-rpc': makeMockAdapter('pi-rpc', async function* () {})
+      },
+      loadCatalogs: async () => ({}),
+      getQuotas: () => [],
+      now: () => first + 5 * HOUR,
+      broadcast: () => {}
+    })
+    expect(await restarted.sweepDueIdleDistillations(first + 5 * HOUR)).toHaveLength(0)
+    expect(await restarted.sweepDueIdleDistillations(first + 6 * HOUR + 13)).toHaveLength(1)
+    expect(h.growthStore.getDistillationState(threadC.id, h.agent.id)?.pendingSignalCount).toBe(0)
+  })
+
+  it('logs the signal -> sweep -> job pipeline with ids and counts only', async () => {
+    const h = createHarness({
+      onRunTurn: async function* () {
+        yield { type: 'message_delta', text: '{"noChange":true}' }
+        yield { type: 'turn_complete' }
+      }
+    })
+    seedTurn(h, 'Fix A', 'Fixed A', 10_000)
+    h.coordinator.recordTurnSignals({
+      threadId: h.thread.id,
+      agentId: h.agent.id,
+      status: 'done',
+      userMessageText: 'commit this',
+      hasPriorAgentTurn: true,
+      diffRefs: [
+        {
+          id: 'd',
+          scope: 'file',
+          repoId: 'r1',
+          repoName: 'svc',
+          path: 'a.ts',
+          section: 'unstaged',
+          additions: 1,
+          deletions: 0
+        }
+      ],
+      activityAt: 10_003
+    })
+    h.coordinator.recordTurnSignals({
+      threadId: h.thread.id,
+      agentId: h.agent.id,
+      status: 'done',
+      userMessageText: 'Wrong, keep the idempotency key',
+      hasPriorAgentTurn: true,
+      activityAt: 10_004
+    })
+    const due = 10_004 + 6 * HOUR
+    h.setNow(due)
+    await h.coordinator.sweepDueIdleDistillations(due)
+
+    expect(h.logs.map((entry) => entry.event)).toEqual([
+      'growth_signal_ignored',
+      'growth_signal_recorded',
+      'growth_sweep',
+      'growth_job_started',
+      'growth_job_finished'
+    ])
+    expect(h.logs[0]).toMatchObject({ reason: 'no_correction_cue', hasDiffRefs: true })
+    expect(h.logs[2]).toMatchObject({ dueAgents: 1, dueThreads: 1, enqueuedJobs: 1 })
+    expect(h.logs[4]).toMatchObject({
+      agentId: h.agent.id,
+      threadIds: [h.thread.id],
+      triggerSource: 'chat_correction',
+      status: 'no_change'
+    })
+    expect(JSON.stringify(h.logs)).not.toContain('idempotency')
   })
 })

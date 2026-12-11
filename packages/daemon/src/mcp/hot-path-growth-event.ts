@@ -64,6 +64,7 @@ export function recordHotPathAssetRevision(
       revisions: [revision]
     })
     deps.onGrowthEventCreated?.(event)
+    logHotPathWrite(deps, caller, label, event.id, false)
     return
   }
   const previous = Array.isArray(open.metadata.changedAssets)
@@ -81,4 +82,23 @@ export function recordHotPathAssetRevision(
     [revision]
   )
   deps.onGrowthEventUpdated?.(event)
+  logHotPathWrite(deps, caller, label, event.id, true)
+}
+
+function logHotPathWrite(
+  deps: GrowthMcpDeps,
+  caller: CowooMcpCallerContext,
+  asset: string,
+  eventId: string,
+  merged: boolean
+): void {
+  deps.log?.({
+    event: 'growth_hot_path_write',
+    agentId: caller.agentId,
+    threadId: caller.threadId,
+    turnId: caller.sourceMessageId,
+    asset,
+    eventId,
+    merged
+  })
 }

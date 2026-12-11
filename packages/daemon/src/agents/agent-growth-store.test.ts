@@ -281,9 +281,10 @@ describe('AgentGrowthStore', () => {
     expect(s2.pendingSignalCount).toBe(2)
     expect(s2.pendingReasons).toEqual(['diff_correction'])
 
+    // Due-ness follows the oldest pending signal, not the latest activity.
     store.touchThreadActivity('t1', 'a1', 5000)
-    expect(store.listDueDistillationStates(4000)).toEqual([])
-    expect(store.listDueDistillationStates(5000)).toHaveLength(1)
+    expect(store.listDueDistillationStates(999)).toEqual([])
+    expect(store.listDueDistillationStates(1000)).toHaveLength(1)
 
     const distilled = store.markDistilled({
       threadId: 't1',

@@ -3,6 +3,7 @@ import { withTransaction } from './row-mappers.js'
 
 const AGENT_GROWTH_SCHEMA_VERSION = 37
 const GROWTH_REVISION_RECOVERY_VERSION = 38
+const DISTILLATION_PENDING_SINCE_VERSION = 39
 
 const AGENT_GROWTH_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS agent_asset_revisions (
@@ -108,6 +109,14 @@ export function migrateAgentGrowth(db: DatabaseSync): void {
         ALTER TABLE agent_asset_revisions ADD COLUMN after_scope_summary TEXT;
       `)
       recordVersion.run(GROWTH_REVISION_RECOVERY_VERSION, Date.now())
+    }
+    if (!hasVersion.get(DISTILLATION_PENDING_SINCE_VERSION)) {
+      db.exec(`
+        ALTER TABLE thread_distillation_state ADD COLUMN pending_since INTEGER;
+        UPDATE thread_distillation_state SET pending_since = last_activity_at
+          WHERE pending_signal_count > 0;
+      `)
+      recordVersion.run(DISTILLATION_PENDING_SINCE_VERSION, Date.now())
     }
   })
 }

@@ -121,7 +121,7 @@ flowchart LR
 
   subgraph Scheduler["Sleep-Time Scheduler"]
     Accumulate["Accumulate Pending Signals\n(zero LLM cost per turn)"]
-    Sweep["Idle Sweep / Archive Flush\n(coalesce batch into 1 run)"]
+    Sweep["6h Per-Agent Batch Sweep\n(coalesce all threads into 1 run)"]
     Session["Isolated Background\nLearning Session"]
   end
 
@@ -136,8 +136,8 @@ flowchart LR
     Noti["Status Bar Growth Center\n(History / Diff / Revert)"]
   end
 
-  T1 & T2 --> Accumulate --> Sweep --> Session
-  T3 & T4 --> Sweep
+  T1 & T2 & T3 --> Accumulate --> Sweep --> Session
+  T4 --> Session
   Session --> Snapshot --> Files --> Notify
   Notify --> Toast & Noti
 ```
@@ -147,16 +147,17 @@ flowchart LR
 Automatic background distillation is enabled by default and toggleable in Settings. Rather than running an extra model call immediately after every single Diff Q&A or chat correction, Cowoo **accumulates signals at zero cost** and coalesces them into a single Sleep-Time Distillation session once activity settles:
 
 1. **Signal Recording (Zero LLM Cost)**:
-   - **Diff Q&A Correction**: Cowoo's inline Git Diff review flow attaches structured diff references to the user's message automatically—no agent self-reporting required. Once the targeted agent completes its follow-up fix turn, Cowoo records a pending Diff correction signal for that agent in the thread and resets the idle timer.
-   - **Chat Correction Heuristic (Post-Fix)**: When a user replies directly after an agent turn with a correction cue (multilingual rule matching explicit correction phrases or repeated follow-ups on the same file or topic), the turn is flagged as pending correction. Once the agent completes its corrective turn, Cowoo records a pending chat correction signal and resets the idle timer.
+   - **Diff Q&A Correction**: Cowoo's inline Git Diff review flow attaches structured diff references to the user's message automatically—no agent self-reporting required. A diff quote alone (a question, or "commit this") is not a correction: only when the message also matches the correction cue below does Cowoo record a pending Diff correction signal once the targeted agent completes its follow-up fix turn.
+   - **Chat Correction Heuristic (Post-Fix)**: When a user replies directly after an agent turn with a correction cue (multilingual rule matching explicit correction phrases or repeated follow-ups on the same file or topic), the turn is flagged as pending correction. Once the agent completes its corrective turn, Cowoo records a pending chat correction signal.
 2. **Coalesced Sleep-Time Execution**:
-   - **Periodic Sleep-Time Idle Sweep**: A lightweight periodic check looks for agents with pending signals whose thread has been idle for the configured quiet window (default **15 minutes** since the last message or turn activity). All accumulated Diff Q&A and chat corrections since the last distilled checkpoint are **batched into one single distillation session**.
-   - **Substantive Thread Archive Flush**: When a thread is archived and has pending signals OR **at least 2 completed agent turns** (or attributed file edits) since the last checkpoint, Cowoo immediately runs one coalesced distillation session per active participating agent without waiting for the idle timer.
-   - **Manual Trigger**: Users can invoke distillation immediately at any time via the message action bar (**Distill Learning**), thread menu (**Distill Learning**), or `/distill [optional focus]`, bypassing the idle timer and advancing the checkpoint.
+   - **Per-Agent Batch Sweep**: Pending signals accumulate per `(thread, agent)` with a persisted `pending_since` timestamp. A lightweight periodic check (every 2 minutes) finds agents whose oldest pending signal is at least **6 hours** old and that have not run an automatic distillation in the last 6 hours. All of that agent's pending threads in a project are **coalesced into one distillation session** (one model call, one growth event). Threads with an in-flight turn stay pending for the next batch. Both inputs are persisted in SQLite (`thread_distillation_state.pending_since`, `system_agent_sessions`), so the schedule survives app restarts. There is no separate quiet window.
+   - **Substantive Thread Archive Signal**: Archiving a thread never distills immediately. When the thread has **at least 2 completed agent turns** (or attributed file edits) since the last checkpoint, Cowoo records a `thread_archive` pending signal for each participating agent, consumed by the next batch sweep.
+   - **Manual Trigger**: Users can invoke distillation immediately at any time via the message action bar (**Distill Learning**), thread menu (**Distill Learning**), or `/distill [optional focus]`, bypassing the batch schedule and advancing the checkpoint.
 3. **Quota & Concurrency Protection**:
-   - Coalescing guarantees that a 10-minute burst of 6 inline Diff Q&A comments produces **at most 1** distillation session after the review finishes, never 6.
+   - Coalescing guarantees at most **1** automatic distillation session per agent every 6 hours, regardless of how many corrections or archived threads occurred.
    - Only **1 background distillation job** runs at a time, queued in FIFO order at lower priority than live user turns.
    - Distillation is skipped if no new completed turns have occurred since the last checkpoint.
+4. **Pipeline Logging**: Every stage writes a structured daemon-log line with ids and counts only (never memory content or user text): `growth_signal_recorded`, `growth_signal_ignored` (reason), `growth_sweep`, `growth_job_started`, `growth_job_fallback`, `growth_job_finished` (status, elapsed, session/event ids, changed assets), and `growth_hot_path_write` for in-flow writes.
 
 ### 3.2 Isolated Session & Engine Selection
 

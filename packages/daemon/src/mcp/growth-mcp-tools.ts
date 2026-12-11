@@ -8,6 +8,7 @@ import {
 import { AgentSkillStore } from '../agents/agent-skill-store.js'
 import { ProjectDomainMapStore } from '../agents/project-domain-map-store.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
+import type { DaemonLogWriter } from '../server/daemon-log.js'
 import { MEMORY_INDEX_SOFT_LINE_CAP } from '../coordinator/turns/agent-system-context.js'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import {
@@ -45,6 +46,7 @@ export interface GrowthMcpDeps {
   readonly skillStore?: AgentSkillStore
   readonly onGrowthEventCreated?: (event: AgentGrowthEvent) => void
   readonly onGrowthEventUpdated?: (event: AgentGrowthEvent) => void
+  readonly log?: DaemonLogWriter
   readonly onDomainMapUpdated?: (projectId: string) => void
 }
 

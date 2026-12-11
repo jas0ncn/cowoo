@@ -41,7 +41,8 @@ import {
 import type { ProjectDomainMapStore } from './project-domain-map-store.js'
 
 export interface DistillationJobInput {
-  readonly threadId: string
+  /** Threads (same project) whose deltas are coalesced into one distillation session. */
+  readonly threadIds: readonly string[]
   readonly agentId: string
   readonly triggerSource: AgentGrowthTriggerSource
   readonly focus?: string
@@ -69,35 +70,78 @@ export interface DistillationJobRunnerDeps {
   readonly broadcast: (event: DaemonWsEvent) => void
 }
 
+/** Runs one distillation job and writes exactly one `growth_job_finished` log line for it. */
 export async function runDistillationJob(
   deps: DistillationJobRunnerDeps,
   job: DistillationJobInput,
   signal: AbortSignal
 ): Promise<DistillationRunResult> {
-  const thread = deps.repository.getThreadById(job.threadId)
-  const agent = deps.repository.getAgentById(job.agentId)
-  const project = thread ? deps.repository.getProjectById(thread.projectId) : null
-  if (!thread || !project || !agent) {
-    return { threadId: job.threadId, agentId: job.agentId, status: 'skipped' }
+  const startedAt = deps.now()
+  const finish = (result: DistillationRunResult, code?: string): DistillationRunResult => {
+    const changedAssets = result.event?.metadata.changedAssets
+    deps.log?.({
+      event: 'growth_job_finished',
+      agentId: job.agentId,
+      threadIds: job.threadIds,
+      triggerSource: job.triggerSource,
+      status: result.status,
+      elapsedMs: deps.now() - startedAt,
+      sessionId: result.session?.id,
+      eventId: result.event?.id,
+      changedAssets: Array.isArray(changedAssets) ? (changedAssets as string[]) : undefined,
+      code: code ?? result.errorMessage
+    })
+    return result
   }
+  try {
+    return finish(await executeDistillationJob(deps, job, signal))
+  } catch (error) {
+    finish(
+      { threadId: job.threadIds.at(-1) ?? '', agentId: job.agentId, status: 'error' },
+      error instanceof Error ? error.message : String(error)
+    )
+    throw error
+  }
+}
 
-  const state = deps.growthStore.getDistillationState(thread.id, agent.id)
-  const delta = loadThreadDistillationDelta(
-    deps.db,
-    deps.repository,
-    thread.id,
-    agent.id,
-    state?.lastDistilledMessageId ?? null
-  )
-  if (delta.completedTurnCount === 0 || !delta.watermarkMessageId) {
-    return { threadId: thread.id, agentId: agent.id, status: 'skipped' }
+async function executeDistillationJob(
+  deps: DistillationJobRunnerDeps,
+  job: DistillationJobInput,
+  signal: AbortSignal
+): Promise<DistillationRunResult> {
+  const agent = deps.repository.getAgentById(job.agentId)
+  const firstThread = job.threadIds[0] ? deps.repository.getThreadById(job.threadIds[0]) : null
+  const project = firstThread ? deps.repository.getProjectById(firstThread.projectId) : null
+  const skipped = {
+    threadId: job.threadIds.at(-1) ?? '',
+    agentId: job.agentId,
+    status: 'skipped' as const
   }
+  if (!firstThread || !project || !agent) return skipped
+
+  const batches = job.threadIds.flatMap((threadId) => {
+    const thread = deps.repository.getThreadById(threadId)
+    if (!thread || thread.projectId !== project.id) return []
+    const state = deps.growthStore.getDistillationState(thread.id, agent.id)
+    const delta = loadThreadDistillationDelta(
+      deps.db,
+      deps.repository,
+      thread.id,
+      agent.id,
+      state?.lastDistilledMessageId ?? null
+    )
+    if (delta.completedTurnCount === 0 || !delta.watermarkMessageId) return []
+    return [{ thread, state, delta, watermark: delta.watermarkMessageId }]
+  })
+  if (batches.length === 0) return skipped
+  // The most recent thread anchors the session workspace and the growth event.
+  const thread = batches.at(-1)!.thread
 
   const snapshot = await captureDistillationAssets(deps, project, agent)
 
   const prompt = buildDistillationPrompt({
     project,
-    thread,
+    threads: batches.map(({ thread: t, delta }) => ({ thread: t, messages: delta.messages })),
     agent,
     triggerSource: job.triggerSource,
     domainMap: snapshot.domainMap ?? '',
@@ -105,7 +149,6 @@ export async function runDistillationJob(
     memoryIndexMd: snapshot.memoryIndex ?? '',
     memoryTopics: snapshot.topicNames,
     skillSummaries: snapshot.skills,
-    deltaMessages: delta.messages,
     focus: job.focus
   })
   const systemContext = buildDistillationSystemContext()
@@ -116,6 +159,15 @@ export async function runDistillationJob(
   const quotas = deps.getQuotas?.() ?? deps.engineQuotaService?.getSnapshots() ?? []
   const settings = deps.growthSettingsStore.get()
   const primaryTarget = resolveDistillationTarget({ agent, settings, catalogs, quotas })
+  deps.log?.({
+    event: 'growth_job_started',
+    agentId: agent.id,
+    threadIds: batches.map((batch) => batch.thread.id),
+    triggerSource: job.triggerSource,
+    engine: primaryTarget.engine,
+    model: primaryTarget.model,
+    targetSource: primaryTarget.source
+  })
 
   const runnerDeps = {
     paths: deps.paths,
@@ -143,6 +195,12 @@ export async function runDistillationJob(
     (primaryTarget.engine !== agent.engine || primaryTarget.model !== agent.model)
 
   if (canFallback) {
+    deps.log?.({
+      event: 'growth_job_fallback',
+      agentId: agent.id,
+      fromModel: primaryTarget.model,
+      code: finalAttempt.error
+    })
     const ownCatalog: EngineModelCatalog | undefined = Array.isArray(catalogs)
       ? catalogs.find((c) => c.engine === agent.engine)
       : (catalogs as Partial<Record<EngineKind, EngineModelCatalog>>)[agent.engine]
@@ -177,12 +235,6 @@ export async function runDistillationJob(
   }
 
   if (finalAttempt.error || !finalAttempt.response) {
-    deps.log?.({
-      event: 'distillation_failed',
-      threadId: thread.id,
-      agentId: agent.id,
-      code: finalAttempt.error
-    })
     return {
       threadId: thread.id,
       agentId: agent.id,
@@ -207,12 +259,6 @@ export async function runDistillationJob(
         status: 'error',
         errorMessage
       }) ?? finalAttempt.session
-    deps.log?.({
-      event: 'distillation_failed',
-      threadId: thread.id,
-      agentId: agent.id,
-      code: errorMessage
-    })
     return { threadId: thread.id, agentId: agent.id, status: 'error', session, errorMessage }
   }
 
@@ -222,13 +268,15 @@ export async function runDistillationJob(
       }) ?? finalAttempt.session)
     : finalAttempt.session
 
-  deps.growthStore.markDistilled({
-    threadId: thread.id,
-    agentId: agent.id,
-    lastDistilledMessageId: delta.watermarkMessageId,
-    distilledAt: deps.now(),
-    consumedState: state
-  })
+  for (const batch of batches) {
+    deps.growthStore.markDistilled({
+      threadId: batch.thread.id,
+      agentId: agent.id,
+      lastDistilledMessageId: batch.watermark,
+      distilledAt: deps.now(),
+      consumedState: batch.state
+    })
+  }
 
   return {
     threadId: thread.id,

@@ -78,6 +78,7 @@ export interface ThreadDistillationState {
   readonly pendingSignalCount: number
   readonly pendingReasons: string[]
   readonly pendingReasonCounts: Record<string, number>
+  readonly pendingSince: number | null
   readonly lastActivityAt: number
 }
 
@@ -814,9 +815,10 @@ export class AgentGrowthStore {
           agentId: input.agentId,
           pendingSignalCount: 1,
           pendingReasonsJson: JSON.stringify(reasons),
+          pendingSince: activityAt,
           lastActivityAt: activityAt
         },
-        'pending_signal_count = thread_distillation_state.pending_signal_count + 1, pending_reasons_json = excluded.pending_reasons_json, last_activity_at = excluded.last_activity_at'
+        'pending_signal_count = thread_distillation_state.pending_signal_count + 1, pending_reasons_json = excluded.pending_reasons_json, pending_since = COALESCE(thread_distillation_state.pending_since, excluded.pending_since), last_activity_at = excluded.last_activity_at'
       )
       return this.getDistillationState(input.threadId, input.agentId)!
     })
@@ -829,12 +831,27 @@ export class AgentGrowthStore {
       .run(activityAt, ...where.params)
   }
 
-  listDueDistillationStates(cutoffActivityAt: number, limit = 20): ThreadDistillationState[] {
+  /**
+   * Pending states of agents whose oldest pending signal is older than `pendingCutoff` and that
+   * have not run an automatic distillation since `throttleCutoff`. Both inputs are persisted, so
+   * the batch schedule survives daemon restarts.
+   */
+  listDueDistillationStates(pendingCutoff: number, throttleCutoff = 0): ThreadDistillationState[] {
     const rows = this.db
       .prepare(
-        'SELECT * FROM thread_distillation_state WHERE pending_signal_count > 0 AND last_activity_at <= ? ORDER BY last_activity_at ASC LIMIT ?'
+        `SELECT * FROM thread_distillation_state s
+         WHERE s.pending_signal_count > 0
+           AND s.agent_id IN (
+             SELECT agent_id FROM thread_distillation_state WHERE pending_signal_count > 0
+             GROUP BY agent_id HAVING MIN(COALESCE(pending_since, last_activity_at)) <= ?
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM system_agent_sessions x
+             WHERE x.agent_id = s.agent_id AND x.trigger_source != 'manual' AND x.started_at > ?
+           )
+         ORDER BY s.agent_id, COALESCE(s.pending_since, s.last_activity_at) ASC`
       )
-      .all(cutoffActivityAt, clampLimit(limit, 20, 200)) as DbRow[]
+      .all(pendingCutoff, throttleCutoff) as DbRow[]
     return rows.map(mapDistillationRow)
   }
 
@@ -871,9 +888,10 @@ export class AgentGrowthStore {
         lastDistilledAt: distilledAt,
         pendingSignalCount: remainingCount,
         pendingReasonsJson: JSON.stringify(Object.fromEntries(remainingReasons)),
+        pendingSince: remainingCount > 0 ? distilledAt : null,
         lastActivityAt: distilledAt
       },
-      'last_distilled_message_id = excluded.last_distilled_message_id, last_distilled_at = excluded.last_distilled_at, pending_signal_count = excluded.pending_signal_count, pending_reasons_json = excluded.pending_reasons_json'
+      'last_distilled_message_id = excluded.last_distilled_message_id, last_distilled_at = excluded.last_distilled_at, pending_signal_count = excluded.pending_signal_count, pending_reasons_json = excluded.pending_reasons_json, pending_since = excluded.pending_since'
     )
     return this.getDistillationState(input.threadId, input.agentId)!
   }

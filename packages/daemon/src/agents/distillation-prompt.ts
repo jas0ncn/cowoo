@@ -74,7 +74,10 @@ export interface DistillationDeltaMessage {
 
 export interface BuildDistillationPromptInput {
   readonly project: Project
-  readonly thread: Thread
+  readonly threads: readonly {
+    readonly thread: Thread
+    readonly messages: readonly DistillationDeltaMessage[]
+  }[]
   readonly agent: Agent
   readonly triggerSource: AgentGrowthTriggerSource
   readonly domainMap: string
@@ -82,7 +85,6 @@ export interface BuildDistillationPromptInput {
   readonly memoryIndexMd: string
   readonly memoryTopics: readonly string[]
   readonly skillSummaries: readonly { slug: string; description: string }[]
-  readonly deltaMessages: readonly DistillationDeltaMessage[]
   readonly focus?: string
 }
 
@@ -128,21 +130,28 @@ function formatDiffSummary(refs: readonly DiffQuoteReference[] | undefined): str
     .join('\n')
 }
 
-export function buildDistillationPrompt(input: BuildDistillationPromptInput): string {
-  const recentDelta = input.deltaMessages.slice(-MAX_DELTA_MESSAGES).map((msg) => {
+function formatThreadDelta(messages: readonly DistillationDeltaMessage[]): string[] {
+  return messages.slice(-MAX_DELTA_MESSAGES).map((msg) => {
     const diffText = formatDiffSummary(msg.diffReferences)
     const body = msg.content.slice(0, MAX_DELTA_MESSAGE_CHARS)
     return `[${msg.senderType}:${msg.senderName}] ${body}${diffText ? `\n${diffText}` : ''}`
   })
+}
 
+export function buildDistillationPrompt(input: BuildDistillationPromptInput): string {
   const topicsList = input.memoryTopics.length > 0 ? input.memoryTopics.join(', ') : '(none)'
   const skillsList =
     input.skillSummaries.length > 0
       ? input.skillSummaries.map((s) => `- ${s.slug}: ${s.description}`).join('\n')
       : '(none)'
+  const threadSections = input.threads.flatMap(({ thread, messages }) => [
+    '',
+    `Recent Thread Delta ("${thread.title}"):`,
+    ...formatThreadDelta(messages)
+  ])
 
   return [
-    `Distill durable learnings for agent "${input.agent.name}" in project "${input.project.name}" (thread "${input.thread.title}").`,
+    `Distill durable learnings for agent "${input.agent.name}" in project "${input.project.name}" from ${input.threads.length} thread(s).`,
     `Trigger source: ${input.triggerSource}`,
     ...(input.focus ? [`User distillation focus: ${input.focus}`] : []),
     '',
@@ -158,9 +167,7 @@ export function buildDistillationPrompt(input: BuildDistillationPromptInput): st
     `Existing memory topic slugs: ${topicsList}`,
     'Existing personal skills:',
     skillsList,
-    '',
-    'Recent Thread Delta:',
-    ...recentDelta
+    ...threadSections
   ].join('\n')
 }
 

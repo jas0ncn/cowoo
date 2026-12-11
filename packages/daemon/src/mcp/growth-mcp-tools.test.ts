@@ -231,9 +231,11 @@ describe('growth MCP tools', () => {
   it('merges all memory writes from one agent turn into a single revertible event', async () => {
     const f = setupFixture()
     const updated: AgentGrowthEvent[] = []
+    const logs: Array<Record<string, unknown>> = []
     const deps = {
       ...f.deps,
-      onGrowthEventUpdated: (event: AgentGrowthEvent) => updated.push(event)
+      onGrowthEventUpdated: (event: AgentGrowthEvent) => updated.push(event),
+      log: (entry: object) => logs.push(entry as Record<string, unknown>)
     }
     const write = (topic: string, content: string) =>
       executeCowooMcpTool(deps, f.caller, COWOO_MCP_TOOL_NAMES.writeMemory, { topic, content })
@@ -249,6 +251,8 @@ describe('growth MCP tools', () => {
     expect(page.events[0]?.metadata.changedAssets).toEqual(['memory/editor.md', 'MEMORY.md'])
     expect(page.events[0]?.summary).toBe('@Checkout updated memory/editor.md, MEMORY.md.')
     expect(f.growthStore.listRevisionsForEvent(page.events[0]!.id)).toHaveLength(3)
+    expect(logs.map((entry) => entry.merged)).toEqual([false, true, true])
+    expect(logs[0]).toMatchObject({ event: 'growth_hot_path_write', asset: 'memory/editor.md' })
 
     expect((await f.growthStore.revertGrowthEvent(page.events[0]!.id)).status).toBe('reverted')
     expect(await f.memoryStore.readTopicMemory(f.agent, 'editor')).toBeNull()
