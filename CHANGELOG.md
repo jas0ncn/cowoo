@@ -2,6 +2,74 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.14.0] - 2026-12-11
+
+Changes since `v0.13.3`:
+
+### Features
+
+- **daemon:** support cross-thread agent messages (d3f403f)
+- remove distillation quiet window setting (478320c)
+- **daemon:** batch distillation per agent every 6 hours with pipeline logs (64101f7)
+- **daemon:** merge in-turn memory writes into one growth event (fe3a7fe)
+- **daemon:** tighten agent memory write policy (3ecf652)
+- **desktop:** add live markdown editor to agent profile (d746e1a)
+- **website:** add persistent theme switching (d6a2ae7)
+- **website:** unify platform downloads (21fb253)
+- add agent compounding growth (MR #6) (c55443c)
+- **website:** publish the Windows preview download (7df1aab)
+- **desktop:** add skills tab, project domain map, growth notifications, and settings (86e7bdd)
+- **daemon:** wire sleep-time distillation, growth MCP tools, and HTTP routes (d748d07)
+- **daemon:** add growth persistence, skill store, freshness checks, and model selector (33c9c2d)
+- **shared:** add agent compounding growth schemas and websocket events (4448132)
+- **desktop:** manage automations in agent profiles (a46db05)
+- **daemon:** route automations through agent threads (9324a76)
+- **desktop:** simplify new thread menu and show subfolder indicator inline (e7f3a15)
+
+### Bug Fixes
+
+- **desktop:** hide thread drawers while editing an agent (2202da5)
+- **daemon:** use readJsonBody result in file browser routes (c2cc0c0)
+- **website:** align window preview with agent handoffs (e867ed6)
+- **desktop:** distinguish engine version check failures (d2b9fa4)
+- preserve agent growth changes and recovery (1d22ea1)
+- **desktop:** preserve memory drafts when switching files (1eb4647)
+- **desktop:** align unread counts, divider, and read tracker to visible turn anchors (a5661cf)
+- **daemon:** count only visible turn-anchor agent completions for unread summaries (994021c)
+
+### Refactors
+
+- **daemon:** keep Domain Map project-level only (636c694)
+- **desktop:** move Prevent System Sleep toggle from status bar to Settings (482ff9d)
+
+### Documentation
+
+- clarify product and feature designs (3205f60)
+- add phase 1 agent compounding growth technical design (8e3d346)
+
+### Styling
+
+- **desktop:** move memory line meter below the editor (f079c34)
+- **desktop:** polish live markdown editor rendering (25cf7e9)
+- **desktop:** refine agent profile tab spacing and tabs (de5c03c)
+- **website:** simplify navigation and download section (5323b06)
+- **website:** move Windows download and signing details off the homepage (156a429)
+
+### Tests
+
+- **daemon:** normalize automation scheduler fixture (f20f9af)
+- **daemon:** resolve temporary paths in installer tests (af2e264)
+
+### Chores
+
+- **ci:** align Windows release workflow filename (3e477cb)
+- **ci:** rename Windows release workflow (aeee267)
+- resolve lint warnings (673245d)
+
+### Other Changes
+
+- run checks on pushes and pull requests (a83cc86)
+
 ## [v0.13.3] - 2026-12-10
 
 Changes since `v0.13.2`:
