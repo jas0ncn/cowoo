@@ -22,10 +22,6 @@ export const DistillationOperationSchema = z.discriminatedUnion('type', [
     identityMd: z.string().min(1)
   }),
   z.object({
-    type: z.literal('update_domain_map'),
-    content: z.string().max(512 * 1024)
-  }),
-  z.object({
     type: z.literal('write_memory_topic'),
     topic: z.string().trim().min(1).max(64),
     content: z.string().min(1)
@@ -80,7 +76,6 @@ export interface BuildDistillationPromptInput {
   }[]
   readonly agent: Agent
   readonly triggerSource: AgentGrowthTriggerSource
-  readonly domainMap: string
   readonly identityMd: string
   readonly memoryIndexMd: string
   readonly memoryTopics: readonly string[]
@@ -98,7 +93,6 @@ export function buildDistillationSystemContext(): string {
     '  "noChange": boolean,',
     '  "operations": [',
     '    { "type": "update_identity", "scopeSummary"?: string, "identityMd": string },',
-    '    { "type": "update_domain_map", "content": string },',
     '    { "type": "write_memory_topic", "topic": string, "content": string },',
     '    { "type": "upsert_skill", "slug": string, "name"?: string, "description"?: string, "triggers"?: { "keywords"?: string[], "paths"?: string[] }, "content": string },',
     '    { "type": "memory_gc", "memoryIndexMd": string, "topicUpdates"?: [{ "topic": string, "content": string }] }',
@@ -154,9 +148,6 @@ export function buildDistillationPrompt(input: BuildDistillationPromptInput): st
     `Distill durable learnings for agent "${input.agent.name}" in project "${input.project.name}" from ${input.threads.length} thread(s).`,
     `Trigger source: ${input.triggerSource}`,
     ...(input.focus ? [`User distillation focus: ${input.focus}`] : []),
-    '',
-    'Current Shared DOMAIN_MAP.md:',
-    input.domainMap.trim() || '(empty)',
     '',
     `Current ${input.agent.name} IDENTITY.md:`,
     input.identityMd.trim() || '(empty)',

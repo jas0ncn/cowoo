@@ -20,7 +20,6 @@ import { AgentGrowthStore } from './agent-growth-store.js'
 import { AgentMemoryStore } from './agent-memory-store.js'
 import { AgentSkillStore } from './agent-skill-store.js'
 import { detectChatCorrectionSignal, DistillationCoordinator } from './distillation-coordinator.js'
-import { ProjectDomainMapStore } from './project-domain-map-store.js'
 
 const HOUR = 60 * 60 * 1000
 const tempDirs: string[] = []
@@ -58,13 +57,11 @@ function createHarness(options?: {
   openDbs.push(db)
 
   const memoryStore = new AgentMemoryStore(paths)
-  const domainMapStore = new ProjectDomainMapStore(paths)
   const skillStore = new AgentSkillStore(paths)
   const growthSettingsStore = new GrowthSettingsStore(paths)
   const repository = new ProjectRepository(db.db, paths, memoryStore)
   const growthStore = new AgentGrowthStore(db.db, paths, {
     memoryStore,
-    domainMapStore,
     skillStore
   })
 
@@ -144,7 +141,6 @@ function createHarness(options?: {
     paths,
     repository,
     memoryStore,
-    domainMapStore,
     skillStore,
     growthStore,
     growthSettingsStore,
@@ -162,7 +158,6 @@ function createHarness(options?: {
     paths,
     repository,
     memoryStore,
-    domainMapStore,
     skillStore,
     growthSettingsStore,
     growthStore,
@@ -252,46 +247,6 @@ describe('DistillationCoordinator', () => {
     expect(h.growthStore.listRevisionsForEvent(retry.results[0]!.event!.id)[0]?.beforeContent).toBe(
       'Original pitfalls'
     )
-  })
-
-  it('preserves a Domain Map edited while a distillation proposal is running', async () => {
-    const entered = Promise.withResolvers<void>()
-    const release = Promise.withResolvers<void>()
-    const h = createHarness({
-      onRunTurn: async function* (input) {
-        expect(input.prompt).toContain('Original map')
-        entered.resolve()
-        await release.promise
-        yield {
-          type: 'message_delta',
-          text: JSON.stringify({
-            summary: 'Updated map',
-            noChange: false,
-            operations: [
-              { type: 'write_memory_topic', topic: 'pitfalls', content: 'Retry notes' },
-              { type: 'update_domain_map', content: 'Map proposed from the original' }
-            ]
-          })
-        }
-        yield { type: 'turn_complete' }
-      }
-    })
-    seedTurn(h, 'Fix retries', 'Added idempotency keys.', 10_000)
-    await h.domainMapStore.write(h.project.id, 'Original map')
-
-    const job = h.coordinator.distillThreadNow(h.thread.id)
-    await entered.promise
-    await h.domainMapStore.write(h.project.id, 'Map updated by the user')
-    release.resolve()
-
-    const { results } = await job
-    expect(results[0]).toMatchObject({
-      status: 'error',
-      errorMessage: 'Asset changed while preparing distillation: DOMAIN_MAP.md'
-    })
-    expect(await h.domainMapStore.read(h.project.id)).toBe('Map updated by the user')
-    expect(await h.memoryStore.readTopicMemory(h.agent, 'pitfalls')).toBeNull()
-    expect(h.growthStore.listGrowthEvents().events).toEqual([])
   })
 
   it('keeps a correction completed during an active distillation for the next sweep', async () => {
@@ -747,7 +702,6 @@ describe('DistillationCoordinator', () => {
       paths: h.paths,
       repository: h.repository,
       memoryStore: h.memoryStore,
-      domainMapStore: h.domainMapStore,
       skillStore: h.skillStore,
       growthStore: h.growthStore,
       growthSettingsStore: h.growthSettingsStore,

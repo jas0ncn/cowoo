@@ -38,7 +38,6 @@ import {
   buildDistillationSystemContext,
   loadThreadDistillationDelta
 } from './distillation-prompt.js'
-import type { ProjectDomainMapStore } from './project-domain-map-store.js'
 
 export interface DistillationJobInput {
   /** Threads (same project) whose deltas are coalesced into one distillation session. */
@@ -53,7 +52,6 @@ export interface DistillationJobRunnerDeps {
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
-  readonly domainMapStore: ProjectDomainMapStore
   readonly skillStore: AgentSkillStore
   readonly growthStore: AgentGrowthStore
   readonly growthSettingsStore: GrowthSettingsStore
@@ -61,7 +59,6 @@ export interface DistillationJobRunnerDeps {
   readonly engineQuotaService?: EngineQuotaService
   readonly acquireEngineUse?: (engine: EngineKind) => () => void
   readonly resolveNodeExecutable?: EngineNodeExecutableResolver
-  readonly onDomainMapUpdated?: (projectId: string) => void
   readonly adapters: Record<TransportKind, AgentEngineAdapter>
   readonly loadCatalogs?: () => Promise<Partial<Record<EngineKind, EngineModelCatalog>>>
   readonly getQuotas?: () => readonly EngineQuotaSnapshot[]
@@ -137,14 +134,13 @@ async function executeDistillationJob(
   // The most recent thread anchors the session workspace and the growth event.
   const thread = batches.at(-1)!.thread
 
-  const snapshot = await captureDistillationAssets(deps, project, agent)
+  const snapshot = await captureDistillationAssets(deps, agent)
 
   const prompt = buildDistillationPrompt({
     project,
     threads: batches.map(({ thread: t, delta }) => ({ thread: t, messages: delta.messages })),
     agent,
     triggerSource: job.triggerSource,
-    domainMap: snapshot.domainMap ?? '',
     identityMd: snapshot.identity ?? '',
     memoryIndexMd: snapshot.memoryIndex ?? '',
     memoryTopics: snapshot.topicNames,

@@ -28,7 +28,6 @@ import { TOPIC_SLUG_PATTERN, type AgentMemoryStore } from './agent-memory-store.
 import type { AgentSkillStore } from './agent-skill-store.js'
 import type { DistillationTarget } from './distillation-model-selector.js'
 import { parseDistillationResponse, type DistillationResponse } from './distillation-prompt.js'
-import type { ProjectDomainMapStore } from './project-domain-map-store.js'
 
 export interface EphemeralDistillationDeps {
   readonly paths: CowooPaths
@@ -175,17 +174,11 @@ export async function runEphemeralDistillationTurn(
 
 interface DistillationAssetStores {
   readonly memoryStore: AgentMemoryStore
-  readonly domainMapStore: ProjectDomainMapStore
   readonly skillStore: AgentSkillStore
 }
 
-export async function captureDistillationAssets(
-  stores: DistillationAssetStores,
-  project: Project,
-  agent: Agent
-) {
-  const [domainMap, identity, memoryIndex, topicNames, skills] = await Promise.all([
-    stores.domainMapStore.readSnapshot(project.id),
+export async function captureDistillationAssets(stores: DistillationAssetStores, agent: Agent) {
+  const [identity, memoryIndex, topicNames, skills] = await Promise.all([
     stores.memoryStore.readIdentitySnapshot(agent),
     stores.memoryStore.readMemoryIndexSnapshot(agent),
     stores.memoryStore.listTopics(agent),
@@ -207,7 +200,6 @@ export async function captureDistillationAssets(
     )
   ])
   return {
-    domainMap,
     identity,
     memoryIndex,
     topicNames,
@@ -224,7 +216,6 @@ export interface ApplyDistillationDeps extends Pick<DistillationAssetStores, 'sk
   readonly repository: Pick<ProjectRepository, 'getAgentById'>
   readonly growthStore: AgentGrowthStore
   readonly broadcast: (event: DaemonWsEvent) => void
-  readonly onDomainMapUpdated?: (projectId: string) => void
 }
 
 export async function applyDistillationOperations(
@@ -279,9 +270,6 @@ export async function applyDistillationOperations(
       case 'update_identity':
         propose('identity', 'IDENTITY.md', snapshot.identity, op.identityMd, op.scopeSummary)
         break
-      case 'update_domain_map':
-        propose('domain_map', 'DOMAIN_MAP.md', snapshot.domainMap, op.content)
-        break
       case 'write_memory_topic':
         proposeMemory(op.topic, op.content)
         break
@@ -328,9 +316,6 @@ export async function applyDistillationOperations(
     metadata: { changedAssets },
     revisions
   })
-  if (revisions.some((revision) => revision.assetKind === 'domain_map')) {
-    deps.onDomainMapUpdated?.(context.project.id)
-  }
   if (revisions.some((revision) => revision.afterScopeSummary != null)) {
     const agent = deps.repository.getAgentById(context.agent.id)
     if (agent) deps.broadcast({ kind: 'agent_updated', agent })

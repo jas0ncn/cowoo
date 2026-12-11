@@ -110,11 +110,10 @@ describe('agent-system-context', () => {
     )
     expect(context).toContain('- Fact 120')
     expect(context).not.toContain('- Fact 121')
-    expect(context).toContain('read_domain_map')
-    expect(context).toContain('write_domain_map')
+    expect(context).not.toContain('DOMAIN_MAP')
   })
 
-  it('injects compact personal skills index and brief DOMAIN_MAP.md excerpt without full skill bodies', async () => {
+  it('injects compact personal skills index without full skill bodies', async () => {
     const { memoryStore, project, lead, specialist, thread } = createContextFixtures()
     const skills: AgentSkillSummary[] = [
       {
@@ -136,7 +135,6 @@ describe('agent-system-context', () => {
       { cwd: '/tmp/ws', mounts: [], mode: 'local' },
       thread,
       {
-        domainMap: '## Repos\n- `order-svc/src/checkout/`: Checkout backend (@BE)',
         agentSkills: skills
       }
     )
@@ -147,8 +145,7 @@ describe('agent-system-context', () => {
     expect(context).toContain(
       '- order-smoke-test: Run checkout verification across order-svc and shop-fe. [triggers: keywords: checkout; paths: order-svc/src/checkout/**]'
     )
-    expect(context).toContain('Project Domain Map (DOMAIN_MAP.md):')
-    expect(context).toContain('`order-svc/src/checkout/`')
+    expect(context).not.toContain('DOMAIN_MAP')
   })
 
   it('appends lightweight matchedSkillSlugs hints in appendTurnSystemNotes', () => {

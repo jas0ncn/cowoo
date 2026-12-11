@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { buildLearnPrompt, extractDistillCommand, extractLearnCommand } from './learn-prompt.js'
 
 describe('learn-prompt', () => {
-  it('requires Out-of-Scope & Handoff Boundaries in IDENTITY.md and guides specialists to read DOMAIN_MAP.md', () => {
+  it('requires Out-of-Scope & Handoff Boundaries in IDENTITY.md and keeps the Domain Map out of specialist /learn', () => {
     const prompt = buildLearnPrompt('Backend', 'Learn the checkout service')
 
     expect(prompt).toContain('[Cowoo /learn task for "Backend"]')
     expect(prompt).toContain('Out-of-Scope & Handoff Boundaries')
     expect(prompt).toContain('update_identity')
-    expect(prompt).toContain('read_domain_map')
     expect(prompt).toContain('write_memory')
+    expect(prompt).not.toContain('domain_map')
+    expect(prompt).toContain('2. Call the Cowoo MCP tool `update_identity`')
   })
 
   it('instructs project managers to populate DOMAIN_MAP.md via write_domain_map', () => {

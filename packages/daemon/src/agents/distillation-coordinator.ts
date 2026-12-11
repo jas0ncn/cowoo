@@ -28,7 +28,6 @@ import type { AgentMemoryStore } from './agent-memory-store.js'
 import type { AgentSkillStore } from './agent-skill-store.js'
 import { runDistillationJob, type DistillationJobInput } from './distillation-job-runner.js'
 import { listCompletedAgentIdsInThread } from './distillation-prompt.js'
-import type { ProjectDomainMapStore } from './project-domain-map-store.js'
 import { detectChatCorrectionSignal } from './chat-correction-signal.js'
 import { recordArchiveSignals } from './archive-distillation-signal.js'
 
@@ -55,7 +54,6 @@ export interface DistillationCoordinatorDeps {
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
-  readonly domainMapStore: ProjectDomainMapStore
   readonly skillStore: AgentSkillStore
   readonly growthStore: AgentGrowthStore
   readonly growthSettingsStore: GrowthSettingsStore
@@ -64,7 +62,6 @@ export interface DistillationCoordinatorDeps {
   readonly acquireEngineUse?: (engine: EngineKind) => () => void
   readonly resolveNodeExecutable?: EngineNodeExecutableResolver
   readonly hasActiveTurnsInThread?: (threadId: string) => boolean
-  readonly onDomainMapUpdated?: (projectId: string) => void
   readonly adapters?: Record<TransportKind, AgentEngineAdapter>
   readonly loadCatalogs?: () => Promise<Partial<Record<EngineKind, EngineModelCatalog>>>
   readonly getQuotas?: () => readonly EngineQuotaSnapshot[]

@@ -32,7 +32,6 @@ import {
 } from '../../workspace/thread-local-workspace.js'
 import { ensureProjectWorkspace } from '../../workspace/workspace-provisioner.js'
 import { AgentSkillStore } from '../../agents/agent-skill-store.js'
-import { ProjectDomainMapStore } from '../../agents/project-domain-map-store.js'
 import { matchAgentSkillSlugs } from '../../agents/skill-trigger-matcher.js'
 import { appendTurnSystemNotes, buildAgentSystemContext } from './agent-system-context.js'
 import type { ResolvedFileAttachment } from '../../workspace/thread-attachments.js'
@@ -188,12 +187,8 @@ export async function buildThreadTurnInput(
     ensureProjectWorkspace(deps.paths, project.id, project.repos)
   }
 
-  const domainMapStore = deps.domainMapStore ?? new ProjectDomainMapStore(deps.paths)
   const skillStore = deps.skillStore ?? new AgentSkillStore(deps.paths)
-  const [domainMap, agentSkills] = await Promise.all([
-    domainMapStore.read(project.id),
-    skillStore.listSkills(agent)
-  ])
+  const agentSkills = await skillStore.listSkills(agent)
 
   const prompt = await buildThreadTurnPrompt(deps, params, agentSkills)
   const fileAttachments = params.fileAttachments ?? []
@@ -210,7 +205,7 @@ export async function buildThreadTurnInput(
     teammates,
     { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
     thread,
-    { domainMap, agentSkills }
+    { agentSkills }
   )
   const resumeHandle = loadAgentSessionHandle(deps.db, thread.id, agent)
   const checkpoint = resumeHandle

@@ -72,7 +72,6 @@ export async function createGrowthServices(deps: {
     paths: deps.paths,
     repository: deps.repository,
     memoryStore: deps.memoryStore,
-    domainMapStore,
     skillStore,
     growthStore,
     growthSettingsStore,
@@ -81,7 +80,6 @@ export async function createGrowthServices(deps: {
     acquireEngineUse: deps.acquireEngineUse,
     resolveNodeExecutable: deps.resolveNodeExecutable,
     hasActiveTurnsInThread: deps.hasActiveTurnsInThread,
-    onDomainMapUpdated: (projectId) => freshnessMonitor.scheduleCheck(projectId),
     log: deps.log,
     broadcast: deps.broadcast
   })
