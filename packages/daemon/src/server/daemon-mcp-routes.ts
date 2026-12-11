@@ -127,6 +127,9 @@ export function registerMcpRoutes(
         onGrowthEventCreated: (event) => {
           broadcast({ kind: 'agent_growth_event_created', event })
         },
+        onGrowthEventUpdated: (event) => {
+          broadcast({ kind: 'agent_growth_event_updated', event })
+        },
         onDomainMapUpdated: deps.onDomainMapUpdated,
         automationStore,
         connectorManager: deps.connectorManager,

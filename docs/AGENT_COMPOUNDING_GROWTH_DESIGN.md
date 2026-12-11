@@ -202,6 +202,7 @@ To keep storage and history bounded over months of continuous use, Cowoo automat
 
 - **Bottom-Right Compact Toast**:
   - Appears when a growth event occurs (auto-dismisses after ~6 seconds, pausing on hover).
+  - In-flow `hot_path_update` writes made by the same agent turn are merged into one growth event (one toast, one combined diff, one undo).
   - Displays the agent's avatar and name, a concise 1-line summary (e.g., `@Checkout updated pitfalls.md and created skill order-smoke-test`), plus **`View Diff`** and **`Undo`** buttons.
 - **Status Bar Right-Side Growth Notification Entry**:
   - Dedicated growth icon on the right side of the bottom Status Bar with an unread dot or count badge.

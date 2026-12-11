@@ -378,6 +378,52 @@ export class AgentGrowthStore {
     return mapEventRow(row)
   }
 
+  findOpenTurnHotPathEvent(
+    agentId: string,
+    threadId: string,
+    turnId: string
+  ): AgentGrowthEvent | null {
+    const row = this.db
+      .prepare(
+        `SELECT * FROM agent_growth_events
+         WHERE kind = 'hot_path_update' AND agent_id = ? AND thread_id = ?
+           AND reverted_at IS NULL AND apply_owner_pid IS NULL
+           AND json_extract(metadata_json, '$.turnId') = ?
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`
+      )
+      .get(agentId, threadId, turnId) as DbRow | undefined
+    return row ? mapEventRow(row) : null
+  }
+
+  /** Appends revisions to an existing event so one turn's writes revert together. */
+  appendRevisionsToEvent(
+    eventId: string,
+    patch: Pick<RecordGrowthEventInput, 'title' | 'summary' | 'metadata'>,
+    revisions: readonly RecordAssetRevisionInput[],
+    createdAt = Date.now()
+  ): AgentGrowthEvent {
+    const event = this.getGrowthEvent(eventId)
+    if (!event) throw new Error(`Growth event not found: ${eventId}`)
+    withTransaction(this.db, () => {
+      this.db
+        .prepare(
+          'UPDATE agent_growth_events SET title = ?, summary = ?, metadata_json = ?, read_at = NULL WHERE id = ?'
+        )
+        .run(patch.title, patch.summary, JSON.stringify(patch.metadata ?? {}), eventId)
+      for (const revision of revisions) {
+        this.insertRow('agent_asset_revisions', {
+          ...revision,
+          id: randomUUID(),
+          growthEventId: eventId,
+          projectId: revision.projectId ?? event.projectId,
+          agentId: revision.agentId ?? event.agentId,
+          createdAt
+        })
+      }
+    })
+    return this.getGrowthEvent(eventId)!
+  }
+
   applyAssetChanges(input: RecordGrowthEventInput): Promise<AgentGrowthEvent> {
     return this.withAssetMutation(() => this.applyPendingAssetChanges(input))
   }

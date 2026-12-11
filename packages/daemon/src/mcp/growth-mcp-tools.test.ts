@@ -184,7 +184,8 @@ describe('growth MCP tools', () => {
     })
 
     const overCapContent = Array.from({ length: 105 }, (_, i) => `- Entry ${i + 1}`).join('\n')
-    const capRes = await executeCowooMcpTool(f.deps, f.caller, COWOO_MCP_TOOL_NAMES.writeMemory, {
+    const turn2 = { ...f.caller, sourceMessageId: 'msg-2' }
+    const capRes = await executeCowooMcpTool(f.deps, turn2, COWOO_MCP_TOOL_NAMES.writeMemory, {
       topic: 'index',
       content: overCapContent
     })
@@ -202,16 +203,21 @@ describe('growth MCP tools', () => {
       f.deps.db.prepare('SELECT scope_summary FROM agents WHERE id = ?').get(f.agent.id)
     ).toEqual({ scope_summary: f.agent.scopeSummary })
 
-    await executeCowooMcpTool(f.deps, f.caller, COWOO_MCP_TOOL_NAMES.writeMemory, {
+    await executeCowooMcpTool(f.deps, turn2, COWOO_MCP_TOOL_NAMES.writeMemory, {
       topic: 'pitfalls',
       content: 'Old pitfall'
     })
-    await executeCowooMcpTool(f.deps, f.caller, COWOO_MCP_TOOL_NAMES.deleteMemory, {
-      topic: 'pitfalls'
-    })
+    await executeCowooMcpTool(
+      f.deps,
+      { ...f.caller, sourceMessageId: 'msg-3' },
+      COWOO_MCP_TOOL_NAMES.deleteMemory,
+      {
+        topic: 'pitfalls'
+      }
+    )
 
     const page = f.growthStore.listGrowthEvents({ agentId: f.agent.id })
-    expect(page.total).toBe(4)
+    expect(page.total).toBe(3)
     const revisions = f.growthStore.listRevisionsForEvent(page.events[0]!.id)
     expect(revisions[0]).toMatchObject({
       assetKind: 'memory_topic',
@@ -220,5 +226,40 @@ describe('growth MCP tools', () => {
       beforeContent: 'Old pitfall',
       afterContent: null
     })
+  })
+
+  it('merges all memory writes from one agent turn into a single revertible event', async () => {
+    const f = setupFixture()
+    const updated: AgentGrowthEvent[] = []
+    const deps = {
+      ...f.deps,
+      onGrowthEventUpdated: (event: AgentGrowthEvent) => updated.push(event)
+    }
+    const write = (topic: string, content: string) =>
+      executeCowooMcpTool(deps, f.caller, COWOO_MCP_TOOL_NAMES.writeMemory, { topic, content })
+
+    await write('editor', 'v1')
+    await write('index', '- [editor](editor)')
+    await write('editor', 'v2')
+
+    expect(f.events).toHaveLength(1)
+    expect(updated).toHaveLength(2)
+    const page = f.growthStore.listGrowthEvents({ agentId: f.agent.id })
+    expect(page.total).toBe(1)
+    expect(page.events[0]?.metadata.changedAssets).toEqual(['memory/editor.md', 'MEMORY.md'])
+    expect(page.events[0]?.summary).toBe('@Checkout updated memory/editor.md, MEMORY.md.')
+    expect(f.growthStore.listRevisionsForEvent(page.events[0]!.id)).toHaveLength(3)
+
+    expect((await f.growthStore.revertGrowthEvent(page.events[0]!.id)).status).toBe('reverted')
+    expect(await f.memoryStore.readTopicMemory(f.agent, 'editor')).toBeNull()
+    expect(await f.memoryStore.readMemoryIndexSnapshot(f.agent)).toBeNull()
+
+    await executeCowooMcpTool(
+      deps,
+      { ...f.caller, sourceMessageId: 'msg-next' },
+      COWOO_MCP_TOOL_NAMES.writeMemory,
+      { topic: 'editor', content: 'v3' }
+    )
+    expect(f.events).toHaveLength(2)
   })
 })

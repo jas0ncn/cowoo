@@ -1,4 +1,4 @@
-import type { Agent, AgentAssetKind, AgentAssetOperation, AgentGrowthEvent } from '@cowoo/shared'
+import type { Agent, AgentGrowthEvent } from '@cowoo/shared'
 import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
 import {
   deleteAuditedAgentSkill,
@@ -23,6 +23,7 @@ import {
   WriteMemoryToolInputSchema
 } from './cowoo-mcp-contract.js'
 import type { CowooMcpCallerContext, CowooMcpToolResult } from './cowoo-mcp-tool-executor.js'
+import { recordHotPathAssetRevision } from './hot-path-growth-event.js'
 
 const GROWTH_TOOL_NAMES = new Set<string>([
   COWOO_MCP_TOOL_NAMES.updateIdentity,
@@ -43,19 +44,8 @@ export interface GrowthMcpDeps {
   readonly domainMapStore?: ProjectDomainMapStore
   readonly skillStore?: AgentSkillStore
   readonly onGrowthEventCreated?: (event: AgentGrowthEvent) => void
+  readonly onGrowthEventUpdated?: (event: AgentGrowthEvent) => void
   readonly onDomainMapUpdated?: (projectId: string) => void
-}
-
-export interface HotPathAssetRevisionInput {
-  readonly assetKind: AgentAssetKind
-  readonly assetKey: string
-  readonly operation: AgentAssetOperation
-  readonly beforeContent: string | null
-  readonly afterContent: string | null
-  readonly beforeScopeSummary?: string
-  readonly afterScopeSummary?: string
-  readonly title: string
-  readonly summary: string
 }
 
 function textResult(text: string, isError = false): CowooMcpToolResult {
@@ -64,45 +54,6 @@ function textResult(text: string, isError = false): CowooMcpToolResult {
 
 export function isGrowthMcpTool(toolName: string): boolean {
   return GROWTH_TOOL_NAMES.has(toolName)
-}
-
-export function recordHotPathAssetRevision(
-  deps: GrowthMcpDeps,
-  caller: CowooMcpCallerContext,
-  callerAgent: Agent,
-  input: HotPathAssetRevisionInput
-): void {
-  if (!deps.growthStore) return
-  const event = deps.growthStore.recordGrowthEvent({
-    projectId: caller.projectId,
-    agentId: callerAgent.id,
-    threadId: caller.threadId,
-    kind: 'hot_path_update',
-    triggerSource: 'mcp',
-    title: input.title,
-    summary: input.summary,
-    metadata: {
-      assetKind: input.assetKind,
-      assetKey: input.assetKey,
-      operation: input.operation
-    },
-    revisions: [
-      {
-        projectId: caller.projectId,
-        agentId: callerAgent.id,
-        assetKind: input.assetKind,
-        assetKey: input.assetKey,
-        operation: input.operation,
-        beforeContent: input.beforeContent,
-        afterContent: input.afterContent,
-        ...(input.beforeScopeSummary !== undefined && {
-          beforeScopeSummary: input.beforeScopeSummary,
-          afterScopeSummary: input.afterScopeSummary ?? null
-        })
-      }
-    ]
-  })
-  deps.onGrowthEventCreated?.(event)
 }
 
 function resolveDomainMapStore(deps: GrowthMcpDeps): ProjectDomainMapStore | null {
