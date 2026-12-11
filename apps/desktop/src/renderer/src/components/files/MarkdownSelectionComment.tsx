@@ -1,6 +1,10 @@
 import { MessageSquare } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  SelectionActionButton,
+  positionSelectionPanel
+} from '@/components/ui/SelectionActionButton'
 import { Textarea } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { captureMarkdownQuote, selectionSourceLines } from './markdown-quote-anchor'
@@ -72,39 +76,12 @@ export function MarkdownSelectionComment({
       return
     }
     const { range } = selection
-    function place() {
-      if (!host || !box || !viewport) {
-        return
-      }
-      const rects = range.getClientRects()
-      const rect = rects[rects.length - 1]
-      if (!rect) {
-        box.style.visibility = 'hidden'
-        return
-      }
-      const bounds = host.getBoundingClientRect()
-      const visible = viewport.getBoundingClientRect()
-      box.style.visibility =
-        rect.bottom < visible.top || rect.top > visible.bottom ? 'hidden' : 'visible'
-      const top =
-        rect.bottom + box.offsetHeight + 4 <= visible.bottom
-          ? rect.bottom + 4
-          : Math.max(visible.top, rect.top - box.offsetHeight - 4)
-      box.style.top = `${top - bounds.top}px`
-      const inset = editing ? 12 : 4
-      box.style.left = `clamp(${inset}px, ${rect.right - bounds.left}px, calc(100% - ${box.offsetWidth + inset}px))`
-    }
-    place()
-    const observer = new ResizeObserver(place)
-    observer.observe(host)
-    observer.observe(box)
-    viewport.addEventListener('scroll', place)
+    const stopPositioning = positionSelectionPanel(host, viewport, box, range, editing ? 12 : 4)
     if (editing) {
       CSS.highlights.set('markdown-comment-selection', new Highlight(range))
     }
     return () => {
-      observer.disconnect()
-      viewport.removeEventListener('scroll', place)
+      stopPositioning()
       if (editing) {
         CSS.highlights.delete('markdown-comment-selection')
       }
@@ -147,16 +124,11 @@ export function MarkdownSelectionComment({
           }
         >
           {comment === null ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              className="gap-1 rounded-full border border-border bg-popover px-2 text-foreground shadow-sm hover:bg-accent"
-              onMouseDown={(event) => event.preventDefault()}
+            <SelectionActionButton
+              icon={MessageSquare}
+              label={t('files.selectionComment')}
               onClick={() => setComment('')}
-            >
-              <MessageSquare className="size-3 text-muted-foreground" aria-hidden="true" />
-              {t('files.selectionComment')}
-            </Button>
+            />
           ) : (
             <form
               className="flex flex-col gap-1 p-2"
