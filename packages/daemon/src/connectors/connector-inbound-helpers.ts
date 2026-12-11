@@ -1,29 +1,18 @@
+import type { NormalizedInboundMessage } from '@cowoo/connector'
 import type {
-  BotCredentials,
-  ConnectorProviderAdapter,
-  NormalizedInboundAttachment,
-  NormalizedInboundMessage
-} from '@cowoo/connector'
-import {
-  MAX_ATTACHMENTS_PER_MESSAGE,
-  MAX_FILE_ATTACHMENT_BYTES,
-  MAX_IMAGE_ATTACHMENT_BYTES,
-  MAX_IMAGES_PER_MESSAGE,
-  MAX_TOTAL_ATTACHMENTS_BYTES,
-  type Agent,
-  type AskUserQuestion,
-  type MessageAttachment
+  Agent,
+  AskUserQuestion,
+  ConnectorBindingWarning,
+  DaemonWsEvent,
+  Thread
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
-import type { CowooPaths } from '../paths/cowoo-paths.js'
-import { saveThreadAttachment } from '../workspace/thread-attachments.js'
 import type {
   ConnectorBotRecord,
   ConnectorChannelBindingRecord,
   ConnectorRepository
 } from './connector-repository.js'
-import type { ConnectorBindingWarning, DaemonWsEvent, Thread } from '@cowoo/shared'
 
 export function buildChannelWarning(
   skippedBotAppIds: readonly string[],
@@ -123,30 +112,23 @@ export interface ParsedSlashCommand {
   readonly rest: string
 }
 
+const SLASH_COMMANDS = new Set<ParsedSlashCommand['command']>([
+  'stop',
+  'status',
+  'agents',
+  'allow',
+  'allow-session',
+  'deny',
+  'dismiss'
+])
+
 export function parseConnectorSlashCommand(text: string): ParsedSlashCommand | null {
   const trimmed = text.trim()
   if (!trimmed.startsWith('/')) return null
   const [rawCmd, ...restParts] = trimmed.split(/\s+/)
-  const cmd = rawCmd?.toLowerCase()
-  const rest = restParts.join(' ').trim()
-  switch (cmd) {
-    case '/stop':
-      return { command: 'stop', rest }
-    case '/status':
-      return { command: 'status', rest }
-    case '/agents':
-      return { command: 'agents', rest }
-    case '/allow':
-      return { command: 'allow', rest }
-    case '/allow-session':
-      return { command: 'allow-session', rest }
-    case '/deny':
-      return { command: 'deny', rest }
-    case '/dismiss':
-      return { command: 'dismiss', rest }
-    default:
-      return null
-  }
+  const cmd = rawCmd?.slice(1).toLowerCase() as ParsedSlashCommand['command'] | undefined
+  if (!cmd || !SLASH_COMMANDS.has(cmd)) return null
+  return { command: cmd, rest: restParts.join(' ').trim() }
 }
 
 export function formatAskUserQuestionCard(
@@ -298,63 +280,96 @@ export function resolveMentionedAgents(input: {
   return { targetAgents: [...matched.values()] }
 }
 
-export async function downloadInboundAttachments(input: {
-  readonly adapter: ConnectorProviderAdapter
-  readonly credentials: BotCredentials
-  readonly paths: CowooPaths
-  readonly threadId: string
-  readonly messageId: string
-  readonly attachments: readonly NormalizedInboundAttachment[]
-}): Promise<{ readonly saved: MessageAttachment[]; readonly skippedNotes: string[] }> {
-  const saved: MessageAttachment[] = []
-  const skippedNotes: string[] = []
-  let imageCount = 0
-  let totalBytes = 0
+export function selectInboundTargetAgents(input: {
+  readonly message: NormalizedInboundMessage
+  readonly projectAgents: readonly Agent[]
+  readonly managerAgentId?: string | null
+  readonly directAgent?: Agent
+  readonly lastAddressedAgentId?: string | null
+  readonly allBots: readonly ConnectorBotRecord[]
+  readonly lookupAgentById: (agentId: string) => Agent | null
+}): MentionResolutionResult {
+  if (input.directAgent) return { targetAgents: [input.directAgent] }
+  const resolution = resolveMentionedAgents({
+    message: input.message,
+    projectAgents: input.projectAgents,
+    allBots: input.allBots,
+    lookupAgentById: input.lookupAgentById
+  })
+  if (resolution.blockedNotice) return resolution
+  if (resolution.targetAgents.length > 0) return resolution
+  const fallbackId =
+    input.lastAddressedAgentId ?? input.managerAgentId ?? input.projectAgents[0]!.id
+  const fallback =
+    input.projectAgents.find((a) => a.id === fallbackId) ??
+    input.projectAgents.find((a) => a.id === input.managerAgentId) ??
+    input.projectAgents[0]!
+  return { targetAgents: [fallback] }
+}
 
-  for (const item of input.attachments) {
-    if (saved.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
-      skippedNotes.push(
-        `Attachment limit (${MAX_ATTACHMENTS_PER_MESSAGE}) reached; remaining files skipped.`
-      )
-      break
+export function resolveDirectMessageRoute(deps: {
+  readonly repository: ProjectRepository
+  readonly connectorRepo: ConnectorRepository
+  readonly bot: ConnectorBotRecord
+  readonly provider: NormalizedInboundMessage['provider']
+}):
+  | {
+      readonly ok: true
+      readonly projectId: string
+      readonly thread: Thread
+      readonly agent: Agent
     }
-    if (item.kind === 'image' && imageCount >= MAX_IMAGES_PER_MESSAGE) {
-      skippedNotes.push(`Image limit (${MAX_IMAGES_PER_MESSAGE}) reached; extra image skipped.`)
-      continue
-    }
-
-    try {
-      const downloaded = await input.adapter.downloadResource(input.credentials, {
-        messageId: input.messageId,
-        fileKey: item.fileKey,
-        type: item.kind
-      })
-      const byteLength = downloaded.bytes.byteLength
-      if (byteLength === 0) continue
-
-      const singleLimit =
-        item.kind === 'image' ? MAX_IMAGE_ATTACHMENT_BYTES : MAX_FILE_ATTACHMENT_BYTES
-      if (byteLength > singleLimit) {
-        skippedNotes.push(`Skipped oversized ${item.kind} "${item.fileName ?? item.fileKey}".`)
-        continue
-      }
-      if (totalBytes + byteLength > MAX_TOTAL_ATTACHMENTS_BYTES) {
-        skippedNotes.push('Total attachment quota (50 MB) exceeded; remaining files skipped.')
-        break
-      }
-
-      const attachment = await saveThreadAttachment(input.paths, input.threadId, {
-        name: item.fileName ?? downloaded.fileName,
-        mimeType: item.mimeType ?? downloaded.mimeType ?? 'application/octet-stream',
-        bytes: downloaded.bytes
-      })
-      saved.push(attachment)
-      totalBytes += attachment.size
-      if (attachment.kind === 'image') imageCount += 1
-    } catch {
-      skippedNotes.push(`Failed to download ${item.kind} "${item.fileName ?? item.fileKey}".`)
+  | { readonly ok: false; readonly notice?: string } {
+  const { repository, connectorRepo, bot, provider } = deps
+  if (bot.scope === 'global' || !bot.agentId) {
+    const bindings = connectorRepo.listBindings(provider)
+    const list = bindings.length
+      ? bindings.map((b) => `- **${b.groupName}** (${b.status})`).join('\n')
+      : '_No synced groups yet._'
+    return {
+      ok: false,
+      notice: `**Cowoo Default Bot**\nConnected channels:\n${list}\n\nSend messages inside a synced group or DM a dedicated Agent Bot.`
     }
   }
+  const agent = repository.getAgentById(bot.agentId)
+  if (!agent || agent.archivedAt != null) {
+    return { ok: false, notice: 'This agent is archived or unavailable in Cowoo.' }
+  }
+  const projectId = agent.scope === 'global' ? bot.defaultProjectId : agent.projectId
+  if (!projectId) {
+    return {
+      ok: false,
+      notice:
+        'Please choose a **Default Direct-Chat Project** for this Global Agent in Cowoo before messaging here.'
+    }
+  }
+  const thread = repository.getOrCreateDirectThread(projectId, agent.id)
+  return thread ? { ok: true, projectId, thread, agent } : { ok: false }
+}
 
-  return { saved, skippedNotes }
+export function authorizeInboundSender(input: {
+  readonly connectorRepo: ConnectorRepository
+  readonly broadcast: (event: DaemonWsEvent) => void
+  readonly msg: NormalizedInboundMessage
+}): ReturnType<ConnectorRepository['ensureProvider']> | null {
+  const { connectorRepo, broadcast, msg } = input
+  const providerState = connectorRepo.ensureProvider(msg.provider)
+  if (!providerState.enabled || providerState.allowlist.length === 0) return null
+  const isAuthorized = providerState.allowlist.some(
+    (entry) =>
+      (entry.idType === 'union_id' && msg.senderUnionId === entry.id) ||
+      (entry.idType === 'open_id' && msg.senderOpenId === entry.id)
+  )
+  if (!isAuthorized) return null
+  if (
+    msg.senderUnionId &&
+    msg.senderOpenId &&
+    connectorRepo.upgradeAllowlistOpenIdToUnionId(msg.provider, msg.senderOpenId, msg.senderUnionId)
+  ) {
+    broadcast({
+      kind: 'connector_updated',
+      overview: connectorRepo.getProviderOverview(msg.provider)
+    })
+  }
+  return providerState
 }

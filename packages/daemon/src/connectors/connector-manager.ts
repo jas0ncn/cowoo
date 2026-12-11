@@ -143,6 +143,7 @@ export class ConnectorManager {
       this.hygieneTimer = null
     }
     this.authSessions.dispose()
+    this.inboundRouter.dispose()
     this.outboundRenderer.dispose()
     this.streamPool.closeAll()
   }

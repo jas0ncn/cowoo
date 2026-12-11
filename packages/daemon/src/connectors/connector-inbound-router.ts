@@ -15,11 +15,20 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import {
+  computeInboundAnchorKey,
+  ConnectorForwardBuffer,
+  mergeBatchMentions,
+  type InboundDispatchBatch
+} from './connector-forward-buffer.js'
+import { ConnectorIdentityCache } from './connector-identity-cache.js'
+import { enrichAndDownloadInboundMessage } from './connector-inbound-enrichment.js'
+import {
+  authorizeInboundSender,
   buildMidThreadContextHints,
-  downloadInboundAttachments,
   parseConnectorSlashCommand,
-  resolveMentionedAgents,
-  resolveOrCreateGroupThread
+  resolveDirectMessageRoute,
+  resolveOrCreateGroupThread,
+  selectInboundTargetAgents
 } from './connector-inbound-helpers.js'
 import {
   ensureAskUserCursor,
@@ -60,12 +69,31 @@ export interface ConnectorInboundRouterDeps {
   readonly consumePairingCode: (provider: ConnectorProviderId, code: string) => boolean
   readonly broadcast: (event: DaemonWsEvent) => void
   readonly now?: () => number
+  readonly forwardBufferOptions?: {
+    readonly mergeForwardWaitMs?: number
+    readonly mediaSeedWaitMs?: number
+  }
 }
 
 export class ConnectorInboundRouter {
   readonly askUserCursors = new Map<string, AskUserCursor>()
+  readonly identityCache = new ConnectorIdentityCache()
+  private readonly anchorQueues = new Map<string, Promise<void>>()
+  private readonly forwardBuffer: ConnectorForwardBuffer
 
-  constructor(private readonly deps: ConnectorInboundRouterDeps) {}
+  constructor(private readonly deps: ConnectorInboundRouterDeps) {
+    this.forwardBuffer = new ConnectorForwardBuffer({
+      mergeForwardWaitMs: deps.forwardBufferOptions?.mergeForwardWaitMs,
+      mediaSeedWaitMs: deps.forwardBufferOptions?.mediaSeedWaitMs,
+      onFlush: (anchorKey, batch) => {
+        void this.enqueueForAnchor(anchorKey, () => this.dispatchBatch(batch))
+      }
+    })
+  }
+
+  dispose(): void {
+    this.forwardBuffer.dispose()
+  }
 
   clearAskUserCursor(requestId: string): void {
     this.askUserCursors.delete(requestId)
@@ -75,23 +103,49 @@ export class ConnectorInboundRouter {
     return ensureAskUserCursor(this.askUserCursors, requestId)
   }
 
-  private now(): number {
-    return this.deps.now ? this.deps.now() : Date.now()
-  }
+  private now = (): number => this.deps.now?.() ?? Date.now()
 
-  private replyNotice(
+  private replyNotice = (
     bot: ConnectorBotRecord,
     msg: NormalizedInboundMessage,
     markdown: string,
     replyInThread = false
-  ): Promise<void> {
-    return sendConnectorReplyNotice(this.deps, bot, msg, markdown, replyInThread)
+  ): Promise<void> => sendConnectorReplyNotice(this.deps, bot, msg, markdown, replyInThread)
+
+  private async notifyIfPaused(
+    bot: ConnectorBotRecord,
+    binding: ConnectorChannelBindingRecord,
+    msg: NormalizedInboundMessage,
+    slashCommand?: string
+  ): Promise<boolean> {
+    if (binding.status !== 'paused' || slashCommand === 'status') return false
+    if (binding.pauseNotifiedAt == null) {
+      this.deps.connectorRepo.markBindingPauseNotified(binding.id, this.now())
+      await this.replyNotice(bot, msg, 'Sync is paused in Cowoo.', binding.scope === 'project')
+    }
+    return true
   }
 
-  async handleInboundMessage(msg: NormalizedInboundMessage): Promise<void> {
+  private enqueueForAnchor(anchorKey: string, task: () => Promise<void>): Promise<void> {
+    const next = (this.anchorQueues.get(anchorKey) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(task)
+    this.anchorQueues.set(anchorKey, next)
+    void next.finally(() => {
+      if (this.anchorQueues.get(anchorKey) === next) this.anchorQueues.delete(anchorKey)
+    })
+    return next
+  }
+
+  handleInboundMessage(msg: NormalizedInboundMessage): Promise<void> {
+    return this.enqueueForAnchor(computeInboundAnchorKey(msg), () =>
+      this.processInboundMessage(msg)
+    )
+  }
+
+  private async processInboundMessage(msg: NormalizedInboundMessage): Promise<void> {
     const now = this.now()
     const repo = this.deps.connectorRepo
-
     if (!repo.tryRecordInboundDedup(msg.provider, msg.messageId, now)) return
     if (msg.senderType === 'bot' || repo.hasOutboundMessage(msg.provider, msg.messageId)) return
     if (now - msg.createTimeMs > STALE_MESSAGE_CUTOFF_MS) return
@@ -109,102 +163,62 @@ export class ConnectorInboundRouter {
     })
     if (paired) return
 
-    const providerState = repo.ensureProvider(msg.provider)
-    if (!providerState.enabled || providerState.allowlist.length === 0) return
-    const isAuthorized = providerState.allowlist.some(
-      (entry) =>
-        (entry.idType === 'union_id' && msg.senderUnionId === entry.id) ||
-        (entry.idType === 'open_id' && msg.senderOpenId === entry.id)
+    const providerState = authorizeInboundSender({
+      connectorRepo: repo,
+      broadcast: this.deps.broadcast,
+      msg
+    })
+    if (!providerState) return
+
+    this.identityCache.learnFromInboundMessage(
+      receivingBot.externalAppId,
+      msg,
+      providerState.allowlist
     )
-    if (!isAuthorized) return
 
-    if (
-      msg.senderUnionId &&
-      msg.senderOpenId &&
-      repo.upgradeAllowlistOpenIdToUnionId(msg.provider, msg.senderOpenId, msg.senderUnionId)
-    ) {
-      this.deps.broadcast({
-        kind: 'connector_updated',
-        overview: repo.getProviderOverview(msg.provider)
-      })
+    const binding =
+      msg.chatType === 'group' ? repo.getBindingByChatId(msg.provider, msg.chatId) : null
+    if (msg.chatType === 'group' && !binding) return
+
+    const slash = parseConnectorSlashCommand(msg.text)
+    if (binding && (await this.notifyIfPaused(receivingBot, binding, msg, slash?.command))) return
+
+    const dispatches = this.forwardBuffer.ingest(msg, {
+      isSlashCommand: slash !== null,
+      isTopicGroup: binding?.scope === 'project'
+    })
+    for (const batch of dispatches) {
+      await this.dispatchBatch(batch)
     }
+  }
 
+  private async dispatchBatch(batch: InboundDispatchBatch): Promise<void> {
+    const repo = this.deps.connectorRepo
+    const msg = batch.primaryMessage
+    const bot = repo.getBotById(msg.receivingBotId)
+    if (!bot || !bot.enabled) return
     if (msg.chatType === 'p2p') {
-      await this.handleDirectMessage(receivingBot, msg)
+      const dm = resolveDirectMessageRoute({
+        repository: this.deps.repository,
+        connectorRepo: repo,
+        bot,
+        provider: msg.provider
+      })
+      if (!dm.ok) {
+        if (dm.notice) await this.replyNotice(bot, msg, dm.notice)
+        return
+      }
+      await this.routeToThread(bot, batch, dm.projectId, dm.thread, null, false, dm.agent)
       return
     }
-
     const binding = repo.getBindingByChatId(msg.provider, msg.chatId)
     if (!binding) return
-    await this.handleGroupMessage(receivingBot, binding, msg)
-  }
-
-  private async handleDirectMessage(
-    receivingBot: ConnectorBotRecord,
-    msg: NormalizedInboundMessage
-  ): Promise<void> {
-    if (receivingBot.scope === 'global' || !receivingBot.agentId) {
-      const bindings = this.deps.connectorRepo.listBindings(msg.provider)
-      const list =
-        bindings.length > 0
-          ? bindings.map((b) => `- **${b.groupName}** (${b.status})`).join('\n')
-          : '_No synced groups yet._'
-      await this.replyNotice(
-        receivingBot,
-        msg,
-        `**Cowoo Default Bot**\nConnected channels:\n${list}\n\nSend messages inside a synced group or DM a dedicated Agent Bot.`
-      )
-      return
-    }
-
-    const agent = this.deps.repository.getAgentById(receivingBot.agentId)
-    if (!agent || agent.archivedAt != null) {
-      await this.replyNotice(receivingBot, msg, 'This agent is archived or unavailable in Cowoo.')
-      return
-    }
-
-    const projectId = agent.scope === 'global' ? receivingBot.defaultProjectId : agent.projectId
-    if (!projectId) {
-      await this.replyNotice(
-        receivingBot,
-        msg,
-        'Please choose a **Default Direct-Chat Project** for this Global Agent in Cowoo before messaging here.'
-      )
-      return
-    }
-
-    const thread = this.deps.repository.getOrCreateDirectThread(projectId, agent.id)
-    if (!thread) return
-    await this.routeToThread({
-      bot: receivingBot,
-      msg,
-      projectId,
-      thread,
-      binding: null,
-      replyInThread: false,
-      directAgent: agent
-    })
-  }
-
-  private async handleGroupMessage(
-    receivingBot: ConnectorBotRecord,
-    binding: ConnectorChannelBindingRecord,
-    msg: NormalizedInboundMessage
-  ): Promise<void> {
     const slash = parseConnectorSlashCommand(msg.text)
     const replyInThread = binding.scope === 'project'
-
-    if (binding.status === 'paused' && slash?.command !== 'status') {
-      if (binding.pauseNotifiedAt == null) {
-        this.deps.connectorRepo.markBindingPauseNotified(binding.id, this.now())
-        await this.replyNotice(receivingBot, msg, 'Sync is paused in Cowoo.', replyInThread)
-      }
-      return
-    }
-
+    if (await this.notifyIfPaused(bot, binding, msg, slash?.command)) return
     const resolved = resolveOrCreateGroupThread({
       repository: this.deps.repository,
-      connectorRepo: this.deps.connectorRepo,
+      connectorRepo: repo,
       broadcast: this.deps.broadcast,
       binding,
       msg,
@@ -213,7 +227,7 @@ export class ConnectorInboundRouter {
     if (!resolved.thread) {
       if (slash?.command === 'status' && binding.scope === 'project') {
         await this.replyNotice(
-          receivingBot,
+          bot,
           msg,
           `**${binding.groupName}** · Status: \`${binding.status}\``,
           true
@@ -221,28 +235,29 @@ export class ConnectorInboundRouter {
       }
       return
     }
-    await this.routeToThread({
-      bot: receivingBot,
-      msg,
-      projectId: binding.projectId,
-      thread: resolved.thread,
+    await this.routeToThread(
+      bot,
+      batch,
+      binding.projectId,
+      resolved.thread,
       binding,
       replyInThread,
-      lastAddressedAgentId: resolved.lastAddressedAgentId
-    })
+      undefined,
+      resolved.lastAddressedAgentId
+    )
   }
 
-  private async routeToThread(ctx: {
-    readonly bot: ConnectorBotRecord
-    readonly msg: NormalizedInboundMessage
-    readonly projectId: string
-    readonly thread: Thread
-    readonly binding: ConnectorChannelBindingRecord | null
-    readonly replyInThread: boolean
-    readonly directAgent?: Agent
-    readonly lastAddressedAgentId?: string | null
-  }): Promise<void> {
-    const { bot, msg, projectId, thread, binding, replyInThread } = ctx
+  private async routeToThread(
+    bot: ConnectorBotRecord,
+    batch: InboundDispatchBatch,
+    projectId: string,
+    thread: Thread,
+    binding: ConnectorChannelBindingRecord | null,
+    replyInThread: boolean,
+    directAgent?: Agent,
+    lastAddressedAgentId?: string | null
+  ): Promise<void> {
+    const msg = mergeBatchMentions(batch)
     const slash = parseConnectorSlashCommand(msg.text)
     if (isThreadArchived(thread) && slash?.command !== 'status') {
       await this.replyNotice(
@@ -253,29 +268,27 @@ export class ConnectorInboundRouter {
       )
       return
     }
-
-    const intercepted = await tryHandleInboundBlockingInteraction(
-      {
-        askUserCursors: this.askUserCursors,
-        turnRunner: this.deps.turnRunner,
-        replyNotice: this.replyNotice.bind(this)
-      },
-      bot,
-      msg,
-      thread,
-      slash,
-      replyInThread
-    )
-    if (intercepted) return
-
+    const reply = this.replyNotice.bind(this)
+    if (
+      await tryHandleInboundBlockingInteraction(
+        {
+          askUserCursors: this.askUserCursors,
+          turnRunner: this.deps.turnRunner,
+          replyNotice: reply
+        },
+        bot,
+        msg,
+        thread,
+        slash,
+        replyInThread
+      )
+    ) {
+      return
+    }
     if (
       slash &&
       (await tryHandleInboundSlashCommand(
-        {
-          repository: this.deps.repository,
-          turnRunner: this.deps.turnRunner,
-          replyNotice: this.replyNotice.bind(this)
-        },
+        { repository: this.deps.repository, turnRunner: this.deps.turnRunner, replyNotice: reply },
         slash,
         bot,
         msg,
@@ -287,41 +300,29 @@ export class ConnectorInboundRouter {
     ) {
       return
     }
-
     const project = this.deps.repository.getProjectById(projectId)
-    if (!project) return
-    const projectAgents = this.deps.repository.listProjectAgents(projectId)
-    if (projectAgents.length === 0) return
+    const projectAgents = project ? this.deps.repository.listProjectAgents(projectId) : []
+    if (!project || projectAgents.length === 0) return
 
-    let targetAgents: Agent[]
-    if (ctx.directAgent) {
-      targetAgents = [ctx.directAgent]
-    } else {
-      const resolution = resolveMentionedAgents({
-        message: msg,
-        projectAgents,
-        allBots: this.deps.connectorRepo.listBots(msg.provider),
-        lookupAgentById: (id) => this.deps.repository.getAgentById(id)
-      })
-      if (resolution.blockedNotice) {
-        await this.replyNotice(
-          resolution.blockedNotice.bot ?? bot,
-          msg,
-          resolution.blockedNotice.message,
-          replyInThread
-        )
-        return
-      }
-      const fallbackId = ctx.lastAddressedAgentId ?? project.managerAgentId ?? projectAgents[0]!.id
-      targetAgents =
-        resolution.targetAgents.length > 0
-          ? resolution.targetAgents
-          : [
-              projectAgents.find((a) => a.id === fallbackId) ??
-                projectAgents.find((a) => a.id === project.managerAgentId) ??
-                projectAgents[0]!
-            ]
+    const targetResolution = selectInboundTargetAgents({
+      message: msg,
+      projectAgents,
+      managerAgentId: project.managerAgentId,
+      directAgent,
+      lastAddressedAgentId,
+      allBots: this.deps.connectorRepo.listBots(msg.provider),
+      lookupAgentById: (id) => this.deps.repository.getAgentById(id)
+    })
+    if (targetResolution.blockedNotice) {
+      await this.replyNotice(
+        targetResolution.blockedNotice.bot ?? bot,
+        msg,
+        targetResolution.blockedNotice.message,
+        replyInThread
+      )
+      return
     }
+    const targetAgents = targetResolution.targetAgents
 
     const contextHintByAgentId = buildMidThreadContextHints(
       this.deps.db,
@@ -329,33 +330,31 @@ export class ConnectorInboundRouter {
       Boolean(thread.directAgentId),
       targetAgents
     )
-
-    let savedAttachments: Awaited<ReturnType<typeof downloadInboundAttachments>>['saved'] = []
-    if (msg.attachments.length > 0) {
-      const adapter = this.deps.getAdapter(bot.provider)
-      const creds = await this.deps.getBotCredentials(bot)
-      if (adapter && creds) {
-        const downloaded = await downloadInboundAttachments({
-          adapter,
-          credentials: creds,
-          paths: this.deps.paths,
-          threadId: thread.id,
-          messageId: msg.messageId,
-          attachments: msg.attachments
-        })
-        savedAttachments = downloaded.saved
-        if (downloaded.skippedNotes.length > 0) {
-          await this.replyNotice(bot, msg, downloaded.skippedNotes.join('\n'), replyInThread)
-        }
-      }
-    }
-
-    const content = msg.text.trim()
+    const adapter = this.deps.getAdapter(bot.provider)
+    const credentials = adapter ? await this.deps.getBotCredentials(bot) : null
+    const { content, savedAttachments, skippedNotes } = await enrichAndDownloadInboundMessage({
+      db: this.deps.db,
+      paths: this.deps.paths,
+      adapter,
+      credentials,
+      threadId: thread.id,
+      binding,
+      msg,
+      seedMessages: batch.seedMessages,
+      mergedWithFollowup: batch.mergedWithFollowup,
+      appId: bot.externalAppId,
+      identityCache: this.identityCache,
+      allowlist: this.deps.connectorRepo.ensureProvider(msg.provider).allowlist,
+      now: this.now()
+    })
+    const targetId = targetAgents[0]!.id
+    if (skippedNotes.length > 0)
+      await this.replyNotice(bot, msg, skippedNotes.join('\n'), replyInThread)
     if (!content && savedAttachments.length === 0) return
 
     this.deps.turnRunner.sendUserMessage({
       threadId: thread.id,
-      targetAgentId: targetAgents[0]!.id,
+      targetAgentId: targetId,
       targetAgentIds: targetAgents.map((a) => a.id),
       content,
       ...(savedAttachments.length > 0 ? { attachments: savedAttachments } : {}),
@@ -368,13 +367,8 @@ export class ConnectorInboundRouter {
         ? { connectorContextHintByAgentId: contextHintByAgentId }
         : {})
     })
-
     if (binding?.scope === 'project') {
-      this.deps.connectorRepo.updateThreadLinkLastAgent(
-        msg.provider,
-        thread.id,
-        targetAgents[0]!.id
-      )
+      this.deps.connectorRepo.updateThreadLinkLastAgent(msg.provider, thread.id, targetId)
     }
   }
 }
