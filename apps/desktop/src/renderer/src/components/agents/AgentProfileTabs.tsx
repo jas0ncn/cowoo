@@ -69,7 +69,7 @@ export function AgentProfileTabs({
       </Tabs.Content>
       {/* forceMount keeps the memory editor's pending autosave alive across tab switches. */}
       <Tabs.Content value="memory" forceMount className={cn(panelClass, 'flex min-h-80 flex-col')}>
-        <AgentMemoryPanel agentId={agentId} projectId={projectId} />
+        <AgentMemoryPanel agentId={agentId} />
       </Tabs.Content>
       <Tabs.Content value="skills" className={cn(panelClass, 'flex min-h-80 flex-col')}>
         <AgentSkillsPanel agentId={agentId} />

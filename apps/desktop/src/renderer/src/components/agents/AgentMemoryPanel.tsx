@@ -1,11 +1,8 @@
-import { FileText, Map as MapIcon } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { isDomainMapStale } from '@/components/growth/growth-helpers'
 import { MarkdownEditor } from '@/components/markdown/MarkdownEditor'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
-import { useGrowthEventsStore } from '@/state/growth-events-store'
-import { useUiShellStore } from '@/state/ui-shell-store'
 import {
   isStructuredMemoryTopic,
   MEMORY_INDEX,
@@ -16,18 +13,9 @@ import {
 
 const displayName = (file: string) => (file === MEMORY_INDEX ? MEMORY_INDEX : `${file}.md`)
 
-interface AgentMemoryPanelProps {
-  readonly agentId: string
-  readonly projectId?: string
-}
-
-export function AgentMemoryPanel({ agentId, projectId }: AgentMemoryPanelProps) {
+export function AgentMemoryPanel({ agentId }: { readonly agentId: string }) {
   const { t } = useTranslation()
   const memory = useMemoryFile(agentId)
-  const freshness = useGrowthEventsStore((s) =>
-    projectId ? (s.freshnessByProject[projectId] ?? null) : null
-  )
-  const domainMapStale = isDomainMapStale(freshness)
   const statusLabel = {
     idle: '',
     loading: t('common.loading', 'Loading'),
@@ -74,29 +62,6 @@ export function AgentMemoryPanel({ agentId, projectId }: AgentMemoryPanelProps) 
             {t('memory.coreGroup', 'Core')}
           </div>
           {renderFileButton(MEMORY_INDEX)}
-          <div className={cn('px-2 text-[10px] tabular-nums', lineMeterColor)}>
-            {t('memory.lineCountMeter', {
-              count: memory.indexLineCount,
-              max: MEMORY_INDEX_MAX_LINES,
-              defaultValue: '{{count}} / {{max}} lines'
-            })}
-          </div>
-          {projectId && (
-            <button
-              type="button"
-              onClick={() => useUiShellStore.getState().openDomainMap(projectId)}
-              className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left font-mono text-[11px] text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
-            >
-              <MapIcon aria-hidden="true" className="size-3 shrink-0 opacity-70" />
-              <span className="truncate">DOMAIN_MAP.md</span>
-              {domainMapStale && (
-                <span
-                  aria-hidden="true"
-                  className="ml-auto size-1.5 rounded-full bg-status-attention"
-                />
-              )}
-            </button>
-          )}
         </div>
 
         <div className="space-y-1">
@@ -171,11 +136,24 @@ export function AgentMemoryPanel({ agentId, projectId }: AgentMemoryPanelProps) 
           onChange={memory.edit}
           readOnly={!memory.canEdit}
         />
-        {memory.error && (
-          <p role="alert" className="text-xs text-destructive">
-            {memory.error}
-          </p>
-        )}
+        <div className="flex min-h-4 items-start justify-between gap-2 text-[10px]">
+          {memory.error ? (
+            <p role="alert" className="text-xs text-destructive">
+              {memory.error}
+            </p>
+          ) : (
+            <span />
+          )}
+          {memory.file === MEMORY_INDEX && (
+            <span className={cn('shrink-0 tabular-nums', lineMeterColor)}>
+              {t('memory.lineCountMeter', {
+                count: memory.indexLineCount,
+                max: MEMORY_INDEX_MAX_LINES,
+                defaultValue: '{{count}} / {{max}} lines'
+              })}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   )
