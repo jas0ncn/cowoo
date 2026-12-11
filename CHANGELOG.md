@@ -2,6 +2,14 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.14.1] - 2026-12-11
+
+Changes since `v0.14.0`:
+
+### Bug Fixes
+
+- **desktop:** invoke standalone pnpm directly when staging daemon (831c694)
+
 ## [v0.14.0] - 2026-12-11
 
 Changes since `v0.13.3`:
