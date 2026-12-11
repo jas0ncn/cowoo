@@ -1,6 +1,7 @@
 import { FileText, Map as MapIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { isDomainMapStale } from '@/components/growth/growth-helpers'
+import { MarkdownEditor } from '@/components/markdown/MarkdownEditor'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useGrowthEventsStore } from '@/state/growth-events-store'
@@ -163,12 +164,12 @@ export function AgentMemoryPanel({ agentId, projectId }: AgentMemoryPanelProps) 
             </span>
           </div>
         )}
-        <textarea
-          aria-label={`memory/${displayName(memory.file)}`}
-          disabled={!memory.canEdit}
-          className="min-h-0 flex-1 resize-none rounded-lg bg-muted/40 p-3 font-mono text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-ring"
+        <MarkdownEditor
+          ariaLabel={`memory/${displayName(memory.file)}`}
+          className="min-h-0 flex-1 rounded-lg bg-muted/40"
           value={memory.draft}
-          onChange={(event) => memory.edit(event.target.value)}
+          onChange={memory.edit}
+          readOnly={!memory.canEdit}
         />
         {memory.error && (
           <p role="alert" className="text-xs text-destructive">

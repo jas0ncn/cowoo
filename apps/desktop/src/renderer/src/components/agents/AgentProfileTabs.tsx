@@ -3,6 +3,7 @@ import { Tabs } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentAutomationsPanel } from '@/components/automations/AgentAutomationsPanel'
+import { MarkdownEditor } from '@/components/markdown/MarkdownEditor'
 import { cn } from '@/lib/class-names'
 import { AgentMemoryPanel } from './AgentMemoryPanel'
 import { AgentSkillsPanel } from './AgentSkillsPanel'
@@ -58,12 +59,12 @@ export function AgentProfileTabs({
         ))}
       </Tabs.List>
 
-      <Tabs.Content value="identity" className={cn(panelClass, 'flex flex-col')}>
-        <textarea
-          aria-label="IDENTITY.md"
-          className="min-h-64 flex-1 resize-none rounded-lg bg-muted/40 p-3 font-mono text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-ring"
+      <Tabs.Content value="identity" className={cn(panelClass, 'flex min-h-64 flex-col')}>
+        <MarkdownEditor
+          ariaLabel="IDENTITY.md"
+          className="min-h-64 flex-1 rounded-lg bg-muted/40"
           value={identity}
-          onChange={(e) => setIdentity(e.target.value)}
+          onChange={setIdentity}
         />
       </Tabs.Content>
       {/* forceMount keeps the memory editor's pending autosave alive across tab switches. */}

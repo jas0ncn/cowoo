@@ -184,6 +184,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@codemirror/lang-markdown':
+        specifier: ^6.5.3
+        version: 6.5.3
       '@cowoo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
