@@ -82,15 +82,17 @@ export function registerAppMenu(handlers: AppMenuHandlers): void {
           accelerator: 'CmdOrCtrl+B',
           click: () => handlers.onToggleSidebar()
         },
+        { type: 'separator' as const },
+        ...(app.isPackaged
+          ? []
+          : [{ role: 'reload' as const, label: translateMain('menu.reload', 'Reload') }]),
+        {
+          role: 'forceReload' as const,
+          label: translateMain('menu.forceReload', 'Force Reload')
+        },
         ...(app.isPackaged
           ? []
           : [
-              { type: 'separator' as const },
-              { role: 'reload' as const, label: translateMain('menu.reload', 'Reload') },
-              {
-                role: 'forceReload' as const,
-                label: translateMain('menu.forceReload', 'Force Reload')
-              },
               {
                 role: 'toggleDevTools' as const,
                 label: translateMain('menu.toggleDevTools', 'Toggle Developer Tools')
