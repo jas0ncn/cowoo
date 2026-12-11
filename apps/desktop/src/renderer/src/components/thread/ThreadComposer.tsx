@@ -9,6 +9,7 @@ import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
 import { ComposerActionBar } from './ComposerActionBar'
 import { ComposerAttachmentStrip } from './ComposerAttachmentStrip'
 import { ComposerMarkdownComments, useHasComposerReferences } from './ComposerMarkdownComments'
+import { ComposerQuoteCard } from './MessageQuoteCard'
 import { ComposerDiffRefStrip } from './ComposerDiffRefStrip'
 import { ComposerEditor } from './ComposerEditor'
 import { ComposerQueueDock } from './ComposerQueueDock'
@@ -168,6 +169,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               {t('externalSessions.dropToMention', 'Drop to @-mention this session')}
             </div>
           )}
+          <ComposerQuoteCard draftKey={draftKey} threadId={threadId} />
           <ComposerMarkdownComments draftKey={draftKey} submitting={isSubmitting} />
           <ComposerDiffRefStrip
             projectId={projectId}

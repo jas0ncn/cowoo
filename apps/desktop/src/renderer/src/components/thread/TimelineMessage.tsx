@@ -6,12 +6,14 @@ import { MessageItem } from './MessageItem'
 import { ThreadOriginNotice } from './ThreadOriginNotice'
 
 type Props = Omit<ComponentProps<typeof MessageItem>, 'message' | 'followingMessages'> & {
+  quoteKey?: string
   threadId: string
   entries: readonly { messageIndex: number; id: string }[]
 }
 
 export const TimelineMessage = memo(function TimelineMessage({
   threadId,
+  quoteKey,
   entries,
   ...props
 }: Props) {
@@ -31,9 +33,10 @@ export const TimelineMessage = memo(function TimelineMessage({
   return (
     <>
       <MessageItem {...props} message={message} followingMessages={followingMessages} />
-      {published && published.status !== 'streaming' && !published.turnPending && (
+      {published && published.status !== 'streaming' && (!published.turnPending || quoteKey) && (
         <MessageActionBar
           projectId={props.projectId}
+          quoteKey={quoteKey}
           message={published}
           isDirectChat={Boolean(props.isDirectChat)}
         />

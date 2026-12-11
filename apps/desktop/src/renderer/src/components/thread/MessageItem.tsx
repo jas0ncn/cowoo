@@ -10,6 +10,7 @@ import { SessionResumeRetry } from './SessionResumeRetry'
 import { MessageTurnStatus } from './MessageTurnStatus'
 import { MessageAttachmentGallery } from './MessageAttachmentGallery'
 import { MarkdownCommentChips } from './MarkdownCommentChips'
+import { MessageQuoteCard } from './MessageQuoteCard'
 import { MessageDiffRefCards } from './MessageDiffRefCards'
 import { MessageFileAttachments } from './MessageFileAttachments'
 import { useThreadMessageMarkdown } from './use-thread-message-markdown'
@@ -49,6 +50,7 @@ export const MessageItem = memo(function MessageItem({
     return (
       <div data-message-id={message.id} className="flex justify-end py-2">
         <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-muted/85 p-3 text-sm leading-relaxed text-foreground">
+          {message.quote && <MessageQuoteCard threadId={message.threadId} quote={message.quote} />}
           <MessageDiffRefCards
             projectId={projectId}
             threadId={message.threadId}
@@ -65,7 +67,10 @@ export const MessageItem = memo(function MessageItem({
             workspace={{ projectId, threadId: message.threadId }}
           />
           {userMarkdown.text && (
-            <div className="prose-cowoo select-text overflow-x-auto break-words">
+            <div
+              data-quote-source={message.id}
+              className="prose-cowoo select-text overflow-x-auto break-words"
+            >
               {renderReply(userMarkdown.text)}
             </div>
           )}
@@ -143,6 +148,11 @@ export const MessageItem = memo(function MessageItem({
 
         {message.content && (!message.turnAnchor || message.status === 'error') && (
           <div
+            data-quote-source={
+              message.senderType === 'agent' && !message.turnAnchor && message.status === 'done'
+                ? message.id
+                : undefined
+            }
             className={
               message.status === 'error'
                 ? 'select-text rounded-lg bg-destructive/5 px-3 py-2 text-sm text-destructive'
@@ -163,6 +173,7 @@ export const MessageItem = memo(function MessageItem({
         {followingMessages.map((part) => (
           <div
             key={part.id}
+            data-quote-source={part.id}
             data-message-id={part.id}
             className="chat-content prose-cowoo select-text text-sm leading-[1.65] text-foreground"
           >

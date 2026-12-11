@@ -6,6 +6,7 @@ import {
   useComposerAttachmentsStore,
   type PendingComposerAttachment
 } from '@/state/composer-attachments-store'
+import { setComposerQuote, useComposerQuotes } from '@/state/composer-quotes'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import {
   formatMarkdownComments,
@@ -66,6 +67,7 @@ export function useComposerSubmit(params: {
     let uploading = false
     let uploadedIds: string[] = []
     try {
+      const quote = useComposerQuotes.getState().drafts[params.draftKey]
       const diffRefs = useComposerDiffRefsStore.getState().refsByDraft[params.draftKey] ?? []
       params.onResetPicker()
       if (!threadId) {
@@ -94,9 +96,13 @@ export function useComposerSubmit(params: {
           selectedReasoningByAgent(params.recipients, params.draftKey),
           uploaded,
           undefined,
-          diffRefs
+          diffRefs,
+          quote
         )
       if (messageId) {
+        if (quote && useComposerQuotes.getState().drafts[params.draftKey] === quote) {
+          setComposerQuote(params.draftKey)
+        }
         removeMarkdownComments(params.draftKey, comments)
         clearSentDraft(params.draftKey, params.draft)
         params.clearAttachments(params.attachments)

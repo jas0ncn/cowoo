@@ -1,9 +1,6 @@
 import { agentMentionPattern, isThreadArchived, type Agent } from '@cowoo/shared'
-import {
-  observeElementRect,
-  useVirtualizer,
-  type VirtualizerOptions
-} from '@tanstack/react-virtual'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { observeTimelineRect } from './observe-timeline-rect'
 import { Loader2 } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +10,8 @@ import { EMPTY_MESSAGES, useThreadMessagesStore } from '@/state/thread-messages-
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { DirectChatEmptyPlaceholder, EmptyThreadPlaceholder } from './EmptyThreadPlaceholder'
 import { TimelineJumpControl } from './TimelineJumpControl'
+import { composerDraftKey } from '@/state/composer-drafts'
+import { SelectionQuoteButton } from './SelectionQuoteButton'
 import { TimelineMessage } from './TimelineMessage'
 import { UnreadMessagesDivider } from './UnreadMessagesDivider'
 import { useTimelineReadTracker } from './use-timeline-read-tracker'
@@ -22,26 +21,6 @@ interface MessageTimelineProps {
   readonly directAgent?: Agent
   readonly projectId: string | null
   readonly threadId: string | null
-}
-
-const observeTimelineRect: VirtualizerOptions<
-  HTMLDivElement,
-  HTMLDivElement
->['observeElementRect'] = (virtualizer, updateRect) => {
-  const element = virtualizer.scrollElement
-  let previousHeight: number | undefined
-  return observeElementRect(virtualizer, (rect) => {
-    // Composer growth can shrink the viewport without changing any message heights.
-    const keepAtBottom =
-      element &&
-      previousHeight !== undefined &&
-      rect.height < previousHeight &&
-      element.scrollHeight - element.scrollTop - previousHeight <= 1
-
-    previousHeight = rect.height
-    updateRect(rect)
-    if (keepAtBottom) virtualizer.scrollToEnd({ behavior: 'instant' })
-  })
 }
 
 export function MessageTimeline({ projectId, threadId, directAgent }: MessageTimelineProps) {
@@ -138,6 +117,10 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
     scrollRef
   })
 
+  const quoteKey =
+    threadId && projectId && !threadArchived
+      ? composerDraftKey(projectId, threadId, directAgent?.id)
+      : undefined
   const virtualItems = virtualizer.getVirtualItems()
   const showLoading = (isLoading || (Boolean(threadId) && threadMessages === undefined)) && !hasRows
 
@@ -202,6 +185,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
                     )}
                     <TimelineMessage
                       threadId={threadId}
+                      quoteKey={quoteKey}
                       entries={row}
                       projectId={projectId}
                       agentsById={agentsById}
@@ -217,6 +201,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
         </div>
       </div>
 
+      {quoteKey && <SelectionQuoteButton key={quoteKey} root={scrollRef} draftKey={quoteKey} />}
       <TimelineJumpControl
         threadId={threadId}
         messages={visibleMessages}

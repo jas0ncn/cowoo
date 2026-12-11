@@ -6,11 +6,11 @@ export const EMPTY_DIFF_REFS: readonly DiffQuoteReference[] = []
 interface ComposerDiffRefsState {
   refsByDraft: Record<string, DiffQuoteReference[]>
   focusTarget: { draftKey: string; seq: number } | null
-  pendingMessageJump: { threadId: string; messageId: string } | null
+  pendingMessageJump: { threadId: string; messageId: string; offset?: number } | null
   addDiffRef(draftKey: string, ref: DiffQuoteReference): void
   removeDiffRefs(draftKey: string, refIds: readonly string[]): void
   requestComposerFocus(draftKey: string): void
-  jumpToMessage(threadId: string, messageId: string): void
+  jumpToMessage(threadId: string, messageId: string, offset?: number): void
   consumeMessageJump(jump: NonNullable<ComposerDiffRefsState['pendingMessageJump']>): boolean
 }
 
@@ -62,8 +62,8 @@ export const useComposerDiffRefsStore = create<ComposerDiffRefsState>((set, get)
     }))
   },
 
-  jumpToMessage(threadId, messageId) {
-    set({ pendingMessageJump: { threadId, messageId } })
+  jumpToMessage(threadId, messageId, offset) {
+    set({ pendingMessageJump: { threadId, messageId, offset } })
   },
 
   consumeMessageJump(jump) {

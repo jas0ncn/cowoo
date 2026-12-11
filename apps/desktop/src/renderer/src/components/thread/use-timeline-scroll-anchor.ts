@@ -1,5 +1,6 @@
 import type { Message } from '@cowoo/shared'
 import type { Virtualizer } from '@tanstack/react-virtual'
+import { scrollToQuoteOffset } from './scroll-to-quote-offset'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { readCursor, setActiveThreadBottomState, useReadThrough } from '@/state/thread-read-state'
@@ -122,6 +123,12 @@ export function useTimelineScrollAnchor({
     settledRef.current = true
     setSettled(true)
     virtualizer.scrollToIndex(idx, { align: 'center', behavior: 'instant' })
+    if (pendingJump.offset !== undefined) {
+      const offset = pendingJump.offset
+      requestAnimationFrame(() =>
+        scrollToQuoteOffset(scrollRef.current, pendingJump.messageId, offset)
+      )
+    }
     syncScrollMetrics()
   }, [historyReady, pendingJump, releaseDriftLock, rows, syncScrollMetrics, threadId, virtualizer])
 

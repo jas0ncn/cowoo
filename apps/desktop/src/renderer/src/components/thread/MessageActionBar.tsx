@@ -1,5 +1,7 @@
 import type { Message } from '@cowoo/shared'
-import { Check, Copy, GitBranch, MessageSquarePlus } from 'lucide-react'
+import { quoteMessage, setComposerQuote } from '@/state/composer-quotes'
+import { useThreadMessagesStore } from '@/state/thread-messages-store'
+import { Check, Copy, Quote, GitBranch, MessageSquarePlus } from 'lucide-react'
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -13,6 +15,7 @@ import { MessageModelBadge } from './MessageModelBadge'
 import { MessageOriginBadge } from './MessageOriginBadge'
 
 interface MessageActionBarProps {
+  readonly quoteKey?: string
   readonly projectId: string
   readonly message: Message
   readonly isDirectChat: boolean
@@ -20,6 +23,7 @@ interface MessageActionBarProps {
 
 export const MessageActionBar = memo(function MessageActionBar({
   projectId,
+  quoteKey,
   message,
   isDirectChat
 }: MessageActionBarProps) {
@@ -37,6 +41,7 @@ export const MessageActionBar = memo(function MessageActionBar({
   }, [])
 
   const isUser = message.senderType === 'user'
+  const quoteLabel = t(isUser ? 'workspace.quoteMessage' : 'workspace.quoteTurn')
   const locale = i18n.resolvedLanguage || i18n.language || 'en'
   const timestamp = message.completedAt ?? message.createdAt
   const shortTime = formatMessageTimestamp(timestamp, locale)
@@ -114,79 +119,101 @@ export const MessageActionBar = memo(function MessageActionBar({
 
       {isUser && <MessageOriginBadge origin={message.origin} />}
 
-      {isUser && timestampNode}
+      {!isUser && timestampNode}
+      <div className="pointer-events-none flex items-center gap-1.5 opacity-0 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out group-hover/message:pointer-events-auto group-hover/message:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+        {!isUser && message.turnModel && <MessageModelBadge label={message.turnModel} />}
 
-      {message.content.length > 0 && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={copyLabel}
-              className="size-6 text-muted-foreground hover:text-foreground"
-              onClick={() => void handleCopy()}
-            >
-              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{copyLabel}</TooltipContent>
-        </Tooltip>
-      )}
-
-      {message.nativeTurnId && !message.turnPending && message.status === 'done' && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              disabled={branching}
-              aria-label={branchLabel}
-              className="size-6 text-muted-foreground hover:text-foreground"
-              onClick={() => void handleBranch()}
-            >
-              <GitBranch className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{branchLabel}</TooltipContent>
-        </Tooltip>
-      )}
-
-      {isDirectChat && message.content.length > 0 && message.status === 'done' && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              disabled={creatingTask}
-              aria-label={taskLabel}
-              className="size-6 text-muted-foreground hover:text-foreground"
-              onClick={() => void handleStartTask()}
-            >
-              <MessageSquarePlus className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{taskLabel}</TooltipContent>
-        </Tooltip>
-      )}
-
-      {!isUser &&
-        message.senderAgentId &&
-        message.content.length > 0 &&
-        message.status === 'done' &&
-        !message.turnPending && (
-          <DistillMessageButton
-            threadId={message.threadId}
-            agentId={message.senderAgentId}
-            onError={setError}
-          />
+        {quoteKey && message.status === 'done' && message.content && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                className="size-6 text-muted-foreground"
+                aria-label={quoteLabel}
+                onClick={() => {
+                  const messages =
+                    useThreadMessagesStore.getState().messagesByThread[message.threadId] ?? []
+                  setComposerQuote(quoteKey, quoteMessage(messages, message))
+                }}
+              >
+                <Quote className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{quoteLabel}</TooltipContent>
+          </Tooltip>
+        )}
+        {message.content.length > 0 && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={copyLabel}
+                className="size-6 text-muted-foreground hover:text-foreground"
+                onClick={() => void handleCopy()}
+              >
+                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{copyLabel}</TooltipContent>
+          </Tooltip>
+        )}
+        {!isUser &&
+          message.senderAgentId &&
+          message.content.length > 0 &&
+          message.status === 'done' &&
+          !message.turnPending && (
+            <DistillMessageButton
+              threadId={message.threadId}
+              agentId={message.senderAgentId}
+              onError={setError}
+            />
+          )}
+        {message.nativeTurnId && !message.turnPending && message.status === 'done' && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                disabled={branching}
+                aria-label={branchLabel}
+                className="size-6 text-muted-foreground hover:text-foreground"
+                onClick={() => void handleBranch()}
+              >
+                <GitBranch className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{branchLabel}</TooltipContent>
+          </Tooltip>
         )}
 
-      {!isUser && message.turnModel && <MessageModelBadge label={message.turnModel} />}
-
-      {!isUser && timestampNode}
+        {isDirectChat &&
+          !message.turnPending &&
+          message.content.length > 0 &&
+          message.status === 'done' && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  disabled={creatingTask}
+                  aria-label={taskLabel}
+                  className="size-6 text-muted-foreground hover:text-foreground"
+                  onClick={() => void handleStartTask()}
+                >
+                  <MessageSquarePlus className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{taskLabel}</TooltipContent>
+            </Tooltip>
+          )}
+      </div>
+      {isUser && timestampNode}
     </div>
   )
 })

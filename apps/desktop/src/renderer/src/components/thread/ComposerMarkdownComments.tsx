@@ -1,3 +1,4 @@
+import { useComposerQuotes } from '@/state/composer-quotes'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { useEffect } from 'react'
 import { MarkdownCommentChips } from './MarkdownCommentChips'
@@ -10,7 +11,8 @@ import {
 export function useHasComposerReferences(draftKey: string) {
   const hasComments = useMarkdownComments((s) => Boolean(s.drafts[draftKey]?.length))
   const hasDiffRefs = useComposerDiffRefsStore((s) => Boolean(s.refsByDraft[draftKey]?.length))
-  return hasComments || hasDiffRefs
+  const hasQuote = useComposerQuotes((s) => Boolean(s.drafts[draftKey]))
+  return hasComments || hasDiffRefs || hasQuote
 }
 
 export function ComposerMarkdownComments({

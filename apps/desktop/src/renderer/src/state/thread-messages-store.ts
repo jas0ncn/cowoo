@@ -1,11 +1,10 @@
 import type {
   DaemonRuntimeInfo,
   DaemonWsEvent,
-  DiffQuoteReference,
   Message,
   MessageAttachment,
   QueuedTurnItem,
-  TurnReasoning
+  SendMessageInput
 } from '@cowoo/shared'
 import { create } from 'zustand'
 import { daemonFetch } from '../lib/daemon-client'
@@ -48,10 +47,11 @@ interface ThreadMessagesState extends ThreadMessageHistory {
     threadId: string,
     targetAgentId: string,
     content: string,
-    reasoningByAgentId?: Record<string, TurnReasoning>,
+    reasoningByAgentId?: SendMessageInput['reasoningByAgentId'],
     attachments?: readonly MessageAttachment[],
     targetAgentIds?: readonly string[],
-    diffReferences?: readonly DiffQuoteReference[]
+    diffReferences?: Readonly<SendMessageInput['diffReferences']>,
+    quote?: Message['quote']
   ): Promise<string | null>
   steerQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<boolean>
   removeQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<void>
@@ -80,8 +80,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
     get().retainHistory(threadId)
     const tracker = loadTracker.begin(threadId)
 
-    const alreadyLoaded = get().messagesByThread[threadId] !== undefined
-    if (!alreadyLoaded) {
+    if (!get().messagesByThread[threadId]) {
       set((state) => ({
         loadingByThread: { ...state.loadingByThread, [threadId]: true }
       }))
@@ -147,7 +146,8 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
     reasoningByAgentId,
     attachments,
     targetAgentIds,
-    diffReferences
+    diffReferences,
+    quote
   ) {
     set((state) => ({
       sendingByThread: { ...state.sendingByThread, [threadId]: true },
@@ -168,6 +168,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
           content,
           ...(reasoningByAgentId ? { reasoningByAgentId } : {}),
           ...(attachments && attachments.length > 0 ? { attachments } : {}),
+          ...(quote ? { quote } : {}),
           ...(diffReferences && diffReferences.length > 0 ? { diffReferences } : {})
         })
       })
