@@ -536,6 +536,8 @@ The local and CI packaging paths extract the matching version's section from `CH
 
 The release workflow publishes GitHub assets first, then runs `bash scripts/publish-mac-r2.sh "$TAG_NAME"`. R2 keeps immutable assets under `releases/<tag>/` and copies them under `mac/` for update and differential downloads. It refreshes both website aliases, then writes `mac/latest-mac.yml` last. Repeating a tag accepts identical archived assets, and publishing an older tag leaves the current aliases and feed in place. Versioned objects have a one-year cache header. The aliases and update feed have a five-minute cache header. Configure the [R2 custom domain](https://developers.cloudflare.com/r2/buckets/public-buckets/#custom-domains) to make these paths cache-eligible and respect the origin cache headers.
 
+After a successful publication, both release workflows run `node scripts/prune-r2-releases.mjs`, which deletes the versioned macOS and Windows objects of every version older than the newest three. Retention counts published versions rather than arithmetic predecessors, so a skipped version shortens the history instead of the window. The script never deletes the `latest/` aliases, the update feeds, preview builds, or the version currently being published. Set `R2_KEEP_VERSIONS` to change the window and pass `--dry-run` to preview a prune locally.
+
 ### 9.1 R2 Setup
 
 1. Create the R2 bucket and bind `download.cowoo.dev` as its custom domain. Keep the bucket dedicated to public release artifacts.

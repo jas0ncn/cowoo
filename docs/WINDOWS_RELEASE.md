@@ -20,6 +20,8 @@ Release Windows publishes stable `vX.Y.Z` tags to the existing R2 bucket and pub
 
 The installer and its block map are immutable versioned objects under `windows/`. The stable download is `latest/Cowoo-Windows-x64-Setup.exe`. The updater reads `windows/latest.yml` after the referenced artifacts are publicly reachable. Conditional writes prevent an older release from advancing either the download alias or feed. Retry an interrupted publication with the original signed artifacts. To recover from a bad release, publish a corrected build under a new, higher version.
 
+After publishing, the release workflow prunes the versioned macOS and Windows objects of every version older than the newest three (`scripts/prune-r2-releases.mjs`). The `latest/` aliases, both update feeds, and the `windows/preview/` builds are never pruned.
+
 The [Windows preview download page](https://cowoo.dev/windows/) links to an unsigned installer under `windows/preview/` and lists its SHA-256 checksum and source commit. Preview users install new releases manually. Use the signed release workflow to publish the stable download alias and update feed.
 
 ## Uninstall and data

@@ -151,6 +151,18 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: bash scripts/publish-mac-r2.sh "$TAG_NAME"
 
+      - name: Prune R2 releases older than the newest three versions
+        if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'cowoo-downloads' }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if ! command -v aws >/dev/null; then brew install awscli; fi
+          node scripts/prune-r2-releases.mjs
+
       - name: Upload macOS build artifacts
         uses: actions/upload-artifact@v4
         with:
