@@ -98,6 +98,14 @@ function deliveryPrompt(db: DatabaseSync, name: string, handoff: HandoffEvent): 
   return `Message from ${name} (message ID: ${handoff.sourceMessageId}):\n\n${handoff.content}`
 }
 
+function settleIdleThreadStatus(host: HandoffCoordinatorHost, threadId: string): void {
+  if (host.hasActiveTurnsInThread(threadId)) return
+  const pending = host.db
+    .prepare("SELECT 1 FROM handoff_events WHERE thread_id = ? AND status = 'pending_confirm'")
+    .get(threadId)
+  host.setThreadStatus(threadId, pending ? 'paused_guard' : 'idle')
+}
+
 export function drainNextThreadHandoff(host: HandoffCoordinatorHost, threadId: string): boolean {
   const { thread, project } = host.resolveThreadAndProject(threadId)
   const queued = host.db
@@ -107,16 +115,13 @@ export function drainNextThreadHandoff(host: HandoffCoordinatorHost, threadId: s
     .all(thread.id) as { id: string; to_agent_id: string }[]
   const next = queued.find((item) => !host.isAgentBusy(threadId, item.to_agent_id))
   if (!next) {
-    const pending = host.db
-      .prepare("SELECT 1 FROM handoff_events WHERE thread_id = ? AND status = 'pending_confirm'")
-      .get(threadId)
-    if (!host.hasActiveTurnsInThread(threadId))
-      host.setThreadStatus(threadId, pending ? 'paused_guard' : 'idle')
+    settleIdleThreadStatus(host, threadId)
     return false
   }
 
   const decision = dequeueNextHandoff(host.db, { threadId: thread.id, handoffId: next.id })
   if (decision.action === 'none') {
+    settleIdleThreadStatus(host, threadId)
     return false
   }
   if (decision.action === 'pause') {

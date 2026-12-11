@@ -2,9 +2,7 @@ import { rowToMessage, withTransaction, type MessageRow } from '../../db/row-map
 import { prependSessionHistory } from '../../db/pi-history.js'
 import {
   applyLiveTurnEvent,
-  BuiltinEngineKindSchema,
   usageDuration,
-  type DiffQuoteReference,
   type Message,
   type TransportKind,
   type UsageEvent
@@ -28,6 +26,7 @@ import {
 } from './thread-turn-input.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import type { ActiveTurnRecord } from './active-agent-turns.js'
+import { broadcastTurnFinishedUsage, recordPostTurnDistillation } from './turn-post-hooks.js'
 
 export async function runStreamingAgentTurn(context: {
   readonly deps: ThreadTurnRunnerDeps
@@ -232,7 +231,13 @@ export async function runStreamingAgentTurn(context: {
     }
     message.completedAt = Date.now()
   } finally {
-    if (record?.steering) await record.steering.done
+    if (record?.steering) {
+      try {
+        await record.steering.done
+      } catch {
+        // Best-effort wait so turn finalization always clears active state.
+      }
+    }
     abortController.abort()
     releaseEngine?.()
     message.steps = []
@@ -256,97 +261,51 @@ export async function runStreamingAgentTurn(context: {
       }
     }
     activeTurns.delete(message.id)
-    for (const stale of interactionRegistry.clearForMessage(message.id)) {
-      deps.broadcast({
-        kind: 'interaction_resolved',
-        threadId: stale.threadId,
-        requestId: stale.requestId
-      })
-    }
-    const publications = withTransaction(deps.db, () => {
-      if (checkpoint && message.status === 'done') {
-        message.nativeTurnId = checkpoint.tid
-        deps.db
-          .prepare(`UPDATE messages SET native_turn_id = ?, checkpoint_sid = ?, checkpoint_engine = ?
-          WHERE thread_id = ? AND (id = ? OR turn_id = ?)`)
-          .run(checkpoint.tid, checkpoint.sid, agent.engine, thread.id, message.id, message.id)
-      }
-      updateMessageRow(deps.db, message)
-      return deps.db
-        .prepare(`UPDATE messages SET turn_pending = 0, turn_model = ?
-      WHERE turn_id = ? AND turn_pending = 1 RETURNING *`)
-        .all(message.turnModel ?? null, message.id) as unknown as MessageRow[]
-    })
-    deps.log?.({
-      event: 'turn_finished',
-      turnKey,
-      status: message.status,
-      elapsedMs: Math.round(performance.now() - startedAt),
-      ...(message.status === 'error' && { failureKind })
-    })
-    deps.broadcast({ kind: 'message_updated', message })
-    for (const publication of publications) {
-      deps.broadcast({ kind: 'message_updated', message: rowToMessage(publication) })
-    }
-    if (deps.distillationCoordinator) {
-      const triggerRow = params.triggerMessageId
-        ? (deps.db
-            .prepare(
-              'SELECT sender_type, content, diff_refs_json, created_at FROM messages WHERE id = ?'
-            )
-            .get(params.triggerMessageId) as
-            | {
-                sender_type: string
-                content: string
-                diff_refs_json: string | null
-                created_at: number
-              }
-            | undefined)
-        : undefined
-      const isUserTrigger = triggerRow?.sender_type === 'user'
-      let parsedDiffRefs: readonly DiffQuoteReference[] | undefined = params.diffReferences
-      if ((!parsedDiffRefs || parsedDiffRefs.length === 0) && triggerRow?.diff_refs_json) {
+    try {
+      for (const stale of interactionRegistry.clearForMessage(message.id)) {
         try {
-          const parsed = JSON.parse(triggerRow.diff_refs_json)
-          if (Array.isArray(parsed)) parsedDiffRefs = parsed as DiffQuoteReference[]
+          deps.broadcast({
+            kind: 'interaction_resolved',
+            threadId: stale.threadId,
+            requestId: stale.requestId
+          })
         } catch {
-          parsedDiffRefs = undefined
+          // Best-effort broadcast; never skip persisting turn completion.
         }
       }
-      const hasPriorAgentTurn = isUserTrigger
-        ? Boolean(
-            deps.db
-              .prepare(
-                "SELECT 1 FROM messages WHERE thread_id = ? AND sender_type = 'agent' AND status = 'done' AND created_at <= ? AND id != ? LIMIT 1"
-              )
-              .get(thread.id, triggerRow.created_at, message.id)
-          )
-        : false
-      deps.distillationCoordinator.recordTurnSignals({
-        threadId: thread.id,
-        agentId: agent.id,
-        status: message.status,
-        diffRefs: isUserTrigger || !params.triggerMessageId ? parsedDiffRefs : undefined,
-        userMessageText: isUserTrigger ? triggerRow.content : undefined,
-        hasPriorAgentTurn
+      const publications = withTransaction(deps.db, () => {
+        if (checkpoint && message.status === 'done') {
+          message.nativeTurnId = checkpoint.tid
+          deps.db
+            .prepare(`UPDATE messages SET native_turn_id = ?, checkpoint_sid = ?, checkpoint_engine = ?
+            WHERE thread_id = ? AND (id = ? OR turn_id = ?)`)
+            .run(checkpoint.tid, checkpoint.sid, agent.engine, thread.id, message.id, message.id)
+        }
+        updateMessageRow(deps.db, message)
+        return deps.db
+          .prepare(`UPDATE messages SET turn_pending = 0, turn_model = ?
+        WHERE turn_id = ? AND turn_pending = 1 RETURNING *`)
+          .all(message.turnModel ?? null, message.id) as unknown as MessageRow[]
       })
-    }
-    const engine = BuiltinEngineKindSchema.safeParse(agent.engine)
-    deps.broadcast({
-      kind: 'usage_event',
-      event: {
-        name: 'agent_turn_finished',
-        engine: engine.success ? engine.data : 'custom',
-        outcome:
-          message.status === 'error'
-            ? 'failure'
-            : message.status === 'aborted'
-              ? 'cancelled'
-              : 'success',
-        ...(firstReplyTime && { first_reply_time: firstReplyTime }),
-        ...(message.status === 'error' && { failure_kind: failureKind })
+      deps.log?.({
+        event: 'turn_finished',
+        turnKey,
+        status: message.status,
+        elapsedMs: Math.round(performance.now() - startedAt),
+        ...(message.status === 'error' && { failureKind })
+      })
+      try {
+        deps.broadcast({ kind: 'message_updated', message })
+        for (const publication of publications) {
+          deps.broadcast({ kind: 'message_updated', message: rowToMessage(publication) })
+        }
+      } catch {
+        // Best-effort broadcast; never prevent post-turn status settlement.
       }
-    })
-    onFinished(thread.id, agent.id, message.status, record?.steered ?? false)
+      recordPostTurnDistillation(deps, params, message)
+      broadcastTurnFinishedUsage(deps, agent.engine, message.status, firstReplyTime, failureKind)
+    } finally {
+      onFinished(thread.id, agent.id, message.status, record?.steered ?? false)
+    }
   }
 }

@@ -71,3 +71,25 @@ export function removeDaemonRuntimeFileIfOwned(filePath: string, expectedPid: nu
     rmSync(filePath, { force: true })
   }
 }
+
+const KNOWN_DAEMON_RUNTIME_FILES = ['daemon.json', 'daemon-dev.json'] as const
+
+function isPidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+export function hasLiveSiblingDaemon(paths: CowooPaths, currentPid = process.pid): boolean {
+  for (const name of KNOWN_DAEMON_RUNTIME_FILES) {
+    const candidate = join(paths.rootDir, name)
+    if (candidate === paths.daemonRuntimeFile) continue
+    const runtime = readDaemonRuntimeFile(candidate)
+    if (runtime && runtime.pid !== currentPid && isPidAlive(runtime.pid)) return true
+  }
+  return false
+}

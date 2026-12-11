@@ -12,7 +12,6 @@ import {
   type InteractionResponseInput,
   type Message,
   type MessageOrigin,
-  type PendingConnectorAuthInteraction,
   type PendingInteraction,
   type Project,
   type QueuedTurnItem,
@@ -40,14 +39,19 @@ import {
 import {
   createStreamingAgentMessage,
   insertMessageRow,
-  listThreadMessagesFromDb,
-  reconcileOrphanedStreamingMessages
+  listThreadMessagesFromDb
 } from '../../chat/messages/thread-message-store.js'
 import type { ThreadTurnRequest } from './thread-turn-input.js'
 import { steerQueuedTurn } from './steer-queued-turn.js'
 import { ThreadTurnQueue, type InternalQueuedTurn } from './thread-turn-queue.js'
 import { prepareUserTurn, tryDispatchDistillCommand } from './prepare-user-turn.js'
 import { prepareUserMessage, publishUserMessage } from '../../chat/messages/record-user-message.js'
+import {
+  reconcileStaleRunningThreads,
+  reconcileStartupThreadStates,
+  settleThreadStatusWhenIdle,
+  updateAndBroadcastThreadStatus
+} from './thread-status-reconciler.js'
 
 export class ThreadTurnRunner {
   private readonly adapters: Record<TransportKind, AgentEngineAdapter>
@@ -62,7 +66,7 @@ export class ThreadTurnRunner {
       this.interactionRegistry,
       deps.broadcast
     )
-    reconcileOrphanedStreamingMessages(deps.db)
+    reconcileStartupThreadStates(this.handoffHost(), deps.paths)
   }
 
   listThreadMessages(threadId: string, limit?: number): Message[] {
@@ -145,12 +149,9 @@ export class ThreadTurnRunner {
   }
 
   updateConnectorAuthInteraction(
-    requestId: string,
-    patch: Partial<
-      Pick<PendingConnectorAuthInteraction, 'status' | 'qrUrl' | 'expiresAt' | 'errorMessage'>
-    >
+    ...args: Parameters<ThreadTurnRunner['connectorAuthHost']['update']>
   ): void {
-    this.connectorAuthHost.update(requestId, patch)
+    this.connectorAuthHost.update(...args)
   }
 
   resolveConnectorAuthInteraction(requestId: string): void {
@@ -189,15 +190,11 @@ export class ThreadTurnRunner {
   }
 
   private setThreadStatus(threadId: string, status: ThreadStatus): void {
-    this.deps.repository.updateThreadStatus(threadId, status)
-    const meta = this.deps.repository.getThreadRoutingMeta(threadId)
-    this.deps.broadcast({
-      kind: 'thread_status_changed',
-      threadId,
-      status,
-      ...(meta ? { projectId: meta.projectId } : {}),
-      ...(meta?.directAgentId ? { directAgentId: meta.directAgentId } : {})
-    })
+    updateAndBroadcastThreadStatus(this.deps, threadId, status)
+  }
+
+  reconcileStaleRunningThreads(threadIds?: readonly string[]): void {
+    reconcileStaleRunningThreads(this.handoffHost(), threadIds)
   }
 
   private resolveThreadAndProject(threadId: string): { thread: Thread; project: Project } {
@@ -353,8 +350,11 @@ export class ThreadTurnRunner {
     )
   }
 
-  stop(): Promise<void> {
-    return this.activeTurns.stop()
+  async stop(): Promise<void> {
+    const activeThreadIds = new Set([...this.activeTurns.values()].map((turn) => turn.threadId))
+    await this.activeTurns.stop()
+    const host = this.handoffHost()
+    for (const threadId of activeThreadIds) settleThreadStatusWhenIdle(host, threadId)
   }
 
   private runTurn(params: ThreadTurnRequest): void {
@@ -378,7 +378,10 @@ export class ThreadTurnRunner {
     status: Message['status'],
     steered: boolean
   ): void {
-    if (this.activeTurns.stopping) return
+    if (this.activeTurns.stopping) {
+      settleThreadStatusWhenIdle(this.handoffHost(), threadId)
+      return
+    }
 
     if (status === 'done' || steered) {
       const nextQueued = this.turnQueue.takeNextForAgent(threadId, agentId)

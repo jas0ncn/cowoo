@@ -286,6 +286,11 @@ export function registerWorkspaceRoutes(
       c.req.param('projectId'),
       c.req.param('agentId')
     )
-    return thread ? c.json({ thread }) : c.json({ error: 'Agent not found in project' }, 404)
+    if (!thread) return c.json({ error: 'Agent not found in project' }, 404)
+    if (thread.status === 'running') {
+      deps.turnRunner.reconcileStaleRunningThreads?.([thread.id])
+      return c.json({ thread: repository.getThreadById(thread.id) ?? thread })
+    }
+    return c.json({ thread })
   })
 }

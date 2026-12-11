@@ -24,12 +24,14 @@ export function registerThreadSummaryRoutes(
   app.get('/api/direct-threads/summary', (c) => {
     const parsed = StatusSummaryQuerySchema.safeParse({ since: c.req.query('since') })
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    turnRunner.reconcileStaleRunningThreads?.()
     return c.json({ summaries: repository.listDirectThreadSummaries(parsed.data.since ?? 0) })
   })
 
   app.get('/api/threads/status-summary', (c) => {
     const parsed = StatusSummaryQuerySchema.safeParse({ since: c.req.query('since') })
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    turnRunner.reconcileStaleRunningThreads?.()
     const summaries = repository.listThreadStatusSummaries(parsed.data.since ?? 0)
     const activeThreadIds = new Set(summaries.map((summary) => summary.threadId))
     const pendingInteractions = turnRunner

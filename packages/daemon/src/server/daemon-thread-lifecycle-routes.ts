@@ -99,6 +99,7 @@ export function registerThreadLifecycleRoutes(
   app.post('/api/threads/:threadId/archive', (c) =>
     withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
       const threadId = c.req.param('threadId')
+      turnRunner.reconcileStaleRunningThreads?.([threadId])
       const outcome = withTransaction(db, () => {
         const thread = repository.getThreadById(threadId)
         if (!thread) return { kind: 'not_found' as const }
@@ -173,7 +174,9 @@ export function registerThreadLifecycleRoutes(
 
   app.delete('/api/threads/:threadId', (c) =>
     withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
-      const thread = repository.getThreadById(c.req.param('threadId'))
+      const threadId = c.req.param('threadId')
+      turnRunner.reconcileStaleRunningThreads?.([threadId])
+      const thread = repository.getThreadById(threadId)
       if (!thread || thread.directAgentId) return c.json({ error: 'Task thread not found' }, 404)
       const busyReason = getThreadBusyReason(db, turnRunner, thread)
       if (busyReason) {

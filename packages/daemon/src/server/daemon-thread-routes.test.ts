@@ -127,4 +127,50 @@ describe('GET /api/threads/status-summary', () => {
       cowooDb.close()
     }
   })
+
+  it('reconciles stale running threads before returning status summaries', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'cowoo-status-summary-stale-'))
+    tempDirs.push(home)
+    const paths = resolveCowooPaths(home)
+    const cowooDb = new CowooDatabase(':memory:')
+    const repository = new ProjectRepository(cowooDb.db, paths)
+    const memoryStore = new AgentMemoryStore(paths)
+    const turnRunner = new ThreadTurnRunner({
+      db: cowooDb.db,
+      paths,
+      repository,
+      memoryStore,
+      mcpEndpoint: () => ({ url: 'http://127.0.0.1:0/mcp', token: 'test-token' }),
+      broadcast: () => undefined
+    })
+
+    const app = new Hono()
+    registerThreadRoutes(app, {
+      paths,
+      db: cowooDb.db,
+      repository,
+      turnRunner,
+      broadcast: () => undefined
+    })
+
+    try {
+      const created = repository.createProjectWithManager({
+        name: 'StaleSummary',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      })
+      repository.updateThreadStatus(created.thread.id, 'running')
+
+      const res = await app.request('/api/threads/status-summary?since=0')
+      expect(res.status).toBe(200)
+      const payload = ThreadStatusSummariesResponseSchema.parse(await res.json())
+      expect(payload.summaries).toEqual([
+        expect.objectContaining({ threadId: created.thread.id, status: 'idle' })
+      ])
+      expect(repository.getThreadById(created.thread.id)?.status).toBe('idle')
+    } finally {
+      await turnRunner.stop()
+      cowooDb.close()
+    }
+  })
 })

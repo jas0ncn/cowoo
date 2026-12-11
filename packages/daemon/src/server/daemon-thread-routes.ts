@@ -55,6 +55,7 @@ export function registerThreadRoutes(
   registerThreadSummaryRoutes(app, { repository, turnRunner })
 
   app.get('/api/projects/:projectId/threads', (c) => {
+    turnRunner.reconcileStaleRunningThreads?.()
     return c.json({ threads: repository.listProjectThreads(c.req.param('projectId')) })
   })
 
