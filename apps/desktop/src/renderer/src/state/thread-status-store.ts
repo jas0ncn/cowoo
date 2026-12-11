@@ -19,7 +19,6 @@ import {
   markThreadReadUpTo
 } from './thread-read-state'
 import {
-  directStatusKey,
   mergeThreadCompletions,
   rebuildEntriesByProject,
   reduceHandoffUpdated,
@@ -30,6 +29,13 @@ import {
   reduceThreadStatusChanged,
   type ThreadStatusData
 } from './thread-status-reducer'
+import {
+  beginStatusSync,
+  cancelStatusSync,
+  hydrateSummariesForSync,
+  recordStatusSyncDelta,
+  reduceRemoveProject
+} from './thread-status-sync-buffer'
 import { setUserMessageSentListener, useThreadMessagesStore } from './thread-messages-store'
 import { isSilentCompletedTurn } from './thread-message-order'
 import { useWorkspaceStore } from './workspace-store'
@@ -75,6 +81,7 @@ export const useThreadStatusStore = create<ThreadStatusState>((set, get) => ({
   },
 
   async syncFromDaemon(daemon) {
+    const statusSyncToken = beginStatusSync()
     const interactionsStore = useThreadInteractionsStore.getState()
     const syncToken = interactionsStore.beginSync()
     try {
@@ -83,9 +90,10 @@ export const useThreadStatusStore = create<ThreadStatusState>((set, get) => ({
         daemon,
         `/api/threads/status-summary?since=${since}`
       )
-      get().hydrateSummaries(res.summaries)
+      set((state) => hydrateSummariesForSync(state, res.summaries, statusSyncToken) ?? state)
       useThreadInteractionsStore.getState().hydrateAll(res.pendingInteractions, syncToken)
     } catch {
+      cancelStatusSync(statusSyncToken)
       useThreadInteractionsStore.getState().cancelSync(syncToken)
     }
   },
@@ -95,6 +103,7 @@ export const useThreadStatusStore = create<ThreadStatusState>((set, get) => ({
   },
 
   applyThreadStatusChanged(threadId, status, projectId, directAgentId) {
+    recordStatusSyncDelta({ kind: 'status', threadId, status, projectId, directAgentId })
     set((state) => reduceThreadStatusChanged(state, threadId, status, projectId, directAgentId))
   },
 
@@ -174,41 +183,31 @@ export const useThreadStatusStore = create<ThreadStatusState>((set, get) => ({
   },
 
   applyHandoffUpdated(handoff) {
+    recordStatusSyncDelta({ kind: 'handoff', handoff })
     set((state) => reduceHandoffUpdated(state, handoff))
   },
 
   removeThread(threadId) {
+    recordStatusSyncDelta({ kind: 'remove_thread', threadId })
     set((state) => reduceRemoveThread(state, threadId))
     useThreadInteractionsStore.getState().clearThread(threadId)
     useThreadHandoffsStore.getState().clearThread(threadId)
   },
 
   removeProject(projectId) {
+    recordStatusSyncDelta({ kind: 'remove_project', projectId })
     const statusThreadIds = (get().entriesByProject[projectId] ?? []).map((e) => e.threadId)
     const workspaceThreadIds = (useWorkspaceStore.getState().threadsByProject[projectId] ?? []).map(
       (t) => t.id
     )
     const allThreadIds = [...new Set([...statusThreadIds, ...workspaceThreadIds])]
-    set((state) => {
-      const entries = state.entriesByProject[projectId]
-      if (!entries) return state
-      const byThreadId = { ...state.byThreadId }
-      const directKeyToThreadId = { ...state.directKeyToThreadId }
-      for (const entry of entries) {
-        delete byThreadId[entry.threadId]
-        if (entry.directAgentId) {
-          delete directKeyToThreadId[directStatusKey(entry.projectId, entry.directAgentId)]
-        }
-      }
-      const entriesByProject = { ...state.entriesByProject }
-      delete entriesByProject[projectId]
-      return { byThreadId, directKeyToThreadId, entriesByProject }
-    })
+    set((state) => reduceRemoveProject(state, projectId))
     useThreadInteractionsStore.getState().clearThreads(allThreadIds)
     useThreadHandoffsStore.getState().clearThreads(allThreadIds)
   },
 
   removeAgent(agentId) {
+    recordStatusSyncDelta({ kind: 'remove_agent', agentId })
     const { next, removedThreadIds } = reduceRemoveAgent(get(), agentId)
     if (removedThreadIds.length === 0) return
     set(next)

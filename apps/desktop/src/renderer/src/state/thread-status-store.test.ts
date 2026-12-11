@@ -240,4 +240,115 @@ describe('thread-status-store', () => {
     expect(statusStore.useThreadStatusStore.getState().byThreadId['task-2']).toBeUndefined()
     expect(statusStore.useThreadStatusStore.getState().entriesByProject['p2']).toBeUndefined()
   })
+
+  it('replays live thread_status_changed deltas recorded during an in-flight syncFromDaemon', async () => {
+    const firstFetch = Promise.withResolvers<Response>()
+    const secondFetch = Promise.withResolvers<Response>()
+    let call = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        call += 1
+        return call === 1 ? firstFetch.promise : secondFetch.promise
+      })
+    )
+
+    try {
+      const daemon = { host: '127.0.0.1', port: 1234, token: 'tok', pid: 1, startedAt: 1 }
+      const store = statusStore.useThreadStatusStore.getState()
+      const sync1 = store.syncFromDaemon(daemon)
+
+      // While HTTP status-summary (which captured stale status: running) is in flight, WS marks DM idle.
+      store.applyThreadStatusChanged('dm-1', 'idle', 'p1', 'a1')
+
+      firstFetch.resolve(
+        new Response(
+          JSON.stringify({
+            summaries: [
+              {
+                threadId: 'dm-1',
+                projectId: 'p1',
+                directAgentId: 'a1',
+                status: 'running',
+                recentCompletions: [],
+                pendingConfirmHandoffIds: []
+              }
+            ],
+            pendingInteractions: []
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      await sync1
+
+      expect(statusStore.useThreadStatusStore.getState().byThreadId['dm-1']?.status).toBe('idle')
+
+      // Superseded older sync must not overwrite a newer sync's result.
+      call = 0
+      const staleFetch = Promise.withResolvers<Response>()
+      const newerFetch = Promise.withResolvers<Response>()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => {
+          call += 1
+          return call === 1 ? staleFetch.promise : newerFetch.promise
+        })
+      )
+      const oldSync = store.syncFromDaemon(daemon)
+      const newSync = store.syncFromDaemon(daemon)
+      newerFetch.resolve(
+        new Response(
+          JSON.stringify({
+            summaries: [
+              {
+                threadId: 'dm-1',
+                projectId: 'p1',
+                directAgentId: 'a1',
+                status: 'idle',
+                recentCompletions: [],
+                pendingConfirmHandoffIds: []
+              }
+            ],
+            pendingInteractions: []
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      await newSync
+      staleFetch.resolve(
+        new Response(
+          JSON.stringify({
+            summaries: [
+              {
+                threadId: 'dm-1',
+                projectId: 'p1',
+                directAgentId: 'a1',
+                status: 'running',
+                recentCompletions: [],
+                pendingConfirmHandoffIds: []
+              }
+            ],
+            pendingInteractions: []
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      await oldSync
+
+      expect(statusStore.useThreadStatusStore.getState().byThreadId['dm-1']?.status).toBe('idle')
+    } finally {
+      vi.unstubAllGlobals()
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => storageMap.get(key) ?? null,
+        setItem: (key: string, value: string) => storageMap.set(key, value),
+        removeItem: (key: string) => storageMap.delete(key)
+      })
+      vi.stubGlobal('document', {
+        get visibilityState() {
+          return docVisibility
+        },
+        hasFocus: () => docHasFocus
+      })
+    }
+  })
 })

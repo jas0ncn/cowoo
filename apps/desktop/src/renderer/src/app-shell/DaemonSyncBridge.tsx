@@ -60,6 +60,7 @@ export function DaemonSyncBridge() {
     const unsubscribe = window.cowooDesktop?.onSystemResume(() => {
       const currentDaemon = useWorkspaceStore.getState().daemon
       if (!currentDaemon) return
+      void useThreadStatusStore.getState().syncFromDaemon(currentDaemon)
       void useConnectorsStore
         .getState()
         .hydrate(currentDaemon)
