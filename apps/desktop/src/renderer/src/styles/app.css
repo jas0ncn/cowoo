@@ -424,11 +424,11 @@ pre code {
   box-shadow: none;
 }
 #workspace-right-sidebar:has(.workspace-file-drawer[data-open='true'][data-pinned='true'])
-  [role='tabpanel'] {
+  [data-right-sidebar-panel] {
   margin-inline-start: min(var(--file-tree-width, 256px), 65%);
 }
 #workspace-right-sidebar:has(.workspace-changes-drawer[data-open='true'][data-pinned='true'])
-  [role='tabpanel'] {
+  [data-right-sidebar-panel] {
   margin-inline-start: min(var(--changes-drawer-width, 276px), 65%);
 }
 #workspace-right-sidebar:has(.workspace-changes-drawer[data-open='true'][data-pinned='true'])

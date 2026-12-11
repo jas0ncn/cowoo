@@ -1,13 +1,11 @@
 import { AgentProfileTab } from '@/components/agents/AgentProfileTab'
 import { BrowserPanel } from '@/components/browser/BrowserPanel'
-import { FloatingFileTree } from '@/components/files/FloatingFileTree'
 import { WorkspaceFilePanel } from '@/components/files/WorkspaceFilePanel'
-import { FloatingGitChanges } from '@/components/git-review/FloatingGitChanges'
 import { GitDiffScopeAskDock } from '@/components/git-review/GitDiffScopeAskDock'
 import { GitDiffTabPanel } from '@/components/git-review/GitDiffTabPanel'
 import { PanelRightClose, Plus } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GitDiffDrawer } from '@/components/thread/GitDiffDrawer'
 import { Button } from '@/components/ui/button'
@@ -18,6 +16,7 @@ import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { toolTabId } from '@/state/workspace-tool-tabs'
 import { useSidebarResize } from './use-sidebar-resize'
+import { WorkspaceSidebarDrawers } from './WorkspaceSidebarDrawers'
 import { WorkspaceToolsHome } from './WorkspaceToolsHome'
 import { WorkspaceToolTabItem } from './WorkspaceToolTabItem'
 
@@ -46,11 +45,15 @@ export function WorkspaceRightSidebar() {
   )
   const { width, isResizing, startResize, resize } = useSidebarResize('right')
   const current = tabs.find((tab) => toolTabId(tab) === active)
+  const agentTabActive = current?.kind === 'agent'
   const panelWidth = width
   const drawer = sidebarDrawer(session)
-  const fileTreeOpen = open && Boolean(projectId) && drawer === 'files'
-  const changesOpen = open && Boolean(threadId) && drawer === 'changes'
+  const fileTreeOpen = open && Boolean(projectId) && drawer === 'files' && !agentTabActive
+  const changesOpen = open && Boolean(threadId) && drawer === 'changes' && !agentTabActive
   const setDrawer = useUiShellStore((s) => s.setSidebarDrawer)
+  useEffect(() => {
+    if (agentTabActive && drawer !== null) setDrawer(null)
+  }, [agentTabActive, drawer, setDrawer])
   const fileTreeOpener = useRef<HTMLButtonElement>(null)
   const changesOpener = useRef<HTMLButtonElement>(null)
   const select = useUiShellStore((s) => s.selectToolTab)
@@ -97,24 +100,18 @@ export function WorkspaceRightSidebar() {
               />
             ))}
           </Tabs.List>
-          <FloatingGitChanges
-            key={`git:${scope}`}
+          <WorkspaceSidebarDrawers
+            scope={scope}
             projectId={projectId}
             threadId={threadId}
             directAgentId={directAgentId}
-            activeDiff={current?.kind === 'git-diff' ? current : undefined}
-            open={changesOpen}
-            onOpenChange={handleChangesChange}
-            opener={changesOpener}
-          />
-          <FloatingFileTree
-            key={`files:${scope}`}
-            projectId={projectId}
-            threadId={threadId}
-            file={current?.kind === 'file' ? current : undefined}
-            open={fileTreeOpen}
-            onOpenChange={handleFileTreeChange}
-            opener={fileTreeOpener}
+            activeTab={current}
+            changesOpen={changesOpen}
+            fileTreeOpen={fileTreeOpen}
+            onChangesChange={handleChangesChange}
+            onFilesChange={handleFileTreeChange}
+            changesOpener={changesOpener}
+            fileTreeOpener={fileTreeOpener}
           />
           <Button
             variant="ghost"
@@ -129,7 +126,11 @@ export function WorkspaceRightSidebar() {
             <PanelRightClose />
           </Button>
         </div>
-        <Tabs.Content value="home" className="min-h-0 flex-1 overflow-auto outline-none">
+        <Tabs.Content
+          value="home"
+          data-right-sidebar-panel
+          className="min-h-0 flex-1 overflow-auto outline-none"
+        >
           <WorkspaceToolsHome
             key={scope}
             projectId={projectId}
@@ -160,6 +161,7 @@ export function WorkspaceRightSidebar() {
               <Tabs.Content
                 key={panelKey}
                 value={visible ? id : panelKey}
+                data-right-sidebar-panel
                 forceMount
                 className={cn(
                   'min-h-0 flex-1 overflow-auto bg-background outline-none data-[state=inactive]:hidden',
