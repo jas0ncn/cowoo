@@ -39,14 +39,14 @@ export function AgentProfileTabs({
     <Tabs.Root defaultValue="identity" className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <Tabs.List
         aria-label={t('agent.profileDocuments')}
-        className="mx-auto flex max-w-full shrink-0 gap-0.5 overflow-x-auto rounded-lg bg-muted/70 p-1"
+        className="mx-auto flex max-w-full shrink-0 gap-0.5 overflow-x-auto rounded-xl bg-muted/70 p-1"
       >
         {tabs.map(({ value, label, icon: Icon }) => (
           <Tabs.Trigger key={value} value={value} asChild>
             <button
               type="button"
               className={cn(
-                'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-xs font-medium transition',
+                'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-5 text-xs font-medium transition',
                 'text-muted-foreground hover:text-foreground',
                 'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs'
               )}

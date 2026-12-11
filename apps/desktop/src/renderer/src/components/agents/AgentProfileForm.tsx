@@ -97,7 +97,7 @@ export function AgentProfileForm({
       )}
       <fieldset
         disabled={!ready || busy}
-        className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-5 pb-4"
+        className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-10 overflow-y-auto px-4 pt-5 pb-4"
       >
         <section className={`${PROFILE_COLUMN} shrink-0`}>
           <div className="flex items-start gap-4">
