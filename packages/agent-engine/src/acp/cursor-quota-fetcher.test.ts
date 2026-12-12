@@ -285,6 +285,29 @@ describe('cursor-quota-fetcher', () => {
     expect(locked.retryAt).toBe(Number.MAX_SAFE_INTEGER)
   })
 
+  it('keeps credentials on approved HTTPS origins and redacts transport errors', async () => {
+    const calls: string[] = []
+    const policies: (RequestRedirect | undefined)[] = []
+    const result = await fetchCursorQuota({
+      readCredentials: async () => ({
+        token: 'fixture-private-value',
+        accountLabel: null,
+        planLabel: null,
+        backendUrl: 'https://example.org'
+      }),
+      fetchImpl: async (url, init) => {
+        calls.push(String(url))
+        policies.push(init?.redirect)
+        throw new Error('fixture-private-value')
+      }
+    })
+    expect(calls).toHaveLength(2)
+    expect(policies).toEqual(['error', 'error'])
+    expect(calls.every((url) => new URL(url).origin === CURSOR_DEFAULT_BACKEND_URL)).toBe(true)
+    expect(result.status).toBe('error')
+    expect(JSON.stringify(result)).not.toContain('fixture-private-value')
+  })
+
   it('caches rejected token fingerprint on 401 and skips duplicate API calls', async () => {
     const fetchMock = vi.fn(async () => new Response('Unauthorized', { status: 401 }))
     const readCreds = vi.fn(async () => ({

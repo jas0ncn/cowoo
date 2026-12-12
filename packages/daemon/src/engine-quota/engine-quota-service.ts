@@ -211,7 +211,7 @@ export class EngineQuotaService {
         this.snapshots.set(engine, merged)
         this.emitSnapshots()
         return merged
-      } catch (error) {
+      } catch {
         const fallback = makeQuotaSnapshot(engine, 'error', {
           session: current.session,
           weekly: current.weekly,
@@ -219,18 +219,19 @@ export class EngineQuotaService {
           accountLabel: current.accountLabel,
           planLabel: current.planLabel,
           errorCode: 'unknown',
-          errorMessage: error instanceof Error ? error.message : String(error),
+          // Provider failures can include credentials or private filesystem paths.
+          errorMessage: null,
           updatedAt: this.now()
         })
         this.snapshots.set(engine, fallback)
         this.emitSnapshots()
         return fallback
-      } finally {
-        this.inFlight.delete(engine)
       }
     })()
 
     this.inFlight.set(engine, promise)
+    const clear = () => this.inFlight.delete(engine)
+    void promise.then(clear, clear)
     return promise
   }
 
