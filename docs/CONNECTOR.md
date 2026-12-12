@@ -9,13 +9,14 @@ Cowoo's **Connectors** platform lets you collaborate with your local Cowoo works
 ### Official QR Scan (Recommended)
 
 1. Open **Settings → Integrations → Connectors → Feishu / Lark**.
-2. Click **Connect with Feishu QR**.
+2. In the two-step **Setup Guide**, select **Scan QR**, or use **Create Chief Bot via QR** in the bot list.
 3. Scan the QR code with the Feishu or Lark mobile app and confirm.
    * In one step, Cowoo registers or binds the bot, enables bot capabilities and event delivery, detects **Feishu CN** vs. **Lark Global**, verifies granted permissions, and adds your account to the **Owner Allowlist**.
+4. The guide updates in place after the scan and shows the Chief Bot’s Feishu name. Project topic groups and standalone thread groups become available in the second step. You can add an Agent Bot before or after connecting the Chief Bot. **Setup Guide** toggles visibility. Dismissal persists for the current state, and connecting a new Chief Bot or disconnecting it opens the guide again.
 
 ### Manual Fallback (IT-Provisioned Apps)
 
-For enterprise environments with pre-provisioned bots, expand **Advanced: Enter App ID & Secret manually** to store your App ID and App Secret locally, then authorize your account via **Add via Pair Code** (send the generated 6-digit code in a direct message to your default bot within 5 minutes) or by entering your user identifier manually.
+For enterprise environments with pre-provisioned bots, expand **Manual credentials** to store your App ID and App Secret locally, then authorize your account via **Add via Pair Code** (send the generated 6-digit code in a direct message to your Chief Bot within 5 minutes) or by entering your user identifier manually.
 
 ---
 
@@ -30,13 +31,14 @@ If verification detects any missing required permissions, Cowoo displays a **Mis
 
 ---
 
-## 3. Three Connection Levels
+## 3. Bots and Synced Groups
 
-1. **Global Default Bot**: Configured in **Settings → Connectors**. Serves as the fallback speaker for synced groups and handles 6-digit pairing direct messages.
-2. **Dedicated Agent Bot (Optional)**: Configured in the **Connectors** section inside an Agent's profile dialog. Enables 1:1 direct messaging with that specific agent from Feishu or Lark (Global Agents require selecting a **Default Direct-Chat Project**) and automatically joins active synced project groups (up to 15 bots per group).
-3. **Project & Task Thread Channels**:
-   * **Project Topic-Message Group** (Project settings → **Connectors**): Creates a private Feishu/Lark topic group for the project. Each new root topic starts a new Cowoo Task Thread, and replies inside that topic continue the thread.
-   * **Standalone Task Thread Group** (Thread menu or sidebar right-click → **Sync to channel...**): Creates a private standard chat group synced to a single Task Thread. Disabled when the project already has a Project Topic-Message Group to prevent duplicate routing.
+Cowoo uses role badges for Chief Bot and Agent Bot and shows each bot’s Feishu display name as its title. The setup and project instructions use the connected Chief Bot’s display name in Feishu mentions. Cowoo checks for name or bot ID changes in the background at daemon startup and when you open Connector settings, at most once a minute per bot.
+
+- **Chief Bot** is the entry point for synced groups and handles 6-digit pairing codes. Ordinary authorized direct messages get a guide to connected groups and Agent Bots. Direct conversation is reserved for the future Chief Agent.
+- **Agent Bot** gives one Cowoo agent a direct Feishu chat and a dedicated identity in synced project groups. Create or manage it in **Settings → Connectors → All Bots** or the agent’s **Connectors** tab. A global agent uses its **Default Direct-Chat Project**. Agent Bots automatically join active project groups up to the 15-bot limit.
+- **Project Topic Group** can be created in **Settings → Connectors → Project Topic Groups** or **Project settings → Feishu Topic Group**. Each Feishu topic maps to one Cowoo Task Thread. Mention the Chief Bot by its Feishu display name in a new topic to route to the project Lead. Follow-up messages continue with the previously addressed agent unless an agent is explicitly mentioned.
+- **Standalone Task Thread Group** syncs one existing Task Thread with a dedicated Feishu group. Choose **Create Feishu Group** from the thread menu or sidebar right-click menu. An unlinked thread can have a standalone group even when its project has a topic group. A linked thread shows a **Feishu** header pill and a **Feishu Group** sidebar action for its existing binding.
 
 ---
 
