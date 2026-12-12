@@ -90,7 +90,7 @@ it('compares the external executable and managed version to their own release ch
     url.endsWith('/win32-x64') ? manifest('2.0.0-win32-x64') : manifest('3.0.0')
   )
   vi.stubGlobal('fetch', metadata)
-  settings.setManagedInstallation(
+  await settings.setManagedInstallation(
     'codex',
     { executablePath: '/managed/codex.exe', version: 'codex-cli 1.0.0' },
     false
@@ -129,12 +129,12 @@ it('keeps unverified managed releases out of notices and compares registry prere
       return manifest('1.5.0')
     })
   )
-  settings.setManagedInstallation(
+  await settings.setManagedInstallation(
     'deepseek_harness',
     { executablePath: '/managed/dsh', version: 'dsh v0.2.2-rc.8' },
     false
   )
-  settings.setManagedInstallation(
+  await settings.setManagedInstallation(
     'codebuddy',
     { executablePath: '/managed/codebuddy', version: '2.0.0' },
     false

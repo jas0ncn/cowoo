@@ -60,7 +60,7 @@ it('deduplicates background operations and retains their result after request re
 
 it('rejects updates and uninstalls while an engine is in use', async () => {
   const old = { executablePath: join(home, 'old', 'pi.js'), version: '1.0.0' }
-  settings.setManagedInstallation('pi', old, true)
+  await settings.setManagedInstallation('pi', old, true)
   const release = operations.acquire('pi')
   const update = vi.fn(async () => undefined)
   operations.start('pi', 'update', () => undefined, undefined, { target: 'first', run: update })
@@ -82,7 +82,7 @@ it('preserves an executable override saved while installation is running', async
   const job = Promise.withResolvers<EngineManagedInstallation>()
   installer.install.mockReturnValue(job.promise)
   operations.start('codex', 'install', () => undefined)
-  settings.update('codex', { executableOverride: 'my-codex' })
+  await settings.update('codex', { executableOverride: 'my-codex' })
   job.resolve({ executablePath: join(home, 'managed', 'codex.exe'), version: '1.2.3' })
   await vi.waitFor(() => expect(operations.list()[0]?.status).toBe('succeeded'))
   expect(configuredEngineExecutable(settings.get('codex'))).toBe('my-codex')

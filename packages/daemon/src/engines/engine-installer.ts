@@ -164,7 +164,7 @@ export class EngineInstaller {
 
   async uninstall(
     engine: EngineKind,
-    deactivate: () => void,
+    deactivate: () => void | Promise<void>,
     installation?: EngineManagedInstallation
   ): Promise<void> {
     const directories: string[] = []
@@ -187,7 +187,7 @@ export class EngineInstaller {
         await rename(from, to)
         renamed.push({ from, to })
       }
-      deactivate()
+      await deactivate()
     } catch (error) {
       for (const { from, to } of renamed.toReversed()) await rename(to, from)
       throw error

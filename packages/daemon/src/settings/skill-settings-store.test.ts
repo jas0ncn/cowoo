@@ -6,7 +6,7 @@ import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { SkillSettingsStore } from './skill-settings-store.js'
 
 describe('SkillSettingsStore', () => {
-  it('defaults skills to enabled, persists toggles, and resolves symlinks consistently', () => {
+  it('defaults skills to enabled, persists toggles, and resolves symlinks consistently', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-skill-settings-'))
     const skillDir = join(root, 'skills', 'demo')
     const linkDir = join(root, 'skills', 'alias')
@@ -19,18 +19,18 @@ describe('SkillSettingsStore', () => {
     try {
       const paths = resolveCowooPaths(join(root, 'cowoo-home'))
       const store = new SkillSettingsStore(paths)
-      expect(store.isEnabled(skillFile)).toBe(true)
-      expect(store.isEnabled(aliasFile)).toBe(true)
+      expect(await store.isEnabled(skillFile)).toBe(true)
+      expect(await store.isEnabled(aliasFile)).toBe(true)
 
-      store.setEnabled(aliasFile, false)
-      expect(store.isEnabled(skillFile)).toBe(false)
-      expect(store.isEnabled(aliasFile)).toBe(false)
+      await store.setEnabled(aliasFile, false)
+      expect(await store.isEnabled(skillFile)).toBe(false)
+      expect(await store.isEnabled(aliasFile)).toBe(false)
 
       const reloaded = new SkillSettingsStore(paths)
-      expect(reloaded.isEnabled(skillFile)).toBe(false)
+      expect(await reloaded.isEnabled(skillFile)).toBe(false)
 
-      reloaded.setEnabled(skillFile, true)
-      expect(reloaded.isEnabled(aliasFile)).toBe(true)
+      await reloaded.setEnabled(skillFile, true)
+      expect(await reloaded.isEnabled(aliasFile)).toBe(true)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

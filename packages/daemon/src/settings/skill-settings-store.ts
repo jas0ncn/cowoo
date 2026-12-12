@@ -1,5 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { SettingsWriteQueue, writeAtomicSettingsFile } from './settings-file.js'
+import { realpath } from 'node:fs/promises'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { join } from 'node:path'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 
 interface PersistedSkillSettings {
@@ -16,7 +18,8 @@ function canonicalizeSkillPath(skillPath: string): string {
 
 export class SkillSettingsStore {
   private readonly filePath: string
-  private readonly disabledPaths: Set<string>
+  private readonly writes = new SettingsWriteQueue()
+  private disabledPaths: Set<string>
 
   constructor(paths: CowooPaths) {
     this.filePath = join(paths.rootDir, 'skill-settings.json')
@@ -38,26 +41,26 @@ export class SkillSettingsStore {
     }
   }
 
-  private persist(): void {
-    mkdirSync(dirname(this.filePath), { recursive: true })
-    const payload: PersistedSkillSettings = {
-      disabledPaths: [...this.disabledPaths].toSorted((a, b) => a.localeCompare(b))
-    }
-    writeFileSync(this.filePath, JSON.stringify(payload, null, 2), { mode: 0o600 })
+  isCanonicalPathEnabled(path: string): boolean {
+    return !this.disabledPaths.has(path)
   }
 
-  isEnabled(skillPath: string): boolean {
-    return !this.disabledPaths.has(canonicalizeSkillPath(skillPath))
+  async isEnabled(skillPath: string): Promise<boolean> {
+    return this.isCanonicalPathEnabled(await realpath(skillPath).catch(() => skillPath))
   }
 
-  setEnabled(skillPath: string, enabled: boolean): boolean {
-    const canonical = canonicalizeSkillPath(skillPath)
-    if (enabled) {
-      this.disabledPaths.delete(canonical)
-    } else {
-      this.disabledPaths.add(canonical)
-    }
-    this.persist()
-    return enabled
+  setEnabled(skillPath: string, enabled: boolean): Promise<boolean> {
+    return this.writes.run(async () => {
+      const canonical = await realpath(skillPath).catch(() => skillPath)
+      const next = new Set(this.disabledPaths)
+      if (enabled) next.delete(canonical)
+      else next.add(canonical)
+      const payload: PersistedSkillSettings = {
+        disabledPaths: [...next].toSorted((a, b) => a.localeCompare(b))
+      }
+      await writeAtomicSettingsFile(this.filePath, payload)
+      this.disabledPaths = next
+      return enabled
+    })
   }
 }

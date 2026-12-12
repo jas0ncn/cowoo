@@ -128,7 +128,7 @@ export function registerSessionRoutes(
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
-    const settings = settingsStore.update(parsed.data)
+    const settings = await settingsStore.update(parsed.data)
     if (c.req.query('includeSources') === 'false' && !parsed.data.enabledGroups) {
       return c.json({ settings })
     }

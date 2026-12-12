@@ -178,7 +178,7 @@ export class EngineOperations {
       !current.executableOverride &&
       current.enabled === before.enabled &&
       current.preferredSource === before.preferredSource
-    this.settings.setManagedInstallation(engine, installed, select)
+    await this.settings.setManagedInstallation(engine, installed, select)
     return
   }
 }

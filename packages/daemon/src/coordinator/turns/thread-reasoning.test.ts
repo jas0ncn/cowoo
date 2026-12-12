@@ -334,7 +334,10 @@ it('revalidates queued preferences against a changed model and inherits the matc
     content: `<mention>@${a.name}<mention> ${content}`
   })
   try {
-    engineSettingsStore.update('codex', { defaultModel: secondModel, defaultReasoning: secondHigh })
+    await engineSettingsStore.update('codex', {
+      defaultModel: secondModel,
+      defaultReasoning: secondHigh
+    })
     runner.sendUserMessage(send('Hold'))
     await vi.waitFor(() => expect(finish).toBeDefined())
     expect(adapter.mock.calls[0]?.[0]).toMatchObject(low)
@@ -353,7 +356,7 @@ it('revalidates queued preferences against a changed model and inherits the matc
 it('persists the explicitly assigned agent for an automation', async () => {
   const { a, paths, repository, memoryStore, engineSettingsStore } = setup()
   await memoryStore.writeIdentity(a, 'I review changes for regressions.')
-  engineSettingsStore.update('codex', { defaultReasoning: high })
+  await engineSettingsStore.update('codex', { defaultReasoning: high })
   repository.updateAgentConfig(a.id, { permissionMode: 'ask' })
   const store = new AutomationStore(database.db, repository)
   const created = store.create({
@@ -381,7 +384,7 @@ it('persists the explicitly assigned agent for an automation', async () => {
 
   expect(reloadedRepository.updateAgentConfig(a.id, { name: 'Renamed' })?.reasoning).toEqual(low)
   expect(
-    reloadedSettings.update('codex', { defaultModel: secondModel }).defaultReasoning
+    (await reloadedSettings.update('codex', { defaultModel: secondModel })).defaultReasoning
   ).toBeUndefined()
   expect(reloadedRepository.updateAgentConfig(a.id, { engine: 'claude' })?.reasoning).toBeNull()
 })
