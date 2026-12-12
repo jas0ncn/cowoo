@@ -334,7 +334,7 @@ describe('SessionIndexService and SessionContextService', () => {
     expect(selfRes.ok).toBe(false)
 
     // Switching policy to project_search permits project-matched sessions.
-    settingsStore.update({ accessPolicy: 'project_search' })
+    await settingsStore.update({ accessPolicy: 'project_search' })
     const projectSearchRes = await contextService.executeReadSessionContext(
       { projectId: proj.id, threadId: thread.id },
       { session_ref: 'codex:unreferenced', mode: 'recent' }

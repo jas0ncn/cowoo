@@ -83,7 +83,7 @@ export function registerProjectAndSettingsRoutes(
             () => probes === pending
           )
         }
-        if (probes === pending) engineSettingsStore.reorder(activeOrder(list))
+        if (probes === pending) await engineSettingsStore.reorder(activeOrder(list))
         return ordered(list).map((probe) => ({
           ...probe,
           installable: engineInstaller?.supports(probe.engine) ?? false,
@@ -220,7 +220,7 @@ export function registerProjectAndSettingsRoutes(
     if (!body.ok) return body.response
     const input = CreateCustomEngineSchema.safeParse(body.data)
     if (!input.success) return c.json({ error: input.error.flatten() }, 400)
-    if (!engineSettingsStore.createCustom(input.data))
+    if (!(await engineSettingsStore.createCustom(input.data)))
       return c.json({ error: 'An engine with this name already exists.' }, 409)
     const engines = await refreshProbes()
     return c.json({ settings: engineSettingsStore.getAll(), engines }, 201)
@@ -286,7 +286,7 @@ export function registerProjectAndSettingsRoutes(
     const active = new Set(activeOrder(list))
     if (input.data.order.some((id) => !active.has(id)) || input.data.order.length !== active.size)
       return c.json({ error: 'Order must contain all enabled and installed engines' }, 400)
-    engineSettingsStore.reorder(input.data.order)
+    await engineSettingsStore.reorder(input.data.order)
     engineQuotaService?.onSettingsChanged()
     return c.json({ engines: ordered(list) })
   })
@@ -308,7 +308,7 @@ export function registerProjectAndSettingsRoutes(
     if (bodyParsed.data.preferredSource === 'managed' && !previous.managedInstallation)
       return c.json({ error: 'This engine has no managed installation.' }, 409)
     try {
-      const updated = engineSettingsStore.update(engineParsed.data, bodyParsed.data)
+      const updated = await engineSettingsStore.update(engineParsed.data, bodyParsed.data)
       const executableChanged =
         configuredEngineExecutable(previous) !== configuredEngineExecutable(updated)
       const environmentChanged = !isDeepStrictEqual(previous.env, updated.env)
@@ -320,7 +320,8 @@ export function registerProjectAndSettingsRoutes(
       !probes
         ? refreshProbes()
         : probes)
-      if (previous.enabled !== updated.enabled) engineSettingsStore.reorder(activeOrder(engines))
+      if (previous.enabled !== updated.enabled)
+        await engineSettingsStore.reorder(activeOrder(engines))
       if (previous.enabled !== updated.enabled || executableChanged || environmentChanged) {
         engineQuotaService?.onSettingsChanged()
       }

@@ -31,7 +31,7 @@ export async function adoptLegacyEngineInstallations(
     if (!match) continue
     const { engine, executablePath, version } = match
     if (!isDeepStrictEqual(snapshot[engine]?.env, store.get(engine).env)) continue
-    store.adoptLegacyInstallation(engine, executablePath, version)
+    await store.adoptLegacyInstallation(engine, executablePath, version)
     snapshot[engine] = store.get(engine)
   }
 }

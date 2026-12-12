@@ -58,7 +58,7 @@ it.skipIf(process.platform !== 'darwin')(
     await executable(legacy, "console.log('2026.12.04-3564be9');")
     await executable(next, "console.log('2026.12.05-abcd1234');")
     await executable(other, "console.log('keep this file');")
-    settings.update('cursor', { executableOverride: legacy, env: { PATH: '/usr/bin:/bin' } })
+    await settings.update('cursor', { executableOverride: legacy, env: { PATH: '/usr/bin:/bin' } })
 
     const selected = await (await app.request('/api/settings/engines')).json()
     expect(
@@ -103,7 +103,7 @@ it.skipIf(process.platform !== 'darwin')(
   async () => {
     const legacy = join(directory, 'data/engines/cursor/install-Ab12Cd/dist-package/cursor-agent')
     await executable(legacy, "console.log('2026.12.04-3564be9');")
-    settings.update('cursor', { executableOverride: legacy, env: { PATH: '/usr/bin:/bin' } })
+    await settings.update('cursor', { executableOverride: legacy, env: { PATH: '/usr/bin:/bin' } })
     await app.request('/api/settings/engines')
     expect(settings.get('cursor').managedInstallation?.executablePath).toBe(legacy)
     expect(
@@ -130,7 +130,7 @@ it.skipIf(process.platform !== 'darwin')(
     await executable(external, "console.log('2026.12.04-3564be9');")
     await mkdir(root, { recursive: true })
     await symlink(join(directory, 'external'), join(root, 'install-Ab12Cd'))
-    settings.update('cursor', { executableOverride: path, env: { PATH: '/usr/bin:/bin' } })
+    await settings.update('cursor', { executableOverride: path, env: { PATH: '/usr/bin:/bin' } })
     expect(await candidate('cursor')).toMatchObject({ action: 'manual', reason: 'unknown-source' })
     expect(settings.get('cursor').managedInstallation).toBeUndefined()
   }
@@ -145,7 +145,7 @@ beforeEach(async () => {
   operations = new EngineOperations(installer, settings)
   for (const engine of Object.keys(settings.getAll())) {
     if (engine !== 'acp_custom')
-      settings.update(engine, { executableOverride: join(directory, 'missing') })
+      await settings.update(engine, { executableOverride: join(directory, 'missing') })
   }
   app = new Hono()
   registerProjectAndSettingsRoutes(
@@ -228,7 +228,7 @@ else {
   await symlink(old, path)
   await mkdir(join(home, '.claude'), { recursive: true })
   await writeFile(join(home, '.claude/settings.json'), '{"autoUpdatesChannel":"stable"}')
-  settings.update('claude', {
+  await settings.update('claude', {
     executableOverride: path,
     env: { HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), DISABLE_UPDATES: '' }
   })
@@ -258,7 +258,7 @@ it.skipIf(process.platform !== 'darwin')(
   async () => {
     const fixture = await nativeClaude()
     const previous = await target('claude')
-    settings.update('claude', { executableOverride: fixture.old })
+    await settings.update('claude', { executableOverride: fixture.old })
     expect((await start('claude', previous)).status).toBe(202)
     await result('claude', 'stale-update-target')
     await expect(access(fixture.marker)).rejects.toMatchObject({ code: 'ENOENT' })
@@ -325,7 +325,10 @@ else if (args.join(' ') === 'install @openai/codex@3.0.0' && process.env.VOLTA_H
     await mkdir(dirname(receipt), { recursive: true })
     await writeFile(receipt, '{"name":"codex","package":"@openai/codex","version":"1.0.0"}')
     await writeFile(project, projectJson)
-    settings.update('codex', { executableOverride: path, env: { HOME: home, VOLTA_HOME: volta } })
+    await settings.update('codex', {
+      executableOverride: path,
+      env: { HOME: home, VOLTA_HOME: volta }
+    })
     const updateTarget = await target('codex')
     expect((await start('codex', updateTarget)).status).toBe(202)
     await result('codex')
@@ -350,8 +353,8 @@ it.skipIf(!['darwin', 'win32'].includes(process.platform))(
     const next = join(root, 'install-new/pi.cjs')
     await executable(old, `console.log(${JSON.stringify(version)});`)
     await executable(next, "console.log('3.0.0');")
-    settings.update('pi', { executableOverride: '' })
-    settings.setManagedInstallation('pi', { executablePath: old, version }, true)
+    await settings.update('pi', { executableOverride: '' })
+    await settings.setManagedInstallation('pi', { executablePath: old, version }, true)
     const install = vi
       .spyOn(installer, 'install')
       .mockResolvedValue({ executablePath: next, version: '3.0.0' })

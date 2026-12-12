@@ -72,11 +72,11 @@ if (command === '--version') {
   const store = new EngineSettingsStore(resolveCowooPaths(directory))
   for (const engine of Object.keys(store.getAll())) {
     if (engine !== 'acp_custom') {
-      store.update(engine, { executableOverride: join(directory, 'missing-cli') })
+      await store.update(engine, { executableOverride: join(directory, 'missing-cli') })
     }
   }
-  store.update('claude', { executableOverride })
-  store.update('pi', { executableOverride })
+  await store.update('claude', { executableOverride })
+  await store.update('pi', { executableOverride })
   authentication = new EngineAuthentication()
   app = new Hono()
   registerProjectAndSettingsRoutes(

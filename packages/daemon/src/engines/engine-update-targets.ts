@@ -106,7 +106,7 @@ export class EngineUpdateTargets {
       if (signal.aborted) return 'operation-failed'
       if (!sameSelection(settings, this.settings.get(engine))) return 'stale-update-target'
       if (!this.verifiedUpgrade(candidate, updated)) return 'version-unchanged'
-      this.settings.setManagedInstallation(
+      await this.settings.setManagedInstallation(
         engine,
         {
           ...installed,

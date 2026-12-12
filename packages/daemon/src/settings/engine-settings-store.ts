@@ -1,3 +1,4 @@
+import { SettingsWriteQueue, writeAtomicSettingsFile } from './settings-file.js'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -17,6 +18,7 @@ import type { CowooPaths } from '../paths/cowoo-paths.js'
 
 export class EngineSettingsStore {
   private readonly filePath: string
+  private readonly writes = new SettingsWriteQueue()
   private cached: AllEngineCliSettings
 
   constructor(paths: CowooPaths) {
@@ -75,7 +77,8 @@ export class EngineSettingsStore {
       saved[engine] ??= defaults[engine]
     }
     const result = saved as AllEngineCliSettings
-    if (needsPiMigration) this.persist(result)
+    if (needsPiMigration)
+      this.writeSettingsFile(this.filePath, { ...result, piRpcSettingsVersion: 1 })
     return result
   }
 
@@ -90,32 +93,36 @@ export class EngineSettingsStore {
     }
   }
 
-  private persist(settings = this.cached): void {
-    this.writeSettingsFile(this.filePath, { ...settings, piRpcSettingsVersion: 1 })
+  private persist(settings: AllEngineCliSettings): Promise<void> {
+    return writeAtomicSettingsFile(this.filePath, { ...settings, piRpcSettingsVersion: 1 })
   }
 
-  createCustom(input: CreateCustomEngineInput): boolean {
-    const engine = `custom:${input.name}` as const
-    if (this.cached[engine]) return false
-    this.update(engine, {
-      executableOverride: input.executableOverride,
-      extraArgs: input.extraArgs,
-      env: input.env
+  createCustom(input: CreateCustomEngineInput): Promise<boolean> {
+    return this.writes.run(async () => {
+      const engine = `custom:${input.name}` as const
+      if (this.cached[engine]) return false
+      await this.applyUpdate(engine, {
+        executableOverride: input.executableOverride,
+        extraArgs: input.extraArgs,
+        env: input.env
+      })
+      return true
     })
-    return true
   }
 
-  reorder(order: readonly EngineKind[]): boolean {
-    if (order.some((id) => !Object.hasOwn(this.cached, id))) return false
-    const next = Object.assign(
-      Object.fromEntries(order.map((id) => [id, this.cached[id]])),
-      this.cached
-    ) as AllEngineCliSettings
-    const previousOrder = Object.keys(this.cached)
-    if (Object.keys(next).every((key, i) => key === previousOrder[i])) return true
-    this.persist(next)
-    this.cached = next
-    return true
+  reorder(order: readonly EngineKind[]): Promise<boolean> {
+    return this.writes.run(async () => {
+      if (order.some((id) => !Object.hasOwn(this.cached, id))) return false
+      const next = Object.assign(
+        Object.fromEntries(order.map((id) => [id, this.cached[id]])),
+        this.cached
+      ) as AllEngineCliSettings
+      const previousOrder = Object.keys(this.cached)
+      if (Object.keys(next).every((key, i) => key === previousOrder[i])) return true
+      await this.persist(next)
+      this.cached = next
+      return true
+    })
   }
 
   getAll(): AllEngineCliSettings {
@@ -131,38 +138,57 @@ export class EngineSettingsStore {
     engine: EngineKind,
     installation: EngineManagedInstallation | undefined,
     select: boolean
-  ): void {
-    const current = this.get(engine)
-    const settings = {
-      ...this.cached,
-      [engine]: {
-        ...current,
-        managedInstallation: installation,
-        preferredSource: installation ? (select ? 'managed' : current.preferredSource) : 'external',
-        enabled: select || current.enabled
-      }
-    } satisfies AllEngineCliSettings
-    this.persist(settings)
-    this.cached = settings
+  ): Promise<void> {
+    return this.writes.run(async () => {
+      const current = this.get(engine)
+      const settings = {
+        ...this.cached,
+        [engine]: {
+          ...current,
+          managedInstallation: installation,
+          preferredSource: installation
+            ? select
+              ? 'managed'
+              : current.preferredSource
+            : 'external',
+          enabled: select || current.enabled
+        }
+      } satisfies AllEngineCliSettings
+      await this.persist(settings)
+      this.cached = settings
+    })
   }
 
-  adoptLegacyInstallation(engine: EngineKind, executablePath: string, version: string): void {
-    const current = this.get(engine)
-    if (current.managedInstallation || current.executableOverride !== executablePath) return
-    const settings = {
-      ...this.cached,
-      [engine]: {
-        ...current,
-        executableOverride: '',
-        preferredSource: 'managed' as const,
-        managedInstallation: { executablePath, version, legacyExecutablePath: executablePath }
+  adoptLegacyInstallation(
+    engine: EngineKind,
+    executablePath: string,
+    version: string
+  ): Promise<void> {
+    return this.writes.run(async () => {
+      const current = this.get(engine)
+      if (current.managedInstallation || current.executableOverride !== executablePath) return
+      const settings = {
+        ...this.cached,
+        [engine]: {
+          ...current,
+          executableOverride: '',
+          preferredSource: 'managed' as const,
+          managedInstallation: { executablePath, version, legacyExecutablePath: executablePath }
+        }
       }
-    }
-    this.persist(settings)
-    this.cached = settings
+      await this.persist(settings)
+      this.cached = settings
+    })
   }
 
-  update(engine: EngineKind, patch: UpdateEngineCliSettingsInput): EngineCliSettings {
+  update(engine: EngineKind, patch: UpdateEngineCliSettingsInput): Promise<EngineCliSettings> {
+    return this.writes.run(() => this.applyUpdate(engine, patch))
+  }
+
+  private async applyUpdate(
+    engine: EngineKind,
+    patch: UpdateEngineCliSettingsInput
+  ): Promise<EngineCliSettings> {
     const current = this.cached[engine]
     const defaultModel =
       patch.defaultModel !== undefined ? patch.defaultModel : (current?.defaultModel ?? null)
@@ -187,7 +213,7 @@ export class EngineSettingsStore {
     const settings = { ...this.cached }
     if (current?.enabled === false && next.enabled) delete settings[engine]
     settings[engine] = next
-    this.persist(settings)
+    await this.persist(settings)
     this.cached = settings
     return this.get(engine)
   }

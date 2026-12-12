@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { SettingsWriteQueue, writeAtomicSettingsFile } from './settings-file.js'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   ExternalSessionSettingsSchema,
   type ExternalSessionGroupKey,
@@ -20,6 +21,7 @@ const DEFAULT_SETTINGS: ExternalSessionSettings = {
 
 export class ExternalSessionSettingsStore {
   private readonly filePath: string
+  private readonly writes = new SettingsWriteQueue()
   private cached: ExternalSessionSettings
 
   constructor(paths: CowooPaths) {
@@ -63,19 +65,18 @@ export class ExternalSessionSettingsStore {
     return this.cached.enabledGroups[group] !== false
   }
 
-  update(patch: UpdateExternalSessionSettingsInput): ExternalSessionSettings {
-    const next: ExternalSessionSettings = {
-      enabledGroups: {
-        ...this.cached.enabledGroups,
-        ...patch.enabledGroups
-      },
-      accessPolicy: patch.accessPolicy ?? this.cached.accessPolicy
-    }
-    mkdirSync(dirname(this.filePath), { recursive: true })
-    const tmpPath = `${this.filePath}.tmp-${process.pid}-${Date.now()}`
-    writeFileSync(tmpPath, JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 })
-    renameSync(tmpPath, this.filePath)
-    this.cached = next
-    return this.get()
+  update(patch: UpdateExternalSessionSettingsInput): Promise<ExternalSessionSettings> {
+    return this.writes.run(async () => {
+      const next: ExternalSessionSettings = {
+        enabledGroups: {
+          ...this.cached.enabledGroups,
+          ...patch.enabledGroups
+        },
+        accessPolicy: patch.accessPolicy ?? this.cached.accessPolicy
+      }
+      await writeAtomicSettingsFile(this.filePath, next)
+      this.cached = next
+      return this.get()
+    })
   }
 }
