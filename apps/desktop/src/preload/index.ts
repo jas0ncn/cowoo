@@ -75,6 +75,7 @@ export interface CowooDesktopBridge {
   openHtmlInBrowser(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
+  onCloseActiveTab(listener: (payload?: { readonly triggeredAt: number }) => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void
   showNotification(payload: DesktopNotificationPayload): Promise<void>
   onNotificationClicked(listener: (payload: NotificationClick) => void): () => void
@@ -169,6 +170,17 @@ const bridge: CowooDesktopBridge = {
     const wrapped = () => listener()
     ipcRenderer.on('cowoo:toggle-sidebar', wrapped)
     return () => ipcRenderer.off('cowoo:toggle-sidebar', wrapped)
+  },
+  onCloseActiveTab: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, payload?: unknown) => {
+      const triggeredAt =
+        payload && typeof payload === 'object' && 'triggeredAt' in payload
+          ? (payload as { triggeredAt?: unknown }).triggeredAt
+          : undefined
+      listener(typeof triggeredAt === 'number' ? { triggeredAt } : undefined)
+    }
+    ipcRenderer.on('cowoo:close-active-tab', wrapped)
+    return () => ipcRenderer.off('cowoo:close-active-tab', wrapped)
   },
   onUpdateState: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, state: AppUpdateState) => listener(state)

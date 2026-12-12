@@ -5,6 +5,7 @@ export interface AppMenuHandlers {
   onOpenAbout(): void
   onOpenSettings(): void
   onToggleSidebar(): void
+  onCloseActiveTab(): void
   onCheckForUpdates(): void
 }
 
@@ -103,6 +104,12 @@ export function registerAppMenu(handlers: AppMenuHandlers): void {
     {
       label: translateMain('menu.window', 'Window'),
       submenu: [
+        {
+          label: translateMain('menu.closeTab', 'Close Tab'),
+          accelerator: 'CmdOrCtrl+W',
+          click: () => handlers.onCloseActiveTab()
+        },
+        { type: 'separator' },
         { role: 'minimize', label: translateMain('menu.minimize', 'Minimize') },
         { role: 'zoom', label: translateMain('menu.zoom', 'Zoom') },
         ...(isMac
@@ -110,7 +117,7 @@ export function registerAppMenu(handlers: AppMenuHandlers): void {
               { type: 'separator' as const },
               { role: 'front' as const, label: translateMain('menu.front', 'Bring All to Front') }
             ]
-          : [{ role: 'close' as const, label: translateMain('menu.close', 'Close') }])
+          : [])
       ]
     }
   ]

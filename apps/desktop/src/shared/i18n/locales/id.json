@@ -31,7 +31,8 @@
     "minimize": "Minimalkan",
     "zoom": "Sesuaikan ukuran jendela",
     "front": "Bawa semua jendela ke depan",
-    "close": "Tutup"
+    "close": "Tutup",
+    "closeTab": "Tutup Tab"
   },
   "sidebar": {
     "renameThread": "Ganti nama",
@@ -44,6 +45,7 @@
     "newTab": "Tab baru",
     "tools": "Alat ruang kerja",
     "closeTab": "Tutup tab “{{name}}”",
+    "closeTabWithShortcut": "Tutup tab “{{name}}” ({{shortcut}})",
     "expandRight": "Bentangkan bilah samping kanan",
     "collapseRight": "Ciutkan bilah samping kanan",
     "selectChat": "Pilih percakapan untuk melihat perubahan.",

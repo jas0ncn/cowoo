@@ -4,6 +4,7 @@ import { Tabs } from 'radix-ui'
 import { memo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { closeWorkspaceToolTab, formatCloseTabShortcut } from './close-workspace-tool-tab'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { toolTabId, type WorkspaceToolTab } from '@/state/workspace-tool-tabs'
@@ -54,6 +55,11 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
     if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [active])
 
+  const closeShortcut = formatCloseTabShortcut()
+  const closeLabel = active
+    ? t('sidebar.closeTabWithShortcut', { name: title, shortcut: closeShortcut })
+    : t('sidebar.closeTab', { name: title })
+
   return (
     <div className="group flex shrink-0 items-center rounded-md pr-0.5 text-muted-foreground has-[[data-state=active]]:bg-muted has-[[data-state=active]]:text-foreground">
       <Tabs.Trigger asChild value={id}>
@@ -90,15 +96,12 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
         className="titlebar-no-drag"
         size="icon-xs"
         variant="ghost"
-        aria-label={t('sidebar.closeTab', { name: title })}
+        title={closeLabel}
+        aria-label={closeLabel}
+        aria-keyshortcuts={active ? (closeShortcut === '⌘W' ? 'Meta+W' : 'Control+W') : undefined}
         disabled={tab.kind === 'agent' && tab.busy}
         onClick={() => {
-          const confirm =
-            tab.kind === 'file'
-              ? t('files.discard')
-              : tab.kind === 'agent' && t('agent.discardOnClose')
-          if (!('dirty' in tab) || !tab.dirty || !confirm || window.confirm(confirm))
-            useUiShellStore.getState().closeTool(id)
+          closeWorkspaceToolTab(tab, { translate: (key) => t(key) })
         }}
       >
         <X className="size-3" />

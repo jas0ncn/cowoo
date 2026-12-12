@@ -2,6 +2,7 @@ import { AgentConnectorDialog } from '@/components/agents/AgentConnectorDialog'
 import { WelcomeGuide } from '@/components/welcome/WelcomeGuide'
 import { Activity, lazy, Suspense, useEffect, useState } from 'react'
 import { DaemonSyncBridge } from '@/app-shell/DaemonSyncBridge'
+import { closeActiveWorkspaceToolTab } from '@/app-shell/close-workspace-tool-tab'
 import { useDesktopMenuEvents } from '@/app-shell/use-desktop-menu-events'
 import { useDocumentTheme } from '@/app-shell/use-document-theme'
 import { FileManagerErrorToast } from '@/components/files/FileManagerErrorToast'
@@ -47,7 +48,8 @@ export function App() {
 
   useDesktopMenuEvents({
     onOpenSettings: openSettings,
-    onToggleSidebar: toggleSidebar
+    onToggleSidebar: toggleSidebar,
+    onCloseActiveTab: closeActiveWorkspaceToolTab
   })
 
   return (

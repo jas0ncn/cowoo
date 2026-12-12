@@ -1,0 +1,108 @@
+import { rendererI18n } from '@/i18n/renderer-i18n'
+import { EMPTY_TABS, isRightSidebarVisible } from '@/state/right-sidebar-session'
+import { currentSidebarKey } from '@/state/sidebar-context'
+import { useUiShellStore, type UiShellState } from '@/state/ui-shell-store'
+import { useWorkspaceStore } from '@/state/workspace-store'
+import { toolTabId, type WorkspaceToolTab } from '@/state/workspace-tool-tabs'
+
+export interface CloseActiveTabPayload {
+  readonly triggeredAt?: number
+}
+
+export interface CloseWorkspaceToolTabOptions {
+  readonly scope?: string
+  readonly translate: (key: string) => string
+  readonly confirm?: (message: string) => boolean
+  readonly now?: () => number
+}
+
+let lastConfirmCompletedAt = 0
+
+export function resetCloseWorkspaceToolTabState(): void {
+  lastConfirmCompletedAt = 0
+}
+
+export function formatCloseTabShortcut(platform?: string): '⌘W' | 'Ctrl+W' {
+  const resolved = platform ?? window.cowooDesktop?.platform
+  if (resolved) return resolved === 'darwin' ? '⌘W' : 'Ctrl+W'
+  return typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac') ? '⌘W' : 'Ctrl+W'
+}
+
+export function isWorkspaceOverlayBlockingClose(
+  shell: UiShellState,
+  bootstrapped: boolean,
+  doc: Pick<Document, 'querySelector'> | null = typeof document !== 'undefined' ? document : null
+): boolean {
+  if (!bootstrapped) return true
+  if (
+    shell.settingsOpen ||
+    shell.welcomeOpen ||
+    shell.projectEditor !== null ||
+    shell.projectConnectorId !== null ||
+    shell.agentCreationProjectId !== null ||
+    shell.agentConnector !== null ||
+    shell.domainMapProjectId !== null
+  ) {
+    return true
+  }
+  return Boolean(doc?.querySelector('[role="dialog"], [role="alertdialog"]'))
+}
+
+export function closeWorkspaceToolTab(
+  tab: WorkspaceToolTab,
+  options: CloseWorkspaceToolTabOptions
+): boolean {
+  if (tab.kind === 'agent' && tab.busy) return false
+  const confirmMessage =
+    tab.kind === 'file' && tab.dirty
+      ? options.translate('files.discard')
+      : tab.kind === 'agent' && tab.dirty
+        ? options.translate('agent.discardOnClose')
+        : null
+  if (confirmMessage) {
+    const confirmFn = options.confirm ?? ((message: string) => window.confirm(message))
+    const now = options.now ?? (() => Date.now())
+    let accepted = false
+    try {
+      accepted = confirmFn(confirmMessage)
+    } finally {
+      // Drop shortcut IPCs queued while a synchronous confirm dialog blocked the renderer loop.
+      lastConfirmCompletedAt = Math.max(lastConfirmCompletedAt, now())
+    }
+    if (!accepted) return false
+  }
+  useUiShellStore.getState().closeTool(toolTabId(tab), options.scope)
+  return true
+}
+
+export function closeActiveWorkspaceToolTab(
+  payload?: CloseActiveTabPayload,
+  options?: {
+    readonly confirm?: (message: string) => boolean
+    readonly now?: () => number
+    readonly doc?: Pick<Document, 'querySelector'> | null
+  }
+): boolean {
+  if (payload?.triggeredAt !== undefined && payload.triggeredAt <= lastConfirmCompletedAt) {
+    return false
+  }
+  const shell = useUiShellStore.getState()
+  const bootstrapped = useWorkspaceStore.getState().bootstrapped
+  if (isWorkspaceOverlayBlockingClose(shell, bootstrapped, options?.doc)) return false
+
+  const scope = currentSidebarKey()
+  const session = shell.sessions[scope] ?? EMPTY_TABS
+  if (!isRightSidebarVisible(shell.rightSidebarOpen, session) || session.activeToolTab === 'home') {
+    return false
+  }
+
+  const activeTab = session.toolTabs.find((tab) => toolTabId(tab) === session.activeToolTab)
+  if (!activeTab) return false
+
+  return closeWorkspaceToolTab(activeTab, {
+    scope,
+    translate: (key) => rendererI18n.t(key),
+    confirm: options?.confirm,
+    now: options?.now
+  })
+}

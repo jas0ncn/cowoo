@@ -31,7 +31,8 @@
     "minimize": "Minimizar",
     "zoom": "Ajustar tamaño",
     "front": "Traer todas al frente",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "closeTab": "Cerrar pestaña"
   },
   "sidebar": {
     "renameThread": "Cambiar nombre",
@@ -44,6 +45,7 @@
     "newTab": "Nueva pestaña",
     "tools": "Herramientas del espacio de trabajo",
     "closeTab": "Cerrar la pestaña «{{name}}»",
+    "closeTabWithShortcut": "Cerrar la pestaña «{{name}}» ({{shortcut}})",
     "expandRight": "Expandir la barra lateral derecha",
     "collapseRight": "Contraer la barra lateral derecha",
     "selectChat": "Selecciona una conversación para ver los cambios.",

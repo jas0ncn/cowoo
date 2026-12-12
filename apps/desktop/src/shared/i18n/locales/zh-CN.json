@@ -31,7 +31,8 @@
     "minimize": "最小化",
     "zoom": "缩放",
     "front": "将所有窗口移到前台",
-    "close": "关闭"
+    "close": "关闭",
+    "closeTab": "关闭标签页"
   },
   "sidebar": {
     "renameThread": "重命名",
@@ -44,6 +45,7 @@
     "newTab": "新标签页",
     "tools": "工作区工具",
     "closeTab": "关闭「{{name}}」标签页",
+    "closeTabWithShortcut": "关闭「{{name}}」标签页 ({{shortcut}})",
     "expandRight": "展开右侧栏",
     "collapseRight": "折叠右侧栏",
     "selectChat": "选择会话以查看代码变更。",

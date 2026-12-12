@@ -31,7 +31,8 @@
     "minimize": "Minimize",
     "zoom": "Zoom",
     "front": "Bring All to Front",
-    "close": "Close"
+    "close": "Close",
+    "closeTab": "Close Tab"
   },
   "sidebar": {
     "renameThread": "Rename",
@@ -44,6 +45,7 @@
     "newTab": "New tab",
     "tools": "Workspace tools",
     "closeTab": "Close {{name}} tab",
+    "closeTabWithShortcut": "Close {{name}} tab ({{shortcut}})",
     "expandRight": "Expand right sidebar",
     "collapseRight": "Collapse right sidebar",
     "selectChat": "Select a conversation to view changes.",

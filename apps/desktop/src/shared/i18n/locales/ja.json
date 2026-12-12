@@ -31,7 +31,8 @@
     "minimize": "しまう",
     "zoom": "拡大／縮小",
     "front": "すべてを手前に移動",
-    "close": "閉じる"
+    "close": "閉じる",
+    "closeTab": "タブを閉じる"
   },
   "sidebar": {
     "renameThread": "名前を変更",
@@ -44,6 +45,7 @@
     "newTab": "新しいタブ",
     "tools": "ワークスペースツール",
     "closeTab": "「{{name}}」タブを閉じる",
+    "closeTabWithShortcut": "「{{name}}」タブを閉じる ({{shortcut}})",
     "expandRight": "右サイドバーを展開",
     "collapseRight": "右サイドバーを折りたたむ",
     "selectChat": "変更を表示する会話を選択してください。",

@@ -31,7 +31,8 @@
     "minimize": "ย่อหน้าต่าง",
     "zoom": "ปรับขนาดหน้าต่าง",
     "front": "นำทุกหน้าต่างมาไว้ด้านหน้า",
-    "close": "ปิด"
+    "close": "ปิด",
+    "closeTab": "ปิดแท็บ"
   },
   "sidebar": {
     "renameThread": "เปลี่ยนชื่อ",
@@ -44,6 +45,7 @@
     "newTab": "แท็บใหม่",
     "tools": "เครื่องมือพื้นที่ทำงาน",
     "closeTab": "ปิดแท็บ “{{name}}”",
+    "closeTabWithShortcut": "ปิดแท็บ “{{name}}” ({{shortcut}})",
     "expandRight": "ขยายแถบด้านขวา",
     "collapseRight": "ยุบแถบด้านขวา",
     "selectChat": "เลือกการสนทนาเพื่อดูการเปลี่ยนแปลง",

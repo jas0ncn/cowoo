@@ -32,6 +32,10 @@ import { registerFileManagerIpc } from './file-manager-ipc.js'
 import { registerHtmlBrowserIpc } from './html-browser-ipc.js'
 import { setMainUiLanguage, translateMain } from './i18n/main-i18n.js'
 import { inspectLocalFiles } from './inspect-local-files.js'
+import {
+  attachCloseTabShortcutListener,
+  createMainWindowCloseTabTrigger
+} from './menu/close-tab-shortcut.js'
 import { registerAppMenu } from './menu/register-app-menu.js'
 import { registerNotificationIpc } from './notifications/register-notification-ipc.js'
 import { registerStayAwakeIpc, StayAwakeController } from './stay-awake-controller.js'
@@ -91,7 +95,13 @@ const stayAwake = new StayAwakeController(powerSaveBlocker, {
 })
 registerStayAwakeIpc(stayAwake, () => mainWindow)
 
-const browserViewManager = new BrowserViewManager(() => mainWindow)
+const closeTabTrigger = createMainWindowCloseTabTrigger(
+  () => mainWindow,
+  () => BrowserWindow.getFocusedWindow()
+)
+const browserViewManager = new BrowserViewManager(() => mainWindow, {
+  onCloseActiveTab: closeTabTrigger.onInputCloseActiveTab
+})
 const browserPolicyController = new BrowserPolicyController(() => mainWindow)
 
 function sendToMainWindow(channel: string, payload?: unknown): void {
@@ -134,6 +144,7 @@ function applyAppMenu(): void {
     onOpenAbout: () => sendToMainWindow('cowoo:open-settings', 'about'),
     onOpenSettings: () => sendToMainWindow('cowoo:open-settings'),
     onToggleSidebar: () => sendToMainWindow('cowoo:toggle-sidebar'),
+    onCloseActiveTab: closeTabTrigger.onMenuCloseActiveTab,
     onCheckForUpdates: () => {
       sendToMainWindow('cowoo:open-settings', 'about')
       void updater.checkForUpdates(true)
@@ -195,6 +206,7 @@ function createMainWindow(): BrowserWindow {
     }
   })
 
+  attachCloseTabShortcutListener(win.webContents, closeTabTrigger.onInputCloseActiveTab)
   win.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
     writeDiagnosticLog(console.error, 'desktop', 'workspace_renderer_exited', { reason, exitCode })
   })

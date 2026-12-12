@@ -74,6 +74,7 @@ export interface CowooDesktopBridge {
   openHtmlInBrowser(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
+  onCloseActiveTab(listener: (payload?: { readonly triggeredAt: number }) => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void
   showNotification(payload: DesktopNotificationPayload): Promise<void>
   onNotificationClicked(listener: (payload: NotificationClick) => void): () => void

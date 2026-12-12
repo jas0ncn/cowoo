@@ -11,8 +11,8 @@ import {
 import { type BrowserWindow, session, WebContentsView } from 'electron'
 import { applyDevicePreset, clearBrowserSessionData } from './browser-session-actions.js'
 import { runElementPickerOnView, stopElementPickerOnView } from './element-picker-controller.js'
-
 import { BrowserViewExpiry } from './browser-view-expiry.js'
+import { attachCloseTabShortcutListener } from '../menu/close-tab-shortcut.js'
 
 export const BROWSER_PARTITION = 'persist:cowoo-browser'
 
@@ -32,6 +32,7 @@ export class BrowserViewManager {
   private readonly tabs = new Map<string, ManagedBrowserTab>()
   private readonly expiry = new BrowserViewExpiry((id) => this.closeTab(id))
   private readonly consoleLogs = new Map<string, string[]>()
+  private readonly pickingTabs = new Set<string>()
   private mountedTabId: string | null = null
   private lastLayout: BrowserLayoutSyncPayload = {
     activeTabId: null,
@@ -39,7 +40,10 @@ export class BrowserViewManager {
     occluded: false
   }
 
-  constructor(private readonly getMainWindow: () => BrowserWindow | null) {}
+  constructor(
+    private readonly getMainWindow: () => BrowserWindow | null,
+    private readonly options?: { readonly onCloseActiveTab?: () => void }
+  ) {}
 
   getSession(): Electron.Session {
     return session.fromPartition(BROWSER_PARTITION)
@@ -199,13 +203,19 @@ export class BrowserViewManager {
     this.emitTabState(entry.state)
   }
 
-  startElementPicker(tabId: string): Promise<PickedBrowserElement | null> {
+  async startElementPicker(tabId: string): Promise<PickedBrowserElement | null> {
     const view = this.tabs.get(tabId)?.view
-    if (!view) return Promise.resolve(null)
-    return runElementPickerOnView(tabId, view)
+    if (!view) return null
+    this.pickingTabs.add(tabId)
+    try {
+      return await runElementPickerOnView(tabId, view)
+    } finally {
+      this.pickingTabs.delete(tabId)
+    }
   }
 
   stopElementPicker(tabId: string): void {
+    this.pickingTabs.delete(tabId)
     const view = this.tabs.get(tabId)?.view
     if (view) stopElementPickerOnView(view)
   }
@@ -272,18 +282,20 @@ export class BrowserViewManager {
     this.expiry.reset(tabId)
     const entry = this.tabs.get(tabId)
     if (!entry) return
+    if (this.pickingTabs.delete(tabId)) stopElementPickerOnView(entry.view)
 
     const win = this.getMainWindow()
-    if (this.mountedTabId === tabId && win && !win.isDestroyed()) {
-      win.contentView.removeChildView(entry.view)
+    const wasMounted = this.mountedTabId === tabId
+    if (wasMounted) {
+      if (win && !win.isDestroyed()) win.contentView.removeChildView(entry.view)
       this.mountedTabId = null
     }
 
     this.tabs.delete(tabId)
     this.consoleLogs.delete(tabId)
-    if (!entry.view.webContents.isDestroyed()) {
-      entry.view.webContents.close()
-    }
+    if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close()
+    // Return keyboard focus to the main window only when closing the active view while focused.
+    if (wasMounted && win && !win.isDestroyed() && win.isFocused()) win.webContents.focus()
   }
 
   dispose(): void {
@@ -295,6 +307,7 @@ export class BrowserViewManager {
 
   private attachWebContentsListeners(entry: ManagedBrowserTab): void {
     const { webContents } = entry.view
+    attachCloseTabShortcutListener(webContents, () => this.options?.onCloseActiveTab?.())
 
     webContents.setWindowOpenHandler(({ url }) => {
       const normalized = normalizeBrowserUrl(url)
@@ -322,13 +335,8 @@ export class BrowserViewManager {
       this.emitTabState(entry.state)
     }
 
-    webContents.on('did-start-loading', () => {
-      syncNavigationState({ isLoading: true })
-    })
-
-    webContents.on('did-stop-loading', () => {
-      syncNavigationState({ isLoading: false })
-    })
+    webContents.on('did-start-loading', () => syncNavigationState({ isLoading: true }))
+    webContents.on('did-stop-loading', () => syncNavigationState({ isLoading: false }))
 
     const recordVisit = (url: string): void => {
       const normalized = normalizeBrowserUrl(url)
@@ -351,13 +359,10 @@ export class BrowserViewManager {
       recordVisit(url)
     })
 
-    webContents.on('page-title-updated', (_event, title) => {
-      syncNavigationState({ title })
-    })
-
-    webContents.on('page-favicon-updated', (_event, favicons) => {
+    webContents.on('page-title-updated', (_event, title) => syncNavigationState({ title }))
+    webContents.on('page-favicon-updated', (_event, favicons) =>
       syncNavigationState({ faviconUrl: favicons[0] ?? null })
-    })
+    )
 
     webContents.on('did-fail-load', (_event, errorCode, _desc, _url, isMainFrame) => {
       if (!isMainFrame || errorCode === -3) return
