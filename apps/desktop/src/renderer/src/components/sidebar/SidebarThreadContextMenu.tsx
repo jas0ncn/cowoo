@@ -26,6 +26,7 @@ export function SidebarThreadContextMenu({
   onArchive,
   onUnarchive,
   onSyncToChannel,
+  isConnectorBound,
   onDelete
 }: {
   readonly thread: Thread
@@ -36,6 +37,7 @@ export function SidebarThreadContextMenu({
   readonly onTogglePin: () => void
   readonly onArchive: () => void
   readonly onUnarchive: () => void
+  readonly isConnectorBound: boolean
   readonly onSyncToChannel?: () => void
   readonly onDelete: () => void
 }) {
@@ -66,7 +68,9 @@ export function SidebarThreadContextMenu({
             {onSyncToChannel && (
               <ContextMenu.Item className={menuItem} onSelect={onSyncToChannel}>
                 <Plug className="size-3.5" />
-                {t('connectors.syncToChannel', 'Sync to channel...')}
+                {isConnectorBound
+                  ? t('connectors.manageFeishuGroup', 'Feishu Group')
+                  : t('connectors.createFeishuGroup', 'Create Feishu Group')}
               </ContextMenu.Item>
             )}
             <ContextMenu.Item className={menuItem} disabled={busy || isBusy} onSelect={onArchive}>

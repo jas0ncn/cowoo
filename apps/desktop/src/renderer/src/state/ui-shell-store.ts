@@ -1,3 +1,4 @@
+import type { Agent } from '@cowoo/shared'
 import { UiLanguageSchema, type UiLanguage } from '@cowoo/shared'
 import { create } from 'zustand'
 import { EMPTY_TABS, isRightSidebarVisible, saveRightSidebar } from './right-sidebar-session'
@@ -25,8 +26,9 @@ export type ProjectEditorTarget =
   | { readonly mode: 'edit'; readonly projectId: string }
 
 export interface AgentConnectorTarget {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly agentId: string
+  readonly agent?: Agent
 }
 
 export type WorkspaceView = 'chat'
@@ -65,7 +67,7 @@ export interface UiShellState extends SidebarTabsState {
   closeAgentCreation(): void
   inspectAgent(ref: { projectId: string; agentId: string }): void
   agentConnector: AgentConnectorTarget | null
-  openAgentConnector(projectId: string, agentId: string): void
+  openAgentConnector(projectId: string | null, agentId: string, agent?: Agent): void
   closeAgentConnector(): void
   domainMapProjectId: string | null
   openDomainMap(projectId: string): void
@@ -120,7 +122,8 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   closeAgentCreation: () => set({ agentCreationProjectId: null }),
   inspectAgent: (ref) => get().openTool({ kind: 'agent', ...ref }),
   agentConnector: null,
-  openAgentConnector: (projectId, agentId) => set({ agentConnector: { projectId, agentId } }),
+  openAgentConnector: (projectId, agentId, agent) =>
+    set({ agentConnector: { projectId, agentId, agent } }),
   closeAgentConnector: () => set({ agentConnector: null }),
   domainMapProjectId: null,
   openDomainMap: (domainMapProjectId) => set({ domainMapProjectId }),

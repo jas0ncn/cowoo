@@ -1,4 +1,5 @@
-import { ChevronDown, ChevronRight, Plug } from 'lucide-react'
+import { ConnectorBrandIcon } from '@/components/settings/connectors/ConnectorBrandIcon'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useConnectorsStore } from '@/state/connectors-store'
@@ -33,12 +34,13 @@ export function ProjectConnectorDisclosure({
     <div ref={panelRef} className="rounded-xl border border-border bg-muted/15">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs transition hover:bg-accent/50"
       >
         <span className="inline-flex items-center gap-2 font-medium text-foreground">
-          <Plug className="size-3.5 text-muted-foreground" />
-          {t('settings.connectorsNav', 'Connectors')}
+          <ConnectorBrandIcon brand="feishu" />
+          {t('connectors.feishuTopicGroup', 'Feishu Topic Group')}
         </span>
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
           {binding ? (
@@ -51,12 +53,13 @@ export function ProjectConnectorDisclosure({
                 }
               />
               <span>
-                {t('connectors.feishuShort', 'Feishu')} ·{' '}
                 {isActive ? t('connectors.active', 'Active') : t('connectors.paused', 'Paused')}
               </span>
             </>
           ) : (
-            <span>{t('connectors.notConnected', 'Not connected')}</span>
+            <span className="text-primary">
+              {t('connectors.createTopicGroup', 'Create Topic Group')}
+            </span>
           )}
           {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         </span>

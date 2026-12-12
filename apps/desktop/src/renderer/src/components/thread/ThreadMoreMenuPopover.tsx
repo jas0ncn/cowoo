@@ -1,3 +1,4 @@
+import { resolveThreadFeishuBinding } from '@/lib/thread-connector-state'
 import type { Thread } from '@cowoo/shared'
 import { Check, Copy, MoreHorizontal, Plug, Sparkles } from 'lucide-react'
 import { useState } from 'react'
@@ -34,14 +35,7 @@ export function ThreadMoreMenuPopover({ thread }: { readonly thread: Thread }) {
             ? t('growth.distillError', 'Distillation failed')
             : t('growth.distillLearning', 'Distill Learning')
 
-  const isTopicLinked = Boolean(feishu?.topicLinkedThreadIds.includes(thread.id))
-  const isBound = Boolean(
-    feishu?.bindings.some(
-      (b) =>
-        (b.scope === 'thread' && b.threadId === thread.id) ||
-        (isTopicLinked && b.scope === 'project' && b.projectId === thread.projectId)
-    )
-  )
+  const isBound = resolveThreadFeishuBinding(feishu, thread).kind !== 'none'
 
   return (
     <>
@@ -68,7 +62,7 @@ export function ThreadMoreMenuPopover({ thread }: { readonly thread: Thread }) {
               className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground transition hover:bg-accent"
             >
               <Plug className="size-3.5 text-muted-foreground" />
-              <span>{t('connectors.connectToChannelMenu', 'Connect to channel...')}</span>
+              <span>{t('connectors.createFeishuGroup', 'Create Feishu Group')}</span>
             </button>
           )}
           <button

@@ -5,6 +5,7 @@ import { memo, useState, type DragEvent, type KeyboardEvent, type PointerEvent }
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
+import { useConnectorsStore } from '@/state/connectors-store'
 import { useDirectAgentStatus } from '@/state/thread-status-hooks'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -40,6 +41,9 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
 }: ProjectAgentAvatarItemProps) {
   const { t } = useTranslation()
   const { mode, waiting, loading, unreadCount } = useDirectAgentStatus(projectId, agent.id)
+  const hasAgentBot = useConnectorsStore(
+    (state) => state.providers.feishu?.agentBots.some((bot) => bot.agentId === agent.id) ?? false
+  )
   const [menuOpen, setMenuOpen] = useState(false)
 
   const label = waiting
@@ -106,7 +110,9 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
             onSelect={() => useUiShellStore.getState().openAgentConnector(projectId, agent.id)}
           >
             <Plug className="size-3.5" />
-            {t('settings.connectorsNav', 'Connectors')}
+            {hasAgentBot
+              ? t('connectors.feishuBot', 'Feishu Bot')
+              : t('connectors.createFeishuBot', 'Create Feishu Bot')}
           </ContextMenu.Item>
         </ContextMenu.Content>
       </ContextMenu.Portal>

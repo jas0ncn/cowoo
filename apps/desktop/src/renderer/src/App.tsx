@@ -1,3 +1,4 @@
+import { AgentConnectorDialog } from '@/components/agents/AgentConnectorDialog'
 import { WelcomeGuide } from '@/components/welcome/WelcomeGuide'
 import { Activity, useEffect } from 'react'
 import { DaemonSyncBridge } from '@/app-shell/DaemonSyncBridge'
@@ -59,6 +60,7 @@ export function App() {
           <Activity mode={settingsOpen ? 'visible' : 'hidden'}>
             <SettingsPage appearance={appearance} />
           </Activity>
+          <AgentConnectorDialog />
         </div>
         <AppStatusBar />
       </div>

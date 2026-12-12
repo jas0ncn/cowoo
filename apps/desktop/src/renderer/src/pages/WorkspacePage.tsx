@@ -1,4 +1,3 @@
-import { AgentConnectorDialog } from '@/components/agents/AgentConnectorDialog'
 import { AgentCreationDialog } from '@/components/agents/AgentCreationDialog'
 import { AppLoadingScreen } from '@/app-shell/AppLoadingScreen'
 import { ProjectConnectorDialog } from '@/components/projects/ProjectConnectorDialog'
@@ -25,7 +24,6 @@ export function WorkspacePage() {
       <ProjectEditorDialog />
       <ProjectConnectorDialog />
       <AgentCreationDialog />
-      <AgentConnectorDialog />
     </div>
   )
 }

@@ -1,10 +1,9 @@
+import { resolveFeishuChiefMentionName } from '@/lib/connector-links'
+import { FeishuConnectorPreferences } from './FeishuConnectorPreferences'
 import type { ConnectorProviderOverview } from '@cowoo/shared'
-import { Settings2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
 import {
   cancelConnectorAuthSession,
   connectConnectorBotManually,
@@ -17,17 +16,24 @@ import {
 } from '@/lib/daemon-client'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { SettingsGroup, SettingsRow } from '../SettingsGroup'
+import { SettingsGroup } from '../SettingsGroup'
 import { ConnectorAllowlistCard } from './ConnectorAllowlistCard'
-import { ConnectorManualForm } from './ConnectorManualForm'
-import { ConnectorMissingScopesBanner } from './ConnectorMissingScopesBanner'
 import { ConnectorQrPanel } from './ConnectorQrPanel'
-import { FeishuDefaultBotRow } from './FeishuDefaultBotRow'
+import { FeishuChiefBotRow } from './FeishuChiefBotRow'
+import { FeishuPostScanGuide } from './FeishuPostScanGuide'
+import { FeishuAgentBotsList } from './FeishuAgentBotsList'
+import { FeishuProjectGroupsCard } from './FeishuProjectGroupsCard'
+import { AddAgentBotDialog } from './AddAgentBotDialog'
+import { useConnectorDirectory } from './use-connector-directory'
 
 export function FeishuConnectorPanel({
-  overview
+  overview,
+  showGuide,
+  onDismissGuide
 }: {
   readonly overview: ConnectorProviderOverview
+  readonly showGuide: boolean
+  onDismissGuide(): void
 }) {
   const { t } = useTranslation()
   const authSessions = useConnectorsStore((s) => s.authSessions)
@@ -39,99 +45,114 @@ export function FeishuConnectorPanel({
 
   const bot = overview.defaultBot
   const activeSession = activeSessionId ? (authSessions[activeSessionId] ?? null) : null
-  const regionLabel =
-    bot?.domain === 'lark'
-      ? t('connectors.regionLark', 'Lark Global')
-      : t('connectors.regionFeishu', 'Feishu CN')
+  const directory = useConnectorDirectory(overview.agentBots)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [requestedCreate, setRequestedCreate] = useState<{ projectId: string | undefined } | null>(
+    null
+  )
+  const [highlighted, setHighlighted] = useState(false)
+  useEffect(() => {
+    if (!requestedCreate) return
+    document
+      .getElementById('feishu-project-groups')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    setHighlighted(true)
+    const timer = window.setTimeout(() => setHighlighted(false), 2200)
+    return () => window.clearTimeout(timer)
+  }, [requestedCreate])
 
-  const startQr = async (existingAppId?: string | null) => {
+  const run = async (
+    action: (
+      daemon: NonNullable<ReturnType<typeof useWorkspaceStore.getState>['daemon']>
+    ) => Promise<unknown>
+  ) => {
     const daemon = useWorkspaceStore.getState().daemon
     if (!daemon) return
     setBusy(true)
     setError(null)
     try {
+      await action(daemon)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const startQr = (existingAppId?: string | null) =>
+    run(async (daemon) => {
       const { session } = await startConnectorAuthSession(daemon, 'feishu', {
         scope: 'global',
         existingAppId: existingAppId ?? null
       })
       useConnectorsStore.getState().applyAuthSession(session)
       setActiveSessionId(session.sessionId)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
-  const refreshQr = async () => {
-    const daemon = useWorkspaceStore.getState().daemon
-    if (!daemon || !activeSessionId) return
-    setBusy(true)
-    try {
+  const refreshQr = () =>
+    run(async (daemon) => {
+      if (!activeSessionId) return
       const { session } = await refreshConnectorAuthSession(daemon, 'feishu', activeSessionId)
       useConnectorsStore.getState().applyAuthSession(session)
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
-  const submitManual = async (input: {
-    appId: string
-    appSecret: string
-    domain: 'feishu' | 'lark'
-  }) => {
-    const daemon = useWorkspaceStore.getState().daemon
-    if (!daemon) return
-    setBusy(true)
-    setError(null)
-    try {
+  const submitManual = (input: { appId: string; appSecret: string; domain: 'feishu' | 'lark' }) =>
+    run(async (daemon) => {
       await connectConnectorBotManually(daemon, 'feishu', { scope: 'global', ...input })
       if (activeSessionId) {
         await cancelConnectorAuthSession(daemon, 'feishu', activeSessionId).catch(() => undefined)
         setActiveSessionId(null)
       }
       setManualOpen(false)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
-  const statusBadge = bot && (
-    <Badge
-      variant={
-        bot.status === 'connected' ? 'ready' : bot.status === 'error' ? 'destructive' : 'neutral'
-      }
-    >
-      <span className="size-1.5 rounded-full bg-current" />
-      {bot.status === 'connected'
-        ? `${t('connectors.connected', 'Connected')} · ${regionLabel}`
-        : t(`connectors.status_${bot.status}`, bot.status)}
-    </Badge>
-  )
   const qrActive = Boolean(activeSession && activeSession.status !== 'completed')
+  const qrPanelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (qrActive) qrPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [activeSessionId, qrActive])
 
   return (
     <>
-      <SettingsGroup title={t('connectors.feishuName', 'Feishu / Lark')} status={statusBadge}>
-        <FeishuDefaultBotRow
+      {showGuide && (
+        <FeishuPostScanGuide
+          chiefConnected={bot?.status === 'connected'}
+          qrActive={qrActive}
+          qrBusy={busy}
+          onStartQr={() => void startQr(bot?.externalAppId)}
+          chiefBotName={resolveFeishuChiefMentionName(bot, t('connectors.chiefBot', 'Chief Bot'))}
+          agentDirectoryReady={!directory.loading && !directory.error}
+          onDismiss={onDismissGuide}
+          onAddAgent={() => setPickerOpen(true)}
+          onCreateTopic={() =>
+            setRequestedCreate({
+              projectId: directory.projects.find(
+                (project) =>
+                  !overview.bindings.some(
+                    (binding) => binding.scope === 'project' && binding.projectId === project.id
+                  )
+              )?.id
+            })
+          }
+        />
+      )}
+      <SettingsGroup title={t('connectors.allFeishuBots', 'All Bots')}>
+        <FeishuChiefBotRow
           bot={bot}
           hasActiveQr={qrActive}
           busy={busy}
           onStartQr={(appId) => void startQr(appId)}
-          onDisconnect={(botId) => {
-            const daemon = useWorkspaceStore.getState().daemon
-            if (daemon) void deleteConnectorBot(daemon, 'feishu', botId)
-          }}
-          onToggleEnabled={(botId, enabled) => {
-            const daemon = useWorkspaceStore.getState().daemon
-            if (daemon) void updateConnectorBot(daemon, 'feishu', botId, { enabled })
-          }}
+          onDisconnect={(botId) =>
+            void run((daemon) => deleteConnectorBot(daemon, 'feishu', botId))
+          }
+          onToggleEnabled={(botId, enabled) =>
+            void run((daemon) => updateConnectorBot(daemon, 'feishu', botId, { enabled }))
+          }
+          onRecheck={(botId) => void run((daemon) => recheckConnectorBot(daemon, 'feishu', botId))}
         />
 
         {activeSession && qrActive && (
-          <div className="py-3">
+          <div ref={qrPanelRef} className="py-3">
             <ConnectorQrPanel
               status={activeSession.status}
               qrUrl={activeSession.qrUrl}
@@ -149,71 +170,55 @@ export function FeishuConnectorPanel({
           </div>
         )}
 
-        {bot && bot.missingRequiredScopes.length > 0 && (
-          <div className="py-3">
-            <ConnectorMissingScopesBanner
-              bot={bot}
-              busy={busy}
-              onRecheck={() => {
-                const daemon = useWorkspaceStore.getState().daemon
-                if (!daemon) return
-                setBusy(true)
-                void recheckConnectorBot(daemon, 'feishu', bot.id).finally(() => setBusy(false))
-              }}
-            />
+        <FeishuAgentBotsList
+          bots={overview.agentBots}
+          agentsById={directory.agentsById}
+          projectsById={directory.projectsById}
+          directoryReady={!directory.loading && !directory.error}
+          onAdd={() => setPickerOpen(true)}
+        />
+        {directory.error && (
+          <div className="flex items-center gap-2 py-2 text-xs text-destructive" role="alert">
+            {directory.error}
+            <Button variant="outline" size="xs" onClick={directory.refresh}>
+              {t('connectors.retry', 'Retry')}
+            </Button>
           </div>
         )}
-
-        <SettingsRow
-          label={t('connectors.mentionFreeTitle', 'Mention-free group replies')}
-          description={t(
-            'connectors.mentionFreeDesc',
-            'Allows replying in synced groups without @Bot. May require workspace admin approval.'
-          )}
-          control={
-            <Switch
-              aria-label={t('connectors.mentionFreeTitle', 'Mention-free group replies')}
-              checked={overview.settings.mentionFreeGroupReplies}
-              onCheckedChange={(checked) => {
-                const daemon = useWorkspaceStore.getState().daemon
-                if (daemon)
-                  void updateConnectorSettings(daemon, 'feishu', {
-                    mentionFreeGroupReplies: checked
-                  })
-              }}
-            />
-          }
-        />
-
-        <div>
-          <SettingsRow
-            label={t('connectors.manualCredentials', 'Manual credentials')}
-            description={t(
-              'connectors.manualCredentialsDesc',
-              'Enter an App ID and App Secret for an app your IT team created.'
-            )}
-            control={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={manualOpen ? 'secondary' : 'ghost'}
-                aria-expanded={manualOpen}
-                aria-label={t('connectors.manualCredentials', 'Manual credentials')}
-                title={t('connectors.manualCredentials', 'Manual credentials')}
-                onClick={() => setManualOpen((prev) => !prev)}
-              >
-                <Settings2 className="size-4" />
-              </Button>
-            }
-          />
-          {manualOpen && (
-            <div className="pb-3">
-              <ConnectorManualForm busy={busy} error={error} onSubmit={submitManual} />
-            </div>
-          )}
-        </div>
       </SettingsGroup>
+      {error && !manualOpen && (
+        <p className="text-xs text-destructive" role="alert">
+          {error}
+        </p>
+      )}
+      <FeishuProjectGroupsCard
+        overview={overview}
+        projects={directory.projects}
+        agentsById={directory.agentsById}
+        requestedCreate={requestedCreate}
+        highlighted={highlighted}
+      />
+      <FeishuConnectorPreferences
+        overview={overview}
+        manualOpen={manualOpen}
+        busy={busy}
+        error={error}
+        onToggleManual={() => setManualOpen((previous) => !previous)}
+        submitManual={submitManual}
+        onMentionFree={(mentionFreeGroupReplies) =>
+          void run((daemon) =>
+            updateConnectorSettings(daemon, 'feishu', { mentionFreeGroupReplies })
+          )
+        }
+      />
 
+      {pickerOpen && (
+        <AddAgentBotDialog
+          agents={directory.unboundActiveAgents}
+          projectsById={directory.projectsById}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
       <ConnectorAllowlistCard
         provider="feishu"
         allowlist={overview.allowlist}

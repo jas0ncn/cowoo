@@ -132,7 +132,7 @@ export function ConnectorAllowlistCard({
       {pairing && (
         <div className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
           <span className="text-foreground">
-            {t('connectors.pairingInstruction', 'DM this 6-digit code to your default Feishu Bot:')}
+            {t('connectors.pairingInstruction', 'DM this 6-digit code to Chief Bot:')}
           </span>
           <span className="select-text font-mono text-sm font-semibold tracking-widest text-brand-text">
             {pairing.code}

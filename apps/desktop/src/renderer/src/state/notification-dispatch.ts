@@ -110,7 +110,7 @@ export function buildNotificationCandidate(
               name: interaction.targetAgentName,
               defaultValue: 'Authorize Feishu Bot for @{{name}}'
             })
-          : t('connectors.authorizeDefaultBotTitle', 'Authorize Feishu Default Bot')
+          : t('connectors.authorizeDefaultBotTitle', 'Authorize Feishu Chief Bot')
         return {
           type: 'approval_required',
           dedupeKey: `connector_auth:${interaction.requestId}`,

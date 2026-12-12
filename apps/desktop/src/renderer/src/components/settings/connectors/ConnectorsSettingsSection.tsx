@@ -1,5 +1,5 @@
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -8,6 +8,9 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 import { SettingsSection } from '../SettingsGroup'
 import { ConnectorBrandIcon } from './ConnectorBrandIcon'
 import { FeishuConnectorPanel } from './FeishuConnectorPanel'
+
+const FEISHU_GUIDE_DISMISSED = 'cowoo.connectors.feishu.guideDismissed'
+const FEISHU_EMPTY_GUIDE_DISMISSED = 'cowoo.connectors.feishu.emptyGuideDismissed'
 
 const UPCOMING = [
   { brand: 'slack', name: 'Slack' },
@@ -20,20 +23,62 @@ export function ConnectorsSettingsSection() {
   const feishu = useConnectorsStore((s) => s.providers.feishu)
   const loaded = useConnectorsStore((s) => s.loaded)
   const loading = useConnectorsStore((s) => s.loading)
+  const chiefId = feishu?.defaultBot?.id
+  const [dismissedChiefId, setDismissedChiefId] = useState(() =>
+    localStorage.getItem(FEISHU_GUIDE_DISMISSED)
+  )
+  const [dismissedEmptyGuide, setDismissedEmptyGuide] = useState(
+    () => localStorage.getItem(FEISHU_EMPTY_GUIDE_DISMISSED) === 'true'
+  )
+  const guideExpanded =
+    Boolean(feishu) && (chiefId ? dismissedChiefId !== chiefId : !dismissedEmptyGuide)
+
+  useEffect(() => {
+    if (chiefId && dismissedEmptyGuide) {
+      localStorage.removeItem(FEISHU_EMPTY_GUIDE_DISMISSED)
+      setDismissedEmptyGuide(false)
+    }
+  }, [chiefId, dismissedEmptyGuide])
+
+  const setGuideVisibility = (expanded: boolean) => {
+    if (chiefId) {
+      if (expanded) localStorage.removeItem(FEISHU_GUIDE_DISMISSED)
+      else localStorage.setItem(FEISHU_GUIDE_DISMISSED, chiefId)
+      setDismissedChiefId(expanded ? null : chiefId)
+    } else {
+      if (expanded) localStorage.removeItem(FEISHU_EMPTY_GUIDE_DISMISSED)
+      else localStorage.setItem(FEISHU_EMPTY_GUIDE_DISMISSED, 'true')
+      setDismissedEmptyGuide(!expanded)
+    }
+  }
+
+  const agentBotCount = feishu?.agentBots.length ?? 0
   const error = useConnectorsStore((s) => s.error)
 
   useEffect(() => {
-    if (daemon && !loaded && !loading && !error) {
-      void useConnectorsStore.getState().hydrate(daemon)
-    }
-  }, [daemon, loaded, loading, error])
+    if (daemon) void useConnectorsStore.getState().hydrate(daemon)
+  }, [daemon])
 
   const handleRetry = () => {
     if (daemon) void useConnectorsStore.getState().hydrate(daemon)
   }
 
   return (
-    <SettingsSection title={t('settings.connectorsNav', 'Connectors')}>
+    <SettingsSection
+      title={t('settings.connectorsNav', 'Connectors')}
+      headerAction={
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={!feishu}
+          aria-expanded={guideExpanded}
+          aria-controls={guideExpanded ? 'feishu-setup-guide' : undefined}
+          onClick={() => setGuideVisibility(!guideExpanded)}
+        >
+          {t('connectors.setupGuide', 'Setup Guide')}
+        </Button>
+      }
+    >
       <section className="space-y-2.5">
         <h3 className="px-0.5 text-[15px] font-semibold leading-tight text-foreground">
           {t('connectors.channelsHeading', 'Channels')}
@@ -46,8 +91,16 @@ export function ConnectorsSettingsSection() {
             </span>
             <p className="mt-1 truncate text-xs text-muted-foreground">
               {feishu?.defaultBot
-                ? t('connectors.connected', 'Connected')
-                : t('connectors.notConnected', 'Not connected')}
+                ? t('connectors.connectedBotCount', {
+                    count: agentBotCount + 1,
+                    defaultValue: 'Connected · {{count}} bots'
+                  })
+                : agentBotCount > 0
+                  ? t('connectors.onlyAgentBots', {
+                      count: agentBotCount,
+                      defaultValue: '{{count}} Agent Bots'
+                    })
+                  : t('connectors.notConnected', 'Not connected')}
             </p>
           </div>
           {UPCOMING.map(({ brand, name }) => (
@@ -98,7 +151,13 @@ export function ConnectorsSettingsSection() {
         </div>
       )}
 
-      {feishu && <FeishuConnectorPanel overview={feishu} />}
+      {feishu && (
+        <FeishuConnectorPanel
+          overview={feishu}
+          showGuide={guideExpanded}
+          onDismissGuide={() => setGuideVisibility(false)}
+        />
+      )}
     </SettingsSection>
   )
 }

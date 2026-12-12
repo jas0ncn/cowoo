@@ -44,7 +44,7 @@ export function ConnectorAuthInteractionCard({
         name: interaction.targetAgentName,
         defaultValue: 'Authorize Feishu Bot for @{{name}}'
       })
-    : t('connectors.authorizeDefaultBotTitle', 'Authorize Feishu Default Bot')
+    : t('connectors.authorizeDefaultBotTitle', 'Authorize Feishu Chief Bot')
 
   const description = interaction.targetAgentName
     ? t('connectors.authorizeAgentBotDesc', {
@@ -54,7 +54,7 @@ export function ConnectorAuthInteractionCard({
       })
     : t(
         'connectors.authorizeDefaultBotDesc',
-        'Scan with Feishu mobile to create/bind your default Bot. Credentials are encrypted locally by Daemon and never enter chat history or LLM context.'
+        'Scan with Feishu mobile to authorize your Chief Bot.'
       )
 
   const handleRefresh = () => {

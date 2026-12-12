@@ -22,14 +22,11 @@ export function ProjectConnectorDialog() {
           <DialogTitle className="flex items-center gap-2">
             <Plug className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">
-              {project.name} · {t('settings.connectorsNav', 'Connectors')}
+              {project.name} · {t('connectors.feishuTopicGroup', 'Feishu Topic Group')}
             </span>
           </DialogTitle>
           <DialogDescription>
-            {t(
-              'connectors.projectDialogDesc',
-              'Connect a Feishu topic-message group to sync threads in this project.'
-            )}
+            {t('connectors.projectDialogDesc', 'Sync this project with a Feishu topic group.')}
           </DialogDescription>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">

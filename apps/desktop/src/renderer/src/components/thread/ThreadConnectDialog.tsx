@@ -12,7 +12,15 @@ import {
 } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
-import { connectThreadConnectorChannel } from '@/lib/daemon-client'
+import {
+  connectThreadConnectorChannel,
+  disconnectConnectorBinding,
+  updateConnectorBindingStatus
+} from '@/lib/daemon-client'
+import { buildConnectorBindingUrl } from '@/lib/connector-links'
+import { hasReadyFeishuBot, resolveThreadFeishuBinding } from '@/lib/thread-connector-state'
+import { ConnectorChatLink } from '@/components/settings/connectors/ConnectorChatLink'
+import { Badge } from '@/components/ui/badge'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -30,12 +38,29 @@ export function ThreadConnectDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const isTopicLinked = Boolean(feishu?.topicLinkedThreadIds.includes(thread.id))
-  const projectBinding = isTopicLinked
-    ? (feishu?.bindings.find((b) => b.scope === 'project' && b.projectId === thread.projectId) ??
-      null)
-    : null
-  const hasReadyBot = Boolean(feishu?.defaultBot || (feishu?.agentBots.length ?? 0) > 0)
+  const state = resolveThreadFeishuBinding(feishu, thread)
+  const binding = state.kind === 'none' ? null : state.binding
+  const hasReadyBot = hasReadyFeishuBot(feishu)
+  const paused = binding?.status === 'paused'
+
+  const manageBinding = async (action: 'pause' | 'resume' | 'disconnect') => {
+    const daemon = useWorkspaceStore.getState().daemon
+    if (!daemon || !binding) return
+    setBusy(true)
+    setError(null)
+    try {
+      if (action === 'disconnect') {
+        await disconnectConnectorBinding(daemon, binding.id)
+        onClose()
+      } else {
+        await updateConnectorBindingStatus(daemon, binding.id, action)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const handleConnect = async () => {
     const daemon = useWorkspaceStore.getState().daemon
@@ -56,22 +81,59 @@ export function ThreadConnectDialog({
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent showClose={!busy} className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('connectors.connectThreadTitle', 'Connect to channel')}</DialogTitle>
-          <DialogDescription>
-            {t(
-              'connectors.connectThreadDesc',
-              'Create a dedicated Feishu group synced with this task thread.'
-            )}
+          <DialogTitle>
+            {binding
+              ? t('connectors.manageFeishuGroup', 'Feishu Group')
+              : t('connectors.createFeishuGroup', 'Create Feishu Group')}
+          </DialogTitle>
+          <DialogDescription className={state.kind === 'standalone' ? 'sr-only' : undefined}>
+            {binding
+              ? state.kind === 'topic'
+                ? t('connectors.syncedViaProjectGroupNote', 'Synced via project topic group.')
+                : binding.groupName
+              : t(
+                  'connectors.connectThreadDesc',
+                  'Create a dedicated Feishu group synced with this task thread.'
+                )}
           </DialogDescription>
         </DialogHeader>
 
-        {projectBinding ? (
-          <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-            {t('connectors.syncedViaProjectGroupNote', 'Synced via project topic-message group.')}
-          </p>
+        {binding ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <ConnectorChatLink
+              label={binding.groupName}
+              url={buildConnectorBindingUrl(feishu, binding)}
+              tooltip={t('connectors.openInFeishu', 'Open in Feishu')}
+            />
+            <Badge variant={paused ? 'attention' : 'ready'}>
+              {paused ? t('connectors.paused', 'Paused') : t('connectors.active', 'Active')}
+            </Badge>
+            {state.kind === 'standalone' && (
+              <>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void manageBinding(paused ? 'resume' : 'pause')}
+                >
+                  {paused
+                    ? t('connectors.resumeSync', 'Resume Sync')
+                    : t('connectors.pauseSync', 'Pause Sync')}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void manageBinding('disconnect')}
+                >
+                  {t('connectors.disconnect', 'Disconnect')}
+                </Button>
+              </>
+            )}
+          </div>
         ) : !hasReadyBot ? (
           <div className="space-y-2 text-xs text-muted-foreground">
-            <p>{t('connectors.connectBotFirst', 'Connect a Feishu Bot in Settings first.')}</p>
+            <p>{t('connectors.createChiefFirst', 'Create Chief Bot in Settings first.')}</p>
             <Button
               type="button"
               size="xs"
@@ -93,25 +155,25 @@ export function ThreadConnectDialog({
                 disabled={busy}
               />
             </FormField>
-            {error && (
-              <p role="alert" className="text-xs text-destructive">
-                {error}
-              </p>
-            )}
           </div>
         )}
 
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
+            {binding ? t('common.close', 'Close') : t('common.cancel', 'Cancel')}
           </Button>
-          {!projectBinding && hasReadyBot && (
+          {!binding && hasReadyBot && (
             <Button
               type="button"
               disabled={busy || !groupName.trim()}
               onClick={() => void handleConnect()}
             >
-              {t('connectors.connectToFeishu', 'Connect to Feishu')}
+              {t('common.create', 'Create')}
             </Button>
           )}
         </DialogFooter>

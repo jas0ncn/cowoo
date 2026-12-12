@@ -23,7 +23,7 @@ export interface ConnectorsState {
   applyPairing(provider: ConnectorProviderId, pairing: ConnectorPairingSession | null): void
 }
 
-export const useConnectorsStore = create<ConnectorsState>((set) => ({
+export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
   providers: {},
   authSessions: {},
   pairingByProvider: {},
@@ -32,6 +32,7 @@ export const useConnectorsStore = create<ConnectorsState>((set) => ({
   error: null,
 
   async hydrate(daemon) {
+    const initialProviders = get().providers
     set({ loading: true, error: null })
     try {
       const { providers } = await fetchConnectors(daemon)
@@ -39,7 +40,14 @@ export const useConnectorsStore = create<ConnectorsState>((set) => ({
       for (const item of providers) {
         map[item.provider] = item
       }
-      set({ providers: map, loaded: true, loading: false, error: null })
+      set((state) => {
+        // A background identity refresh can broadcast before this HTTP snapshot arrives.
+        for (const overview of Object.values(state.providers)) {
+          const provider = overview.provider
+          if (overview !== initialProviders[provider]) map[provider] = overview
+        }
+        return { providers: map, loaded: true, loading: false, error: null }
+      })
     } catch (error) {
       set({
         loading: false,

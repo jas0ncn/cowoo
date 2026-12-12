@@ -1,3 +1,5 @@
+import { resolveThreadFeishuBinding } from '@/lib/thread-connector-state'
+import { useConnectorsStore } from '@/state/connectors-store'
 import type { Agent, Thread } from '@cowoo/shared'
 import { ContextMenu } from 'radix-ui'
 import { memo, useRef, useState } from 'react'
@@ -26,6 +28,9 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
   active: boolean
 }) {
   const [action, setAction] = useState<'rename' | 'delete' | 'archive-dirty' | null>(null)
+  const isConnectorBound = useConnectorsStore(
+    (s) => resolveThreadFeishuBinding(s.providers.feishu, thread).kind !== 'none'
+  )
   const [connectOpen, setConnectOpen] = useState(false)
   const [dirtyCount, setDirtyCount] = useState(0)
   const [title, setTitle] = useState(thread.title)
@@ -162,6 +167,7 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
           onTogglePin={() => void apply('pin')}
           onArchive={handleArchiveSelect}
           onUnarchive={() => void apply('unarchive')}
+          isConnectorBound={isConnectorBound}
           onSyncToChannel={() => setConnectOpen(true)}
           onDelete={() => setAction('delete')}
         />

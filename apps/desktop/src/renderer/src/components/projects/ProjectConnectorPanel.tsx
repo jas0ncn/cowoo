@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { buildConnectorBindingUrl } from '@/lib/connector-links'
+import { hasReadyFeishuBot } from '@/lib/thread-connector-state'
+import { buildConnectorBindingUrl, resolveFeishuChiefMentionName } from '@/lib/connector-links'
 import {
   connectProjectConnectorChannel,
   disconnectConnectorBinding,
@@ -20,14 +21,36 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 export function ProjectConnectorPanel({
   projectId,
   projectName,
-  onBeforeOpenSettings
+  onBeforeOpenSettings,
+  leadName,
+  inline = false,
+  onCancel
 }: {
   readonly projectId: string
   readonly projectName: string
+  readonly leadName?: string
+  readonly inline?: boolean
+  readonly onCancel?: () => void
   readonly onBeforeOpenSettings?: () => void
 }) {
   const { t } = useTranslation()
   const feishu = useConnectorsStore((s) => s.providers.feishu)
+  const workspaceLead = useWorkspaceStore((s) => {
+    const leadId = s.projects.find((project) => project.id === projectId)?.managerAgentId
+    return s.agentsByProject[projectId]?.find((agent) => agent.id === leadId)?.name
+  })
+  const rule = !inline && (
+    <p className="rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
+      {t('connectors.topicRule', {
+        bot: resolveFeishuChiefMentionName(
+          feishu?.defaultBot,
+          t('connectors.chiefBot', 'Chief Bot')
+        ),
+        lead: leadName ?? workspaceLead ?? t('connectors.projectLead', 'Lead'),
+        defaultValue: '1 Feishu topic = 1 Cowoo Thread. @{{bot}} routes to {{lead}}.'
+      })}
+    </p>
+  )
   const [groupName, setGroupName] = useState(`[Cowoo] ${projectName}`)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,7 +58,7 @@ export function ProjectConnectorPanel({
   const binding =
     feishu?.bindings.find((b) => b.scope === 'project' && b.projectId === projectId) ?? null
   const isActive = binding?.status === 'active'
-  const hasReadyBot = Boolean(feishu?.defaultBot || (feishu?.agentBots.length ?? 0) > 0)
+  const hasReadyBot = hasReadyFeishuBot(feishu)
 
   const runBindingAction = (action: 'pause' | 'resume' | 'disconnect') => {
     const daemon = useWorkspaceStore.getState().daemon
@@ -45,7 +68,8 @@ export function ProjectConnectorPanel({
       action === 'disconnect'
         ? disconnectConnectorBinding(daemon, binding.id)
         : updateConnectorBindingStatus(daemon, binding.id, action)
-    void task.finally(() => setBusy(false))
+    setError(null)
+    void task.catch((err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
 
   const handleConnect = async () => {
@@ -70,6 +94,7 @@ export function ProjectConnectorPanel({
   if (binding) {
     return (
       <div className="space-y-2">
+        {rule}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <Tooltip>
@@ -113,6 +138,11 @@ export function ProjectConnectorPanel({
           </div>
         </div>
 
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
         {binding.warning && (
           <div className="flex items-start gap-2 rounded-lg border border-status-attention/40 bg-status-attention/10 px-2.5 py-2 text-xs text-foreground">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-status-attention" />
@@ -125,8 +155,9 @@ export function ProjectConnectorPanel({
 
   if (!hasReadyBot) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>{t('connectors.connectBotFirst', 'Connect a Feishu Bot in Settings first.')}</span>
+      <div className="space-y-2 text-xs text-muted-foreground">
+        {rule}
+        <span>{t('connectors.createChiefFirst', 'Create Chief Bot in Settings first.')}</span>
         <Button
           type="button"
           size="xs"
@@ -144,21 +175,26 @@ export function ProjectConnectorPanel({
 
   return (
     <div className="space-y-2">
+      {rule}
       <label className="block space-y-1 text-xs text-muted-foreground">
         <span>{t('connectors.feishuGroupName', 'Feishu Group Name')}</span>
         <Input value={groupName} onChange={(e) => setGroupName(e.target.value)} disabled={busy} />
       </label>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] text-muted-foreground">
-          {t('connectors.topicMessageGroup', 'Topic-message group')}
-        </span>
+      <div className="flex items-center justify-end gap-2">
+        {onCancel && (
+          <Button type="button" size="xs" variant="ghost" disabled={busy} onClick={onCancel}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+        )}
         <Button
           type="button"
           size="xs"
           disabled={busy || !groupName.trim()}
           onClick={() => void handleConnect()}
         >
-          {t('connectors.connectToFeishu', 'Connect to Feishu')}
+          {inline
+            ? t('common.create', 'Create')
+            : t('connectors.createTopicGroup', 'Create Topic Group')}
         </Button>
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}

@@ -9,11 +9,15 @@ export function AgentConnectorDialog() {
   const { t } = useTranslation()
   const target = useUiShellStore((s) => s.agentConnector)
   const closeAgentConnector = useUiShellStore((s) => s.closeAgentConnector)
-  const agent = useWorkspaceStore((s) =>
-    target
-      ? (s.agentsByProject[target.projectId]?.find((item) => item.id === target.agentId) ?? null)
-      : null
+  const agent = useWorkspaceStore(
+    (s) =>
+      target?.agent ??
+      (target?.projectId
+        ? s.agentsByProject[target.projectId]?.find((item) => item.id === target.agentId)
+        : null)
   )
+
+  const firstProjectId = useWorkspaceStore((s) => s.projects[0]?.id)
 
   if (!target || !agent) return null
 
@@ -24,7 +28,7 @@ export function AgentConnectorDialog() {
           <DialogTitle className="flex items-center gap-2.5">
             <AgentAvatar agent={agent} size="sm" />
             <span className="truncate">
-              {agent.name} · {t('settings.connectorsNav', 'Connectors')}
+              {agent.name} · {t('connectors.feishuBot', 'Feishu Bot')}
             </span>
           </DialogTitle>
           <DialogDescription>
@@ -38,7 +42,7 @@ export function AgentConnectorDialog() {
           <AgentConnectorPanel
             key={`${target.projectId}/${agent.id}`}
             agent={agent}
-            currentProjectId={target.projectId}
+            currentProjectId={target.projectId ?? firstProjectId ?? ''}
           />
         </div>
       </DialogContent>

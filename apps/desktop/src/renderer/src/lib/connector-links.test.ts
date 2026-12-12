@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildConnectorBindingUrl,
   buildConnectorBotChatUrl,
-  resolveConnectorBindingDomain
+  resolveConnectorBindingDomain,
+  resolveFeishuChiefMentionName
 } from './connector-links'
 
 function makeBot(overrides: Partial<ConnectorBotSummary> = {}): ConnectorBotSummary {
@@ -81,16 +82,26 @@ describe('connector-links', () => {
     ).toBeNull()
   })
 
+  it('uses a connected Chief Bot display name and otherwise keeps the localized role', () => {
+    const role = 'Localized Chief Bot'
+    expect(resolveFeishuChiefMentionName(makeBot({ botName: ' Cowoo Bot ' }), role)).toBe(
+      'Cowoo Bot'
+    )
+    expect(resolveFeishuChiefMentionName(makeBot({ botName: '  ' }), role)).toBe(role)
+    expect(resolveFeishuChiefMentionName(makeBot({ status: 'error' }), role)).toBe(role)
+    expect(resolveFeishuChiefMentionName(null, role)).toBe(role)
+  })
+
   it('builds 1:1 bot AppLink only when botOpenId is present', () => {
-    expect(buildConnectorBotChatUrl('feishu', { domain: 'feishu', botOpenId: 'ou_bot_123' })).toBe(
+    expect(buildConnectorBotChatUrl('feishu', makeBot({ botOpenId: 'ou_bot_123' }))).toBe(
       'https://applink.feishu.cn/client/chat/open?openId=ou_bot_123'
     )
 
-    expect(buildConnectorBotChatUrl('feishu', { domain: 'lark', botOpenId: 'ou_lark_bot' })).toBe(
-      'https://applink.larksuite.com/client/chat/open?openId=ou_lark_bot'
-    )
+    expect(
+      buildConnectorBotChatUrl('feishu', makeBot({ domain: 'lark', botOpenId: 'ou_lark_bot' }))
+    ).toBe('https://applink.larksuite.com/client/chat/open?openId=ou_lark_bot')
 
-    expect(buildConnectorBotChatUrl('feishu', { domain: 'feishu' })).toBeNull()
+    expect(buildConnectorBotChatUrl('feishu', makeBot())).toBeNull()
     expect(buildConnectorBotChatUrl('feishu', { domain: 'feishu', botOpenId: '' })).toBeNull()
   })
 })

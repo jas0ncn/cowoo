@@ -1,4 +1,5 @@
 import type {
+  Agent,
   ConnectorAuthSession,
   ConnectorBotScope,
   ConnectorBotSummary,
@@ -10,6 +11,9 @@ import type {
   DaemonRuntimeInfo
 } from '@cowoo/shared'
 import { daemonFetch } from './daemon-client'
+
+export const fetchAllAgents = (daemon: DaemonRuntimeInfo) =>
+  daemonFetch<{ agents: Agent[] }>(daemon, '/api/agents')
 
 export const fetchConnectors = (daemon: DaemonRuntimeInfo) =>
   daemonFetch<{ providers: ConnectorProviderOverview[] }>(daemon, '/api/connectors')

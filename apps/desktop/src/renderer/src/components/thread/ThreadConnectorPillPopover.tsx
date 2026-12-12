@@ -1,3 +1,4 @@
+import { resolveThreadFeishuBinding } from '@/lib/thread-connector-state'
 import type { Agent, Thread } from '@cowoo/shared'
 import { Pause, Play } from 'lucide-react'
 import { useState } from 'react'
@@ -59,17 +60,11 @@ export function ThreadConnectorPillPopover({
 
   if (!thread) return null
 
-  const threadBinding = feishu.bindings.find(
-    (b) => b.scope === 'thread' && b.threadId === thread.id
-  )
-  const isTopicLinked = feishu.topicLinkedThreadIds.includes(thread.id)
-  const projectBinding = isTopicLinked
-    ? feishu.bindings.find((b) => b.scope === 'project' && b.projectId === projectId)
-    : undefined
-  const binding = threadBinding ?? projectBinding
-  if (!binding) return null
+  const state = resolveThreadFeishuBinding(feishu, thread)
+  if (state.kind === 'none') return null
 
-  const isViaProject = !threadBinding && Boolean(projectBinding)
+  const { binding } = state
+  const isViaProject = state.kind === 'topic'
   const isPaused = binding.status === 'paused'
 
   const togglePause = () => {

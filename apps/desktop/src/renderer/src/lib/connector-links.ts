@@ -6,8 +6,13 @@ import type {
   ConnectorRegion
 } from '@cowoo/shared'
 
-export type ConnectorBotLinkTarget = Pick<ConnectorBotSummary, 'domain'> & {
-  readonly botOpenId?: string | null
+export type ConnectorBotLinkTarget = Pick<ConnectorBotSummary, 'domain' | 'botOpenId'>
+
+export function resolveFeishuChiefMentionName(
+  chief: ConnectorBotSummary | null | undefined,
+  fallback: string
+): string {
+  return (chief?.status === 'connected' && chief.botName.trim()) || fallback
 }
 
 function feishuAppLinkHost(domain: ConnectorRegion | undefined): string {

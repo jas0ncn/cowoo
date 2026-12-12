@@ -48,6 +48,7 @@ export function AgentConnectorPanel({
 
   const bot = feishu?.agentBots.find((b) => b.agentId === agent.id) ?? null
   const activeSession = sessionId ? (authSessions[sessionId] ?? null) : null
+  const qrActive = Boolean(activeSession && activeSession.status !== 'completed')
   const isGlobalAgent = agent.scope === 'global'
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export function AgentConnectorPanel({
       const { session } = await startConnectorAuthSession(daemon, 'feishu', {
         scope: 'agent',
         agentId: agent.id,
-        defaultProjectId: isGlobalAgent ? defaultProjectId : null,
+        defaultProjectId: isGlobalAgent ? defaultProjectId || null : null,
         existingAppId: bot?.externalAppId ?? null
       })
       useConnectorsStore.getState().applyAuthSession(session)
@@ -77,7 +78,7 @@ export function AgentConnectorPanel({
 
   return (
     <div className="space-y-3">
-      {isGlobalAgent && (
+      {isGlobalAgent && projects.length > 0 && (
         <label className="block space-y-1 text-xs text-muted-foreground">
           <span>{t('connectors.defaultDirectProject', 'Default Direct-Chat Project')}</span>
           <Select
@@ -88,7 +89,7 @@ export function AgentConnectorPanel({
               if (daemon && bot) {
                 void updateConnectorBot(daemon, 'feishu', bot.id, {
                   defaultProjectId: nextProjectId
-                })
+                }).catch((err: Error) => setError(err.message))
               }
             }}
           >
@@ -106,67 +107,88 @@ export function AgentConnectorPanel({
         </label>
       )}
 
-      {bot ? (
+      {bot && (
         <AgentConnectedBotCard
           bot={bot}
+          agentName={agent.name}
+          archived={agent.archivedAt != null}
+          onReauthorize={() => void startQr()}
+          onToggleEnabled={(enabled) => {
+            const daemon = useWorkspaceStore.getState().daemon
+            if (daemon)
+              void updateConnectorBot(daemon, 'feishu', bot.id, { enabled }).catch((err: Error) =>
+                setError(err.message)
+              )
+          }}
           busy={busy}
           onDisconnect={() => {
             const daemon = useWorkspaceStore.getState().daemon
-            if (daemon) void deleteConnectorBot(daemon, 'feishu', bot.id)
+            if (daemon)
+              void deleteConnectorBot(daemon, 'feishu', bot.id).catch((err: Error) =>
+                setError(err.message)
+              )
           }}
           onRecheck={() => {
             const daemon = useWorkspaceStore.getState().daemon
-            if (daemon) void recheckConnectorBot(daemon, 'feishu', bot.id)
+            if (daemon)
+              void recheckConnectorBot(daemon, 'feishu', bot.id).catch((err: Error) =>
+                setError(err.message)
+              )
           }}
         />
-      ) : (
-        <div className="space-y-2.5">
-          {activeSession && activeSession.status !== 'completed' ? (
-            <ConnectorQrPanel
-              compact
-              status={activeSession.status}
-              qrUrl={activeSession.qrUrl}
-              expiresAt={activeSession.expiresAt}
-              errorMessage={activeSession.errorMessage}
-              title={t('connectors.connectAgentQrTitle', {
-                name: agent.name,
-                defaultValue: 'Connect Feishu Bot for @{{name}}'
-              })}
-              description={t(
-                'connectors.connectFeishuDesc',
-                'Scan with Feishu / Lark mobile to create your Bot, enable WebSocket, and pair your account in one step.'
-              )}
-              busy={busy}
-              onRefresh={() => {
-                const daemon = useWorkspaceStore.getState().daemon
-                if (daemon && sessionId) {
-                  void refreshConnectorAuthSession(daemon, 'feishu', sessionId)
-                }
-              }}
-            />
-          ) : variant === 'page' ? (
-            <AgentConnectorEmptyState
-              agentName={agent.name}
-              busy={busy}
-              manualOpen={manualOpen}
-              onConnect={() => void startQr()}
-              onToggleManual={() => setManualOpen((prev) => !prev)}
-            />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button type="button" size="xs" disabled={busy} onClick={() => void startQr()}>
-                <QrCode className="size-3.5" />
-                {t('connectors.connectWithQr', 'Connect with Feishu QR')}
-              </Button>
-              <button
-                type="button"
-                onClick={() => setManualOpen((prev) => !prev)}
-                className="text-xs text-muted-foreground hover:text-foreground"
-              >
-                {t('connectors.manualCredentials', 'Manual credentials')}
-              </button>
-            </div>
+      )}
+      {activeSession && qrActive && (
+        <ConnectorQrPanel
+          compact
+          status={activeSession.status}
+          qrUrl={activeSession.qrUrl}
+          expiresAt={activeSession.expiresAt}
+          errorMessage={activeSession.errorMessage}
+          title={t('connectors.connectAgentQrTitle', {
+            name: agent.name,
+            defaultValue: 'Connect Feishu Bot for @{{name}}'
+          })}
+          description={t(
+            'connectors.connectFeishuDesc',
+            'Scan with Feishu / Lark mobile to create your Bot, enable WebSocket, and pair your account in one step.'
           )}
+          busy={busy}
+          onRefresh={() => {
+            const daemon = useWorkspaceStore.getState().daemon
+            if (daemon && sessionId) {
+              void refreshConnectorAuthSession(daemon, 'feishu', sessionId)
+                .then(({ session }) => useConnectorsStore.getState().applyAuthSession(session))
+                .catch((err: Error) => setError(err.message))
+            }
+          }}
+        />
+      )}
+      {!bot && (
+        <div className="space-y-2.5">
+          {!qrActive &&
+            (variant === 'page' ? (
+              <AgentConnectorEmptyState
+                agentName={agent.name}
+                busy={busy}
+                manualOpen={manualOpen}
+                onConnect={() => void startQr()}
+                onToggleManual={() => setManualOpen((prev) => !prev)}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button type="button" size="xs" disabled={busy} onClick={() => void startQr()}>
+                  <QrCode className="size-3.5" />
+                  {t('connectors.createViaQr', 'Create via QR')}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setManualOpen((prev) => !prev)}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  {t('connectors.manualCredentials', 'Manual credentials')}
+                </button>
+              </div>
+            ))}
 
           {manualOpen && (
             <ConnectorManualForm
@@ -181,7 +203,7 @@ export function AgentConnectorPanel({
                   await connectConnectorBotManually(daemon, 'feishu', {
                     scope: 'agent',
                     agentId: agent.id,
-                    defaultProjectId: isGlobalAgent ? defaultProjectId : null,
+                    defaultProjectId: isGlobalAgent ? defaultProjectId || null : null,
                     ...creds
                   })
                   setManualOpen(false)
@@ -193,8 +215,12 @@ export function AgentConnectorPanel({
               }}
             />
           )}
-          {error && !manualOpen && <p className="text-xs text-destructive">{error}</p>}
         </div>
+      )}
+      {error && (!manualOpen || bot) && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
       )}
     </div>
   )

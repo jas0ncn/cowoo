@@ -4,6 +4,7 @@ import { ContextMenu } from 'radix-ui'
 import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ProjectActionDialog, type ProjectAction } from '@/components/projects/ProjectActionDialog'
+import { useConnectorsStore } from '@/state/connectors-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { cn } from '@/lib/class-names'
 
@@ -15,6 +16,12 @@ export function ProjectContextMenu({
   children: ReactElement
 }) {
   const { t } = useTranslation()
+  const isConnectorBound = useConnectorsStore(
+    (state) =>
+      state.providers.feishu?.bindings.some(
+        (binding) => binding.scope === 'project' && binding.projectId === project.id
+      ) ?? false
+  )
   const [action, setAction] = useState<ProjectAction | null>(null)
   const primaryItems = [
     ['edit', Settings2],
@@ -50,7 +57,9 @@ export function ProjectContextMenu({
               onSelect={() => useUiShellStore.getState().openProjectConnector(project.id)}
             >
               <Plug className="size-3.5" />
-              {t('settings.connectorsNav', 'Connectors')}
+              {isConnectorBound
+                ? t('connectors.feishuTopicGroup', 'Feishu Topic Group')
+                : t('connectors.createFeishuTopicGroup', 'Create Feishu Topic Group')}
             </ContextMenu.Item>
             <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
             <ContextMenu.Item
