@@ -262,7 +262,7 @@ it('resolves tree paths from the same cwd used by private chats and task threads
       )
     const expectSameFile = async (currentThread: typeof thread, mount: string, target: string) => {
       const currentProject = repository.getProjectById(currentThread.projectId)!
-      const workspace = fileWorkspace(deps.paths, currentProject, currentThread)
+      const workspace = await fileWorkspace(deps.paths, currentProject, currentThread)
       const entry = (await listWorkspaceDirectory(workspace, mount)).find(
         (item) => item.name === 'example.txt'
       )
@@ -333,7 +333,7 @@ it('resolves tree paths from the same cwd used by private chats and task threads
     await expectSameFile(multiWorktree, 'ui', uiWorktree)
     expect(
       await listWorkspaceDirectory(
-        fileWorkspace(deps.paths, repository.getProjectById(project.id)!, multiWorktree),
+        await fileWorkspace(deps.paths, repository.getProjectById(project.id)!, multiWorktree),
         ''
       )
     ).toMatchObject([{ path: 'api' }, { path: 'ui' }])

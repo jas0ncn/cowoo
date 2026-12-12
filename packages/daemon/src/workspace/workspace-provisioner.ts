@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
+import { opendir } from 'node:fs/promises'
+import { existsSync, mkdirSync, opendirSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import type { ProjectRepo, WorkspaceMode } from '@cowoo/shared'
 import {
@@ -46,10 +47,36 @@ export function assertWorkspaceModeRepos(mode: WorkspaceMode, repos: readonly Pr
   }
 }
 
+function isProjectContent(name: string): boolean {
+  return name !== '.git' && name !== '.DS_Store'
+}
+
+export async function scanProjectContent(paths: readonly string[]): Promise<boolean> {
+  for (const path of paths) {
+    try {
+      const directory = await opendir(path)
+      for await (const entry of directory) {
+        if (isProjectContent(entry.name)) return true
+      }
+    } catch {
+      return true
+    }
+  }
+  return false
+}
+
 export function hasProjectContent(repos: readonly ProjectRepo[]): boolean {
   return repos.some((repo) => {
     try {
-      return readdirSync(repo.path).some((name) => name !== '.git' && name !== '.DS_Store')
+      const directory = opendirSync(repo.path)
+      try {
+        for (let entry = directory.readSync(); entry; entry = directory.readSync()) {
+          if (isProjectContent(entry.name)) return true
+        }
+        return false
+      } finally {
+        directory.closeSync()
+      }
     } catch {
       // Let the Manager report an unreadable linked directory during its review.
       return true

@@ -1,12 +1,7 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync
-} from 'node:fs'
+import { open, readdir, realpath, stat } from 'node:fs/promises'
+import { StringDecoder } from 'node:string_decoder'
+import { isWithinRoot } from './project-directory.js'
+import { existsSync, mkdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { ProjectSubdirectory } from '@cowoo/shared'
 import { threadWorkspaceDir, type CowooPaths } from '../paths/cowoo-paths.js'
@@ -37,15 +32,11 @@ const MAX_SCAN_DEPTH = 3
 const MAX_SCAN_RESULTS = 150
 const ANCESTOR_INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
 const MAX_INSTRUCTION_FILE_BYTES = 16 * 1024
+const TRUNCATION_MARKER = '\n...(truncated)'
 const MAX_TOTAL_INSTRUCTION_BYTES = 32 * 1024
 
 function toPosix(p: string): string {
   return sep === '\\' ? p.split(sep).join('/') : p
-}
-
-function isWithinRoot(canonicalRoot: string, canonicalTarget: string): boolean {
-  const rel = relative(canonicalRoot, canonicalTarget)
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
 function hasInvalidPathChar(segment: string): boolean {
@@ -96,8 +87,8 @@ export function resolveLocalThreadSubpath(
     if (!existsSync(targetAbs)) {
       throw new Error('Selected folder does not exist.')
     }
-    const stat = statSync(targetAbs)
-    if (!stat.isDirectory()) {
+    const info = statSync(targetAbs)
+    if (!info.isDirectory()) {
       throw new Error('Selected path is not a folder.')
     }
     const canonicalTarget = realpathSync(targetAbs)
@@ -192,65 +183,67 @@ export function removeLocalThreadWorkspace(paths: CowooPaths, threadId: string):
   }
 }
 
-export function listProjectSubdirectories(
+export async function listProjectSubdirectories(
   projectRoot: string,
   query?: string
-): ProjectSubdirectory[] {
-  if (!existsSync(projectRoot) || !statSync(projectRoot).isDirectory()) return []
-  const canonicalRoot = realpathSync(resolve(projectRoot))
+): Promise<ProjectSubdirectory[]> {
+  const canonicalRoot = await realpath(projectRoot).catch(() => null)
+  if (!canonicalRoot) return []
   const q = query?.trim().toLowerCase() ?? ''
-  const visited = new Set<string>([canonicalRoot])
+  const visited = new Set([canonicalRoot])
   const results: ProjectSubdirectory[] = []
 
-  const walk = (dir: string, relPrefix: string, depth: number): void => {
-    if (depth > MAX_SCAN_DEPTH || results.length >= MAX_SCAN_RESULTS) return
-    let entries
-    try {
-      entries = readdirSync(dir, { withFileTypes: true })
-    } catch {
-      return
+  const walk = async (dir: string, prefix: string, depth: number): Promise<void> => {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    if (prefix && (!q || prefix.toLowerCase().includes(q))) {
+      const itemCount = entries.reduce(
+        (count, entry) => count + Number(!entry.name.startsWith('.')),
+        0
+      )
+      results.push({ subpath: prefix, itemCount })
     }
-    const subdirs = entries
-      .filter((entry) => !entry.name.startsWith('.') && !IGNORED_SUBDIRS.has(entry.name))
+    if (depth >= MAX_SCAN_DEPTH || results.length >= MAX_SCAN_RESULTS) return
+    const children = entries
+      .filter(
+        (entry) =>
+          (entry.isDirectory() || entry.isSymbolicLink()) &&
+          !entry.name.startsWith('.') &&
+          !IGNORED_SUBDIRS.has(entry.name)
+      )
       .toSorted((a, b) => a.name.localeCompare(b.name))
-
-    for (const entry of subdirs) {
-      if (results.length >= MAX_SCAN_RESULTS) return
-      const fullPath = join(dir, entry.name)
-      let isDir = entry.isDirectory()
-      if (entry.isSymbolicLink()) {
-        try {
-          isDir = statSync(fullPath).isDirectory()
-        } catch {
-          continue
-        }
-      }
-      if (!isDir) continue
-      let canonicalChild: string
-      try {
-        canonicalChild = realpathSync(fullPath)
-      } catch {
-        continue
-      }
-      if (!isWithinRoot(canonicalRoot, canonicalChild) || visited.has(canonicalChild)) continue
-      visited.add(canonicalChild)
-
-      const subpath = relPrefix ? `${relPrefix}/${entry.name}` : entry.name
-      if (!q || subpath.toLowerCase().includes(q)) {
-        let itemCount = 0
-        try {
-          itemCount = readdirSync(fullPath).filter((name) => !name.startsWith('.')).length
-        } catch {
-          itemCount = 0
-        }
-        results.push({ subpath, itemCount })
-      }
-      walk(fullPath, subpath, depth + 1)
+    for (const entry of children) {
+      if (results.length >= MAX_SCAN_RESULTS) break
+      const child = await realpath(join(dir, entry.name)).catch(() => null)
+      if (!child || !isWithinRoot(canonicalRoot, child) || visited.has(child)) continue
+      if (entry.isSymbolicLink() && !(await stat(child).catch(() => null))?.isDirectory()) continue
+      visited.add(child)
+      const path = prefix ? prefix + '/' + entry.name : entry.name
+      if (depth + 1 === MAX_SCAN_DEPTH && !path.toLowerCase().includes(q)) continue
+      await walk(child, path, depth + 1)
     }
   }
-
-  walk(canonicalRoot, '', 1)
+  await walk(canonicalRoot, '', 0)
   return results
+}
+
+async function readInstruction(file: string, limit: number): Promise<string> {
+  const handle = await open(file, 'r')
+  try {
+    const buffer = Buffer.alloc(limit + 1)
+    let size = 0
+    while (size < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, size, buffer.length - size, null)
+      if (!bytesRead) break
+      size += bytesRead
+    }
+    if (size <= limit) return buffer.toString('utf8', 0, size).trim()
+    const prefix = new StringDecoder('utf8')
+      .write(buffer.subarray(0, limit - TRUNCATION_MARKER.length))
+      .trim()
+    return prefix ? prefix + TRUNCATION_MARKER : ''
+  } finally {
+    await handle.close()
+  }
 }
 
 export interface InheritedProjectInstruction {
@@ -262,12 +255,12 @@ export interface InheritedProjectInstruction {
  * Reads AGENTS.md / CLAUDE.md from ancestor directories (projectRoot down to parent of subpath),
  * excluding the target subdirectory itself so engines don't see duplicate instructions.
  */
-export function readInheritedProjectInstructions(
+export async function readInheritedProjectInstructions(
   projectRoot: string,
   subpath: string
-): InheritedProjectInstruction[] {
-  if (!existsSync(projectRoot)) return []
-  const canonicalRoot = realpathSync(resolve(projectRoot))
+): Promise<InheritedProjectInstruction[]> {
+  const canonicalRoot = await realpath(projectRoot).catch(() => null)
+  if (!canonicalRoot) return []
   const segments = validateRelativeSegments(subpath)
   if (segments.length === 0) return []
 
@@ -283,25 +276,19 @@ export function readInheritedProjectInstructions(
   for (const prefix of ancestorPrefixes) {
     const dirAbs = prefix ? join(canonicalRoot, prefix) : canonicalRoot
     for (const fileName of ANCESTOR_INSTRUCTION_FILES) {
-      if (totalBytes >= MAX_TOTAL_INSTRUCTION_BYTES) return out
+      if (MAX_TOTAL_INSTRUCTION_BYTES - totalBytes <= TRUNCATION_MARKER.length) return out
       const candidate = join(dirAbs, fileName)
-      if (!existsSync(candidate)) continue
       try {
-        const canonicalFile = realpathSync(candidate)
+        const canonicalFile = await realpath(candidate)
         if (!isWithinRoot(canonicalRoot, canonicalFile)) continue
-        const info = statSync(canonicalFile)
+        const info = await stat(canonicalFile)
         if (!info.isFile() || info.size === 0) continue
         const remaining = Math.min(
           MAX_INSTRUCTION_FILE_BYTES,
           MAX_TOTAL_INSTRUCTION_BYTES - totalBytes
         )
-        const raw = readFileSync(canonicalFile, 'utf8')
-        const trimmed = raw.trim()
-        if (!trimmed) continue
-        const clipped =
-          Buffer.byteLength(trimmed, 'utf8') > remaining
-            ? `${trimmed.slice(0, Math.max(0, remaining - 60))}\n...(truncated)`
-            : trimmed
+        const clipped = await readInstruction(canonicalFile, remaining)
+        if (!clipped || Buffer.byteLength(clipped) > remaining) continue
         totalBytes += Buffer.byteLength(clipped, 'utf8')
         out.push({
           relativePath: prefix ? `${prefix}/${fileName}` : fileName,

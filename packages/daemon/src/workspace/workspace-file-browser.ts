@@ -20,7 +20,7 @@ export { fileWorkspace }
 
 const maxPreviewBytes = 2 * 1024 * 1024
 
-export type FileWorkspace = ReturnType<typeof fileWorkspace>
+export type FileWorkspace = Awaited<ReturnType<typeof fileWorkspace>>
 
 async function workspacePath(workspace: FileWorkspace, canonical: string): Promise<string | null> {
   for (const mount of workspace.mounts) {

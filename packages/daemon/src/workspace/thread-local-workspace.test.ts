@@ -123,7 +123,7 @@ describe('thread-local-workspace', () => {
     expect(existsSync(join(target, 'notes.md'))).toBe(true)
   })
 
-  it('reads ancestor AGENTS.md and CLAUDE.md while excluding the target subdir itself', () => {
+  it('reads ancestor AGENTS.md and CLAUDE.md while excluding the target subdir itself', async () => {
     const base = makeTempDir('cowoo-inherit-')
     const projectRoot = join(base, 'proj')
     mkdirSync(join(projectRoot, 'research', 'video'), { recursive: true })
@@ -132,7 +132,7 @@ describe('thread-local-workspace', () => {
     writeFileSync(join(projectRoot, 'research', 'AGENTS.md'), 'Research rules')
     writeFileSync(join(projectRoot, 'research', 'video', 'AGENTS.md'), 'Local video rules')
 
-    const inherited = readInheritedProjectInstructions(projectRoot, 'research/video')
+    const inherited = await readInheritedProjectInstructions(projectRoot, 'research/video')
     expect(inherited.map((item) => item.relativePath)).toEqual([
       'AGENTS.md',
       'CLAUDE.md',
@@ -141,7 +141,23 @@ describe('thread-local-workspace', () => {
     expect(inherited[0]?.content).toBe('Root agent rules')
   })
 
-  it('lists project subdirectories while skipping ignored build/hidden folders', () => {
+  it('bounds inherited instructions by UTF-8 bytes without splitting characters', async () => {
+    const root = makeTempDir('cowoo-instructions-')
+    mkdirSync(join(root, 'nested'))
+    const content = '\u{1F600}'.repeat(20000)
+    writeFileSync(join(root, 'AGENTS.md'), content)
+    writeFileSync(join(root, 'CLAUDE.md'), content)
+    writeFileSync(join(root, 'nested', 'AGENTS.md'), 'Extra rules')
+    const items = await readInheritedProjectInstructions(root, 'nested/work')
+    expect(items).toHaveLength(2)
+    for (const item of items) {
+      expect(Buffer.byteLength(item.content)).toBeLessThanOrEqual(16 * 1024)
+      expect(item.content).toContain('...(truncated)')
+      expect(item.content).not.toContain('\uFFFD')
+    }
+  })
+
+  it('lists project subdirectories while skipping ignored build/hidden folders', async () => {
     const base = makeTempDir('cowoo-subdirs-')
     const projectRoot = join(base, 'proj')
     mkdirSync(join(projectRoot, 'apps', 'desktop'), { recursive: true })
@@ -149,11 +165,14 @@ describe('thread-local-workspace', () => {
     mkdirSync(join(projectRoot, '.git', 'refs'), { recursive: true })
     writeFileSync(join(projectRoot, 'apps', 'desktop', 'index.ts'), 'export {}')
 
-    const all = listProjectSubdirectories(projectRoot)
+    const outside = makeTempDir('cowoo-outside-')
+    mkdirSync(join(outside, '.git'))
+    symlinkSync(outside, join(projectRoot, 'external'), 'dir')
+    const all = await listProjectSubdirectories(projectRoot)
     expect(all.map((d) => d.subpath)).toEqual(['apps', 'apps/desktop'])
     expect(all[1]?.itemCount).toBe(1)
 
-    const filtered = listProjectSubdirectories(projectRoot, 'desk')
+    const filtered = await listProjectSubdirectories(projectRoot, 'desk')
     expect(filtered.map((d) => d.subpath)).toEqual(['apps/desktop'])
   })
 
@@ -198,12 +217,19 @@ describe('thread-local-workspace', () => {
       updatedAt: 1
     }
 
-    const ws = fileWorkspace(paths, project, thread)
+    const ws = await fileWorkspace(paths, project, thread)
     expect(ws.root).toBe(threadWorkspaceDir(paths, 't1'))
     expect(ws.mounts).toEqual([{ name: 'desktop', path: join(repoRoot, 'apps/desktop') }])
 
     const status = await collectThreadGitStatus(project, thread)
     expect(status.totalFiles).toBe(1)
     expect(status.repos[0]?.unstaged.map((f) => f.path)).toEqual(['apps/desktop/a.ts'])
+
+    const external = makeTempDir('cowoo-redirect-')
+    mkdirSync(join(external, '.git'))
+    rmSync(join(repoRoot, 'apps', 'desktop'), { recursive: true })
+    symlinkSync(external, join(repoRoot, 'apps', 'desktop'), 'dir')
+    await expect(fileWorkspace(paths, project, thread)).rejects.toThrow('project subdirectory')
+    expect((await collectThreadGitStatus(project, thread)).repos).toEqual([])
   })
 })

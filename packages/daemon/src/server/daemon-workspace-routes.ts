@@ -25,7 +25,7 @@ import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.j
 import { projectFamiliarizationPrompt } from '../agents/project-manager.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { listProjectSubdirectories } from '../workspace/thread-local-workspace.js'
-import { hasProjectContent } from '../workspace/workspace-provisioner.js'
+import { scanProjectContent } from '../workspace/workspace-provisioner.js'
 
 const UpdateAgentMemoryBodySchema = z.object({
   scopeSummary: z.string().max(160).optional(),
@@ -56,7 +56,7 @@ export function registerWorkspaceRoutes(
     return c.json({ projects: repository.listProjects() })
   })
 
-  app.get('/api/projects/:projectId/subdirectories', (c) => {
+  app.get('/api/projects/:projectId/subdirectories', async (c) => {
     const project = repository.getProjectById(c.req.param('projectId'))
     if (!project) return c.json({ error: 'Project not found' }, 404)
     const rootRepo = project.repos[0]
@@ -65,7 +65,7 @@ export function registerWorkspaceRoutes(
     return c.json({
       rootPath: rootRepo.path,
       rootName: rootRepo.name,
-      subdirectories: listProjectSubdirectories(rootRepo.path, query)
+      subdirectories: await listProjectSubdirectories(rootRepo.path, query)
     })
   })
 
@@ -77,8 +77,11 @@ export function registerWorkspaceRoutes(
       return c.json({ error: parsed.error.flatten() }, 400)
     }
     try {
-      const engine = await deps.selectManagerEngine()
-      return c.json(repository.createProjectWithManager(parsed.data, engine), 201)
+      const [engine, hasContent] = await Promise.all([
+        deps.selectManagerEngine(),
+        scanProjectContent(parsed.data.repoPaths)
+      ])
+      return c.json(repository.createProjectWithManager(parsed.data, engine, hasContent), 201)
     } catch (error) {
       if (error instanceof ProjectAlreadyExistsError) return c.json({ error: error.message }, 409)
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
@@ -99,6 +102,7 @@ export function registerWorkspaceRoutes(
     if (!manager) return c.json({ error: 'Project lead not found' }, 404)
     const thread = repository.getOrCreateDirectThread(project.id, manager.id)
     if (!thread) return c.json({ error: 'Project lead thread not found' }, 404)
+    const hasContent = await scanProjectContent(project.repos.map((repo) => repo.path))
     // The welcome is a completed agent message without a completion timestamp.
     const hasStarted = deps.turnRunner
       .listThreadMessages(thread.id, 2)
@@ -108,7 +112,7 @@ export function registerWorkspaceRoutes(
           message.status !== 'done' ||
           message.completedAt !== null
       )
-    if (!hasStarted && hasProjectContent(project.repos)) {
+    if (!hasStarted && hasContent) {
       deps.turnRunner.startStreamingAgentMessage({
         project,
         thread,

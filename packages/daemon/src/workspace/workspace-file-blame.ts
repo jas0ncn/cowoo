@@ -4,15 +4,13 @@ import { realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { resolveGitBinary } from './git-command-runner.js'
-import { fileWorkspace, resolveWorkspaceFileCanonicalPath } from './workspace-file-browser.js'
+import { type FileWorkspace, resolveWorkspaceFileCanonicalPath } from './workspace-file-browser.js'
 
 const execFileAsync = promisify(execFile)
 const UNCOMMITTED_HASH = '0000000000000000000000000000000000000000'
 const UNCOMMITTED_HASH_RE = /^0+$/
 // Supports both SHA-1 (40 hex) and SHA-256 (64 hex) Git repositories.
 const BLAME_HEADER_RE = /^([0-9a-f]{40,64})\s+\d+\s+(\d+)(?:\s+\d+)?$/
-
-type FileWorkspace = ReturnType<typeof fileWorkspace>
 
 async function runGitAsync(cwd: string, args: readonly string[]): Promise<string | null> {
   try {
