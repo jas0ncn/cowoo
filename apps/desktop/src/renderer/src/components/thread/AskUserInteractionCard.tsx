@@ -24,7 +24,7 @@ export const EMPTY_ASK_USER_DRAFT: AskUserDraft = {
 }
 
 interface AskUserInteractionCardProps {
-  readonly interaction: PendingAskUserInteraction
+  readonly interaction: Pick<PendingAskUserInteraction, 'questions'>
   readonly agent?: Agent
   readonly draft: AskUserDraft
   readonly busy: boolean

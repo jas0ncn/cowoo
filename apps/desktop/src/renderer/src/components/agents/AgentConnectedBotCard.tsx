@@ -2,6 +2,7 @@ import type { ConnectorBotSummary } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 import { ConnectorChatLink } from '@/components/settings/connectors/ConnectorChatLink'
 import { ConnectorMissingScopesBanner } from '@/components/settings/connectors/ConnectorMissingScopesBanner'
+import { FeishuGroupHistoryUpgrade } from '@/components/settings/connectors/FeishuGroupHistoryCard'
 import { ConnectorBrandIcon } from '@/components/settings/connectors/ConnectorBrandIcon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -70,6 +71,7 @@ export function AgentConnectedBotCard({
           />
         </div>
       </div>
+      <FeishuGroupHistoryUpgrade bot={bot} busy={busy} onRecheck={onRecheck} compact />
       <ConnectorMissingScopesBanner bot={bot} busy={busy} onRecheck={onRecheck} />
     </div>
   )

@@ -25,6 +25,8 @@ import { FeishuAgentBotsList } from './FeishuAgentBotsList'
 import { FeishuProjectGroupsCard } from './FeishuProjectGroupsCard'
 import { AddAgentBotDialog } from './AddAgentBotDialog'
 import { useConnectorDirectory } from './use-connector-directory'
+import { FeishuGroupHistoryCard } from './FeishuGroupHistoryCard'
+import { FeishuNativeGroupCard } from './FeishuNativeGroupCard'
 
 export function FeishuConnectorPanel({
   overview,
@@ -159,10 +161,7 @@ export function FeishuConnectorPanel({
               expiresAt={activeSession.expiresAt}
               errorMessage={activeSession.errorMessage}
               title={t('connectors.connectFeishuTitle', 'Connect with Feishu QR')}
-              description={t(
-                'connectors.connectFeishuDesc',
-                'Scan with Feishu / Lark mobile to create your Bot, enable WebSocket, and pair your account in one step.'
-              )}
+              description={t('connectors.connectFeishuDesc')}
               busy={busy}
               onRefresh={() => void refreshQr()}
               onOpenManual={() => setManualOpen(true)}
@@ -219,6 +218,9 @@ export function FeishuConnectorPanel({
           onClose={() => setPickerOpen(false)}
         />
       )}
+      <FeishuGroupHistoryCard bots={bot ? [bot, ...overview.agentBots] : overview.agentBots} />
+      <FeishuNativeGroupCard overview={overview} />
+
       <ConnectorAllowlistCard
         provider="feishu"
         allowlist={overview.allowlist}

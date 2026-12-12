@@ -8,6 +8,9 @@ import type {
   ConnectorProviderId,
   ConnectorProviderOverview,
   ConnectorRegion,
+  ConnectorProviderSettings,
+  InteractionResponseInput,
+  NativeGroupAccessDecision,
   DaemonRuntimeInfo
 } from '@cowoo/shared'
 import { daemonFetch } from './daemon-client'
@@ -21,7 +24,7 @@ export const fetchConnectors = (daemon: DaemonRuntimeInfo) =>
 export const updateConnectorSettings = (
   daemon: DaemonRuntimeInfo,
   provider: ConnectorProviderId,
-  patch: { enabled?: boolean; mentionFreeGroupReplies?: boolean }
+  patch: Partial<ConnectorProviderSettings> & { enabled?: boolean }
 ) =>
   daemonFetch<{ overview: ConnectorProviderOverview }>(
     daemon,
@@ -199,4 +202,39 @@ export const disconnectConnectorBinding = (daemon: DaemonRuntimeInfo, bindingId:
     {
       method: 'DELETE'
     }
+  )
+
+export const decideNativeGroupRequest = (
+  daemon: DaemonRuntimeInfo,
+  provider: ConnectorProviderId,
+  id: string,
+  decision: NativeGroupAccessDecision
+) =>
+  daemonFetch<{ overview: ConnectorProviderOverview }>(
+    daemon,
+    `/api/connectors/${provider}/native-groups/requests/${encodeURIComponent(id)}/decide`,
+    { method: 'POST', body: JSON.stringify({ decision }) }
+  )
+
+export const revokeNativeGroupGrant = (
+  daemon: DaemonRuntimeInfo,
+  provider: ConnectorProviderId,
+  id: string
+) =>
+  daemonFetch<{ overview: ConnectorProviderOverview }>(
+    daemon,
+    `/api/connectors/${provider}/native-groups/grants/${encodeURIComponent(id)}`,
+    { method: 'DELETE' }
+  )
+
+export const respondToNativeGroupApproval = (
+  daemon: DaemonRuntimeInfo,
+  provider: ConnectorProviderId,
+  id: string,
+  response: Exclude<InteractionResponseInput, { kind: 'connector_auth' }>
+) =>
+  daemonFetch<{ overview: ConnectorProviderOverview }>(
+    daemon,
+    `/api/connectors/${provider}/native-groups/tool-approvals/${encodeURIComponent(id)}/respond`,
+    { method: 'POST', body: JSON.stringify(response) }
   )

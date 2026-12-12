@@ -26,6 +26,8 @@ function makeBot(overrides: Partial<ConnectorBotSummary> = {}): ConnectorBotSumm
     missingRequiredScopes: [],
     missingOptionalScopes: [],
     batchImportJson: null,
+    groupHistoryGranted: true,
+    groupHistoryBatchImportJson: null,
     openPlatformUrl: null,
     createdAt: 1,
     updatedAt: 1,
