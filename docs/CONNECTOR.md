@@ -25,7 +25,7 @@ For enterprise environments with pre-provisioned bots, expand **Manual credentia
 | Tier | Scope Coverage | Purpose |
 | :--- | :--- | :--- |
 | **Required Core** | Messaging, direct messages, group `@Bot` mentions, group creation & updates, bot invitations, and file/image attachments | Powers direct chats, group `@Bot` replies, synced project/thread groups, multi-bot invites, live-updating response cards, and image/file sharing. |
-| **Optional Enhanced** | All group messages (mention-free) and basic user profile lookup | Enables mention-free replies in synced groups (a sensitive permission that may require workspace admin approval) and immediate owner display-name resolution on QR scan (without it, Cowoo automatically links your identity on your first inbound message). |
+| **Optional Enhanced** | Group history and basic user profile lookup | Enables on-demand native group history, optional mention-free replies in synced groups, and owner display-name resolution during QR setup. Workspace admins may need to approve the group permission. |
 
 If verification detects any missing required permissions, Cowoo displays a **Missing Permissions** banner showing only the missing items, a **Copy Batch JSON** helper for the developer console, an **Open Platform** link, and a **Re-check** action.
 
@@ -70,6 +70,19 @@ flowchart LR
 ## 5. Security & Agent Guardrails
 
 * **Local Secret Protection**: Bot App Secrets are encrypted locally using the system Keychain (with a restricted local key fallback) and never appear in chat transcripts, UI summaries, or diagnostic logs.
-* **Fail-Closed Owner Allowlist**: Inbound messages from anyone outside the Owner Allowlist are silently ignored with zero saved records and zero AI usage.
+* **Fail-Closed Owner Allowlist**: Direct chats and Cowoo-synced groups require an identity in the Owner Allowlist. Native groups start in Owner only mode.
 * **Desktop-Only Approval for Changes**: Agents can inspect connector status and setup guidance as read-only context, but configuring bots, starting pairing, connecting channels, or managing bindings always requires explicit one-time approval in Cowoo Desktop (`Allow once` / `Deny`).
 * **No Plaintext Secrets & Remote Lockout**: Agent tools reject plaintext App Secrets and instead present a Desktop-local QR authorization card (with a collapsed local-only manual fallback). Turns triggered by inbound remote chat messages cannot invoke credential, pairing, or disconnect actions.
+
+
+## 6. Native Feishu Group Collaboration
+
+Invite a dedicated Agent Bot into an existing Feishu or Lark group and mention the bot to start a turn. A message that mentions multiple dedicated bots can start one turn for each bot. Each bot uses its own project workspace and keeps separate hidden Owner and collaborator conversations per group or topic. Global Agents use the default project selected in Agent Connectors.
+
+In **Settings → Integrations → Connectors → Feishu / Lark → Native Group Collaboration**, **Owner only** restricts turn initiation to the Owner Allowlist. **Approve per request** sends an access request to the Owner's private bot chat and Desktop settings. An access request expires after 10 minutes. The Owner can allow the message once, authorize the sender for 24 hours, authorize the group, or deny the request. Revoke ongoing grants from Settings or use `/revoke <grant-id>` in the Owner DM. The DM accepts `/allow-once`, `/allow-user`, `/allow-group`, and `/deny` for pending access requests.
+
+Collaborator turns run in Ask mode with browser MCP disabled. Codex can run commands within its read-only sandbox without prompting. Writes, network access, and other actions that require leaving the sandbox pause for Owner approval. Cowoo blocks administrative commands and mutating memory, identity, automation, workspace, and connector tools in those turns. Each sender can run one collaborator turn per bot at a time and start up to 10 turns per hour. Tool approvals appear in the Owner DM and Desktop settings. The group sees a waiting status while a turn is paused. Answer secret questions in Desktop settings.
+
+The Owner can use `/status`, `/stop`, and `/clear` on the current bot conversation. `/clear` clears the Owner and collaborator engine resume handles for the current bot conversation. Feishu keeps the messages already sent to the group.
+
+**Enhanced Group Context** lists the group history permission for each bot. QR setup requests the tenant scope `im:message.group_msg` and verification treats it as optional. If it is missing, copy the batch import JSON from Settings, grant the permission on Feishu Open Platform, publish the app, and re-check. Agents can then use `read_channel_history`, `read_channel_message`, and `search_channel_history` in the current group, with topic scope as the default where applicable. Feishu may restrict pre-join history, confidential groups, and external groups. Triggering messages, quotes, and supported forwards remain available through their existing permissions.
