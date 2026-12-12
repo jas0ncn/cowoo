@@ -46,7 +46,7 @@ import { registerGitRoutes } from './daemon-git-routes.js'
 import { registerProjectLifecycleRoutes } from './project-lifecycle-routes.js'
 import { registerWorkspaceRoutes } from './daemon-workspace-routes.js'
 import { configureDaemonMiddleware, tokensEqual } from './daemon-route-helpers.js'
-import { attachDaemonWebSocketUpgrade } from './daemon-ws-upgrade.js'
+import { attachDaemonWebSocketUpgrade, broadcastDaemonEvent } from './daemon-ws-upgrade.js'
 
 export interface DaemonServerOptions {
   readonly cowooHome?: string
@@ -88,12 +88,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       const diagnostic = describeOperationalEvent(event)
       if (diagnostic) options.log(diagnostic)
     }
-    const payload = JSON.stringify(event)
-    for (const client of clients) {
-      if (client.readyState === client.OPEN) {
-        client.send(payload)
-      }
-    }
+    broadcastDaemonEvent(clients, event)
     connectorManager?.handleDaemonEvent(event)
     if (event.kind === 'thread_updated' && !event.thread.directAgentId) {
       void connectorManager?.onThreadRenamed(event.thread.id, event.thread.title)
