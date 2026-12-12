@@ -34,6 +34,7 @@ export interface FeishuApiTransport {
       readonly path: string
       readonly query?: Record<string, string | number | boolean | undefined>
       readonly body?: unknown
+      readonly signal?: AbortSignal
     }
   ): Promise<FeishuJsonResponse<T>>
 
@@ -98,7 +99,10 @@ export class FetchFeishuApiTransport implements FeishuApiTransport {
     return `${credentials.domain}:${credentials.appId}`
   }
 
-  private async getTenantAccessToken(credentials: BotCredentials): Promise<string> {
+  private async getTenantAccessToken(
+    credentials: BotCredentials,
+    signal?: AbortSignal
+  ): Promise<string> {
     const key = this.cacheKey(credentials)
     const cached = this.tokenCache.get(key)
     if (cached && cached.expiresAt > Date.now() + 60_000) {
@@ -109,6 +113,7 @@ export class FetchFeishuApiTransport implements FeishuApiTransport {
       `${feishuApiBaseUrl(credentials.domain)}/open-apis/auth/v3/tenant_access_token/internal`,
       {
         method: 'POST',
+        signal,
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({
           app_id: credentials.appId,
@@ -149,9 +154,10 @@ export class FetchFeishuApiTransport implements FeishuApiTransport {
       readonly path: string
       readonly query?: Record<string, string | number | boolean | undefined>
       readonly body?: unknown
+      readonly signal?: AbortSignal
     }
   ): Promise<FeishuJsonResponse<T>> {
-    const token = await this.getTenantAccessToken(credentials)
+    const token = await this.getTenantAccessToken(credentials, options.signal)
     const response = await fetch(buildUrl(credentials, options.path, options.query), {
       method: options.method,
       headers: {
@@ -159,7 +165,7 @@ export class FetchFeishuApiTransport implements FeishuApiTransport {
         ...(options.body !== undefined ? { 'Content-Type': 'application/json; charset=utf-8' } : {})
       },
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-      signal: AbortSignal.timeout(15_000)
+      signal: options.signal ?? AbortSignal.timeout(15_000)
     })
 
     const rawText = await response.text()

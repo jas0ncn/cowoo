@@ -2,6 +2,7 @@ import type {
   BotCredentials,
   BotVerificationResult,
   ConnectorProviderAdapter,
+  ConnectorBotIdentity,
   ConnectorSetupGuide,
   ConnectorStreamHandle,
   ConnectorStreamHandlers,
@@ -35,7 +36,11 @@ import {
 } from './feishu-message-fetcher.js'
 import { startFeishuQrRegistration, type RegisterAppFn } from './feishu-qr-registration.js'
 import { addFeishuMessageReaction, removeFeishuMessageReaction } from './feishu-reactions.js'
-import { resolveFeishuUserIdentity, verifyAndEnforceFeishuBot } from './feishu-scope-verifier.js'
+import {
+  fetchFeishuBotIdentity,
+  resolveFeishuUserIdentity,
+  verifyAndEnforceFeishuBot
+} from './feishu-scope-verifier.js'
 import { buildFeishuSetupGuide } from './feishu-scopes.js'
 import { connectFeishuBotStream } from './feishu-ws-session.js'
 
@@ -57,6 +62,10 @@ export class FeishuConnectorProvider implements ConnectorProviderAdapter {
 
   startQrRegistration(input: QrRegistrationInput): Promise<QrRegistrationResult> {
     return startFeishuQrRegistration(input, this.registerAppImpl)
+  }
+
+  fetchBotIdentity(credentials: BotCredentials): Promise<ConnectorBotIdentity> {
+    return fetchFeishuBotIdentity(this.transport, credentials, AbortSignal.timeout(10_000))
   }
 
   verifyAndEnforceBot(

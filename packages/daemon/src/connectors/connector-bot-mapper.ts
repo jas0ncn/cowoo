@@ -138,6 +138,7 @@ export function toBotSummary(
     defaultProjectId: bot.defaultProjectId,
     externalAppId: bot.externalAppId,
     botName: bot.botName,
+    botOpenId: bot.botOpenId,
     domain: bot.domain,
     hasSecret: bot.secretCiphertext.length > 0,
     secretHint: bot.secretHint,

@@ -15,6 +15,7 @@ function makeBot(overrides: Partial<ConnectorBotSummary> = {}): ConnectorBotSumm
     defaultProjectId: null,
     externalAppId: 'cli_default',
     botName: 'Cowoo Bot',
+    botOpenId: null,
     domain: 'feishu',
     hasSecret: true,
     secretHint: '****',

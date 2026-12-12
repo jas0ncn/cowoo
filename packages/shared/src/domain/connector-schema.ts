@@ -47,6 +47,7 @@ export const ConnectorBotSummarySchema = z.object({
   defaultProjectId: z.string().nullable(),
   externalAppId: z.string().min(1),
   botName: z.string(),
+  botOpenId: z.string().nullable().default(null),
   domain: ConnectorRegionSchema,
   hasSecret: z.boolean(),
   secretHint: z.string(),

@@ -23,9 +23,13 @@ export interface QrRegistrationResult {
   readonly scannerOpenId?: string
 }
 
-export interface BotVerificationResult {
-  readonly botName: string
+export interface ConnectorBotIdentity {
+  readonly botName: string | null
   readonly botOpenId: string | null
+}
+
+export interface BotVerificationResult extends ConnectorBotIdentity {
+  readonly botName: string
   readonly domain: ConnectorRegion
   readonly subscriptionType: string | null
   readonly websocketEnforced: boolean
@@ -151,6 +155,8 @@ export interface ConnectorProviderAdapter {
   readonly provider: ConnectorProviderId
 
   startQrRegistration(input: QrRegistrationInput): Promise<QrRegistrationResult>
+
+  fetchBotIdentity(credentials: BotCredentials): Promise<ConnectorBotIdentity>
 
   verifyAndEnforceBot(
     credentials: BotCredentials,

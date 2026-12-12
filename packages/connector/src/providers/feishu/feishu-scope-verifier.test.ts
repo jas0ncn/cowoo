@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BotCredentials } from '../../connector-provider-adapter.js'
 import type { FeishuApiTransport } from './feishu-http-client.js'
 import { FEISHU_CHAT_GRANULAR_SCOPES, FEISHU_REQUIRED_TENANT_SCOPES } from './feishu-scopes.js'
-import { resolveFeishuUserIdentity, verifyAndEnforceFeishuBot } from './feishu-scope-verifier.js'
+import {
+  fetchFeishuBotIdentity,
+  resolveFeishuUserIdentity,
+  verifyAndEnforceFeishuBot
+} from './feishu-scope-verifier.js'
 
 const CREDS: BotCredentials = {
   appId: 'cli_test_app_001',
@@ -45,6 +49,21 @@ function createScopeMockTransport(granted: readonly string[]): FeishuApiTranspor
     return { code: 0, data: {} }
   })
 }
+
+it('reads the bot identity with one GET and preserves missing fields', async () => {
+  const transport = createMockTransport(() => ({
+    code: 0,
+    data: { bot: { app_name: ' Renamed Feishu Bot ' } }
+  }))
+  await expect(fetchFeishuBotIdentity(transport, CREDS)).resolves.toEqual({
+    botName: 'Renamed Feishu Bot',
+    botOpenId: null
+  })
+  expect(transport.requestJson).toHaveBeenCalledExactlyOnceWith(CREDS, {
+    method: 'GET',
+    path: '/open-apis/bot/v3/info'
+  })
+})
 
 describe('feishu-scope-verifier', () => {
   it('detects missing required vs optional scopes and patches v7 config when subscription_type is not websocket', async () => {

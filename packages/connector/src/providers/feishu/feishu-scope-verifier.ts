@@ -1,4 +1,8 @@
-import type { BotCredentials, BotVerificationResult } from '../../connector-provider-adapter.js'
+import type {
+  BotCredentials,
+  BotVerificationResult,
+  ConnectorBotIdentity
+} from '../../connector-provider-adapter.js'
 import { assertFeishuOk, type FeishuApiTransport } from './feishu-http-client.js'
 import {
   buildFeishuBatchImportJson,
@@ -40,17 +44,30 @@ interface ContactUserData {
   }
 }
 
+export async function fetchFeishuBotIdentity(
+  transport: FeishuApiTransport,
+  credentials: BotCredentials,
+  signal?: AbortSignal
+): Promise<ConnectorBotIdentity> {
+  const response = await transport.requestJson<{ readonly bot?: BotInfoPayload }>(credentials, {
+    method: 'GET',
+    path: '/open-apis/bot/v3/info',
+    ...(signal ? { signal } : {})
+  })
+  assertFeishuOk(response, 'Feishu bot/v3/info failed')
+  const bot = response.bot ?? response.data?.bot
+  return {
+    botName: typeof bot?.app_name === 'string' ? bot.app_name.trim() || null : null,
+    botOpenId: typeof bot?.open_id === 'string' ? bot.open_id.trim() || null : null
+  }
+}
+
 export async function verifyAndEnforceFeishuBot(
   transport: FeishuApiTransport,
   credentials: BotCredentials,
   options: { readonly includeOptionalMentionFreeScope: boolean }
 ): Promise<BotVerificationResult> {
-  const botResp = await transport.requestJson<{ readonly bot?: BotInfoPayload }>(credentials, {
-    method: 'GET',
-    path: '/open-apis/bot/v3/info'
-  })
-  assertFeishuOk(botResp, 'Feishu bot/v3/info failed')
-  const botInfo = (botResp.bot ?? botResp.data?.bot ?? {}) as BotInfoPayload
+  const botInfo = await fetchFeishuBotIdentity(transport, credentials)
 
   let grantedTenantScopes = new Set<string>()
   let missingRequiredScopes: string[] = []
@@ -133,8 +150,8 @@ export async function verifyAndEnforceFeishuBot(
   }
 
   return {
-    botName: botInfo.app_name?.trim() || fallbackAppName?.trim() || credentials.appId,
-    botOpenId: botInfo.open_id ?? null,
+    botName: botInfo.botName || fallbackAppName?.trim() || credentials.appId,
+    botOpenId: botInfo.botOpenId,
     domain: credentials.domain,
     subscriptionType,
     websocketEnforced,
