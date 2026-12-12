@@ -1,5 +1,5 @@
 import { WelcomeGuide } from '@/components/welcome/WelcomeGuide'
-import { Activity, useEffect } from 'react'
+import { Activity, lazy, Suspense, useEffect, useState } from 'react'
 import { DaemonSyncBridge } from '@/app-shell/DaemonSyncBridge'
 import { useDesktopMenuEvents } from '@/app-shell/use-desktop-menu-events'
 import { useDocumentTheme } from '@/app-shell/use-document-theme'
@@ -7,11 +7,15 @@ import { FileManagerErrorToast } from '@/components/files/FileManagerErrorToast'
 import { GrowthOverlays } from '@/components/growth/GrowthOverlays'
 import { ThreadArchiveToast } from '@/components/sidebar/ThreadArchiveToast'
 import { AppUpdateDialog } from '@/components/settings/AppUpdateDialog'
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { AppLoadingScreen } from '@/app-shell/AppLoadingScreen'
 import { AppStatusBar } from '@/components/status-bar/AppStatusBar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WorkspacePage } from '@/pages/WorkspacePage'
 import { useUiShellStore } from '@/state/ui-shell-store'
+
+const SettingsPage = lazy(async () => ({
+  default: (await import('@/components/settings/SettingsPage')).SettingsPage
+}))
 
 function useRootFileDropGuard(): void {
   useEffect(() => {
@@ -33,6 +37,8 @@ function useRootFileDropGuard(): void {
 
 export function App() {
   const settingsOpen = useUiShellStore((s) => s.settingsOpen)
+  const [settingsVisited, setSettingsVisited] = useState(false)
+  if (settingsOpen && !settingsVisited) setSettingsVisited(true)
   const openSettings = useUiShellStore((s) => s.openSettings)
   const toggleSidebar = useUiShellStore((s) => s.toggleSidebar)
   const appearance = useDocumentTheme()
@@ -56,9 +62,13 @@ export function App() {
           <Activity mode={settingsOpen ? 'hidden' : 'visible'}>
             <WorkspacePage />
           </Activity>
-          <Activity mode={settingsOpen ? 'visible' : 'hidden'}>
-            <SettingsPage appearance={appearance} />
-          </Activity>
+          {settingsVisited && (
+            <Activity mode={settingsOpen ? 'visible' : 'hidden'}>
+              <Suspense fallback={<AppLoadingScreen />}>
+                <SettingsPage appearance={appearance} />
+              </Suspense>
+            </Activity>
+          )}
         </div>
         <AppStatusBar />
       </div>
