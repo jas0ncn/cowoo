@@ -66,6 +66,7 @@ export class CowooInternalSessionProvider {
             AND m.status = 'done' AND m.sender_type IN ('user', 'agent')
             ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_content
          FROM threads t
+         WHERE t.hidden = 0
          ORDER BY t.updated_at DESC`
       )
       .all() as unknown as ThreadMetaRow[]
@@ -100,7 +101,7 @@ export class CowooInternalSessionProvider {
   readTranscript(threadId: string, options?: ReadTranscriptOptions): SessionTranscriptPage | null {
     const threadRow = this.db
       .prepare(
-        'SELECT id, project_id, title, status, archived_at, created_at, updated_at FROM threads WHERE id = ?'
+        'SELECT id, project_id, title, status, archived_at, created_at, updated_at FROM threads WHERE id = ? AND hidden = 0'
       )
       .get(threadId) as
       | {

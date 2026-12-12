@@ -1,5 +1,10 @@
 import {
+  ConnectorNativeGroupService,
+  removeNativeGroupAttachments
+} from './connector-native-group-service.js'
+import {
   finalizeConnectorBotCredentials,
+  recheckConnectorBotCredentials,
   type FinalizeBotCredentialsInput
 } from './connector-credential-finalization.js'
 import {
@@ -16,6 +21,7 @@ import type {
   ConnectorChannelBinding,
   ConnectorPairingSession,
   ConnectorProviderId,
+  ConnectorProviderSettings,
   ConnectorProviderOverview,
   ConnectorRegion,
   DaemonWsEvent
@@ -54,6 +60,7 @@ export interface ConnectorManagerDeps {
 }
 
 export class ConnectorManager {
+  readonly nativeGroups: ConnectorNativeGroupService
   readonly connectorRepo: ConnectorRepository
   readonly secretStore: ConnectorSecretStore
   readonly inboundRouter: ConnectorInboundRouter
@@ -84,6 +91,12 @@ export class ConnectorManager {
 
     this.inboundRouter = new ConnectorInboundRouter({
       db: deps.db,
+      getActiveTurnOrigin: (interaction) =>
+        deps.turnRunner.getActiveTurn(
+          interaction.threadId,
+          interaction.agentId,
+          interaction.messageId
+        )?.origin,
       paths: deps.paths,
       repository: deps.repository,
       connectorRepo: this.connectorRepo,
@@ -123,6 +136,18 @@ export class ConnectorManager {
       onUpdated: (provider) => this.broadcastOverview(provider)
     })
 
+    this.nativeGroups = new ConnectorNativeGroupService({
+      connectorRepo: this.connectorRepo,
+      repository: deps.repository,
+      getAdapter: (p) => this.providers.get(p) ?? null,
+      getBotCredentials: (bot) => this.decryptBotCredentials(bot),
+      identityCache: this.inboundRouter.identityCache,
+      broadcastOverview: (p) => this.broadcastOverview(p),
+      abortThread: (id) => deps.turnRunner.abortThread(id),
+      disconnect: (id) => this.streamPool.disconnect(id),
+      clearThread: (id) => this.outboundRenderer.clearThread(id),
+      clearApproval: (id) => this.inboundRouter.nativeApprovals.clear(id)
+    })
     this.channels = new ConnectorChannelService({
       repository: deps.repository,
       connectorRepo: this.connectorRepo,
@@ -130,7 +155,7 @@ export class ConnectorManager {
       getAdapter: (p) => this.providers.get(p) ?? null,
       requireAdapter: (p) => this.requireAdapter(p),
       decryptBotCredentials: (bot) => this.decryptBotCredentials(bot),
-      disconnectBotStream: (botId) => this.streamPool.disconnect(botId),
+      disconnectBotStream: (botId) => this.nativeGroups.stopBot(botId),
       invalidateChatMembership: (chatId) => this.outboundRenderer.invalidateChatMembership(chatId),
       clearThreadRenderer: (threadId) => this.outboundRenderer.clearThread(threadId),
       broadcastOverview: (p) => void this.broadcastOverview(p)
@@ -146,9 +171,7 @@ export class ConnectorManager {
       if (!this.connectorRepo.ensureProvider(provider).enabled) continue
       const bots = this.connectorRepo.listBots(provider)
       this.botIdentityRefresh.refresh(provider, bots)
-      for (const bot of bots) {
-        if (bot.enabled) void this.streamPool.connect(bot.id)
-      }
+      for (const bot of bots) if (bot.enabled) void this.streamPool.connect(bot.id)
     }
   }
 
@@ -165,6 +188,11 @@ export class ConnectorManager {
   }
 
   handleDaemonEvent(event: DaemonWsEvent): void {
+    if (event.kind === 'interaction_requested' && event.interaction.kind !== 'connector_auth') {
+      void this.inboundRouter.nativeApprovals.request(event.interaction)
+    }
+    if (event.kind === 'interaction_resolved')
+      this.inboundRouter.nativeApprovals.clear(event.requestId)
     this.outboundRenderer.handleDaemonEvent(event)
   }
 
@@ -187,12 +215,12 @@ export class ConnectorManager {
 
   updateProviderSettings(
     provider: ConnectorProviderId,
-    patch: { readonly enabled?: boolean; readonly mentionFreeGroupReplies?: boolean }
+    patch: Partial<ConnectorProviderSettings> & { readonly enabled?: boolean }
   ): ConnectorProviderOverview {
     this.requireAdapter(provider)
     this.connectorRepo.updateProviderSettings(provider, patch)
     for (const bot of this.connectorRepo.listBots(provider)) {
-      if (patch.enabled === false) this.streamPool.disconnect(bot.id)
+      if (patch.enabled === false) this.nativeGroups.stopBot(bot.id)
       else if (patch.enabled === true && bot.enabled) void this.streamPool.connect(bot.id)
     }
     return this.broadcastOverview(provider)
@@ -241,27 +269,13 @@ export class ConnectorManager {
     return this.authSessions.startMcpBotAuth(input)
   }
 
-  async recheckBot(provider: ConnectorProviderId, botId: string): Promise<ConnectorBotSummary> {
-    const adapter = this.requireAdapter(provider)
-    const bot = this.connectorRepo.getBotById(botId)
-    if (!bot || bot.provider !== provider) throw new Error('Connector bot not found')
-    const creds = await this.decryptBotCredentials(bot)
-    if (!creds) throw new Error('Unable to decrypt bot credentials')
-
-    const state = this.connectorRepo.ensureProvider(provider)
-    const verification = await adapter.verifyAndEnforceBot(creds, {
-      includeOptionalMentionFreeScope: state.settings.mentionFreeGroupReplies
+  recheckBot(provider: ConnectorProviderId, botId: string): Promise<ConnectorBotSummary> {
+    return recheckConnectorBotCredentials(provider, botId, {
+      adapter: this.requireAdapter(provider),
+      connectorRepo: this.connectorRepo,
+      getCredentials: (bot) => this.decryptBotCredentials(bot),
+      broadcastOverview: (id) => this.broadcastOverview(id)
     })
-
-    const updated = this.connectorRepo.updateBotState(bot.id, {
-      botName: verification.botName,
-      botOpenId: verification.botOpenId,
-      missingRequiredScopes: verification.missingRequiredScopes,
-      missingOptionalScopes: verification.missingOptionalScopes,
-      lastError: null
-    })!
-    this.broadcastOverview(provider)
-    return toBotSummary(updated, state.settings.mentionFreeGroupReplies)
   }
 
   async updateBot(
@@ -272,7 +286,7 @@ export class ConnectorManager {
     const bot = this.connectorRepo.getBotById(botId)
     if (!bot || bot.provider !== provider) throw new Error('Connector bot not found')
     const updated = this.connectorRepo.updateBotState(botId, patch)!
-    if (patch.enabled === false) this.streamPool.disconnect(botId)
+    if (patch.enabled === false) this.nativeGroups.stopBot(botId)
     else if (patch.enabled === true) void this.streamPool.connect(botId)
     this.broadcastOverview(provider)
     return toBotSummary(
@@ -284,9 +298,12 @@ export class ConnectorManager {
   deleteBot(provider: ConnectorProviderId, botId: string): boolean {
     const bot = this.connectorRepo.getBotById(botId)
     if (!bot || bot.provider !== provider) return false
-    this.streamPool.disconnect(botId)
+    const nativeThreads = this.nativeGroups.stopBot(botId)
     const deleted = this.connectorRepo.deleteBot(botId)
-    if (deleted) this.broadcastOverview(provider)
+    if (deleted) {
+      void removeNativeGroupAttachments(this.deps.paths, nativeThreads)
+      this.broadcastOverview(provider)
+    }
     return deleted
   }
 
@@ -357,7 +374,7 @@ export class ConnectorManager {
     return adapter
   }
 
-  private broadcastOverview(provider: ConnectorProviderId): ConnectorProviderOverview {
+  broadcastOverview(provider: ConnectorProviderId): ConnectorProviderOverview {
     const overview = this.connectorRepo.getProviderOverview(provider)
     this.deps.broadcast({ kind: 'connector_updated', overview })
     return overview

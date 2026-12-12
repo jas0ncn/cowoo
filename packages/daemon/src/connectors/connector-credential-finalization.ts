@@ -78,3 +78,34 @@ export async function finalizeConnectorBotCredentials(
     state.settings.mentionFreeGroupReplies
   )
 }
+
+export async function recheckConnectorBotCredentials(
+  provider: ConnectorProviderId,
+  botId: string,
+  deps: {
+    readonly adapter: ConnectorProviderAdapter
+    readonly connectorRepo: ConnectorRepository
+    readonly getCredentials: (bot: ConnectorBotRecord) => Promise<BotCredentials | null>
+    readonly broadcastOverview: (provider: ConnectorProviderId) => void
+  }
+): Promise<ConnectorBotSummary> {
+  const { connectorRepo, adapter } = deps
+  const bot = connectorRepo.getBotById(botId)
+  if (!bot || bot.provider !== provider) throw new Error('Connector bot not found')
+  const credentials = await deps.getCredentials(bot)
+  if (!credentials) throw new Error('Unable to decrypt bot credentials')
+
+  const { settings } = connectorRepo.ensureProvider(provider)
+  const verification = await adapter.verifyAndEnforceBot(credentials, {
+    includeOptionalMentionFreeScope: settings.mentionFreeGroupReplies
+  })
+  const updated = connectorRepo.updateBotState(bot.id, {
+    botName: verification.botName,
+    botOpenId: verification.botOpenId,
+    missingRequiredScopes: verification.missingRequiredScopes,
+    missingOptionalScopes: verification.missingOptionalScopes,
+    lastError: null
+  })!
+  deps.broadcastOverview(provider)
+  return toBotSummary(updated, settings.mentionFreeGroupReplies)
+}

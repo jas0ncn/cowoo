@@ -30,7 +30,8 @@ export function setAgentArchived(
     if (archived) {
       const active = db
         .prepare(
-          "SELECT 1 FROM messages WHERE sender_agent_id = ? AND status = 'streaming' LIMIT 1"
+          `SELECT 1 FROM messages m JOIN threads t ON t.id = m.thread_id
+           WHERE m.sender_agent_id = ? AND m.status = 'streaming' AND t.hidden = 0 LIMIT 1`
         )
         .get(agentId)
       const handoff = db

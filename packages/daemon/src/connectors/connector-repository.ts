@@ -1,5 +1,12 @@
-import type { ConnectorProviderId, ConnectorProviderOverview } from '@cowoo/shared'
+import type { NativeApprovalRecord } from './connector-native-group-approvals.js'
+import { ConnectorNativeGroupAccessStore } from './connector-native-group-access-store.js'
+import type {
+  ConnectorProviderId,
+  ConnectorProviderOverview,
+  ConnectorProviderSettings
+} from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
+import { ConnectorNativeGroupRepository } from './connector-native-group-repository.js'
 import {
   ConnectorBindingRepository,
   toPublicBinding,
@@ -22,9 +29,15 @@ export {
 
 export class ConnectorRepository {
   readonly bots: ConnectorBotRepository
+  readonly nativeStatusCards = new Map<string, Promise<string | undefined>>()
+  readonly nativeApprovals = new Map<string, NativeApprovalRecord>()
+  readonly nativeAccess: ConnectorNativeGroupAccessStore
+  readonly native: ConnectorNativeGroupRepository
   readonly bindings: ConnectorBindingRepository
 
   constructor(db: DatabaseSync) {
+    this.nativeAccess = new ConnectorNativeGroupAccessStore(db)
+    this.native = new ConnectorNativeGroupRepository(db)
     this.bots = new ConnectorBotRepository(db)
     this.bindings = new ConnectorBindingRepository(db)
   }
@@ -32,7 +45,7 @@ export class ConnectorRepository {
   ensureProvider = (p: ConnectorProviderId) => this.bots.ensureProvider(p)
   updateProviderSettings = (
     p: ConnectorProviderId,
-    patch: { readonly enabled?: boolean; readonly mentionFreeGroupReplies?: boolean }
+    patch: Partial<ConnectorProviderSettings> & { readonly enabled?: boolean }
   ) => this.bots.updateProviderSettings(p, patch)
   upsertAllowlistEntry: ConnectorBotRepository['upsertAllowlistEntry'] = (...a) =>
     this.bots.upsertAllowlistEntry(...a)
@@ -86,7 +99,10 @@ export class ConnectorRepository {
     this.bindings.recordOutboundMessage(...a)
   hasOutboundMessage: ConnectorBindingRepository['hasOutboundMessage'] = (...a) =>
     this.bindings.hasOutboundMessage(...a)
-  pruneOldRecords = (now?: number) => this.bindings.pruneOldRecords(now)
+  pruneOldRecords = (now = Date.now()) => {
+    this.bindings.pruneOldRecords(now)
+    this.native.prune(now)
+  }
 
   getProviderOverview(provider: ConnectorProviderId): ConnectorProviderOverview {
     const state = this.bots.ensureProvider(provider)
@@ -107,7 +123,12 @@ export class ConnectorRepository {
       defaultBot: defaultBotRecord ? toBotSummary(defaultBotRecord, includeOptional) : null,
       agentBots,
       bindings,
-      topicLinkedThreadIds
+      topicLinkedThreadIds,
+      nativeGroupGrants: this.nativeAccess.listGrants(provider, Date.now()),
+      nativeGroupAccessRequests: this.nativeAccess.listRequests(provider, Date.now()),
+      nativeGroupToolApprovals: [...this.nativeApprovals.values()]
+        .map(({ summary }) => summary)
+        .filter((item) => item.provider === provider)
     }
   }
 }

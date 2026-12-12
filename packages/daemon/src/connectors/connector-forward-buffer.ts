@@ -145,11 +145,15 @@ export class ConnectorForwardBuffer {
 
   ingest(
     msg: NormalizedInboundMessage,
-    opts?: { readonly isSlashCommand?: boolean; readonly isTopicGroup?: boolean }
+    opts?: {
+      readonly isSlashCommand?: boolean
+      readonly isTopicGroup?: boolean
+      readonly nativeGroupKey?: string
+    }
   ): readonly InboundDispatchBatch[] {
     const isSlashCommand = opts?.isSlashCommand ?? false
-    const anchorKey = computeInboundAnchorKey(msg)
-    const chatScopeKey = computeChatScopeKey(msg)
+    const anchorKey = opts?.nativeGroupKey ?? computeInboundAnchorKey(msg)
+    const chatScopeKey = opts?.nativeGroupKey ?? computeChatScopeKey(msg)
     const senderKey = computeSenderKey(msg)
     const waitMs = this.classifySeedWaitMs(msg, isSlashCommand)
 

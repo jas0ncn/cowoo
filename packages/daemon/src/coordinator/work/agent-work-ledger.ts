@@ -131,7 +131,7 @@ export function listMyWork(
     db
       .prepare(
         `SELECT COUNT(*) AS count FROM threads t
-         WHERE t.id IN ${PARTICIPANT_THREAD_SET}
+         WHERE t.hidden = 0 AND t.id IN ${PARTICIPANT_THREAD_SET}
            AND t.project_id = $projectId
            AND ($includeArchived = 1 OR t.status != 'archived')`
       )
@@ -159,7 +159,7 @@ export function listMyWork(
         (SELECT COUNT(DISTINCT g.file_path) FROM git_change_attributions g
           WHERE g.thread_id = t.id AND g.agent_id = $agentId) AS changed_files
        FROM threads t
-       WHERE t.id IN ${PARTICIPANT_THREAD_SET}
+       WHERE t.hidden = 0 AND t.id IN ${PARTICIPANT_THREAD_SET}
          AND t.project_id = $projectId
          AND ($includeArchived = 1 OR t.status != 'archived')
        ORDER BY my_last_activity_at DESC, t.updated_at DESC
@@ -213,7 +213,7 @@ export function listProjectWork(
     db
       .prepare(
         `SELECT COUNT(*) AS count FROM threads t
-         WHERE t.project_id = $projectId
+         WHERE t.hidden = 0 AND t.project_id = $projectId
            AND ($includeArchived = 1 OR t.status != 'archived')
            AND ($agentId IS NULL OR t.id IN ${PARTICIPANT_THREAD_SET})`
       )
@@ -224,7 +224,7 @@ export function listProjectWork(
     .prepare(
       `SELECT t.id AS thread_id, t.title AS title, t.status AS thread_status
        FROM threads t
-       WHERE t.project_id = $projectId
+       WHERE t.hidden = 0 AND t.project_id = $projectId
          AND ($includeArchived = 1 OR t.status != 'archived')
          AND ($agentId IS NULL OR t.id IN ${PARTICIPANT_THREAD_SET})
        ORDER BY (SELECT MAX(COALESCE(m.completed_at, m.created_at)) FROM messages m

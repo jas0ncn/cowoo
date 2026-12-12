@@ -64,6 +64,7 @@ export async function runStreamingAgentTurn(context: {
       agentId: agent.id,
       agentName: agent.name,
       triggerMessageId: params.triggerMessageId,
+      origin: params.origin,
       transport: agent.transport,
       engineStarted: false,
       controller: abortController,
@@ -113,15 +114,17 @@ export async function runStreamingAgentTurn(context: {
       }
     }
 
-    const enrichedInput = deps.sessionContextService
-      ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
-      : baseInput
-    const turnInput = !enrichedInput.resumeHandle
-      ? {
-          ...enrichedInput,
-          prompt: prependSessionHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
-        }
-      : enrichedInput
+    const enrichedInput =
+      deps.sessionContextService && !params.origin?.nativeGroupBotId
+        ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
+        : baseInput
+    const turnInput =
+      !enrichedInput.resumeHandle && !params.origin?.nativeGroupBotId
+        ? {
+            ...enrichedInput,
+            prompt: prependSessionHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
+          }
+        : enrichedInput
 
     if (abortController.signal.aborted) {
       message.status = 'aborted'
@@ -165,7 +168,7 @@ export async function runStreamingAgentTurn(context: {
         deps.db
           .prepare('UPDATE messages SET turn_model = ? WHERE id = ?')
           .run(event.model, message.id)
-      if (event.type === 'session_title') {
+      if (event.type === 'session_title' && !params.origin?.nativeGroupBotId) {
         const updated = deps.repository.applyThreadTitle(thread.id, event.title, agent.id)
         if (updated) deps.broadcast({ kind: 'thread_updated', thread: updated })
         continue

@@ -1,3 +1,10 @@
+import {
+  NATIVE_GROUP_HISTORY_MCP_TOOLS,
+  executeNativeGroupHistoryTool,
+  isNativeGroupHistoryTool
+} from './native-group-history-mcp-tools.js'
+import { isHiddenThread } from '../connectors/connector-native-group-visibility.js'
+import { CONNECTOR_MUTATING_MCP_TOOLS } from './connector-mcp-contract.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import type { DatabaseSync } from 'node:sqlite'
 import {
@@ -7,6 +14,7 @@ import {
   type CreateManagedAgentInput,
   type HandoffEvent,
   type Message,
+  type MessageOrigin,
   type Thread,
   type WorkingAgentItem,
   type WorktreeRef
@@ -68,6 +76,7 @@ export interface CowooMcpToolResult {
 
 export interface CowooMcpExecutorDeps extends ConnectorMcpDeps, GrowthMcpDeps {
   readonly repository?: ProjectRepository
+  readonly getActiveTurnOrigin?: (caller: CowooMcpCallerContext) => MessageOrigin | undefined
   readonly getActiveTurnTrigger?: (caller: CowooMcpCallerContext) => string | undefined
   readonly listWorkingAgents?: (caller: CowooMcpCallerContext) => readonly WorkingAgentItem[]
   readonly onThreadCreated?: (thread: Thread) => void
@@ -103,10 +112,45 @@ function textResult(text: string, isError = false): CowooMcpToolResult {
   return { isError, content: [{ type: 'text', text }] }
 }
 
+const nativeGroupBlockedTools = new Set([
+  'set_thread_title',
+  'create_thread',
+  'setup_thread_worktree',
+  'create_agent',
+  'read_thread_messages',
+  'read_my_thread_work',
+  'list_my_work',
+  'list_project_work',
+  'read_agent_thread_work',
+  'read_session_context',
+  'search_session_context'
+])
+const collaboratorBlockedTools = new Set([
+  'update_identity',
+  'write_memory',
+  'delete_memory',
+  'write_domain_map',
+  'write_agent_skill',
+  'delete_agent_skill',
+  'create_automation',
+  'update_automation',
+  'delete_automation',
+  'run_automation',
+  ...CONNECTOR_MUTATING_MCP_TOOLS
+])
+
+function isNativeGroupToolAllowed(name: string, origin?: MessageOrigin): boolean {
+  return (
+    !nativeGroupBlockedTools.has(name) &&
+    (origin?.senderTrustTier === 'owner' || !collaboratorBlockedTools.has(name))
+  )
+}
+
 export function listCowooMcpToolsForCaller(
   db: DatabaseSync,
   caller: CowooMcpCallerContext,
-  sessionContextService?: SessionContextService
+  sessionContextService?: SessionContextService,
+  origin?: MessageOrigin
 ): CowooMcpToolDefinition[] {
   const isDirect = isDirectThread(db, caller.threadId)
   // Keep task-thread MCP tool schemas stable across turns so KV prompt caches stay intact.
@@ -129,9 +173,15 @@ export function listCowooMcpToolsForCaller(
   const withAttachments = hasThreadAttachments(db, caller.threadId)
     ? [...withSelfWork, ...THREAD_ATTACHMENT_MCP_TOOLS]
     : withSelfWork
-  return isProjectManager(db, caller)
+  const available = isProjectManager(db, caller)
     ? [...withAttachments, CREATE_AGENT_COWOO_MCP_TOOL, ...COORDINATOR_WORK_AWARENESS_MCP_TOOLS]
     : withAttachments
+  return isHiddenThread(db, caller.threadId)
+    ? [
+        ...available.filter(({ name }) => isNativeGroupToolAllowed(name, origin)),
+        ...(origin?.nativeGroupBotId ? NATIVE_GROUP_HISTORY_MCP_TOOLS : [])
+      ]
+    : available
 }
 
 export async function executeCowooMcpTool(
@@ -151,6 +201,22 @@ export async function executeCowooMcpTool(
     return textResult('Caller agent does not belong to the active project.', true)
   }
 
+  if (
+    isHiddenThread(deps.db, caller.threadId) &&
+    !isNativeGroupToolAllowed(toolName, deps.getActiveTurnOrigin?.(caller))
+  ) {
+    return textResult('This tool is unavailable in this Feishu group turn.', true)
+  }
+  if (isNativeGroupHistoryTool(toolName)) {
+    return executeNativeGroupHistoryTool({
+      manager: deps.connectorManager,
+      paths: deps.paths,
+      caller,
+      activeBotId: deps.getActiveTurnOrigin?.(caller)?.nativeGroupBotId,
+      name: toolName,
+      args: rawArgs
+    })
+  }
   try {
     const conversation = executeThreadConversationTool(
       deps,

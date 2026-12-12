@@ -89,8 +89,10 @@ export class DistillationStateStore extends GrowthTableStore {
       .prepare(
         `SELECT * FROM thread_distillation_state s
          WHERE s.pending_signal_count > 0
+           AND s.thread_id NOT IN (SELECT id FROM threads WHERE hidden = 1)
            AND s.agent_id IN (
              SELECT agent_id FROM thread_distillation_state WHERE pending_signal_count > 0
+               AND thread_id NOT IN (SELECT id FROM threads WHERE hidden = 1)
              GROUP BY agent_id HAVING MIN(COALESCE(pending_since, last_activity_at)) <= ?
            )
            AND NOT EXISTS (

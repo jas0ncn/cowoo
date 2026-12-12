@@ -56,7 +56,7 @@ export const THREAD_WITH_ACTIVITY_SQL = `SELECT threads.*, ${LATEST_COMPLETION_S
   FROM threads`
 
 export function listProjectThreads(db: DatabaseSync, projectId: string): Thread[] {
-  const sql = `${THREAD_WITH_ACTIVITY_SQL} WHERE project_id = ? ORDER BY pinned DESC, COALESCE(last_user_message_at, created_at) DESC, updated_at DESC`
+  const sql = `${THREAD_WITH_ACTIVITY_SQL} WHERE project_id = ? AND hidden = 0 ORDER BY pinned DESC, COALESCE(last_user_message_at, created_at) DESC, updated_at DESC`
   const rows = db.prepare(sql).all(projectId) as unknown as ThreadRow[]
   return rows.map(rowToThread)
 }

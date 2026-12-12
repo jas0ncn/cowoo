@@ -1,15 +1,15 @@
-import { appendChiefGuidance, resolveDirectMessageRoute } from './connector-message-routing.js'
+import { resolveDirectMessageRoute } from './connector-message-routing.js'
+import { ConnectorNativeGroupApprovals } from './connector-native-group-approvals.js'
 import type {
   BotCredentials,
   ConnectorProviderAdapter,
   NormalizedInboundMessage
 } from '@cowoo/connector'
 import {
-  isThreadArchived,
-  type Agent,
   type ConnectorProviderId,
   type DaemonWsEvent,
-  type Thread
+  type NativeGroupAccessDecision,
+  type MessageOrigin
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -18,24 +18,19 @@ import type { CowooPaths } from '../paths/cowoo-paths.js'
 import {
   computeInboundAnchorKey,
   ConnectorForwardBuffer,
-  mergeBatchMentions,
   type InboundDispatchBatch
 } from './connector-forward-buffer.js'
 import { ConnectorIdentityCache } from './connector-identity-cache.js'
-import { enrichAndDownloadInboundMessage } from './connector-inbound-enrichment.js'
+import { createInboundTurnDispatcher } from './connector-inbound-turn-dispatch.js'
 import {
   authorizeInboundSender,
-  buildMidThreadContextHints,
   parseConnectorSlashCommand,
-  resolveOrCreateGroupThread,
-  selectInboundTargetAgents
+  resolveOrCreateGroupThread
 } from './connector-inbound-helpers.js'
 import {
   ensureAskUserCursor,
   sendConnectorReplyNotice,
-  tryHandleInboundBlockingInteraction,
   tryHandleInboundPairingCode,
-  tryHandleInboundSlashCommand,
   type AskUserCursor
 } from './connector-inbound-interactions.js'
 import type {
@@ -44,11 +39,23 @@ import type {
   ConnectorRepository
 } from './connector-repository.js'
 
+import { ConnectorNativeGroupRouter } from './connector-native-group-router.js'
+import { nativeGroupThreadKey } from './connector-native-group-repository.js'
+
+function nativeAnchor(msg: NormalizedInboundMessage): string {
+  return `native:${JSON.stringify([msg.provider, msg.receivingBotId, msg.chatId, nativeGroupThreadKey(msg)])}`
+}
+
 const STALE_MESSAGE_CUTOFF_MS = 5 * 60_000
 
 export type { AskUserCursor }
 
 export interface ConnectorInboundRouterDeps {
+  readonly getActiveTurnOrigin?: (interaction: {
+    readonly threadId: string
+    readonly agentId: string
+    readonly messageId: string
+  }) => MessageOrigin | undefined
   readonly db: DatabaseSync
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
@@ -76,17 +83,31 @@ export interface ConnectorInboundRouterDeps {
 }
 
 export class ConnectorInboundRouter {
+  readonly nativeApprovals: ConnectorNativeGroupApprovals
   readonly askUserCursors = new Map<string, AskUserCursor>()
   readonly identityCache = new ConnectorIdentityCache()
   private readonly anchorQueues = new Map<string, Promise<void>>()
+  private readonly routeToThread: ReturnType<typeof createInboundTurnDispatcher>
+  private readonly nativeGroups: ConnectorNativeGroupRouter
   private readonly forwardBuffer: ConnectorForwardBuffer
 
   constructor(private readonly deps: ConnectorInboundRouterDeps) {
+    this.nativeApprovals = new ConnectorNativeGroupApprovals(deps)
+    this.routeToThread = createInboundTurnDispatcher(
+      deps,
+      this.askUserCursors,
+      this.identityCache,
+      this.now,
+      this.replyNotice
+    )
+    this.nativeGroups = new ConnectorNativeGroupRouter(deps)
     this.forwardBuffer = new ConnectorForwardBuffer({
       mergeForwardWaitMs: deps.forwardBufferOptions?.mergeForwardWaitMs,
       mediaSeedWaitMs: deps.forwardBufferOptions?.mediaSeedWaitMs,
       onFlush: (anchorKey, batch) => {
-        void this.enqueueForAnchor(anchorKey, () => this.dispatchBatch(batch))
+        void this.enqueueForAnchor(anchorKey, () =>
+          this.dispatchBatch(batch, anchorKey.startsWith('native:'))
+        )
       }
     })
   }
@@ -131,36 +152,56 @@ export class ConnectorInboundRouter {
       .catch(() => undefined)
       .then(task)
     this.anchorQueues.set(anchorKey, next)
-    void next.finally(() => {
+    const cleanup = () => {
       if (this.anchorQueues.get(anchorKey) === next) this.anchorQueues.delete(anchorKey)
-    })
+    }
+    void next.then(cleanup, cleanup)
     return next
   }
 
   handleInboundMessage(msg: NormalizedInboundMessage): Promise<void> {
-    return this.enqueueForAnchor(computeInboundAnchorKey(msg), () =>
-      this.processInboundMessage(msg)
-    )
+    const binding =
+      msg.chatType === 'group' &&
+      this.deps.connectorRepo.getBindingByChatId(msg.provider, msg.chatId)
+    const key =
+      msg.chatType === 'group' && !binding ? nativeAnchor(msg) : computeInboundAnchorKey(msg)
+    return this.enqueueForAnchor(key, () => this.processInboundMessage(msg))
   }
 
   private async processInboundMessage(msg: NormalizedInboundMessage): Promise<void> {
     const now = this.now()
     const repo = this.deps.connectorRepo
-    if (!repo.tryRecordInboundDedup(msg.provider, msg.messageId, now)) return
-    if (msg.senderType === 'bot' || repo.hasOutboundMessage(msg.provider, msg.messageId)) return
+    const binding =
+      msg.chatType === 'group' ? repo.getBindingByChatId(msg.provider, msg.chatId) : null
+    const native = msg.chatType === 'group' && !binding
+    if (!native && !repo.tryRecordInboundDedup(msg.provider, msg.messageId, now)) return
+    if (
+      msg.senderType === 'bot' ||
+      msg.senderType === 'app' ||
+      repo.hasOutboundMessage(msg.provider, msg.messageId)
+    )
+      return
     if (now - msg.createTimeMs > STALE_MESSAGE_CUTOFF_MS) return
 
     const receivingBot = repo.getBotById(msg.receivingBotId)
     if (!receivingBot || !receivingBot.enabled) return
 
-    const paired = await tryHandleInboundPairingCode({
-      connectorRepo: repo,
-      consumePairingCode: this.deps.consumePairingCode,
-      broadcast: this.deps.broadcast,
-      replyNotice: this.replyNotice.bind(this),
-      receivingBot,
-      msg
-    })
+    if (
+      native &&
+      (!this.nativeGroups.isAddressed(receivingBot, msg) || !repo.native.tryRecordDedup(msg, now))
+    )
+      return
+
+    const paired =
+      !native &&
+      (await tryHandleInboundPairingCode({
+        connectorRepo: repo,
+        consumePairingCode: this.deps.consumePairingCode,
+        broadcast: this.deps.broadcast,
+        replyNotice: this.replyNotice.bind(this),
+        receivingBot,
+        msg
+      }))
     if (paired) return
 
     const providerState = authorizeInboundSender({
@@ -168,36 +209,66 @@ export class ConnectorInboundRouter {
       broadcast: this.deps.broadcast,
       msg
     })
-    if (!providerState) return
+    if (!providerState && !native) return
 
     this.identityCache.learnFromInboundMessage(
       receivingBot.externalAppId,
       msg,
-      providerState.allowlist
+      providerState?.allowlist ?? []
     )
-
-    const binding =
-      msg.chatType === 'group' ? repo.getBindingByChatId(msg.provider, msg.chatId) : null
-    if (msg.chatType === 'group' && !binding) return
 
     const slash = parseConnectorSlashCommand(msg.text)
     if (binding && (await this.notifyIfPaused(receivingBot, binding, msg, slash?.command))) return
 
     const dispatches = this.forwardBuffer.ingest(msg, {
       isSlashCommand: slash !== null,
-      isTopicGroup: binding?.scope === 'project'
+      isTopicGroup:
+        binding?.scope === 'project' || (native && nativeGroupThreadKey(msg) !== 'chat'),
+      ...(native && { nativeGroupKey: nativeAnchor(msg) })
     })
     for (const batch of dispatches) {
-      await this.dispatchBatch(batch)
+      await this.dispatchBatch(batch, native)
     }
   }
 
-  private async dispatchBatch(batch: InboundDispatchBatch): Promise<void> {
+  async decideNativeAccess(
+    provider: ConnectorProviderId,
+    id: string,
+    decision: NativeGroupAccessDecision
+  ): Promise<boolean> {
+    const result = this.nativeGroups.auth.decide(provider, id, decision)
+    if (!result) return false
+    this.nativeGroups.auth.publishOverview(provider)
+    const batch = result.batch
+    if (batch) {
+      await this.enqueueForAnchor(nativeAnchor(batch.primaryMessage), () =>
+        this.dispatchBatch(batch, true, true)
+      )
+    }
+    return true
+  }
+
+  private async dispatchBatch(
+    batch: InboundDispatchBatch,
+    native: boolean,
+    approvedOnce = false
+  ): Promise<void> {
     const repo = this.deps.connectorRepo
     const msg = batch.primaryMessage
     const bot = repo.getBotById(msg.receivingBotId)
     if (!bot || !bot.enabled) return
     if (msg.chatType === 'p2p') {
+      if (!authorizeInboundSender({ connectorRepo: repo, broadcast: this.deps.broadcast, msg }))
+        return
+      if (
+        (await this.nativeApprovals.tryHandleOwnerDm(bot, msg)) ||
+        (await this.nativeGroups.auth.handleAccessCommand(
+          bot,
+          msg,
+          this.decideNativeAccess.bind(this)
+        ))
+      )
+        return
       const dm = resolveDirectMessageRoute({
         repository: this.deps.repository,
         connectorRepo: repo,
@@ -212,6 +283,47 @@ export class ConnectorInboundRouter {
       return
     }
     const binding = repo.getBindingByChatId(msg.provider, msg.chatId)
+    if (native) {
+      if (binding || !this.nativeGroups.isAddressed(bot, msg)) return
+      const owner = Boolean(
+        authorizeInboundSender({ connectorRepo: repo, broadcast: this.deps.broadcast, msg })
+      )
+      const senderDisplayName = (
+        (msg.senderOpenId && this.identityCache.getName(bot.externalAppId, msg.senderOpenId)) ||
+        (msg.senderUnionId && this.identityCache.getName(bot.externalAppId, msg.senderUnionId)) ||
+        'Feishu member'
+      ).slice(0, 120)
+      const route = await this.nativeGroups.resolveThread(
+        bot,
+        batch,
+        this.now(),
+        owner,
+        senderDisplayName,
+        approvedOnce
+      )
+      if (!route) return
+      const nativeOrigin = {
+        nativeGroupBotId: bot.id,
+        senderDisplayName,
+        senderTrustTier: owner ? 'owner' : 'collaborator'
+      } as const
+      const run = () =>
+        this.routeToThread(
+          bot,
+          batch,
+          route.thread.projectId,
+          route.thread,
+          null,
+          nativeGroupThreadKey(msg) !== 'chat',
+          route.agent,
+          undefined,
+          nativeOrigin,
+          approvedOnce
+        )
+      if (owner) await run()
+      else await this.nativeGroups.auth.runCollaborator(msg, route.thread.id, this.now(), run)
+      return
+    }
     if (!binding) return
     const slash = parseConnectorSlashCommand(msg.text)
     const replyInThread = binding.scope === 'project'
@@ -245,131 +357,5 @@ export class ConnectorInboundRouter {
       undefined,
       resolved.lastAddressedAgentId
     )
-  }
-
-  private async routeToThread(
-    bot: ConnectorBotRecord,
-    batch: InboundDispatchBatch,
-    projectId: string,
-    thread: Thread,
-    binding: ConnectorChannelBindingRecord | null,
-    replyInThread: boolean,
-    directAgent?: Agent,
-    lastAddressedAgentId?: string | null
-  ): Promise<void> {
-    const msg = mergeBatchMentions(batch)
-    const slash = parseConnectorSlashCommand(msg.text)
-    if (isThreadArchived(thread) && slash?.command !== 'status') {
-      await this.replyNotice(
-        bot,
-        msg,
-        'This thread is archived in Cowoo. Unarchive it on Cowoo Desktop to continue.',
-        replyInThread
-      )
-      return
-    }
-    const reply = this.replyNotice.bind(this)
-    if (
-      await tryHandleInboundBlockingInteraction(
-        {
-          askUserCursors: this.askUserCursors,
-          turnRunner: this.deps.turnRunner,
-          replyNotice: reply
-        },
-        bot,
-        msg,
-        thread,
-        slash,
-        replyInThread
-      )
-    ) {
-      return
-    }
-    if (
-      slash &&
-      (await tryHandleInboundSlashCommand(
-        { repository: this.deps.repository, turnRunner: this.deps.turnRunner, replyNotice: reply },
-        slash,
-        bot,
-        msg,
-        projectId,
-        thread,
-        binding,
-        replyInThread
-      ))
-    ) {
-      return
-    }
-    const targetResolution = selectInboundTargetAgents({
-      db: this.deps.db,
-      repository: this.deps.repository,
-      connectorRepo: this.deps.connectorRepo,
-      message: msg,
-      projectId,
-      threadId: thread.id,
-      binding,
-      directAgent,
-      lastAddressedAgentId
-    })
-    if (targetResolution.blockedNotice) {
-      await this.replyNotice(
-        targetResolution.blockedNotice.bot ?? bot,
-        msg,
-        targetResolution.blockedNotice.message,
-        replyInThread
-      )
-      return
-    }
-    const { targetAgents, promptGuidance } = targetResolution
-    if (targetAgents.length === 0) return
-
-    const contextHintByAgentId = buildMidThreadContextHints(
-      this.deps.db,
-      thread.id,
-      Boolean(thread.directAgentId),
-      targetAgents
-    )
-    const targetId = targetAgents[0]!.id
-    appendChiefGuidance(contextHintByAgentId, targetId, promptGuidance)
-
-    const adapter = this.deps.getAdapter(bot.provider)
-    const credentials = adapter ? await this.deps.getBotCredentials(bot) : null
-    const { content, savedAttachments, skippedNotes } = await enrichAndDownloadInboundMessage({
-      db: this.deps.db,
-      paths: this.deps.paths,
-      adapter,
-      credentials,
-      threadId: thread.id,
-      binding,
-      msg,
-      seedMessages: batch.seedMessages,
-      mergedWithFollowup: batch.mergedWithFollowup,
-      appId: bot.externalAppId,
-      identityCache: this.identityCache,
-      allowlist: this.deps.connectorRepo.ensureProvider(msg.provider).allowlist,
-      now: this.now()
-    })
-    if (skippedNotes.length > 0)
-      await this.replyNotice(bot, msg, skippedNotes.join('\n'), replyInThread)
-    if (!content && savedAttachments.length === 0) return
-
-    this.deps.turnRunner.sendUserMessage({
-      threadId: thread.id,
-      targetAgentId: targetId,
-      targetAgentIds: targetAgents.map((a) => a.id),
-      content,
-      ...(savedAttachments.length > 0 ? { attachments: savedAttachments } : {}),
-      origin: {
-        provider: msg.provider,
-        externalMessageId: msg.messageId,
-        externalChatId: msg.chatId
-      },
-      ...(contextHintByAgentId.size > 0
-        ? { connectorContextHintByAgentId: contextHintByAgentId }
-        : {})
-    })
-    if (binding?.scope === 'project') {
-      this.deps.connectorRepo.updateThreadLinkLastAgent(msg.provider, thread.id, targetId)
-    }
   }
 }

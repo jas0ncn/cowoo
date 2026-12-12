@@ -1,6 +1,8 @@
 import {
   buildFeishuBatchImportJson,
   buildFeishuOpenPlatformUrl,
+  buildFeishuGroupHistoryBatchImportJson,
+  FEISHU_GROUP_HISTORY_SCOPE,
   FEISHU_REQUIRED_TENANT_SCOPES
 } from '@cowoo/connector'
 import {
@@ -130,8 +132,13 @@ export function toBotSummary(
   ) {
     repairScopes.push('im:message.group_msg')
   }
+  const groupHistoryGranted = !bot.missingOptionalScopes.includes(FEISHU_GROUP_HISTORY_SCOPE)
   return {
     id: bot.id,
+    groupHistoryGranted,
+    groupHistoryBatchImportJson: groupHistoryGranted
+      ? null
+      : buildFeishuGroupHistoryBatchImportJson(),
     provider: bot.provider,
     scope: bot.scope,
     agentId: bot.agentId,

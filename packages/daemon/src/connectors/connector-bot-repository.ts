@@ -60,12 +60,14 @@ export class ConnectorBotRepository {
 
   updateProviderSettings(
     provider: ConnectorProviderId,
-    patch: { readonly enabled?: boolean; readonly mentionFreeGroupReplies?: boolean }
+    patch: Partial<ConnectorProviderSettings> & { readonly enabled?: boolean }
   ): void {
     const current = this.ensureProvider(provider)
     const nextEnabled = patch.enabled ?? current.enabled
     const nextSettings: ConnectorProviderSettings = {
       ...current.settings,
+      nativeGroupAccessPolicy:
+        patch.nativeGroupAccessPolicy ?? current.settings.nativeGroupAccessPolicy,
       ...(patch.mentionFreeGroupReplies !== undefined
         ? { mentionFreeGroupReplies: patch.mentionFreeGroupReplies }
         : {})

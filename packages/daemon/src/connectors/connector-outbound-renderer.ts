@@ -1,3 +1,4 @@
+import { dispatchHandoffNotification } from './connector-handoff-notification.js'
 import {
   truncateDesktopPromptQuote,
   type BotCredentials,
@@ -7,7 +8,6 @@ import type { ConnectorProviderId, DaemonWsEvent, Message, PendingInteraction } 
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
 import {
-  dispatchHandoffNotification,
   dispatchInteractionPrompt,
   resolveOutboundDestination,
   resolveOutboundSpeaker,
@@ -81,6 +81,7 @@ export class ConnectorOutboundRenderer {
       if (turn.threadId === threadId) {
         turn.finalized = true
         this.activeTurns.delete(messageId)
+        this.deps.connectorRepo.nativeStatusCards.delete(messageId)
         if (turn.sourceExternalMessageId) {
           void this.finishTurnReaction(turn, 'aborted')
         }
@@ -168,18 +169,15 @@ export class ConnectorOutboundRenderer {
     const desktopQuote = this.desktopQuotes.get(key)
     if (desktopQuote) this.desktopQuotes.delete(key)
 
-    const readyPromise = this.resolveTurnSpeaker(message.threadId, message.senderAgentId).then(
-      (resolved) => {
-        if (!resolved || !sourceExternalMessageId) return resolved
-        this.reactions.attachLoading(
-          this.dispatchDeps,
-          message.id,
-          sourceExternalMessageId,
-          resolved
-        )
-        return resolved
-      }
-    )
+    const readyPromise = this.resolveTurnSpeaker(
+      message.threadId,
+      message.senderAgentId,
+      sourceExternalMessageId
+    ).then((resolved) => {
+      if (!resolved || !sourceExternalMessageId) return resolved
+      this.reactions.attachLoading(this.dispatchDeps, message.id, sourceExternalMessageId, resolved)
+      return resolved
+    })
 
     const turn: ActiveTurnState = {
       messageId: message.id,
@@ -199,22 +197,37 @@ export class ConnectorOutboundRenderer {
 
   private async resolveTurnSpeaker(
     threadId: string,
-    agentId: string
+    agentId: string,
+    sourceExternalMessageId?: string
   ): Promise<ResolvedTurnSpeaker | null> {
     const destination = resolveOutboundDestination(this.dispatchDeps, threadId)
     if (!destination) return null
     const speaker = await resolveOutboundSpeaker(this.dispatchDeps, destination, agentId)
     if (!speaker) return null
-    return { destination, ...speaker }
+    if (destination.nativeGroup && !sourceExternalMessageId) return null
+    return {
+      destination: destination.nativeGroup
+        ? { ...destination, replyToMessageId: sourceExternalMessageId }
+        : destination,
+      ...speaker
+    }
   }
 
-  private deliverReply(
+  private async deliverReply(
     resolved: ResolvedTurnSpeaker,
     threadId: string,
     createdAt: number,
     message: Message,
     desktopQuote?: string
   ): Promise<boolean> {
+    if (
+      resolved.destination.nativeGroup &&
+      !resolveOutboundDestination(this.dispatchDeps, threadId)?.nativeGroup
+    )
+      return false
+    const cardId = message.turnId ?? message.id
+    const statusCard = this.deps.connectorRepo.nativeStatusCards.get(cardId)
+    this.deps.connectorRepo.nativeStatusCards.delete(cardId)
     return deliverFinalFeishuCard(
       { ...this.dispatchDeps, db: this.deps.db },
       {
@@ -226,7 +239,7 @@ export class ConnectorOutboundRenderer {
         speakerFallbackName: resolved.speakerFallbackName,
         fallback: resolved.fallback,
         createdAt,
-        externalMessageId: null
+        externalMessageId: (await statusCard) ?? null
       },
       message
     )
@@ -269,6 +282,7 @@ export class ConnectorOutboundRenderer {
     const resolved = await turn.readyPromise
     if (resolved) {
       const shouldSendDirect =
+        this.deps.connectorRepo.nativeStatusCards.has(turn.messageId) ||
         (!turn.usedByPublication &&
           ((message.status === 'done' && Boolean(message.content.trim())) ||
             message.status === 'error')) ||
@@ -286,6 +300,7 @@ export class ConnectorOutboundRenderer {
         turn.deliveredReply = true
       }
     }
+    this.deps.connectorRepo.nativeStatusCards.delete(turn.messageId)
     if (turn.sourceExternalMessageId) {
       await this.finishTurnReaction(turn, message.status === 'streaming' ? 'done' : message.status)
     }

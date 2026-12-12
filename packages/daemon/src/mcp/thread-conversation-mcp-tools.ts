@@ -46,14 +46,14 @@ export function executeThreadConversationTool(
   const input = crossThread ? ThreadMessagesInput.parse(args) : undefined
   const threadId = input?.thread_id ?? caller.threadId
   const findThread = deps.db.prepare(
-    'SELECT direct_agent_id, status, archived_at FROM threads WHERE id = ? AND project_id = ?'
+    'SELECT direct_agent_id, status, archived_at, hidden FROM threads WHERE id = ? AND project_id = ?'
   )
   const thread = findThread.get(threadId, caller.projectId) as
-    | { direct_agent_id: string | null; status: string; archived_at: number | null }
+    | { direct_agent_id: string | null; hidden: number; status: string; archived_at: number | null }
     | undefined
   if (
     !thread ||
-    (crossThread && thread.direct_agent_id) ||
+    (crossThread && (thread.direct_agent_id || thread.hidden)) ||
     (thread.direct_agent_id && thread.direct_agent_id !== caller.agentId)
   ) {
     throw new Error('Thread is unavailable to this agent.')
@@ -83,7 +83,7 @@ export function executeThreadConversationTool(
     const destinationId = publication.thread_id ?? caller.threadId
     if (destinationId !== caller.threadId) {
       const destination = findThread.get(destinationId, caller.projectId)
-      if (!destination || destination.direct_agent_id) {
+      if (thread.hidden || !destination || destination.direct_agent_id || destination.hidden) {
         throw new Error('Destination task thread is unavailable to this agent.')
       }
       if (destination.status === 'archived' || destination.archived_at != null) {
@@ -95,7 +95,7 @@ export function executeThreadConversationTool(
       caller,
       destinationId,
       publication.text,
-      destinationId === caller.threadId && Boolean(thread.direct_agent_id),
+      destinationId === caller.threadId && Boolean(thread.direct_agent_id || thread.hidden),
       Math.max(Date.now(), active.created_at),
       invocationId
     )

@@ -106,9 +106,14 @@ export async function deliverFinalFeishuCard(
   const adapter = deps.getAdapter(target.destination.provider)
   if (!adapter) return false
 
-  const modifiedFiles = listModifiedFilesForMessage(deps.db, message.id)
+  const modifiedFiles = target.destination.nativeGroup
+    ? []
+    : listModifiedFilesForMessage(deps.db, message.id)
   const finalStatus = message.status === 'streaming' ? 'done' : message.status
-  const markdown = formatFinalCardMarkdown(message.content, finalStatus, modifiedFiles)
+  const nativeContent =
+    finalStatus === 'error' ? '' : message.content.replace(/<at(?:\s[^>]*)?>|<\/at\s*>/gi, '')
+  const content = target.destination.nativeGroup ? nativeContent : message.content
+  const markdown = formatFinalCardMarkdown(content, finalStatus, modifiedFiles)
   let activeBot = target.bot
   let activeCreds = target.credentials
   let fitted = fitFeishuCardContent({

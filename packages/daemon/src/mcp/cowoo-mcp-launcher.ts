@@ -24,6 +24,9 @@ export function resolveCowooMcpShimPath(): string {
 }
 
 export const ALWAYS_AUTO_APPROVE_COWOO_TOOLS = [
+  'read_channel_history',
+  'read_channel_message',
+  'search_channel_history',
   COWOO_MCP_TOOL_NAMES.listThreadAttachments,
   COWOO_MCP_TOOL_NAMES.readThreadAttachment,
   COWOO_MCP_TOOL_NAMES.searchThreadAttachment,

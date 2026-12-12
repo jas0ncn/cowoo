@@ -30,7 +30,7 @@ export function listThreadStatusSummaries(
        FROM threads t
        JOIN projects p ON p.id = t.project_id
        LEFT JOIN agents a ON a.id = t.direct_agent_id
-       WHERE p.archived_at IS NULL
+       WHERE t.hidden = 0 AND p.archived_at IS NULL
          AND t.archived_at IS NULL
          AND t.status != 'archived'
          AND (

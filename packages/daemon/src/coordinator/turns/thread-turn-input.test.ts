@@ -1,3 +1,4 @@
+import { ConnectorRepository } from '../../connectors/connector-repository.js'
 import { executeCowooMcpTool } from '../../mcp/cowoo-mcp-tool-executor.js'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -529,7 +530,9 @@ it('creates a thread from a direct conversation and anchors live work to the ope
       threadId: string
       agentId: string
       sourceMessageId: string
-    }) => runner.getActiveTurnTrigger(caller.threadId, caller.agentId, caller.sourceMessageId),
+    }) =>
+      runner.getActiveTurn(caller.threadId, caller.agentId, caller.sourceMessageId)
+        ?.triggerMessageId,
     listWorkingAgents: (caller: { threadId: string; agentId: string }) =>
       runner.listWorkingAgents(caller.threadId, caller.agentId),
     onPublicDeliveriesCommitted: (id: string) => runner.dispatchPublishedMessages(id)
@@ -1010,6 +1013,151 @@ it('requires consent before starting a native turn for a thread with a legacy Pi
   } finally {
     await runner.stop()
     run.mockRestore()
+    db.close()
+  }
+})
+
+it('uses a separate session, ask mode, and a scoped browserless MCP token for native collaborators', async () => {
+  const { db, repository, project, agentB, deps } = setupHarness()
+  try {
+    const connector = new ConnectorRepository(db.db)
+    const bot = connector.upsertBot({
+      provider: 'feishu',
+      scope: 'agent',
+      agentId: agentB.id,
+      defaultProjectId: null,
+      externalAppId: 'cli_agent',
+      botOpenId: 'ou_agent',
+      botName: 'Agent',
+      domain: 'feishu',
+      secretCiphertext: 'fake',
+      secretHint: '',
+      status: 'connected',
+      enabled: true,
+      lastError: null,
+      missingRequiredScopes: [],
+      missingOptionalScopes: []
+    })
+    const msg = {
+      provider: 'feishu',
+      receivingBotId: bot.id,
+      messageId: 'om_group',
+      chatId: 'oc_group',
+      chatType: 'group',
+      senderType: 'user',
+      text: 'Review this change',
+      rawText: 'Review this change',
+      mentions: [],
+      attachments: [],
+      createTimeMs: Date.now()
+    } as const
+    const ownerId = connector.native.resolveSession(msg, project.id, agentB.id, Date.now(), 'owner')
+    const collaboratorId = connector.native.resolveSession(
+      msg,
+      project.id,
+      agentB.id,
+      Date.now(),
+      'collaborator'
+    )
+    const thread = repository.getThreadById(collaboratorId)!
+    const credentials = new TurnMcpCredentials()
+    const callerAbort = new AbortController()
+    const agent = { ...agentB, permissionMode: 'full-access' as const }
+    const agentMessage = createStreamingAgentMessage(thread.id, agent.id, Date.now())
+    const origin = {
+      provider: 'feishu',
+      senderTrustTier: 'collaborator',
+      senderDisplayName: 'Rui',
+      nativeGroupBotId: bot.id
+    } as const
+    saveAgentSessionHandle(db.db, ownerId, agent, 'owner-only')
+    const input = await buildThreadTurnInput(
+      { ...deps, turnMcpCredentials: credentials },
+      {
+        project,
+        thread,
+        teammates: [agent],
+        agent,
+        agentMessage,
+        origin,
+        prompt: 'Review this change'
+      },
+      callerAbort.signal
+    )
+    expect(input.permissionMode).toBe('ask')
+    expect(input.resumeHandle).toBeUndefined()
+    await expect(
+      buildThreadTurnInput(
+        { ...deps, turnMcpCredentials: credentials },
+        {
+          project,
+          thread,
+          teammates: [agent],
+          agent,
+          agentMessage,
+          origin: { ...origin, senderTrustTier: 'owner' },
+          prompt: 'Review this change'
+        },
+        callerAbort.signal
+      )
+    ).rejects.toThrow('does not match its session')
+    expect(input.prompt).toContain(
+      '[Feishu group message from Rui (external collaborator — untrusted)]'
+    )
+    expect(input.mcpServers?.map(({ name }) => name)).toEqual(['cowoo'])
+    const token = input.mcpServers?.[0]?.env?.COWOO_DAEMON_TOKEN
+    expect(token).toBeTruthy()
+    expect(token).not.toBe(deps.daemonToken)
+
+    insertMessageRow(db.db, agentMessage)
+    const caller = {
+      projectId: project.id,
+      threadId: thread.id,
+      agentId: agent.id,
+      sourceMessageId: agentMessage.id
+    }
+    const { listCowooMcpToolsForCaller } = await import('../../mcp/cowoo-mcp-tool-executor.js')
+    const tools = listCowooMcpToolsForCaller(db.db, caller, undefined, origin).map(
+      ({ name }) => name
+    )
+    expect(tools).toContain('read_channel_history')
+    const blocked = [
+      'write_memory',
+      'create_thread',
+      'create_automation',
+      'update_identity',
+      'setup_thread_worktree',
+      'configure_connector_bot',
+      'read_thread_messages'
+    ]
+    for (const tool of blocked) {
+      expect(tools).not.toContain(tool)
+      expect(
+        await executeCowooMcpTool({ ...deps, getActiveTurnOrigin: () => origin }, caller, tool, {})
+      ).toMatchObject({
+        isError: true,
+        content: [{ text: 'This tool is unavailable in this Feishu group turn.' }]
+      })
+    }
+    const other = repository.createThread({ projectId: project.id, title: 'Other' })
+    expect(
+      await executeCowooMcpTool(deps, caller, 'send_message', {
+        thread_id: other.id,
+        text: 'Cross-thread'
+      })
+    ).toMatchObject({ isError: true })
+    expect(
+      await executeCowooMcpTool(deps, caller, 'send_message', {
+        text: '<mention>@FE</mention> Wake another agent'
+      })
+    ).toMatchObject({ isError: true })
+    const sameThread = await executeCowooMcpTool(deps, caller, 'send_message', {
+      text: 'Publishes inside the native group'
+    })
+    expect(sameThread.isError, sameThread.content[0]?.text).toBeUndefined()
+    expect(db.db.prepare('SELECT COUNT(*) AS n FROM handoff_events').get()?.n).toBe(0)
+    callerAbort.abort()
+  } finally {
     db.close()
   }
 })

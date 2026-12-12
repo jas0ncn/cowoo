@@ -1,3 +1,4 @@
+import { runPostCoreMigrations } from '../db/post-core-migrations.js'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -100,6 +101,7 @@ function setupHarness(initialNow = 1_700_000_000_000) {
   const sentCards: Array<{ cardJson: string; receiveId: string }> = []
   let activeInteractions: PendingAskUserInteraction[] = []
   let currentNow = initialNow
+  const activeThreads = new Set<string>()
   let activePairingCode: string | null = '654321'
 
   const sendUserMessage = vi.fn(() => ({
@@ -123,6 +125,11 @@ function setupHarness(initialNow = 1_700_000_000_000) {
 
   const router = new ConnectorInboundRouter({
     db: database.db,
+    getActiveTurnOrigin: () => ({
+      provider: 'feishu',
+      externalMessageId: 'om_trigger',
+      senderDisplayName: 'Member'
+    }),
     paths,
     repository,
     connectorRepo,
@@ -134,7 +141,7 @@ function setupHarness(initialNow = 1_700_000_000_000) {
       respondToInteraction,
       approveHandoff: vi.fn(),
       cancelHandoff: vi.fn(),
-      hasActiveTurnsInThread: () => false
+      hasActiveTurnsInThread: (id) => activeThreads.has(id)
     },
     getAdapter: () => mockAdapter,
     getBotCredentials: async (bot) => ({
@@ -183,6 +190,7 @@ function setupHarness(initialNow = 1_700_000_000_000) {
     otherProjectBot,
     router,
     sentCards,
+    activeThreads,
     sendUserMessage,
     respondToInteraction,
     baseMsg,
@@ -620,5 +628,340 @@ describe('connector-inbound-router', () => {
     await h.router.handleInboundMessage(h.baseMsg({ messageId: 'om_arch_status', text: '/status' }))
     expect(h.sentCards.at(-1)?.cardJson).toContain('archived')
     h.database.close()
+  })
+})
+
+function setupNativeGroup(now = Date.now()) {
+  const h = setupHarness(now)
+  h.connectorRepo.upsertAllowlistEntry('feishu', {
+    id: 'on_owner',
+    idType: 'union_id',
+    source: 'qr_scan'
+  })
+  const secondBot = h.connectorRepo.upsertBot({
+    provider: 'feishu',
+    scope: 'agent',
+    agentId: h.qaAgent.id,
+    defaultProjectId: null,
+    externalAppId: 'cli_qa',
+    botName: 'QA Bot',
+    botOpenId: 'ou_bot_qa',
+    domain: 'feishu',
+    secretCiphertext: 'v1:z',
+    secretHint: '••••3333',
+    status: 'connected',
+    enabled: true,
+    lastError: null,
+    missingRequiredScopes: [],
+    missingOptionalScopes: []
+  })
+  const group = (overrides: Partial<NormalizedInboundMessage> = {}) =>
+    h.baseMsg({
+      receivingBotId: h.otherProjectBot.id,
+      mentions: [{ key: '@_user_1', openId: 'ou_bot_other' }],
+      ...overrides
+    })
+  const member = (overrides: Partial<NormalizedInboundMessage> = {}) =>
+    group({
+      senderOpenId: 'ou_member',
+      senderUnionId: 'on_member',
+      ...overrides
+    })
+  return { ...h, secondBot, group, member }
+}
+
+describe('native Feishu groups', () => {
+  it('wakes only addressed bots, deduplicates within a bot, and separates topics from the same chat', async () => {
+    const h = setupNativeGroup()
+    const first = h.group()
+    await h.router.handleInboundMessage({ ...first, receivingBotId: h.secondBot.id })
+    await h.router.handleInboundMessage(first)
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(1)
+    const both = h.group({
+      mentions: [...first.mentions, { key: '@_user_2', openId: 'ou_bot_qa' }]
+    })
+    await Promise.all([
+      h.router.handleInboundMessage(both),
+      h.router.handleInboundMessage({ ...both, receivingBotId: h.secondBot.id })
+    ])
+    await h.router.handleInboundMessage(both)
+    const topic = h.group({ threadId: 'omt_topic' })
+    await h.router.handleInboundMessage(topic)
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(4)
+    const firstSession = h.connectorRepo.native.findSession(first, 'owner')!
+    const otherSession = h.connectorRepo.native.findSession(
+      {
+        ...both,
+        receivingBotId: h.secondBot.id
+      },
+      'owner'
+    )!
+    const topicSession = h.connectorRepo.native.findSession(topic, 'owner')!
+    expect(
+      new Set([firstSession.thread_id, otherSession.thread_id, topicSession.thread_id]).size
+    ).toBe(3)
+    expect(firstSession.project_id).not.toBe(otherSession.project_id)
+    expect(topicSession).toMatchObject({ external_thread_key: 'omt_topic', chat_mode: 'thread' })
+    expect(h.repository.getThreadById(firstSession.thread_id)).toMatchObject({
+      workspaceMode: 'local'
+    })
+    expect(h.repository.getThreadById(firstSession.thread_id)?.directAgentId).toBeUndefined()
+    expect(
+      h.repository.listProjectThreads(firstSession.project_id).map(({ id }) => id)
+    ).not.toContain(firstSession.thread_id)
+  })
+
+  it('never wakes for bot/app events and directs only the owner to a dedicated bot', async () => {
+    const h = setupNativeGroup()
+    for (const senderType of ['app', 'bot'] as const)
+      await h.router.handleInboundMessage(h.group({ senderType }))
+    const global = h.group({
+      receivingBotId: h.defaultBot.id,
+      mentions: [{ key: '@_user_1', openId: 'ou_bot_default' }]
+    })
+    await h.router.handleInboundMessage({
+      ...global,
+      senderUnionId: 'on_member',
+      senderOpenId: 'ou_member'
+    })
+    expect(h.sentCards).toHaveLength(0)
+    await h.router.handleInboundMessage({ ...global, messageId: 'om_owner_global' })
+    await h.router.handleInboundMessage({ ...global, messageId: 'om_owner_global_repeat' })
+    expect(h.sentCards).toHaveLength(1)
+    expect(h.sentCards[0]?.cardJson).toContain('dedicated Agent Bot')
+    expect(h.sendUserMessage).not.toHaveBeenCalled()
+  })
+
+  it('uses only Owner DM for access requests and replays an approved request once', async () => {
+    const h = setupNativeGroup()
+    await h.router.handleInboundMessage(h.member())
+    expect(h.sentCards).toHaveLength(0)
+    h.connectorRepo.updateProviderSettings('feishu', {
+      nativeGroupAccessPolicy: 'approve_per_request'
+    })
+    await h.router.handleInboundMessage(h.member({ text: 'Inspect the proposal' }))
+    await h.router.handleInboundMessage(h.member({ text: 'Duplicate request' }))
+    expect(h.sendUserMessage).not.toHaveBeenCalled()
+    expect(h.sentCards.map(({ receiveId }) => receiveId)).toEqual(['on_owner'])
+    const [request] = h.connectorRepo.getProviderOverview('feishu').nativeGroupAccessRequests
+    expect(request).toMatchObject({ senderId: 'on_member', messagePreview: 'Inspect the proposal' })
+    await h.router.handleInboundMessage(h.member({ text: '/allow' }))
+    expect(h.respondToInteraction).not.toHaveBeenCalled()
+    const decision = h.baseMsg({
+      chatType: 'p2p',
+      chatId: 'oc_owner_dm',
+      receivingBotId: h.otherProjectBot.id,
+      text: '/allow-once',
+      parentId: 'om_out_1'
+    })
+    await h.router.handleInboundMessage(decision)
+    expect(h.sendUserMessage).toHaveBeenCalledOnce()
+    expect(h.sendUserMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origin: expect.objectContaining({
+          senderTrustTier: 'collaborator',
+          nativeGroupBotId: h.otherProjectBot.id
+        })
+      })
+    )
+    expect(await h.router.decideNativeAccess('feishu', request!.id, 'allow_once')).toBe(false)
+    await h.router.handleInboundMessage(h.member())
+    expect(h.sendUserMessage).toHaveBeenCalledOnce()
+    expect(h.sentCards.map(({ receiveId }) => receiveId)).toEqual(['on_owner', 'on_owner'])
+  })
+
+  it('expires pending requests, grants group access, and revokes it on the next mention', async () => {
+    const h = setupNativeGroup()
+    h.connectorRepo.updateProviderSettings('feishu', {
+      nativeGroupAccessPolicy: 'approve_per_request'
+    })
+    const first = h.member()
+    await h.router.handleInboundMessage(first)
+    const [expired] = h.connectorRepo.nativeAccess.listRequests('feishu', first.createTimeMs)
+    h.setNow(first.createTimeMs + 10 * 60_000)
+    expect(await h.router.decideNativeAccess('feishu', expired!.id, 'allow_group')).toBe(false)
+    const second = h.member()
+    await h.router.handleInboundMessage(second)
+    const [active] = h.connectorRepo.nativeAccess.listRequests('feishu', second.createTimeMs)
+    expect(await h.router.decideNativeAccess('feishu', active!.id, 'allow_group')).toBe(true)
+    const [grant] = h.connectorRepo.nativeAccess.listGrants('feishu', second.createTimeMs)
+    expect(grant).toMatchObject({ scope: 'group', expiresAt: null })
+    const anotherMember = () =>
+      h.member({ senderUnionId: 'on_another', senderOpenId: 'ou_another' })
+    await h.router.handleInboundMessage(anotherMember())
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(2)
+    expect(h.connectorRepo.nativeAccess.revoke('feishu', grant!.id, second.createTimeMs)).toBe(true)
+    await h.router.handleInboundMessage(anotherMember())
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(2)
+    expect(h.sentCards.every(({ receiveId }) => receiveId === 'on_owner')).toBe(true)
+  })
+
+  it('limits collaborator concurrency across topics and caps the sender at ten turns per hour', async () => {
+    const h = setupNativeGroup()
+    h.connectorRepo.updateProviderSettings('feishu', {
+      nativeGroupAccessPolicy: 'approve_per_request'
+    })
+    const first = h.member()
+    await h.router.handleInboundMessage(first)
+    const [request] = h.connectorRepo.nativeAccess.listRequests('feishu', first.createTimeMs)
+    h.sendUserMessage.mockImplementationOnce(() => {
+      h.activeThreads.add(h.connectorRepo.native.findSession(first, 'collaborator')!.thread_id)
+      return { userMessage: null, agentMessage: null, agentMessages: [], queuedItems: [] }
+    })
+    await h.router.decideNativeAccess('feishu', request!.id, 'allow_group')
+    await h.router.handleInboundMessage(h.member({ threadId: 'omt_parallel' }))
+    expect(h.sendUserMessage).toHaveBeenCalledOnce()
+    h.activeThreads.clear()
+    for (let index = 0; index < 10; index++) await h.router.handleInboundMessage(h.member())
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(10)
+    h.setNow(first.createTimeMs + 60 * 60_000)
+    await h.router.handleInboundMessage(h.member())
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(11)
+  })
+
+  it('isolates Owner and collaborator sessions and clears both handles for only the addressed topic', async () => {
+    const h = setupNativeGroup()
+    h.connectorRepo.updateProviderSettings('feishu', {
+      nativeGroupAccessPolicy: 'approve_per_request'
+    })
+    const owner = h.group({ threadId: 'omt_isolated' })
+    const member = h.member({ threadId: owner.threadId })
+    const otherTopic = h.group({ threadId: 'omt_other' })
+    await h.router.handleInboundMessage(owner)
+    await h.router.handleInboundMessage(otherTopic)
+    await h.router.handleInboundMessage(member)
+    const [request] = h.connectorRepo.nativeAccess.listRequests('feishu', member.createTimeMs)
+    await h.router.decideNativeAccess('feishu', request!.id, 'allow_once')
+    const ownerThread = h.connectorRepo.native.findSession(owner, 'owner')!
+    const collaboratorThread = h.connectorRepo.native.findSession(owner, 'collaborator')!
+    const otherThread = h.connectorRepo.native.findSession(otherTopic, 'owner')!
+    expect(ownerThread.thread_id).not.toBe(collaboratorThread.thread_id)
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        threadId: collaboratorThread.thread_id,
+        origin: expect.objectContaining({ senderTrustTier: 'collaborator' })
+      })
+    )
+    const insert = h.database.db.prepare(`
+      INSERT INTO thread_agent_sessions (thread_id, agent_id, transport, engine, native_session_id, updated_at)
+      VALUES (?, ?, 'claude-sdk', 'claude', ?, ?)
+    `)
+    for (const session of [ownerThread, collaboratorThread, otherThread]) {
+      insert.run(session.thread_id, session.agent_id, session.thread_id, owner.createTimeMs)
+    }
+    h.activeThreads.add(collaboratorThread.thread_id)
+    await h.router.handleInboundMessage(h.group({ threadId: owner.threadId, text: '/clear' }))
+    expect(h.database.db.prepare('SELECT COUNT(*) AS n FROM thread_agent_sessions').get()?.n).toBe(
+      3
+    )
+    h.activeThreads.clear()
+    await h.router.handleInboundMessage(h.group({ threadId: owner.threadId, text: '/clear' }))
+    expect(h.database.db.prepare('SELECT thread_id FROM thread_agent_sessions').all()).toEqual([
+      { thread_id: otherThread.thread_id }
+    ])
+    expect(h.connectorRepo.native.listSessions(owner)).toHaveLength(2)
+  })
+
+  it('keeps preview mixed sessions away from Owner execution when upgrading v40', async () => {
+    const h = setupNativeGroup()
+    const msg = h.group()
+    await h.router.handleInboundMessage(msg)
+    const preview = h.connectorRepo.native.findSession(msg, 'owner')!
+    const { db } = h.database
+    const definition = db
+      .prepare("SELECT sql FROM sqlite_master WHERE name = 'connector_native_sessions'")
+      .get()?.sql
+    if (typeof definition !== 'string') throw new Error('Expected native session table SQL')
+    const previewDefinition = definition
+      .replace(/^.*trust_tier\s+TEXT.*\n/m, '')
+      .replace(', trust_tier)', ')')
+    const columns = `id, provider, bot_id, agent_id, project_id, external_chat_id, external_thread_key,
+      chat_mode, chat_name, thread_id, last_active_at, created_at, updated_at`
+    db.exec(`
+      DROP TRIGGER cleanup_connector_native_thread;
+      ALTER TABLE connector_native_sessions RENAME TO connector_native_final_sessions;
+      ${previewDefinition};
+      INSERT INTO connector_native_sessions (${columns}) SELECT ${columns} FROM connector_native_final_sessions;
+      DROP TABLE connector_native_final_sessions;
+      CREATE TABLE connector_native_collaborator_handles (
+        thread_id TEXT NOT NULL REFERENCES connector_native_sessions(thread_id) ON DELETE CASCADE,
+        agent_id TEXT NOT NULL, transport TEXT NOT NULL, engine TEXT NOT NULL,
+        native_session_id TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (thread_id, agent_id)
+      );
+    `)
+    const handleValues = [preview.thread_id, preview.agent_id, msg.createTimeMs] as const
+    for (const [table, handle] of [
+      ['thread_agent_sessions', 'privileged-preview'],
+      ['connector_native_collaborator_handles', 'collaborator-preview']
+    ]) {
+      db.prepare(`INSERT INTO ${table} (thread_id, agent_id, transport, engine, native_session_id, updated_at)
+        VALUES (?, ?, 'claude-sdk', 'claude', ?, ?)`).run(
+        handleValues[0],
+        handleValues[1],
+        handle!,
+        handleValues[2]
+      )
+    }
+    db.exec(
+      'ALTER TABLE messages DROP COLUMN quote_json; DELETE FROM schema_migrations WHERE version = 41'
+    )
+    runPostCoreMigrations(db)
+    expect(
+      db.prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'quote_json'").get()
+    ).toBeDefined()
+    expect(db.prepare('SELECT 1 FROM schema_migrations WHERE version = 41').get()).toBeDefined()
+    expect(h.connectorRepo.native.findSession(msg, 'owner')).toBeUndefined()
+    expect(h.connectorRepo.native.findSession(msg, 'collaborator')?.thread_id).toBe(
+      preview.thread_id
+    )
+    expect(db.prepare('SELECT native_session_id FROM thread_agent_sessions').all()).toEqual([
+      { native_session_id: 'collaborator-preview' }
+    ])
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
+  it('shows only a waiting status in the group and accepts tool approval from the Owner DM', async () => {
+    const h = setupNativeGroup()
+    const group = h.group({ threadId: 'omt_topic' })
+    await h.router.handleInboundMessage(group)
+    const native = h.connectorRepo.native.findSession(group, 'owner')!
+    await h.router.nativeApprovals.request({
+      kind: 'approval',
+      requestId: 'approval',
+      threadId: native.thread_id,
+      messageId: 'local_turn_id',
+      agentId: native.agent_id,
+      createdAt: Date.now(),
+      action: 'shell',
+      title: 'Edit project file',
+      detail: 'Private approval details',
+      options: [{ id: 'yes', label: 'Allow once', kind: 'allow_once' }]
+    })
+    expect(h.sentCards).toHaveLength(2)
+    expect(h.sentCards.find(({ receiveId }) => receiveId === group.chatId)?.cardJson).toContain(
+      'Waiting for owner approval'
+    )
+    expect(h.sentCards.find(({ receiveId }) => receiveId === group.chatId)?.cardJson).not.toContain(
+      'Edit project file'
+    )
+    expect(h.sentCards.find(({ receiveId }) => receiveId === 'on_owner')?.cardJson).toContain(
+      'Edit project file'
+    )
+    expect(h.connectorRepo.getProviderOverview('feishu').nativeGroupToolApprovals).toHaveLength(1)
+    await h.router.handleInboundMessage(h.member({ text: '/allow', threadId: 'omt_topic' }))
+    expect(h.respondToInteraction).not.toHaveBeenCalled()
+    await h.router.handleInboundMessage(
+      h.baseMsg({
+        text: '/allow',
+        parentId: 'om_out_1',
+        chatType: 'p2p',
+        chatId: 'oc_owner_dm',
+        receivingBotId: h.otherProjectBot.id
+      })
+    )
+    expect(h.respondToInteraction).toHaveBeenCalledWith(
+      'approval',
+      expect.objectContaining({ decision: 'allow_once' })
+    )
   })
 })

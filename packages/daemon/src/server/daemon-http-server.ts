@@ -1,3 +1,7 @@
+import {
+  isHiddenThread,
+  threadIdForConnectorEvent
+} from '../connectors/connector-native-group-visibility.js'
 import { serve } from '@hono/node-server'
 import type { DaemonWsEvent } from '@cowoo/shared'
 import { Hono } from 'hono'
@@ -82,14 +86,22 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const clients = new Set<WebSocket>()
   let boundPort = options.port ?? 0
   let connectorManager: ConnectorManager | null = null
+  const hiddenThreadIds = new Map<string, true>()
 
   const broadcast = (event: DaemonWsEvent): void => {
     if (options.log) {
       const diagnostic = describeOperationalEvent(event)
       if (diagnostic) options.log(diagnostic)
     }
-    broadcastDaemonEvent(clients, event)
     connectorManager?.handleDaemonEvent(event)
+    const threadId = threadIdForConnectorEvent(event)
+    if (threadId && (hiddenThreadIds.has(threadId) || isHiddenThread(database.db, threadId))) {
+      if (hiddenThreadIds.size >= 4_096)
+        hiddenThreadIds.delete(hiddenThreadIds.keys().next().value!)
+      hiddenThreadIds.set(threadId, true)
+      return
+    }
+    broadcastDaemonEvent(clients, event)
     if (event.kind === 'thread_updated' && !event.thread.directAgentId) {
       void connectorManager?.onThreadRenamed(event.thread.id, event.thread.title)
     }
@@ -219,6 +231,12 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
         ({ engine, available }) => available && engineSettingsStore.get(engine).enabled
       )?.engine ?? 'claude'
   })
+  app.use('/api/threads/:threadId/*', async (c, next) => {
+    if (isHiddenThread(database.db, c.req.param('threadId'))) {
+      return c.json({ error: 'Thread not found' }, 404)
+    }
+    await next()
+  })
   registerThreadRoutes(app, {
     paths,
     db: database.db,
@@ -239,8 +257,11 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     settingsStore: externalSessionSettingsStore
   })
   registerMcpRoutes(app, {
+    getActiveTurnOrigin: (caller) =>
+      turnRunner.getActiveTurn(caller.threadId, caller.agentId, caller.sourceMessageId)?.origin,
     getActiveTurnTrigger: (caller) =>
-      turnRunner.getActiveTurnTrigger(caller.threadId, caller.agentId, caller.sourceMessageId),
+      turnRunner.getActiveTurn(caller.threadId, caller.agentId, caller.sourceMessageId)
+        ?.triggerMessageId,
     listWorkingAgents: (caller) => turnRunner.listWorkingAgents(caller.threadId, caller.agentId),
     canUseTurnConversation: (caller) =>
       turnRunner.canUseTurnConversation(caller.threadId, caller.agentId, caller.sourceMessageId),

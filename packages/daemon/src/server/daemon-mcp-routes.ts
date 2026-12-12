@@ -76,6 +76,7 @@ export function registerMcpRoutes(
     readonly sessionContextService?: SessionContextService
     readonly log?: DaemonLogWriter
     readonly canUseTurnConversation?: (caller: CowooMcpCallerContext) => boolean
+    readonly getActiveTurnOrigin?: CowooMcpExecutorDeps['getActiveTurnOrigin']
     readonly getActiveTurnTrigger?: CowooMcpExecutorDeps['getActiveTurnTrigger']
     readonly listWorkingAgents?: CowooMcpExecutorDeps['listWorkingAgents']
     readonly onPublicDeliveriesCommitted?: (threadId: string) => void
@@ -104,7 +105,8 @@ export function registerMcpRoutes(
     const tools = listCowooMcpToolsForCaller(
       db,
       parsed.data as CowooMcpCallerContext,
-      sessionContextService
+      sessionContextService,
+      deps.getActiveTurnOrigin?.(parsed.data)
     )
     return c.json({ tools })
   })
@@ -164,6 +166,7 @@ export function registerMcpRoutes(
           return Boolean(thread)
         },
         repository,
+        getActiveTurnOrigin: deps.getActiveTurnOrigin,
         getActiveTurnTrigger: deps.getActiveTurnTrigger,
         listWorkingAgents: deps.listWorkingAgents,
         onThreadCreated: (thread) => broadcast({ kind: 'thread_updated', thread }),
@@ -255,7 +258,10 @@ export function registerMcpRoutes(
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
-    if (!browserStore?.getSettings().agentMcpEnabled) {
+    if (
+      deps.getActiveTurnOrigin?.(parsed.data)?.senderTrustTier === 'collaborator' ||
+      !browserStore?.getSettings().agentMcpEnabled
+    ) {
       return c.json({ tools: [] })
     }
     return c.json({ tools: listBrowserMcpTools() })
@@ -268,7 +274,11 @@ export function registerMcpRoutes(
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
-    if (!browserStore || !browserBridge) {
+    if (
+      deps.getActiveTurnOrigin?.(parsed.data.caller)?.senderTrustTier === 'collaborator' ||
+      !browserStore ||
+      !browserBridge
+    ) {
       return c.json({
         isError: true,
         content: [{ type: 'text', text: 'Cowoo browser MCP is not configured.' }]

@@ -4,7 +4,7 @@ import {
   type ConnectorProviderAdapter,
   type MessageReactionState
 } from '@cowoo/connector'
-import type { ConnectorProviderId, DaemonWsEvent, PendingInteraction } from '@cowoo/shared'
+import type { ConnectorProviderId, PendingInteraction } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { formatAskUserQuestionCard } from './connector-inbound-helpers.js'
 import type { ConnectorBotRecord, ConnectorRepository } from './connector-repository.js'
@@ -16,6 +16,7 @@ export interface ResolvedOutboundDestination {
   readonly replyToMessageId?: string
   readonly replyInThread?: boolean
   readonly creatingBotId: string
+  readonly nativeGroup?: boolean
   readonly chatIdForMembership?: string
 }
 
@@ -101,7 +102,18 @@ export function resolveOutboundDestination(
     }
   }
 
-  return null
+  const native = deps.connectorRepo.native.getSessionByThreadId(threadId)
+  if (!native || !deps.connectorRepo.getBotById(native.bot_id)?.enabled) return null
+  const agent = deps.repository.getAgentById(native.agent_id)
+  if (!agent || agent.archivedAt != null) return null
+  return {
+    provider: native.provider,
+    receiveIdType: 'chat_id',
+    receiveId: native.external_chat_id,
+    creatingBotId: native.bot_id,
+    replyInThread: native.chat_mode === 'thread',
+    nativeGroup: true
+  }
 }
 
 function notInChatKey(chatId: string, appId: string): string {
@@ -134,6 +146,11 @@ export async function resolveOutboundSpeaker(
 
   const agent = deps.repository.getAgentById(agentId)
   const agentBot = deps.connectorRepo.getAgentBot(destination.provider, agentId)
+  if (destination.nativeGroup) {
+    if (!creatingBot.enabled || creatingBot.agentId !== agentId) return null
+    const credentials = await deps.getBotCredentials(creatingBot)
+    return credentials ? { bot: creatingBot, credentials } : null
+  }
   const fallbackName = agent?.name ?? 'Agent'
 
   if (agentBot && agentBot.enabled && agentBot.status === 'connected') {
@@ -169,52 +186,12 @@ export async function resolveOutboundSpeaker(
   }
 }
 
-export async function dispatchHandoffNotification(
-  deps: OutboundDispatchDeps,
-  handoff: Extract<DaemonWsEvent, { kind: 'handoff_updated' }>['handoff']
-): Promise<void> {
-  if (handoff.status !== 'queued' && handoff.status !== 'pending_confirm') return
-  const destination = resolveOutboundDestination(deps, handoff.threadId)
-  if (!destination) return
-  const adapter = deps.getAdapter(destination.provider)
-  const bot = deps.connectorRepo.getBotById(destination.creatingBotId)
-  if (!adapter || !bot) return
-  const creds = await deps.getBotCredentials(bot)
-  if (!creds) return
-
-  const fromName = deps.repository.getAgentById(handoff.fromAgentId)?.name ?? 'Agent'
-  const toName = deps.repository.getAgentById(handoff.toAgentId)?.name ?? 'Agent'
-  const markdown =
-    handoff.status === 'pending_confirm'
-      ? `⏸️ **Handoff Guard**: @${fromName} → @${toName}: ${handoff.title}\n\nReply \`/allow\` to continue or \`/deny\` to cancel.`
-      : `🔄 **@${fromName} → @${toName}**: ${handoff.title}`
-
-  try {
-    const sent = await adapter.sendCard(creds, {
-      receiveIdType: destination.receiveIdType,
-      receiveId: destination.receiveId,
-      cardJson: buildFeishuInteractiveCard({ markdown }),
-      replyToMessageId: destination.replyToMessageId,
-      replyInThread: destination.replyInThread
-    })
-    deps.connectorRepo.recordOutboundMessage({
-      provider: destination.provider,
-      externalMessageId: sent.externalMessageId,
-      cowooMessageId: null,
-      threadId: handoff.threadId,
-      botId: bot.id
-    })
-  } catch {
-    // Best-effort handoff notification.
-  }
-}
-
 export async function dispatchInteractionPrompt(
   deps: OutboundDispatchDeps,
   interaction: Exclude<PendingInteraction, { kind: 'connector_auth' }>
 ): Promise<void> {
   const destination = resolveOutboundDestination(deps, interaction.threadId)
-  if (!destination) return
+  if (!destination || destination.nativeGroup) return
   const adapter = deps.getAdapter(destination.provider)
   const bot = deps.connectorRepo.getBotById(destination.creatingBotId)
   if (!adapter || !bot) return

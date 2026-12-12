@@ -7,7 +7,7 @@ export function recordPostTurnDistillation(
   params: ThreadTurnRequest,
   message: Message
 ): void {
-  if (!deps.distillationCoordinator) return
+  if (!deps.distillationCoordinator || params.origin?.nativeGroupBotId) return
   try {
     const triggerRow = params.triggerMessageId
       ? (deps.db

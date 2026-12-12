@@ -50,7 +50,7 @@ export function listDirectThreadSummaries(
        FROM threads t
        JOIN projects p ON p.id = t.project_id
        JOIN agents a ON a.id = t.direct_agent_id
-       WHERE t.direct_agent_id IS NOT NULL
+       WHERE t.hidden = 0 AND t.direct_agent_id IS NOT NULL
          AND p.archived_at IS NULL
          AND a.archived_at IS NULL
          AND (

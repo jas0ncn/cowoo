@@ -284,10 +284,9 @@ export class ThreadTurnRunner {
     )
   }
 
-  getActiveTurnTrigger(threadId: string, agentId: string, messageId: string): string | undefined {
-    return this.canUseTurnConversation(threadId, agentId, messageId)
-      ? this.activeTurns.get(messageId)?.triggerMessageId
-      : undefined
+  getActiveTurn(threadId: string, agentId: string, messageId: string) {
+    if (this.canUseTurnConversation(threadId, agentId, messageId))
+      return this.activeTurns.get(messageId)
   }
 
   listWorkingAgents(threadId: string, callerAgentId: string) {

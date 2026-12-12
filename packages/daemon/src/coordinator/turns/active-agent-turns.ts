@@ -1,10 +1,11 @@
 import type { AgentTurnInput } from '@cowoo/agent-engine'
-import type { Message, TransportKind, WorkingAgentItem } from '@cowoo/shared'
+import type { Message, MessageOrigin, TransportKind, WorkingAgentItem } from '@cowoo/shared'
 
 export interface ActiveTurnRecord {
   readonly threadId: string
   readonly agentId: string
   readonly agentName: string
+  readonly origin?: MessageOrigin
   triggerMessageId?: string
   readonly transport: TransportKind
   engineStarted: boolean

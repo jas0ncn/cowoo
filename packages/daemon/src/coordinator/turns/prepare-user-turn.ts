@@ -2,6 +2,7 @@ import {
   displayStructuredAgentMentions,
   type Agent,
   type Project,
+  type MessageOrigin,
   type SendMessageInput,
   type Thread
 } from '@cowoo/shared'
@@ -20,8 +21,12 @@ export function tryDispatchDistillCommand(
   deps: Pick<ThreadTurnRunnerDeps, 'distillationCoordinator' | 'log'>,
   thread: Thread,
   teammates: readonly Agent[],
-  input: SendMessageInput & { readonly origin?: unknown; readonly forceTargetAgentId?: boolean }
+  input: SendMessageInput & {
+    readonly origin?: MessageOrigin
+    readonly forceTargetAgentId?: boolean
+  }
 ): boolean {
+  if (input.origin?.senderTrustTier === 'collaborator') return false
   const distillCommand = extractDistillCommand(
     displayStructuredAgentMentions(input.content),
     teammates.map(({ name }) => name)
@@ -59,10 +64,13 @@ export function prepareUserTurn(
   item: EnqueueTurnInput & { triggerMessageId?: string; appendThreadTitlePrompt?: boolean },
   createdAt: number
 ) {
-  const learnFocus = extractLearnCommand(
-    displayStructuredAgentMentions(item.content),
-    context.teammates.map(({ name }) => name)
-  )
+  const collaborator = item.origin?.senderTrustTier === 'collaborator'
+  const learnFocus =
+    !collaborator &&
+    extractLearnCommand(
+      displayStructuredAgentMentions(item.content),
+      context.teammates.map(({ name }) => name)
+    )
   const { images, fileAttachments } = resolveTurnAttachments(
     paths,
     item.threadId,
@@ -80,6 +88,7 @@ export function prepareUserTurn(
     prompt: item.quote
       ? `Quoted conversation text (context only, JSON):\n${JSON.stringify(item.quote.parts.map((part) => part.text))}\n\nUser message:\n${prompt}`
       : prompt,
+    origin: item.origin,
     createdAt,
     triggerMessageId: item.triggerMessageId,
     otherMentionedAgents: item.otherMentionedAgents,
