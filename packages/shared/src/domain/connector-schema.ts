@@ -33,8 +33,12 @@ export const ConnectorAllowlistEntrySchema = z.object({
 })
 export type ConnectorAllowlistEntry = z.infer<typeof ConnectorAllowlistEntrySchema>
 
+export const NativeGroupAccessPolicySchema = z.enum(['owner_only', 'approve_per_request'])
+export type NativeGroupAccessPolicy = z.infer<typeof NativeGroupAccessPolicySchema>
+
 export const ConnectorProviderSettingsSchema = z.object({
-  mentionFreeGroupReplies: z.boolean().default(false)
+  mentionFreeGroupReplies: z.boolean().default(false),
+  nativeGroupAccessPolicy: NativeGroupAccessPolicySchema.default('owner_only')
 })
 export type ConnectorProviderSettings = z.infer<typeof ConnectorProviderSettingsSchema>
 
@@ -56,6 +60,8 @@ export const ConnectorBotSummarySchema = z.object({
   lastError: z.string().nullable(),
   missingRequiredScopes: z.array(z.string()),
   missingOptionalScopes: z.array(z.string()),
+  groupHistoryGranted: z.boolean().default(false),
+  groupHistoryBatchImportJson: z.string().nullable().default(null),
   batchImportJson: z.string().nullable(),
   openPlatformUrl: z.string().nullable(),
   createdAt: z.number().int(),
@@ -87,6 +93,69 @@ export const ConnectorChannelBindingSchema = z.object({
 })
 export type ConnectorChannelBinding = z.infer<typeof ConnectorChannelBindingSchema>
 
+export const NativeGroupGrantScopeSchema = z.enum(['user_24h', 'group'])
+export type NativeGroupGrantScope = z.infer<typeof NativeGroupGrantScopeSchema>
+
+export const NativeGroupGrantSchema = z.object({
+  id: z.string().min(1),
+  provider: ConnectorProviderIdSchema,
+  externalChatId: z.string().min(1),
+  chatName: z.string(),
+  scope: NativeGroupGrantScopeSchema,
+  subjectId: z.string().nullable(),
+  subjectIdType: z.enum(['union_id', 'open_id']).nullable(),
+  subjectDisplayName: z.string().nullable(),
+  grantedAt: z.number().int(),
+  expiresAt: z.number().int().nullable()
+})
+export type NativeGroupGrant = z.infer<typeof NativeGroupGrantSchema>
+
+export const NativeGroupAccessRequestSchema = z.object({
+  id: z.string().min(1),
+  provider: ConnectorProviderIdSchema,
+  botId: z.string().min(1),
+  agentId: z.string().min(1),
+  agentName: z.string(),
+  externalChatId: z.string().min(1),
+  chatName: z.string(),
+  externalThreadKey: z.string().min(1),
+  senderId: z.string().min(1),
+  senderIdType: z.enum(['union_id', 'open_id']),
+  senderDisplayName: z.string(),
+  messagePreview: z.string(),
+  createdAt: z.number().int(),
+  expiresAt: z.number().int()
+})
+export type NativeGroupAccessRequest = z.infer<typeof NativeGroupAccessRequestSchema>
+
+export const NativeGroupApprovalDecisionSchema = z.enum(['allow_once', 'allow_session', 'deny'])
+export type NativeGroupApprovalDecision = z.infer<typeof NativeGroupApprovalDecisionSchema>
+
+export const NativeGroupToolApprovalSchema = z.object({
+  requestId: z.string().min(1),
+  provider: ConnectorProviderIdSchema,
+  botId: z.string().min(1),
+  agentId: z.string().min(1),
+  agentName: z.string(),
+  externalChatId: z.string().min(1),
+  chatName: z.string(),
+  senderDisplayName: z.string(),
+  title: z.string(),
+  action: z.string(),
+  detail: z.unknown().optional(),
+  availableDecisions: z.array(NativeGroupApprovalDecisionSchema).optional(),
+  createdAt: z.number().int()
+})
+export type NativeGroupToolApproval = z.infer<typeof NativeGroupToolApprovalSchema>
+
+export const NativeGroupAccessDecisionSchema = z.enum([
+  'allow_once',
+  'allow_24h',
+  'allow_group',
+  'deny'
+])
+export type NativeGroupAccessDecision = z.infer<typeof NativeGroupAccessDecisionSchema>
+
 export const ConnectorProviderOverviewSchema = z.object({
   provider: ConnectorProviderIdSchema,
   enabled: z.boolean(),
@@ -95,7 +164,10 @@ export const ConnectorProviderOverviewSchema = z.object({
   defaultBot: ConnectorBotSummarySchema.nullable(),
   agentBots: z.array(ConnectorBotSummarySchema),
   bindings: z.array(ConnectorChannelBindingSchema),
-  topicLinkedThreadIds: z.array(z.string().min(1)).default([])
+  topicLinkedThreadIds: z.array(z.string().min(1)).default([]),
+  nativeGroupGrants: z.array(NativeGroupGrantSchema).default([]),
+  nativeGroupAccessRequests: z.array(NativeGroupAccessRequestSchema).default([]),
+  nativeGroupToolApprovals: z.array(NativeGroupToolApprovalSchema).default([])
 })
 export type ConnectorProviderOverview = z.infer<typeof ConnectorProviderOverviewSchema>
 
@@ -135,6 +207,9 @@ export type ConnectorPairingSession = z.infer<typeof ConnectorPairingSessionSche
 export const MessageOriginSchema = z.object({
   provider: ConnectorProviderIdSchema,
   externalMessageId: z.string().min(1).optional(),
-  externalChatId: z.string().min(1).optional()
+  externalChatId: z.string().min(1).optional(),
+  senderTrustTier: z.enum(['owner', 'collaborator']).optional(),
+  senderDisplayName: z.string().max(120).optional(),
+  nativeGroupBotId: z.string().min(1).optional()
 })
 export type MessageOrigin = z.infer<typeof MessageOriginSchema>

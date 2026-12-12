@@ -12,6 +12,7 @@ export const MAX_MERGE_FORWARD_ITEMS = 50
 const MAX_SENDER_NAME_LOOKUPS = 10
 
 export interface FetchFeishuMessageOptions {
+  readonly expectedChatId?: string
   readonly knownNamesById?: ReadonlyMap<string, string>
   readonly isContactApiSkipped?: (openId: string) => boolean
   readonly onContactApiError?: (openId: string, code: number | undefined) => void
@@ -32,7 +33,9 @@ interface FeishuApiMessageMention {
   readonly name?: string
 }
 
-interface FeishuApiMessageItem {
+export interface FeishuApiMessageItem {
+  readonly chat_id?: string
+  readonly thread_id?: string
   readonly message_id?: string
   readonly upper_message_id?: string
   readonly msg_type?: string
@@ -285,6 +288,19 @@ export async function fetchFeishuMessageContent(
   if (items.length === 0) return null
 
   const root = items.find((item) => item.message_id === messageId) ?? items[0]!
+  if (options?.expectedChatId && root.chat_id !== options.expectedChatId) return null
+  return normalizeFeishuHistoryMessage(transport, credentials, root, items, options)
+}
+
+export async function normalizeFeishuHistoryMessage(
+  transport: FeishuApiTransport,
+  credentials: BotCredentials,
+  root: FeishuApiMessageItem,
+  items: readonly FeishuApiMessageItem[],
+  options?: FetchFeishuMessageOptions
+): Promise<ResolvedRemoteMessage | null> {
+  const messageId = root.message_id
+  if (!messageId) return null
   const rootType = root.msg_type || 'text'
   const senderLabels = new Map<string, string>()
   for (const [id, name] of options?.knownNamesById ?? []) {
@@ -306,13 +322,15 @@ export async function fetchFeishuMessageContent(
   }
   const rootSender = await resolveSenderLabel(transport, credentials, state, root.sender)
   const senderMeta = {
+    ...(root.chat_id && { chatId: root.chat_id }),
+    ...(root.thread_id && { threadId: root.thread_id }),
     senderLabel: rootSender.label,
     senderOpenId: root.sender?.sender_type === 'user' ? root.sender.id : undefined,
     senderIsFallback: rootSender.isFallback,
     createTimeMs: Number(root.create_time) || undefined
   }
 
-  if (rootType === 'merge_forward') {
+  if (rootType === 'merge_forward' && !root.deleted) {
     const byParent = new Map<string, FeishuApiMessageItem[]>()
     for (const item of items) {
       if (!item.message_id || item.message_id === messageId) continue

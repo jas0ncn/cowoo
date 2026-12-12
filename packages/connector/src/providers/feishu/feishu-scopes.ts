@@ -26,8 +26,10 @@ export function isFeishuTenantScopeSatisfied(
   return FEISHU_CHAT_GRANULAR_SCOPE_SET.has(requiredScope) && grantedScopes.has('im:chat')
 }
 
+export const FEISHU_GROUP_HISTORY_SCOPE = 'im:message.group_msg'
+
 export const FEISHU_OPTIONAL_TENANT_SCOPES = [
-  'im:message.group_msg',
+  FEISHU_GROUP_HISTORY_SCOPE,
   'contact:user.base:readonly'
 ] as const
 
@@ -58,12 +60,12 @@ export function buildFeishuBatchImportJson(scopes: readonly string[]): string {
   )
 }
 
-export function buildFeishuRequestedScopes(includeOptionalMentionFreeScope: boolean): string[] {
-  const scopes: string[] = [...FEISHU_REQUIRED_TENANT_SCOPES, 'contact:user.base:readonly']
-  if (includeOptionalMentionFreeScope) {
-    scopes.push('im:message.group_msg')
-  }
-  return scopes
+export function buildFeishuRequestedScopes(): string[] {
+  return [...FEISHU_REQUIRED_TENANT_SCOPES, ...FEISHU_OPTIONAL_TENANT_SCOPES]
+}
+
+export function buildFeishuGroupHistoryBatchImportJson(): string {
+  return buildFeishuBatchImportJson([FEISHU_GROUP_HISTORY_SCOPE])
 }
 
 export function buildFeishuSetupGuide(

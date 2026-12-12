@@ -61,7 +61,7 @@ export interface NormalizedInboundMessage {
   readonly chatId: string
   readonly chatType: 'p2p' | 'group'
   readonly messageType?: string
-  readonly senderType: 'user' | 'bot' | 'unknown'
+  readonly senderType: 'user' | 'bot' | 'app' | 'unknown'
   readonly senderOpenId?: string
   readonly senderUnionId?: string
   readonly rootId?: string
@@ -77,6 +77,8 @@ export interface NormalizedInboundMessage {
 export interface ResolvedRemoteMessage {
   readonly messageId: string
   readonly messageType: string
+  readonly chatId?: string
+  readonly threadId?: string
   readonly text: string
   readonly attachments: readonly NormalizedInboundAttachment[]
   readonly senderLabel?: string
@@ -84,6 +86,37 @@ export interface ResolvedRemoteMessage {
   readonly senderIsFallback?: boolean
   readonly createTimeMs?: number
 }
+
+export interface ChannelHistoryInput {
+  readonly chatId: string
+  readonly threadId?: string
+  readonly limit: number
+  readonly cursor?: string
+  readonly knownNamesById?: ReadonlyMap<string, string>
+  readonly onIdentityLearned?: (openId: string, name: string) => void
+}
+
+export type ChannelHistoryFailure =
+  | {
+      readonly ok: false
+      readonly status: 'permission_missing'
+      readonly missingScope: 'im:message.group_msg'
+    }
+  | {
+      readonly ok: false
+      readonly status: 'restricted'
+      readonly code: number
+      readonly reason: string
+    }
+  | { readonly ok: false; readonly status: 'unavailable' }
+
+export type ChannelHistoryResult =
+  | ChannelHistoryFailure
+  | {
+      readonly ok: true
+      readonly messages: readonly ResolvedRemoteMessage[]
+      readonly nextCursor?: string
+    }
 
 export interface ConnectorStreamHandlers {
   readonly onMessage: (message: NormalizedInboundMessage) => void | Promise<void>
@@ -237,10 +270,21 @@ export interface ConnectorProviderAdapter {
     readonly mimeType?: string
   }>
 
+  listChannelMessages?(
+    credentials: BotCredentials,
+    input: ChannelHistoryInput
+  ): Promise<ChannelHistoryResult>
+
+  getChatInfo?(
+    credentials: BotCredentials,
+    chatId: string
+  ): Promise<{ readonly name?: string; readonly chatMode?: string }>
+
   resolveMessageContent?(
     credentials: BotCredentials,
     messageId: string,
     options?: {
+      readonly expectedChatId?: string
       readonly knownNamesById?: ReadonlyMap<string, string>
       readonly isContactApiSkipped?: (openId: string) => boolean
       readonly onContactApiError?: (openId: string, code: number | undefined) => void

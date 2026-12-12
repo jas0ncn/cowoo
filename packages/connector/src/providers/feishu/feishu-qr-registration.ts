@@ -20,7 +20,7 @@ export async function startFeishuQrRegistration(
     addons: {
       preset: false,
       scopes: {
-        tenant: buildFeishuRequestedScopes(input.includeOptionalMentionFreeScope),
+        tenant: buildFeishuRequestedScopes(),
         user: []
       },
       events: {

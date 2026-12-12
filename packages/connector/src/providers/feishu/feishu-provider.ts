@@ -1,3 +1,5 @@
+import { listFeishuChannelMessages } from './feishu-history-fetcher.js'
+import type { ChannelHistoryInput } from '../../connector-provider-adapter.js'
 import type {
   BotCredentials,
   BotVerificationResult,
@@ -281,6 +283,35 @@ export class FeishuConnectorProvider implements ConnectorProviderAdapter {
       }
     }
     throw lastError instanceof Error ? lastError : new Error('Feishu resource download failed')
+  }
+
+  listChannelMessages(credentials: BotCredentials, input: ChannelHistoryInput) {
+    return listFeishuChannelMessages(this.transport, credentials, input)
+  }
+
+  private readonly chatInfo = new Map<
+    string,
+    { expires: number; name?: string; chatMode?: string }
+  >()
+
+  async getChatInfo(credentials: BotCredentials, chatId: string) {
+    const key = JSON.stringify([credentials.domain, credentials.appId, chatId])
+    const cached = this.chatInfo.get(key)
+    if (cached && cached.expires > Date.now()) return cached
+    let info: { name?: string; chatMode?: string } = {}
+    try {
+      const response = await this.transport.requestJson<{ name?: string; chat_mode?: string }>(
+        credentials,
+        { method: 'GET', path: `/open-apis/im/v1/chats/${encodeURIComponent(chatId)}` }
+      )
+      const data = assertFeishuOk(response, 'Feishu group details unavailable')
+      info = { name: data.name, chatMode: data.chat_mode }
+    } catch {
+      // Group names are optional metadata.
+    }
+    if (this.chatInfo.size >= 1_000) this.chatInfo.delete(this.chatInfo.keys().next().value!)
+    this.chatInfo.set(key, { ...info, expires: Date.now() + 15 * 60_000 })
+    return info
   }
 
   resolveMessageContent(
