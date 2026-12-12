@@ -5,6 +5,8 @@ import { ensureThreadHistory, setHistoryConnection } from '@/state/thread-histor
 import { useThreadStatusStore } from '@/state/thread-status-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
+import { createDaemonEventBatch } from './daemon-event-batch'
+
 export function useDaemonWebSocket(
   daemon: DaemonRuntimeInfo | null,
   onBatch: (events: readonly DaemonWsEvent[]) => void
@@ -17,26 +19,7 @@ export function useDaemonWebSocket(
     let disposed = false
     let socket: WebSocket | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
-    let rafId: number | null = null
-    let pendingEvents: DaemonWsEvent[] = []
-
-    const flush = () => {
-      rafId = null
-      if (pendingEvents.length === 0) {
-        return
-      }
-      const batch = pendingEvents
-      pendingEvents = []
-      onBatch(batch)
-    }
-
-    const enqueue = (event: DaemonWsEvent) => {
-      pendingEvents.push(event)
-      // Coalesce burst streaming deltas to at most one React store commit per display frame.
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(flush)
-      }
-    }
+    const batch = createDaemonEventBatch(onBatch)
 
     const connect = () => {
       if (disposed) {
@@ -61,22 +44,22 @@ export function useDaemonWebSocket(
       })
 
       ws.addEventListener('message', (event) => {
+        if (disposed) return
+        let parsed: DaemonWsEvent
         try {
-          const parsed = JSON.parse(String(event.data)) as DaemonWsEvent
-          enqueue(parsed)
+          parsed = JSON.parse(String(event.data)) as DaemonWsEvent
         } catch {
           if (!malformedFrameReported)
             writeDiagnosticLog(console.warn, 'renderer', 'malformed_daemon_event')
           malformedFrameReported = true
+          return
         }
+        batch.enqueue(parsed)
       })
 
       ws.addEventListener('close', ({ code, wasClean }) => {
         if (!disposed) {
-          if (rafId !== null) {
-            window.cancelAnimationFrame(rafId)
-            flush()
-          }
+          batch.flush()
           setHistoryConnection(daemon, false)
           if (!disconnected)
             writeDiagnosticLog(console.warn, 'renderer', 'daemon_connection_closed', {
@@ -96,9 +79,7 @@ export function useDaemonWebSocket(
       if (reconnectTimer) {
         clearTimeout(reconnectTimer)
       }
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId)
-      }
+      batch.cancel()
       socket?.close()
     }
   }, [daemon, onBatch])

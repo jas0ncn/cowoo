@@ -16,9 +16,9 @@ export function attachDaemonWebSocketUpgrade(options: {
   })
 
   options.server.on('upgrade', (req, socket, head) => {
-    const url = new URL(req.url ?? '/', `http://${options.host}`)
-    const queryToken = url.searchParams.get('token') ?? ''
-    if (url.pathname !== '/ws' || !options.authorizeToken(queryToken)) {
+    const url = URL.parse(req.url ?? '/', `http://${options.host}`)
+    const queryToken = url?.searchParams.get('token') ?? ''
+    if (url?.pathname !== '/ws' || !options.authorizeToken(queryToken)) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n')
       socket.destroy()
       return
@@ -37,4 +37,22 @@ export function attachDaemonWebSocketUpgrade(options: {
       ws.send(JSON.stringify(ready))
     })
   })
+}
+
+const MAX_PENDING_BYTES = 8 * 1024 * 1024
+
+export function broadcastDaemonEvent(clients: ReadonlySet<WebSocket>, event: DaemonWsEvent): void {
+  let payload: string | undefined
+  let bytes: number | undefined
+  for (const client of clients) {
+    if (client.readyState !== client.OPEN) continue
+    payload ??= JSON.stringify(event)
+    const queued = client.bufferedAmount
+    // A reconnect resyncs history. Dropping individual deltas would corrupt a live turn.
+    if (queued > 0 && queued + (bytes ??= Buffer.byteLength(payload)) > MAX_PENDING_BYTES) {
+      client.terminate()
+      continue
+    }
+    client.send(payload)
+  }
 }
