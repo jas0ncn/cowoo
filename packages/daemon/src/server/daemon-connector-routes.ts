@@ -57,7 +57,7 @@ function parseProviderParam(raw: string | undefined) {
 
 export function registerConnectorRoutes(app: Hono, connectorManager: ConnectorManager): void {
   app.get('/api/connectors', (c) => {
-    return c.json({ providers: connectorManager.listProviders() })
+    return c.json({ providers: connectorManager.listProviders(true) })
   })
 
   app.patch('/api/connectors/:provider/settings', async (c) => {

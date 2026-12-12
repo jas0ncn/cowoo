@@ -1,3 +1,4 @@
+import { appendChiefGuidance, resolveDirectMessageRoute } from './connector-message-routing.js'
 import type {
   BotCredentials,
   ConnectorProviderAdapter,
@@ -26,7 +27,6 @@ import {
   authorizeInboundSender,
   buildMidThreadContextHints,
   parseConnectorSlashCommand,
-  resolveDirectMessageRoute,
   resolveOrCreateGroupThread,
   selectInboundTargetAgents
 } from './connector-inbound-helpers.js'
@@ -300,18 +300,16 @@ export class ConnectorInboundRouter {
     ) {
       return
     }
-    const project = this.deps.repository.getProjectById(projectId)
-    const projectAgents = project ? this.deps.repository.listProjectAgents(projectId) : []
-    if (!project || projectAgents.length === 0) return
-
     const targetResolution = selectInboundTargetAgents({
+      db: this.deps.db,
+      repository: this.deps.repository,
+      connectorRepo: this.deps.connectorRepo,
       message: msg,
-      projectAgents,
-      managerAgentId: project.managerAgentId,
+      projectId,
+      threadId: thread.id,
+      binding,
       directAgent,
-      lastAddressedAgentId,
-      allBots: this.deps.connectorRepo.listBots(msg.provider),
-      lookupAgentById: (id) => this.deps.repository.getAgentById(id)
+      lastAddressedAgentId
     })
     if (targetResolution.blockedNotice) {
       await this.replyNotice(
@@ -322,7 +320,8 @@ export class ConnectorInboundRouter {
       )
       return
     }
-    const targetAgents = targetResolution.targetAgents
+    const { targetAgents, promptGuidance } = targetResolution
+    if (targetAgents.length === 0) return
 
     const contextHintByAgentId = buildMidThreadContextHints(
       this.deps.db,
@@ -330,6 +329,9 @@ export class ConnectorInboundRouter {
       Boolean(thread.directAgentId),
       targetAgents
     )
+    const targetId = targetAgents[0]!.id
+    appendChiefGuidance(contextHintByAgentId, targetId, promptGuidance)
+
     const adapter = this.deps.getAdapter(bot.provider)
     const credentials = adapter ? await this.deps.getBotCredentials(bot) : null
     const { content, savedAttachments, skippedNotes } = await enrichAndDownloadInboundMessage({
@@ -347,7 +349,6 @@ export class ConnectorInboundRouter {
       allowlist: this.deps.connectorRepo.ensureProvider(msg.provider).allowlist,
       now: this.now()
     })
-    const targetId = targetAgents[0]!.id
     if (skippedNotes.length > 0)
       await this.replyNotice(bot, msg, skippedNotes.join('\n'), replyInThread)
     if (!content && savedAttachments.length === 0) return

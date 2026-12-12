@@ -160,6 +160,10 @@ export function registerWorkspaceRoutes(
     }
   })
 
+  app.get('/api/agents', (c) =>
+    c.json({ agents: repository.listAllAgents(c.req.query('includeArchived') !== 'false') })
+  )
+
   app.get('/api/settings/archived-agents', (c) =>
     c.json({ agents: repository.listArchivedAgents() })
   )

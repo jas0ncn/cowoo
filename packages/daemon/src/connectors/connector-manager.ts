@@ -1,4 +1,8 @@
 import {
+  finalizeConnectorBotCredentials,
+  type FinalizeBotCredentialsInput
+} from './connector-credential-finalization.js'
+import {
   FeishuConnectorProvider,
   type BotCredentials,
   type ConnectorProviderAdapter,
@@ -33,7 +37,8 @@ import {
   toBotSummary,
   type ConnectorBotRecord
 } from './connector-repository.js'
-import { ConnectorSecretStore, formatSecretHint } from './connector-secret-store.js'
+import { ConnectorSecretStore } from './connector-secret-store.js'
+import { ConnectorBotIdentityRefresh } from './connector-bot-identity-refresh.js'
 import { ConnectorStreamPool } from './connector-stream-pool.js'
 
 const HYGIENE_INTERVAL_MS = 24 * 60 * 60_000
@@ -55,6 +60,7 @@ export class ConnectorManager {
   readonly outboundRenderer: ConnectorOutboundRenderer
   private readonly authSessions: ConnectorAuthSessionManager
   private readonly channels: ConnectorChannelService
+  private readonly botIdentityRefresh: ConnectorBotIdentityRefresh
   private readonly streamPool: ConnectorStreamPool
   private readonly providers = new Map<ConnectorProviderId, ConnectorProviderAdapter>()
   private hygieneTimer: ReturnType<typeof setInterval> | null = null
@@ -110,6 +116,13 @@ export class ConnectorManager {
       broadcastOverview: (p) => void this.broadcastOverview(p)
     })
 
+    this.botIdentityRefresh = new ConnectorBotIdentityRefresh({
+      connectorRepo: this.connectorRepo,
+      getAdapter: (provider) => this.providers.get(provider),
+      getCredentials: (bot) => this.decryptBotCredentials(bot),
+      onUpdated: (provider) => this.broadcastOverview(provider)
+    })
+
     this.channels = new ConnectorChannelService({
       repository: deps.repository,
       connectorRepo: this.connectorRepo,
@@ -131,7 +144,9 @@ export class ConnectorManager {
 
     for (const provider of this.providers.keys()) {
       if (!this.connectorRepo.ensureProvider(provider).enabled) continue
-      for (const bot of this.connectorRepo.listBots(provider)) {
+      const bots = this.connectorRepo.listBots(provider)
+      this.botIdentityRefresh.refresh(provider, bots)
+      for (const bot of bots) {
         if (bot.enabled) void this.streamPool.connect(bot.id)
       }
     }
@@ -142,6 +157,7 @@ export class ConnectorManager {
       clearInterval(this.hygieneTimer)
       this.hygieneTimer = null
     }
+    this.botIdentityRefresh.dispose()
     this.authSessions.dispose()
     this.inboundRouter.dispose()
     this.outboundRenderer.dispose()
@@ -152,8 +168,14 @@ export class ConnectorManager {
     this.outboundRenderer.handleDaemonEvent(event)
   }
 
-  listProviders(): ConnectorProviderOverview[] {
-    return [...this.providers.keys()].map((p) => this.connectorRepo.getProviderOverview(p))
+  listProviders(refreshBotIdentity = false): ConnectorProviderOverview[] {
+    return [...this.providers.keys()].map((provider) => {
+      const overview = this.connectorRepo.getProviderOverview(provider)
+      if (refreshBotIdentity && overview.enabled) {
+        this.botIdentityRefresh.refresh(provider, this.connectorRepo.listBots(provider))
+      }
+      return overview
+    })
   }
 
   getSetupGuide(
@@ -309,58 +331,15 @@ export class ConnectorManager {
   onThreadRenamed = (threadId: string, newTitle: string) =>
     this.channels.onThreadRenamed(threadId, newTitle)
 
-  private async finalizeBotCredentials(input: {
-    readonly provider: ConnectorProviderId
-    readonly scope: ConnectorBotScope
-    readonly agentId: string | null
-    readonly defaultProjectId: string | null
-    readonly credentials: BotCredentials
-    readonly scannerOpenId?: string
-  }): Promise<ConnectorBotSummary> {
-    const adapter = this.requireAdapter(input.provider)
-    const state = this.connectorRepo.ensureProvider(input.provider)
-    const verification = await adapter.verifyAndEnforceBot(input.credentials, {
-      includeOptionalMentionFreeScope: state.settings.mentionFreeGroupReplies
+  private finalizeBotCredentials(input: FinalizeBotCredentialsInput): Promise<ConnectorBotSummary> {
+    return finalizeConnectorBotCredentials(input, {
+      adapter: this.requireAdapter(input.provider),
+      connectorRepo: this.connectorRepo,
+      secretStore: this.secretStore,
+      connectStream: (botId) => this.streamPool.connect(botId),
+      inviteAgentBot: (bot) => this.channels.autoInviteAgentBotToProjectChannels(bot),
+      broadcastOverview: (provider) => this.broadcastOverview(provider)
     })
-    const secretCiphertext = await this.secretStore.encrypt(input.credentials.appSecret)
-    const bot = this.connectorRepo.upsertBot({
-      provider: input.provider,
-      scope: input.scope,
-      agentId: input.agentId,
-      defaultProjectId: input.defaultProjectId,
-      externalAppId: input.credentials.appId,
-      botName: verification.botName,
-      botOpenId: verification.botOpenId,
-      domain: verification.domain,
-      secretCiphertext,
-      secretHint: formatSecretHint(input.credentials.appSecret),
-      status: 'connecting',
-      enabled: true,
-      lastError: null,
-      missingRequiredScopes: verification.missingRequiredScopes,
-      missingOptionalScopes: verification.missingOptionalScopes
-    })
-
-    if (input.scannerOpenId) {
-      const resolved = await adapter.resolveUserIdentity(input.credentials, input.scannerOpenId)
-      this.connectorRepo.upsertAllowlistEntry(input.provider, {
-        id: resolved.unionId ?? input.scannerOpenId,
-        idType: resolved.unionId ? 'union_id' : 'open_id',
-        displayName: resolved.displayName,
-        source: 'qr_scan'
-      })
-    }
-
-    await this.streamPool.connect(bot.id)
-    if (bot.scope === 'agent' && bot.agentId) {
-      void this.channels.autoInviteAgentBotToProjectChannels(bot)
-    }
-
-    this.broadcastOverview(input.provider)
-    return toBotSummary(
-      this.connectorRepo.getBotById(bot.id) ?? bot,
-      state.settings.mentionFreeGroupReplies
-    )
   }
 
   private async decryptBotCredentials(bot: ConnectorBotRecord): Promise<BotCredentials | null> {

@@ -1,3 +1,4 @@
+import { resolveGroupContinuation } from './connector-message-routing.js'
 import type { NormalizedInboundMessage } from '@cowoo/connector'
 import type {
   Agent,
@@ -28,8 +29,8 @@ export function buildChannelWarning(
   return {
     code: botCapReached ? 'bot_limit_reached' : 'bots_skipped',
     message: botCapReached
-      ? 'Group reached the 15-bot limit. Remaining agents will reply via the default Bot.'
-      : 'Some agent bots could not be invited and will reply via the default Bot.',
+      ? 'Group reached the 15-bot limit. Remaining agents will reply via the Chief Bot.'
+      : 'Some agent bots could not be invited and will reply via the Chief Bot.',
     skippedAgentNames
   }
 }
@@ -232,11 +233,18 @@ export function resolveMentionedAgents(input: {
   }
 
   const matched = new Map<string, Agent>()
+  const globalBotMentionNames = new Set<string>()
 
   for (const mention of input.message.mentions) {
     if (mention.openId) {
       const bot = botsByOpenId.get(mention.openId)
-      if (bot && bot.scope === 'agent' && bot.agentId) {
+      if (bot?.scope === 'global') {
+        for (const name of [mention.name, bot.botName]) {
+          if (name) globalBotMentionNames.add(name.trim().toLowerCase())
+        }
+        continue
+      }
+      if (bot?.agentId) {
         const activeAgent = activeById.get(bot.agentId)
         if (activeAgent) {
           matched.set(activeAgent.id, activeAgent)
@@ -270,6 +278,7 @@ export function resolveMentionedAgents(input: {
 
   // Also check explicit @AgentName text mentions when no bot open_id matched.
   for (const agent of input.projectAgents) {
+    if (globalBotMentionNames.has(agent.name.toLowerCase())) continue
     const escaped = agent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const pattern = new RegExp(`(^|\\s)@${escaped}(?=$|[\\s,.:;!?])`, 'i')
     if (pattern.test(input.message.text)) {
@@ -281,70 +290,32 @@ export function resolveMentionedAgents(input: {
 }
 
 export function selectInboundTargetAgents(input: {
-  readonly message: NormalizedInboundMessage
-  readonly projectAgents: readonly Agent[]
-  readonly managerAgentId?: string | null
-  readonly directAgent?: Agent
-  readonly lastAddressedAgentId?: string | null
-  readonly allBots: readonly ConnectorBotRecord[]
-  readonly lookupAgentById: (agentId: string) => Agent | null
-}): MentionResolutionResult {
-  if (input.directAgent) return { targetAgents: [input.directAgent] }
-  const resolution = resolveMentionedAgents({
-    message: input.message,
-    projectAgents: input.projectAgents,
-    allBots: input.allBots,
-    lookupAgentById: input.lookupAgentById
-  })
-  if (resolution.blockedNotice) return resolution
-  if (resolution.targetAgents.length > 0) return resolution
-  const fallbackId =
-    input.lastAddressedAgentId ?? input.managerAgentId ?? input.projectAgents[0]!.id
-  const fallback =
-    input.projectAgents.find((a) => a.id === fallbackId) ??
-    input.projectAgents.find((a) => a.id === input.managerAgentId) ??
-    input.projectAgents[0]!
-  return { targetAgents: [fallback] }
-}
-
-export function resolveDirectMessageRoute(deps: {
+  readonly db: DatabaseSync
   readonly repository: ProjectRepository
   readonly connectorRepo: ConnectorRepository
-  readonly bot: ConnectorBotRecord
-  readonly provider: NormalizedInboundMessage['provider']
-}):
-  | {
-      readonly ok: true
-      readonly projectId: string
-      readonly thread: Thread
-      readonly agent: Agent
-    }
-  | { readonly ok: false; readonly notice?: string } {
-  const { repository, connectorRepo, bot, provider } = deps
-  if (bot.scope === 'global' || !bot.agentId) {
-    const bindings = connectorRepo.listBindings(provider)
-    const list = bindings.length
-      ? bindings.map((b) => `- **${b.groupName}** (${b.status})`).join('\n')
-      : '_No synced groups yet._'
-    return {
-      ok: false,
-      notice: `**Cowoo Default Bot**\nConnected channels:\n${list}\n\nSend messages inside a synced group or DM a dedicated Agent Bot.`
-    }
-  }
-  const agent = repository.getAgentById(bot.agentId)
-  if (!agent || agent.archivedAt != null) {
-    return { ok: false, notice: 'This agent is archived or unavailable in Cowoo.' }
-  }
-  const projectId = agent.scope === 'global' ? bot.defaultProjectId : agent.projectId
-  if (!projectId) {
-    return {
-      ok: false,
-      notice:
-        'Please choose a **Default Direct-Chat Project** for this Global Agent in Cowoo before messaging here.'
-    }
-  }
-  const thread = repository.getOrCreateDirectThread(projectId, agent.id)
-  return thread ? { ok: true, projectId, thread, agent } : { ok: false }
+  readonly message: NormalizedInboundMessage
+  readonly projectId: string
+  readonly threadId: string
+  readonly binding: ConnectorChannelBindingRecord | null
+  readonly directAgent?: Agent
+  readonly lastAddressedAgentId?: string | null
+}): MentionResolutionResult & { readonly promptGuidance?: string } {
+  const { repository, connectorRepo, projectId, directAgent, message } = input
+  const project = repository.getProjectById(projectId)
+  const projectAgents = project ? repository.listProjectAgents(projectId) : []
+  if (!project || projectAgents.length === 0) return { targetAgents: [] }
+  if (directAgent) return { targetAgents: [directAgent] }
+  const resolution = resolveMentionedAgents({
+    message,
+    projectAgents,
+    allBots: connectorRepo.listBots(message.provider),
+    lookupAgentById: (id) => repository.getAgentById(id)
+  })
+  if (resolution.blockedNotice || resolution.targetAgents.length > 0) return resolution
+  const fallback = resolveGroupContinuation({ ...input, project, projectAgents })
+  return fallback
+    ? { targetAgents: [fallback.agent], promptGuidance: fallback.promptGuidance }
+    : resolution
 }
 
 export function authorizeInboundSender(input: {

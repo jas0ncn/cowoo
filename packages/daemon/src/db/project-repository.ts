@@ -175,6 +175,15 @@ export class ProjectRepository {
     return this.getProjectById(projectId)
   }
 
+  listAllAgents(includeArchived = true): Agent[] {
+    const filter = includeArchived ? '' : 'WHERE archived_at IS NULL'
+    const rows = this.db
+      .prepare(`SELECT * FROM agents ${filter}
+        ORDER BY CASE WHEN scope = 'global' THEN 0 ELSE 1 END, created_at, id`)
+      .all() as unknown as AgentRow[]
+    return rows.map(rowToAgent)
+  }
+
   listProjectAgents(projectId: string, includeArchived = false): Agent[] {
     return listProjectAgents(this.db, projectId, includeArchived)
   }

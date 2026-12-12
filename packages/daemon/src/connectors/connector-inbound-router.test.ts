@@ -67,7 +67,7 @@ function setupHarness(initialNow = 1_700_000_000_000) {
     agentId: null,
     defaultProjectId: null,
     externalAppId: 'cli_default',
-    botName: 'Cowoo Default',
+    botName: 'Cowoo Chief',
     botOpenId: 'ou_bot_default',
     domain: 'feishu',
     secretCiphertext: 'v1:x',
@@ -211,11 +211,11 @@ describe('connector-inbound-router', () => {
     })
 
     // Empty allowlist -> silently ignored (0 turns, 0 notices).
-    await h.router.handleInboundMessage(h.baseMsg({ messageId: 'om_unauth_1' }))
+    await h.router.handleInboundMessage(h.baseMsg({ messageId: 'om_unauth_1', chatType: 'p2p' }))
     expect(h.sendUserMessage).not.toHaveBeenCalled()
     expect(h.sentCards).toHaveLength(0)
 
-    // 6-digit pairing code DM to Default Bot adds union_id to allowlist.
+    // 6-digit pairing code DM to Chief Bot adds union_id to allowlist.
     await h.router.handleInboundMessage(
       h.baseMsg({
         messageId: 'om_pair_1',
@@ -227,6 +227,16 @@ describe('connector-inbound-router', () => {
     expect(h.connectorRepo.ensureProvider('feishu').allowlist).toEqual([
       expect.objectContaining({ id: 'on_owner', idType: 'union_id', source: 'pairing_code' })
     ])
+
+    const threadsBefore = h.repository.listProjectThreads(h.project.id)
+    await h.router.handleInboundMessage(
+      h.baseMsg({ chatType: 'p2p', chatId: 'oc_dm_1', text: 'How do I get started?' })
+    )
+    expect(h.repository.listProjectThreads(h.project.id)).toEqual(threadsBefore)
+    expect(h.sendUserMessage).not.toHaveBeenCalled()
+    expect(h.sentCards.at(-1)?.cardJson).toContain('Cowoo Chief Bot')
+    expect(h.sentCards.at(-1)?.cardJson).toContain('[Cowoo] alpha')
+    expect(h.sentCards.at(-1)?.cardJson).toContain('Agent Bot')
 
     // Seed an open_id entry and verify automatic upgrade to union_id on next inbound message.
     h.connectorRepo.upsertAllowlistEntry('feishu', {
@@ -248,6 +258,133 @@ describe('connector-inbound-router', () => {
         .allowlist.some((e) => e.id === 'on_second' && e.idType === 'union_id')
     ).toBe(true)
 
+    h.database.close()
+  })
+
+  it('routes new Chief topics to the Lead despite a name collision and continues the explicitly addressed agent', async () => {
+    const h = setupHarness()
+    h.connectorRepo.upsertAllowlistEntry('feishu', {
+      id: 'on_owner',
+      idType: 'union_id',
+      source: 'qr_scan'
+    })
+    h.repository.createAgent({
+      scope: 'project',
+      projectId: h.project.id,
+      name: 'Cowoo Chief',
+      engine: 'claude',
+      model: null,
+      config: {}
+    })
+    const agentBot = h.connectorRepo.upsertBot({
+      ...h.defaultBot,
+      scope: 'agent',
+      agentId: h.qaAgent.id,
+      externalAppId: 'cli_qa',
+      botName: 'QA Bot',
+      botOpenId: 'ou_qa'
+    })
+    h.connectorRepo.createBinding({
+      provider: 'feishu',
+      scope: 'project',
+      projectId: h.project.id,
+      threadId: null,
+      externalChatId: 'oc_group_alpha',
+      chatMode: 'thread',
+      groupName: 'Topics',
+      creatingBotId: h.defaultBot.id,
+      warning: null
+    })
+    const chief = { openId: h.defaultBot.botOpenId, name: 'Cowoo Chief', key: '@_user_1' }
+    await h.router.handleInboundMessage(
+      h.baseMsg({
+        messageId: 'om_topic',
+        threadId: 'omt_topic',
+        text: '@Cowoo Chief start',
+        mentions: [chief]
+      })
+    )
+    const thread = h.connectorRepo.getThreadLinkByExternalKey(
+      'feishu',
+      'oc_group_alpha',
+      'omt_topic'
+    )
+    expect(thread?.threadId).toBeTruthy()
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        threadId: thread?.threadId,
+        targetAgentIds: [h.managerAgent.id]
+      })
+    )
+
+    await h.router.handleInboundMessage(
+      h.baseMsg({
+        threadId: 'omt_topic',
+        text: 'review this',
+        mentions: [{ openId: agentBot.botOpenId, name: 'QA Bot', key: '@_user_2' }]
+      })
+    )
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        threadId: thread?.threadId,
+        targetAgentIds: [h.qaAgent.id]
+      })
+    )
+
+    await h.router.handleInboundMessage(
+      h.baseMsg({
+        threadId: 'omt_topic',
+        text: '@Cowoo Chief continue',
+        mentions: [chief]
+      })
+    )
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        threadId: thread?.threadId,
+        targetAgentIds: [h.qaAgent.id]
+      })
+    )
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(3)
+    h.database.close()
+  })
+
+  it('continues the most recently addressed standalone thread agent and otherwise routes to Lead', async () => {
+    const h = setupHarness()
+    h.connectorRepo.upsertAllowlistEntry('feishu', {
+      id: 'on_owner',
+      idType: 'union_id',
+      source: 'qr_scan'
+    })
+    const thread = h.repository.createThread({
+      projectId: h.project.id,
+      title: 'Standalone',
+      workspaceMode: 'local'
+    })
+    h.connectorRepo.createBinding({
+      provider: 'feishu',
+      scope: 'thread',
+      projectId: h.project.id,
+      threadId: thread.id,
+      externalChatId: 'oc_group_alpha',
+      chatMode: 'chat',
+      groupName: 'Standalone',
+      creatingBotId: h.defaultBot.id,
+      warning: null
+    })
+    const message = {
+      text: '@Cowoo Chief continue',
+      mentions: [{ openId: h.defaultBot.botOpenId, name: 'Cowoo Chief', key: '@_user_1' }]
+    }
+    await h.router.handleInboundMessage(h.baseMsg(message))
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ targetAgentIds: [h.managerAgent.id] })
+    )
+
+    insertMessageRow(h.database.db, createUserMessage(thread.id, h.qaAgent.id, 'Earlier task'))
+    await h.router.handleInboundMessage(h.baseMsg(message))
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ targetAgentIds: [h.qaAgent.id] })
+    )
     h.database.close()
   })
 

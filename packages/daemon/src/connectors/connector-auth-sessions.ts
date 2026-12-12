@@ -265,8 +265,16 @@ export class ConnectorAuthSessionManager {
     const adapter = this.deps.getAdapter(session.provider)
     const providerState = this.deps.connectorRepo.ensureProvider(session.provider)
 
-    let appName = 'Cowoo Bot'
-    let appDescription = 'Cowoo local AI workspace connector'
+    let appName = session.scope === 'global' ? 'Cowoo Chief' : 'Cowoo Bot'
+    let appDescription =
+      session.scope === 'global'
+        ? 'Cowoo Chief Bot — system entry point for synced Feishu channels'
+        : 'Cowoo local AI workspace connector'
+    if (session.scope === 'global' && session.existingAppId) {
+      const existingBot = this.deps.connectorRepo.getGlobalBot(session.provider)
+      if (existingBot?.externalAppId === session.existingAppId)
+        appName = existingBot.botName || appName
+    }
     if (session.scope === 'agent' && session.agentId) {
       const agent = this.deps.repository.getAgentById(session.agentId)
       if (agent) {

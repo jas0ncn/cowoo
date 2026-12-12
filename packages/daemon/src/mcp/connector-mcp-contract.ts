@@ -103,7 +103,7 @@ export const CONNECTOR_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
   {
     name: CONNECTOR_MCP_TOOL_NAMES.startConnectorPairing,
     description:
-      'Start a 5-minute 6-digit pairing session so the user can pair an account via DM to the default bot. Requires local desktop approval.',
+      'Start a 5-minute 6-digit pairing session so the user can pair an account via DM to the Chief Bot. Requires local desktop approval.',
     inputSchema: z.toJSONSchema(StartConnectorPairingToolInputSchema, { io: 'input' })
   },
   {
