@@ -24,10 +24,10 @@ afterEach(() => {
 })
 
 describe('EngineQuotaService', () => {
-  it('filters snapshots by enabled engines and respects engine order', () => {
+  it('filters snapshots by enabled engines and respects engine order', async () => {
     const store = createTempStore()
-    store.update('codex', { enabled: false })
-    store.reorder(['antigravity', 'cursor', 'claude'])
+    await store.update('codex', { enabled: false })
+    await store.reorder(['antigravity', 'cursor', 'claude'])
 
     const service = new EngineQuotaService({
       engineSettingsStore: store,
@@ -104,6 +104,26 @@ describe('EngineQuotaService', () => {
     await service.refreshEngine('codex', { manual: true })
     expect(codexFetcher).toHaveBeenCalledTimes(2)
     expect(service.getSnapshots().find((s) => s.engine === 'codex')?.status).toBe('ok')
+  })
+
+  it('redacts credential errors and permits a retry after synchronous provider failure', async () => {
+    const events: DaemonWsEvent[] = []
+    const cursor = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('private-credential-detail')
+      })
+      .mockResolvedValueOnce(makeQuotaSnapshot('cursor', 'ok', { planLabel: 'Pro' }))
+    const service = new EngineQuotaService({
+      engineSettingsStore: createTempStore(),
+      broadcast: (event) => events.push(event),
+      hasActiveClients: () => true,
+      fetchers: { cursor }
+    })
+    const failure = await service.refreshEngine('cursor')
+    expect(failure.status).toBe('error')
+    expect(JSON.stringify([failure, events])).not.toContain('private-credential-detail')
+    expect((await service.refreshEngine('cursor')).planLabel).toBe('Pro')
   })
 
   it('broadcasts live quota updates and preserves last-known windows on transient error', async () => {

@@ -10,6 +10,7 @@ import {
 } from '../quota-snapshot-helpers.js'
 import {
   formatCursorPlanLabel,
+  resolveCursorBackendUrl,
   readCursorCredentials,
   type CursorCredentials
 } from './cursor-credentials.js'
@@ -241,6 +242,9 @@ export async function fetchCursorQuota(
     })
   }
 
+  for (const [key, timestamp] of rejectedTokens) {
+    if (now - timestamp >= REJECTED_TOKEN_COOLDOWN_MS) rejectedTokens.delete(key)
+  }
   const fingerprint = createHash('sha256').update(credentials.token).digest('hex')
   const rejectedAt = rejectedTokens.get(fingerprint)
   if (
@@ -270,22 +274,25 @@ export async function fetchCursorQuota(
   deps.signal?.addEventListener('abort', onParentAbort, { once: true })
 
   try {
+    const backend = resolveCursorBackendUrl(credentials.backendUrl)
     const fetchFn = deps.fetchImpl ?? fetch
     const headers = {
       Authorization: `Bearer ${credentials.token}`,
       'Content-Type': 'application/json',
       'Connect-Protocol-Version': '1'
     }
-    const usagePromise = fetchFn(`${credentials.backendUrl}${CURSOR_USAGE_PATH}`, {
+    const usagePromise = fetchFn(`${backend}${CURSOR_USAGE_PATH}`, {
       method: 'POST',
       headers,
       body: '{}',
+      redirect: 'error',
       signal: controller.signal
     })
-    const planPromise = fetchFn(`${credentials.backendUrl}${CURSOR_PLAN_INFO_PATH}`, {
+    const planPromise = fetchFn(`${backend}${CURSOR_PLAN_INFO_PATH}`, {
       method: 'POST',
       headers,
       body: '{}',
+      redirect: 'error',
       signal: controller.signal
     })
       .then(async (res) => (res.ok ? ((await res.json()) as RawCursorPlanInfoResponse) : null))
@@ -345,18 +352,11 @@ export async function fetchCursorQuota(
       accountLabel: credentials.accountLabel,
       now
     })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    return makeQuotaError(
-      'cursor',
-      'network',
-      message || 'Failed to reach Cursor usage API.',
-      now,
-      {
-        accountLabel: credentials.accountLabel,
-        planLabel: credentials.planLabel
-      }
-    )
+  } catch {
+    return makeQuotaError('cursor', 'network', 'Failed to reach Cursor usage API.', now, {
+      accountLabel: credentials.accountLabel,
+      planLabel: credentials.planLabel
+    })
   } finally {
     clearTimeout(timeout)
     deps.signal?.removeEventListener('abort', onParentAbort)

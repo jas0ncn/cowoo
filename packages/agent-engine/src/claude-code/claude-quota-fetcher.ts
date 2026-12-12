@@ -275,6 +275,9 @@ export async function fetchClaudeQuota(
     })
   }
 
+  for (const [key, timestamp] of rejectedTokens) {
+    if (now - timestamp >= REJECTED_TOKEN_COOLDOWN_MS) rejectedTokens.delete(key)
+  }
   const fingerprint = createHash('sha256').update(credentials.token).digest('hex')
   const rejectedAt = rejectedTokens.get(fingerprint)
   if (
@@ -308,6 +311,7 @@ export async function fetchClaudeQuota(
         'anthropic-beta': 'oauth-2025-04-20',
         'User-Agent': 'claude-code/2.1.0'
       },
+      redirect: 'error',
       signal: controller.signal
     })
 
@@ -355,17 +359,10 @@ export async function fetchClaudeQuota(
       ...mapped,
       accountLabel: credentials.accountLabel ?? null
     }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    return makeQuotaError(
-      'claude',
-      'network',
-      message || 'Failed to reach Claude usage API.',
-      now,
-      {
-        planLabel: credentials.planLabel
-      }
-    )
+  } catch {
+    return makeQuotaError('claude', 'network', 'Failed to reach Claude usage API.', now, {
+      planLabel: credentials.planLabel
+    })
   } finally {
     clearTimeout(timeout)
     deps.signal?.removeEventListener('abort', onParentAbort)

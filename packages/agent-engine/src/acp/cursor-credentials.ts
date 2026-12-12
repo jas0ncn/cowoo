@@ -78,6 +78,7 @@ export function resolveCursorBackendUrl(raw: unknown): string {
       parsed.protocol === 'https:' &&
       !parsed.username &&
       !parsed.password &&
+      !parsed.port &&
       (parsed.hostname === 'api2.cursor.sh' || parsed.hostname.endsWith('.cursor.sh'))
     ) {
       return parsed.origin
