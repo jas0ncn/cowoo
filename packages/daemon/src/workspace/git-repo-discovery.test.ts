@@ -41,6 +41,11 @@ describe('git-repo-discovery', () => {
     mkdirSync(join(root, 'node_modules', 'pkg', '.git'), { recursive: true })
     mkdirSync(join(root, '.cache', 'cached-repo', '.git'), { recursive: true })
 
+    const outside = mkdtempSync(join(tmpdir(), 'cowoo-external-repo-'))
+    tempDirs.push(outside)
+    mkdirSync(join(outside, '.git'))
+    symlinkSync(outside, join(root, 'outside'), 'dir')
+
     // Symlink cycle must not cause infinite recursion.
     symlinkSync(root, join(root, 'loop-link'), 'dir')
 

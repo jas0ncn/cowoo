@@ -94,13 +94,14 @@ export class ProjectRepository {
 
   createProjectWithManager(
     input: CreateProjectInput,
-    engine: EngineKind = 'claude'
+    engine: EngineKind = 'claude',
+    contentHint?: boolean
   ): CreateProjectResult {
     const now = Date.now()
     const id = randomUUID()
     const repos = inspectRepoPaths(input.repoPaths)
     assertWorkspaceModeRepos(input.defaultWorkspaceMode, repos)
-    const hasContent = hasProjectContent(repos)
+    const hasContent = contentHint ?? hasProjectContent(repos)
     const project: Project = {
       id,
       name: input.name,

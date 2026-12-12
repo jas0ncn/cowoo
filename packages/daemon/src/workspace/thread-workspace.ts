@@ -1,9 +1,10 @@
-import { basename, join } from 'node:path'
+import { checkedProjectDirectory } from './project-directory.js'
+import { basename } from 'node:path'
 import type { Project, Thread } from '@cowoo/shared'
 import { projectWorkspaceDir, threadWorkspaceDir, type CowooPaths } from '../paths/cowoo-paths.js'
 import { checkedWorktreePath, checkWorkspaceDirectory } from './workspace-mount.js'
 
-export function fileWorkspace(paths: CowooPaths, project: Project, thread: Thread | null) {
+export async function fileWorkspace(paths: CowooPaths, project: Project, thread: Thread | null) {
   if (thread?.workspaceMode === 'worktree') {
     const root = threadWorkspaceDir(paths, thread.id)
     checkWorkspaceDirectory(paths.rootDir, root)
@@ -16,7 +17,10 @@ export function fileWorkspace(paths: CowooPaths, project: Project, thread: Threa
     }
   }
   if (thread?.workspaceMode === 'local' && thread.localWorkspaceSubpath && project.repos[0]) {
-    const targetPath = join(project.repos[0].path, thread.localWorkspaceSubpath)
+    const targetPath = await checkedProjectDirectory(
+      project.repos[0].path,
+      thread.localWorkspaceSubpath
+    )
     return {
       root: threadWorkspaceDir(paths, thread.id),
       mounts: [{ name: basename(targetPath), path: targetPath }]

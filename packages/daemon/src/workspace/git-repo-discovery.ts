@@ -2,6 +2,8 @@ import type { Project, ProjectRepo, Thread } from '@cowoo/shared'
 import { access, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
+import { checkedProjectDirectory, isWithinRoot } from './project-directory.js'
+
 export const DEFAULT_LOCAL_GIT_SCAN_DEPTH = 4
 const MAX_DISCOVERED_REPOS = 64
 
@@ -75,13 +77,14 @@ export async function discoverLocalGitRepos(
     root: ProjectRepo,
     rootAbs: string,
     currentAbs: string,
+    boundary: string,
     depth: number
   ): Promise<void> => {
     if (discovered.length >= MAX_DISCOVERED_REPOS) {
       return
     }
-    const canonical = await safeRealpath(currentAbs)
-    if (visitedDirs.has(canonical)) {
+    const canonical = await realpath(currentAbs).catch(() => null)
+    if (!canonical || !isWithinRoot(boundary, canonical) || visitedDirs.has(canonical)) {
       return
     }
     visitedDirs.add(canonical)
@@ -133,7 +136,7 @@ export async function discoverLocalGitRepos(
       if (entry.isSymbolicLink() && !(await isDirectorySafe(childAbs))) {
         continue
       }
-      await walk(root, rootAbs, childAbs, depth + 1)
+      await walk(root, rootAbs, childAbs, boundary, depth + 1)
     }
   }
 
@@ -142,7 +145,8 @@ export async function discoverLocalGitRepos(
     if (!(await isDirectorySafe(rootAbs))) {
       continue
     }
-    await walk(root, rootAbs, rootAbs, 0)
+    const boundary = await realpath(rootAbs).catch(() => null)
+    if (boundary) await walk(root, rootAbs, rootAbs, boundary, 0)
   }
 
   return discovered
@@ -190,8 +194,11 @@ export async function resolveThreadGitTargets(
   }
   if (thread.localWorkspaceSubpath && project.repos[0]) {
     const projectRootAbs = resolve(project.repos[0].path)
-    const targetAbs = resolve(projectRootAbs, thread.localWorkspaceSubpath)
-    if (!(await isDirectorySafe(targetAbs))) return []
+    const targetAbs = await checkedProjectDirectory(
+      projectRootAbs,
+      thread.localWorkspaceSubpath
+    ).catch(() => null)
+    if (!targetAbs) return []
     const mountName = basename(targetAbs)
     const scopedRepos = await discoverLocalGitRepos(
       [{ name: mountName, path: targetAbs, isGit: await hasGitMarker(targetAbs) }],

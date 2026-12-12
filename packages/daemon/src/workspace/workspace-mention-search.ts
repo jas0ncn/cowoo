@@ -4,11 +4,10 @@ import { join, posix } from 'node:path'
 import { promisify } from 'node:util'
 import { displayWorkspacePath, type WorkspaceMention } from '@cowoo/shared'
 import { listSkillCatalog } from './skill-catalog.js'
-import type { fileWorkspace } from './workspace-file-browser.js'
+import type { FileWorkspace as Workspace } from './workspace-file-browser.js'
 
 const execFileAsync = promisify(execFile)
 
-type Workspace = ReturnType<typeof fileWorkspace>
 type WorkspaceMount = Workspace['mounts'][number]
 
 const skipTraversal = new Set(['node_modules', '.pnpm', '.next', '.venv', '__pycache__'])

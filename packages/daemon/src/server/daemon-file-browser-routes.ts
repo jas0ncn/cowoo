@@ -33,7 +33,8 @@ export function registerFileBrowserRoutes(
   fileWatcher: WorkspaceFileWatcher,
   db?: DatabaseSync
 ): void {
-  const isSkillEnabled = (canonicalPath: string) => skillSettings.isEnabled(canonicalPath)
+  const isSkillEnabled = (canonicalPath: string) =>
+    skillSettings.isCanonicalPathEnabled(canonicalPath)
 
   app.get('/api/settings/skills', async (c) => {
     const projectId = c.req.query('projectId')
@@ -51,7 +52,7 @@ export function registerFileBrowserRoutes(
     }
     return c.json(
       await listSkillCatalog(
-        fileWorkspace(paths, project, thread).mounts.map((m) => m.path),
+        (await fileWorkspace(paths, project, thread)).mounts.map((m) => m.path),
         { scopeFilter, isEnabled: isSkillEnabled }
       )
     )
@@ -83,7 +84,7 @@ export function registerFileBrowserRoutes(
     if (!parsed.success) {
       return c.json({ error: 'Invalid skill toggle payload' }, 400)
     }
-    const enabled = skillSettings.setEnabled(parsed.data.path, parsed.data.enabled)
+    const enabled = await skillSettings.setEnabled(parsed.data.path, parsed.data.enabled)
     return c.json({ path: parsed.data.path, enabled })
   })
   app.on(['GET', 'PUT'], '/api/projects/:projectId/files/:operation', async (c) => {
@@ -93,7 +94,7 @@ export function registerFileBrowserRoutes(
     if (!project || (threadId && thread?.projectId !== project.id)) {
       return c.json({ error: 'Workspace not found' }, 404)
     }
-    const workspace = fileWorkspace(paths, project, thread)
+    const workspace = await fileWorkspace(paths, project, thread)
     const path = c.req.query('path') ?? ''
     try {
       if (c.req.method === 'PUT') {
@@ -189,7 +190,7 @@ export function registerFileBrowserRoutes(
     if (!parsed.success) {
       return c.json({ error: 'Invalid watch request' }, 400)
     }
-    const workspace = fileWorkspace(paths, project, thread)
+    const workspace = await fileWorkspace(paths, project, thread)
     const watchId = await fileWatcher.subscribe({
       projectId: project.id,
       threadId: thread?.id ?? null,
