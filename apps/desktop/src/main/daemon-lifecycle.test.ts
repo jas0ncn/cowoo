@@ -47,6 +47,7 @@ function spawnOwnedChild(pid: number, exitCode: number) {
 }
 
 beforeEach(() => {
+  vi.spyOn(process, 'kill').mockReturnValue(true)
   fixture.spawn.mockReset()
   fixture.runtimePid = null
   fixture.runtimeVersion = '0.14.1'
@@ -54,6 +55,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -86,7 +88,6 @@ it('does not stop an attached daemon or let update proceed', async () => {
 })
 
 it('replaces a healthy daemon left by another app version', async () => {
-  const kill = vi.spyOn(process, 'kill').mockReturnValue(true)
   // Attach check sees the stale daemon, its shutdown poll sees it gone, then the new one answers.
   vi.stubGlobal(
     'fetch',
@@ -102,7 +103,6 @@ it('replaces a healthy daemon left by another app version', async () => {
   spawnOwnedChild(5526, 0)
 
   expect((await supervisor.ensureRunning()).pid).toBe(5526)
-  expect(kill).toHaveBeenCalledWith(5524, 'SIGTERM')
+  expect(process.kill).toHaveBeenCalledWith(5524, 'SIGTERM')
   expect(fixture.spawn).toHaveBeenCalledOnce()
-  kill.mockRestore()
 })
