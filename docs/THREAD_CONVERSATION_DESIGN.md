@@ -88,7 +88,7 @@ After sending both relays, Alice immediately begins implementing pagination whil
 
 ## 4. Publishing & Asynchronous Delivery Guardrails
 
-* **Multiple Publications & Idempotency**: During a turn, an agent may publish multiple nonempty Markdown messages. Each publication is immediately visible and durable upon commit; retrying an interrupted publish is idempotent, while two intentional calls with identical text remain distinct messages.
+* **Multiple Publications & Idempotency**: During a turn, an agent may publish multiple nonempty Markdown messages. Each publication is immediately visible and durable upon commit; retries return the original message ID. In the current thread, consecutive identical sends from the same agent, turn and reply target reuse the first publication and its deliveries, even across different tool call IDs.
 * **Single-Wake Rule per Agent Publication**: In a task thread, an agent publication inspects only the **first agent mention in body order** and enqueues at most **one** teammate wake-up. Invalid or self-directed first mentions are rejected before publishing. Any later mentions in the same message remain visible prose references with no routing effect.
 * **Asynchronous Non-Blocking Delivery**: Teammate wake-ups are queued asynchronously so the sender receives immediate confirmation and continues or finishes its turn without blocking. Committed pending deliveries resume automatically after app restarts, even if the sending agent later fails or cancels.
 * **Consecutive Handoff Frequency Guard**: For any unordered pair of agents `(A, B)` since the most recent human message, automatic handoffs are bounded by a sliding-window guard:
@@ -120,7 +120,7 @@ Agents can create a new task thread from within either a task thread or a direct
 
 ## 6. Visual Grouping, Activity Summaries & Stop Control
 
-* **Publication order**. Each publication has an independent bubble and actions, including consecutive sends from one turn. Reply previews link back to the source without nesting earlier previews. Pending guard approvals stay accessible on the affected publication. The live activity rows sit after all publications. The first publication of a successful turn carries its completion summary and unread checkpoint. A standalone failure or cancellation uses completion time.
+* **Publication order**. Adjacent replies from the same agent share one avatar and name, with a separate bubble and actions per message. The unread divider starts a fresh header. Historical exact duplicates are folded unless needed for a reply, quote or pending confirmation. Reply previews link back to the source without nesting earlier previews. Pending guard approvals stay accessible on the affected publication. The live activity rows sit after all publications. The first publication of a successful turn carries its completion summary and unread checkpoint. A standalone failure or cancellation uses completion time.
 * **Turn Activity Summary**:
   * Every turn with public replies or visible activity displays one localized summary line.
   * **While active**: Shows the current activity or thinking label alongside a live elapsed timer starting from `0s` (e.g., `Thinking · 0s`).

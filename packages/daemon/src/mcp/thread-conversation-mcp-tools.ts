@@ -203,6 +203,23 @@ function publishMessage(
       if (previous) return { messageId: previous.id }
     }
 
+    // A model can repeat a successful tool call with a fresh invocation ID.
+    if (!standalone) {
+      const last = db
+        .prepare(`SELECT id, turn_id, sender_agent_id, reply_to_message_id, content
+        FROM messages WHERE thread_id = ? AND turn_anchor = 0
+        ORDER BY created_at DESC, rowid DESC LIMIT 1`)
+        .get(threadId)
+      if (
+        last?.turn_id === caller.sourceMessageId &&
+        last.sender_agent_id === caller.agentId &&
+        last.reply_to_message_id === (replyToMessageId ?? null) &&
+        last.content === text
+      ) {
+        return { messageId: String(last.id) }
+      }
+    }
+
     const roster = db
       .prepare(`SELECT id, name FROM agents WHERE archived_at IS NULL AND
         (project_id = ? OR id IN (SELECT agent_id FROM project_global_agents WHERE project_id = ?))`)

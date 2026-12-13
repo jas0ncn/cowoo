@@ -5,7 +5,11 @@ import { Loader2 } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePendingHandoffSources } from '@/state/thread-handoffs-store'
-import { groupTimelineMessages, messageOrder } from '@/state/thread-message-order'
+import {
+  continuesAgentMessages,
+  groupTimelineMessages,
+  messageOrder
+} from '@/state/thread-message-order'
 import { EMPTY_MESSAGES, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { DirectChatEmptyPlaceholder, EmptyThreadPlaceholder } from './EmptyThreadPlaceholder'
@@ -187,6 +191,10 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
                       threadId={threadId}
                       quoteKey={quoteKey}
                       entries={row}
+                      continuation={
+                        !showUnreadDivider &&
+                        continuesAgentMessages(rows[virtualRow.index - 1], row)
+                      }
                       projectId={projectId}
                       agentsById={agentsById}
                       agentsByLowerName={agentsByLowerName}

@@ -1,4 +1,4 @@
-import { groupTimelineMessages, messageOrder } from './thread-message-order'
+import { continuesAgentMessages, groupTimelineMessages, messageOrder } from './thread-message-order'
 import {
   createTurnActivity,
   type DaemonRuntimeInfo,
@@ -692,4 +692,54 @@ it('removes a duration-only row when a live turn completes without changing its 
 
   expect(groups()).toEqual([])
   expect(useThreadMessagesStore.getState().messagesByThread[live.threadId]).toHaveLength(1)
+})
+
+it('folds only adjacent identical historical replies without losing link targets', () => {
+  const first = makeMessage({
+    id: 'one',
+    turnId: 'turn',
+    status: 'done',
+    content: 'Hello',
+    replyToMessageId: 'request'
+  })
+  const duplicate = { ...first, id: 'two', createdAt: first.createdAt + 31000 }
+  const ids = (messages: Message[], pending?: Set<string>) =>
+    groupTimelineMessages(messageOrder([first, ...messages]), pending).map((row) => row.at(-1)?.id)
+  expect(ids([duplicate])).toEqual(['one'])
+  for (const change of [
+    { turnId: 'next' },
+    { replyToMessageId: 'other' },
+    { content: 'More' },
+    { senderAgentId: 'other' }
+  ]) {
+    expect(ids([{ ...duplicate, ...change }])).toEqual(['one', 'two'])
+  }
+  expect(ids([duplicate], new Set(['two']))).toEqual(['one', 'two'])
+  expect(ids([duplicate, { ...duplicate, id: 'reply', replyToMessageId: 'two' }])).toEqual([
+    'one',
+    'two',
+    'reply'
+  ])
+})
+
+it('shares sender identity across distinct replies until a speaker or activity interrupts', () => {
+  const a = makeMessage({ id: 'a', senderAgentId: 'a', status: 'done', content: 'First' })
+  const rows = groupTimelineMessages(
+    messageOrder([
+      a,
+      { ...a, id: 'second', content: 'Second' },
+      { ...a, id: 'b', senderAgentId: 'b' },
+      { ...a, id: 'human', senderType: 'user', senderAgentId: null },
+      { ...a, id: 'again' },
+      { ...a, id: 'live', turnAnchor: true, status: 'streaming' }
+    ])
+  )
+  expect(rows.map((row, i) => continuesAgentMessages(rows[i - 1], row))).toEqual([
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+  ])
 })

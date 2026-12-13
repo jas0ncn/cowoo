@@ -9,6 +9,10 @@ type TimelineEntry = Pick<
   | 'turnId'
   | 'turnAnchor'
   | 'senderType'
+  | 'senderAgentId'
+  | 'replyToMessageId'
+  | 'quote'
+  | 'content'
   | 'threadOrigin'
 > & {
   messageIndex: number
@@ -21,6 +25,21 @@ export function isSilentCompletedTurn(message: Message | undefined): boolean {
     message.status === 'done' &&
     !message.content.trim() &&
     !Object.values(message.activity ?? {}).some(Boolean)
+  )
+}
+
+export function continuesAgentMessages(previous?: TimelineEntry[], current?: TimelineEntry[]) {
+  const a = previous?.at(-1)
+  const b = current?.at(-1)
+  return Boolean(
+    a?.senderAgentId &&
+    a.senderAgentId === b?.senderAgentId &&
+    a.senderType === 'agent' &&
+    b.senderType === 'agent' &&
+    !a.turnAnchor &&
+    !b.turnAnchor &&
+    a.status === 'done' &&
+    b.status === 'done'
   )
 }
 
@@ -60,7 +79,25 @@ export function groupTimelineMessages(
     return last.turnAnchor ? (last.completedAt ?? last.createdAt) : last.createdAt
   }
   groups.sort((a, b) => rowTime(a) - rowTime(b))
-  return groups.concat(live)
+  // Keep old duplicate IDs accessible when a quote, reply or confirmation points to them.
+  const referenced = new Set(pendingHandoffSources)
+  for (const item of order) {
+    if (item.replyToMessageId) referenced.add(item.replyToMessageId)
+    for (const part of item.quote?.parts ?? []) referenced.add(part.messageId)
+  }
+  const visible = groups.filter((row, index) => {
+    const current = row.at(-1)!
+    const previous = groups[index - 1]?.at(-1)
+    return !(
+      current.turnId &&
+      previous?.turnId === current.turnId &&
+      continuesAgentMessages(groups[index - 1], row) &&
+      current.replyToMessageId === previous.replyToMessageId &&
+      current.content === previous.content &&
+      !referenced.has(current.id)
+    )
+  })
+  return visible.concat(live)
 }
 const orders = new WeakMap<readonly Message[], TimelineEntry[]>()
 
@@ -75,6 +112,10 @@ export function messageOrder(messages: readonly Message[]) {
       turnId: message.turnId,
       turnAnchor: message.turnAnchor,
       senderType: message.senderType,
+      senderAgentId: message.senderAgentId,
+      replyToMessageId: message.replyToMessageId,
+      quote: message.quote,
+      content: message.turnId ? message.content : '',
       threadOrigin: message.threadOrigin,
       messageIndex,
       isSilentTurn: isSilentCompletedTurn(message)

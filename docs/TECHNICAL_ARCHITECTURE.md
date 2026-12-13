@@ -523,7 +523,7 @@ Cowoo uses a dual-process `i18next` pattern so both Electron Main (native app me
 
 ---
 
-Migration 42 adds optional `messages.reply_to_message_id`. An agent publication defaults to its original group trigger. The `send_message` tool accepts `reply_to` for a public message in the destination thread. Direct and cross-thread posts have no implicit target. Transcript reads expose the link and branching remaps it. Only the new body can trigger a relay.
+Migration 42 adds optional `messages.reply_to_message_id`. An agent publication defaults to its original group trigger. The `send_message` tool accepts `reply_to` for a public message in the destination thread. Direct and cross-thread posts have no implicit target. Transcript reads expose the link and branching remaps it. Only the new body can trigger a relay. Within the publication transaction, a consecutive identical current-thread send with the same agent, turn and reply target returns the existing message and deliveries without another broadcast or relay.
 
 Conversation migration 27 adds `thread_origin_json` and an invocation ledger for idempotent thread creation. Migration 26 adds `turn_anchor`, `turn_id`, `activity_json`, `publication_call_id` and `relay_id` to `messages`. It adds `confirmed_at` to `handoff_events`. A publication and its queued deliveries are committed together. A relay-linked turn anchor records that dispatch began. Startup requeues a dispatched publication when its relay anchor was never inserted. The detailed lifecycle is in [Thread Conversation Design](THREAD_CONVERSATION_DESIGN.md).
 

@@ -401,9 +401,10 @@ it('delivers a published relay while its sender is still running', async () => {
     expect(input).toContain(relayText)
     expect(input).not.toContain('Diagnose the issue')
     const history = runner.listThreadMessages(thread.id)
-    const replyAsB = (reply_to: string) =>
+    const onMessagePublished = vi.fn()
+    const replyAsB = (reply_to: string, invocationId?: string) =>
       executeCowooMcpTool(
-        { db: db.db, memoryStore: deps.memoryStore },
+        { db: db.db, memoryStore: deps.memoryStore, onMessagePublished },
         {
           projectId: project.id,
           threadId: thread.id,
@@ -411,11 +412,17 @@ it('delivers a published relay while its sender is still running', async () => {
           sourceMessageId: history.find((m) => m.turnAnchor && m.senderAgentId === agentB.id)!.id
         },
         'send_message',
-        { text: 'Checked.', reply_to }
+        { text: 'Checked.', reply_to },
+        invocationId
       )
     expect((await replyAsB(anchor.id)).isError).toBe(true)
     const assignment = history.find((m) => m.turnId === anchor.id)!
-    expect((await replyAsB(assignment.id)).isError).toBeFalsy()
+    const checked = await replyAsB(assignment.id, 'check-1')
+    expect(checked.isError).toBeFalsy()
+    expect(await replyAsB(assignment.id, 'check-2')).toEqual(checked)
+    expect(onMessagePublished).toHaveBeenCalledOnce()
+    expect(await replyAsB(sent.userMessage!.id, 'check-3')).not.toEqual(checked)
+    expect(onMessagePublished).toHaveBeenCalledTimes(2)
     expect(
       runner.listThreadMessages(thread.id).find((m) => m.content === 'Checked.')?.replyToMessageId
     ).toBe(assignment.id)

@@ -24,6 +24,7 @@ interface MessageItemProps {
   readonly agentsByLowerName: ReadonlyMap<string, Agent>
   readonly mentionPattern: RegExp | null
   readonly isDirectChat?: boolean
+  readonly continuation?: boolean
 }
 
 export const MessageItem = memo(function MessageItem({
@@ -31,7 +32,8 @@ export const MessageItem = memo(function MessageItem({
   message,
   agentsById,
   agentsByLowerName,
-  mentionPattern
+  mentionPattern,
+  continuation
 }: MessageItemProps) {
   const { t } = useTranslation()
   const handoffs = useThreadHandoffsStore(
@@ -94,8 +96,8 @@ export const MessageItem = memo(function MessageItem({
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
 
   return (
-    <div data-message-id={message.id} className="relative py-2.5">
-      {sender && (
+    <div data-message-id={message.id} className={cn('relative pb-2.5', !continuation && 'pt-2.5')}>
+      {!continuation && sender && (
         <AgentContactPopover agent={sender} threadId={message.threadId}>
           <button
             type="button"
@@ -108,38 +110,40 @@ export const MessageItem = memo(function MessageItem({
       )}
 
       <div className="min-w-0 space-y-1">
-        <div className="flex items-center gap-1 pt-1">
-          {sender ? (
-            <AgentContactPopover agent={sender} threadId={message.threadId}>
-              <button
-                type="button"
-                className={`text-sm font-semibold underline-offset-2 transition hover:underline ${agentToneClass(sender)}`}
-              >
-                {sender.name}
-              </button>
-            </AgentContactPopover>
-          ) : (
-            <span className="text-sm font-semibold text-foreground">
-              {t('agent.genericName', 'Agent')}
-            </span>
-          )}
-          {failed && (
-            <span className="text-xs font-medium text-destructive">
-              {t('workspace.error', 'Error')}
-            </span>
-          )}
-          {message.status === 'aborted' && (
-            <span className="text-xs text-muted-foreground">
-              {t('workspace.aborted', 'Stopped')}
-            </span>
-          )}
-          <MessageTurnStatus
-            threadId={message.threadId}
-            messageId={message.id}
-            agentName={sender?.name ?? t('agent.genericName')}
-            status={message.status}
-          />
-        </div>
+        {!continuation && (
+          <div className="flex items-center gap-1 pt-1">
+            {sender ? (
+              <AgentContactPopover agent={sender} threadId={message.threadId}>
+                <button
+                  type="button"
+                  className={`text-sm font-semibold underline-offset-2 transition hover:underline ${agentToneClass(sender)}`}
+                >
+                  {sender.name}
+                </button>
+              </AgentContactPopover>
+            ) : (
+              <span className="text-sm font-semibold text-foreground">
+                {t('agent.genericName', 'Agent')}
+              </span>
+            )}
+            {failed && (
+              <span className="text-xs font-medium text-destructive">
+                {t('workspace.error', 'Error')}
+              </span>
+            )}
+            {message.status === 'aborted' && (
+              <span className="text-xs text-muted-foreground">
+                {t('workspace.aborted', 'Stopped')}
+              </span>
+            )}
+            <MessageTurnStatus
+              threadId={message.threadId}
+              messageId={message.id}
+              agentName={sender?.name ?? t('agent.genericName')}
+              status={message.status}
+            />
+          </div>
+        )}
 
         {message.senderType === 'agent' &&
           !failed &&
