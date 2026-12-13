@@ -21,7 +21,7 @@ import {
   type TransportKind
 } from '@cowoo/shared'
 import type { AgentEngineAdapter } from '@cowoo/agent-engine'
-import { cleanOrphanThreadAttachments } from '../../chat/messages/thread-attachment-orphans.js'
+import { UserMessageDelivery } from './user-message-delivery.js'
 import { abortActiveTurn, ActiveAgentTurns } from './active-agent-turns.js'
 import { runStreamingAgentTurn } from './agent-turn-executor.js'
 import { listThreadHandoffs } from '../handoffs/handoff-dispatcher.js'
@@ -42,7 +42,7 @@ import {
   listThreadMessagesFromDb
 } from '../../chat/messages/thread-message-store.js'
 import type { ThreadTurnRequest } from './thread-turn-input.js'
-import { steerQueuedTurn } from './steer-queued-turn.js'
+import { settleUserDelivery } from './steer-queued-turn.js'
 import { ThreadTurnQueue, type InternalQueuedTurn } from './thread-turn-queue.js'
 import { prepareUserTurn, tryDispatchDistillCommand } from './prepare-user-turn.js'
 import { prepareUserMessage, publishUserMessage } from '../../chat/messages/record-user-message.js'
@@ -57,11 +57,19 @@ export class ThreadTurnRunner {
   private readonly adapters: Record<TransportKind, AgentEngineAdapter>
   private readonly activeTurns = new ActiveAgentTurns()
   private readonly interactionRegistry = new PendingInteractionRegistry()
+  private readonly delivery: UserMessageDelivery
   private readonly turnQueue = new ThreadTurnQueue()
   private readonly connectorAuthHost: ReturnType<typeof createConnectorAuthInteractionHost>
 
   constructor(private readonly deps: ThreadTurnRunnerDeps) {
     this.adapters = createThreadEngineAdapters(deps)
+    this.delivery = new UserMessageDelivery(
+      deps,
+      this.activeTurns,
+      this.turnQueue,
+      this.adapters,
+      (item) => this.startQueuedTurn(item)
+    )
     this.connectorAuthHost = createConnectorAuthInteractionHost(
       this.interactionRegistry,
       deps.broadcast
@@ -93,26 +101,12 @@ export class ThreadTurnRunner {
     return this.turnQueue.list(threadId)
   }
 
-  removeQueuedTurn(threadId: string, queueId: string): boolean {
-    if (this.activeTurns.isSteering(queueId)) return false
-    const removed = this.turnQueue.remove(threadId, queueId)
-    if (!removed) return false
-    this.broadcastQueue(threadId)
-    this.cleanQueuedAttachments(threadId, removed)
-    return true
+  removeQueuedTurn(threadId: string, queueId: string) {
+    return this.delivery.removeQueuedTurn(threadId, queueId)
   }
 
-  steerQueuedTurn(threadId: string, queueId: string): Promise<{ steered: boolean }> {
-    return steerQueuedTurn({
-      threadId,
-      queueId,
-      deps: this.deps,
-      queue: this.turnQueue,
-      adapters: this.adapters,
-      findActiveTurn: (agentId) => this.activeTurns.findForAgent(threadId, agentId),
-      startQueuedTurn: (item) => this.startQueuedTurn(item),
-      onQueueChanged: () => this.broadcastQueue(threadId)
-    })
+  steerQueuedTurn(threadId: string, queueId: string) {
+    return this.delivery.steerQueuedTurn(threadId, queueId)
   }
 
   abortTurn(threadId: string, messageId: string): boolean {
@@ -120,22 +114,10 @@ export class ThreadTurnRunner {
   }
 
   abortThread(threadId: string): boolean {
-    const cleared = this.turnQueue.clearThread(threadId)
-    this.broadcastQueue(threadId)
-    for (const item of cleared) this.cleanQueuedAttachments(threadId, item)
+    this.delivery.clear(threadId)
     let aborted = false
     for (const id of this.activeTurns.keys()) aborted = this.abortTurn(threadId, id) || aborted
     return aborted
-  }
-
-  private cleanQueuedAttachments(threadId: string, item: InternalQueuedTurn): void {
-    cleanOrphanThreadAttachments(
-      this.deps.paths,
-      this.deps.db,
-      threadId,
-      item.attachments ?? [],
-      this.turnQueue.list(threadId)
-    )
   }
 
   requestLocalApproval(params: LocalApprovalRequest) {
@@ -170,14 +152,6 @@ export class ThreadTurnRunner {
     await this.adapters[entry.transport].respondInteraction(requestId, response)
   }
 
-  private broadcastQueue(threadId: string): void {
-    this.deps.broadcast({
-      kind: 'thread_queue_updated',
-      threadId,
-      queue: this.turnQueue.list(threadId)
-    })
-  }
-
   hasActiveTurnsInThread(threadId: string): boolean {
     return [...this.activeTurns.values()].some((entry) => entry.threadId === threadId)
   }
@@ -209,15 +183,21 @@ export class ThreadTurnRunner {
     const { project, thread } = this.resolveThreadAndProject(item.threadId)
     const teammates = this.deps.repository.listProjectAgents(project.id)
     const agent = teammates.find(({ id }) => id === item.targetAgentId)
-    if (!agent) return
+    if (!agent) {
+      if (item.published) settleUserDelivery(this.deps, item.id, 'cancelled')
+      return
+    }
 
-    const published = publishUserMessage(this.deps, item, item.id)
+    if (item.published) settleUserDelivery(this.deps, item.id, null)
+    const published = item.published
+      ? { triggerMessageId: item.id, appendThreadTitlePrompt: false }
+      : publishUserMessage(this.deps, item, item.id)
     this.startStreamingAgentMessage(
       prepareUserTurn(
         this.deps.paths,
         { project, thread, teammates, agent },
         { ...item, ...published },
-        published.userMessage.createdAt + 1
+        Date.now()
       )
     )
   }
@@ -243,8 +223,15 @@ export class ThreadTurnRunner {
     const { agent, turn } = prepareUserMessage(this.deps, thread, teammates, input)
 
     if (this.activeTurns.findForAgent(thread.id, agent.id)) {
+      if (!input.origin && !input.forceTargetAgentId) {
+        const { userMessage } = publishUserMessage(this.deps, turn, undefined, true)
+        const queued = this.turnQueue.enqueue(turn, userMessage.id)
+        this.delivery.broadcastQueue(thread.id)
+        void this.delivery.steerPending(thread.id, agent.id)
+        return { userMessage, agentMessage: null, agentMessages: [], queuedItems: [queued] }
+      }
       const queued = this.turnQueue.enqueue(turn)
-      this.broadcastQueue(thread.id)
+      this.delivery.broadcastQueue(thread.id)
       return { userMessage: null, agentMessage: null, agentMessages: [], queuedItems: [queued] }
     }
 
@@ -363,6 +350,7 @@ export class ThreadTurnRunner {
       activeTurns: this.activeTurns,
       interactionRegistry: this.interactionRegistry,
       params,
+      onReady: () => void this.delivery.steerPending(params.thread.id, params.agent.id),
       onRunning: (threadId) => this.setThreadStatus(threadId, 'running'),
       onFinished: (threadId, agentId, status, steered) =>
         this.handleTurnFinished(threadId, agentId, status, steered)
@@ -377,6 +365,9 @@ export class ThreadTurnRunner {
     status: Message['status'],
     steered: boolean
   ): void {
+    if (this.activeTurns.stopping || (status !== 'done' && !steered)) {
+      this.delivery.cancelPending(threadId, agentId)
+    }
     if (this.activeTurns.stopping) {
       settleThreadStatusWhenIdle(this.handoffHost(), threadId)
       return
@@ -385,7 +376,7 @@ export class ThreadTurnRunner {
     if (status === 'done' || steered) {
       const nextQueued = this.turnQueue.takeNextForAgent(threadId, agentId)
       if (nextQueued) {
-        this.broadcastQueue(threadId)
+        this.delivery.broadcastQueue(threadId)
         this.startQueuedTurn(nextQueued)
       }
     }

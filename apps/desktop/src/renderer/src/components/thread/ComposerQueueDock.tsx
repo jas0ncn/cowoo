@@ -98,9 +98,10 @@ export function ComposerQueueDock({
 }: ComposerQueueDockProps) {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
-  const queue = useThreadMessagesStore((s) =>
+  const items = useThreadMessagesStore((s) =>
     threadId ? (s.queueByThread[threadId] ?? EMPTY_QUEUE) : EMPTY_QUEUE
   )
+  const queue = items.filter((item) => !item.published)
   const loadQueue = useThreadMessagesStore((s) => s.loadQueue)
   const steerQueuedTurn = useThreadMessagesStore((s) => s.steerQueuedTurn)
   const removeQueuedTurn = useThreadMessagesStore((s) => s.removeQueuedTurn)

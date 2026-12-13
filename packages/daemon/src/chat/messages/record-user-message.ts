@@ -80,7 +80,8 @@ export function publishUserMessage(
     readonly recipientAgentIds?: readonly string[]
     readonly origin?: MessageOrigin
   },
-  messageId?: string
+  messageId?: string,
+  pending = false
 ) {
   const appendThreadTitlePrompt = !hasUserMessagesInThread(deps.db, input.threadId)
   const userMessage = createUserMessage(
@@ -96,6 +97,7 @@ export function publishUserMessage(
   if (input.quote) {
     userMessage.quote = input.quote
   }
+  if (pending) userMessage.steerStatus = 'pending'
   if (messageId) userMessage.id = messageId
   insertMessageRow(deps.db, userMessage)
   deps.broadcast({ kind: 'message_created', message: userMessage })

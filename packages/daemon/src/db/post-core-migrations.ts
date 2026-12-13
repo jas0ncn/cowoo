@@ -55,4 +55,9 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE messages ADD COLUMN reply_to_message_id TEXT')
     db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (42, ?)').run(Date.now())
   })
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 43').get()) return
+    db.exec('ALTER TABLE messages ADD COLUMN steer_status TEXT')
+    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (43, ?)').run(Date.now())
+  })
 }

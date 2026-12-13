@@ -89,5 +89,8 @@ export function reconcileStartupThreadStates(
   paths: CowooPaths
 ): void {
   if (hasLiveSiblingDaemon(paths)) reconcileStaleRunningThreads(host)
-  else reconcileOrphanedStreamingMessages(host.db)
+  else {
+    reconcileOrphanedStreamingMessages(host.db)
+    host.db.exec("UPDATE messages SET steer_status = 'uncertain' WHERE steer_status = 'pending'")
+  }
 }

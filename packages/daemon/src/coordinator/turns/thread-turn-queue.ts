@@ -34,9 +34,10 @@ export interface InternalQueuedTurn extends QueuedTurnItem {
 export class ThreadTurnQueue {
   private readonly queues = new Map<string, InternalQueuedTurn[]>()
 
-  enqueue(input: EnqueueTurnInput): InternalQueuedTurn {
+  enqueue(input: EnqueueTurnInput, publishedId?: string): InternalQueuedTurn {
     const item: InternalQueuedTurn = {
-      id: randomUUID(),
+      id: publishedId ?? randomUUID(),
+      ...(publishedId && { published: true }),
       threadId: input.threadId,
       targetAgentId: input.targetAgentId,
       content: input.content,
@@ -59,6 +60,7 @@ export class ThreadTurnQueue {
   list(threadId: string): QueuedTurnItem[] {
     return (this.queues.get(threadId) ?? []).map((item) => ({
       id: item.id,
+      ...(item.published && { published: true }),
       threadId: item.threadId,
       targetAgentId: item.targetAgentId,
       content: item.content,

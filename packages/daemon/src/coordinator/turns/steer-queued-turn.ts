@@ -1,3 +1,4 @@
+import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import type { AgentEngineAdapter, SteerTurnResult } from '@cowoo/agent-engine'
 import type { TransportKind } from '@cowoo/shared'
 import { resolveThreadAgent } from '@cowoo/shared'
@@ -12,6 +13,19 @@ import { prepareUserTurn } from './prepare-user-turn.js'
 import { buildThreadTurnPrompt, enrichTurnInputWithSessionContext } from './thread-turn-input.js'
 import type { InternalQueuedTurn, ThreadTurnQueue } from './thread-turn-queue.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
+
+export function settleUserDelivery(
+  deps: ThreadTurnRunnerDeps,
+  id: string,
+  status: 'cancelled' | 'uncertain' | null
+) {
+  const row = deps.db
+    .prepare(
+      "UPDATE messages SET steer_status = ? WHERE id = ? AND steer_status = 'pending' RETURNING *"
+    )
+    .get(status, id) as MessageRow | undefined
+  if (row) deps.broadcast({ kind: 'message_updated', message: rowToMessage(row) })
+}
 
 async function deliverNativeSteer(
   deps: ThreadTurnRunnerDeps,
@@ -55,7 +69,17 @@ async function deliverNativeSteer(
     prompt
   })
   if (active.controller.signal.aborted || active.snapshot.status !== 'streaming') return 'rejected'
-  return adapter.steerTurn(input.turnKey, enriched.prompt, input.cwd, params.images)
+  const guidance = `Incoming user message (reply_to: ${item.id}). Apply corrections and additional context to the relevant task without a separate acknowledgment. Answer independent requests or progress questions separately with send_message using this reply_to ID. Continue any outstanding work unless the user cancels or replaces it.\n\n`
+  try {
+    return await adapter.steerTurn(
+      input.turnKey,
+      guidance + enriched.prompt,
+      input.cwd,
+      params.images
+    )
+  } catch {
+    return 'uncertain'
+  }
 }
 
 export async function steerQueuedTurn(context: {
@@ -96,11 +120,13 @@ export async function steerQueuedTurn(context: {
     if (delivery !== 'rejected') {
       if (queue.remove(threadId, queueId)) {
         onQueueChanged()
-        const { triggerMessageId } = publishUserMessage(deps, item, queueId)
-        if (delivery === 'accepted') active.triggerMessageId = triggerMessageId
+        if (item.published)
+          settleUserDelivery(deps, queueId, delivery === 'accepted' ? null : 'uncertain')
+        else publishUserMessage(deps, item, queueId)
       }
       return { steered: delivery === 'accepted' }
     }
+    if (item.published) return { steered: false }
     if (!active.controller.signal.aborted) {
       queue.promoteToFrontForAgent(item.threadId, item.id)
       active.steered = true

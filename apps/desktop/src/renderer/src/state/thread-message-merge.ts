@@ -105,6 +105,7 @@ function sameTerminalSnapshot(a: Message, b: Message): boolean {
     a.steps.length === b.steps.length &&
     a.resumeFailure === b.resumeFailure &&
     a.nativeTurnId === b.nativeTurnId &&
+    a.steerStatus === b.steerStatus &&
     a.turnPending === b.turnPending &&
     a.canFork === b.canFork
   )
@@ -115,7 +116,11 @@ export function pickPreferredMessage(
   remote: Message,
   options?: { readonly authoritative?: boolean }
 ): Message {
-  if (options?.authoritative) return local
+  if (
+    options?.authoritative ||
+    (remote.steerStatus === 'pending' && local.steerStatus !== 'pending')
+  )
+    return local
 
   if (local.status === 'streaming' && remote.status === 'streaming') {
     return isStreamingMessageAhead(remote, local) ? remote : local

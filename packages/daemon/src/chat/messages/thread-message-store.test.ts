@@ -18,7 +18,7 @@ it('paginates messages without skipping rows with the same timestamp', () => {
         attachments_json TEXT, diff_refs_json TEXT,
         steps_json TEXT, status TEXT, usage_json TEXT, origin_json TEXT,
         created_at INTEGER, completed_at INTEGER,
-        quote_json TEXT,
+        quote_json TEXT, reply_to_message_id TEXT, steer_status TEXT,
         turn_anchor INTEGER, turn_id TEXT, relay_id TEXT, turn_model TEXT, turn_pending INTEGER
       );
       CREATE INDEX idx_messages_thread_time ON messages (thread_id, created_at);
@@ -63,7 +63,7 @@ it('persists and reads back the explicit recipient list', () => {
         attachments_json TEXT, diff_refs_json TEXT,
         steps_json TEXT, status TEXT, usage_json TEXT, origin_json TEXT,
         created_at INTEGER, completed_at INTEGER,
-        quote_json TEXT,
+        quote_json TEXT, reply_to_message_id TEXT, steer_status TEXT,
         turn_anchor INTEGER, turn_id TEXT, relay_id TEXT, turn_model TEXT, turn_pending INTEGER
       );
     `)

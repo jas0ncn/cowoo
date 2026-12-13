@@ -77,6 +77,7 @@ export interface MessageRow {
   content: string
   resume_retry_json?: string | null
   attachments_json?: string
+  steer_status?: Message['steerStatus'] | null
   reply_to_message_id?: string | null
   quote_json?: string | null
   diff_refs_json?: string | null
@@ -221,6 +222,7 @@ export function rowToMessage(row: MessageRow): Message {
     ...(row.turn_id && { turnId: row.turn_id }),
     ...(activity && { activity }),
     attachments: normalizeMessageAttachments(row.attachments_json),
+    ...(row.steer_status && { steerStatus: row.steer_status }),
     ...(row.reply_to_message_id && { replyToMessageId: row.reply_to_message_id }),
     ...(row.quote_json ? { quote: JSON.parse(row.quote_json) as Message['quote'] } : {}),
     ...(row.diff_refs_json

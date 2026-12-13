@@ -131,6 +131,7 @@ const MessageQuoteSchema = z.object({
 export type MessageQuote = z.infer<typeof MessageQuoteSchema>
 
 export const MessageSchema = z.object({
+  steerStatus: z.enum(['pending', 'uncertain', 'cancelled']).optional(),
   replyToMessageId: z.string().min(1).optional(),
   quote: MessageQuoteSchema.optional(),
   id: z.string().min(1),
@@ -248,6 +249,7 @@ export const SendMessageInputSchema = z
 export type SendMessageInput = z.infer<typeof SendMessageInputSchema>
 
 export const QueuedTurnItemSchema = z.object({
+  published: z.boolean().optional(),
   id: z.string().min(1),
   threadId: z.string().min(1),
   targetAgentId: z.string().min(1),

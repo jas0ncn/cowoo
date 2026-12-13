@@ -262,6 +262,8 @@
     "jumpToBottom": "跳至底部",
     "noMentionMatches": "沒有符合的項目",
     "queuedHeader": "排隊中 ({{count}})",
+    "steerPending": "等待傳送",
+    "steerCancelled": "傳送已取消",
     "steerUncertain": "引擎未確認收到訊息。請先確認是否已有回覆，再決定是否重送。",
     "steer": "引導",
     "expandQuote": "展開全文",

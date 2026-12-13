@@ -6,7 +6,7 @@ export interface ActiveTurnRecord {
   readonly agentId: string
   readonly agentName: string
   readonly origin?: MessageOrigin
-  triggerMessageId?: string
+  readonly triggerMessageId?: string
   readonly transport: TransportKind
   engineStarted: boolean
   input?: AgentTurnInput

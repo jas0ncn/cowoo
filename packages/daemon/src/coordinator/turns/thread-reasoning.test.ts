@@ -130,7 +130,8 @@ it('uses the first structured recipient and preserves its reasoning through queu
     expect(result.queuedItems).toMatchObject([{ targetAgentId: a.id, reasoning: low }])
     expect(adapter).toHaveBeenCalledTimes(1)
 
-    await runner.steerQueuedTurn(thread.id, result.queuedItems[0]!.id)
+    expect(result.userMessage?.steerStatus).toBe('pending')
+    gates.get(firstModel)!()
     await vi.waitFor(() => {
       expect(adapter.mock.calls[1]?.[0]).toMatchObject(low)
       expect(adapter.mock.calls[1]?.[0].prompt).toContain(
@@ -178,13 +179,13 @@ it.each(['accepted', 'uncertain'] as const)(
       const { queuedItems, userMessage } = send('Change course')
       const queued = queuedItems[0]!
       const queueId = queued.id
-      expect(userMessage).toBeNull()
-      expect(runner.listThreadMessages(thread.id).map(({ id }) => id)).not.toContain(queueId)
-      const steering = runner.steerQueuedTurn(thread.id, queueId)
+      expect(userMessage?.id).toBe(queueId)
+      expect(runner.listThreadMessages(thread.id).map(({ id }) => id)).toContain(queueId)
+
       await vi.waitFor(() =>
         expect(steer).toHaveBeenCalledWith(
           expect.any(String),
-          queued.content,
+          expect.stringContaining(queueId),
           expect.any(String),
           []
         )
@@ -193,15 +194,18 @@ it.each(['accepted', 'uncertain'] as const)(
       finish.resolve()
       await vi.waitFor(() => expect(runner.activeMessageSnapshot(first).status).toBe('done'))
       expect(runner.listThreadQueue(thread.id)).toHaveLength(1)
-      expect(runner.listThreadMessages(thread.id).map(({ id }) => id)).not.toContain(queueId)
+      expect(runner.listThreadMessages(thread.id).map(({ id }) => id)).toContain(queueId)
       receipt.resolve(delivery)
-      await expect(steering).resolves.toEqual({ steered: delivery === 'accepted' })
+
       await vi.waitFor(() =>
         expect(runner.listThreadMessages(thread.id).find(({ id }) => id === first.id)?.status).toBe(
           'done'
         )
       )
       expect(runner.listThreadQueue(thread.id)).toEqual([])
+      expect(runner.listThreadMessages(thread.id).find((m) => m.id === queueId)?.steerStatus).toBe(
+        delivery === 'accepted' ? undefined : 'uncertain'
+      )
       expect(runner.listThreadMessages(thread.id).filter(({ id }) => id === queueId)).toEqual([
         expect.objectContaining({ senderType: 'user', content: queued.content })
       ])
@@ -218,7 +222,53 @@ it.each(['accepted', 'uncertain'] as const)(
   }
 )
 
-it('publishes queued messages only on dispatch and drops removed messages', async () => {
+it('serializes rapid follow-ups and keeps the original reply target', async () => {
+  const { runner, thread, a } = setup()
+  const finish = Promise.withResolvers<void>()
+  const receipt = Promise.withResolvers<'accepted'>()
+  const run = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* () {
+      await finish.promise
+      yield { type: 'turn_complete' }
+    })
+  const steer = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'steerTurn')
+    .mockReturnValueOnce(receipt.promise)
+    .mockResolvedValue('accepted')
+  const send = (content: string) =>
+    runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: a.id,
+      content: `@${a.name} ${content}`
+    })
+  try {
+    const first = send('Start')
+    const second = send('Include dark mode').userMessage!
+    const third = send('Check the home page separately').userMessage!
+    await vi.waitFor(() => expect(steer).toHaveBeenCalledOnce())
+    expect(steer.mock.calls[0]![1]).toContain(second.id)
+    receipt.resolve('accepted')
+    await vi.waitFor(() => expect(runner.listThreadQueue(thread.id)).toEqual([]))
+    expect(steer.mock.calls[1]![1]).toContain(third.id)
+    expect(runner.getActiveTurn(thread.id, a.id, first.agentMessage!.id)?.triggerMessageId).toBe(
+      first.userMessage!.id
+    )
+    expect(run).toHaveBeenCalledOnce()
+    expect(
+      runner
+        .listThreadMessages(thread.id)
+        .filter((m) => m.senderType === 'user')
+        .map((m) => m.id)
+    ).toEqual([first.userMessage!.id, second.id, third.id])
+  } finally {
+    receipt.resolve('accepted')
+    finish.resolve()
+    await runner.stop()
+  }
+})
+
+it('preserves manual queue controls for scheduled work', async () => {
   const { runner, thread, a } = setup()
   const firstTurn = Promise.withResolvers<void>()
   vi.spyOn(CodexAppServerAdapter.prototype, 'runTurn')
@@ -232,6 +282,7 @@ it('publishes queued messages only on dispatch and drops removed messages', asyn
   const send = (text: string) =>
     runner.sendUserMessage({
       threadId: thread.id,
+      forceTargetAgentId: true,
       targetAgentId: a.id,
       content: `<mention>@${a.name}</mention> ${text}`
     })
@@ -261,19 +312,18 @@ it('publishes queued messages only on dispatch and drops removed messages', asyn
   }
 })
 
-it('discards native draft text and resumes in a new turn after steering', async () => {
+it('waits for normal completion on rejected steering and dispatches once', async () => {
+  const finish = Promise.withResolvers<void>()
   const { runner, thread, a } = setup()
-  vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue('rejected')
+  const steer = vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue('rejected')
   const adapter = vi
     .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
     .mockImplementationOnce(async function* ({ signal }) {
       yield { type: 'session_init', nativeSessionId: 'original-session' }
       yield { type: 'message_delta', text: 'Before steering' }
-      if (!signal.aborted) {
-        await new Promise<void>((resolve) =>
-          signal.addEventListener('abort', () => resolve(), { once: true })
-        )
-      }
+      signal.addEventListener('abort', () => finish.resolve(), { once: true })
+      await finish.promise
+      yield { type: 'turn_complete' }
     })
     .mockImplementationOnce(async function* () {
       yield { type: 'message_delta', text: 'After steering' }
@@ -289,14 +339,17 @@ it('discards native draft text and resumes in a new turn after steering', async 
   try {
     const firstReply = send('Start').agentMessage!
     await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(1))
-    const { queuedItems } = send('Guide')
-    await runner.steerQueuedTurn(thread.id, queuedItems[0]!.id)
+    const { userMessage } = send('Guide')
+    await vi.waitFor(() => expect(steer).toHaveBeenCalledOnce())
+    expect(adapter.mock.calls[0]?.[0].signal.aborted).toBe(false)
+    expect(userMessage?.steerStatus).toBe('pending')
+    finish.resolve()
 
     await vi.waitFor(() => {
       const messages = runner.listThreadMessages(thread.id)
       expect(messages).toMatchObject([
         { senderType: 'user', content: `<mention>@${a.name}<mention> Start` },
-        { id: firstReply.id, content: '', status: 'aborted' },
+        { id: firstReply.id, content: '', status: 'done' },
         { senderType: 'user', content: `<mention>@${a.name}<mention> Guide` },
         { senderType: 'agent', content: '', status: 'done' }
       ])

@@ -34,6 +34,7 @@ export async function runStreamingAgentTurn(context: {
   readonly activeTurns: Map<string, ActiveTurnRecord>
   readonly interactionRegistry: PendingInteractionRegistry
   readonly params: ThreadTurnRequest
+  readonly onReady: () => void
   readonly onRunning: (threadId: string) => void
   readonly onFinished: (
     threadId: string,
@@ -149,6 +150,7 @@ export async function runStreamingAgentTurn(context: {
     }
     record.input = turnInput
     record.engineStarted = true
+    queueMicrotask(context.onReady)
     for await (const rawEvent of adapter.runTurn(turnInput)) {
       // The retry UI resumes a saved handle. A failed historical fork has no branch handle yet.
       const event =

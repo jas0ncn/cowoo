@@ -51,6 +51,17 @@ export const MessageItem = memo(function MessageItem({
     return (
       <div data-message-id={message.id} className="flex justify-end py-2">
         <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-brand-soft p-3 text-sm leading-relaxed text-foreground">
+          {message.steerStatus && (
+            <span className="text-xs text-muted-foreground" role="status">
+              {t(
+                message.steerStatus === 'pending'
+                  ? 'workspace.steerPending'
+                  : message.steerStatus === 'cancelled'
+                    ? 'workspace.steerCancelled'
+                    : 'workspace.steerUncertain'
+              )}
+            </span>
+          )}
           {message.quote && <MessageQuoteCard threadId={message.threadId} quote={message.quote} />}
           <MessageDiffRefCards
             projectId={projectId}
