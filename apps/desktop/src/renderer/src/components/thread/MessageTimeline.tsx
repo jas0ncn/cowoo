@@ -43,7 +43,7 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
     () => rows.flatMap((row) => row.map(({ messageIndex }) => messages[messageIndex]!)),
     [rows, messages]
   )
-  const getItemKey = useCallback((index: number) => rows[index]?.[0]?.id ?? index, [rows])
+  const getItemKey = useCallback((index: number) => rows[index]?.at(-1)?.id ?? index, [rows])
   const isLoading = useThreadMessagesStore((s) =>
     threadId ? Boolean(s.loadingByThread[threadId]) : false
   )

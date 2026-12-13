@@ -10,6 +10,7 @@ import { SessionResumeRetry } from './SessionResumeRetry'
 import { MessageTurnStatus } from './MessageTurnStatus'
 import { MessageAttachmentGallery } from './MessageAttachmentGallery'
 import { MarkdownCommentChips } from './MarkdownCommentChips'
+import { MessageReplyLink } from './MessageReplyLink'
 import { MessageQuoteCard } from './MessageQuoteCard'
 import { MessageDiffRefCards } from './MessageDiffRefCards'
 import { MessageFileAttachments } from './MessageFileAttachments'
@@ -22,7 +23,7 @@ interface MessageItemProps {
   readonly agentsByLowerName: ReadonlyMap<string, Agent>
   readonly mentionPattern: RegExp | null
   readonly isDirectChat?: boolean
-  readonly followingMessages: readonly Message[]
+  readonly completion?: Message
 }
 
 export const MessageItem = memo(function MessageItem({
@@ -31,7 +32,7 @@ export const MessageItem = memo(function MessageItem({
   agentsById,
   agentsByLowerName,
   mentionPattern,
-  followingMessages
+  completion
 }: MessageItemProps) {
   const { t } = useTranslation()
   const handoffs = useThreadHandoffsStore(
@@ -49,7 +50,7 @@ export const MessageItem = memo(function MessageItem({
 
     return (
       <div data-message-id={message.id} className="flex justify-end py-2">
-        <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-muted/85 p-3 text-sm leading-relaxed text-foreground">
+        <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-brand-soft p-3 text-sm leading-relaxed text-foreground">
           {message.quote && <MessageQuoteCard threadId={message.threadId} quote={message.quote} />}
           <MessageDiffRefCards
             projectId={projectId}
@@ -148,15 +149,10 @@ export const MessageItem = memo(function MessageItem({
 
         {message.content && (!message.turnAnchor || message.status === 'error') && (
           <div
-            data-quote-source={
-              message.senderType === 'agent' && !message.turnAnchor && message.status === 'done'
-                ? message.id
-                : undefined
-            }
             className={
               message.status === 'error'
                 ? 'select-text rounded-lg bg-destructive/5 px-3 py-2 text-sm text-destructive'
-                : 'chat-content prose-cowoo select-text text-sm leading-[1.65] text-foreground'
+                : 'w-fit min-w-0 max-w-full rounded-xl bg-muted/60 px-3 py-2.5'
             }
           >
             {message.status === 'error' ? (
@@ -166,20 +162,31 @@ export const MessageItem = memo(function MessageItem({
                 message.content
               )
             ) : (
-              renderReply(message.content)
+              <>
+                {message.replyToMessageId && (
+                  <MessageReplyLink
+                    threadId={message.threadId}
+                    sourceId={message.replyToMessageId}
+                    agents={agentsById}
+                  />
+                )}
+                <div
+                  data-quote-source={
+                    message.status === 'done' && !message.turnAnchor ? message.id : undefined
+                  }
+                  className="chat-content prose-cowoo select-text overflow-x-auto text-sm leading-[1.65] text-foreground"
+                >
+                  {renderReply(message.content)}
+                </div>
+              </>
             )}
           </div>
         )}
-        {followingMessages.map((part) => (
-          <div
-            key={part.id}
-            data-quote-source={part.id}
-            data-message-id={part.id}
-            className="chat-content prose-cowoo select-text text-sm leading-[1.65] text-foreground"
-          >
-            {renderReply(part.content, part.id)}
+        {completion && (
+          <div data-message-id={completion.id}>
+            <TurnActivitySummary message={completion} renderReply={renderReply} />
           </div>
-        ))}
+        )}
       </div>
     </div>
   )

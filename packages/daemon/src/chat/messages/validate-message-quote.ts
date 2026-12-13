@@ -14,7 +14,7 @@ export function validateMessageQuote(db: DatabaseSync, threadId: string, quote: 
       seen.has(part.messageId) ||
       (turnId && turn !== turnId) ||
       (source.sender_type === 'user' && (quote.parts.length !== 1 || quote.scope === 'turn')) ||
-      (quote.scope === 'message' && source.sender_type !== 'user') ||
+      (quote.scope === 'message' && quote.parts.length !== 1) ||
       (quote.scope !== 'selection' && source.content !== part.text)
     ) {
       throw new Error('Invalid message quote source.')

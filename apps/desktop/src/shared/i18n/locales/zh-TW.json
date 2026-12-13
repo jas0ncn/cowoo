@@ -266,6 +266,8 @@
     "steer": "引導",
     "expandQuote": "展開全文",
     "collapseQuote": "收合",
+    "replyYou": "你",
+    "replyUnavailable": "原訊息無法顯示",
     "quoteMessage": "引用訊息",
     "quoteTurn": "引用整輪",
     "quoteSelection": "引用",

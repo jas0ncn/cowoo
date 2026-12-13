@@ -1,6 +1,5 @@
 import type { Message } from '@cowoo/shared'
 import { quoteMessage, setComposerQuote } from '@/state/composer-quotes'
-import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { Check, Copy, Quote, GitBranch, MessageSquarePlus } from 'lucide-react'
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -41,7 +40,7 @@ export const MessageActionBar = memo(function MessageActionBar({
   }, [])
 
   const isUser = message.senderType === 'user'
-  const quoteLabel = t(isUser ? 'workspace.quoteMessage' : 'workspace.quoteTurn')
+  const quoteLabel = t('workspace.quoteMessage')
   const locale = i18n.resolvedLanguage || i18n.language || 'en'
   const timestamp = message.completedAt ?? message.createdAt
   const shortTime = formatMessageTimestamp(timestamp, locale)
@@ -131,9 +130,7 @@ export const MessageActionBar = memo(function MessageActionBar({
                 className="size-6 text-muted-foreground"
                 aria-label={quoteLabel}
                 onClick={() => {
-                  const messages =
-                    useThreadMessagesStore.getState().messagesByThread[message.threadId] ?? []
-                  setComposerQuote(quoteKey, quoteMessage(messages, message))
+                  setComposerQuote(quoteKey, quoteMessage(message))
                 }}
               >
                 <Quote className="size-3.5" />

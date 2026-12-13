@@ -2,7 +2,7 @@ import type { Message } from '@cowoo/shared'
 
 type TimelineEntry = Pick<
   Message,
-  'id' | 'createdAt' | 'turnId' | 'turnAnchor' | 'senderType' | 'threadOrigin'
+  'id' | 'status' | 'createdAt' | 'turnId' | 'turnAnchor' | 'senderType' | 'threadOrigin'
 > & {
   messageIndex: number
   isSilentTurn: boolean
@@ -22,41 +22,32 @@ export function groupTimelineMessages(
   pendingHandoffSources?: ReadonlySet<string>
 ): TimelineEntry[][] {
   const groups: TimelineEntry[][] = []
-  const anchors = new Map(
-    order.filter((entry) => entry.turnAnchor).map((entry) => [entry.id, entry])
+  const live: TimelineEntry[][] = []
+  const completed = new Map(
+    order.filter((e) => e.turnAnchor && e.status === 'done').map((e) => [e.id, e])
   )
   const publishedTurns = new Set(order.flatMap(({ turnId }) => (turnId ? [turnId] : [])))
-  let previousTurnId: string | undefined
-  let previousPublicGroup: TimelineEntry[] | undefined
-
   for (const entry of order) {
     if (entry.senderType === 'system') {
       if (entry.threadOrigin) groups.push([entry])
       continue
     }
     if (entry.turnAnchor) {
-      if (
-        !publishedTurns.has(entry.id) &&
-        (!entry.isSilentTurn || pendingHandoffSources?.has(entry.id))
-      ) {
+      if (entry.status === 'streaming') live.push([entry])
+      else if (
+        entry.status !== 'done' ||
+        (!publishedTurns.has(entry.id) &&
+          (!entry.isSilentTurn || pendingHandoffSources?.has(entry.id)))
+      )
         groups.push([entry])
-      }
       continue
     }
-
-    if (entry.turnId && entry.turnId === previousTurnId && previousPublicGroup) {
-      previousPublicGroup.push(entry)
-      continue
-    }
-
-    const anchor = entry.turnId ? anchors.get(entry.turnId) : undefined
-    if (anchor) anchors.delete(anchor.id)
-    previousTurnId = entry.turnId
-    previousPublicGroup = anchor ? [anchor, entry] : [entry]
-    groups.push(previousPublicGroup)
+    // Attach completion metadata once so unread tracking keeps its turn checkpoint.
+    const anchor = entry.turnId ? completed.get(entry.turnId) : undefined
+    if (anchor) completed.delete(anchor.id)
+    groups.push(anchor ? [anchor, entry] : [entry])
   }
-
-  return groups
+  return groups.concat(live)
 }
 const orders = new WeakMap<readonly Message[], TimelineEntry[]>()
 
@@ -65,6 +56,7 @@ export function messageOrder(messages: readonly Message[]) {
   if (!order) {
     order = messages.map((message, messageIndex) => ({
       id: message.id,
+      status: message.status,
       createdAt: message.createdAt,
       turnId: message.turnId,
       turnAnchor: message.turnAnchor,

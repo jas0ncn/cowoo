@@ -620,18 +620,19 @@ describe('useThreadMessagesStore', () => {
   })
 })
 
-it('groups adjacent publications without moving replies across another agent publication', () => {
+it('keeps publications separate and moves only live activity below incoming messages', () => {
   const messages = [
     makeMessage({ id: 'a', turnAnchor: true }),
     makeMessage({ id: 'a1', turnId: 'a' }),
     makeMessage({ id: 'b', turnAnchor: true }),
     makeMessage({ id: 'a2', turnId: 'a' }),
     makeMessage({ id: 'b1', turnId: 'b' }),
+    makeMessage({ id: 'user', senderType: 'user' }),
     makeMessage({ id: 'a3', turnId: 'a' })
   ]
   expect(
     groupTimelineMessages(messageOrder(messages)).map((group) => group.map(({ id }) => id))
-  ).toEqual([['a', 'a1', 'a2'], ['b', 'b1'], ['a3']])
+  ).toEqual([['a1'], ['a2'], ['b1'], ['user'], ['a3'], ['a'], ['b']])
 })
 
 it('hides duration-only completed turns on reload while retaining visible activity and controls', () => {
@@ -651,12 +652,12 @@ it('hides duration-only completed turns on reload while retaining visible activi
 
   const groups = groupTimelineMessages(messageOrder(messages), new Set(['pending']))
   expect(groups.map((group) => group.map(({ id }) => id))).toEqual([
-    ['active'],
     ['stopped'],
     ['failed'],
     ['command'],
     ['pending'],
-    ['published', 'reply']
+    ['published', 'reply'],
+    ['active']
   ])
 })
 

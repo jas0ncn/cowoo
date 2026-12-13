@@ -266,6 +266,8 @@
     "steer": "Steer",
     "expandQuote": "Show full quote",
     "collapseQuote": "Show less",
+    "replyYou": "You",
+    "replyUnavailable": "Original message unavailable",
     "quoteMessage": "Quote message",
     "quoteTurn": "Quote entire turn",
     "quoteSelection": "Quote",

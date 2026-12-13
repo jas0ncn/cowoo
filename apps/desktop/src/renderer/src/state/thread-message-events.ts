@@ -75,6 +75,7 @@ export function applyDaemonMessageEvents<T extends MessageEventsSlice>(
           : applyUnifiedAgentEventToMessage(previous!, event.event)
         : event.message
     batch.orderChanged ||=
+      previous?.status !== message.status ||
       previous?.createdAt !== message.createdAt ||
       isSilentCompletedTurn(previous) !== isSilentCompletedTurn(message)
     batch.messages[position] = message
