@@ -11,33 +11,47 @@ export function TurnActivitySummary({
   readonly message: Message
   readonly renderReply: (text: string) => React.ReactNode
 }) {
-  const { t } = useTranslation()
-  const live = message.status === 'streaming'
+  if (message.status !== 'streaming') return <CompletedTurnSummary message={message} />
+  return <LiveTurnSummary message={message} renderReply={renderReply} />
+}
+
+function LiveTurnSummary({
+  message,
+  renderReply
+}: React.ComponentProps<typeof TurnActivitySummary>) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
-    if (!live) return
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
-  }, [live])
+  }, [])
 
-  const duration = formatDuration(
-    (live ? now : (message.completedAt ?? message.createdAt)) - message.createdAt
-  )
-  if (live)
-    return (
-      <ExecutionTraceFold
-        messageId={message.id}
-        steps={message.steps}
-        duration={duration}
-        renderReply={renderReply}
-      />
-    )
-  if (!message.turnAnchor && !message.activity) return null
-
-  const summary = message.activity ? formatTurnActivity(message.activity, t) : ''
   return (
-    <div className="text-[13px] text-muted-foreground tabular-nums">
-      {[summary, duration].filter(Boolean).join(' · ')}
+    <ExecutionTraceFold
+      messageId={message.id}
+      steps={message.steps}
+      duration={formatDuration(now - message.createdAt)}
+      renderReply={renderReply}
+    />
+  )
+}
+
+export function CompletedTurnSummary({ message, inline }: { message: Message; inline?: boolean }) {
+  const { t } = useTranslation()
+  if (!message.turnAnchor && !message.activity) return null
+  const summary = message.activity ? formatTurnActivity(message.activity, t) : ''
+  const duration = formatDuration((message.completedAt ?? message.createdAt) - message.createdAt)
+  const label = [summary, duration].filter(Boolean).join(' · ')
+  return (
+    <div
+      data-message-id={inline && message.turnAnchor ? message.id : undefined}
+      title={label}
+      className={
+        inline
+          ? 'min-w-0 truncate pl-1 text-[11px] text-muted-foreground tabular-nums'
+          : 'text-[13px] text-muted-foreground tabular-nums'
+      }
+    >
+      {label}
     </div>
   )
 }

@@ -11,9 +11,11 @@ import { formatMessageMarkdownForCopy } from './message-copy-markdown'
 import { formatFullMessageTimestamp, formatMessageTimestamp } from './message-timestamp'
 import { DistillMessageButton } from './DistillMessageButton'
 import { MessageModelBadge } from './MessageModelBadge'
+import { CompletedTurnSummary } from './TurnActivitySummary'
 import { MessageOriginBadge } from './MessageOriginBadge'
 
 interface MessageActionBarProps {
+  readonly completion?: Message
   readonly quoteKey?: string
   readonly projectId: string
   readonly message: Message
@@ -22,6 +24,7 @@ interface MessageActionBarProps {
 
 export const MessageActionBar = memo(function MessageActionBar({
   projectId,
+  completion,
   quoteKey,
   message,
   isDirectChat
@@ -95,7 +98,7 @@ export const MessageActionBar = memo(function MessageActionBar({
   const timestampNode = (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="cursor-default px-1 text-[11px] tabular-nums text-muted-foreground">
+        <span className="shrink-0 whitespace-nowrap cursor-default px-1 text-[11px] tabular-nums text-muted-foreground">
           {shortTime}
         </span>
       </TooltipTrigger>
@@ -116,6 +119,9 @@ export const MessageActionBar = memo(function MessageActionBar({
         </span>
       )}
 
+      {!isUser && message.status === 'done' && (completion || message.activity) && (
+        <CompletedTurnSummary message={completion ?? message} inline />
+      )}
       {!isUser && timestampNode}
       <div className="pointer-events-none flex items-center gap-1.5 opacity-0 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out group-hover/message:pointer-events-auto group-hover/message:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
         {!isUser && message.turnModel && <MessageModelBadge label={message.turnModel} />}

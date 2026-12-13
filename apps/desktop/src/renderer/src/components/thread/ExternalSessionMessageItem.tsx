@@ -110,7 +110,7 @@ export const ExternalSessionMessageItem = memo(function ExternalSessionMessageIt
         )}
 
         {turn.content && (
-          <div className="chat-content prose-cowoo select-text text-sm leading-[1.65] text-foreground">
+          <div className="chat-content prose-cowoo message-markdown select-text text-sm text-foreground">
             <Markdown
               remarkPlugins={withMathRemarkPlugins(REMARK_PLUGINS, math)}
               rehypePlugins={withMathRehypePlugins(EMPTY_REHYPE_PLUGINS, math)}

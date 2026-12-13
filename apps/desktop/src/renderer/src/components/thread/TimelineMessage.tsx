@@ -5,7 +5,7 @@ import { MessageActionBar } from './MessageActionBar'
 import { MessageItem } from './MessageItem'
 import { ThreadOriginNotice } from './ThreadOriginNotice'
 
-type Props = Omit<ComponentProps<typeof MessageItem>, 'message' | 'completion'> & {
+type Props = Omit<ComponentProps<typeof MessageItem>, 'message'> & {
   quoteKey?: string
   threadId: string
   entries: readonly { messageIndex: number; id: string }[]
@@ -33,12 +33,13 @@ export const TimelineMessage = memo(function TimelineMessage({
 
   return (
     <>
-      <MessageItem {...props} message={message} completion={publication ? first : undefined} />
+      <MessageItem {...props} message={message} />
       {published && published.status !== 'streaming' && (!published.turnPending || quoteKey) && (
         <MessageActionBar
           projectId={props.projectId}
           quoteKey={quoteKey}
           message={published}
+          completion={publication ? first : undefined}
           isDirectChat={Boolean(props.isDirectChat)}
         />
       )}

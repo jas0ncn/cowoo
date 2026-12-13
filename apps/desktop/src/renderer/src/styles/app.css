@@ -516,6 +516,50 @@ pre code {
   border-top: 1px solid var(--border);
 }
 
+.prose-cowoo.message-markdown {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+
+  & :is(h1, h2, h3, h4, h5, h6) {
+    margin-block: 0;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  & :where(pre, hr, .katex-display) {
+    margin-block: 0;
+  }
+
+  & > * + *,
+  & blockquote > * + * {
+    margin-block-start: 0.5em;
+  }
+
+  & > * + :is(h1, h2, h3, h4, h5, h6) {
+    margin-block-start: 0.75em;
+  }
+
+  & > :is(h1, h2, h3, h4, h5, h6) + *,
+  & > p + :is(ol, ul) {
+    margin-block-start: 0.3em;
+  }
+
+  & :is(ul, ol) {
+    padding-inline-start: 1.4em;
+  }
+
+  & li + li,
+  & li > * + :is(p, blockquote, pre, .markdown-code-block),
+  & li > :is(ul, ol) {
+    margin-block-start: 0.25em;
+  }
+
+  & code:not(pre code) {
+    padding: 0.08em 0.32em;
+    line-height: 1;
+  }
+}
+
 /* Sidebar DM status bubbles: explicit pixel typography bypasses @utility text-* UI scaling. */
 @keyframes dm-thinking-pulse {
   0%,

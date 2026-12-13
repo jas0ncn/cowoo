@@ -23,7 +23,6 @@ interface MessageItemProps {
   readonly agentsByLowerName: ReadonlyMap<string, Agent>
   readonly mentionPattern: RegExp | null
   readonly isDirectChat?: boolean
-  readonly completion?: Message
 }
 
 export const MessageItem = memo(function MessageItem({
@@ -31,8 +30,7 @@ export const MessageItem = memo(function MessageItem({
   message,
   agentsById,
   agentsByLowerName,
-  mentionPattern,
-  completion
+  mentionPattern
 }: MessageItemProps) {
   const { t } = useTranslation()
   const handoffs = useThreadHandoffsStore(
@@ -81,7 +79,7 @@ export const MessageItem = memo(function MessageItem({
           {userMarkdown.text && (
             <div
               data-quote-source={message.id}
-              className="prose-cowoo select-text overflow-x-auto break-words"
+              className="prose-cowoo message-markdown select-text overflow-x-auto break-words"
             >
               {renderReply(userMarkdown.text)}
             </div>
@@ -141,7 +139,7 @@ export const MessageItem = memo(function MessageItem({
           />
         </div>
 
-        {message.senderType === 'agent' && !message.turnId && (
+        {message.senderType === 'agent' && (message.turnAnchor || message.status !== 'done') && (
           <TurnActivitySummary message={message} renderReply={renderReply} />
         )}
         {handoffs
@@ -184,17 +182,12 @@ export const MessageItem = memo(function MessageItem({
                   data-quote-source={
                     message.status === 'done' && !message.turnAnchor ? message.id : undefined
                   }
-                  className="chat-content prose-cowoo select-text overflow-x-auto text-sm leading-[1.65] text-foreground"
+                  className="chat-content prose-cowoo message-markdown select-text overflow-x-auto text-sm text-foreground"
                 >
                   {renderReply(message.content)}
                 </div>
               </>
             )}
-          </div>
-        )}
-        {completion && (
-          <div data-message-id={completion.id}>
-            <TurnActivitySummary message={completion} renderReply={renderReply} />
           </div>
         )}
       </div>
