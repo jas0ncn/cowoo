@@ -1,230 +1,225 @@
-/* Chat primitives that mirror apps/desktop/src/renderer/src/components/thread:
-   MessageItem, MessageTurnStatus, ExecutionTraceFold, ToolTraceRow and
-   HandoffTimelineItem. Tailwind text-* sizes carry the app's 13/14 type scale (--ui-type-scale);
-   chat text itself is the unscaled 14px content size. */
-
+/* Static counterparts of MessageItem, MessageActionBar and ComposerActivityDock. */
 .scene.chat-pane {
-  /* 64px gutter on the left holds the 36px avatar plus its 12px gap, like .thread-content-column. */
-  gap: 0;
-  padding: 20px 24px 20px 64px;
+  gap: 12px;
+  padding: 20px;
   background: var(--background);
-  font-size: 13px;
-  line-height: 1.5;
-}
-@media (max-width: 680px) {
-  .scene.chat-pane {
-    padding: 16px 16px 16px 60px;
-  }
-}
-
-/* User message */
-.ch-user {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  padding-block: 8px;
-}
-.ch-mention {
-  color: var(--brand-text);
-  font-weight: 600;
-}
-.ch-bubble {
-  max-width: 82%;
-  min-width: 0;
-  padding: 12px;
-  border-radius: 16px;
-  background: color-mix(in oklch, var(--muted) 85%, transparent);
-  color: var(--foreground);
-  font-size: 14px;
-  line-height: 1.625;
   text-align: left;
 }
-.ch-bubble > p {
-  margin: 0;
-}
-.ch-bubble > :not(:last-child) {
-  margin-bottom: 8px;
+
+.ch-user,
+.ch-agent {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding-block: 10px 4px;
 }
 
-/* Agent message: avatar outside the column, name + status header, one-line trace fold, reply */
-.ch-agent {
-  position: relative;
-  padding-block: 10px;
+.ch-user {
+  align-items: flex-end;
+  padding-top: 8px;
 }
+
+.ch-agent.continuation {
+  padding-top: 0;
+}
+
 .ch-agent > .av {
   position: absolute;
   right: 100%;
   top: 12px;
   margin-right: 12px;
 }
-.ch-col {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 4px;
+
+.ch-name,
+.ch-mention {
+  color: var(--brand-text);
+  font-weight: 600;
 }
-.ch-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-top: 4px;
+:is(.ch-name, .ch-mention).green {
+  color: var(--agent-green);
+}
+:is(.ch-name, .ch-mention).orange {
+  color: var(--agent-orange);
+}
+:is(.ch-name, .ch-mention).purple {
+  color: var(--agent-purple);
+}
+.ch-agent > .ch-name {
+  margin-block: 4px;
   font-size: 13px;
 }
-.ch-head > b {
+
+.ch-bubble,
+.ch-reply {
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--r-xl);
+  background: color-mix(in oklch, var(--muted) 60%, transparent);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.ch-bubble {
+  max-width: 82%;
+  padding: 12px;
+  background: var(--brand-soft);
+}
+.ch-quote {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  border-left: 2px solid color-mix(in oklch, var(--brand-text) 50%, transparent);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: color-mix(in oklch, var(--background) 60%, transparent);
+  color: var(--muted-foreground);
+  font-size: calc(12px * var(--ui-type-scale));
+  line-height: 1.45;
+}
+.ch-quote span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.ch-reply > p + p,
+.ch-reply > ul + p {
+  margin-top: 0.5em;
+}
+.ch-reply ul {
+  margin-block: 0.3em 0;
+  padding-left: 1.4em;
+  list-style: disc;
+}
+.ch-reply li + li {
+  margin-top: 0.25em;
+}
+.ch-reply code {
+  padding: 0.08em 0.32em;
+  border-radius: 4.8px;
+  background: var(--muted);
+  font: 12px/1 var(--mono);
+}
+.ch-reply strong {
   font-weight: 600;
 }
 
-/* Turn status: Stop + pulsing dots + live timer while running, check + duration when done */
-.ch-status {
+.ch-footer {
   display: flex;
   align-items: center;
+  max-width: 100%;
+  gap: 10px;
+  min-height: 24px;
+  font-size: calc(11px * var(--ui-type-scale));
+  color: light-dark(
+    color-mix(in oklch, var(--muted-foreground) 85%, transparent),
+    var(--muted-foreground)
+  );
+  font-variant-numeric: tabular-nums;
+}
+.ch-agent .ch-footer {
+  margin-top: 2px;
+}
+.ch-summary,
+.ch-identity b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ch-tools {
+  display: flex;
+  gap: 12px;
+  opacity: 0;
+  color: var(--muted-foreground);
+}
+.ch-user .ch-tools {
+  order: -1;
+}
+.ch-tools .ico {
+  width: 14px;
+  height: 14px;
+}
+:is(.ch-agent, .ch-user):hover .ch-tools {
+  opacity: 1;
+}
+
+.ch-dock {
+  padding-inline: 12px;
+  border: 1px solid color-mix(in oklch, var(--border) 65%, transparent);
+  border-radius: var(--r-xl);
+  background: var(--card);
+  font-size: 13px;
+}
+.ch-active,
+.ch-identity,
+.ch-fold,
+.ch-stop {
+  display: flex;
+  min-width: 0;
+  align-items: center;
   gap: 6px;
-  margin-left: auto;
-  padding-left: 12px;
-  color: var(--brand-text);
-  font-size: calc(12px * var(--ui-type-scale));
-  font-weight: 500;
+}
+.ch-active {
+  gap: 8px;
+  padding-block: 4px;
+}
+.ch-active + .ch-active {
+  border-top: 1px solid color-mix(in oklch, var(--border) 50%, transparent);
+}
+.ch-identity {
+  max-width: 40%;
+  flex-shrink: 0;
+}
+.ch-identity .av {
+  width: 20px;
+  height: 20px;
+}
+.ch-fold {
+  font-size: calc(13px * var(--ui-type-scale));
+  color: var(--muted-foreground);
+}
+.ch-fold .ico {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.ch-timer {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .ch-stop {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
+  margin-left: auto;
+  flex: none;
   padding-inline: 8px;
-  border-radius: var(--r-md);
-  color: var(--muted-foreground);
+  height: 24px;
   font-size: calc(11px * var(--ui-type-scale));
-  white-space: nowrap;
+  font-weight: 500;
 }
 .ch-stop .ico {
   width: 10px;
   height: 10px;
   fill: currentColor;
 }
-.ch-dots {
-  display: flex;
-  gap: 2px;
-  margin-left: 6px;
-}
-.ch-dots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: ch-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-.ch-dots i:nth-child(2) {
-  animation-delay: 0.2s;
-}
-.ch-dots i:nth-child(3) {
-  animation-delay: 0.4s;
-}
-.ch-status.done {
-  gap: 4px;
-  color: var(--status-ready);
-}
-.ch-status.done .ico {
-  width: 14px;
-  height: 14px;
-}
-@keyframes ch-pulse {
-  50% {
-    opacity: 0.5;
+@media (max-width: 480px) {
+  .scene.chat-pane {
+    padding: 12px;
   }
-}
-
-/* Collapsed trace summary, e.g. "Read notes/pricing.md…" while running, "Explored 4 items" after */
-.ch-fold {
-  padding-block: 2px;
-}
-.ch-fold > div {
-  display: inline-flex;
-  max-width: 100%;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted-foreground);
-  font-size: calc(13px * var(--ui-type-scale));
-}
-.ch-fold .ico {
-  width: 14px;
-  height: 14px;
-  color: color-mix(in oklch, var(--muted-foreground) 75%, transparent);
-}
-.ch-fold span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Expanded trace: a rail with one tool row per step */
-.ch-trace {
-  display: grid;
-  gap: 4px;
-  margin: 6px 0 0 6px;
-  padding: 0 0 0 12px;
-  border-left: 1px solid var(--border);
-  list-style: none;
-}
-.ch-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-inline: -6px;
-  padding: 2px 6px;
-  border-radius: var(--r-md);
-  color: var(--muted-foreground);
-  font-size: calc(12.5px * var(--ui-type-scale));
-  line-height: 20px;
-}
-.ch-row > .ico {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
-}
-.ch-row .dur {
-  margin-left: auto;
-  padding-left: 8px;
-  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
-  font-size: calc(11px * var(--ui-type-scale));
-}
-
-.ch-reply {
-  color: var(--foreground);
-  font-size: 14px;
-  line-height: 1.65;
-}
-.ch-reply p {
-  margin: 0;
-}
-
-/* Fold chevron turns when the trace is open (ExecutionTraceFold.tsx) */
-.ch-fold.open .ico {
-  transform: rotate(90deg);
-}
-
-/* Markdown inside a reply (.prose-cowoo): lists, inline code, bold */
-.ch-reply > * + * {
-  margin-top: 9.6px;
-}
-.ch-reply ul {
-  margin-bottom: 0;
-  padding-left: 21.6px;
-  list-style: disc;
-}
-.ch-reply li + li {
-  margin-top: 4px;
-}
-.ch-reply code {
-  padding: 1.9px 6.1px;
-  border-radius: 4.8px;
-  background: var(--muted);
-  font: 12px var(--mono);
-}
-.ch-reply strong {
-  font-weight: 600;
+  .ch-dock {
+    padding-inline: 8px;
+  }
+  .ch-active,
+  .ch-fold,
+  .ch-stop {
+    gap: 4px;
+  }
+  .ch-stop {
+    padding-inline: 2px;
+  }
 }
 
 /* Scenes built from several app panels stacked in one card */

@@ -32,22 +32,19 @@ const agents = [
       name="Lead"
       avatarText="L"
       tone="blue"
-      state="done"
+      time="09:31"
       seconds={68}
       summary={`${a('trace.explored', { count: 9 })} · ${a('trace.memoryUpdated')}`}
-      expandable
     >
-      <div class="ch-reply">
-        <p set:html={t('scene.team.lead')} />
-        <ul>
-          <li><strong>{AGENTS.research}</strong> — {t('scene.team.research')}</li>
-          <li><strong>{AGENTS.product}</strong> — {t('scene.team.product')}</li>
-          <li><strong>{AGENTS.ops}</strong> — {t('scene.team.ops')}</li>
-        </ul>
-        <p>{t('scene.team.ask')}</p>
-      </div>
+      <p set:html={t('scene.team.lead')} />
+      <ul>
+        <li><strong>{AGENTS.research}</strong> — {t('scene.team.research')}</li>
+        <li><strong>{AGENTS.product}</strong> — {t('scene.team.product')}</li>
+        <li><strong>{AGENTS.ops}</strong> — {t('scene.team.ops')}</li>
+      </ul>
+      <p>{t('scene.team.ask')}</p>
     </AgentMessage>
-    <UserMessage text={t('scene.team.yes')} />
+    <UserMessage time="09:32" text={t('scene.team.yes')} />
   </div>
 
   <div class="panel hm" data-step style="--s: 1">

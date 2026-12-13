@@ -389,17 +389,15 @@
   overflow: hidden;
   padding: 14px 44px 0 52px;
 }
-.w-thread .ch-user {
-  padding-block: 5px;
+.w-thread .ch-user,
+.w-thread .ch-agent:not(.continuation) {
+  padding-top: 5px;
 }
-.w-thread .ch-bubble {
-  padding: 9px 11px;
+.w-thread .ch-bubble,
+.w-thread .ch-reply {
+  padding: 8px 10px;
   border-radius: 13px;
   font-size: 12px;
-  line-height: 1.55;
-}
-.w-thread .ch-agent {
-  padding-block: 7px;
 }
 .w-thread .ch-agent > .av {
   width: 28px;
@@ -408,33 +406,19 @@
   margin-right: 10px;
   font-size: 10px;
 }
-.w-thread .ch-head {
-  padding-top: 2px;
+.w-thread .ch-agent > .ch-name {
   font-size: 11.5px;
 }
-.w-thread .ch-status {
-  font-size: 10.5px;
-}
-.w-thread .ch-status.done .ico {
-  width: 12px;
-  height: 12px;
-}
-.w-thread .ch-stop {
-  height: 20px;
-  padding-inline: 6px;
+.w-thread .ch-quote {
+  margin-bottom: 6px;
   font-size: 10px;
 }
-.w-thread .ch-fold > div {
-  gap: 5px;
-  font-size: 11px;
+.w-thread .ch-footer {
+  min-height: 20px;
+  font-size: 10px;
 }
-.w-thread .ch-fold .ico {
-  width: 12px;
-  height: 12px;
-}
-.w-thread .ch-reply {
-  font-size: 12px;
-  line-height: 1.55;
+.w-comp-wrap .ch-dock {
+  margin-bottom: 8px;
 }
 .w-comp-wrap {
   padding: 6px 44px 16px;
@@ -673,13 +657,18 @@
 @media (max-width: 680px) {
   .window {
     grid-template-columns: 1fr;
-    height: 680px;
+    height: auto;
+    min-height: 680px;
     margin-top: 48px;
   }
   .w-side {
     display: none;
   }
+  .w-main {
+    min-height: min-content;
+  }
   .w-thread {
+    flex: 1 0 auto;
     padding: 12px 14px 0 46px;
   }
   .w-comp-wrap {

@@ -1,4 +1,5 @@
 ---
+import ActivityDock from './chat/ActivityDock.astro'
 import AgentMessage from './chat/AgentMessage.astro'
 import UserMessage from './chat/UserMessage.astro'
 import Avatar from './Avatar.astro'
@@ -15,6 +16,7 @@ const { locale } = Astro.props
 const t = useTranslations(locale)
 const a = useAppStrings(locale)
 
+const request = `@${AGENTS.research} ${t('mock.user')}`
 const composerText = t('mock.composer')
 
 // Everything below follows the desktop app's default layout: components/sidebar (left), components/thread
@@ -128,41 +130,34 @@ const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idl
 
     <div class="w-thread chat">
       <div data-seq style="--q: 0">
-        <UserMessage
-          recipients={[AGENTS.research]}
-          text={t('mock.user')}
-        />
+        <UserMessage time="10:12" recipients={[{ name: AGENTS.research, tone: 'green' }]} text={t('mock.user')} />
       </div>
       <div data-seq style="--q: 1">
         <AgentMessage
           locale={locale}
           name={AGENTS.research}
           tone="green"
-          state="done"
+          time="10:15"
+          replyTo={request}
           seconds={192}
           summary={`${a('trace.explored', { count: 6 })} · ${a('trace.edited', { count: 1 })}`}
-          expandable
         >
-          <div class="ch-reply">
-            <p>{t('mock.research.reply')}</p>
-            <p><span class="ch-mention">@{AGENTS.product}</span>{' '}{t('mock.research.handoff')}</p>
-          </div>
+          <p>{t('mock.research.reply')}</p>
         </AgentMessage>
       </div>
       <div data-seq style="--q: 2">
-        <AgentMessage
-          locale={locale}
-          name={AGENTS.product}
-          tone="orange"
-          state="running"
-          seconds={8}
-          summary={`${a('trace.toolEdited')} plan/launch-plan.md…`}
-          expandable
-        />
+        <AgentMessage locale={locale} name={AGENTS.research} tone="green" time="10:15" replyTo={request} continuation>
+          <p><span class="ch-mention orange">@{AGENTS.product}</span>{' '}{t('mock.research.handoff')}</p>
+        </AgentMessage>
       </div>
     </div>
 
     <div class="w-comp-wrap">
+      <div data-seq style="--q: 3">
+        <ActivityDock locale={locale} turns={[
+          { name: AGENTS.product, tone: 'orange', seconds: 8, summary: `${a('trace.toolEdited')} plan/launch-plan.md…`, expandable: true }
+        ]} />
+      </div>
       <div class="w-comp">
         <p class="w-editor">
           <span class="w-mention">@{AGENTS.research}</span>{' '}<span

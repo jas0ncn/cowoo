@@ -37,11 +37,12 @@ strings, icons and default state. Things that are easy to get wrong:
 - **Type scale and radii.** The app multiplies every Tailwind `text-*` size by 13/14 and remaps `rounded-md/lg/xl` to
   12/14/16px. Write sizes as `calc(11px * var(--ui-type-scale))` and radii as `var(--r-md)`, `var(--r-lg)`, `var(--r-xl)`.
   Chat message text is the unscaled 14px content size.
-- **Default states.** A running agent shows Stop, three pulsing dots and a live timer, and its trace is a collapsed
-  one-line summary. A sent message shows an "Assigned to" row only in task threads. Icons are lucide, the icon set the
-  app uses (copy shapes from `lucide-react` into `components/Sprite.astro`).
+- **Default states.** Active agents share a compact dock above the composer, with a trace summary, timer and Stop
+  control per agent. Each publication has a bubble and timestamp. Consecutive replies share one avatar and name.
+  Group replies preview their source in up to two lines. The footer shows completion details after the time.
+  Icons use the desktop Lucide shapes in `components/Sprite.astro`.
 - **Things the app does not have.** A team proposal is plain Markdown with no card or buttons, `/learn` is plain text,
-  memory updates appear only as trace rows, a picked browser element is plain text plus a screenshot thumbnail with no
+  completed memory updates appear in the message footer, a picked browser element is plain text plus a screenshot thumbnail with no
   chip, and the Changes panel is a drawer, not a tab. Check the code before adding anything similar.
 - **Agent names are Latin.** The app only accepts letters, digits, spaces, hyphens and underscores in agent names
   (`CreateAgentInputSchema`), so `src/agents.ts` holds the same names in every language and sentences that mention an

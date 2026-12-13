@@ -1,5 +1,5 @@
 ---
-import AgentMessage from '../chat/AgentMessage.astro'
+import ActivityDock from '../chat/ActivityDock.astro'
 import UserMessage from '../chat/UserMessage.astro'
 import { AGENTS } from '../../agents'
 import { useAppStrings } from '../../i18n/app-strings'
@@ -12,42 +12,18 @@ interface Props {
 const { locale } = Astro.props
 const t = useTranslations(locale)
 const a = useAppStrings(locale)
+const turns = [
+  { name: AGENTS.research, tone: 'green', seconds: 24, summary: `${a('trace.toolRead')} notes/pricing.md…`, expandable: true },
+  { name: AGENTS.product, tone: 'orange', seconds: 24, summary: `${a('trace.toolEdited')} plan/launch-plan.md…`, expandable: true },
+  { name: AGENTS.ops, tone: 'purple', seconds: 23, summary: a('workspace.thinking') }
+] as const
 ---
 
 <div class="scene chat-pane" aria-hidden="true">
   <div data-step style="--s: 0">
-    <UserMessage recipients={[AGENTS.research, AGENTS.product, AGENTS.ops]} text={t('scene.parallel.request')} />
+    <UserMessage time="10:18" recipients={turns} text={t('scene.parallel.request')} />
   </div>
   <div data-step style="--s: 1">
-    <AgentMessage
-      locale={locale}
-      name={AGENTS.research}
-      tone="green"
-      state="running"
-      seconds={24}
-      summary={`${a('trace.toolRead')} notes/pricing.md…`}
-      expandable
-    />
-  </div>
-  <div data-step style="--s: 2">
-    <AgentMessage
-      locale={locale}
-      name={AGENTS.product}
-      tone="orange"
-      state="running"
-      seconds={24}
-      summary={`${a('trace.toolEdited')} plan/launch-plan.md…`}
-      expandable
-    />
-  </div>
-  <div data-step style="--s: 3">
-    <AgentMessage
-      locale={locale}
-      name={AGENTS.ops}
-      tone="purple"
-      state="running"
-      seconds={23}
-      summary={a('workspace.thinking')}
-    />
+    <ActivityDock locale={locale} turns={turns} />
   </div>
 </div>

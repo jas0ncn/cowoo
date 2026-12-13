@@ -1,0 +1,22 @@
+---
+import Icon from '../Icon.astro'
+import { duration } from './duration'
+
+interface Props {
+  time: string
+  summary?: string
+  seconds?: number
+  user?: boolean
+}
+
+const { time, summary, seconds, user } = Astro.props
+---
+<div class="ch-footer">
+  <time>{time}</time>
+  {seconds !== undefined && <span class="ch-summary">{[summary, duration(seconds)].filter(Boolean).join(' · ')}</span>}
+  <span class="ch-tools">
+    <Icon name="quote" />
+    <Icon name="copy" />
+    {!user && <Icon name="sparkles" />}
+  </span>
+</div>

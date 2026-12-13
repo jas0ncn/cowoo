@@ -1,0 +1,37 @@
+---
+import Avatar from '../Avatar.astro'
+import Icon from '../Icon.astro'
+import { useAppStrings } from '../../i18n/app-strings'
+import { duration } from './duration'
+
+interface Props {
+  locale: string
+  turns: readonly {
+    name: string
+    tone: 'blue' | 'green' | 'orange' | 'purple'
+    seconds: number
+    summary: string
+    expandable?: boolean
+  }[]
+}
+
+const { locale, turns } = Astro.props
+const a = useAppStrings(locale)
+---
+
+<div class="ch-dock">
+  {turns.map(({ name, tone, seconds, summary, expandable }) => (
+    <div class="ch-active">
+      <div class="ch-identity">
+        <Avatar name={name} tone={tone} size="xs" />
+        <b class:list={['ch-name', tone]}>{name}</b>
+      </div>
+      <div class="ch-fold">
+        {expandable && <Icon name="chev" />}
+        <span class="ch-summary">{summary}</span>
+        <span class="ch-timer">· <span data-timer data-from={seconds}>{duration(seconds)}</span></span>
+      </div>
+      <span class="ch-stop"><Icon name="square" />{a('workspace.stop')}</span>
+    </div>
+  ))}
+</div>

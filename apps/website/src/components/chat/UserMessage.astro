@@ -1,14 +1,18 @@
 ---
+import MessageFooter from './MessageFooter.astro'
+
 interface Props {
-  recipients?: string[]
+  recipients?: readonly { name: string; tone: 'blue' | 'green' | 'orange' | 'purple' }[]
   text: string
+  time: string
 }
 
-const { recipients = [], text } = Astro.props
+const { recipients = [], text, time } = Astro.props
 ---
 
 <div class="ch-user">
   <div class="ch-bubble">
-    <p>{recipients.map((name) => <><span class="ch-mention">@{name}</span>{' '}</>)}{text}</p>
+    <p>{recipients.map(({ name, tone }) => <><span class:list={['ch-mention', tone]}>@{name}</span>{' '}</>)}{text}</p>
   </div>
+  <MessageFooter time={time} user />
 </div>
