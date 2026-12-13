@@ -8,6 +8,7 @@ interface UnreadMessagesDividerProps {
 export function UnreadMessagesDivider({ count }: UnreadMessagesDividerProps) {
   const { t } = useTranslation()
   const displayCount = formatUnreadCount(count)
+
   return (
     <div
       role="separator"

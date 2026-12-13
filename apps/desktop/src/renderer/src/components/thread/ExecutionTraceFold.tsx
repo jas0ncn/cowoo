@@ -13,13 +13,17 @@ interface ExecutionTraceFoldProps {
   readonly steps: readonly MessageStep[]
   readonly duration: string
   readonly renderReply: (text: string) => ReactNode
+  readonly identity: ReactNode
+  readonly controls: ReactNode
 }
 
 export const ExecutionTraceFold = memo(function ExecutionTraceFold({
   messageId,
   renderReply,
   steps,
-  duration
+  duration,
+  identity,
+  controls
 }: ExecutionTraceFoldProps) {
   const { t } = useTranslation()
   const expanded = useTraceFoldStore((s) => s.expandedTraces.has(messageId))
@@ -35,32 +39,35 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
   const summary = useMemo(() => buildTraceSummary(steps, true, t), [steps, t])
 
   const expandable = trace.length > 0
-  if (!summary && !expandable) return null
   const Header = expandable ? 'button' : 'div'
 
   return (
-    <div className="py-0.5">
-      <Header
-        {...(expandable && {
-          type: 'button' as const,
-          'aria-expanded': expanded,
-          onClick: () => toggleTrace(messageId)
-        })}
-        className="group inline-flex max-w-full items-center gap-1.5 text-left text-[13px] text-muted-foreground transition hover:text-foreground"
-      >
-        {expandable && (
-          <ChevronRight
-            className={cn(
-              'size-3.5 shrink-0 text-muted-foreground/75 motion-safe:transition-transform duration-150',
-              expanded && 'rotate-90'
-            )}
-          />
-        )}
-        <span className="truncate">{summary}</span>
-        <span role="timer" className="shrink-0 tabular-nums">
-          · {duration}
-        </span>
-      </Header>
+    <div>
+      <div className="flex min-w-0 items-center gap-2">
+        {identity}
+        <Header
+          {...(expandable && {
+            type: 'button' as const,
+            'aria-expanded': expanded,
+            onClick: () => toggleTrace(messageId)
+          })}
+          className="group inline-flex min-w-0 items-center gap-1.5 text-left text-[13px] text-muted-foreground transition hover:text-foreground"
+        >
+          {expandable && (
+            <ChevronRight
+              className={cn(
+                'size-3.5 shrink-0 text-muted-foreground/75 motion-safe:transition-transform duration-150',
+                expanded && 'rotate-90'
+              )}
+            />
+          )}
+          <span className="truncate">{summary}</span>
+          <span role="timer" className="shrink-0 tabular-nums">
+            · {duration}
+          </span>
+        </Header>
+        {controls}
+      </div>
 
       <FoldContent open={expanded}>
         {trace.length > 0 && (

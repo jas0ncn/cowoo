@@ -4,7 +4,7 @@ import { cn } from '@/lib/class-names'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar, agentToneClass } from '@/components/sidebar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
-import { TurnActivitySummary } from './TurnActivitySummary'
+import { CompletedTurnSummary, LiveTurnSummary } from './TurnActivitySummary'
 import { PendingMentionDelivery } from './PublishedMention'
 import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { SessionResumeRetry } from './SessionResumeRetry'
@@ -93,11 +93,33 @@ export const MessageItem = memo(function MessageItem({
   }
 
   const failed = message.status === 'error'
+  const working = message.senderType === 'agent' && message.status === 'streaming'
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
+  const agentName = sender?.name ?? t('agent.genericName', 'Agent')
+  const identity = sender ? (
+    <AgentContactPopover agent={sender} threadId={message.threadId}>
+      <button
+        type="button"
+        className={cn(
+          'inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold underline-offset-2 transition hover:underline',
+          working && 'max-w-[40%]',
+          agentToneClass(sender)
+        )}
+      >
+        {working && <AgentAvatar agent={sender} className="size-5 text-[10px]" />}
+        <span className="truncate">{agentName}</span>
+      </button>
+    </AgentContactPopover>
+  ) : (
+    <span className="shrink-0 text-sm font-semibold text-foreground">{agentName}</span>
+  )
 
   return (
-    <div data-message-id={message.id} className={cn('relative pb-2.5', !continuation && 'pt-2.5')}>
-      {!continuation && sender && (
+    <div
+      data-message-id={message.id}
+      className={cn('relative', working ? 'py-1' : continuation ? 'pb-2.5' : 'py-2.5')}
+    >
+      {!working && !continuation && sender && (
         <AgentContactPopover agent={sender} threadId={message.threadId}>
           <button
             type="button"
@@ -110,45 +132,42 @@ export const MessageItem = memo(function MessageItem({
       )}
 
       <div className="min-w-0 space-y-1">
-        {!continuation && (
-          <div className="flex items-center gap-1 pt-1">
-            {sender ? (
-              <AgentContactPopover agent={sender} threadId={message.threadId}>
-                <button
-                  type="button"
-                  className={`text-sm font-semibold underline-offset-2 transition hover:underline ${agentToneClass(sender)}`}
-                >
-                  {sender.name}
-                </button>
-              </AgentContactPopover>
-            ) : (
-              <span className="text-sm font-semibold text-foreground">
-                {t('agent.genericName', 'Agent')}
-              </span>
-            )}
-            {failed && (
-              <span className="text-xs font-medium text-destructive">
-                {t('workspace.error', 'Error')}
-              </span>
-            )}
-            {message.status === 'aborted' && (
-              <span className="text-xs text-muted-foreground">
-                {t('workspace.aborted', 'Stopped')}
-              </span>
-            )}
-            <MessageTurnStatus
-              threadId={message.threadId}
-              messageId={message.id}
-              agentName={sender?.name ?? t('agent.genericName')}
-              status={message.status}
-            />
-          </div>
+        {working ? (
+          <LiveTurnSummary
+            message={message}
+            renderReply={renderReply}
+            identity={identity}
+            controls={
+              <MessageTurnStatus
+                threadId={message.threadId}
+                messageId={message.id}
+                agentName={agentName}
+              />
+            }
+          />
+        ) : (
+          !continuation && (
+            <div className="flex items-center gap-1 pt-1">
+              {identity}
+              {failed && (
+                <span className="text-xs font-medium text-destructive">
+                  {t('workspace.error', 'Error')}
+                </span>
+              )}
+              {message.status === 'aborted' && (
+                <span className="text-xs text-muted-foreground">
+                  {t('workspace.aborted', 'Stopped')}
+                </span>
+              )}
+            </div>
+          )
         )}
 
-        {message.senderType === 'agent' &&
+        {!working &&
+          message.senderType === 'agent' &&
           !failed &&
           (message.turnAnchor || message.status !== 'done') && (
-            <TurnActivitySummary message={message} renderReply={renderReply} />
+            <CompletedTurnSummary message={message} />
           )}
         {handoffs
           .filter(

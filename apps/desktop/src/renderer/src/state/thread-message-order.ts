@@ -28,12 +28,19 @@ export function isSilentCompletedTurn(message: Message | undefined): boolean {
   )
 }
 
+export function isLiveAgentTurn(message: Pick<Message, 'senderType' | 'status' | 'turnAnchor'>) {
+  return (
+    message.senderType === 'agent' && message.status === 'streaming' && message.turnAnchor === true
+  )
+}
+
 export function continuesAgentMessages(previous?: TimelineEntry[], current?: TimelineEntry[]) {
   const a = previous?.at(-1)
   const b = current?.at(-1)
   return Boolean(
     a?.senderAgentId &&
     a.senderAgentId === b?.senderAgentId &&
+    a.turnId === b.turnId &&
     a.senderType === 'agent' &&
     b.senderType === 'agent' &&
     !a.turnAnchor &&
@@ -45,7 +52,8 @@ export function continuesAgentMessages(previous?: TimelineEntry[], current?: Tim
 
 export function groupTimelineMessages(
   order: readonly TimelineEntry[],
-  pendingHandoffSources?: ReadonlySet<string>
+  pendingHandoffSources?: ReadonlySet<string>,
+  includeLiveAgentTurns = true
 ): TimelineEntry[][] {
   const groups: TimelineEntry[][] = []
   const live: TimelineEntry[][] = []
@@ -59,8 +67,9 @@ export function groupTimelineMessages(
       continue
     }
     if (entry.turnAnchor) {
-      if (entry.status === 'streaming') live.push([entry])
-      else if (
+      if (entry.status === 'streaming') {
+        if (includeLiveAgentTurns || !isLiveAgentTurn(entry)) live.push([entry])
+      } else if (
         entry.status !== 'done' ||
         (!publishedTurns.has(entry.id) &&
           (!entry.isSilentTurn || pendingHandoffSources?.has(entry.id)))
@@ -68,10 +77,7 @@ export function groupTimelineMessages(
         groups.push([entry])
       continue
     }
-    // Attach completion metadata once so unread tracking keeps its turn checkpoint.
-    const anchor = entry.turnId ? completed.get(entry.turnId) : undefined
-    if (anchor) completed.delete(anchor.id)
-    groups.push(anchor ? [anchor, entry] : [entry])
+    groups.push([entry])
   }
   // Standalone failure and activity rows belong where work finished.
   function rowTime(row: TimelineEntry[]) {
@@ -97,6 +103,15 @@ export function groupTimelineMessages(
       !referenced.has(current.id)
     )
   })
+  // Attach each completion to its last visible publication, keeping the unread checkpoint.
+  for (let index = visible.length - 1; index >= 0; index -= 1) {
+    const row = visible[index]!
+    const turnId = row[0]!.turnId
+    const anchor = turnId ? completed.get(turnId) : undefined
+    if (!anchor) continue
+    row.unshift(anchor)
+    completed.delete(anchor.id)
+  }
   return visible.concat(live)
 }
 const orders = new WeakMap<readonly Message[], TimelineEntry[]>()

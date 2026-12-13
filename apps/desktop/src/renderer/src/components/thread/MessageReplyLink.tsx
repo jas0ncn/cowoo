@@ -29,11 +29,13 @@ export function MessageReplyLink({
     <button
       type="button"
       title={t('workspace.jumpToQuote')}
-      className="mb-2 block max-w-full truncate rounded-sm border-l-2 border-brand-text/50 bg-background/60 px-2 py-1 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:outline-ring"
+      className="mb-2 block max-w-full rounded-r-sm border-l-2 border-brand-text/50 bg-background/60 px-2 py-1 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:outline-ring"
       onClick={() => useComposerDiffRefsStore.getState().jumpToMessage(threadId, sourceId, 0)}
     >
-      <strong>{name}</strong> ·{' '}
-      {displayStructuredAgentMentions(preview?.slice(0, 200) || t('workspace.quoteMessage'))}
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">
+        <strong>{name}</strong> ·{' '}
+        {displayStructuredAgentMentions(preview || t('workspace.quoteMessage'))}
+      </span>
     </button>
   )
 }

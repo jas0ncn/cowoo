@@ -1,4 +1,3 @@
-import type { MessageStatus } from '@cowoo/shared'
 import { Button } from '@/components/ui/button'
 import { daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -9,16 +8,9 @@ interface MessageTurnStatusProps {
   readonly threadId: string
   readonly messageId: string
   readonly agentName: string
-  readonly status: MessageStatus
 }
 
-/** Right-aligned turn state in the agent message header: stop control while working. */
-export function MessageTurnStatus({
-  threadId,
-  messageId,
-  agentName,
-  status
-}: MessageTurnStatusProps) {
+export function MessageTurnStatus({ threadId, messageId, agentName }: MessageTurnStatusProps) {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
   const [stopping, setStopping] = useState(false)
@@ -37,27 +29,29 @@ export function MessageTurnStatus({
       setStopping(false)
     }
   }
-  if (status === 'streaming') {
-    return (
-      <span className="ml-auto flex items-center gap-1.5 pl-3 text-xs font-medium text-brand-text">
-        {failed && (
-          <span role="alert" className="text-destructive">
-            {t('workspace.stopTurnFailed')}
-          </span>
-        )}
-        <Button
-          variant="ghost"
-          size="xs"
-          disabled={!daemon || stopping}
-          onClick={() => void stop()}
-          title={t('workspace.stopTurn', { name: agentName })}
-          aria-label={t('workspace.stopTurn', { name: agentName })}
+  return (
+    <span className="ml-auto flex min-w-0 shrink-0 max-w-[50%] items-center gap-1.5 text-xs">
+      {failed && (
+        <span
+          role="alert"
+          className="truncate text-destructive"
+          title={t('workspace.stopTurnFailed')}
         >
-          <Square aria-hidden="true" className="size-2.5 fill-current" />
-          {t('workspace.stop', 'Stop')}
-        </Button>
-      </span>
-    )
-  }
-  return null
+          {t('workspace.stopTurnFailed')}
+        </span>
+      )}
+      <Button
+        variant="ghost"
+        size="xs"
+        className="hover:bg-destructive/10 hover:text-destructive"
+        disabled={!daemon || stopping}
+        onClick={() => void stop()}
+        title={t('workspace.stopTurn', { name: agentName })}
+        aria-label={t('workspace.stopTurn', { name: agentName })}
+      >
+        <Square aria-hidden="true" className="size-2.5 fill-current" />
+        {t('workspace.stop', 'Stop')}
+      </Button>
+    </span>
+  )
 }

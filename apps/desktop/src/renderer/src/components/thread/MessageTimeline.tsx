@@ -25,9 +25,11 @@ interface MessageTimelineProps {
   readonly directAgent?: Agent
   readonly projectId: string | null
   readonly threadId: string | null
+  readonly dockLiveTurns?: boolean
 }
 
-export function MessageTimeline({ projectId, threadId, directAgent }: MessageTimelineProps) {
+export function MessageTimeline(props: MessageTimelineProps) {
+  const { projectId, threadId, directAgent, dockLiveTurns } = props
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
@@ -40,8 +42,8 @@ export function MessageTimeline({ projectId, threadId, directAgent }: MessageTim
   const order = useMemo(() => messageOrder(messages), [messages])
   const pendingHandoffSources = usePendingHandoffSources(threadId)
   const rows = useMemo(
-    () => groupTimelineMessages(order, new Set(pendingHandoffSources)),
-    [order, pendingHandoffSources]
+    () => groupTimelineMessages(order, new Set(pendingHandoffSources), !dockLiveTurns),
+    [order, pendingHandoffSources, dockLiveTurns]
   )
   const visibleMessages = useMemo(
     () => rows.flatMap((row) => row.map(({ messageIndex }) => messages[messageIndex]!)),

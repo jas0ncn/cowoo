@@ -1,6 +1,6 @@
 import type { Message } from '@cowoo/shared'
 import type { Virtualizer } from '@tanstack/react-virtual'
-import { scrollToQuoteOffset } from './scroll-to-quote-offset'
+import { toQuote, toUnread, timelineJumpBehavior } from './scroll-to-quote-offset'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { readCursor, setActiveThreadBottomState, useReadThrough } from '@/state/thread-read-state'
@@ -15,13 +15,6 @@ export type TimelineRowRef = readonly { readonly id: string }[]
 
 export function findTimelineRowIndex(rows: readonly TimelineRowRef[], messageId: string): number {
   return rows.findIndex((row) => row.some((entry) => entry.id === messageId))
-}
-
-export function timelineJumpBehavior(): ScrollBehavior {
-  return typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ? 'instant'
-    : 'smooth'
 }
 
 export interface TimelineScrollMetrics {
@@ -70,6 +63,8 @@ export function useTimelineScrollAnchor({
   const settledRef = useRef(false)
   const driftLockedMirrorRef = useRef(false)
   const settleFrameRef = useRef<number | null>(null)
+  const cancelQuote = useRef<(() => void) | undefined>(undefined)
+  useLayoutEffect(() => () => cancelQuote.current?.(), [threadId])
   const initialUserSentSeqRef = useRef(userSentSeq)
 
   const syncScrollMetrics = useCallback(() => {
@@ -106,13 +101,15 @@ export function useTimelineScrollAnchor({
     initialUserSentSeqRef.current = userSentSeq
     entrySnapshotRef.current = null
     setEntrySnapshot(null)
+    cancelQuote.current?.()
     releaseDriftLock()
   }, [releaseDriftLock, userSentSeq])
 
   // P1: Explicit diff-reference jump takes highest priority both on entry and live.
   useLayoutEffect(() => {
     if (!historyReady || !pendingJump || pendingJump.threadId !== threadId) return
-    const idx = findTimelineRowIndex(rows, pendingJump.messageId)
+    const { messageId, offset } = pendingJump
+    const idx = findTimelineRowIndex(rows, messageId)
     if (idx < 0 || !useComposerDiffRefsStore.getState().consumeMessageJump(pendingJump)) return
     if (settleFrameRef.current !== null) {
       cancelAnimationFrame(settleFrameRef.current)
@@ -122,15 +119,24 @@ export function useTimelineScrollAnchor({
     positionedRef.current = true
     settledRef.current = true
     setSettled(true)
-    virtualizer.scrollToIndex(idx, { align: 'center', behavior: 'instant' })
-    if (pendingJump.offset !== undefined) {
-      const offset = pendingJump.offset
-      requestAnimationFrame(() =>
-        scrollToQuoteOffset(scrollRef.current, pendingJump.messageId, offset)
-      )
+    cancelQuote.current?.()
+    const container = scrollRef.current
+    if (container && offset !== undefined) {
+      cancelQuote.current = toQuote(container, virtualizer, idx, messageId, offset)
+    } else {
+      virtualizer.scrollToIndex(idx, { align: 'center', behavior: 'instant' })
     }
     syncScrollMetrics()
-  }, [historyReady, pendingJump, releaseDriftLock, rows, syncScrollMetrics, threadId, virtualizer])
+  }, [
+    historyReady,
+    pendingJump,
+    releaseDriftLock,
+    rows,
+    scrollRef,
+    syncScrollMetrics,
+    threadId,
+    virtualizer
+  ])
 
   // Entry snapshot + P2 (unread start with 20px top breathing gap) / P3 (bottom).
   useLayoutEffect(() => {
@@ -210,25 +216,17 @@ export function useTimelineScrollAnchor({
 
   const jumpToMessage = useCallback(
     (messageId: string) => {
+      cancelQuote.current?.()
       releaseDriftLock()
       const idx = findTimelineRowIndex(rows, messageId)
       if (idx < 0) return
-      const el = scrollRef.current
-      const start =
-        virtualizer.measurementsCache[idx]?.start ??
-        virtualizer.getOffsetForIndex(idx, 'start')?.[0]
-      if (el && start !== undefined) {
-        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight)
-        const target = Math.max(0, Math.min(maxScrollTop, start - UNREAD_ANCHOR_TOP_GAP_PX))
-        el.scrollTo({ top: target, behavior: timelineJumpBehavior() })
-      } else {
-        virtualizer.scrollToIndex(idx, { align: 'start', behavior: timelineJumpBehavior() })
-      }
+      toUnread(scrollRef.current, virtualizer, idx, UNREAD_ANCHOR_TOP_GAP_PX)
     },
     [releaseDriftLock, rows, scrollRef, virtualizer]
   )
 
   const jumpToBottom = useCallback(() => {
+    cancelQuote.current?.()
     releaseDriftLock()
     virtualizer.scrollToEnd({ behavior: timelineJumpBehavior() })
   }, [releaseDriftLock, virtualizer])

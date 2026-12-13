@@ -77,6 +77,31 @@ afterEach(() => {
 })
 
 describe('useThreadMessagesStore', () => {
+  it('keeps a reply target from an earlier page in the grouped timeline', async () => {
+    const source = makeMessage({
+      id: 'source',
+      senderType: 'user',
+      status: 'done',
+      content: 'first'
+    })
+    const reply = makeMessage({
+      id: 'reply',
+      status: 'done',
+      content: 'last',
+      replyToMessageId: source.id
+    })
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ messages: [source], nextCursor: '1000:1' }))
+      .mockResolvedValueOnce(jsonResponse({ messages: [reply], nextCursor: null }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await useThreadMessagesStore.getState().loadMessages(DAEMON, 'thread-a')).toBe(true)
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('cursor=1000%3A1')
+    const history = useThreadMessagesStore.getState().messagesByThread['thread-a']!
+    const rows = groupTimelineMessages(messageOrder(history))
+    expect(rows.flat().map((entry) => entry.id)).toEqual(['source', 'reply'])
+  })
+
   it('shares history requests and only reuses complete snapshots while connected', async () => {
     const first = deferred<Response>()
     const fetchMock = vi
@@ -633,6 +658,9 @@ it('keeps publications separate and moves only live activity below incoming mess
   expect(
     groupTimelineMessages(messageOrder(messages)).map((group) => group.map(({ id }) => id))
   ).toEqual([['a1'], ['a2'], ['b1'], ['user'], ['a3'], ['a'], ['b']])
+  expect(
+    groupTimelineMessages(messageOrder(messages), undefined, false).map((row) => row[0]?.id)
+  ).toEqual(['a1', 'a2', 'b1', 'user', 'a3'])
 })
 
 it('keeps a late failure below the user message that arrived during work', () => {
@@ -643,6 +671,27 @@ it('keeps a late failure below the user message that arrived during work', () =>
   expect(groupTimelineMessages(messageOrder(messages)).map((row) => row[0]?.id)).toEqual([
     'user',
     'failed'
+  ])
+})
+
+it('places each completed turn on its last visible publication when agents interleave', () => {
+  const first = makeMessage({ id: 'a1', senderAgentId: 'agent-a', turnId: 'a', status: 'done' })
+  const second = { ...first, id: 'a2', content: 'Another update', createdAt: first.createdAt + 2 }
+  const messages = [
+    makeMessage({ id: 'a', senderAgentId: 'agent-a', turnAnchor: true, status: 'done' }),
+    makeMessage({ id: 'b', senderAgentId: 'agent-b', turnAnchor: true, status: 'done' }),
+    makeMessage({ id: 'c', senderAgentId: 'agent-c', turnAnchor: true }),
+    first,
+    { ...first, id: 'b1', senderAgentId: 'agent-b', turnId: 'b', createdAt: first.createdAt + 1 },
+    second,
+    { ...second, id: 'a2-duplicate', createdAt: second.createdAt + 1 }
+  ]
+  const rows = groupTimelineMessages(messageOrder(messages))
+  expect(rows.map((row) => row.map(({ id }) => id))).toEqual([
+    ['a1'],
+    ['b', 'b1'],
+    ['a', 'a2'],
+    ['c']
   ])
 })
 
@@ -730,13 +779,15 @@ it('shares sender identity across distinct replies until a speaker or activity i
       { ...a, id: 'second', content: 'Second' },
       { ...a, id: 'b', senderAgentId: 'b' },
       { ...a, id: 'human', senderType: 'user', senderAgentId: null },
-      { ...a, id: 'again' },
+      { ...a, id: 'again', turnId: 'first-turn' },
+      { ...a, id: 'next-turn', turnId: 'second-turn' },
       { ...a, id: 'live', turnAnchor: true, status: 'streaming' }
     ])
   )
   expect(rows.map((row, i) => continuesAgentMessages(rows[i - 1], row))).toEqual([
     false,
     true,
+    false,
     false,
     false,
     false,

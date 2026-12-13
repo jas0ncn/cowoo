@@ -9,6 +9,7 @@ import { ensureThreadHistory } from '@/state/thread-history-cache'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { ArchivedThreadFooterBar } from './ArchivedThreadFooterBar'
+import { ComposerActivityDock } from './ComposerActivityDock'
 import { ExternalSessionWorkspace } from './ExternalSessionWorkspace'
 import { InteractionBannerDock } from './InteractionBannerDock'
 import { MessageTimeline } from './MessageTimeline'
@@ -41,6 +42,7 @@ export function ThreadWorkspace() {
     activeThread && !directAgent && isThreadArchived(activeThread)
   )
   const daemon = useWorkspaceStore((s) => s.daemon)
+  const showComposer = !isArchivedTaskThread && directAgent?.archivedAt == null && Boolean(daemon)
   const loadHandoffs = useThreadHandoffsStore((s) => s.loadHandoffs)
   const loadInteractions = useThreadInteractionsStore((s) => s.loadInteractions)
   const isSending = useThreadMessagesStore((s) =>
@@ -99,6 +101,7 @@ export function ThreadWorkspace() {
           directAgent={directAgent}
           projectId={activeProjectId}
           threadId={activeThreadId}
+          dockLiveTurns={showComposer}
         />
         {activeProjectId && activeThreadId && daemon && (
           <InteractionBannerDock projectId={activeProjectId} threadId={activeThreadId} />
@@ -109,13 +112,18 @@ export function ThreadWorkspace() {
           </p>
         )}
         {isArchivedTaskThread && activeThread && <ArchivedThreadFooterBar thread={activeThread} />}
-        {!isArchivedTaskThread && directAgent?.archivedAt == null && activeProjectId && daemon && (
-          <ThreadComposer
-            key={`composer:${activeProjectId}/${directAgent?.id ?? activeThreadId ?? ''}`}
-            directAgent={directAgent}
-            projectId={activeProjectId}
-            threadId={activeThreadId ?? ''}
-          />
+        {showComposer && activeProjectId && (
+          <>
+            {activeThreadId && (
+              <ComposerActivityDock projectId={activeProjectId} threadId={activeThreadId} />
+            )}
+            <ThreadComposer
+              key={`composer:${activeProjectId}/${directAgent?.id ?? activeThreadId ?? ''}`}
+              directAgent={directAgent}
+              projectId={activeProjectId}
+              threadId={activeThreadId ?? ''}
+            />
+          </>
         )}
       </div>
     </main>

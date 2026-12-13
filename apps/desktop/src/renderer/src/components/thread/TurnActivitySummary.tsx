@@ -1,24 +1,20 @@
 import type { Message } from '@cowoo/shared'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExecutionTraceFold } from './ExecutionTraceFold'
 import { formatDuration, formatTurnActivity } from './step-summary-formatter'
 
-export function TurnActivitySummary({
+export function LiveTurnSummary({
   message,
-  renderReply
+  renderReply,
+  identity,
+  controls
 }: {
   readonly message: Message
-  readonly renderReply: (text: string) => React.ReactNode
+  readonly renderReply: (text: string) => ReactNode
+  readonly identity: ReactNode
+  readonly controls: ReactNode
 }) {
-  if (message.status !== 'streaming') return <CompletedTurnSummary message={message} />
-  return <LiveTurnSummary message={message} renderReply={renderReply} />
-}
-
-function LiveTurnSummary({
-  message,
-  renderReply
-}: React.ComponentProps<typeof TurnActivitySummary>) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -31,6 +27,8 @@ function LiveTurnSummary({
       steps={message.steps}
       duration={formatDuration(now - message.createdAt)}
       renderReply={renderReply}
+      identity={identity}
+      controls={controls}
     />
   )
 }
