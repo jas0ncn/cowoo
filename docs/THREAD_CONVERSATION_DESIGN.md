@@ -30,7 +30,7 @@ flowchart LR
 * **Included vs. Excluded Content**:
   * Includes human messages (preserving readable attachment references for attachment-only messages) and every successfully published agent message, each carrying sender identity, publication time, and Markdown body.
   * Excludes internal thinking, raw tool arguments/results, intermediate native drafts, approval prompts, and synthetic routing notices.
-  * Each published message counts as one record even when consecutive sends from the same turn are visually grouped under one avatar in the UI.
+  * Each publication counts as one record and may carry a `reply_to` ID pointing to a public message in this thread.
 
 ### 1.2 Live Working Indicators in Current-Thread History
 
@@ -55,7 +55,7 @@ flowchart LR
    * Prose such as `ask @Bob about it` addresses Bob directly.
    * A **direct chat** always routes to its fixed agent, accepts ordinary messages without a mention, and cannot wake third-party agents.
 4. **Single-Commit Persistence & Queueing**:
-   * Cowoo saves the complete user message once when accepted—including when the first recipient is busy—and starts or queues exactly one turn for that message.
+   * Cowoo saves each desktop message once on acceptance. If the recipient is busy, Cowoo attempts native steering in send order. Accepted follow-ups share the current turn. Rejected input waits for a new turn. The original trigger remains stable across follow-ups.
    * The resolved first recipient, ordered distinct additional mentions, attachments, and turn options are preserved through queueing, retries, and agent renames after acceptance. Reloading or browsing history never replays routing.
    * Mention-based routing is the sole dispatch mechanism in task threads (with no separate assignee bar or legacy dispatch-mode setting).
 
@@ -66,7 +66,8 @@ flowchart LR
 ### 3.1 Per-Turn Orientation & User-Visible Output Rule
 
 * Each agent keeps an isolated session per thread and receives fresh orientation on every turn (including resumed sessions): its own identity, the thread's title and identifier, and currently contactable teammates (adapted in direct chats where no routable peers exist).
-* **Strict User-Visible Output Rule**: Only messages explicitly published by the agent reach the user and the public transcript. Internal assistant reasoning or unshared final answers are never delivered to the user. A progress update or a relay sent to a teammate does not fulfill an outstanding request for a user-facing answer—the agent must publish its final result explicitly before ending its turn.
+* **Strict User-Visible Output Rule**: Only messages explicitly published by the agent reach the user and the public transcript. Internal assistant reasoning or unshared final answers are never delivered to the user. An agent publishes any outstanding user-facing result before finishing. When another agent has already answered and no further work remains, the recipient may finish silently.
+* **Replies and follow-ups**. Group publications link to the original trigger by default. Agents can set `send_message.reply_to` to a different public message in the destination thread. A link carries no routing effect. Incorporate clarifications into the relevant deliverable and send a separate linked response for each independent request or progress question. Mention a teammate only when the result requires further action.
 
 ### 3.2 Multi-Recipient Relay Instruction
 
@@ -119,7 +120,7 @@ Agents can create a new task thread from within either a task thread or a direct
 
 ## 6. Visual Grouping, Activity Summaries & Stop Control
 
-* **Turn Grouping**: Adjacent publications from the same turn render under one agent avatar and name, each as its own Markdown block, while strictly preserving global publication order across teammates (for example, `Alice A1 → Bob B1 → Alice A2` renders as three distinct groups). This grouping stays identical across live updates, reloads, and page boundaries. Standalone handoff timeline cards are not shown; any pending guard approvals remain accessible inline on the affected mention.
+* **Publication order**. Each publication has an independent bubble and actions, including consecutive sends from one turn. Reply previews link back to the source without nesting earlier previews. Pending guard approvals stay accessible on the affected publication. The live activity rows sit after all publications. The first publication of a successful turn carries its completion summary and unread checkpoint. A standalone failure or cancellation uses completion time.
 * **Turn Activity Summary**:
   * Every turn with public replies or visible activity displays one localized summary line.
   * **While active**: Shows the current activity or thinking label alongside a live elapsed timer starting from `0s` (e.g., `Thinking · 0s`).
