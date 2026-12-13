@@ -131,6 +131,7 @@ const MessageQuoteSchema = z.object({
 export type MessageQuote = z.infer<typeof MessageQuoteSchema>
 
 export const MessageSchema = z.object({
+  replyToMessageId: z.string().min(1).optional(),
   quote: MessageQuoteSchema.optional(),
   id: z.string().min(1),
   threadId: z.string().min(1),

@@ -377,6 +377,7 @@ it('delivers a published relay while its sender is still running', async () => {
       {
         db: db.db,
         memoryStore: deps.memoryStore,
+        getActiveTurnTrigger: () => sent.userMessage!.id,
         onPublicDeliveriesCommitted: (id) => runner.dispatchPublishedMessages(id)
       },
       {
@@ -391,6 +392,7 @@ it('delivers a published relay while its sender is still running', async () => {
     )
     expect(published.isError).not.toBe(true)
     expect(runner.listThreadMessages(thread.id).find((m) => m.turnId === anchor.id)).toMatchObject({
+      replyToMessageId: sent.userMessage!.id,
       turnModel: 'started-model',
       turnPending: true
     })
@@ -398,6 +400,26 @@ it('delivers a published relay while its sender is still running', async () => {
     const input = recipient.mock.calls[0]![0].prompt
     expect(input).toContain(relayText)
     expect(input).not.toContain('Diagnose the issue')
+    const history = runner.listThreadMessages(thread.id)
+    const replyAsB = (reply_to: string) =>
+      executeCowooMcpTool(
+        { db: db.db, memoryStore: deps.memoryStore },
+        {
+          projectId: project.id,
+          threadId: thread.id,
+          agentId: agentB.id,
+          sourceMessageId: history.find((m) => m.turnAnchor && m.senderAgentId === agentB.id)!.id
+        },
+        'send_message',
+        { text: 'Checked.', reply_to }
+      )
+    expect((await replyAsB(anchor.id)).isError).toBe(true)
+    const assignment = history.find((m) => m.turnId === anchor.id)!
+    expect((await replyAsB(assignment.id)).isError).toBeFalsy()
+    expect(
+      runner.listThreadMessages(thread.id).find((m) => m.content === 'Checked.')?.replyToMessageId
+    ).toBe(assignment.id)
+    expect(runner.listThreadHandoffs(thread.id)).toHaveLength(1)
     expect(input).not.toContain('first mentioned agent')
     expect(runner.listThreadMessages(thread.id).find(({ id }) => id === anchor.id)?.status).toBe(
       'streaming'
@@ -413,6 +435,7 @@ it('delivers a published relay while its sender is still running', async () => {
     ).toBeFalsy()
     expect(runner.listThreadMessages(thread.id)).toContainEqual(
       expect.objectContaining({
+        replyToMessageId: sent.userMessage!.id,
         turnModel: 'started-model',
         content: relayText,
         turnId: anchor.id,

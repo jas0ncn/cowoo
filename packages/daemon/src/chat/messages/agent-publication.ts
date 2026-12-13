@@ -15,6 +15,7 @@ export function insertAgentPublication(
     now: number
     direct?: boolean
     standalone?: boolean
+    replyToMessageId?: string
     invocationId?: string
   },
   roster: readonly Pick<Agent, 'id' | 'name'>[]
@@ -24,6 +25,17 @@ export function insertAgentPublication(
   if (input.direct && target) throw new Error('Direct chats cannot wake other agents.')
   if (target?.id === agentId) throw new Error('An agent cannot wake itself.')
 
+  const replyToMessageId = input.replyToMessageId
+  if (
+    replyToMessageId &&
+    !db
+      .prepare(`SELECT 1 FROM messages WHERE thread_id = ? AND id = ?
+    AND turn_anchor = 0 AND status = 'done' AND (sender_type = 'user' OR
+    (sender_type = 'agent' AND trim(content) <> ''))`)
+      .get(threadId, replyToMessageId)
+  ) {
+    throw new Error('Invalid reply target in this thread.')
+  }
   const anchor = db.prepare('SELECT turn_model FROM messages WHERE id = ?').get(turnId)
   const message: Message = {
     id: randomUUID(),
@@ -33,6 +45,7 @@ export function insertAgentPublication(
     targetAgentId: null,
     ...(input.standalone ? {} : { turnId, turnPending: true }),
     ...(typeof anchor?.turn_model === 'string' && { turnModel: anchor.turn_model }),
+    ...(replyToMessageId && { replyToMessageId }),
     content: text,
     steps: [],
     status: 'done',

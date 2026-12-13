@@ -15,6 +15,7 @@ interface BranchMessageRow {
   readonly target_agent_id: string | null
   readonly recipient_agent_ids_json: string | null
   readonly content: string
+  readonly reply_to_message_id: string | null
   readonly quote_json: string | null
   readonly attachments_json: string
   readonly steps_json: string
@@ -101,7 +102,7 @@ export async function branchThreadFromMessage(
 
     const messages = db
       .prepare(
-        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine, quote_json
+        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine, reply_to_message_id, quote_json
          FROM messages
          WHERE thread_id = ? AND (created_at < ? OR (created_at = ? AND rowid <= ?))
          ORDER BY created_at ASC, rowid ASC`
@@ -115,8 +116,8 @@ export async function branchThreadFromMessage(
 
     const insertMessage = db.prepare(
       `INSERT INTO messages
-        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine, quote_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine, reply_to_message_id, quote_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
 
     // An overlapping turn may have more publications beyond this branch's timeline.
@@ -159,6 +160,7 @@ export async function branchThreadFromMessage(
         completeTurn ? msg.native_turn_id : null,
         completeTurn ? msg.checkpoint_sid : null,
         completeTurn ? msg.checkpoint_engine : null,
+        msg.reply_to_message_id ? (messageIdMap.get(msg.reply_to_message_id) ?? null) : null,
         quote ? JSON.stringify(quote) : null
       )
     }

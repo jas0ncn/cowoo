@@ -18,6 +18,14 @@ export const ThreadMessagesInput = CurrentThreadMessagesInput.extend({
 })
 export const PublishMessageInput = z.strictObject({
   text: PublicationTextSchema,
+  reply_to: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      'Public message ID in the destination thread. Defaults to the original group task. A reply alone never wakes anyone.'
+    ),
   thread_id: ThreadMessagesInput.shape.thread_id
     .optional()
     .describe('Destination task thread ID in the current project. Omit to publish here.')
@@ -97,6 +105,10 @@ export function executeThreadConversationTool(
       publication.text,
       destinationId === caller.threadId && Boolean(thread.direct_agent_id || thread.hidden),
       Math.max(Date.now(), active.created_at),
+      publication.reply_to ??
+        (destinationId === caller.threadId && !thread.direct_agent_id && !thread.hidden
+          ? deps.getActiveTurnTrigger?.(caller)
+          : undefined),
       invocationId
     )
   } else {
@@ -120,7 +132,7 @@ function readTranscript(
     throw new Error('Invalid thread history cursor.')
 
   const rows = db
-    .prepare(`SELECT m.id, m.sender_type, m.sender_agent_id, m.created_at, m.content, m.attachments_json,
+    .prepare(`SELECT m.id, m.reply_to_message_id, m.sender_type, m.sender_agent_id, m.created_at, m.content, m.attachments_json,
     m.rowid AS sequence, a.name AS sender_name FROM messages m
     LEFT JOIN agents a ON a.id = m.sender_agent_id
     WHERE m.thread_id = ? AND (m.created_at, m.rowid) < (?, ?) AND m.turn_anchor = 0
@@ -136,6 +148,7 @@ function readTranscript(
   const messages = page.toReversed().map((row) => ({
     kind: 'message' as const,
     message_id: row.id,
+    ...(row.reply_to_message_id && { reply_to: row.reply_to_message_id }),
     sender_type: row.sender_type,
     sender_agent_id: row.sender_agent_id,
     sender_name: row.sender_name,
@@ -172,6 +185,7 @@ function publishMessage(
   text: string,
   direct: boolean,
   now: number,
+  replyToMessageId?: string,
   invocationId?: string
 ) {
   const { db } = deps
@@ -203,6 +217,7 @@ function publishMessage(
         direct,
         now,
         standalone,
+        replyToMessageId,
         invocationId: standalone ? standaloneCallId : invocationId
       },
       roster

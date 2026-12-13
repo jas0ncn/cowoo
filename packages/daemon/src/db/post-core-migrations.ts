@@ -50,4 +50,9 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateAgentGrowth(db)
   migrateMessageQuotes(db)
   migrateConnectorNativeGroups(db)
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 42').get()) return
+    db.exec('ALTER TABLE messages ADD COLUMN reply_to_message_id TEXT')
+    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (42, ?)').run(Date.now())
+  })
 }
