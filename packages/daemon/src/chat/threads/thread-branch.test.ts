@@ -68,6 +68,7 @@ describe('branchThreadFromMessage', () => {
         ...createStreamingAgentMessage(thread.id, be.id, 101),
         turnAnchor: false,
         status: 'done' as const,
+        replyToMessageId: m1.id,
         content: 'BE answer'
       }
       const m3 = createUserMessage(thread.id, fe.id, 'Later question', 101)
@@ -92,6 +93,8 @@ describe('branchThreadFromMessage', () => {
       expect(branched!.directAgentId).toBeUndefined()
 
       const branchedMessages = listThreadMessagesFromDb(db.db, branched!.id)
+      expect(branchedMessages[1]?.replyToMessageId).toBe(branchedMessages[0]!.id)
+      expect(branchedMessages[1]?.replyToMessageId).not.toBe(m1.id)
       expect(branchedMessages.map((m) => m.content)).toEqual([
         'First question',
         'BE answer',

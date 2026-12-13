@@ -484,7 +484,7 @@ it('publishes from a direct conversation into an existing task thread and wakes 
     }
     const published = vi.fn()
     const dispatch = vi.fn((threadId: string) => runner.dispatchPublishedMessages(threadId))
-    const publish = (thread_id: string) =>
+    const publish = (thread_id: string, reply_to?: string) =>
       executeCowooMcpTool(
         {
           db: db.db,
@@ -494,7 +494,7 @@ it('publishes from a direct conversation into an existing task thread and wakes 
         },
         caller,
         'send_message',
-        { thread_id, text: '@BE Please verify the API.' },
+        { thread_id, reply_to, text: '@BE Please verify the API.' },
         'cross-thread-call'
       )
 
@@ -503,6 +503,7 @@ it('publishes from a direct conversation into an existing task thread and wakes 
     }
     expect(published).not.toHaveBeenCalled()
     expect(dispatch).not.toHaveBeenCalled()
+    expect((await publish(destination.id, request.userMessage!.id)).isError).toBe(true)
     const result = await publish(destination.id)
     expect(result.isError).not.toBe(true)
     expect(await publish(destination.id)).toEqual(result)
@@ -517,6 +518,7 @@ it('publishes from a direct conversation into an existing task thread and wakes 
       content: '@BE Please verify the API.'
     })
     expect(message?.turnId).toBeUndefined()
+    expect(message?.replyToMessageId).toBeUndefined()
     expect(repository.getThreadById(destination.id)?.lastCompletedAt).toBe(message?.completedAt)
     expect(runner.listThreadHandoffs(destination.id)).toMatchObject([
       { toAgentId: agentB.id, sourceMessageId: publishedId }
