@@ -10,7 +10,7 @@ export function MessageOriginBadge({ origin }: { readonly origin?: MessageOrigin
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/60 px-1.5 py-0.5 text-[10.5px] leading-none font-medium text-muted-foreground">
+        <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/60 px-1.5 py-0.5 text-[10.5px] leading-none font-medium">
           <ConnectorBrandIcon brand="feishu" className="size-2.5" />
           <span>{t('connectors.feishuShort', 'Feishu')}</span>
         </span>

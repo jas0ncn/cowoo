@@ -98,7 +98,7 @@ export const MessageActionBar = memo(function MessageActionBar({
   const timestampNode = (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="shrink-0 whitespace-nowrap cursor-default px-1 text-[11px] tabular-nums text-muted-foreground">
+        <span className="shrink-0 whitespace-nowrap cursor-default px-1 text-[11px] tabular-nums">
           {shortTime}
         </span>
       </TooltipTrigger>
@@ -109,7 +109,7 @@ export const MessageActionBar = memo(function MessageActionBar({
   return (
     <div
       className={cn(
-        'flex items-center gap-1.5 pb-1 -mt-1 -ml-1',
+        'flex items-center gap-1.5 pb-1 -mt-2 -ml-1 text-muted-foreground/85 dark:text-muted-foreground',
         isUser ? 'justify-end' : 'justify-start'
       )}
     >
@@ -119,7 +119,7 @@ export const MessageActionBar = memo(function MessageActionBar({
         </span>
       )}
 
-      {!isUser && message.status === 'done' && (completion || message.activity) && (
+      {!isUser && (completion || message.turnAnchor || message.activity) && (
         <CompletedTurnSummary message={completion ?? message} inline />
       )}
       {!isUser && timestampNode}

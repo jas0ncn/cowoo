@@ -15,7 +15,7 @@ export const MessageModelBadge = memo(function MessageModelBadge({
       <TooltipTrigger asChild>
         <span
           aria-label={description}
-          className="max-w-[12rem] cursor-default truncate px-1 text-[11px] text-muted-foreground"
+          className="max-w-[12rem] cursor-default truncate px-1 text-[11px]"
         >
           {label}
         </span>

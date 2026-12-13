@@ -29,16 +29,18 @@ export const TimelineMessage = memo(function TimelineMessage({
   if (!message) return null
   if (message.threadOrigin) return <ThreadOriginNotice origin={message.threadOrigin} />
 
-  const published = message.turnAnchor ? undefined : message
+  const showFooter =
+    message.status === 'error' ||
+    (!message.turnAnchor && message.status !== 'streaming' && (!message.turnPending || quoteKey))
 
   return (
     <>
       <MessageItem {...props} message={message} />
-      {published && published.status !== 'streaming' && (!published.turnPending || quoteKey) && (
+      {showFooter && (
         <MessageActionBar
           projectId={props.projectId}
           quoteKey={quoteKey}
-          message={published}
+          message={message}
           completion={publication ? first : undefined}
           isDirectChat={Boolean(props.isDirectChat)}
         />

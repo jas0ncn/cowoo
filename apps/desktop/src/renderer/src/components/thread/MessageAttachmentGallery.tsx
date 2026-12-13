@@ -63,7 +63,7 @@ const AttachmentThumb = memo(function AttachmentThumb({
 
   if (missing) {
     return (
-      <div className="flex h-20 min-w-[144px] max-w-[220px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-background/60 px-3 text-center">
+      <div className="flex size-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border bg-background/60 px-3 text-center">
         <ImageOff className="size-4 text-muted-foreground" />
         <p className="flex max-w-full items-baseline text-[11px] text-muted-foreground">
           <span className="truncate">{stem}</span>
@@ -77,7 +77,7 @@ const AttachmentThumb = memo(function AttachmentThumb({
   }
 
   if (!url) {
-    return <div className="h-28 w-28 animate-pulse rounded-xl border border-border bg-muted/60" />
+    return <div className="size-full animate-pulse rounded-md border border-border bg-muted/60" />
   }
 
   return (
@@ -85,7 +85,7 @@ const AttachmentThumb = memo(function AttachmentThumb({
       <button
         type="button"
         onClick={() => setPreviewOpen(true)}
-        className="group relative overflow-hidden rounded-md border border-border bg-background/60 transition hover:opacity-95 focus-visible:outline-2 focus-visible:outline-ring"
+        className="block size-full overflow-hidden rounded-md border border-border bg-background/60 transition hover:opacity-95 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <img
           src={url}
@@ -96,7 +96,7 @@ const AttachmentThumb = memo(function AttachmentThumb({
               height: event.currentTarget.naturalHeight
             })
           }}
-          className="max-h-48 max-w-[16rem] object-cover"
+          className="size-full object-cover"
         />
       </button>
       {previewOpen && size && (
@@ -122,9 +122,14 @@ export const MessageAttachmentGallery = memo(function MessageAttachmentGallery({
   const images = attachments.filter(isImageAttachment)
   if (images.length === 0) return null
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex w-[82%] flex-wrap justify-end gap-2">
       {images.map((attachment) => (
-        <AttachmentThumb key={attachment.id} threadId={threadId} attachment={attachment} />
+        <div
+          key={attachment.id}
+          className="aspect-4/3 w-36 max-w-[calc(50%-0.25rem)] only:max-w-full"
+        >
+          <AttachmentThumb threadId={threadId} attachment={attachment} />
+        </div>
       ))}
     </div>
   )

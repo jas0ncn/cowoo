@@ -1,5 +1,6 @@
 import { structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
+import { cn } from '@/lib/class-names'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar, agentToneClass } from '@/components/sidebar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
@@ -47,8 +48,9 @@ export const MessageItem = memo(function MessageItem({
     const attachments = message.attachments ?? []
 
     return (
-      <div data-message-id={message.id} className="flex justify-end py-2">
-        <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-brand-soft p-3 text-sm leading-relaxed text-foreground">
+      <div data-message-id={message.id} className="flex flex-col items-end gap-2 py-2">
+        <MessageAttachmentGallery threadId={message.threadId} attachments={attachments} />
+        <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-brand-soft p-3 text-sm leading-relaxed text-foreground empty:hidden">
           {message.steerStatus && (
             <span className="text-xs text-muted-foreground" role="status">
               {t(
@@ -66,7 +68,6 @@ export const MessageItem = memo(function MessageItem({
             threadId={message.threadId}
             refs={message.diffReferences ?? []}
           />
-          <MessageAttachmentGallery threadId={message.threadId} attachments={attachments} />
           <MessageFileAttachments
             projectId={projectId}
             threadId={message.threadId}
@@ -89,6 +90,7 @@ export const MessageItem = memo(function MessageItem({
     )
   }
 
+  const failed = message.status === 'error'
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
 
   return (
@@ -121,7 +123,7 @@ export const MessageItem = memo(function MessageItem({
               {t('agent.genericName', 'Agent')}
             </span>
           )}
-          {message.status === 'error' && (
+          {failed && (
             <span className="text-xs font-medium text-destructive">
               {t('workspace.error', 'Error')}
             </span>
@@ -139,9 +141,11 @@ export const MessageItem = memo(function MessageItem({
           />
         </div>
 
-        {message.senderType === 'agent' && (message.turnAnchor || message.status !== 'done') && (
-          <TurnActivitySummary message={message} renderReply={renderReply} />
-        )}
+        {message.senderType === 'agent' &&
+          !failed &&
+          (message.turnAnchor || message.status !== 'done') && (
+            <TurnActivitySummary message={message} renderReply={renderReply} />
+          )}
         {handoffs
           .filter(
             (handoff) =>
@@ -155,19 +159,20 @@ export const MessageItem = memo(function MessageItem({
             <PendingMentionDelivery key={handoff.id} id={handoff.id} threadId={message.threadId} />
           ))}
 
-        {message.content && (!message.turnAnchor || message.status === 'error') && (
+        {(failed || (message.content && !message.turnAnchor)) && (
           <div
-            className={
-              message.status === 'error'
-                ? 'select-text rounded-lg bg-destructive/5 px-3 py-2 text-sm text-destructive'
-                : 'w-fit min-w-0 max-w-full rounded-xl bg-muted/60 px-3 py-2.5'
-            }
+            className={cn(
+              'w-fit min-w-0 max-w-full rounded-xl px-3 py-2.5',
+              failed
+                ? 'chat-content select-text bg-destructive/10 text-sm leading-[1.6] text-destructive [overflow-wrap:anywhere]'
+                : 'bg-muted/60'
+            )}
           >
-            {message.status === 'error' ? (
+            {failed ? (
               message.resumeFailure ? (
                 <SessionResumeRetry engine={sender?.engine} message={message} />
               ) : (
-                message.content
+                <div className="whitespace-pre-wrap">{message.content || t('workspace.error')}</div>
               )
             ) : (
               <>

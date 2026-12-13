@@ -43,11 +43,13 @@ export function CompletedTurnSummary({ message, inline }: { message: Message; in
   const label = [summary, duration].filter(Boolean).join(' · ')
   return (
     <div
-      data-message-id={inline && message.turnAnchor ? message.id : undefined}
+      data-message-id={
+        inline && message.turnAnchor && message.status === 'done' ? message.id : undefined
+      }
       title={label}
       className={
         inline
-          ? 'min-w-0 truncate pl-1 text-[11px] text-muted-foreground tabular-nums'
+          ? 'min-w-0 truncate pl-1 text-[11px] tabular-nums'
           : 'text-[13px] text-muted-foreground tabular-nums'
       }
     >
