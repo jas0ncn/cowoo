@@ -2,6 +2,58 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.15.0] - 2026-12-13
+
+Changes since `v0.14.2`:
+
+### Features
+
+- **website:** match chat previews to desktop replies and the activity dock (eab18de)
+- **desktop:** group active agents above the composer and smooth quote navigation (9260415)
+- **daemon:** guide agents to answer distinct requests and skip redundant reports (a278553)
+- publish busy chat messages immediately and steer in order (d702725)
+- separate chat publications and keep live activity below messages (d1a8a1c)
+- link agent publications to public messages in the destination thread (b6ee497)
+- **desktop:** close the active workspace tab with a shortcut (036c6f0)
+- **desktop:** manage native Feishu group access (2a006a8)
+- **daemon:** route native Feishu group collaboration (500b477)
+- **connector:** add native Feishu group history support (5f56eae)
+- **desktop:** streamline Feishu connector setup and group controls (e0ff877)
+- **daemon:** route Chief Bot messages and refresh bot identities (786fd23)
+- expose Feishu bot identities (9c501dc)
+
+### Bug Fixes
+
+- suppress repeated replies and share headers across adjacent agent messages (8ded8a5)
+- **desktop:** highlight reply targets and order standalone activity by completion (3992736)
+- **daemon:** enforce workspace boundaries and reduce blocking scans (b08047a)
+- protect engine quota requests and retries (7780851)
+- **desktop:** keep force reload in packaged builds (f2be156)
+- **agent-engine:** kill the CLI when a sign-in status probe is aborted (ff9a4da)
+- **desktop:** place message source beside timestamp (323908f)
+
+### Performance
+
+- **desktop:** load settings on demand and improve checks (0896cca)
+- bound streaming queues and protect slow clients (085a4de)
+- **daemon:** serialize settings writes asynchronously (c761015)
+
+### Refactors
+
+- **daemon:** split agent growth storage by responsibility (aa89570)
+
+### Documentation
+
+- describe message replies, automatic steering and group collaboration (1596f9d)
+- describe the workspace tab close shortcut (c869c42)
+- describe native Feishu group collaboration (6484f65)
+- describe Feishu bot and group setup (1eced9e)
+
+### Styling
+
+- **desktop:** align image thumbnails, error bubbles and chat footers (c9e46fc)
+- **desktop:** align activity with timestamps and tighten chat markdown spacing (e979d35)
+
 ## [v0.14.2] - 2026-12-11
 
 Changes since `v0.14.1`:
