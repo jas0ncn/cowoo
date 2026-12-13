@@ -4,6 +4,11 @@ export function scrollToQuoteOffset(
   offset: number
 ) {
   const body = container?.querySelector(`[data-quote-source="${CSS.escape(messageId)}"]`)
+  const target = container?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)
+  target?.animate?.(
+    [{ backgroundColor: 'var(--brand-soft)' }, { backgroundColor: 'transparent' }],
+    { duration: 1400, easing: 'ease-out' }
+  )
   if (!container || !body) return
   const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT)
   let remaining = offset

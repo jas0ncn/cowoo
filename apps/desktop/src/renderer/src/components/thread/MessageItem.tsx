@@ -1,7 +1,7 @@
-import type { Agent, Message } from '@cowoo/shared'
+import { structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar, agentToneClass } from '@/components/sidebar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
 import { TurnActivitySummary } from './TurnActivitySummary'
 import { PendingMentionDelivery } from './PublishedMention'
@@ -113,7 +113,7 @@ export const MessageItem = memo(function MessageItem({
             <AgentContactPopover agent={sender} threadId={message.threadId}>
               <button
                 type="button"
-                className="text-sm font-semibold text-foreground underline-offset-2 transition hover:underline"
+                className={`text-sm font-semibold underline-offset-2 transition hover:underline ${agentToneClass(sender)}`}
               >
                 {sender.name}
               </button>
@@ -144,19 +144,18 @@ export const MessageItem = memo(function MessageItem({
         {message.senderType === 'agent' && !message.turnId && (
           <TurnActivitySummary message={message} renderReply={renderReply} />
         )}
-        {!message.turnId &&
-          handoffs
-            .filter(
-              (handoff) =>
-                handoff.sourceMessageId === message.id && handoff.status === 'pending_confirm'
-            )
-            .map((handoff) => (
-              <PendingMentionDelivery
-                key={handoff.id}
-                id={handoff.id}
-                threadId={message.threadId}
-              />
-            ))}
+        {handoffs
+          .filter(
+            (handoff) =>
+              handoff.sourceMessageId === message.id &&
+              handoff.status === 'pending_confirm' &&
+              !structuredAgentMentions(message.content).some(
+                ({ name }) => agentsByLowerName.get(name.toLowerCase())?.id === handoff.toAgentId
+              )
+          )
+          .map((handoff) => (
+            <PendingMentionDelivery key={handoff.id} id={handoff.id} threadId={message.threadId} />
+          ))}
 
         {message.content && (!message.turnAnchor || message.status === 'error') && (
           <div

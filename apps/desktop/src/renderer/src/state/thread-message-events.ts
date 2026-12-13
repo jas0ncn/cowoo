@@ -76,6 +76,7 @@ export function applyDaemonMessageEvents<T extends MessageEventsSlice>(
         : event.message
     batch.orderChanged ||=
       previous?.status !== message.status ||
+      previous?.completedAt !== message.completedAt ||
       previous?.createdAt !== message.createdAt ||
       isSilentCompletedTurn(previous) !== isSilentCompletedTurn(message)
     batch.messages[position] = message

@@ -635,6 +635,17 @@ it('keeps publications separate and moves only live activity below incoming mess
   ).toEqual([['a1'], ['a2'], ['b1'], ['user'], ['a3'], ['a'], ['b']])
 })
 
+it('keeps a late failure below the user message that arrived during work', () => {
+  const messages = [
+    makeMessage({ id: 'failed', turnAnchor: true, status: 'error', completedAt: 3000 }),
+    makeMessage({ id: 'user', senderType: 'user', createdAt: 2000, status: 'done' })
+  ]
+  expect(groupTimelineMessages(messageOrder(messages)).map((row) => row[0]?.id)).toEqual([
+    'user',
+    'failed'
+  ])
+})
+
 it('hides duration-only completed turns on reload while retaining visible activity and controls', () => {
   const emptyTurn = makeMessage({ id: 'empty', turnAnchor: true, status: 'done' })
   const activity = createTurnActivity()

@@ -2,7 +2,14 @@ import type { Message } from '@cowoo/shared'
 
 type TimelineEntry = Pick<
   Message,
-  'id' | 'status' | 'createdAt' | 'turnId' | 'turnAnchor' | 'senderType' | 'threadOrigin'
+  | 'id'
+  | 'status'
+  | 'completedAt'
+  | 'createdAt'
+  | 'turnId'
+  | 'turnAnchor'
+  | 'senderType'
+  | 'threadOrigin'
 > & {
   messageIndex: number
   isSilentTurn: boolean
@@ -47,6 +54,12 @@ export function groupTimelineMessages(
     if (anchor) completed.delete(anchor.id)
     groups.push(anchor ? [anchor, entry] : [entry])
   }
+  // Standalone failure and activity rows belong where work finished.
+  function rowTime(row: TimelineEntry[]) {
+    const last = row.at(-1)!
+    return last.turnAnchor ? (last.completedAt ?? last.createdAt) : last.createdAt
+  }
+  groups.sort((a, b) => rowTime(a) - rowTime(b))
   return groups.concat(live)
 }
 const orders = new WeakMap<readonly Message[], TimelineEntry[]>()
@@ -57,6 +70,7 @@ export function messageOrder(messages: readonly Message[]) {
     order = messages.map((message, messageIndex) => ({
       id: message.id,
       status: message.status,
+      completedAt: message.completedAt,
       createdAt: message.createdAt,
       turnId: message.turnId,
       turnAnchor: message.turnAnchor,
