@@ -144,7 +144,7 @@ describe('Cowoo MCP tool executor', () => {
     }
   })
 
-  it('publishes once across MCP retries and queues the addressed teammate', async () => {
+  it('queues one handoff for retries and consecutive identical calls, then delivers new work', async () => {
     const { cowooDb, memoryStore, fe, be, feCaller, builtinCaller } = createFixture()
     try {
       cowooDb.db
@@ -164,8 +164,13 @@ describe('Cowoo MCP tool executor', () => {
       expect(first.isError).not.toBe(true)
       expect(await publish(text, 'call-1')).toEqual(first)
       expect(queued).toHaveLength(1)
-      expect(await publish(text, 'call-2')).not.toEqual(first)
-      expect(queued).toHaveLength(2)
+      expect(await publish(text, 'call-2')).toEqual(first)
+      expect(queued).toHaveLength(1)
+      expect(
+        cowooDb.db
+          .prepare('SELECT COUNT(*) AS n FROM messages WHERE turn_id = ?')
+          .get(feCaller.sourceMessageId)?.n
+      ).toBe(1)
 
       const row = cowooDb.db
         .prepare('SELECT from_agent_id, to_agent_id, status FROM handoff_events WHERE id = ?')
@@ -173,7 +178,9 @@ describe('Cowoo MCP tool executor', () => {
       expect(row).toMatchObject({ from_agent_id: fe.id, to_agent_id: be.id, status: 'queued' })
       expect((await publish('<mention>@FE<mention> Loop', 'call-3')).isError).toBe(true)
       expect((await publish('Check with @BE', 'call-4')).isError).not.toBe(true)
-      expect(queued).toHaveLength(3)
+      expect(queued).toHaveLength(2)
+      expect(await publish(text, 'call-1')).toEqual(first)
+      expect(queued).toHaveLength(2)
 
       // Both task-thread specialists and the coordinator can provision worktrees on demand.
       expect(
