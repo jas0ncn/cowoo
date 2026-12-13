@@ -2,6 +2,14 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.15.1] - 2026-12-13
+
+Changes since `v0.15.0`:
+
+### Tests
+
+- **daemon:** verify duplicate publications queue only one handoff (64c9aa9)
+
 ## [v0.15.0] - 2026-12-13
 
 Changes since `v0.14.2`:
