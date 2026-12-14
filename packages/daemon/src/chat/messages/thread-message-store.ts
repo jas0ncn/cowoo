@@ -79,13 +79,15 @@ export function listThreadMessagesFromDb(
 export function listThreadMessagePage(
   db: DatabaseSync,
   threadId: string,
-  [createdAt, rowId]: ThreadMessageCursor = [0, 0]
+  [createdAt, rowId]: ThreadMessageCursor = [0, 0],
+  excludeTurnAnchors = false
 ): ThreadMessagesPage {
   const pageSize = 100
   const rows = db
     .prepare(
       `SELECT *, rowid AS message_rowid FROM messages
      WHERE thread_id = ? AND (created_at, rowid) > (?, ?)
+       ${excludeTurnAnchors ? 'AND turn_anchor = 0' : ''}
      ORDER BY created_at, rowid LIMIT ?`
     )
     .all(threadId, createdAt, rowId, pageSize + 1) as unknown as Array<

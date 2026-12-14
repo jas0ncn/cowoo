@@ -1,5 +1,5 @@
 import { MessageArtifactCards } from './MessageArtifactCards'
-import { structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
+import { CHIEF_AGENT_ID, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
 import { cn } from '@/lib/class-names'
 import { useTranslation } from 'react-i18next'
@@ -21,7 +21,7 @@ import { MessageDiffRefCards } from './MessageDiffRefCards'
 import { useThreadMessageMarkdown } from './use-thread-message-markdown'
 
 interface MessageItemProps {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly message: Message
   readonly agentsById: ReadonlyMap<string, Agent>
   readonly agentsByLowerName: ReadonlyMap<string, Agent>
@@ -53,6 +53,8 @@ export const MessageItem = memo(function MessageItem({
   )
 
   if (userMarkdown) {
+    const workspace = projectId ? { projectId, threadId: message.threadId } : null
+
     return (
       <div data-message-id={message.id} className="flex flex-col items-end gap-2 pt-2 pb-2.5">
         <MessageUserAttachments projectId={projectId} message={message} />
@@ -70,15 +72,12 @@ export const MessageItem = memo(function MessageItem({
             </span>
           )}
           {message.quote && <MessageQuoteCard threadId={message.threadId} quote={message.quote} />}
-          <MessageDiffRefCards
-            projectId={projectId}
-            threadId={message.threadId}
-            refs={message.diffReferences ?? []}
-          />
-          <MarkdownCommentChips
-            comments={userMarkdown.comments}
-            workspace={{ projectId, threadId: message.threadId }}
-          />
+          {workspace && (
+            <>
+              <MessageDiffRefCards {...workspace} refs={message.diffReferences ?? []} />
+              <MarkdownCommentChips comments={userMarkdown.comments} workspace={workspace} />
+            </>
+          )}
           {userMarkdown.text && (
             <div
               data-quote-source={message.id}
@@ -95,7 +94,11 @@ export const MessageItem = memo(function MessageItem({
   const failed = message.status === 'error'
   const working = activity !== 'idle'
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
-  const agentName = sender?.name ?? t('agent.genericName', 'Agent')
+  const agentName =
+    sender?.name ??
+    (message.senderAgentId === CHIEF_AGENT_ID
+      ? t('chief.name', 'Chief')
+      : t('agent.genericName', 'Agent'))
   const identity = sender ? (
     <AgentContactPopover agent={sender} threadId={message.threadId}>
       <button
@@ -180,7 +183,7 @@ export const MessageItem = memo(function MessageItem({
             )}
           >
             {failed ? (
-              message.resumeFailure ? (
+              projectId && message.resumeFailure ? (
                 <SessionResumeRetry engine={sender?.engine} message={message} />
               ) : (
                 <div className="whitespace-pre-wrap">{message.content || t('workspace.error')}</div>

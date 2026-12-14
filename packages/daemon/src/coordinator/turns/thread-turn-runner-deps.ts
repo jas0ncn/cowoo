@@ -6,7 +6,12 @@ import {
   type EngineNodeExecutableResolver
 } from '@cowoo/agent-engine'
 import type { TurnMcpCredentials } from '../../mcp/turn-mcp-credentials.js'
-import type { DaemonWsEvent, EngineKind, PendingConnectorAuthInteraction } from '@cowoo/shared'
+import type {
+  DaemonWsEvent,
+  EngineKind,
+  Message,
+  PendingConnectorAuthInteraction
+} from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { compactHistoricalTurnSteps } from '../../db/migrate-thread-conversation.js'
 import type { ProjectRepository } from '../../db/project-repository.js'
@@ -42,6 +47,10 @@ export interface ThreadTurnRunnerDeps {
   readonly engineQuotaService?: EngineQuotaService
   readonly browserStore?: BrowserStore
   readonly sessionContextService?: SessionContextService
+  readonly onChiefTurnFinished?: (messageId: string) => void
+  /** Private inquiry sessions run read-only: approvals are denied, nothing is distilled. */
+  readonly isPrivateInquiryThread?: (threadId: string) => boolean
+  readonly onTurnFinished?: (threadId: string, messageId: string, status: Message['status']) => void
   readonly onNativeSessionRecorded?: (nativeSessionId: string) => void
   readonly getDaemonUrl: () => string
   readonly daemonToken: string

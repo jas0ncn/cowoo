@@ -11,6 +11,7 @@ import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
 import { hasUserMessagesInThread } from '../../chat/threads/thread-title.js'
 import { AgentMemoryStore } from '../../agents/agent-memory-store.js'
+import { UserProfileStore } from '../../chief/user-profile-store.js'
 import { resolveCowooPaths, threadWorkspaceDir } from '../../paths/cowoo-paths.js'
 import {
   createStreamingAgentMessage,
@@ -1391,6 +1392,8 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
       nativeGroupBotId: bot.id
     } as const
     saveAgentSessionHandle(db.db, ownerId, agent, 'owner-only')
+    await new UserProfileStore(deps.paths).write({ kind: 'owner' }, '- Lead with conclusions.')
+
     const input = await buildThreadTurnInput(
       { ...deps, turnMcpCredentials: credentials },
       {
@@ -1406,6 +1409,7 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
     )
     expect(input.permissionMode).toBe('ask')
     expect(input.resumeHandle).toBeUndefined()
+    expect(input.systemContext).not.toContain('Lead with conclusions.')
     await expect(
       buildThreadTurnInput(
         { ...deps, turnMcpCredentials: credentials },

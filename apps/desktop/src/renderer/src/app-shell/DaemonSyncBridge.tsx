@@ -1,5 +1,5 @@
 import { applyArtifactUpdate } from '@/state/thread-artifacts-store'
-import type { DaemonWsEvent } from '@cowoo/shared'
+import { CHIEF_THREAD_ID, type DaemonWsEvent } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
 import { BrowserSyncBridge } from '@/app-shell/BrowserSyncBridge'
 import {
@@ -125,6 +125,12 @@ export function DaemonSyncBridge() {
           useThreadStatusStore
             .getState()
             .handleAgentUpdated(event.agent, useWorkspaceStore.getState().daemon)
+        } else if (event.kind === 'project_created') {
+          useWorkspaceStore.setState((state) =>
+            state.projects.some(({ id }) => id === event.project.id)
+              ? state
+              : { projects: [event.project, ...state.projects] }
+          )
         } else if (event.kind === 'project_agents_reordered') {
           applyProjectAgentOrder(event.projectId, event.agentIds)
         } else if (event.kind === 'engine_quota_updated') {
@@ -132,7 +138,7 @@ export function DaemonSyncBridge() {
         } else if (event.kind === 'engine_models_updated') {
           useEngineSettingsStore.getState().setRefreshedCatalog(event.catalog)
         } else if (event.kind === 'thread_updated') {
-          upsertThread(event.thread)
+          if (event.thread.id !== CHIEF_THREAD_ID) upsertThread(event.thread)
         } else if (event.kind === 'thread_deleted') {
           useWorkspaceStore.getState().removeThread(event.projectId, event.threadId)
         } else if (event.kind === 'thread_status_changed') {

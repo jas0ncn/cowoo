@@ -15,7 +15,7 @@ import {
 import { ConnectorAuthInteractionCard } from './ConnectorAuthInteractionCard'
 
 interface InteractionBannerDockProps {
-  readonly projectId: string
+  readonly projectId?: string
   readonly threadId: string
 }
 
@@ -29,7 +29,9 @@ export const InteractionBannerDock = memo(function InteractionBannerDock({
   )
   const busyRequestId = useThreadInteractionsStore((s) => s.busyRequestId)
   const respond = useThreadInteractionsStore((s) => s.respond)
-  const agents = useWorkspaceStore((s) => s.agentsByProject[projectId] ?? EMPTY_AGENTS)
+  const agents = useWorkspaceStore(
+    (s) => (projectId ? s.agentsByProject[projectId] : undefined) ?? EMPTY_AGENTS
+  )
 
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null)
   const [draftsByRequestId, setDraftsByRequestId] = useState<Record<string, AskUserDraft>>({})

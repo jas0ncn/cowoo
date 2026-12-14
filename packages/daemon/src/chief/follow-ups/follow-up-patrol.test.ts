@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest'
+import { parseFollowUps } from './follow-up-document.js'
+import { FollowUpPatrol, type PatrolReviewer, type WorkChange } from './follow-up-patrol.js'
+import { InMemoryFollowUpStateStorage } from './follow-up-state.js'
+
+const local = (y: number, mo: number, d: number, h = 0, mi = 0): number =>
+  new Date(y, mo - 1, d, h, mi).getTime()
+
+function setup(
+  opts: { md?: () => string; changes?: () => WorkChange[]; failReads?: { n: number } } = {}
+) {
+  const clock = { t: local(2026, 3, 2, 10) }
+  const storage = new InMemoryFollowUpStateStorage()
+  const reviews: string[][] = []
+  const sent: string[] = []
+  const reviewer: PatrolReviewer = {
+    async review(input) {
+      reviews.push(input.dueItems.map((i) => i.id))
+      for (const i of input.dueItems)
+        if (await input.claimAction(`nudge:${i.dueKey}`)) sent.push(i.id)
+      return { summary: 'ok' }
+    }
+  }
+  const reads = { pages: 0 }
+  const seq = { n: 5 }
+  const patrol = new FollowUpPatrol({
+    storage,
+    settings: async () => ({ enabled: true, schedule: '0 9 * * *' }),
+    readFollowUps: async () => opts.md?.() ?? '',
+    upperBound: () => seq.n,
+    changes: {
+      async readPage(range) {
+        reads.pages++
+        if (opts.failReads && opts.failReads.n > 0) {
+          opts.failReads.n--
+          throw new Error('read down')
+        }
+        return { changes: opts.changes?.() ?? [], nextAfter: range.through, done: true }
+      }
+    },
+    reviewer,
+    now: () => clock.t
+  })
+  return { clock, patrol, reviews, sent, storage, reads, seq }
+}
+
+describe('parseFollowUps', () => {
+  it('derives stable ids, due time and pause from editable markdown', () => {
+    const items = parseFollowUps(
+      '# Open\n\n## Launch 1.4\n- Next: 2026-03-03 16:00 +08:00 check reply\n\n## Old\n- Paused: waiting\n- Next: 2026-03-01 09:00Z\n\n## Launch 1.4\n- Next: soon'
+    )
+    expect(items.map((i) => i.id)).toEqual(['launch-1-4', 'old', 'launch-1-4-2'])
+    expect(items[0]!.dueAt).toBe(Date.parse('2026-03-03T16:00:00+08:00'))
+    expect(items[0]!.dueAmbiguous).toBe(false)
+    expect(items[1]!.dueAt).toBeNull()
+    expect(items[2]!.dueAt).toBeNull()
+  })
+
+  it('treats date-only and zoneless times as ambiguous local times', () => {
+    const [item] = parseFollowUps('## A\n- 下一步: 2026-03-03 查看')
+    expect(item!.dueAt).toBe(local(2026, 3, 3, 9))
+    expect(item!.dueAmbiguous).toBe(true)
+  })
+})
+
+describe('FollowUpPatrol', () => {
+  it('ends without reviewing when nothing changed and nothing is due', async () => {
+    const t = setup()
+    await t.patrol.tick() // initializes
+    t.clock.t = local(2026, 3, 3, 9, 1)
+    const rec = await t.patrol.tick()
+    expect(rec?.outcome).toBe('skipped_no_work')
+    expect(t.reviews).toHaveLength(0)
+    expect((await t.patrol.status()).checkedThrough).toBe(5)
+    expect(await t.patrol.tick()).toBeNull()
+  })
+
+  it('merges missed slots after sleep into one catch-up run', async () => {
+    const t = setup({ changes: () => [{ ref: 'm1', projectId: 'p' }] })
+    await t.patrol.tick()
+    t.clock.t = local(2026, 3, 9, 12) // a week asleep
+    await t.patrol.tick()
+    expect(t.reviews).toHaveLength(1)
+    expect(await t.patrol.tick()).toBeNull()
+  })
+
+  it('reminds a due item once and not before its reply deadline', async () => {
+    const md = '## X\n- Next: 2026-03-02 16:00 +08:00'
+    const due = Date.parse('2026-03-02T16:00:00+08:00')
+    const t = setup({ md: () => md })
+    await t.patrol.tick()
+    expect(await t.patrol.nextWakeAt()).toBeLessThanOrEqual(due)
+    t.clock.t = due + 1000
+    await t.patrol.tick()
+    await t.patrol.tick()
+    expect(t.sent).toEqual(['x'])
+    expect(t.reviews.filter((r) => r.length)).toHaveLength(1)
+  })
+
+  it('does not renudge before a reply deadline, then nudges again after it', async () => {
+    const md = '## X\n- Next: 2026-03-02 11:00'
+    const t = setup({ md: () => md })
+    const sent: string[] = []
+    ;(t.patrol as unknown as { deps: { reviewer: PatrolReviewer } }).deps.reviewer.review = async (
+      i
+    ) => {
+      for (const d of i.dueItems) sent.push(d.id)
+      await i.setReplyDeadline('x', t.clock.t + 3_600_000)
+      return { summary: 'asked' }
+    }
+    await t.patrol.tick()
+    t.clock.t = local(2026, 3, 2, 11, 5)
+    await t.patrol.tick()
+    t.clock.t = local(2026, 3, 2, 11, 30)
+    await t.patrol.tick()
+    expect(sent).toEqual(['x'])
+    t.clock.t = local(2026, 3, 2, 12, 10)
+    await t.patrol.tick()
+    expect(sent).toEqual(['x', 'x'])
+  })
+
+  it('retries failures with the same frozen range and backoff, without losing changes', async () => {
+    const failReads = { n: 1 }
+    const t = setup({ changes: () => [{ ref: 'm', projectId: 'p' }], failReads })
+    await t.patrol.tick()
+    t.clock.t = local(2026, 3, 3, 9, 1)
+    const failed = await t.patrol.tick()
+    expect(failed?.outcome).toBe('failed')
+    expect(await t.patrol.tick()).toBeNull() // backoff
+    t.clock.t += 6 * 60_000
+    const ok = await t.patrol.tick()
+    expect(ok?.outcome).toBe('completed')
+    expect(ok?.range).toEqual(failed?.range)
+    expect(ok?.range.through).toBe(5)
+    expect((await t.patrol.status()).failure).toBeNull()
+  })
+
+  it('dedupes reports and merges them into one run', async () => {
+    const t = setup()
+    await t.patrol.tick()
+    const r = {
+      id: 'r1',
+      projectId: 'p',
+      threadLink: 'cowoo-thread:p/t',
+      facts: 'slip',
+      impact: 'x'
+    }
+    expect(await t.patrol.report(r)).toBe('accepted')
+    expect(await t.patrol.report(r)).toBe('duplicate')
+    await t.patrol.tick()
+    expect(t.reviews).toHaveLength(1)
+    expect(await t.patrol.tick()).toBeNull()
+  })
+
+  it('serializes concurrent ticks so actions are not duplicated', async () => {
+    const t = setup({ md: () => '## X\n- Next: 2026-03-02 09:00' })
+    await Promise.all([t.patrol.tick(), t.patrol.tick(), t.patrol.tick()])
+    expect(t.sent).toEqual(['x'])
+  })
+})
+
+describe('frozen sequence range', () => {
+  it('retries with the sequence frozen at start, then picks up later changes next run', async () => {
+    const failReads = { n: 1 }
+    const t = setup({ changes: () => [{ ref: 'm', projectId: 'p' }], failReads })
+    await t.patrol.tick()
+    t.clock.t = local(2026, 3, 3, 9, 1)
+    const failed = await t.patrol.tick()
+    t.seq.n = 9 // new work lands while the run is failing
+    t.clock.t += 6 * 60_000
+    const ok = await t.patrol.tick()
+    expect(ok?.range).toEqual({ after: 0, through: 5 })
+    expect(failed?.range).toEqual(ok?.range)
+    expect((await t.patrol.status()).checkedThrough).toBe(5)
+    t.clock.t = local(2026, 3, 4, 9, 1)
+    expect((await t.patrol.tick())?.range).toEqual({ after: 5, through: 9 })
+  })
+})

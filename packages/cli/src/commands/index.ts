@@ -3,6 +3,7 @@ import { AGENT_COMMANDS } from './agent.js'
 import { ATTACHMENT_COMMANDS } from './attachment.js'
 import { AUTOMATION_COMMANDS } from './automation.js'
 import { BROWSER_COMMANDS } from './browser.js'
+import { CHIEF_COMMANDS } from './chief.js'
 import { CHANNEL_COMMANDS } from './channel.js'
 import { CONNECTOR_COMMANDS } from './connector.js'
 import { DISCUSSION_COMMANDS } from './discussion.js'
@@ -30,5 +31,6 @@ export const ALL_CLI_COMMANDS: readonly CliCommandSpec[] = [
   ...AUTOMATION_COMMANDS,
   ...CONNECTOR_COMMANDS,
   ...CHANNEL_COMMANDS,
+  ...CHIEF_COMMANDS,
   ...BROWSER_COMMANDS
 ]

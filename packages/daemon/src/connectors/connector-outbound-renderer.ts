@@ -4,7 +4,13 @@ import {
   type BotCredentials,
   type ConnectorProviderAdapter
 } from '@cowoo/connector'
-import type { ConnectorProviderId, DaemonWsEvent, Message, PendingInteraction } from '@cowoo/shared'
+import {
+  CHIEF_AGENT_ID,
+  type ConnectorProviderId,
+  type DaemonWsEvent,
+  type Message,
+  type PendingInteraction
+} from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
 import {
@@ -107,10 +113,14 @@ export class ConnectorOutboundRenderer {
         this.onMessageUpdated(event.message)
         break
       case 'handoff_updated':
-        void dispatchHandoffNotification(this.dispatchDeps, event.handoff)
+        if (event.handoff.fromAgentId !== CHIEF_AGENT_ID)
+          void dispatchHandoffNotification(this.dispatchDeps, event.handoff)
         break
       case 'interaction_requested':
-        if (event.interaction.kind !== 'connector_auth') {
+        if (
+          event.interaction.kind !== 'connector_auth' &&
+          !this.isChiefRelayMessage(event.interaction.messageId)
+        ) {
           this.deps.onInteractionRequested?.(event.interaction)
           void dispatchInteractionPrompt(this.dispatchDeps, event.interaction)
         }
@@ -145,6 +155,9 @@ export class ConnectorOutboundRenderer {
       return
     }
 
+    // Chief's approved card has its own sender and durable delivery state.
+    if (message.senderAgentId === CHIEF_AGENT_ID || this.isChiefRelayMessage(message.id)) return
+
     if (message.senderType === 'agent' && message.status === 'streaming' && message.senderAgentId) {
       this.startTurnTracking(message)
       return
@@ -159,6 +172,17 @@ export class ConnectorOutboundRenderer {
     ) {
       void this.handleAgentPublication(message)
     }
+  }
+
+  private isChiefRelayMessage(messageId: string): boolean {
+    return Boolean(
+      this.deps.db
+        .prepare(`SELECT 1 FROM messages m
+      JOIN handoff_events h ON h.id = COALESCE(m.relay_id,
+        (SELECT relay_id FROM messages WHERE id = m.turn_id))
+      WHERE m.id = ? AND h.from_agent_id = ?`)
+        .get(messageId, CHIEF_AGENT_ID)
+    )
   }
 
   private startTurnTracking(message: Message): void {

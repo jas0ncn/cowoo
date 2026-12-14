@@ -13,6 +13,7 @@ export type SettingsSectionId =
   | 'notifications'
   | 'privacy'
   | 'engines'
+  | 'chief'
   | 'agentAccounts'
   | 'skills'
   | 'growth'

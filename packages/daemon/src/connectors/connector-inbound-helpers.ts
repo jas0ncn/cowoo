@@ -322,6 +322,7 @@ export function authorizeInboundSender(input: {
   readonly connectorRepo: ConnectorRepository
   readonly broadcast: (event: DaemonWsEvent) => void
   readonly msg: NormalizedInboundMessage
+  readonly preserveOpenId?: boolean
 }): ReturnType<ConnectorRepository['ensureProvider']> | null {
   const { connectorRepo, broadcast, msg } = input
   const providerState = connectorRepo.ensureProvider(msg.provider)
@@ -333,6 +334,7 @@ export function authorizeInboundSender(input: {
   )
   if (!isAuthorized) return null
   if (
+    !input.preserveOpenId &&
     msg.senderUnionId &&
     msg.senderOpenId &&
     connectorRepo.upgradeAllowlistOpenIdToUnionId(msg.provider, msg.senderOpenId, msg.senderUnionId)

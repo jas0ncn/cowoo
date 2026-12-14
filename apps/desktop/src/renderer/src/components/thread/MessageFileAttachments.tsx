@@ -12,6 +12,7 @@ import { isDesktopHtmlBrowserAvailable } from '@/components/files/html-browser-l
 import { useOpenHtmlInBrowser } from '@/components/files/use-open-html-in-browser'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useUiShellStore } from '@/state/ui-shell-store'
+import { conversationApiPath } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import {
   fileAttachmentIcon,
@@ -31,7 +32,7 @@ async function fetchAttachmentMeta(
   const daemon = useWorkspaceStore.getState().daemon
   if (!daemon) return null
   const res = await fetch(
-    `http://${daemon.host}:${daemon.port}/api/threads/${threadId}/attachments/${attachmentId}/meta`,
+    `http://${daemon.host}:${daemon.port}${conversationApiPath(threadId)}/attachments/${attachmentId}/meta`,
     { headers: { Authorization: `Bearer ${daemon.token}` } }
   )
   if (!res.ok) return null
@@ -43,7 +44,7 @@ const MessageFileCard = memo(function MessageFileCard({
   threadId,
   attachment
 }: {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly threadId: string
   readonly attachment: MessageFileAttachment
 }) {
@@ -53,12 +54,16 @@ const MessageFileCard = memo(function MessageFileCard({
   const { stem, ext } = splitFileName(attachment.name)
   const TypeIcon = fileAttachmentIcon(attachment.name)
   const Icon = missing ? FileWarning : TypeIcon
-  const previewable = attachment.isText === true && attachment.size <= MAX_PREVIEWABLE_TEXT_BYTES
+  const previewable =
+    Boolean(projectId) &&
+    attachment.isText === true &&
+    attachment.size <= MAX_PREVIEWABLE_TEXT_BYTES
   const isHtml = isLocalHtmlFilePath(attachment.name)
-  const canOpenInBrowser = isHtml && isDesktopHtmlBrowserAvailable()
+  const canOpenInBrowser = Boolean(projectId) && isHtml && isDesktopHtmlBrowserAvailable()
   const revealLabel = t(revealLabelKey(window.cowooDesktop?.platform), 'Reveal in Finder')
 
   async function launchHtmlInBrowser(): Promise<void> {
+    if (!projectId) return
     const meta = await fetchAttachmentMeta(threadId, attachment.id)
     if (!meta) {
       setMissing(true)
@@ -83,7 +88,7 @@ const MessageFileCard = memo(function MessageFileCard({
       setMissing(true)
       return
     }
-    if (previewable) {
+    if (projectId && previewable) {
       useUiShellStore.getState().openTool({
         kind: 'file',
         projectId,
@@ -186,7 +191,7 @@ export const MessageFileAttachments = memo(function MessageFileAttachments({
   threadId,
   attachments
 }: {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly threadId: string
   readonly attachments: readonly MessageAttachment[]
 }) {

@@ -11,6 +11,8 @@ import {
 import type { TurnCallerContext, TurnGrant } from '../auth/turn-credentials.js'
 import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import { inspectGlobalCliInstall, installGlobalCliSymlink } from '../cli/cli-path-installer.js'
+import { isChiefScope } from '../chief/chief-identity.js'
+import { PrivateInquiryStore } from '../chief/private-inquiry-store.js'
 import { isHiddenThread } from '../connectors/connector-native-group-visibility.js'
 import type { LocalApprovalRequest } from '../coordinator/turns/pending-interaction-registry.js'
 import { isDirectThread, isProjectManager } from '../mcp/cowoo-mcp-caller.js'
@@ -80,6 +82,8 @@ export function buildAgentPolicyEvalContext(
     isManager: isProjectManager(db, caller),
     isDirect: isDirectThread(db, caller.threadId),
     isHidden: isHiddenThread(db, caller.threadId),
+    isChiefSession:
+      isChiefScope(caller) || new PrivateInquiryStore(db).isPrivateThread(caller.threadId),
     isCollaborator: grant.origin?.senderTrustTier === 'collaborator',
     isRemoteOrigin: Boolean(grant.origin) || hasRemoteUserOrigin(db, caller),
     isActiveTurn: isTurnAnchorStreaming(db, caller),

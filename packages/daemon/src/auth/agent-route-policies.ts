@@ -8,6 +8,20 @@ import type { AgentRoutePolicy } from './agent-route-policy-types.js'
 export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = {
   'GET /health': { capabilityId: 'status.health', scope: 'none', effect: 'read' },
   'GET /api/cli/context': { capabilityId: 'cli.context', scope: 'none', effect: 'read' },
+  'POST /api/chief/actions/list': {
+    capabilityId: 'chief.list',
+    scope: 'none',
+    effect: 'read',
+    disallowCollaborator: true,
+    visibleWhen: (ctx) => Boolean(ctx.isChiefSession || ctx.isManager)
+  },
+  'POST /api/chief/actions/call': {
+    capabilityId: 'chief.call',
+    scope: 'none',
+    effect: 'mutate',
+    disallowCollaborator: true,
+    visibleWhen: (ctx) => Boolean(ctx.isChiefSession || ctx.isManager)
+  },
   'GET /api/projects': { capabilityId: 'project.list', scope: 'none', effect: 'read' },
   'GET /api/projects/:projectId/threads': {
     capabilityId: 'thread.list',

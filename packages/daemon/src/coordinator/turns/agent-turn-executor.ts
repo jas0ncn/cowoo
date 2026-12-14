@@ -1,6 +1,8 @@
+import { prependChiefHistory } from '../../chief/chief-history.js'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import { prependSessionHistory } from '../../db/pi-history.js'
 import {
+  CHIEF_THREAD_ID,
   applyLiveTurnEvent,
   usageDuration,
   type Message,
@@ -15,6 +17,7 @@ import {
 } from '../../workspace/git-change-attribution-tracker.js'
 import {
   eventToPendingInteraction,
+  deniedResponse,
   type PendingInteractionRegistry
 } from './pending-interaction-registry.js'
 import { saveAgentSessionHandle } from './agent-session-store.js'
@@ -54,6 +57,7 @@ export async function runStreamingAgentTurn(context: {
   const { deps, adapters, activeTurns, interactionRegistry, params, onRunning, onFinished } =
     context
   const { thread, agent } = params
+  const chief = thread.id === CHIEF_THREAD_ID
   let message: Message = { ...params.agentMessage, steps: [...params.agentMessage.steps] }
   const abortController = new AbortController()
   let checkpoint: { sid: string; tid: string } | undefined
@@ -128,14 +132,21 @@ export async function runStreamingAgentTurn(context: {
     }
 
     const enrichedInput =
-      deps.sessionContextService && !params.origin?.nativeGroupBotId
+      !chief && deps.sessionContextService && !params.origin?.nativeGroupBotId
         ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
         : baseInput
     const turnInput =
       !enrichedInput.resumeHandle && !params.origin?.nativeGroupBotId
         ? {
             ...enrichedInput,
-            prompt: prependSessionHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
+            prompt: chief
+              ? prependChiefHistory(
+                  deps.db,
+                  message.id,
+                  params.triggerMessageId,
+                  enrichedInput.prompt
+                )
+              : prependSessionHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
           }
         : enrichedInput
 
@@ -205,7 +216,15 @@ export async function runStreamingAgentTurn(context: {
         messageId: message.id,
         agentId: agent.id
       })
-      if (pendingInteraction) {
+      if (pendingInteraction && deps.isPrivateInquiryThread?.(thread.id)) {
+        // Hidden session: nobody can answer, and writes are out of scope for verification.
+        interactionRegistry.register(pendingInteraction, agent.transport)
+        const { requestId } = pendingInteraction
+        const response = deniedResponse(pendingInteraction)
+        const entry = interactionRegistry.take(requestId)
+        if (entry && !interactionRegistry.resolveLocal(requestId, response))
+          void adapters[entry.transport].respondInteraction(requestId, response)
+      } else if (pendingInteraction) {
         interactionRegistry.register(pendingInteraction, agent.transport)
         deps.broadcast({ kind: 'interaction_requested', interaction: pendingInteraction })
       }
@@ -318,7 +337,8 @@ export async function runStreamingAgentTurn(context: {
         ).map(rowToMessage)
         await deps.artifactService?.onTurnFinish(artifactTurn, publicMessages).catch(() => {})
       }
-      recordPostTurnDistillation(deps, params, message)
+      if (!chief && !deps.isPrivateInquiryThread?.(thread.id))
+        recordPostTurnDistillation(deps, params, message)
       const firstPublication = deps.db
         .prepare('SELECT min(created_at) AS time FROM messages WHERE turn_id = ? AND thread_id = ?')
         .get(message.id, message.threadId) as { time: number | null }

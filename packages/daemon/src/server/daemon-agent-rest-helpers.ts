@@ -43,6 +43,7 @@ export interface DaemonAgentRestDeps {
   readonly getActiveTurnOrigin?: CowooMcpExecutorDeps['getActiveTurnOrigin']
   readonly getActiveTurnTrigger?: CowooMcpExecutorDeps['getActiveTurnTrigger']
   readonly listWorkingAgents?: CowooMcpExecutorDeps['listWorkingAgents']
+  readonly onProjectPublication?: CowooMcpExecutorDeps['onMessagePublished']
   readonly onPublicDeliveriesCommitted?: (threadId: string) => void
   readonly onDiscussionPeerMessageCommitted?: (threadId: string) => void
   readonly onDiscussionClosedCallback?: (threadId: string) => void
@@ -86,7 +87,10 @@ export function buildExecutorDeps(deps: DaemonAgentRestDeps): CowooMcpExecutorDe
     getActiveTurnTrigger: deps.getActiveTurnTrigger,
     listWorkingAgents: deps.listWorkingAgents,
     onThreadCreated: (thread) => broadcast({ kind: 'thread_updated', thread }),
-    onMessagePublished: (message) => broadcast({ kind: 'message_created', message }),
+    onMessagePublished: (message) => {
+      broadcast({ kind: 'message_created', message })
+      deps.onProjectPublication?.(message)
+    },
     onPublicDeliveriesCommitted: deps.onPublicDeliveriesCommitted,
     canUseTurnConversation: deps.canUseTurnConversation,
     onHandoffQueued: (handoff) => broadcast({ kind: 'handoff_updated', handoff }),

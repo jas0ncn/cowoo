@@ -71,8 +71,15 @@ it('registers the Chief Bot by QR without creating groups and exposes only its p
     )
     expect(adapter.createChannel).not.toHaveBeenCalled()
     expect(manager.connectorRepo.listBindings('feishu')).toEqual([])
-    const bot = manager.connectorRepo.getProviderOverview('feishu').defaultBot
+    const { defaultBot: bot, allowlist } = manager.connectorRepo.getProviderOverview('feishu')
     expect(bot).toMatchObject({ botOpenId: 'ou_chief' })
+    expect(allowlist).toContainEqual(
+      expect.objectContaining({
+        id: 'on_owner',
+        source: 'qr_scan',
+        verifiedChiefAppId: 'cli_chief'
+      })
+    )
     expect(bot).not.toHaveProperty('secretCiphertext')
     expect(bot).not.toHaveProperty('appSecret')
 

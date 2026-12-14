@@ -1,5 +1,5 @@
-import { isThreadArchived } from '@cowoo/shared'
-import type { Hono } from 'hono'
+import { CHIEF_THREAD_ID, isThreadArchived } from '@cowoo/shared'
+import type { Context, Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import { rm } from 'node:fs/promises'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -46,12 +46,15 @@ export function registerThreadAttachmentRoutes(
     readonly db: DatabaseSync
     readonly repository: ProjectRepository
     readonly turnRunner: ThreadTurnRunner
-  }
+  },
+  chief = false
 ): void {
   const { paths, db, repository, turnRunner } = deps
+  const base = chief ? '/api/chief/attachments' : '/api/threads/:threadId/attachments'
+  const getThreadId = (c: Context) => (chief ? CHIEF_THREAD_ID : c.req.param('threadId')!)
 
-  app.post('/api/threads/:threadId/attachments', async (c) => {
-    const threadId = c.req.param('threadId')
+  app.post(base, async (c) => {
+    const threadId = getThreadId(c)
     const thread = repository.getThreadById(threadId)
     if (!thread) {
       return c.json({ error: 'Thread not found' }, 404)
@@ -87,9 +90,9 @@ export function registerThreadAttachmentRoutes(
     }
   })
 
-  app.get('/api/threads/:threadId/attachments/:attachmentId', async (c) => {
-    const threadId = c.req.param('threadId')
-    const attachmentId = c.req.param('attachmentId')
+  app.get(`${base}/:attachmentId`, async (c) => {
+    const threadId = getThreadId(c)
+    const attachmentId = c.req.param('attachmentId')!
     if (!SAFE_ATTACHMENT_ID.test(attachmentId)) {
       return c.json({ error: 'Invalid attachment id' }, 400)
     }
@@ -116,9 +119,9 @@ export function registerThreadAttachmentRoutes(
     }
   })
 
-  app.get('/api/threads/:threadId/attachments/:attachmentId/meta', async (c) => {
-    const threadId = c.req.param('threadId')
-    const attachmentId = c.req.param('attachmentId')
+  app.get(`${base}/:attachmentId/meta`, async (c) => {
+    const threadId = getThreadId(c)
+    const attachmentId = c.req.param('attachmentId')!
     if (!repository.getThreadById(threadId)) {
       return c.json({ error: 'Thread not found' }, 404)
     }
@@ -139,9 +142,9 @@ export function registerThreadAttachmentRoutes(
     }
   })
 
-  app.delete('/api/threads/:threadId/attachments/:attachmentId', async (c) => {
-    const threadId = c.req.param('threadId')
-    const attachmentId = c.req.param('attachmentId')
+  app.delete(`${base}/:attachmentId`, async (c) => {
+    const threadId = getThreadId(c)
+    const attachmentId = c.req.param('attachmentId')!
     const thread = repository.getThreadById(threadId)
     if (!thread) {
       return c.json({ error: 'Thread not found' }, 404)

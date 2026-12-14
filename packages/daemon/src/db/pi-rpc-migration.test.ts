@@ -1,3 +1,4 @@
+import { CHIEF_AGENT_ID } from '@cowoo/shared'
 import { expect, it } from 'vitest'
 import { CowooDatabase } from './cowoo-database.js'
 import { migratePiRpc } from './pi-rpc-migration.js'
@@ -47,9 +48,9 @@ it('archives legacy Pi agent settings and handles atomically and keeps other ACP
     expect(
       db
         .prepare(
-          'SELECT id, transport, model, permission_mode, archived_at FROM agents ORDER BY id'
+          'SELECT id, transport, model, permission_mode, archived_at FROM agents WHERE id != ? ORDER BY id'
         )
-        .all()
+        .all(CHIEF_AGENT_ID)
     ).toEqual([
       {
         id: 'acp1',

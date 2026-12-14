@@ -1,4 +1,4 @@
-import { isThreadArchived, type Project } from '@cowoo/shared'
+import { CHIEF_THREAD_ID, isThreadArchived, type Project } from '@cowoo/shared'
 import { sortActiveTaskThreads } from './thread-focus-target'
 import type { WorkspaceState } from './workspace-state'
 
@@ -102,9 +102,12 @@ export async function restoreWorkspaceState(
 ) {
   const saved = restoreWorkspaceNavigation(localStorage)
   const projects = orderProjects(projectList, saved?.projectOrder ?? [])
-  const activeProjectId = projects.some((p) => p.id === saved?.activeProjectId)
-    ? saved!.activeProjectId
-    : (projects[0]?.id ?? null)
+  const chiefSelected = saved?.activeThreadId === CHIEF_THREAD_ID && !saved.activeProjectId
+  const activeProjectId = chiefSelected
+    ? null
+    : projects.some((p) => p.id === saved?.activeProjectId)
+      ? saved!.activeProjectId
+      : (projects[0]?.id ?? null)
   const expandedProjectIds = new Set(
     saved
       ? saved.expandedProjectIds.filter((id) => projects.some((p) => p.id === id))
@@ -115,6 +118,7 @@ export async function restoreWorkspaceState(
   set({
     projects,
     activeProjectId,
+    ...(chiefSelected && { activeThreadId: CHIEF_THREAD_ID, pendingDirectAgentId: null }),
     expandedProjectIds,
     expandedThreadListProjectIds: new Set(saved?.expandedThreadListProjectIds),
     expandedArchivedProjectIds: new Set<string>()

@@ -8,6 +8,7 @@ import {
 export type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import { prepareResumeRetry } from './session-resume-retry.js'
 import {
+  CHIEF_THREAD_ID,
   isThreadArchived,
   type HandoffEvent,
   type InteractionResponseInput,
@@ -30,18 +31,14 @@ import {
   drainNextThreadHandoff
 } from '../handoffs/thread-handoff-coordinator.js'
 import { DiscussionCoordinator } from '../discussions/discussion-coordinator.js'
-import { discussionIdFromRelayId } from '../../db/row-mappers.js'
 import { buildRunnerHosts, resolveThreadAndProjectFromRepo } from './thread-runner-hosts.js'
 import {
   PendingInteractionRegistry,
   type LocalApprovalRequest,
   type LocalConnectorAuthRequest
 } from './pending-interaction-registry.js'
-import {
-  createStreamingAgentMessage,
-  insertMessageRow,
-  listThreadMessagesFromDb
-} from '../../chat/messages/thread-message-store.js'
+import { listThreadMessagesFromDb } from '../../chat/messages/thread-message-store.js'
+import { recordTurnMessage } from './streaming-agent-message.js'
 import type { ThreadTurnRequest } from './thread-turn-input.js'
 import { settleUserDelivery } from './steer-queued-turn.js'
 import { ThreadTurnQueue, type InternalQueuedTurn } from './thread-turn-queue.js'
@@ -319,15 +316,10 @@ export class ThreadTurnRunner {
   }
 
   startStreamingAgentMessage(
-    request: Omit<ThreadTurnRequest, 'agentMessage'> & { readonly createdAt: number }
+    request: Omit<ThreadTurnRequest, 'agentMessage'> & { readonly createdAt: number },
+    onPersist?: (messageId: string) => void
   ): Message {
-    const agentMessage = createStreamingAgentMessage(
-      request.thread.id,
-      request.agent.id,
-      request.createdAt,
-      discussionIdFromRelayId(request.relayId)
-    )
-    insertMessageRow(this.deps.db, agentMessage, request.relayId, this.daemonInstanceId)
+    const agentMessage = recordTurnMessage(this.deps.db, request, this.daemonInstanceId, onPersist)
     this.deps.broadcast({ kind: 'message_created', message: agentMessage })
     this.runTurn({ ...request, agentMessage })
     return agentMessage
@@ -372,6 +364,11 @@ export class ThreadTurnRunner {
 
   private handleTurnFinished(input: TurnFinishDetail): void {
     const { threadId, agentId, status, steered } = input
+    if (threadId === CHIEF_THREAD_ID) {
+      this.setThreadStatus(threadId, 'idle')
+      if (!this.activeTurns.stopping) this.deps.onChiefTurnFinished?.(input.messageId)
+      return
+    }
     if (this.activeTurns.stopping || (status !== 'done' && !steered)) {
       this.delivery.cancelPending(threadId, agentId)
     }
@@ -390,5 +387,6 @@ export class ThreadTurnRunner {
     this.dispatchPublishedMessages(threadId)
     this.dispatchDiscussionMessages(threadId)
     this.discussionCoordinator.onTurnFinished(input)
+    this.deps.onTurnFinished?.(threadId, input.messageId, status)
   }
 }

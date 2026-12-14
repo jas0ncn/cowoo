@@ -1,4 +1,4 @@
-import { agentMentionPattern, isThreadArchived, type Agent } from '@cowoo/shared'
+import { CHIEF_THREAD_ID, agentMentionPattern, isThreadArchived, type Agent } from '@cowoo/shared'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { observeTimelineRect } from './observe-timeline-rect'
 import { Loader2 } from 'lucide-react'
@@ -124,10 +124,11 @@ export function MessageTimeline(props: MessageTimelineProps) {
   })
 
   const quoteKey =
-    threadId && projectId && !threadArchived
-      ? composerDraftKey(projectId, threadId, directAgent?.id)
-      : undefined
-  const virtualItems = virtualizer.getVirtualItems()
+    threadId === CHIEF_THREAD_ID
+      ? composerDraftKey('', CHIEF_THREAD_ID)
+      : threadId && projectId && !threadArchived
+        ? composerDraftKey(projectId, threadId, directAgent?.id)
+        : undefined
   const showLoading = (isLoading || (Boolean(threadId) && threadMessages === undefined)) && !hasRows
 
   return (
@@ -165,9 +166,9 @@ export function MessageTimeline(props: MessageTimelineProps) {
               style={{ height: `${virtualizer.getTotalSize()}px` }}
               className="relative w-full"
             >
-              {virtualItems.map((virtualRow) => {
+              {virtualizer.getVirtualItems().map((virtualRow) => {
                 const row = rows[virtualRow.index]
-                if (!row || !projectId || !threadId) return null
+                if (!row || (!projectId && threadId !== CHIEF_THREAD_ID) || !threadId) return null
                 const showUnreadDivider = Boolean(
                   entrySnapshot &&
                   row.some((entry) => entry.id === entrySnapshot.firstUnreadMessageId)

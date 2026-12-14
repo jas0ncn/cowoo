@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ScreenCaptureContextSchema } from './screen-snap-schema.js'
 import { MessageOriginSchema } from './connector-schema.js'
-import { DiffQuoteReferenceSchema } from './git-diff-schema.js'
+import { DiffQuoteReferenceSchema, type DiffQuoteReference } from './git-diff-schema.js'
 import { ThreadOriginSchema } from './thread-conversation.js'
 import { DiscussionNoticeSchema } from './thread-discussion-schema.js'
 import { TurnReasoningSchema } from './turn-reasoning-schema.js'
@@ -183,86 +183,95 @@ function isImageLikeAttachment(attachment: MessageAttachment): boolean {
   return isImageAttachment(attachment)
 }
 
-export const SendMessageInputSchema = z
-  .object({
-    targetAgentId: z.string().min(1),
-    targetAgentIds: z.array(z.string().min(1)).max(12).optional(),
-    reasoning: TurnReasoningSchema.optional(),
-    reasoningByAgentId: z
-      .record(z.string().min(1), TurnReasoningSchema)
-      .refine((entries) => Object.keys(entries).length <= 12)
-      .optional(),
-    quote: MessageQuoteSchema.optional(),
-    content: z.string().trim(),
-    attachments: z.array(MessageAttachmentSchema).max(MAX_ATTACHMENTS_PER_MESSAGE).optional(),
-    diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional(),
-    screenContext: ScreenCaptureContextSchema.optional()
-  })
-  .superRefine((data, ctx) => {
-    const hasBody =
-      Boolean(data.quote) ||
-      Boolean(data.screenContext) ||
-      data.content.length > 0 ||
-      (data.attachments?.length ?? 0) > 0 ||
-      (data.diffReferences?.length ?? 0) > 0
-    if (!hasBody) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Message must contain text, an attachment, screen context, or a diff reference'
-      })
-      return
-    }
+export const MessageBodyInputSchema = z.object({
+  quote: MessageQuoteSchema.optional(),
+  content: z.string().trim(),
+  attachments: z.array(MessageAttachmentSchema).max(MAX_ATTACHMENTS_PER_MESSAGE).optional(),
+  reasoning: TurnReasoningSchema.optional()
+})
 
-    const attachments = data.attachments ?? []
-    if (attachments.some((item) => item.size === 0)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Attachments must be larger than 0 bytes'
-      })
-    }
+export function validateMessageBody(
+  data: z.infer<typeof MessageBodyInputSchema> & {
+    diffReferences?: readonly DiffQuoteReference[]
+    screenContext?: z.infer<typeof ScreenCaptureContextSchema>
+  },
+  ctx: z.RefinementCtx
+): void {
+  const hasBody =
+    Boolean(data.quote) ||
+    Boolean(data.screenContext) ||
+    data.content.length > 0 ||
+    (data.attachments?.length ?? 0) > 0 ||
+    (data.diffReferences?.length ?? 0) > 0
+  if (!hasBody) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Message must contain text, an attachment, screen context, or a diff reference'
+    })
+    return
+  }
 
-    const images = attachments.filter(isImageLikeAttachment)
-    if (
-      data.screenContext?.attachmentId &&
-      !images.some(({ id }) => id === data.screenContext?.attachmentId)
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['screenContext', 'attachmentId'],
-        message: 'Screen context must reference an image attached to this message'
-      })
-    }
-    if (images.length > MAX_IMAGES_PER_MESSAGE) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `At most ${MAX_IMAGES_PER_MESSAGE} images are allowed per message`
-      })
-    }
+  const attachments = data.attachments ?? []
+  if (attachments.some((item) => item.size === 0)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Attachments must be larger than 0 bytes'
+    })
+  }
 
-    for (const attachment of attachments) {
-      if (isImageLikeAttachment(attachment)) {
-        if (attachment.size > MAX_IMAGE_ATTACHMENT_BYTES) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Image attachments cannot exceed 8 MB'
-          })
-        }
-      } else if (attachment.size > MAX_FILE_ATTACHMENT_BYTES) {
+  const images = attachments.filter(isImageLikeAttachment)
+  if (
+    data.screenContext?.attachmentId &&
+    !images.some(({ id }) => id === data.screenContext?.attachmentId)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['screenContext', 'attachmentId'],
+      message: 'Screen context must reference an image attached to this message'
+    })
+  }
+  if (images.length > MAX_IMAGES_PER_MESSAGE) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `At most ${MAX_IMAGES_PER_MESSAGE} images are allowed per message`
+    })
+  }
+
+  for (const attachment of attachments) {
+    if (isImageLikeAttachment(attachment)) {
+      if (attachment.size > MAX_IMAGE_ATTACHMENT_BYTES) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: 'File attachments cannot exceed 20 MB'
+          message: 'Image attachments cannot exceed 8 MB'
         })
       }
-    }
-
-    const totalBytes = attachments.reduce((sum, item) => sum + item.size, 0)
-    if (totalBytes > MAX_TOTAL_ATTACHMENTS_BYTES) {
+    } else if (attachment.size > MAX_FILE_ATTACHMENT_BYTES) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Total attachment size cannot exceed 50 MB'
+        message: 'File attachments cannot exceed 20 MB'
       })
     }
-  })
+  }
+
+  const totalBytes = attachments.reduce((sum, item) => sum + item.size, 0)
+  if (totalBytes > MAX_TOTAL_ATTACHMENTS_BYTES) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Total attachment size cannot exceed 50 MB'
+    })
+  }
+}
+
+export const SendMessageInputSchema = MessageBodyInputSchema.extend({
+  targetAgentId: z.string().min(1),
+  targetAgentIds: z.array(z.string().min(1)).max(12).optional(),
+  reasoningByAgentId: z
+    .record(z.string().min(1), TurnReasoningSchema)
+    .refine((entries) => Object.keys(entries).length <= 12)
+    .optional(),
+  screenContext: ScreenCaptureContextSchema.optional(),
+  diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional()
+}).superRefine(validateMessageBody)
 export type SendMessageInput = z.infer<typeof SendMessageInputSchema>
 
 export const QueuedTurnItemSchema = z.object({

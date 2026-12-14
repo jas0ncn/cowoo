@@ -14,7 +14,7 @@ interface Props {
   editor: RefObject<EditorView | null>
   text: string
   agents: readonly Agent[]
-  projectId: string
+  projectId?: string
   threadId: string
   hint: string
   disabled: boolean
@@ -84,7 +84,9 @@ export function ComposerEditor({
   useLayoutEffect(() => {
     editor.current?.dispatch({
       effects: config.current.reconfigure([
-        composerDecorations(agents, { projectId, threadId: threadId || null }),
+        ...(projectId
+          ? [composerDecorations(agents, { projectId, threadId: threadId || null })]
+          : []),
         EditorView.editable.of(!disabled),
         EditorState.readOnly.of(disabled),
         placeholder(hint),
