@@ -3,17 +3,23 @@ import { withTransaction } from './row-mappers.js'
 
 export function migrateAgentCreatedThreads(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 27').get()) return
+    // Legacy databases can record v27 without the agent-created thread schema.
+    if (
+      !db
+        .prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'thread_origin_json'")
+        .get()
+    ) {
+      db.exec('ALTER TABLE messages ADD COLUMN thread_origin_json TEXT')
+    }
 
     db.exec(`
-      ALTER TABLE messages ADD COLUMN thread_origin_json TEXT;
-      CREATE TABLE agent_thread_creations (
+      CREATE TABLE IF NOT EXISTS agent_thread_creations (
         source_turn_id TEXT NOT NULL,
         invocation_id TEXT NOT NULL,
         created_thread_id TEXT NOT NULL,
         PRIMARY KEY (source_turn_id, invocation_id)
       );
-      INSERT INTO schema_migrations (version, applied_at) VALUES (27, unixepoch() * 1000);
+      INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (27, unixepoch() * 1000);
     `)
   })
 }

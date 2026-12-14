@@ -97,6 +97,72 @@ function createFixture() {
 }
 
 describe('Cowoo MCP tool executor', () => {
+  it.each([
+    { schema: 'pre-v27', removeVersion: true, removeOrigin: true },
+    { schema: 'v27 recorded without its schema', removeVersion: false, removeOrigin: true },
+    {
+      schema: 'v27 recorded with only the origin column',
+      removeVersion: false,
+      removeOrigin: false
+    }
+  ])('creates a thread and deduplicates retries after upgrading $schema', async (fixture) => {
+    const { cowooDb, paths, memoryStore, thread, feCaller } = createFixture()
+    const triggerId = 'create-request'
+    try {
+      cowooDb.db.exec('DROP TABLE agent_thread_creations')
+      if (fixture.removeOrigin)
+        cowooDb.db.exec('ALTER TABLE messages DROP COLUMN thread_origin_json')
+      if (fixture.removeVersion) cowooDb.db.exec('DELETE FROM schema_migrations WHERE version = 27')
+      cowooDb.db
+        .prepare(`INSERT INTO messages (id, thread_id, sender_type, content, created_at)
+          VALUES (?, ?, 'user', 'Create a thread for the API review.', 1)`)
+        .run(triggerId, thread.id)
+      cowooDb.db
+        .prepare("UPDATE messages SET turn_anchor = 1, status = 'streaming' WHERE id = ?")
+        .run(feCaller.sourceMessageId)
+    } finally {
+      cowooDb.close()
+    }
+
+    const create = async () => {
+      const migrated = new CowooDatabase(paths.dbFile)
+      try {
+        const repository = new ProjectRepository(migrated.db, paths)
+        const result = await executeCowooMcpTool(
+          { db: migrated.db, repository, memoryStore, getActiveTurnTrigger: () => triggerId },
+          feCaller,
+          COWOO_MCP_TOOL_NAMES.createThread,
+          { title: 'API review', opening_messages: ['Review context.'] },
+          'create-1'
+        )
+        expect(result.isError, result.content[0]?.text).not.toBe(true)
+        const { thread_id: createdId } = JSON.parse(result.content[0]!.text) as {
+          thread_id: string
+        }
+        const notice = migrated.db
+          .prepare(
+            "SELECT thread_origin_json FROM messages WHERE thread_id = ? AND sender_type = 'system'"
+          )
+          .get(createdId)
+        expect(JSON.parse(String(notice?.thread_origin_json))).toMatchObject({
+          sourceThreadId: thread.id,
+          sourceMessageId: triggerId
+        })
+        expect(
+          repository
+            .listProjectThreads(feCaller.projectId)
+            .filter(({ title }) => title === 'API review')
+        ).toHaveLength(1)
+        return result
+      } finally {
+        migrated.close()
+      }
+    }
+
+    const created = await create()
+    expect(await create()).toEqual(created)
+  })
+
   it('updates identity + roster summary and sandboxes memories per agent', async () => {
     const { cowooDb, memoryStore, fe, be, feCaller } = createFixture()
     try {
