@@ -1,6 +1,4 @@
-import { isLocalHtmlFilePath, usageDuration, type FileBrowserPreview } from '@cowoo/shared'
-
-export const markdownPath = /\.(?:md|markdown|mdown)$/i
+import { resolveFilePreviewKind, usageDuration, type FileBrowserPreview } from '@cowoo/shared'
 
 export function recordFilePreview(
   hasLine: boolean,
@@ -22,14 +20,7 @@ export function recordFilePreview(
     return
   }
   const file = result.data
-  const fileType =
-    'kind' in file
-      ? file.kind
-      : markdownPath.test(file.path)
-        ? 'markdown'
-        : isLocalHtmlFilePath(file.path)
-          ? 'html'
-          : 'text'
+  const fileType = 'kind' in file ? file.kind : (resolveFilePreviewKind(file.path) ?? 'text')
   window.cowooDesktop?.recordUsage({
     ...common,
     file_type: fileType,

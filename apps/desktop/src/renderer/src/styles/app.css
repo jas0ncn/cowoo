@@ -648,3 +648,56 @@ pre code {
   font-weight: 800;
   line-height: 1;
 }
+
+.artifact-surface-light {
+  color: #18181b;
+  background-color: #ffffff;
+}
+
+.artifact-surface-dark {
+  color: #ffffff;
+  background-color: #18181b;
+}
+
+.artifact-surface-checker {
+  --checker-contrast: light-dark(oklch(0.92 0 0), oklch(0.25 0 0));
+  background-color: var(--background);
+  background-image: conic-gradient(
+    var(--checker-contrast) 25%,
+    transparent 0 50%,
+    var(--checker-contrast) 0 75%,
+    transparent 0
+  );
+  background-size: 24px 24px;
+}
+
+.artifact-mermaid > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none !important;
+}
+
+.artifact-tree-key {
+  color: light-dark(#245e9e, #97c9ff);
+}
+
+.artifact-tree-string {
+  color: light-dark(#266636, #a1d7a4);
+}
+
+.artifact-tree-number {
+  color: light-dark(#995126, #edbd89);
+}
+
+.artifact-tree-boolean {
+  color: light-dark(#81409e, #d49aed);
+}
+
+.artifact-tree-null,
+.artifact-tree-circular,
+.artifact-tree-depthLimit,
+.artifact-tree-object,
+.artifact-tree-array {
+  color: var(--muted-foreground);
+}

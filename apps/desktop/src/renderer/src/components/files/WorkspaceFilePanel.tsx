@@ -5,7 +5,7 @@ import {
   type FileLocation
 } from '@cowoo/shared'
 import { recordFilePreview } from './file-preview-usage'
-import { memo, useEffect } from 'react'
+import { lazy, memo, Suspense, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileAddressBar } from './FileAddressBar'
 import { FileDocument } from './FileDocument'
@@ -24,6 +24,10 @@ import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceFileLiveStore, workspaceFileLiveKey } from '@/state/workspace-file-live'
 import { toolTabId, type WorkspaceFileTab } from '@/state/workspace-tool-tabs'
 
+import type { FileTabViewState } from './file-tab-view-state'
+
+const LargeSvgReadonlyPreview = lazy(() => import('./artifacts/LargeSvgReadonlyPreview'))
+
 export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
   tab,
   scope
@@ -31,6 +35,7 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
   tab: WorkspaceFileTab
   scope: string
 }) {
+  const viewStateRef = useRef<FileTabViewState | null>(null)
   const { t } = useTranslation()
   const openInFileManager = useOpenInFileManager()
   const openHtmlInBrowser = useOpenHtmlInBrowser()
@@ -95,9 +100,26 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
         {!result ? (
           <p className="p-3 text-xs text-muted-foreground">{t('files.loading')}</p>
         ) : file?.kind === 'image' ? (
-          <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
-            <WorkspaceImage workspace={tab} src={file.path} alt={file.path.split(/[\\/]/).pop()} />
-          </div>
+          file.fallbackReason === 'exceeds_text_limit' ? (
+            <Suspense
+              fallback={<p className="p-3 text-xs text-muted-foreground">{t('files.loading')}</p>}
+            >
+              <LargeSvgReadonlyPreview
+                workspace={tab}
+                path={file.path}
+                reloadToken={reloadToken}
+                viewStateRef={viewStateRef}
+              />
+            </Suspense>
+          ) : (
+            <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
+              <WorkspaceImage
+                workspace={tab}
+                src={file.path}
+                alt={file.path.split(/[\\/]/).pop()}
+              />
+            </div>
+          )
         ) : (
           <FileUnavailable
             name={tab.path}
@@ -154,6 +176,7 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
       stale={stale}
       scope={scope}
       liveUpdate={liveUpdate}
+      viewStateRef={viewStateRef}
     />
   )
 })

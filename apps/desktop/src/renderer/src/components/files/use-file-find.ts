@@ -38,11 +38,15 @@ function isPanelVisible(panel: HTMLElement | null): boolean {
   return sidebar?.getAttribute('data-open') === 'true'
 }
 
-export function useFileFind(
-  preview: boolean,
-  contentKey: string,
-  disabled = false
-): FileFindController {
+export function useFileFind({
+  mode,
+  contentKey,
+  onDelegateFind
+}: {
+  mode: 'code' | 'markdown' | 'delegate' | 'none'
+  contentKey: string
+  onDelegateFind(): void
+}): FileFindController {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [caseSensitive, setCaseSensitive] = useState(false)
@@ -61,18 +65,19 @@ export function useFileFind(
   const panelRef = useRef<HTMLElement>(null)
   const openRef = useRef(open)
   openRef.current = open
-  const disabledRef = useRef(disabled)
-  disabledRef.current = disabled
+  const shortcut = useRef({ mode, onDelegateFind })
+  shortcut.current = { mode, onDelegateFind }
+  const barEnabled = mode === 'code' || mode === 'markdown'
 
   useEffect(() => {
-    if (disabled) setOpen(false)
-  }, [disabled])
+    if (!barEnabled) setOpen(false)
+  }, [barEnabled])
 
   useMarkdownFind({
     containerRef: markdownRef,
     scrollRef: contentRef,
     contentKey,
-    enabled: preview && open,
+    enabled: mode === 'markdown' && open,
     query: findQuery,
     handleRef: markdownHandle,
     onResult: setResult
@@ -80,7 +85,8 @@ export function useFileFind(
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (disabledRef.current) return
+      const { mode: activeMode, onDelegateFind: delegate } = shortcut.current
+      if (activeMode === 'none') return
       const panel = panelRef.current
       if (!isPanelVisible(panel)) return
       if (event.key === 'Escape' && openRef.current) {
@@ -92,14 +98,15 @@ export function useFileFind(
       const inside = panel?.contains(event.target as Node) ?? false
       if (!inside && isEditableTarget(event.target)) return
       event.preventDefault()
-      setOpen(true)
+      if (activeMode === 'delegate') delegate()
+      else setOpen(true)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
   const step = (forward: boolean) => {
-    const handle = preview ? markdownHandle.current : codeHandle.current
+    const handle = mode === 'markdown' ? markdownHandle.current : codeHandle.current
     handle?.step(forward)
   }
   const bar: FileFindBarProps = {
@@ -118,7 +125,7 @@ export function useFileFind(
     onClose: () => setOpen(false)
   }
   return {
-    open,
+    open: open && barEnabled,
     bar,
     codeFind: { enabled: true, query: findQuery, handleRef: codeHandle, onResult: setResult },
     panelRef,

@@ -1,19 +1,15 @@
-import {
-  displayWorkspacePath,
-  isLocalHtmlFilePath,
-  isThreadArchived,
-  type FilePreview
-} from '@cowoo/shared'
+import { resolveFilePreviewKind, isThreadArchived, type FilePreview } from '@cowoo/shared'
 import { Code, Eye, Save } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileAddressBar } from './FileAddressBar'
 import { FileDocumentNotices } from './FileDocumentNotices'
 import { FileFindBar } from './FileFindBar'
-import { FileHtmlPreview } from './FileHtmlPreview'
-import { FileMarkdownPreview } from './FileMarkdownPreview'
-import { markdownPath } from './file-preview-usage'
+import { FilePreviewContent } from './FilePreviewContent'
+import { FILE_PREVIEWS } from './file-preview-registry'
+import type { FileTabViewState } from './file-tab-view-state'
 import { useFileFind } from './use-file-find'
+import { useFileDocumentMode } from './use-file-document-mode'
 import type { FileEditorSession } from './FileCodePreview'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -32,8 +28,10 @@ export function FileDocument({
   file,
   stale,
   scope,
-  liveUpdate
+  liveUpdate,
+  viewStateRef
 }: {
+  viewStateRef: RefObject<FileTabViewState | null>
   scope: string
   tab: WorkspaceFileTab
   file: FilePreview
@@ -48,19 +46,9 @@ export function FileDocument({
         )
       : false
   )
-  const nameForKind = tab.displayName ?? file.path
-  const markdown = markdownPath.test(nameForKind)
-  const html = isLocalHtmlFilePath(nameForKind)
-  const previewable = markdown || html
-  const [preview, setPreview] = useState(markdown || (html && tab.line == null))
-  useEffect(() => {
-    if (tab.line != null) {
-      if (markdown) {
-        setRendered(session.current.text())
-      }
-      setPreview(markdown)
-    }
-  }, [markdown, tab.line, tab.lineRequest])
+  const name = tab.displayName ?? file.path
+  const kind = resolveFilePreviewKind(name) ?? resolveFilePreviewKind(file.path)
+  const descriptor = kind ? FILE_PREVIEWS[kind] : undefined
   const [rendered, setRendered] = useState(file.content)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -75,7 +63,23 @@ export function FileDocument({
     change: () => {},
     save: () => {}
   })
-  const find = useFileFind(markdown && preview, rendered, html && preview)
+  const { preview, setPreview, sourceJump, switchToSource } = useFileDocumentMode({
+    path: file.path,
+    tab,
+    descriptor,
+    session,
+    setRendered,
+    viewStateRef
+  })
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const find = useFileFind({
+    mode: preview ? (descriptor?.findMode ?? 'none') : 'code',
+    contentKey: rendered,
+    onDelegateFind: () => {
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    }
+  })
   function markDirty(value: boolean) {
     if (dirty.current === value) return
     dirty.current = value
@@ -119,10 +123,7 @@ export function FileDocument({
   }
   session.current.change = () => markDirty(true)
   session.current.save = () => void save()
-  const action = t(preview ? 'files.source' : 'files.preview')
-  const htmlDisplayPath = file.workspacePath
-    ? displayWorkspacePath(file.workspacePath)
-    : (tab.displayName ?? file.path)
+  const action = t(preview ? 'files.source' : (descriptor?.previewActionKey ?? 'files.preview'))
   return (
     <section ref={find.panelRef} className="flex h-full min-w-0 flex-col">
       <FileAddressBar
@@ -131,7 +132,7 @@ export function FileDocument({
         dirty={Boolean(tab.dirty)}
         file={stale ? { ...file, workspacePath: null } : file}
       >
-        {previewable && (
+        {descriptor && (
           <Button
             variant="ghost"
             size="icon-sm"
@@ -160,7 +161,7 @@ export function FileDocument({
           </Button>
         )}
       </FileAddressBar>
-      {find.open && !(html && preview) && <FileFindBar {...find.bar} />}
+      {find.open && <FileFindBar {...find.bar} />}
       <FileDocumentNotices
         stale={stale}
         changedOnDisk={Boolean(tab.dirty && liveUpdate)}
@@ -170,33 +171,22 @@ export function FileDocument({
         ref={find.contentRef}
         className={cn(
           'min-h-0 min-w-0 flex-1',
-          preview && html ? 'overflow-hidden' : 'overflow-auto'
+          preview && descriptor?.overflow === 'hidden' ? 'overflow-hidden' : 'overflow-auto'
         )}
       >
-        {preview ? (
-          html ? (
-            <FileHtmlPreview
-              html={rendered}
-              filePath={file.path}
-              workspace={tab}
-              displayPath={htmlDisplayPath}
-              localPath={file.localPath}
-              dirty={Boolean(tab.dirty)}
-            />
-          ) : (
-            <FileMarkdownPreview
-              origin={tab}
-              commentAnchor={tab.commentAnchor}
-              commentQuote={tab.commentQuote}
-              findRef={find.markdownRef}
-              line={tab.line}
-              lineRequest={tab.lineRequest}
-              text={rendered}
-              path={file.path}
-              projectId={tab.projectId}
-              threadId={tab.threadId}
-            />
-          )
+        {preview && kind ? (
+          <FilePreviewContent
+            tab={tab}
+            file={file}
+            displayPath={name}
+            kind={kind}
+            content={rendered}
+            name={name.split(/[\\/]/).pop() ?? name}
+            markdownRef={find.markdownRef}
+            searchInputRef={searchInputRef}
+            viewStateRef={viewStateRef}
+            onSwitchToSource={switchToSource}
+          />
         ) : (
           <Suspense fallback={null}>
             <FileCodePreview
@@ -205,8 +195,8 @@ export function FileDocument({
               file={file}
               displayName={tab.displayName}
               blameRevision={savedRevision}
-              line={tab.line}
-              lineRequest={tab.lineRequest}
+              line={sourceJump?.line ?? tab.line}
+              lineRequest={sourceJump ? -sourceJump.request : tab.lineRequest}
               session={session}
               find={find.open ? find.codeFind : undefined}
             />
