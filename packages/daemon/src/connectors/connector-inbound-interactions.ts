@@ -40,6 +40,7 @@ export async function tryHandleInboundPairingCode(deps: {
   const trimmed = msg.text.trim()
   if (
     msg.chatType !== 'p2p' ||
+    msg.senderType !== 'user' ||
     receivingBot.scope !== 'global' ||
     !/^\d{6}$/.test(trimmed) ||
     !consumePairingCode(msg.provider, trimmed)
@@ -51,7 +52,8 @@ export async function tryHandleInboundPairingCode(deps: {
     connectorRepo.upsertAllowlistEntry(msg.provider, {
       id,
       idType: msg.senderUnionId ? 'union_id' : 'open_id',
-      source: 'pairing_code'
+      source: 'pairing_code',
+      verifiedChiefAppId: receivingBot.externalAppId
     })
     broadcast({
       kind: 'connector_updated',

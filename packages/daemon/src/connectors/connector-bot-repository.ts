@@ -94,11 +94,17 @@ export class ConnectorBotRepository {
   ): ConnectorAllowlistEntry[] {
     const { allowlist } = this.ensureProvider(provider)
     const idx = allowlist.findIndex((item) => item.id === entry.id)
+    const previous = allowlist[idx]
+    const verifiedChiefAppId =
+      entry.source === 'manual'
+        ? undefined
+        : (entry.verifiedChiefAppId ?? previous?.verifiedChiefAppId)
     const nextEntry: ConnectorAllowlistEntry = {
       id: entry.id,
       idType: entry.idType,
       ...(entry.displayName ? { displayName: entry.displayName } : {}),
       source: entry.source,
+      verifiedChiefAppId,
       addedAt: entry.addedAt ?? Date.now()
     }
     const next = [...allowlist]
@@ -123,12 +129,25 @@ export class ConnectorBotRepository {
     const { allowlist } = this.ensureProvider(provider)
     const idx = allowlist.findIndex((item) => item.idType === 'open_id' && item.id === openId)
     if (idx < 0) return false
-    const alreadyHasUnion = allowlist.some(
+    const unionIdx = allowlist.findIndex(
       (item) => item.idType === 'union_id' && item.id === unionId
     )
     const next = [...allowlist]
-    if (alreadyHasUnion) next.splice(idx, 1)
-    else next[idx] = { ...next[idx]!, id: unionId, idType: 'union_id' }
+    const openEntry = next[idx]!
+    const unionEntry = next[unionIdx]
+    if (unionEntry) {
+      const chiefAppId = this.getGlobalBot(provider)?.externalAppId
+      if (
+        chiefAppId &&
+        openEntry.verifiedChiefAppId === chiefAppId &&
+        unionEntry.verifiedChiefAppId !== chiefAppId
+      ) {
+        next[unionIdx] = { ...unionEntry, source: openEntry.source, verifiedChiefAppId: chiefAppId }
+      }
+      next.splice(idx, 1)
+    } else {
+      next[idx] = { ...openEntry, id: unionId, idType: 'union_id' }
+    }
     this.saveAllowlist(provider, next)
     return true
   }

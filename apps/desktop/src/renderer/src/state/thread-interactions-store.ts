@@ -1,6 +1,6 @@
 import type { DaemonRuntimeInfo, InteractionResponseInput, PendingInteraction } from '@cowoo/shared'
 import { create } from 'zustand'
-import { daemonFetch } from '@/lib/daemon-client'
+import { conversationApiPath, daemonFetch } from '@/lib/daemon-client'
 
 export const EMPTY_INTERACTIONS: readonly PendingInteraction[] = []
 
@@ -83,7 +83,7 @@ export const useThreadInteractionsStore = create<ThreadInteractionsState>((set, 
     try {
       const { interactions } = await daemonFetch<{ interactions: PendingInteraction[] }>(
         daemon,
-        `/api/threads/${threadId}/interactions`
+        `${conversationApiPath(threadId)}/interactions`
       )
       set((state) =>
         state.interactionsByThread[threadId] === before

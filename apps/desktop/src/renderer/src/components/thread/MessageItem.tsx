@@ -1,5 +1,5 @@
 import { MessageArtifactCards } from './MessageArtifactCards'
-import { structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
+import { CHIEF_AGENT_ID, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
 import { cn } from '@/lib/class-names'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +17,7 @@ import { UserMessageBubble } from './UserMessageBubble'
 import { useThreadMessageMarkdown } from './use-thread-message-markdown'
 
 interface MessageItemProps {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly message: Message
   readonly agentsById: ReadonlyMap<string, Agent>
   readonly agentsByLowerName: ReadonlyMap<string, Agent>
@@ -63,7 +63,11 @@ export const MessageItem = memo(function MessageItem({
   const failed = message.status === 'error'
   const working = activity !== 'idle'
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
-  const agentName = sender?.name ?? t('agent.genericName', 'Agent')
+  const agentName =
+    sender?.name ??
+    (message.senderAgentId === CHIEF_AGENT_ID
+      ? t('chief.name', 'Chief')
+      : t('agent.genericName', 'Agent'))
   const identity = sender ? (
     <AgentContactPopover agent={sender} threadId={message.threadId}>
       <button
@@ -148,7 +152,7 @@ export const MessageItem = memo(function MessageItem({
             )}
           >
             {failed ? (
-              message.resumeFailure ? (
+              projectId && message.resumeFailure ? (
                 <SessionResumeRetry engine={sender?.engine} message={message} />
               ) : (
                 <div className="whitespace-pre-wrap">{message.content || t('workspace.error')}</div>

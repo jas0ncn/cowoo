@@ -1,3 +1,4 @@
+import { conversationApiPath } from '@/lib/daemon-client'
 import {
   isLocalHtmlFilePath,
   isPdfAttachment,
@@ -36,7 +37,7 @@ async function fetchAttachmentMeta(
   const daemon = useWorkspaceStore.getState().daemon
   if (!daemon) return null
   const res = await fetch(
-    `http://${daemon.host}:${daemon.port}/api/threads/${threadId}/attachments/${attachmentId}/meta`,
+    `http://${daemon.host}:${daemon.port}${conversationApiPath(threadId)}/attachments/${attachmentId}/meta`,
     { headers: { Authorization: `Bearer ${daemon.token}` } }
   )
   if (!res.ok) return null
@@ -48,7 +49,7 @@ export const MessageFileCard = memo(function MessageFileCard({
   threadId,
   attachment
 }: {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly threadId: string
   readonly attachment: MessageFileAttachment
 }) {
@@ -60,16 +61,17 @@ export const MessageFileCard = memo(function MessageFileCard({
   const TypeIcon = fileAttachmentIcon(attachment.name)
   const Icon = missing ? FileWarning : TypeIcon
   const isPdf = isPdfAttachment(attachment.name, attachment.mimeType)
-  const previewable =
+  const previewable = Boolean(projectId) && (
     (attachment.isText === true && attachment.size <= MAX_PREVIEWABLE_TEXT_BYTES) ||
-    (isPdf && attachment.size <= MAX_PDF_PREVIEW_BYTES)
+    (isPdf && attachment.size <= MAX_PDF_PREVIEW_BYTES))
   const isHtml = isLocalHtmlFilePath(attachment.name)
-  const canOpenInBrowser = isHtml && isDesktopHtmlBrowserAvailable()
-  const canOpenDefaultApp = isPdf && isDesktopDefaultAppAvailable()
+  const canOpenInBrowser = Boolean(projectId) && isHtml && isDesktopHtmlBrowserAvailable()
+  const canOpenDefaultApp = Boolean(projectId) && isPdf && isDesktopDefaultAppAvailable()
   const canReveal = isDesktopFileManagerAvailable()
   const revealLabel = t(revealLabelKey(window.cowooDesktop?.platform), 'Reveal in Finder')
 
   async function launchHtmlInBrowser(): Promise<void> {
+    if (!projectId) return
     const meta = await fetchAttachmentMeta(threadId, attachment.id)
     if (!meta) return setMissing(true)
     const result = await openHtmlInBrowser({
@@ -82,7 +84,7 @@ export const MessageFileCard = memo(function MessageFileCard({
   }
 
   async function openOrReveal(event: React.MouseEvent): Promise<void> {
-    if (isPdf && previewable) {
+    if (projectId && isPdf && previewable) {
       useUiShellStore.getState().openTool({
         kind: 'file',
         projectId,
@@ -100,7 +102,7 @@ export const MessageFileCard = memo(function MessageFileCard({
     }
     const meta = await fetchAttachmentMeta(threadId, attachment.id)
     if (!meta) return setMissing(true)
-    if (previewable) {
+    if (projectId && previewable) {
       useUiShellStore.getState().openTool({
         kind: 'file',
         projectId,

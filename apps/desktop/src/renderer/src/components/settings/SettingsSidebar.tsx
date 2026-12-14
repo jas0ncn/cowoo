@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowLeft,
   Bell,
+  Compass,
   Cpu,
   Globe,
   History,
@@ -68,6 +69,7 @@ export function SettingsSidebar({
   ]
 
   const workspaceItems: readonly NavItem[] = [
+    { id: 'chief', label: t('chief.settingsTitle', 'Chief Agent'), icon: Compass },
     {
       id: 'engines',
       label: t('settings.agentsClisNav', 'Agent Engines'),

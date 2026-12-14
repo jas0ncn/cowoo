@@ -31,7 +31,9 @@ export function AgentRuntimeFields({
   modelReasoning,
   catalog,
   permissionMode,
-  setPermissionMode
+  setPermissionMode,
+  explicitPermission = false,
+  enginePlaceholder
 }: {
   readonly selectedEngine: EngineKind | undefined
   readonly selectEngine: (engine: EngineKind) => void
@@ -40,6 +42,8 @@ export function AgentRuntimeFields({
   readonly selectModel: (model: string | null) => void
   readonly modelReasoning: ModelReasoning | undefined
   readonly catalog: EngineModelCatalog | undefined
+  readonly explicitPermission?: boolean
+  readonly enginePlaceholder?: string
   readonly permissionMode?: AgentPermissionMode | null
   readonly setPermissionMode?: (mode: AgentPermissionMode | null) => void
 }) {
@@ -68,7 +72,7 @@ export function AgentRuntimeFields({
             className="w-full min-w-0 [&>span:first-child]:flex [&>span:first-child]:min-w-0 [&>span:first-child]:items-center"
             aria-label={t('agent.engineLabel')}
           >
-            <SelectValue placeholder={t('agent.noEnabledEngine')} />
+            <SelectValue placeholder={enginePlaceholder ?? t('agent.noEnabledEngine')} />
           </SelectTrigger>
           <SelectContent>
             {options.map((e) => (
@@ -105,12 +109,14 @@ export function AgentRuntimeFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={DEFAULT_PERMISSION}>
-                {t('permissions.engineDefault', {
-                  mode: t(`permissions.${fallback}`),
-                  defaultValue: 'Engine default ({{mode}})'
-                })}
-              </SelectItem>
+              {!explicitPermission && (
+                <SelectItem value={DEFAULT_PERMISSION}>
+                  {t('permissions.engineDefault', {
+                    mode: t(`permissions.${fallback}`),
+                    defaultValue: 'Engine default ({{mode}})'
+                  })}
+                </SelectItem>
+              )}
               {agentPermissionModes(selectedEngine).map((mode) => (
                 <SelectItem key={mode} value={mode}>
                   <PermissionOptionLabel mode={mode} label={t(`permissions.${mode}`)} />

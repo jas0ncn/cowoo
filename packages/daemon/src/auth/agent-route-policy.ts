@@ -127,6 +127,15 @@ export function evaluateAgentRouteAccess(
   policy: AgentRoutePolicy,
   ctx: AgentPolicyEvalContext
 ): { readonly allowed: true } | { readonly allowed: false; readonly error: string } {
+  const chiefAction = policy.capabilityId === 'chief.list' || policy.capabilityId === 'chief.call'
+  if (
+    ctx.isChiefSession &&
+    !chiefAction &&
+    policy.capabilityId !== 'cli.context' &&
+    policy.capabilityId !== 'status.health'
+  ) {
+    return { allowed: false, error: 'This operation is unavailable in an isolated Chief turn.' }
+  }
   if (policy.disallowHidden && ctx.isHidden) {
     return { allowed: false, error: 'This operation is unavailable in a Feishu group turn.' }
   }

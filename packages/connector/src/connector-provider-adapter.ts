@@ -163,6 +163,7 @@ export interface SendCardInput {
   readonly receiveIdType: 'chat_id' | 'union_id' | 'open_id'
   readonly receiveId: string
   readonly cardJson: string
+  readonly idempotencyKey?: string
   readonly replyToMessageId?: string
   readonly replyInThread?: boolean
 }
@@ -229,6 +230,11 @@ export interface ConnectorProviderAdapter {
   updateChannelName(credentials: BotCredentials, chatId: string, name: string): Promise<void>
 
   listChannelBots(credentials: BotCredentials, chatId: string): Promise<readonly string[]>
+
+  getChannelAudience?(
+    credentials: BotCredentials,
+    chatId: string
+  ): Promise<'internal' | 'external' | 'unknown'>
 
   sendCard(
     credentials: BotCredentials,

@@ -1,0 +1,82 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { CowooDatabase } from '../../db/cowoo-database.js'
+import { migrateChiefWork } from '../../db/migrate-chief-work.js'
+import { resolveCowooPaths } from '../../paths/cowoo-paths.js'
+import { FollowUpsStore } from '../follow-ups-store.js'
+import {
+  createFollowUpsReader,
+  createWorkChangeReader,
+  readUpperBound
+} from './follow-up-adapters.js'
+import { FollowUpPatrol, type PatrolReviewInput } from './follow-up-patrol.js'
+import { InMemoryFollowUpStateStorage } from './follow-up-state.js'
+
+const dirs: string[] = []
+afterEach(async () => {
+  await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })))
+})
+
+describe('patrol over real chief services (isolated data)', () => {
+  it('reads real sequence changes and FOLLOW_UPS.md, advancing the checkpoint only on success', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cowoo-patrol-'))
+    dirs.push(root)
+    const database = new CowooDatabase(':memory:')
+    const { db } = database
+    migrateChiefWork(db) // not yet registered in post-core migrations
+    const now = Date.now()
+    db.prepare(
+      "INSERT INTO projects (id, name, repos_json, default_workspace_mode, created_at, updated_at) VALUES ('p1','Demo','[]','local',?,?)"
+    ).run(now, now)
+    db.prepare(
+      "INSERT INTO threads (id, project_id, title, workspace_mode, worktrees_json, status, created_at, updated_at) VALUES ('t1','p1','Feature','local','[]','idle',?,?)"
+    ).run(now, now)
+    const addMessage = (id: string): void => {
+      db.prepare(
+        "INSERT INTO messages (id, thread_id, sender_type, content, created_at) VALUES (?, 't1', 'user', 'decision changed', ?)"
+      ).run(id, now)
+    }
+    addMessage('m1')
+
+    const store = new FollowUpsStore(resolveCowooPaths(root))
+    const snap = await store.read({ kind: 'chief' })
+    await store.write({ kind: 'chief' }, '## X\n- Next: 2026-03-02 09:00Z', snap.version)
+
+    const reviews: PatrolReviewInput[] = []
+    let fail = true
+    const clock = { t: Date.parse('2026-03-02T10:00:00Z') }
+    const patrol = new FollowUpPatrol({
+      storage: new InMemoryFollowUpStateStorage(),
+      settings: async () => ({ enabled: true, schedule: '0 9 * * *' }),
+      readFollowUps: createFollowUpsReader(store),
+      upperBound: readUpperBound(db),
+      changes: createWorkChangeReader(db),
+      reviewer: {
+        async review(input) {
+          if (fail) throw new Error('turn did not complete')
+          reviews.push(input)
+          return { summary: 'done' }
+        }
+      },
+      now: () => clock.t
+    })
+
+    const failed = await patrol.tick()
+    expect(failed?.outcome).toBe('failed')
+    addMessage('m2') // arrives after the range was frozen
+    fail = false
+    clock.t += 6 * 60_000
+    const ok = await patrol.tick()
+    expect(ok?.outcome).toBe('completed')
+    expect(reviews[0]!.changes.map((c) => c.ref)).toEqual(['m1'])
+    expect(reviews[0]!.dueItems.map((i) => i.id)).toEqual(['x'])
+    expect((await patrol.status()).checkedThrough).toBe(ok!.range.through)
+
+    clock.t = Date.parse('2026-03-03T09:01:00Z')
+    await patrol.tick()
+    expect(reviews[1]!.changes.map((c) => c.ref)).toEqual(['m2'])
+    database.close()
+  })
+})

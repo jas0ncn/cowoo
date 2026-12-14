@@ -1,3 +1,6 @@
+import { CHIEF_THREAD_ID } from '@cowoo/shared'
+import { ChiefWorkspace } from '@/components/chief/ChiefWorkspace'
+import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { AgentCreationDialog } from '@/components/agents/AgentCreationDialog'
 import { AppLoadingScreen } from '@/app-shell/AppLoadingScreen'
 import { ProjectConnectorDialog } from '@/components/projects/ProjectConnectorDialog'
@@ -12,6 +15,9 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 export function WorkspacePage() {
   const bootstrapped = useWorkspaceStore((s) => s.bootstrapped)
   const sidebarOpen = useUiShellStore((s) => s.sidebarOpen)
+  const chiefSelected = useWorkspaceStore((s) => s.activeThreadId === CHIEF_THREAD_ID)
+  const externalSelected = useExternalSessionsStore((s) => Boolean(s.activeExternalSession))
+  const showChief = chiefSelected && !externalSelected
 
   if (!bootstrapped) {
     return <AppLoadingScreen />
@@ -22,8 +28,14 @@ export function WorkspacePage() {
       <WorkspaceSidebar open={sidebarOpen} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1">
-          <ThreadWorkspace />
-          <WorkspaceRightSidebar />
+          {showChief ? (
+            <ChiefWorkspace />
+          ) : (
+            <>
+              <ThreadWorkspace />
+              <WorkspaceRightSidebar />
+            </>
+          )}
         </div>
         <AppStatusBar />
       </div>

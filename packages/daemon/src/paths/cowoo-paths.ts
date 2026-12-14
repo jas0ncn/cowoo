@@ -63,3 +63,13 @@ export function threadNotesDir(paths: CowooPaths, threadId: string): string {
 export function threadAttachmentsDir(paths: CowooPaths, threadId: string): string {
   return join(paths.threadsDir, threadId, 'attachments')
 }
+
+// Shared owner profile (USER.md); never inside user Git repositories.
+export function userProfileDir(paths: CowooPaths): string {
+  return join(paths.rootDir, 'user')
+}
+
+// Chief-private files (FOLLOW_UPS.md, profile learning ledger). Wiring point for Chief identity.
+export function chiefPrivateDir(paths: CowooPaths): string {
+  return join(paths.rootDir, 'chief')
+}

@@ -1,8 +1,9 @@
-import type {
-  Agent,
-  ApprovalOption,
-  InteractionResponseInput,
-  PendingApprovalInteraction
+import {
+  CHIEF_AGENT_ID,
+  type Agent,
+  type ApprovalOption,
+  type InteractionResponseInput,
+  type PendingApprovalInteraction
 } from '@cowoo/shared'
 import { Check, ChevronDown, ChevronRight, ShieldAlert, X } from 'lucide-react'
 import { useState } from 'react'
@@ -40,7 +41,7 @@ export function ApprovalInteractionCard({
   onRespond
 }: ApprovalInteractionCardProps) {
   const { t } = useTranslation()
-  const [showDetail, setShowDetail] = useState(false)
+  const [showDetail, setShowDetail] = useState(interaction.agentId === CHIEF_AGENT_ID)
   const startsPiSession = interaction.action === 'start_pi_rpc_session'
   const detailText = startsPiSession
     ? t('interaction.piSessionDetail')

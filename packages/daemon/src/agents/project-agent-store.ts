@@ -1,5 +1,6 @@
 import {
   agentPermissionModes,
+  CHIEF_AGENT_ID,
   type Agent,
   type CreateManagedAgentInput,
   type UpdateAgentInput,
@@ -17,7 +18,16 @@ import {
   appendProjectAgentOrderIfCustomized,
   selectProjectAgents
 } from './project-agent-order-store.js'
-import { withTransaction } from '../db/row-mappers.js'
+import { withTransaction, rowToAgent, type AgentRow } from '../db/row-mappers.js'
+
+export function listAllAgents(db: DatabaseSync, includeArchived: boolean): Agent[] {
+  const filter = includeArchived ? '' : 'AND archived_at IS NULL'
+  const rows = db
+    .prepare(`SELECT * FROM agents WHERE id != ? ${filter}
+        ORDER BY CASE WHEN scope = 'global' THEN 0 ELSE 1 END, created_at, id`)
+    .all(CHIEF_AGENT_ID) as unknown as AgentRow[]
+  return rows.map(rowToAgent)
+}
 
 export function listProjectAgents(
   db: DatabaseSync,
@@ -33,7 +43,8 @@ export function createManagedAgents(
   memoryStore: AgentMemoryStore,
   projectId: string,
   manager: Agent,
-  definitions: readonly CreateManagedAgentInput[]
+  definitions: readonly CreateManagedAgentInput[],
+  onCreated?: (agents: readonly Agent[]) => void
 ): Agent[] {
   const agents: Agent[] = []
   try {
@@ -61,6 +72,7 @@ export function createManagedAgents(
         agents.push(agent)
         memoryStore.initializeIdentity(agent, definition.identity_md)
       }
+      onCreated?.(agents)
       return agents
     })
   } catch (error) {

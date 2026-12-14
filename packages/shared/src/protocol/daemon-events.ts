@@ -18,10 +18,7 @@ import {
   ConnectorProviderIdSchema,
   ConnectorProviderOverviewSchema
 } from '../domain/connector-schema.js'
-import {
-  WeixinConnectorOverviewSchema,
-  WeixinQrSessionSchema
-} from '../domain/weixin-connector-schema.js'
+import { ProjectSchema } from '../domain/project-schema.js'
 import { HandoffEventSchema } from '../domain/handoff-schema.js'
 import { PendingInteractionSchema } from '../domain/interaction-schema.js'
 import { MessageSchema, QueuedTurnItemSchema } from '../domain/message-schema.js'
@@ -71,6 +68,10 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('agent_updated'),
     agent: AgentSchema
+  }),
+  z.object({
+    kind: z.literal('project_created'),
+    project: ProjectSchema
   }),
   z.object({
     kind: z.literal('project_agents_reordered'),

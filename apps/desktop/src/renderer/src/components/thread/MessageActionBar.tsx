@@ -15,7 +15,7 @@ import { MessageOriginBadge } from './MessageOriginBadge'
 
 interface MessageActionBarProps {
   readonly quoteKey?: string
-  readonly projectId: string
+  readonly projectId: string | null
   readonly message: Message
   readonly isDirectChat: boolean
 }
@@ -56,7 +56,9 @@ export const MessageActionBar = memo(function MessageActionBar({
     try {
       const ws = useWorkspaceStore.getState()
       const project = ws.projects.find((item) => item.id === projectId)
-      const thread = ws.threadsByProject[projectId]?.find((item) => item.id === message.threadId)
+      const thread = projectId
+        ? ws.threadsByProject[projectId]?.find((item) => item.id === message.threadId)
+        : undefined
       await navigator.clipboard.writeText(
         formatMessageMarkdownForCopy(message.content, { project, thread })
       )
@@ -81,6 +83,7 @@ export const MessageActionBar = memo(function MessageActionBar({
   }
 
   const handleStartTask = async () => {
+    if (!projectId) return
     setCreatingTask(true)
     setError('')
     try {
@@ -156,7 +159,8 @@ export const MessageActionBar = memo(function MessageActionBar({
             <TooltipContent side="bottom">{copyLabel}</TooltipContent>
           </Tooltip>
         )}
-        {!isUser &&
+        {projectId &&
+          !isUser &&
           message.senderAgentId &&
           message.content.length > 0 &&
           message.status === 'done' &&
@@ -167,7 +171,7 @@ export const MessageActionBar = memo(function MessageActionBar({
               onError={setError}
             />
           )}
-        {message.nativeTurnId && !message.turnPending && message.status === 'done' && (
+        {projectId && message.nativeTurnId && !message.turnPending && message.status === 'done' && (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -186,7 +190,8 @@ export const MessageActionBar = memo(function MessageActionBar({
           </Tooltip>
         )}
 
-        {isDirectChat &&
+        {projectId &&
+          isDirectChat &&
           !message.turnPending &&
           message.content.length > 0 &&
           message.status === 'done' && (

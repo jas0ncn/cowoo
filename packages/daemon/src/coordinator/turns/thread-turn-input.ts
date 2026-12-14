@@ -1,8 +1,13 @@
-import type { MessageOrigin } from '@cowoo/shared'
+import {
+  currentAgentPermission,
+  currentAgentTurnModel
+} from '../../agents/agent-engine-preferences.js'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
+  CHIEF_THREAD_ID,
+  configuredEngineExecutable,
   engineDisplayName,
   type Agent,
   type DiffQuoteReference,
@@ -10,11 +15,17 @@ import {
   type Project,
   type Thread,
   type TurnReasoning,
-  type Message
+  type Message,
+  type MessageOrigin
 } from '@cowoo/shared'
-import { DEFAULT_THREAD_TITLE, openingRequestForTitle } from '../../chat/threads/thread-title.js'
-import { type AgentTurnImageAttachment, type AgentTurnInput } from '@cowoo/agent-engine'
-import { threadAttachmentsDir, threadNotesDir } from '../../paths/cowoo-paths.js'
+import { openingRequestForTitle } from '../../chat/threads/thread-title.js'
+import {
+  resolveTurnModel,
+  splitCliArgs,
+  type AgentTurnImageAttachment,
+  type AgentTurnInput
+} from '@cowoo/agent-engine'
+import { chiefPrivateDir, threadAttachmentsDir, threadNotesDir } from '../../paths/cowoo-paths.js'
 import { collectThreadGitChangedPaths } from '../../workspace/thread-git-review.js'
 import { fileWorkspace } from '../../workspace/thread-workspace.js'
 import {
@@ -24,6 +35,11 @@ import {
 import { ensureProjectWorkspace } from '../../workspace/workspace-provisioner.js'
 import { AgentSkillStore } from '../../agents/agent-skill-store.js'
 import { matchAgentSkillSlugs } from '../../agents/skill-trigger-matcher.js'
+import { readTurnProfile } from '../../chief/user-profile-injection.js'
+import {
+  buildChiefSystemContext,
+  buildPrivateInquiryContext
+} from '../../chief/chief-file-context.js'
 import { appendTurnSystemNotes, buildAgentSystemContext } from './agent-system-context.js'
 import type {
   ResolvedFileAttachment,
@@ -39,6 +55,7 @@ export interface ThreadTurnRequest {
   readonly thread: Thread
   readonly teammates: readonly Agent[]
   readonly agent: Agent
+  readonly chiefInternalReport?: boolean
   readonly forkSession?: boolean
   readonly prompt: string
   readonly origin?: MessageOrigin
@@ -202,11 +219,16 @@ export async function buildThreadTurnInput(
       native.trust_tier !== origin?.senderTrustTier)
   )
     throw new Error('The Feishu group turn does not match its session.')
-  // Reject disabled engines before workspace setup or legacy Pi consent.
-  enabledEngineSettings(deps, agent.engine)
-  const { root: cwd, mounts } = await fileWorkspace(deps.paths, project, thread)
+  const engineCli = deps.engineSettingsStore?.get(agent.engine)
+  const chief = thread.id === CHIEF_THREAD_ID
+  const privateInquiry = deps.isPrivateInquiryThread?.(thread.id) === true
+  const { root: cwd, mounts } = chief
+    ? { root: join(chiefPrivateDir(deps.paths), 'workspace'), mounts: [] }
+    : privateInquiry
+      ? { root: join(threadNotesDir(deps.paths, thread.id), 'inquiry-workspace'), mounts: [] }
+      : await fileWorkspace(deps.paths, project, thread)
   let inheritedInstructions
-  if (thread.workspaceMode === 'worktree') {
+  if (chief || privateInquiry || thread.workspaceMode === 'worktree') {
     await mkdir(cwd, { recursive: true })
   } else if (thread.localWorkspaceSubpath && project.repos[0] && mounts[0]) {
     ensureLocalThreadWorkspace(deps.paths, thread.id, mounts[0].path, mounts[0].name)
@@ -219,7 +241,7 @@ export async function buildThreadTurnInput(
   }
 
   const skillStore = deps.skillStore ?? new AgentSkillStore(deps.paths)
-  const agentSkills = await skillStore.listSkills(agent)
+  const agentSkills = chief || privateInquiry ? [] : await skillStore.listSkills(agent)
 
   const collaborator = params.origin?.senderTrustTier === 'collaborator'
   const turnPrompt = await buildThreadTurnPrompt(deps, params, agentSkills)
@@ -236,15 +258,24 @@ export async function buildThreadTurnInput(
       ? attachmentDir
       : undefined
 
-  const systemContext = await buildAgentSystemContext(
-    deps.memoryStore,
-    project,
-    agent,
-    teammates,
-    { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
-    thread,
-    { agentSkills }
-  )
+  const { ownerSession, userProfileSection } = await readTurnProfile(deps.paths, origin, chief)
+  const systemContext = chief
+    ? await buildChiefSystemContext(deps.memoryStore, {
+        ownerSession,
+        internalReport: params.chiefInternalReport,
+        userProfileSection
+      })
+    : privateInquiry
+      ? await buildPrivateInquiryContext(deps.memoryStore, agent, userProfileSection)
+      : await buildAgentSystemContext(
+          deps.memoryStore,
+          project,
+          agent,
+          teammates,
+          { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
+          thread,
+          { agentSkills, userProfileSection }
+        )
   const resumeHandle = loadAgentSessionHandle(deps.db, thread.id, agent)
   const checkpoint =
     resumeHandle || params.origin?.nativeGroupBotId
@@ -269,6 +300,46 @@ export async function buildThreadTurnInput(
     typeof checkpoint.sid === 'string'
       ? { tid: checkpoint.tid, sid: checkpoint.sid }
       : undefined
+  const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
+  const extraArgs =
+    !collaborator && engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
+
+  if (engineCli && !engineCli.enabled) {
+    throw new Error(
+      `Engine "${engineDisplayName(agent.engine)}" is disabled in Settings > Agent Engines.`
+    )
+  }
+
+  const effectiveAgent = resolveThreadAgent(agent, thread)
+  const permissionMode =
+    collaborator || privateInquiry ? 'ask' : currentAgentPermission(deps, effectiveAgent)
+
+  const caller = {
+    projectId: project.id,
+    threadId: thread.id,
+    agentId: agent.id,
+    sourceMessageId: params.agentMessage.id
+  }
+  const isolated = chief || privateInquiry
+  const browserMcpEnabled =
+    !isolated && !collaborator && (deps.browserStore?.getSettings().agentMcpEnabled ?? true)
+  let bearerToken = deps.daemonToken
+  if (deps.turnMcpCredentials) {
+    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, {
+      permissionMode,
+      origin: params.origin
+    })
+  } else if (isolated || agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
+    throw new Error('This turn requires scoped Cowoo MCP credentials.')
+  }
+
+  const url = deps.getDaemonUrl()
+  const agentEnv = buildAgentCliEnv(deps.paths, {
+    daemonUrl: url,
+    turnToken: bearerToken !== deps.daemonToken ? bearerToken : undefined,
+    ...caller,
+    baseEnv: extraEnv
+  })
 
   return {
     turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
@@ -294,6 +365,14 @@ export async function buildThreadTurnInput(
     }),
     forkSession: forkAt ? true : params.forkSession,
     forkAt: forkAt?.tid,
+    ...(chief
+      ? resolveTurnModel(agent.engine, agent.model, params.reasoning, agent.reasoning)
+      : currentAgentTurnModel(deps, effectiveAgent, params.reasoning)),
+    executableOverride: configuredEngineExecutable(engineCli),
+    extraArgs,
+    env: agentEnv,
+    permissionMode,
+    mcpServers: buildCowooMcpStdioSpecs({ url, bearerToken, ...caller, browserMcpEnabled }),
     signal
   }
 }

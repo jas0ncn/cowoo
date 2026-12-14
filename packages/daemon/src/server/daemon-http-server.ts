@@ -1,12 +1,8 @@
 import { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import { registerArtifactRoutes } from './daemon-artifact-routes.js'
 import { registerDiscussionRoutes } from './daemon-discussion-routes.js'
-import {
-  isHiddenThread,
-  threadIdForConnectorEvent
-} from '../connectors/connector-native-group-visibility.js'
 import { serve } from '@hono/node-server'
-import { diagnosticErrorCode, type DaemonWsEvent, type EngineKind } from '@cowoo/shared'
+import type { DaemonWsEvent } from '@cowoo/shared'
 import { Hono } from 'hono'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
@@ -14,10 +10,7 @@ import type { Server } from 'node:http'
 import type { WebSocket } from 'ws'
 import { AutomationScheduler } from '../automations/automation-scheduler.js'
 import { AutomationStore } from '../automations/automation-store.js'
-import {
-  createConnectorSubsystems,
-  type ConnectorSubsystems
-} from '../connectors/connector-subsystem-setup.js'
+import { ConnectorManager, type ConnectorManagerDeps } from '../connectors/connector-manager.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
@@ -27,6 +20,7 @@ import { createGrowthServices } from '../agents/create-growth-services.js'
 import { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { buildMcpTurnHooks } from '../coordinator/turns/thread-runner-hosts.js'
 import { resolveCowooPaths, type CowooPaths } from '../paths/cowoo-paths.js'
+import { ChiefSettingsStore } from '../settings/chief-settings-store.js'
 import { BrowserStore } from '../settings/browser-store.js'
 import { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { ExternalSessionSettingsStore } from '../settings/external-session-settings-store.js'
@@ -38,10 +32,11 @@ import { SessionIndexService } from '../chat/session-history/session-index-servi
 import { SessionLiveWatcher } from '../chat/session-history/session-live-watcher.js'
 import { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
 import type { DaemonLogWriter } from './daemon-log.js'
-import { describeOperationalEvent } from './daemon-operational-events.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
 import { ensureCowooCliLauncher } from '../cli/cowoo-cli-launcher.js'
+import { createDaemonChiefRuntime } from './daemon-chief-runtime.js'
+import { registerChiefActionRoutes } from './daemon-chief-action-routes.js'
 import { registerAgentRestRoutes } from './daemon-agent-capability-routes.js'
 import {
   generateDaemonToken,
@@ -59,7 +54,8 @@ import { registerGitRoutes } from './daemon-git-routes.js'
 import { registerProjectLifecycleRoutes } from './project-lifecycle-routes.js'
 import { registerWorkspaceRoutes } from './daemon-workspace-routes.js'
 import { configureDaemonMiddleware, tokensEqual } from './daemon-route-helpers.js'
-import { attachDaemonWebSocketUpgrade, broadcastDaemonEvent } from './daemon-ws-upgrade.js'
+import { attachDaemonWebSocketUpgrade } from './daemon-ws-upgrade.js'
+import { createDaemonEventBroadcaster } from './daemon-event-broadcaster.js'
 
 export interface DaemonServerOptions {
   readonly cowooHome?: string
@@ -67,6 +63,7 @@ export interface DaemonServerOptions {
   readonly token?: string
   readonly turnCredentials?: TurnMcpCredentials
   readonly log?: DaemonLogWriter
+  readonly connectors?: Pick<ConnectorManagerDeps, 'providers' | 'secretStore'>
 }
 
 export interface RunningDaemon {
@@ -97,31 +94,14 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const automationStore = new AutomationStore(database.db, repository, options.log)
   const clients = new Set<WebSocket>()
   let boundPort = options.port ?? 0
-  let connectors: ConnectorSubsystems | null = null
-  const hiddenThreadIds = new Map<string, true>()
-
-  const broadcast = (event: DaemonWsEvent): void => {
-    if (options.log) {
-      const diagnostic = describeOperationalEvent(event)
-      if (diagnostic) options.log(diagnostic)
-    }
-    try {
-      connectors?.handleDaemonEvent(event)
-    } catch (error) {
-      options.log?.({ event: 'connector_event_failed', code: diagnosticErrorCode(error) })
-    }
-    const threadId = threadIdForConnectorEvent(event)
-    if (threadId && (hiddenThreadIds.has(threadId) || isHiddenThread(database.db, threadId))) {
-      if (hiddenThreadIds.size >= 4_096)
-        hiddenThreadIds.delete(hiddenThreadIds.keys().next().value!)
-      hiddenThreadIds.set(threadId, true)
-      return
-    }
-    broadcastDaemonEvent(clients, event)
-    if (event.kind === 'thread_updated' && !event.thread.directAgentId) {
-      void connectors?.connectorManager.onThreadRenamed(event.thread.id, event.thread.title)
-    }
-  }
+  let connectorManager: ConnectorManager | null = null
+  const broadcast = createDaemonEventBroadcaster({
+    db: database.db,
+    clients,
+    log: options.log,
+    getConnectorManager: () => connectorManager,
+    isChiefInternalResponse: (messageId): boolean => chief.session.isInternalResponse(messageId)
+  })
 
   const artifactService = new ThreadArtifactService(database.db, paths, broadcast)
   const browserBridge = new BrowserCommandBridge(broadcast, options.log)
@@ -169,13 +149,21 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     artifactService,
     browserStore,
     sessionContextService,
-    onNativeSessionRecorded: (nativeSessionId) => {
-      sessionIndexService.recordOwnedNativeSession(nativeSessionId)
-    },
+    onNativeSessionRecorded: (id) => sessionIndexService.recordOwnedNativeSession(id),
     getDaemonUrl: () => `http://${host}:${boundPort}`,
     daemonToken: token,
     daemonInstanceId,
-    turnMcpCredentials
+    turnMcpCredentials,
+    onChiefTurnFinished: (messageId): void => chief.onChiefTurnFinished(messageId),
+    isPrivateInquiryThread: (threadId): boolean => chief.isPrivateInquiryThread(threadId),
+    onTurnFinished: (threadId, messageId, status): void =>
+      chief.privateInquiries.turnFinished(threadId, messageId, status)
+  })
+  const chief = createDaemonChiefRuntime({
+    ...sharedRuntimeDeps,
+    chiefSettingsStore: await ChiefSettingsStore.open(paths),
+    runner: turnRunner,
+    getConnectorManager: () => connectorManager
   })
 
   const automationScheduler = new AutomationScheduler({
@@ -186,16 +174,24 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     log: options.log,
     broadcast
   })
-  connectors = createConnectorSubsystems({ ...sharedRuntimeDeps, turnRunner })
-  const { connectorManager } = connectors
+  connectorManager = new ConnectorManager({
+    ...options.connectors,
+    db: database.db,
+    paths,
+    repository,
+    turnRunner,
+    broadcast,
+    chiefDirect: chief.connector
+  })
 
   const app = new Hono()
   configureDaemonMiddleware(app, token, turnMcpCredentials, options.log)
+  const requestLocalApproval = turnRunner.requestLocalApproval.bind(turnRunner)
   setupCliPolicyAndContext(app, {
     db: database.db,
     paths,
     sessionContextService,
-    requestLocalApproval: (params) => turnRunner.requestLocalApproval(params)
+    requestLocalApproval
   })
 
   app.get('/health', (c) => c.json({ status: 'ok', version: '0.0.1', pid: process.pid }))
@@ -223,6 +219,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     hasActiveClients: () => clients.size > 0,
     log: options.log
   })
+  chief.registerRoutes(app)
   registerBrowserRoutes(app, browserStore, browserBridge)
   connectors.registerRoutes(app)
   registerAutomationRoutes(app, {
@@ -291,6 +288,19 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     liveWatcher: sessionLiveWatcher,
     settingsStore: externalSessionSettingsStore
   })
+  const agentRestDeps = {
+    ...buildMcpTurnHooks(turnRunner),
+    ...chief.mcp,
+    ...sharedRuntimeDeps,
+    ...growth.mcpDeps,
+    automationStore,
+    connectorManager,
+    requestLocalApproval,
+    browserStore,
+    browserBridge,
+    sessionContextService
+  }
+  registerChiefActionRoutes(app, agentRestDeps)
   registerAgentRestRoutes(app, agentRestDeps)
 
   const server = serve({
@@ -324,10 +334,13 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     appVersion: process.env['COWOO_DAEMON_APP_VERSION'] || 'unknown'
   })
   void ensureCowooCliLauncher(paths).catch(() => {})
+  chief.recoverDispatches()
   turnRunner.resumeConversation()
+  chief.start()
   automationScheduler.start()
 
-  connectors.start()
+  connectorManager.start()
+  chief.deliver()
 
   return {
     host,
@@ -336,7 +349,9 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     paths,
     broadcast,
     async close(): Promise<void> {
-      await connectors?.dispose()
+      const repliesStopped = chief.stopDelivery()
+      connectorManager?.dispose()
+      chief.stop()
       engineQuotaService.stop()
       modelCatalogSync.service.stop()
       const enginesStopped = Promise.all([engineOperations.stop(), engineAuthentication.stop()])
@@ -355,7 +370,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       await new Promise<void>((resolveClose) => {
         server.close(() => resolveClose())
       })
-      await Promise.all([turnsStopped, sessionsStopped, enginesStopped])
+      await Promise.all([turnsStopped, sessionsStopped, enginesStopped, repliesStopped])
       await artifactService.closeAll()
       database.close()
       removeDaemonRuntimeFileIfOwned(paths.daemonRuntimeFile, process.pid)

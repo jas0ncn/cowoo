@@ -23,14 +23,14 @@ export function WorkspaceLink({
   children
 }: {
   href?: string
-  workspace: BrowserWorkspace
+  workspace: BrowserWorkspace | null
   sourceFile?: string
   children: ReactNode
 }) {
   const { t } = useTranslation()
   const openHtmlInBrowser = useOpenHtmlInBrowser()
   const target = messageLinkTarget(href ?? '', sourceFile)
-  if (!target) return <>{children}</>
+  if (!target || (target.kind === 'file' && !workspace)) return <>{children}</>
 
   const address =
     target.kind === 'web'
@@ -45,6 +45,7 @@ export function WorkspaceLink({
       useBrowserStore.getState().openUrl(target.url, alternate)
       return
     }
+    if (!workspace) return
     if (alternate && canShiftOpenInBrowser) {
       void openHtmlInBrowser({
         workspace,
@@ -84,7 +85,7 @@ export function WorkspaceLink({
   const trigger = <TooltipTrigger asChild>{link}</TooltipTrigger>
   return (
     <Tooltip>
-      {target.kind === 'file' ? (
+      {target.kind === 'file' && workspace ? (
         <WorkspaceFileLinkMenu path={target.path} workspace={workspace}>
           {trigger}
         </WorkspaceFileLinkMenu>
@@ -112,7 +113,7 @@ export function WorkspaceLink({
 
 export function linkMessageText(
   text: string,
-  workspace: BrowserWorkspace,
+  workspace: BrowserWorkspace | null,
   renderText: (part: string) => ReactNode,
   resolveHref: (href: string) => string = (href) => href
 ): ReactNode {

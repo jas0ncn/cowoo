@@ -42,7 +42,7 @@ function markdownWithAgentMentions(text: string, messageId: string): string {
 }
 
 export function useThreadMessageMarkdown(
-  projectId: string,
+  projectId: string | null,
   message: Message,
   agentsByLowerName: ReadonlyMap<string, Agent>,
   mentionPattern: RegExp | null
@@ -55,7 +55,7 @@ export function useThreadMessageMarkdown(
   }, [message.senderType, message.content])
 
   const workspace = useMemo(
-    () => ({ projectId, threadId: message.threadId }),
+    () => (projectId ? { projectId, threadId: message.threadId } : null),
     [projectId, message.threadId]
   )
   const renderText = useCallback(
@@ -68,7 +68,7 @@ export function useThreadMessageMarkdown(
         if (typeof child === 'string') return linkMessageText(child, workspace, renderText)
         if (isValidElement<{ children: ReactNode }>(child) && child.type === 'code') {
           const path = child.props.children
-          if (typeof path === 'string' && isInlineCodeFilePath(path)) {
+          if (workspace && typeof path === 'string' && isInlineCodeFilePath(path)) {
             return (
               <WorkspaceLink workspace={workspace} href={path}>
                 {child}
@@ -113,7 +113,7 @@ export function useThreadMessageMarkdown(
           )
         }
         const reference = href ? userMarkdown?.references.get(href) : undefined
-        return reference ? (
+        return reference && workspace ? (
           <ReferenceLabel mention={reference.mention} workspace={workspace} />
         ) : (
           <WorkspaceLink workspace={workspace} href={href}>

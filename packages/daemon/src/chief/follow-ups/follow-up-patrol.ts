@@ -1,0 +1,307 @@
+import { computeNextCronRun } from '../../automations/cron-schedule.js'
+import { parseFollowUps, type FollowUpItem } from './follow-up-document.js'
+import {
+  MAX_RUN_HISTORY,
+  emptyFollowUpState,
+  type FollowUpRange,
+  type FollowUpReport,
+  type FollowUpRunRecord,
+  type FollowUpState,
+  type FollowUpStateStorage
+} from './follow-up-state.js'
+
+const RETRY_BASE_MS = 5 * 60_000
+const RETRY_MAX_MS = 60 * 60_000
+const MAX_OPEN_REPORTS_PER_PROJECT = 10
+const REPORT_DEDUPE_MS = 7 * 24 * 3_600_000
+const MAX_CHANGE_PAGES = 500
+/** First check looks back over this many change records only; older history is not scanned. */
+const FIRST_RUN_LOOKBACK = 1000
+/** Reports from leads wake at most one run per interval so agents cannot wake Chief in a loop. */
+const MIN_REPORT_RUN_INTERVAL_MS = 10 * 60_000
+
+export interface PatrolSettings {
+  readonly enabled: boolean
+  /** 5-field cron in local time; default `0 9 * * *`. */
+  readonly schedule: string
+}
+
+export interface WorkChange {
+  /** Message, handoff or thread link: a stable reference for evidence. */
+  readonly ref: string
+  readonly projectId: string
+  /** Source record as returned by the reader, for the reviewer to inspect. */
+  readonly detail?: unknown
+}
+
+/** Incremental reader over chief_work_changes; pages by sequence within a frozen range. */
+export interface WorkChangeReader {
+  readPage(
+    range: FollowUpRange
+  ): Promise<{ changes: readonly WorkChange[]; nextAfter: number; done: boolean }>
+}
+
+export interface PatrolReviewInput {
+  readonly range: FollowUpRange
+  readonly now: number
+  readonly markdown: string
+  readonly dueItems: readonly FollowUpItem[]
+  readonly changes: readonly WorkChange[]
+  readonly reports: readonly FollowUpReport[]
+  /** True the first time a key is claimed; false means it was already sent, so skip it. */
+  claimAction(key: string): Promise<boolean>
+  /** The item is not nagged again before this time. */
+  setReplyDeadline(itemId: string, until: number): Promise<void>
+}
+
+export interface PatrolReviewer {
+  review(input: PatrolReviewInput): Promise<{ summary: string }>
+}
+
+export interface FollowUpPatrolDeps {
+  readonly storage: FollowUpStateStorage
+  readonly settings: () => Promise<PatrolSettings>
+  /** Current FOLLOW_UPS.md content from the file service (C04); '' when absent. */
+  readonly readFollowUps: () => Promise<string>
+  /** Current database sequence upper bound; frozen at the start of a check. */
+  readonly upperBound: () => number
+  readonly changes: WorkChangeReader
+  readonly reviewer: PatrolReviewer
+  readonly isReportCurrent?: (report: FollowUpReport) => boolean
+  readonly now: () => number
+}
+
+export interface PatrolStatus {
+  readonly lastSuccessAt: number | null
+  readonly checkedThrough: number
+  readonly lastRun: FollowUpRunRecord | null
+  readonly failure: FollowUpState['failure']
+  readonly nextWakeAt: number | null
+}
+
+export class FollowUpPatrol {
+  private chain: Promise<unknown> = Promise.resolve()
+
+  constructor(private readonly deps: FollowUpPatrolDeps) {}
+
+  /** Report from a project lead; idempotent by id and bounded per project so leads cannot flood Chief. */
+  report(report: Omit<FollowUpReport, 'receivedAt'>): Promise<'accepted' | 'duplicate' | 'limit'> {
+    return this.serial(async () => {
+      const state = await this.load()
+      if (state.reports[report.id]) return 'duplicate'
+      const open = Object.values(state.reports).filter(
+        (r) =>
+          !r.handledAt &&
+          r.projectId === report.projectId &&
+          this.deps.isReportCurrent?.(r) !== false
+      )
+      if (open.length >= MAX_OPEN_REPORTS_PER_PROJECT) return 'limit'
+      // Handled reports are kept briefly as dedupe keys, then pruned.
+      const kept = Object.entries(state.reports).filter(
+        ([, r]) => !r.handledAt || this.deps.now() - r.handledAt < REPORT_DEDUPE_MS
+      )
+      await this.deps.storage.save({
+        ...state,
+        reports: {
+          ...Object.fromEntries(kept),
+          [report.id]: { ...report, receivedAt: this.deps.now() }
+        }
+      })
+      return 'accepted'
+    })
+  }
+
+  /**
+   * Earliest time a run is needed: daily slot, due items (derived from the file),
+   * retry, or now when reports wait. Recomputed from file + state, so restarts rebuild it.
+   */
+  nextWakeAt(): Promise<number | null> {
+    return this.serial(async () => {
+      const settings = await this.deps.settings()
+      if (!settings.enabled) return null
+      return this.computeWakeAt(settings, await this.load())
+    })
+  }
+
+  private async computeWakeAt(settings: PatrolSettings, state: FollowUpState): Promise<number> {
+    const times = [computeNextCronRun(settings.schedule, state.checkedAt ?? state.enabledAt)]
+    if (state.failure) times.push(state.failure.nextRetryAt)
+    if (
+      Object.values(state.reports).some(
+        (r) => !r.handledAt && this.deps.isReportCurrent?.(r) !== false
+      )
+    ) {
+      const lastRun = state.runs.at(-1)?.at ?? 0
+      times.push(Math.max(this.deps.now(), lastRun + MIN_REPORT_RUN_INTERVAL_MS))
+    }
+    if (state.pending && !state.failure) times.push(this.deps.now())
+    for (const i of parseFollowUps(await this.deps.readFollowUps())) {
+      if (i.dueAt !== null && i.dueKey && !state.handledDue[i.dueKey]) {
+        times.push(Math.max(i.dueAt, state.replyDeadlines[i.id] ?? 0))
+      }
+    }
+    return Math.min(...times)
+  }
+
+  /** Call from a timer or on resume; any number of missed slots merge into one run. */
+  tick(): Promise<FollowUpRunRecord | null> {
+    return this.serial(() => this.run())
+  }
+
+  status(): Promise<PatrolStatus> {
+    return this.serial(async () => {
+      const settings = await this.deps.settings()
+      const state = await this.load()
+      const lastOk = state.runs.findLast((r) => r.outcome !== 'failed')
+      return {
+        lastSuccessAt: lastOk?.at ?? null,
+        checkedThrough: state.checkedThrough,
+        lastRun: state.runs.at(-1) ?? null,
+        failure: state.failure,
+        nextWakeAt: settings.enabled ? await this.computeWakeAt(settings, state) : null
+      }
+    })
+  }
+
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.chain.then(fn, fn)
+    this.chain = next.catch(() => undefined)
+    return next
+  }
+
+  private async load(): Promise<FollowUpState> {
+    const existing = await this.deps.storage.load()
+    if (existing) return existing
+    const fresh = emptyFollowUpState(this.deps.now())
+    await this.deps.storage.save(fresh)
+    return fresh
+  }
+
+  private async run(): Promise<FollowUpRunRecord | null> {
+    const settings = await this.deps.settings()
+    if (!settings.enabled) return null
+    let state = await this.load()
+    const now = this.deps.now()
+    if (state.failure && state.failure.nextRetryAt > now) return null
+
+    const markdown = await this.deps.readFollowUps()
+    const due = parseFollowUps(markdown).filter(
+      (i) =>
+        i.dueAt !== null &&
+        i.dueAt <= now &&
+        i.dueKey !== null &&
+        !state.handledDue[i.dueKey] &&
+        (state.replyDeadlines[i.id] ?? 0) <= now
+    )
+    const pendingReports = Object.values(state.reports).filter(
+      (r) => !r.handledAt && this.deps.isReportCurrent?.(r) !== false
+    )
+    const reportsReady =
+      pendingReports.length > 0 && now >= (state.runs.at(-1)?.at ?? 0) + MIN_REPORT_RUN_INTERVAL_MS
+    const slotDue = computeNextCronRun(settings.schedule, state.checkedAt ?? state.enabledAt) <= now
+    if (!slotDue && !state.failure && !state.pending && due.length === 0 && !reportsReady)
+      return null
+
+    // Reuse the frozen range after a failure so nothing falls between two ranges.
+    const through = this.deps.upperBound()
+    const after =
+      state.checkedAt === null
+        ? Math.max(state.checkedThrough, through - FIRST_RUN_LOOKBACK)
+        : state.checkedThrough
+    const range: FollowUpRange = state.pending ?? { after, through }
+    state = { ...state, pending: range }
+    await this.deps.storage.save(state)
+
+    try {
+      const changes: WorkChange[] = []
+      let cursor = range.after
+      let done = cursor >= range.through
+      for (let page = 0; !done && page < MAX_CHANGE_PAGES; page++) {
+        const result = await this.deps.changes.readPage({ after: cursor, through: range.through })
+        changes.push(...result.changes)
+        cursor = result.nextAfter
+        done = result.done
+      }
+      if (!done) throw new Error('Change pagination did not finish')
+
+      const actionKeys: string[] = []
+      let record: FollowUpRunRecord
+      if (changes.length === 0 && due.length === 0 && pendingReports.length === 0) {
+        record = {
+          at: now,
+          range,
+          outcome: 'skipped_no_work',
+          reason: 'No changes, due items or reports',
+          actionKeys
+        }
+      } else {
+        const { summary } = await this.deps.reviewer.review({
+          range,
+          now,
+          markdown,
+          dueItems: due,
+          changes,
+          reports: pendingReports,
+          claimAction: async (key) => {
+            const s = await this.load()
+            if (s.actions[key]) return false
+            await this.deps.storage.save({
+              ...s,
+              actions: { ...s.actions, [key]: this.deps.now() }
+            })
+            actionKeys.push(key)
+            return true
+          },
+          setReplyDeadline: async (itemId, until) => {
+            const s = await this.load()
+            await this.deps.storage.save({
+              ...s,
+              replyDeadlines: { ...s.replyDeadlines, [itemId]: until }
+            })
+          }
+        })
+        record = { at: now, range, outcome: 'completed', reason: summary, actionKeys }
+      }
+
+      // Progress moves only after actions and file writes are done.
+      const latest = await this.load()
+      const handledDue = { ...latest.handledDue }
+      for (const item of due) {
+        const waiting = (latest.replyDeadlines[item.id] ?? 0) > now
+        if (item.dueKey && !waiting) handledDue[item.dueKey] = now
+      }
+      const reports = { ...latest.reports }
+      for (const r of pendingReports) reports[r.id] = { ...r, handledAt: now }
+      await this.deps.storage.save({
+        ...latest,
+        checkedThrough: range.through,
+        checkedAt: now,
+        pending: null,
+        failure: null,
+        handledDue,
+        reports,
+        runs: [...latest.runs, record].slice(-MAX_RUN_HISTORY)
+      })
+      return record
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      const latest = await this.load()
+      const attempts = (latest.failure?.attempts ?? 0) + 1
+      const delay = Math.min(RETRY_BASE_MS * 2 ** (attempts - 1), RETRY_MAX_MS)
+      const record: FollowUpRunRecord = {
+        at: now,
+        range,
+        outcome: 'failed',
+        reason: 'Run failed',
+        actionKeys: [],
+        error: message
+      }
+      await this.deps.storage.save({
+        ...latest,
+        failure: { attempts, nextRetryAt: now + delay, error: message },
+        runs: [...latest.runs, record].slice(-MAX_RUN_HISTORY)
+      })
+      return record
+    }
+  }
+}

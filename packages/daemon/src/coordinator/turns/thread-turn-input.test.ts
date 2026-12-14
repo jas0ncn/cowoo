@@ -14,6 +14,7 @@ import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
 import { hasUserMessagesInThread } from '../../chat/threads/thread-title.js'
 import { AgentMemoryStore } from '../../agents/agent-memory-store.js'
+import { UserProfileStore } from '../../chief/user-profile-store.js'
 import { resolveCowooPaths, threadWorkspaceDir } from '../../paths/cowoo-paths.js'
 import {
   createStreamingAgentMessage,
@@ -1394,20 +1395,24 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
       nativeGroupBotId: bot.id
     } as const
     saveAgentSessionHandle(db.db, ownerId, agent, 'owner-only')
-    const request = {
-      project,
-      thread,
-      teammates: [agent],
-      agent,
-      agentMessage,
-      origin,
-      prompt: 'Review this change'
-    }
-    const scoped = { ...deps, turnMcpCredentials: credentials }
-    const prepared = await buildThreadTurnInput(scoped, request, callerAbort.signal)
-    const input = await connectThreadTurn(scoped, request, prepared)
+    await new UserProfileStore(deps.paths).write({ kind: 'owner' }, '- Lead with conclusions.')
+
+    const input = await buildThreadTurnInput(
+      { ...deps, turnMcpCredentials: credentials },
+      {
+        project,
+        thread,
+        teammates: [agent],
+        agent,
+        agentMessage,
+        origin,
+        prompt: 'Review this change'
+      },
+      callerAbort.signal
+    )
     expect(input.permissionMode).toBe('ask')
     expect(input.resumeHandle).toBeUndefined()
+    expect(input.systemContext).not.toContain('Lead with conclusions.')
     await expect(
       buildThreadTurnInput(
         { ...deps, turnMcpCredentials: credentials },

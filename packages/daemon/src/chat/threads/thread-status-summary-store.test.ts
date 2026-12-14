@@ -1,4 +1,4 @@
-import { THREAD_COMPLETION_CAP } from '@cowoo/shared'
+import { CHIEF_THREAD_ID, THREAD_COMPLETION_CAP } from '@cowoo/shared'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -215,7 +215,8 @@ describe('thread-status-summary-store', () => {
       const summaries = listThreadStatusSummaries(cowooDb.db, 0)
       const byId = new Map(summaries.map((item) => [item.threadId, item]))
 
-      expect(summaries).toHaveLength(2)
+      expect(summaries).toHaveLength(3)
+      expect(byId.get(CHIEF_THREAD_ID)).toMatchObject({ status: 'idle', recentCompletions: [] })
       expect(byId.get(taskThread.id)).toEqual({
         threadId: taskThread.id,
         projectId: p1.project.id,

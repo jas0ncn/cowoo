@@ -6,7 +6,7 @@ export function MessageUserAttachments({
   projectId,
   message
 }: {
-  projectId: string
+  projectId: string | null
   message: Message
 }) {
   const attachments = (message.attachments ?? []).filter(

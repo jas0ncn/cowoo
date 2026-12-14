@@ -5,6 +5,48 @@ import { describe, expect, it } from 'vitest'
 import { CowooDatabase } from './cowoo-database.js'
 
 describe('CowooDatabase', () => {
+  it('upgrades Chief preview migration numbers without recreating the reserved session', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-chief-upgrade-'))
+    const path = join(root, 'preview.db')
+    try {
+      const preview = new CowooDatabase(path)
+      try {
+        preview.db.exec(`
+          UPDATE threads SET title = 'Retained' WHERE id = 'cowoo-chief-main';
+          DROP INDEX idx_messages_streaming;
+          ALTER TABLE messages DROP COLUMN streaming_owner_id;
+          ALTER TABLE messages DROP COLUMN streaming_owner_pid;
+          DELETE FROM schema_migrations WHERE version BETWEEN 44 AND 46;
+          UPDATE schema_migrations SET version = version - 7 WHERE version BETWEEN 51 AND 53;
+        `)
+      } finally {
+        preview.close()
+      }
+      const upgraded = new CowooDatabase(path)
+      try {
+        expect(
+          upgraded.db.prepare("SELECT title FROM threads WHERE id = 'cowoo-chief-main'").get()
+        ).toEqual({ title: 'Retained' })
+        expect(
+          upgraded.db
+            .prepare('SELECT streaming_owner_id, streaming_owner_pid FROM messages LIMIT 1')
+            .all()
+        ).toEqual([])
+        expect(
+          upgraded.db
+            .prepare(
+              'SELECT count(*) AS count FROM schema_migrations WHERE version IN (44,45,46,51,52,53)'
+            )
+            .get()
+        ).toEqual({ count: 6 })
+      } finally {
+        upgraded.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('initializes all core tables and cascades deletes cleanly', () => {
     const cowooDb = new CowooDatabase(':memory:')
     try {
@@ -46,7 +88,7 @@ describe('CowooDatabase', () => {
       cowooDb.db.prepare("DELETE FROM projects WHERE id = 'p1'").run()
 
       const remainingThreads = cowooDb.db
-        .prepare('SELECT COUNT(*) AS count FROM threads')
+        .prepare("SELECT COUNT(*) AS count FROM threads WHERE project_id = 'p1'")
         .get() as { count: number }
       const remainingMessages = cowooDb.db
         .prepare('SELECT COUNT(*) AS count FROM messages')
@@ -83,7 +125,9 @@ describe('CowooDatabase', () => {
 
       const migrated = new CowooDatabase(path)
       try {
-        expect(migrated.db.prepare('SELECT model, reasoning_json FROM agents').get()).toEqual({
+        expect(
+          migrated.db.prepare("SELECT model, reasoning_json FROM agents WHERE id = 'agent'").get()
+        ).toEqual({
           model: 'existing',
           reasoning_json: null
         })
@@ -130,7 +174,11 @@ describe('CowooDatabase', () => {
       const migrated = new CowooDatabase(path)
       try {
         expect(
-          migrated.db.prepare('SELECT id, last_user_message_at FROM threads ORDER BY id').all()
+          migrated.db
+            .prepare(
+              "SELECT id, last_user_message_at FROM threads WHERE project_id = 'p' ORDER BY id"
+            )
+            .all()
         ).toEqual([
           { id: 'empty', last_user_message_at: null },
           { id: 'task', last_user_message_at: 7 }
@@ -173,10 +221,9 @@ describe('CowooDatabase', () => {
           { status: 'queued' },
           { status: 'pending_confirm' }
         ])
-        expect(migrated.db.prepare('SELECT status FROM threads ORDER BY id').all()).toEqual([
-          { status: 'paused_guard' },
-          { status: 'idle' }
-        ])
+        expect(
+          migrated.db.prepare("SELECT status FROM threads WHERE project_id = 'p' ORDER BY id").all()
+        ).toEqual([{ status: 'paused_guard' }, { status: 'idle' }])
         expect(migrated.db.prepare('PRAGMA table_info(threads)').all()).not.toContainEqual(
           expect.objectContaining({ name: 'auto_relay' })
         )

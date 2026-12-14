@@ -1,5 +1,7 @@
+import { CHIEF_STORAGE_PROJECT_ID } from '../chief/chief-identity.js'
 import {
   insertAgent,
+  listAllAgents,
   listProjectAgents,
   updateStoredAgentConfig
 } from '../agents/project-agent-store.js'
@@ -23,7 +25,7 @@ import { openingRequestForTitle } from '../chat/threads/thread-title.js'
 import { insertThreadRow } from '../chat/threads/thread-create-store.js'
 import { branchThreadFromMessage } from '../chat/threads/thread-branch.js'
 import type { DatabaseSync } from 'node:sqlite'
-import { AVATAR_COLOR_KEYS, PROJECT_MANAGER_NAME } from '@cowoo/shared'
+import { AVATAR_COLOR_KEYS, CHIEF_AGENT_ID, PROJECT_MANAGER_NAME } from '@cowoo/shared'
 import type {
   Agent,
   CreateAgentInput,
@@ -76,12 +78,13 @@ export class ProjectRepository {
 
   listProjects(archived = false): Project[] {
     const condition = archived ? 'IS NOT NULL' : 'IS NULL'
-    const sql = `SELECT * FROM projects WHERE archived_at ${condition} ORDER BY updated_at DESC`
-    const rows = this.db.prepare(sql).all() as unknown as ProjectRow[]
+    const sql = `SELECT * FROM projects WHERE id != ? AND archived_at ${condition} ORDER BY updated_at DESC`
+    const rows = this.db.prepare(sql).all(CHIEF_STORAGE_PROJECT_ID) as unknown as ProjectRow[]
     return rows.map(rowToProject)
   }
 
   getProjectById(projectId: string): Project | null {
+    if (projectId === CHIEF_STORAGE_PROJECT_ID) return null
     const row = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as
       | ProjectRow
       | undefined
@@ -95,7 +98,8 @@ export class ProjectRepository {
   createProjectWithManager(
     input: CreateProjectInput,
     engine: EngineKind = 'claude',
-    contentHint?: boolean
+    contentHint?: boolean,
+    onCreated?: (result: CreateProjectResult) => void
   ): CreateProjectResult {
     const now = Date.now()
     const id = randomUUID()
@@ -141,7 +145,14 @@ export class ProjectRepository {
         )
         this.memoryStore.initializeIdentity(manager, projectManagerIdentity(project.name))
         this.db.prepare('UPDATE projects SET manager_agent_id = ? WHERE id = ?').run(manager.id, id)
-        return { project: { ...project, managerAgentId: manager.id }, manager, thread, hasContent }
+        const result = {
+          project: { ...project, managerAgentId: manager.id },
+          manager,
+          thread,
+          hasContent
+        }
+        onCreated?.(result)
+        return result
       })
     } catch (error) {
       rmSync(join(this.paths.projectsDir, id), { recursive: true, force: true })
@@ -177,12 +188,7 @@ export class ProjectRepository {
   }
 
   listAllAgents(includeArchived = true): Agent[] {
-    const filter = includeArchived ? '' : 'WHERE archived_at IS NULL'
-    const rows = this.db
-      .prepare(`SELECT * FROM agents ${filter}
-        ORDER BY CASE WHEN scope = 'global' THEN 0 ELSE 1 END, created_at, id`)
-      .all() as unknown as AgentRow[]
-    return rows.map(rowToAgent)
+    return listAllAgents(this.db, includeArchived)
   }
 
   listProjectAgents(projectId: string, includeArchived = false): Agent[] {
@@ -198,6 +204,7 @@ export class ProjectRepository {
   }
 
   getAgentById(agentId: string): Agent | null {
+    if (agentId === CHIEF_AGENT_ID) return null
     const row = this.db.prepare('SELECT * FROM agents WHERE id = ?').get(agentId) as
       | AgentRow
       | undefined
