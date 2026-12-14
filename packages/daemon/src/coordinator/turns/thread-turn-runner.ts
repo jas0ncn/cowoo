@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   createConnectorAuthInteractionHost,
   createThreadEngineAdapters,
@@ -60,8 +61,10 @@ export class ThreadTurnRunner {
   private readonly delivery: UserMessageDelivery
   private readonly turnQueue = new ThreadTurnQueue()
   private readonly connectorAuthHost: ReturnType<typeof createConnectorAuthInteractionHost>
+  private readonly daemonInstanceId: string
 
   constructor(private readonly deps: ThreadTurnRunnerDeps) {
+    this.daemonInstanceId = deps.daemonInstanceId ?? randomUUID()
     this.adapters = createThreadEngineAdapters(deps)
     this.delivery = new UserMessageDelivery(
       deps,
@@ -318,7 +321,7 @@ export class ThreadTurnRunner {
       request.agent.id,
       request.createdAt
     )
-    insertMessageRow(this.deps.db, agentMessage, request.relayId)
+    insertMessageRow(this.deps.db, agentMessage, request.relayId, this.daemonInstanceId)
     this.deps.broadcast({ kind: 'message_created', message: agentMessage })
     this.runTurn({ ...request, agentMessage })
     return agentMessage
@@ -331,7 +334,8 @@ export class ThreadTurnRunner {
         this.resolveThreadAndProject(threadId),
         messageId,
         forkSession,
-        (id) => Boolean(this.activeTurns.findForAgent(threadId, id))
+        (id) => Boolean(this.activeTurns.findForAgent(threadId, id)),
+        this.daemonInstanceId
       )
     )
   }

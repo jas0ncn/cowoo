@@ -9,7 +9,8 @@ export function prepareResumeRetry(
   { thread, project }: { thread: Thread; project: Project },
   messageId: string,
   forkSession: boolean,
-  isBusy: (agentId: string) => boolean
+  isBusy: (agentId: string) => boolean,
+  daemonInstanceId: string
 ): ThreadTurnRequest {
   const threadId = thread.id
   const row = deps.db
@@ -48,9 +49,12 @@ export function prepareResumeRetry(
   }
   const claimed = deps.db
     .prepare(
-      "UPDATE messages SET resume_retry_json = NULL, turn_model = NULL, status = 'streaming', content = '', completed_at = NULL WHERE id = ? AND status = 'error' AND resume_retry_json IS NOT NULL"
+      `UPDATE messages
+       SET resume_retry_json = NULL, turn_model = NULL, status = 'streaming', content = '',
+           completed_at = NULL, streaming_owner_id = ?, streaming_owner_pid = ?
+       WHERE id = ? AND status = 'error' AND resume_retry_json IS NOT NULL`
     )
-    .run(messageId)
+    .run(daemonInstanceId, process.pid, messageId)
   if (!claimed.changes) throw new Error('This turn has already been retried.')
   deps.broadcast({ kind: 'message_updated', message: agentMessage })
   return { ...retry, forkSession, project, thread, teammates, agent, agentMessage }

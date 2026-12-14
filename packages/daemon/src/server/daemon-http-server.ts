@@ -6,6 +6,7 @@ import { serve } from '@hono/node-server'
 import type { DaemonWsEvent } from '@cowoo/shared'
 import { Hono } from 'hono'
 import type { AddressInfo } from 'node:net'
+import { randomUUID } from 'node:crypto'
 import type { Server } from 'node:http'
 import type { WebSocket } from 'ws'
 import { AutomationScheduler } from '../automations/automation-scheduler.js'
@@ -71,6 +72,7 @@ export interface RunningDaemon {
 export async function startDaemonServer(options: DaemonServerOptions = {}): Promise<RunningDaemon> {
   const host = '127.0.0.1'
   const token = options.token ?? generateDaemonToken()
+  const daemonInstanceId = randomUUID()
   const paths = resolveCowooPaths(options.cowooHome)
   const database = new CowooDatabase(paths.dbFile)
   const memoryStore = new AgentMemoryStore(paths)
@@ -156,6 +158,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     },
     getDaemonUrl: () => `http://${host}:${boundPort}`,
     daemonToken: token,
+    daemonInstanceId,
     turnMcpCredentials
   })
 
@@ -167,8 +170,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     log: options.log,
     broadcast
   })
-  automationScheduler.start()
-
   connectorManager = new ConnectorManager({
     db: database.db,
     paths,
@@ -304,15 +305,17 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
 
   const address = server.address() as AddressInfo
   boundPort = address.port
-  turnRunner.resumeConversation()
   writeDaemonRuntimeFile(paths.daemonRuntimeFile, {
     pid: process.pid,
     host,
     port: address.port,
     token,
+    instanceId: daemonInstanceId,
     startedAt: Date.now(),
     appVersion: process.env['COWOO_DAEMON_APP_VERSION'] || 'unknown'
   })
+  turnRunner.resumeConversation()
+  automationScheduler.start()
 
   connectorManager.start()
 

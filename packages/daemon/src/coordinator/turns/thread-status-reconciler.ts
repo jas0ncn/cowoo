@@ -1,9 +1,9 @@
 import { isThreadArchived, type DaemonWsEvent, type ThreadStatus } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
-import { reconcileOrphanedStreamingMessages } from '../../chat/messages/thread-message-store.js'
 import type { ProjectRepository } from '../../db/project-repository.js'
+import { withTransaction } from '../../db/row-mappers.js'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
-import { hasLiveSiblingDaemon } from '../../server/daemon-runtime-file.js'
+import { isPidAlive, listLiveSiblingDaemons } from '../../server/daemon-runtime-file.js'
 
 export interface ThreadStatusReconcilerHost {
   readonly db: DatabaseSync
@@ -88,9 +88,74 @@ export function reconcileStartupThreadStates(
   host: ThreadStatusReconcilerHost,
   paths: CowooPaths
 ): void {
-  if (hasLiveSiblingDaemon(paths)) reconcileStaleRunningThreads(host)
-  else {
-    reconcileOrphanedStreamingMessages(host.db)
-    host.db.exec("UPDATE messages SET steer_status = 'uncertain' WHERE steer_status = 'pending'")
-  }
+  withTransaction(host.db, () => {
+    const siblings = listLiveSiblingDaemons(paths)
+    const siblingsByPid = new Map(siblings.map((sibling) => [sibling.pid, sibling.instanceId]))
+    const hasLegacySibling = siblings.some(({ instanceId }) => !instanceId)
+    const owners = host.db
+      .prepare(
+        `SELECT DISTINCT streaming_owner_id AS id, streaming_owner_pid AS pid
+         FROM messages WHERE status = 'streaming' AND streaming_owner_id IS NOT NULL`
+      )
+      .all() as Array<{ id: string; pid: number }>
+    const exitedOwners: Array<string | null> = owners
+      .filter(({ id, pid }) => {
+        const siblingId = siblingsByPid.get(pid)
+        if (siblingId) return siblingId !== id
+        // An older process can keep running after its runtime file has been replaced.
+        return pid === process.pid || !isPidAlive(pid)
+      })
+      .map(({ id }) => id)
+    if (exitedOwners.length === owners.length && siblings.length === 0) {
+      host.db
+        .prepare(
+          `UPDATE messages
+         SET status = 'aborted', completed_at = COALESCE(completed_at, ?),
+             streaming_owner_id = NULL, streaming_owner_pid = NULL
+         WHERE status = 'streaming'`
+        )
+        .run(Date.now())
+      host.db.exec('UPDATE messages SET turn_pending = 0 WHERE turn_pending = 1')
+      host.db.exec("UPDATE messages SET steer_status = 'uncertain' WHERE steer_status = 'pending'")
+      return
+    }
+
+    if (!hasLegacySibling) exitedOwners.push(null)
+    const finalizePublications = host.db.prepare(
+      `UPDATE messages SET turn_pending = 0
+       WHERE turn_pending = 1 AND turn_id IN (
+         SELECT id FROM messages WHERE status = 'streaming' AND streaming_owner_id IS ?
+       )`
+    )
+    const abortTurns = host.db.prepare(
+      `UPDATE messages
+       SET status = 'aborted', completed_at = COALESCE(completed_at, ?),
+           streaming_owner_id = NULL, streaming_owner_pid = NULL
+       WHERE status = 'streaming' AND streaming_owner_id IS ?
+       RETURNING thread_id`
+    )
+    const affectedThreadIds = new Set<string>()
+    for (const ownerId of exitedOwners) {
+      finalizePublications.run(ownerId)
+      for (const { thread_id } of abortTurns.all(Date.now(), ownerId) as Array<{
+        thread_id: string
+      }>) {
+        affectedThreadIds.add(thread_id)
+      }
+    }
+    const settleSteering = `UPDATE messages SET steer_status = 'uncertain'
+       WHERE steer_status = 'pending' AND NOT EXISTS (
+         SELECT 1 FROM messages AS active
+         WHERE active.thread_id = messages.thread_id AND active.status = 'streaming'
+       )`
+    if (!hasLegacySibling) {
+      host.db.exec(settleSteering)
+      return
+    }
+    const settleThreadSteering = host.db.prepare(`${settleSteering} AND thread_id = ?`)
+    for (const threadId of affectedThreadIds) {
+      settleThreadSteering.run(threadId)
+    }
+  })
+  reconcileStaleRunningThreads(host)
 }

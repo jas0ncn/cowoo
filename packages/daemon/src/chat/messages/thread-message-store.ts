@@ -98,21 +98,16 @@ export function listThreadMessagePage(
   }
 }
 
-export function reconcileOrphanedStreamingMessages(db: DatabaseSync): void {
-  db.prepare(
-    `UPDATE messages
-     SET status = 'aborted', completed_at = COALESCE(completed_at, ?)
-     WHERE status = 'streaming'`
-  ).run(Date.now())
-  db.exec('UPDATE messages SET turn_pending = 0 WHERE turn_pending = 1')
-  db.prepare("UPDATE threads SET status = 'idle' WHERE status = 'running'").run()
-}
-
-export function insertMessageRow(db: DatabaseSync, message: Message, relayId?: string): void {
+export function insertMessageRow(
+  db: DatabaseSync,
+  message: Message,
+  relayId?: string,
+  streamingOwnerId?: string
+): void {
   db.prepare(
     `INSERT INTO messages
-      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending, steer_status, reply_to_message_id, quote_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending, steer_status, reply_to_message_id, quote_json, streaming_owner_id, streaming_owner_pid)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     message.id,
     message.threadId,
@@ -136,14 +131,17 @@ export function insertMessageRow(db: DatabaseSync, message: Message, relayId?: s
     Number(Boolean(message.turnPending)),
     message.steerStatus ?? null,
     message.replyToMessageId ?? null,
-    message.quote ? JSON.stringify(message.quote) : null
+    message.quote ? JSON.stringify(message.quote) : null,
+    streamingOwnerId ?? null,
+    streamingOwnerId ? process.pid : null
   )
 }
 
 export function updateMessageRow(db: DatabaseSync, message: Message): void {
   db.prepare(
     `UPDATE messages
-     SET content = ?, steps_json = ?, status = ?, usage_json = ?, completed_at = ?, activity_json = ?
+     SET content = ?, steps_json = ?, status = ?, usage_json = ?, completed_at = ?, activity_json = ?,
+         streaming_owner_id = NULL, streaming_owner_pid = NULL
      WHERE id = ?`
   ).run(
     message.content,

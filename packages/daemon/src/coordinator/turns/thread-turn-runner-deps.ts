@@ -43,6 +43,7 @@ export interface ThreadTurnRunnerDeps {
   readonly onNativeSessionRecorded?: (nativeSessionId: string) => void
   readonly getDaemonUrl: () => string
   readonly daemonToken: string
+  readonly daemonInstanceId?: string
   readonly turnMcpCredentials?: TurnMcpCredentials
   readonly log?: DaemonLogWriter
   readonly broadcast: (event: DaemonWsEvent) => void

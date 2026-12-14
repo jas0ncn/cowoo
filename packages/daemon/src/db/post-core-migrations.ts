@@ -60,4 +60,13 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE messages ADD COLUMN steer_status TEXT')
     db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (43, ?)').run(Date.now())
   })
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 44').get()) return
+    db.exec(`
+      ALTER TABLE messages ADD COLUMN streaming_owner_id TEXT;
+      ALTER TABLE messages ADD COLUMN streaming_owner_pid INTEGER;
+      CREATE INDEX idx_messages_streaming ON messages(thread_id) WHERE status = 'streaming';
+    `)
+    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (44, ?)').run(Date.now())
+  })
 }

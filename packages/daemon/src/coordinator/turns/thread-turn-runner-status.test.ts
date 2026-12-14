@@ -1,11 +1,13 @@
 import { ClaudeSdkAdapter } from '@cowoo/agent-engine'
 import type { DaemonWsEvent } from '@cowoo/shared'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createStreamingAgentMessage,
+  createUserMessage,
   insertMessageRow
 } from '../../chat/messages/thread-message-store.js'
 import { CowooDatabase } from '../../db/cowoo-database.js'
@@ -184,6 +186,13 @@ describe('ThreadTurnRunner thread_status_changed routing metadata', () => {
         targetAgentId: manager.id
       })
       await enteredTurn.promise
+      const owner = cowooDb.db.prepare(
+        'SELECT streaming_owner_id, streaming_owner_pid FROM messages WHERE thread_id = ? AND turn_anchor = 1'
+      )
+      expect(owner.get(directThread.id)).toMatchObject({
+        streaming_owner_id: expect.any(String),
+        streaming_owner_pid: process.pid
+      })
       runner.sendUserMessage({
         threadId: directThread.id,
         content: 'Queued follow-up',
@@ -194,6 +203,10 @@ describe('ThreadTurnRunner thread_status_changed routing metadata', () => {
       await runner.stop()
 
       expect(repository.getThreadById(directThread.id)?.status).toBe('idle')
+      expect(owner.get(directThread.id)).toMatchObject({
+        streaming_owner_id: null,
+        streaming_owner_pid: null
+      })
       expect(runCount).toBe(1)
       expect(
         events.filter((e) => e.kind === 'thread_status_changed' && e.threadId === directThread.id)
@@ -317,39 +330,148 @@ describe('ThreadTurnRunner thread_status_changed routing metadata', () => {
     }
   })
 
-  it('preserves a live sibling daemon streaming turn on startup while healing stale running threads', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'cowoo-turn-runner-sibling-'))
-    tempDirs.push(home)
-    writeDaemonRuntimeFile(join(home, 'daemon.json'), {
-      pid: process.ppid,
-      host: '127.0.0.1',
-      port: 54321,
-      token: 'sibling-token-12345678',
-      startedAt: Date.now()
-    })
-    const paths = {
-      ...resolveCowooPaths(home),
-      daemonRuntimeFile: join(home, 'daemon-dev.json')
+  it.each([
+    { sibling: 'legacy', legacyStatus: 'streaming' },
+    { sibling: 'upgraded', legacyStatus: 'aborted' }
+  ])(
+    'recovers an interrupted direct turn with a live $sibling sibling',
+    async ({ sibling, legacyStatus }) => {
+      const home = mkdtempSync(join(tmpdir(), 'cowoo-turn-runner-sibling-'))
+      tempDirs.push(home)
+      const deadPid = 123456
+      const siblingId = sibling === 'upgraded' ? randomUUID() : undefined
+      const kill = process.kill
+      vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+        if (pid === deadPid && signal === 0) {
+          throw Object.assign(new Error('Process exited'), { code: 'ESRCH' })
+        }
+        return kill(pid, signal)
+      })
+      writeDaemonRuntimeFile(join(home, 'daemon.json'), {
+        pid: process.ppid,
+        host: '127.0.0.1',
+        port: 54321,
+        token: 'sibling-token-12345678',
+        instanceId: siblingId,
+        startedAt: Date.now()
+      })
+      const paths = {
+        ...resolveCowooPaths(home),
+        daemonRuntimeFile: join(home, 'daemon-dev.json')
+      }
+      const cowooDb = new CowooDatabase(':memory:')
+      const memoryStore = new AgentMemoryStore(paths)
+      const engineSettingsStore = new EngineSettingsStore(paths)
+      const repository = new ProjectRepository(cowooDb.db, paths, memoryStore, engineSettingsStore)
+      const {
+        project,
+        manager,
+        thread: staleDirect
+      } = repository.createProjectWithManager({
+        name: 'SiblingCoexist',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      })
+      const liveTask = repository.createThread({ projectId: project.id, title: 'Live Task' })
+      repository.updateThreadStatus(staleDirect.id, 'running')
+      repository.updateThreadStatus(liveTask.id, 'running')
+      const orphan = createStreamingAgentMessage(staleDirect.id, manager.id, 1)
+      insertMessageRow(cowooDb.db, orphan, undefined, randomUUID())
+      const liveMsg = createStreamingAgentMessage(liveTask.id, manager.id, 2)
+      insertMessageRow(cowooDb.db, liveMsg, undefined, siblingId)
+      const setOwnerPid = cowooDb.db.prepare(
+        'UPDATE messages SET streaming_owner_pid = ? WHERE id = ?'
+      )
+      setOwnerPid.run(siblingId ? process.ppid : deadPid, orphan.id)
+      if (siblingId) setOwnerPid.run(process.ppid, liveMsg.id)
+      const legacy = createStreamingAgentMessage(liveTask.id, manager.id, 3)
+      insertMessageRow(cowooDb.db, legacy)
+      const publication = (turnId: string, createdAt: number) => ({
+        ...createStreamingAgentMessage(liveTask.id, manager.id, createdAt),
+        turnAnchor: false,
+        turnId,
+        turnPending: true,
+        status: 'done' as const
+      })
+      const orphanPublication = { ...publication(orphan.id, 4), threadId: staleDirect.id }
+      const livePublication = publication(liveMsg.id, 5)
+      insertMessageRow(cowooDb.db, orphanPublication)
+      insertMessageRow(cowooDb.db, livePublication)
+      const orphanSteer = createUserMessage(staleDirect.id, manager.id, 'Follow-up', 6)
+      const liveSteer = createUserMessage(liveTask.id, manager.id, 'Follow-up', 7)
+      insertMessageRow(cowooDb.db, { ...orphanSteer, steerStatus: 'pending' })
+      insertMessageRow(cowooDb.db, { ...liveSteer, steerStatus: 'pending' })
+
+      const runner = new ThreadTurnRunner({
+        db: cowooDb.db,
+        paths,
+        repository,
+        memoryStore,
+        engineSettingsStore,
+        getDaemonUrl: () => 'http://127.0.0.1:0',
+        daemonToken: 'dev-token-12345678',
+        broadcast: () => undefined
+      })
+
+      try {
+        expect(repository.getThreadById(staleDirect.id)?.status).toBe('idle')
+        expect(repository.getThreadById(liveTask.id)?.status).toBe('running')
+        const row = cowooDb.db.prepare(
+          'SELECT status, completed_at, turn_pending, steer_status FROM messages WHERE id = ?'
+        )
+        expect(row.get(orphan.id)).toMatchObject({
+          status: 'aborted',
+          completed_at: expect.any(Number)
+        })
+        expect(row.get(orphanPublication.id)).toMatchObject({ status: 'done', turn_pending: 0 })
+        expect(row.get(liveMsg.id)).toMatchObject({ status: 'streaming', completed_at: null })
+        expect(row.get(livePublication.id)).toMatchObject({ status: 'done', turn_pending: 1 })
+        expect(row.get(legacy.id)).toMatchObject({ status: legacyStatus })
+        expect(row.get(orphanSteer.id)).toMatchObject({ steer_status: 'uncertain' })
+        expect(row.get(liveSteer.id)).toMatchObject({ steer_status: 'pending' })
+      } finally {
+        await runner.stop()
+        cowooDb.close()
+      }
     }
-    const cowooDb = new CowooDatabase(':memory:')
+  )
+
+  it('recovers an ownerless direct turn with a later aborted follow-up when no sibling is running', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'cowoo-turn-runner-legacy-'))
+    tempDirs.push(home)
+    const paths = { ...resolveCowooPaths(home), daemonRuntimeFile: join(home, 'daemon.json') }
+    const legacyDb = new CowooDatabase(paths.dbFile)
     const memoryStore = new AgentMemoryStore(paths)
     const engineSettingsStore = new EngineSettingsStore(paths)
-    const repository = new ProjectRepository(cowooDb.db, paths, memoryStore, engineSettingsStore)
-    const {
-      project,
-      manager,
-      thread: staleDirect
-    } = repository.createProjectWithManager({
-      name: 'SiblingCoexist',
+    const legacyRepository = new ProjectRepository(
+      legacyDb.db,
+      paths,
+      memoryStore,
+      engineSettingsStore
+    )
+    const { manager, thread } = legacyRepository.createProjectWithManager({
+      name: 'LegacyRestart',
       repoPaths: [],
       defaultWorkspaceMode: 'local'
     })
-    const liveTask = repository.createThread({ projectId: project.id, title: 'Live Task' })
-    repository.updateThreadStatus(staleDirect.id, 'running')
-    repository.updateThreadStatus(liveTask.id, 'running')
-    const liveMsg = createStreamingAgentMessage(liveTask.id, manager.id, 1)
-    insertMessageRow(cowooDb.db, liveMsg)
+    const interrupted = createStreamingAgentMessage(thread.id, manager.id, 1)
+    insertMessageRow(legacyDb.db, interrupted)
+    const followUp = {
+      ...createStreamingAgentMessage(thread.id, manager.id, 2),
+      status: 'aborted' as const,
+      completedAt: 36
+    }
+    insertMessageRow(legacyDb.db, followUp)
+    legacyDb.db.exec(`
+      DROP INDEX idx_messages_streaming;
+      ALTER TABLE messages DROP COLUMN streaming_owner_id;
+      ALTER TABLE messages DROP COLUMN streaming_owner_pid;
+      DELETE FROM schema_migrations WHERE version = 44;
+    `)
+    legacyDb.close()
 
+    const cowooDb = new CowooDatabase(paths.dbFile)
+    const repository = new ProjectRepository(cowooDb.db, paths, memoryStore, engineSettingsStore)
     const runner = new ThreadTurnRunner({
       db: cowooDb.db,
       paths,
@@ -357,17 +479,19 @@ describe('ThreadTurnRunner thread_status_changed routing metadata', () => {
       memoryStore,
       engineSettingsStore,
       getDaemonUrl: () => 'http://127.0.0.1:0',
-      daemonToken: 'dev-token-12345678',
+      daemonToken: 'test-token-12345678',
       broadcast: () => undefined
     })
-
     try {
-      expect(repository.getThreadById(staleDirect.id)?.status).toBe('idle')
-      expect(repository.getThreadById(liveTask.id)?.status).toBe('running')
-      const row = cowooDb.db
-        .prepare('SELECT status FROM messages WHERE id = ?')
-        .get(liveMsg.id) as { status: string }
-      expect(row.status).toBe('streaming')
+      expect(repository.getThreadById(thread.id)?.status).toBe('idle')
+      expect(runner.listThreadMessages(thread.id).filter((message) => message.turnAnchor)).toEqual([
+        expect.objectContaining({
+          id: interrupted.id,
+          status: 'aborted',
+          completedAt: expect.any(Number)
+        }),
+        expect.objectContaining({ id: followUp.id, status: 'aborted', completedAt: 36 })
+      ])
     } finally {
       await runner.stop()
       cowooDb.close()
