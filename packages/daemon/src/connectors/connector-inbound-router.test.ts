@@ -938,6 +938,8 @@ describe('native Feishu groups', () => {
       options: [{ id: 'yes', label: 'Allow once', kind: 'allow_once' }]
     })
     expect(h.sentCards).toHaveLength(2)
+    const statusCard = h.sentCards.find(({ receiveId }) => receiveId === group.chatId)?.cardJson
+    expect(JSON.parse(statusCard!)).toMatchObject({ schema: '2.0', config: { update_multi: true } })
     expect(h.sentCards.find(({ receiveId }) => receiveId === group.chatId)?.cardJson).toContain(
       'Waiting for owner approval'
     )

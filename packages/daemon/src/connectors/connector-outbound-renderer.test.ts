@@ -82,12 +82,13 @@ describe('connector-outbound-renderer', () => {
     const sendCard = vi.fn(async (_c: BotCredentials, _i: { cardJson: string }) => ({
       externalMessageId: `om_card_${sendCard.mock.calls.length}`
     }))
+    const patchCard = vi.fn(async () => undefined)
     const uploadFile = vi.fn(async () => ({ fileKey: 'file_key_md_1' }))
     const sendFileMessage = vi.fn(async () => ({ externalMessageId: 'om_file_1' }))
     const mockAdapter = {
       provider: 'feishu',
       sendCard,
-      patchCard: vi.fn(async () => undefined),
+      patchCard,
       uploadFile,
       sendFileMessage
     } as unknown as ConnectorProviderAdapter
@@ -155,6 +156,35 @@ describe('connector-outbound-renderer', () => {
     expect(sendCard.mock.calls[0]![1].cardJson).toContain(`**🤖 @${env.managerAgent.name}**`)
     expect(uploadFile).toHaveBeenCalledTimes(1)
     expect(sendFileMessage).toHaveBeenCalledTimes(1)
+
+    const sentCard = sendCard.mock.calls[0]![1].cardJson
+    expect(JSON.parse(sentCard)).toMatchObject({ schema: '2.0' })
+    expect(Buffer.byteLength(sentCard)).toBeLessThanOrEqual(26_000)
+    expect(uploadFile).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ bytes: Buffer.from(hugeBody) })
+    )
+
+    const pendingTurn = { ...streamingMsg, id: 'approval_turn', createdAt: Date.now() }
+    renderer.handleDaemonEvent({ kind: 'message_created', message: pendingTurn })
+    env.connectorRepo.nativeStatusCards.set(pendingTurn.id, Promise.resolve('om_approval_status'))
+    renderer.handleDaemonEvent({
+      kind: 'message_updated',
+      message: { ...pendingTurn, status: 'done', content: '### Approved', completedAt: Date.now() }
+    })
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(sendCard).toHaveBeenCalledTimes(1)
+    expect(patchCard).toHaveBeenCalledWith(
+      expect.anything(),
+      'om_approval_status',
+      expect.stringContaining('"schema":"2.0"')
+    )
+    expect(patchCard).toHaveBeenCalledWith(
+      expect.anything(),
+      'om_approval_status',
+      expect.stringContaining('**Approved**')
+    )
 
     // Published send_message reply sends card immediately and anchor turn completion does not duplicate.
     sendCard.mockClear()
