@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BuiltinEngineKindSchema } from '../domain/agent-schema.js'
 import { ExternalSessionSourceKindSchema } from '../domain/session-reference-schema.js'
+import { FileArtifactPreviewKindSchema } from '../domain/workspace-file-schema.js'
 
 const outcome = z.enum(['success', 'failure'])
 const count = z.enum(['none', 'one', 'multiple'])
@@ -28,7 +29,13 @@ export const UsageEventSchema = z.discriminatedUnion('name', [
   }),
   z.strictObject({
     name: z.literal('file_preview_finished'),
-    file_type: z.enum(['text', 'markdown', 'html', 'image', 'unsupported', 'unknown']),
+    file_type: z.enum([
+      'text',
+      ...FileArtifactPreviewKindSchema.options,
+      'image',
+      'unsupported',
+      'unknown'
+    ]),
     has_line: z.boolean(),
     outcome,
     load_time: duration,

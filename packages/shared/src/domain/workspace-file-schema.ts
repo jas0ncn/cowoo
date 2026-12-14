@@ -23,9 +23,28 @@ export const SaveFileInputSchema = z.object({
 export type SaveFileInput = z.infer<typeof SaveFileInputSchema>
 export type WorkspaceDirectory = z.infer<typeof WorkspaceDirectorySchema>
 export type WorkspaceFileEntry = z.infer<typeof WorkspaceFileEntrySchema>
+export const FileArtifactPreviewKindSchema = z.enum([
+  'markdown',
+  'html',
+  'svg',
+  'mermaid',
+  'csv',
+  'tsv',
+  'json',
+  'yaml'
+])
+export type FileArtifactPreviewKind = z.infer<typeof FileArtifactPreviewKindSchema>
+
+export const ImagePreviewFallbackReasonSchema = z.enum(['exceeds_text_limit'])
+export type ImagePreviewFallbackReason = z.infer<typeof ImagePreviewFallbackReasonSchema>
+
 export const FileBrowserPreviewSchema = z.union([
   FilePreviewSchema,
-  FileLocationSchema.extend({ kind: z.enum(['image', 'unsupported']) })
+  FileLocationSchema.extend({
+    kind: z.literal('image'),
+    fallbackReason: ImagePreviewFallbackReasonSchema.optional()
+  }),
+  FileLocationSchema.extend({ kind: z.literal('unsupported') })
 ])
 export const WorkspaceFileWatchInputSchema = z.object({ path: z.string().min(1) })
 export const WorkspaceFileWatchResponseSchema = z.object({ watchId: z.string().nullable() })
@@ -68,6 +87,27 @@ export const LOCAL_HTML_FILE_EXT_RE = /\.html?$/i
 
 export function isLocalHtmlFilePath(path: string): boolean {
   return LOCAL_HTML_FILE_EXT_RE.test(path)
+}
+
+const previewExtensions: Record<FileArtifactPreviewKind, RegExp> = {
+  markdown: /\.(?:md|markdown|mdown)$/i,
+  html: LOCAL_HTML_FILE_EXT_RE,
+  svg: /\.svg$/i,
+  mermaid: /\.(?:mmd|mermaid)$/i,
+  csv: /\.csv$/i,
+  tsv: /\.tsv$/i,
+  json: /\.json$/i,
+  yaml: /\.ya?ml$/i
+}
+
+export function isSvgFilePath(path: string): boolean {
+  return previewExtensions.svg.test(path)
+}
+
+export function resolveFilePreviewKind(path: string): FileArtifactPreviewKind | null {
+  return (
+    FileArtifactPreviewKindSchema.options.find((kind) => previewExtensions[kind].test(path)) ?? null
+  )
 }
 
 export const LocalHtmlBrowserOpenRequestSchema = z.object({
