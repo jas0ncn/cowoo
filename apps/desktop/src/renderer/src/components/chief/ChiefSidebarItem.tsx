@@ -1,5 +1,5 @@
 import { CHIEF_THREAD_ID } from '@cowoo/shared'
-import { Compass, Loader2, Settings2 } from 'lucide-react'
+import { Loader2, Settings2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { UnreadCountBadge, WaitingAlertBadge } from '@/components/sidebar/SidebarStatusBadges'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { useThreadUnreadCount } from '@/state/thread-status-hooks'
 import { useThreadStatusStore } from '@/state/thread-status-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { ChiefAvatar } from './ChiefAvatar'
 
 export function ChiefSidebarItem() {
   const { t } = useTranslation()
@@ -34,7 +35,7 @@ export function ChiefSidebarItem() {
         )}
         onClick={openChief}
       >
-        <Compass />
+        <ChiefAvatar className="size-5" />
         <span className="min-w-0 flex-1 truncate text-left">{t('chief.name', 'Chief')}</span>
         {awaitingInput ? (
           <WaitingAlertBadge label={t('chief.waiting', 'Waiting for your response')} />

@@ -5,6 +5,7 @@ import { cn } from '@/lib/class-names'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar, agentToneClass } from '@/components/avatar/AgentAvatar'
 import { PopoverAnchor } from '@/components/ui/popover'
+import { ChiefAvatar } from '@/components/chief/ChiefAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
 import { LiveTurnSummary } from './TurnActivitySummary'
 import { useTurnActivity } from './use-turn-activity'
@@ -94,11 +95,9 @@ export const MessageItem = memo(function MessageItem({
   const failed = message.status === 'error'
   const working = activity !== 'idle'
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
+  const chiefSender = !sender && message.senderAgentId === CHIEF_AGENT_ID
   const agentName =
-    sender?.name ??
-    (message.senderAgentId === CHIEF_AGENT_ID
-      ? t('chief.name', 'Chief')
-      : t('agent.genericName', 'Agent'))
+    sender?.name ?? (chiefSender ? t('chief.name', 'Chief') : t('agent.genericName', 'Agent'))
   const identity = sender ? (
     <AgentContactPopover agent={sender} threadId={message.threadId}>
       <button
@@ -118,7 +117,10 @@ export const MessageItem = memo(function MessageItem({
       </button>
     </AgentContactPopover>
   ) : (
-    <span className="shrink-0 text-sm font-semibold text-foreground">{agentName}</span>
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+      {chiefSender && <ChiefAvatar className="message-sender-avatar size-8" />}
+      {agentName}
+    </span>
   )
 
   return (

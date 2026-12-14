@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef } from 'react'
+import { ChiefAvatar } from '@/components/chief/ChiefAvatar'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/class-names'
@@ -39,6 +40,7 @@ interface NavItem {
   readonly icon: typeof Cpu
   readonly badge?: string
   readonly statusDot?: boolean
+  readonly avatar?: boolean
 }
 
 export function SettingsSidebar({
@@ -69,7 +71,7 @@ export function SettingsSidebar({
   ]
 
   const workspaceItems: readonly NavItem[] = [
-    { id: 'chief', label: t('chief.settingsTitle', 'Chief Agent'), icon: Compass },
+    { id: 'chief', label: t('chief.settingsTitle', 'Chief Agent'), icon: Compass, avatar: true },
     {
       id: 'engines',
       label: t('settings.agentsClisNav', 'Agent Engines'),
@@ -122,7 +124,7 @@ export function SettingsSidebar({
     icon: Info
   }
 
-  function renderNavButton({ id, label, icon: Icon, badge, statusDot }: NavItem) {
+  function renderNavButton({ id, label, icon: Icon, badge, statusDot, avatar }: NavItem) {
     return (
       <button
         key={id}
@@ -138,7 +140,7 @@ export function SettingsSidebar({
         )}
       >
         <span className="inline-flex min-w-0 items-center gap-2.5">
-          <Icon className="size-4 shrink-0" />
+          {avatar ? <ChiefAvatar className="size-4" /> : <Icon className="size-4 shrink-0" />}
           <span className="truncate">{label}</span>
         </span>
         {badge ? (

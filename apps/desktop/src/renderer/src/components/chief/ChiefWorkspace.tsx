@@ -11,6 +11,7 @@ import { useThreadInteractionsStore } from '@/state/thread-interactions-store'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useRightSidebarVisible, useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { ChiefAvatar } from './ChiefAvatar'
 import { ChiefComposer } from './ChiefComposer'
 import { ChiefFileButtons } from './ChiefFileButton'
 import { ChiefPrivateInquiries } from './ChiefPrivateInquiries'
@@ -73,6 +74,7 @@ export function ChiefWorkspace() {
                 </Button>
               </>
             )}
+            <ChiefAvatar className="size-5" />
             <span className="truncate text-[13px] font-medium">{t('chief.name', 'Chief')}</span>
           </div>
           <div className="titlebar-no-drag flex items-center gap-2">
