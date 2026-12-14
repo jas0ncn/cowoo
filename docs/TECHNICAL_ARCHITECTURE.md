@@ -204,6 +204,8 @@ Desktop messages enter the transcript before delivery. A busy recipient has an o
 
 Migration 43 adds `messages.steer_status`. Pending messages show inline delivery status. Acceptance or dispatch clears it. A stopped or failed turn cancels undelivered follow-ups. Unconfirmed delivery and orphaned pending rows after restart surface as uncertain without automatic replay. The queue retains published IDs in memory and the composer hides these entries.
 
+Migration 44 records the daemon instance UUID and PID on streaming anchors. Startup aborts turns owned by an exited instance and releases their pending publications. A live daemon from before this migration can own an anchor without an instance ID, so startup preserves those anchors until no such daemon is online.
+
 The coordinator builds per-turn context in `coordinator/turns/agent-system-context.ts` and relay prompts in `coordinator/handoffs/handoff-prompt.ts`. Agents own the `/learn` instructions in `agents/learn-prompt.ts`. The MCP tool descriptions live in `mcp/cowoo-mcp-tool-catalog.ts`. The adapters deliver the assembled context through their native transports.
 
 Thread message history is returned in pages of up to 100 messages. `GET /api/threads/:threadId/messages` returns `nextCursor` when another page exists. Pass it as the `cursor` query parameter to fetch the next page in chronological order.
@@ -443,6 +445,8 @@ CREATE TABLE messages (
   content          TEXT NOT NULL DEFAULT '',
   steps_json       TEXT NOT NULL DEFAULT '[]',
   status           TEXT NOT NULL DEFAULT 'done',
+  streaming_owner_id TEXT,                  -- Daemon instance UUID while a turn anchor is streaming
+  streaming_owner_pid INTEGER,              -- Liveness fallback when the runtime file is replaced
   usage_json       TEXT,
   created_at       INTEGER NOT NULL,
   completed_at     INTEGER
