@@ -51,7 +51,12 @@ describe('AutomationStore', () => {
       expect(fixed.threadId).toBe('thread')
       db.db.prepare("UPDATE threads SET status = 'archived' WHERE id = 'thread'").run()
       expect(() => store.update(fixed.id, { enabled: true }, base)).toThrow('archived')
-      expect(store.update(fixed.id, { enabled: false }, base)).not.toBeNull()
+      expect(store.update(fixed.id, { enabled: false }, base)).toMatchObject({
+        enabled: false,
+        nextRunAt: null,
+        runContext: 'fixed_thread',
+        threadId: 'thread'
+      })
       expect(store.delete(fixed.id)).toBe(true)
       expect(created.nextRunAt).toBe(new Date(2026, 11, 3, 9, 15, 0).getTime())
       expect(store.list()).toHaveLength(1)
@@ -78,6 +83,51 @@ describe('AutomationStore', () => {
 
       expect(store.delete(created.id)).toBe(true)
       expect(store.list()).toHaveLength(0)
+    } finally {
+      db.close()
+    }
+  })
+
+  it('validates hidden targets and ownership changes for paused fixed automations', () => {
+    const db = new CowooDatabase(':memory:')
+    try {
+      db.db.exec(`
+        INSERT INTO projects (id, name, repos_json, created_at, updated_at)
+        VALUES ('project', 'Project', '[]', 1, 1), ('other', 'Other', '[]', 1, 1);
+        INSERT INTO agents (id, scope, project_id, name, engine, transport, created_at, updated_at)
+        VALUES ('agent', 'project', 'project', 'Agent', 'codex', 'codex-app-server', 1, 1),
+               ('replacement', 'global', NULL, 'Replacement', 'codex', 'codex-app-server', 1, 1);
+        INSERT INTO project_global_agents (project_id, agent_id, added_at)
+        VALUES ('project', 'replacement', 1), ('other', 'replacement', 1);
+        INSERT INTO threads (id, project_id, title, direct_agent_id, hidden, created_at, updated_at)
+        VALUES ('direct', 'project', 'Direct', 'agent', 0, 1, 1),
+               ('hidden', 'project', 'Hidden', NULL, 1, 1, 1),
+               ('task', 'project', 'Task', NULL, 0, 1, 1);
+      `)
+      const store = new AutomationStore(db.db, new ProjectRepository(db.db, resolveCowooPaths()))
+      const input = {
+        projectId: 'project',
+        agentId: 'agent',
+        name: 'Follow-up',
+        prompt: 'Check for updates.',
+        schedule: '@hourly',
+        runContext: 'fixed_thread',
+        enabled: false
+      }
+      expect(() => store.create({ ...input, threadId: 'hidden' })).toThrow('Hidden threads')
+      expect(store.list()).toEqual([])
+      const direct = store.create({ ...input, threadId: 'direct' })
+      expect(() => store.update(direct.id, { threadId: 'hidden' })).toThrow('Hidden threads')
+      expect(() => store.update(direct.id, { agentId: 'replacement' })).toThrow(
+        "this agent's direct chat"
+      )
+      expect(store.get(direct.id)).toEqual(direct)
+
+      const task = store.create({ ...input, agentId: 'replacement', threadId: 'task' })
+      expect(() => store.update(task.id, { projectId: 'other' })).toThrow('active thread')
+      expect(store.get(task.id)).toEqual(task)
+      db.db.prepare("UPDATE threads SET hidden = 1 WHERE id = 'task'").run()
+      expect(() => store.resolveFixedThread(task)).toThrow('Hidden threads')
     } finally {
       db.close()
     }

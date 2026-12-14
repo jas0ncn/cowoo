@@ -3,81 +3,22 @@ import type { DatabaseSync } from 'node:sqlite'
 import {
   isThreadArchived,
   type Automation,
-  type AutomationCreator,
   type AutomationRun,
   type AutomationRunContext,
-  type AutomationRunStatus,
   type CreateAutomationInput,
   type Thread,
   type UpdateAutomationInput
 } from '@cowoo/shared'
+import { isHiddenThread } from '../connectors/connector-native-group-visibility.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import type { DaemonLogWriter } from '../server/daemon-log.js'
+import {
+  rowToAutomation,
+  rowToRun,
+  type AutomationRow,
+  type AutomationRunRow
+} from './automation-rows.js'
 import { computeNextCronRun, parseCronSchedule } from './cron-schedule.js'
-
-interface AutomationRow {
-  readonly id: string
-  readonly project_id: string | null
-  readonly name: string
-  readonly prompt: string
-  readonly agent_id: string | null
-  readonly schedule: string
-  readonly run_context: AutomationRunContext | null
-  readonly thread_id: string | null
-  readonly enabled: number
-  readonly last_run_at: number | null
-  readonly last_run_status: AutomationRunStatus | null
-  readonly last_run_summary: string | null
-  readonly next_run_at: number | null
-  readonly created_by: AutomationCreator
-  readonly created_at: number
-  readonly updated_at: number
-}
-
-interface AutomationRunRow {
-  readonly id: string
-  readonly automation_id: string
-  readonly status: AutomationRunStatus
-  readonly output: string
-  readonly error_message: string | null
-  readonly thread_id: string | null
-  readonly started_at: number
-  readonly completed_at: number | null
-}
-
-function rowToAutomation(row: AutomationRow): Automation {
-  return {
-    id: row.id,
-    projectId: row.project_id,
-    name: row.name,
-    prompt: row.prompt,
-    agentId: row.agent_id,
-    schedule: row.schedule,
-    runContext: row.run_context,
-    threadId: row.thread_id,
-    enabled: Boolean(row.enabled),
-    lastRunAt: row.last_run_at,
-    lastRunStatus: row.last_run_status,
-    lastRunSummary: row.last_run_summary,
-    nextRunAt: row.next_run_at,
-    createdBy: row.created_by,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at
-  }
-}
-
-function rowToRun(row: AutomationRunRow): AutomationRun {
-  return {
-    id: row.id,
-    automationId: row.automation_id,
-    status: row.status,
-    output: row.output,
-    errorMessage: row.error_message,
-    threadId: row.thread_id,
-    startedAt: row.started_at,
-    completedAt: row.completed_at
-  }
-}
 
 export class AutomationStore {
   constructor(
@@ -148,6 +89,11 @@ export class AutomationStore {
     const thread = this.repository.getThreadById(threadId)
     if (!thread || thread.projectId !== projectId) {
       throw new Error('Select an active thread in this project.')
+    }
+    if (isHiddenThread(this.db, thread.id)) {
+      throw new Error(
+        'Hidden threads cannot be used as a fixed thread. Specify a visible task thread or use new_thread.'
+      )
     }
     if (isThreadArchived(thread)) throw new Error('The selected thread is archived.')
     if (thread.directAgentId && thread.directAgentId !== agentId) {
@@ -221,7 +167,11 @@ export class AutomationStore {
     parseCronSchedule(nextSchedule)
     const nextRunContext = patch.runContext ?? existing.runContext
     const resolveNeeded =
-      nextEnabled || patch.runContext !== undefined || patch.threadId !== undefined
+      nextEnabled ||
+      patch.runContext !== undefined ||
+      patch.threadId !== undefined ||
+      (nextRunContext === 'fixed_thread' &&
+        (patch.agentId !== undefined || patch.projectId !== undefined))
     const target = resolveNeeded
       ? this.resolveRunTarget(
           projectId,
