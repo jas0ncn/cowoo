@@ -271,6 +271,10 @@ body {
   flex-shrink: 0;
 }
 
+.mac-full-screen .traffic-light-pad {
+  display: none;
+}
+
 /* Size both columns against the conversation pane, including when the timeline has a scrollbar. */
 .thread-content-column {
   --thread-gutter: 4rem;

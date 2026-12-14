@@ -194,6 +194,15 @@ function createMainWindow(): BrowserWindow {
     }
   })
 
+  if (process.platform === 'darwin') {
+    const syncFullScreen = () => {
+      win.webContents.send('cowoo:mac-full-screen', win.isFullScreen())
+    }
+    win.on('enter-full-screen', syncFullScreen)
+    win.on('leave-full-screen', syncFullScreen)
+    win.webContents.on('did-finish-load', syncFullScreen)
+  }
+
   win.once('ready-to-show', () => {
     win.show()
     usageStatistics.markReady(performance.now() - startupAt)

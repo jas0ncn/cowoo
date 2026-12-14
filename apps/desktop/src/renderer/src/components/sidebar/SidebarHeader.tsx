@@ -11,7 +11,7 @@ export function SidebarHeader({ onCollapse }: SidebarHeaderProps) {
   const { t } = useTranslation()
 
   return (
-    <div className="titlebar-drag flex items-center justify-between pr-2">
+    <div className="titlebar-drag flex items-center justify-between pr-2 [.mac-full-screen_&]:pl-3">
       <div className="flex min-w-0 items-center">
         <div className="traffic-light-pad" />
         <span className="titlebar-no-drag text-[13px] font-semibold tracking-tight text-foreground">

@@ -75,6 +75,7 @@ export interface CowooDesktopBridge {
   openHtmlInBrowser(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
+  onMacFullScreen(listener: (fullScreen: boolean) => void): () => void
   onCloseActiveTab(listener: (payload?: { readonly triggeredAt: number }) => void): () => void
   onUpdateState(listener: (state: AppUpdateState) => void): () => void
   showNotification(payload: DesktopNotificationPayload): Promise<void>
@@ -170,6 +171,11 @@ const bridge: CowooDesktopBridge = {
     const wrapped = () => listener()
     ipcRenderer.on('cowoo:toggle-sidebar', wrapped)
     return () => ipcRenderer.off('cowoo:toggle-sidebar', wrapped)
+  },
+  onMacFullScreen: (listener) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, fullScreen: boolean) => listener(fullScreen)
+    ipcRenderer.on('cowoo:mac-full-screen', wrapped)
+    return () => ipcRenderer.off('cowoo:mac-full-screen', wrapped)
   },
   onCloseActiveTab: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, payload?: unknown) => {

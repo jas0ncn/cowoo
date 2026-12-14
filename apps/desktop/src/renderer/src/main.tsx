@@ -9,6 +9,11 @@ import './styles/app.css'
 const container = document.getElementById('root')
 
 if (container) {
+  const stopFullScreenSync = window.cowooDesktop?.onMacFullScreen((fullScreen) => {
+    document.documentElement.classList.toggle('mac-full-screen', fullScreen)
+  })
+  import.meta.hot?.dispose(() => stopFullScreenSync?.())
+
   const { language, setLanguage } = useUiShellStore.getState()
   await setLanguage(language)
   createRoot(container).render(
