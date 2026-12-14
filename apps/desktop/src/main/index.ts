@@ -280,9 +280,7 @@ ipcMain.handle('cowoo:get-user-home-directory', (event) => {
   return userInfo().homedir
 })
 
-ipcMain.handle('cowoo:get-daemon-connection', async () => {
-  return supervisor.ensureRunning()
-})
+ipcMain.handle('cowoo:get-daemon-connection', async () => supervisor.ensureRunning())
 
 ipcMain.handle(
   'cowoo:pick-folders',
