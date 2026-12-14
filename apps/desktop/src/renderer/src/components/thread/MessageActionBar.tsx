@@ -133,13 +133,13 @@ export const MessageActionBar = memo(function MessageActionBar({
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                className="size-6 text-muted-foreground"
+                className="size-5 text-muted-foreground"
                 aria-label={quoteLabel}
                 onClick={() => {
                   setComposerQuote(quoteKey, quoteMessage(message))
                 }}
               >
-                <Quote className="size-3.5" />
+                <Quote className="size-3" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{quoteLabel}</TooltipContent>
@@ -153,10 +153,10 @@ export const MessageActionBar = memo(function MessageActionBar({
                 size="icon-sm"
                 variant="ghost"
                 aria-label={copyLabel}
-                className="size-6 text-muted-foreground hover:text-foreground"
+                className="size-5 text-muted-foreground hover:text-foreground"
                 onClick={() => void handleCopy()}
               >
-                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{copyLabel}</TooltipContent>
@@ -182,10 +182,10 @@ export const MessageActionBar = memo(function MessageActionBar({
                 variant="ghost"
                 disabled={branching}
                 aria-label={branchLabel}
-                className="size-6 text-muted-foreground hover:text-foreground"
+                className="size-5 text-muted-foreground hover:text-foreground"
                 onClick={() => void handleBranch()}
               >
-                <GitBranch className="size-3.5" />
+                <GitBranch className="size-3" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{branchLabel}</TooltipContent>
@@ -204,10 +204,10 @@ export const MessageActionBar = memo(function MessageActionBar({
                   variant="ghost"
                   disabled={creatingTask}
                   aria-label={taskLabel}
-                  className="size-6 text-muted-foreground hover:text-foreground"
+                  className="size-5 text-muted-foreground hover:text-foreground"
                   onClick={() => void handleStartTask()}
                 >
-                  <MessageSquarePlus className="size-3.5" />
+                  <MessageSquarePlus className="size-3" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">{taskLabel}</TooltipContent>

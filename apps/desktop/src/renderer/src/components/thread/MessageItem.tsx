@@ -50,9 +50,14 @@ export const MessageItem = memo(function MessageItem({
     const attachments = message.attachments ?? []
 
     return (
-      <div data-message-id={message.id} className="flex flex-col items-end gap-2 py-2">
+      <div data-message-id={message.id} className="flex flex-col items-end gap-2 pt-2 pb-2.5">
         <MessageAttachmentGallery threadId={message.threadId} attachments={attachments} />
-        <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-brand-soft p-3 text-sm leading-relaxed text-foreground empty:hidden">
+        <MessageFileAttachments
+          projectId={projectId}
+          threadId={message.threadId}
+          attachments={attachments}
+        />
+        <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-brand-soft py-3 px-4 text-sm leading-relaxed text-foreground empty:hidden">
           {message.steerStatus && (
             <span className="text-xs text-muted-foreground" role="status">
               {t(
@@ -69,11 +74,6 @@ export const MessageItem = memo(function MessageItem({
             projectId={projectId}
             threadId={message.threadId}
             refs={message.diffReferences ?? []}
-          />
-          <MessageFileAttachments
-            projectId={projectId}
-            threadId={message.threadId}
-            attachments={attachments}
           />
           <MarkdownCommentChips
             comments={userMarkdown.comments}
@@ -185,10 +185,10 @@ export const MessageItem = memo(function MessageItem({
         {(failed || (message.content && !message.turnAnchor)) && (
           <div
             className={cn(
-              'w-fit min-w-0 max-w-full rounded-xl px-3 py-2.5',
+              'w-fit min-w-0 max-w-full rounded-xl px-4 py-3',
               failed
                 ? 'chat-content select-text bg-destructive/10 text-sm leading-[1.6] text-destructive [overflow-wrap:anywhere]'
-                : 'bg-muted/60'
+                : 'bg-muted/30'
             )}
           >
             {failed ? (
