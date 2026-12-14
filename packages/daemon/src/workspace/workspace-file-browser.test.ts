@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, realpath, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { expect, it } from 'vitest'
@@ -88,12 +88,6 @@ it('browses linked directories by their workspace aliases and confines writes to
     await writeFile(join(repo, 'binary'), Buffer.from([1, 0, 2]))
     await expect(previewFile(workspace, 'binary')).resolves.toMatchObject({ kind: 'unsupported' })
     await expect(readPreviewImage(workspace, 'binary')).rejects.toThrow('Unsupported image')
-    await writeFile(join(repo, 'picture.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
-    await expect(previewFile(workspace, './repo/picture.svg')).resolves.toMatchObject({
-      kind: 'image',
-      workspacePath: 'repo/picture.svg'
-    })
-    expect((await readPreviewImage(workspace, './repo/picture.svg')).mime).toBe('image/svg+xml')
     await expect(previewFile(workspace, repo)).resolves.toMatchObject({ kind: 'unsupported' })
   } finally {
     await rm(temp, { recursive: true, force: true })
@@ -233,5 +227,58 @@ it('resolves localPath and isDirectory accurately across local, subpath, worktre
     )
   } finally {
     await rm(temp, { recursive: true, force: true })
+  }
+})
+
+it('edits UTF-8 SVGs and keeps the image endpoint available for SVG files', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cowoo-svg-preview-'))
+  try {
+    const path = join(root, 'diagram.SVG')
+    const workspace = { root, mounts: [{ name: 'repo', path: root }] }
+    const initial = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+    await writeFile(path, initial)
+    const file = await previewFile(workspace, path)
+    expect(file).toMatchObject({
+      content: initial,
+      revision: expect.stringMatching(/^[a-f0-9]{64}$/)
+    })
+    if (!('revision' in file)) throw new Error('Expected an editable SVG')
+    const content = initial.replace('/>', ' viewBox="0 0 24 24"/>')
+    await saveFile(workspace, path, { revision: file.revision, content })
+    await expect(previewFile(workspace, path)).resolves.toMatchObject({ content })
+    await expect(readPreviewImage(workspace, path)).resolves.toEqual({
+      bytes: Buffer.from(content),
+      mime: 'image/svg+xml'
+    })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('applies SVG text and image byte limits and rejects invalid text encoding', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cowoo-svg-limits-'))
+  try {
+    const path = join(root, 'diagram.svg')
+    const workspace = { root, mounts: [] }
+    const mib = 1024 * 1024
+    for (const invalid of [Buffer.from([65, 0, 66]), Buffer.from([0xc3, 0x28])]) {
+      await writeFile(path, invalid)
+      await expect(previewFile(workspace, path)).resolves.toMatchObject({ kind: 'unsupported' })
+    }
+    await writeFile(path, Buffer.alloc(2 * mib, 32))
+    expect(await previewFile(workspace, path)).toHaveProperty('revision')
+    for (const bytes of [2 * mib + 1, 16 * mib]) {
+      await truncate(path, bytes)
+      await expect(previewFile(workspace, path)).resolves.toMatchObject({
+        kind: 'image',
+        fallbackReason: 'exceeds_text_limit'
+      })
+    }
+    expect((await readPreviewImage(workspace, path)).bytes.length).toBe(16 * mib)
+    await truncate(path, 16 * mib + 1)
+    await expect(previewFile(workspace, path)).resolves.toMatchObject({ kind: 'unsupported' })
+    await expect(readPreviewImage(workspace, path)).rejects.toThrow()
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })

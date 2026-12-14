@@ -19,6 +19,7 @@ import { fileWorkspace } from './thread-workspace.js'
 export { fileWorkspace }
 
 const maxPreviewBytes = 2 * 1024 * 1024
+const maxImagePreviewBytes = 16 * 1024 * 1024
 
 export type FileWorkspace = Awaited<ReturnType<typeof fileWorkspace>>
 
@@ -151,7 +152,7 @@ export async function readPreviewImage(workspace: FileWorkspace, path: string) {
   const canonical = await realpath(resolveFilePath(workspace, path).target)
   const mime = imageTypes[extname(canonical).toLowerCase()]
   if (!mime) throw new Error('Unsupported image')
-  const { bytes } = await readFileBytes(canonical, 16 * 1024 * 1024)
+  const { bytes } = await readFileBytes(canonical, maxImagePreviewBytes)
   return { bytes, mime }
 }
 
@@ -179,7 +180,13 @@ export async function previewFile(
     localPath: target,
     isDirectory: info.isDirectory()
   }
-  if (!info.isDirectory() && imageTypes[extname(canonical).toLowerCase()]) {
+  const extension = extname(canonical).toLowerCase()
+  if (info.isFile() && extension === '.svg') {
+    if (info.size > maxImagePreviewBytes) return { ...location, kind: 'unsupported' }
+    if (info.size > maxPreviewBytes) {
+      return { ...location, kind: 'image', fallbackReason: 'exceeds_text_limit' }
+    }
+  } else if (!info.isDirectory() && imageTypes[extension]) {
     return { ...location, kind: 'image' }
   }
   try {
