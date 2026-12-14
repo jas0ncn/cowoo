@@ -12,7 +12,7 @@ export function ThreadSubfolderIndicator({ subpath, active }: ThreadSubfolderInd
   const { t } = useTranslation()
 
   return (
-    <Tooltip delayDuration={200}>
+    <Tooltip>
       <TooltipTrigger asChild>
         <span
           className={cn(

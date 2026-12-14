@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 import { cn } from '@/lib/class-names'
 
 export function TooltipProvider({
-  delayDuration = 500,
+  delayDuration = 200,
   ...props
 }: ComponentProps<typeof TooltipPrimitive.Provider>) {
   return (
