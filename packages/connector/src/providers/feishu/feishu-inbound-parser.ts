@@ -176,11 +176,31 @@ function extractInteractiveTexts(node: unknown, out: string[], depth = 0): void 
   } else if (obj.text && typeof obj.text === 'object') {
     extractInteractiveTexts(obj.text, out, depth + 1)
   }
+  if (obj.tag === 'table') extractInteractiveTableTexts(obj, out)
   if (Array.isArray(obj.elements)) {
     extractInteractiveTexts(obj.elements, out, depth + 1)
   }
   if (obj.body && typeof obj.body === 'object') {
     extractInteractiveTexts(obj.body, out, depth + 1)
+  }
+}
+
+function extractInteractiveTableTexts(table: Record<string, unknown>, out: string[]): void {
+  if (!Array.isArray(table.columns) || !Array.isArray(table.rows)) return
+  const columns = table.columns.filter(
+    (column): column is { name: string; display_name?: unknown } =>
+      column && typeof column === 'object' && typeof column.name === 'string'
+  )
+  const addRow = (cells: unknown[]) => {
+    const line = cells
+      .map((cell) => (typeof cell === 'string' ? cell.trim() : ''))
+      .join(' | ')
+      .trim()
+    if (line && cells.some((cell) => typeof cell === 'string' && cell.trim())) out.push(line)
+  }
+  addRow(columns.map((column) => column.display_name))
+  for (const row of table.rows) {
+    if (row && typeof row === 'object') addRow(columns.map(({ name }) => row[name]))
   }
 }
 

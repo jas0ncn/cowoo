@@ -1,3 +1,10 @@
+import { escapeFeishuMarkdown } from './feishu-card-inline.js'
+import {
+  renderFeishuMarkdown,
+  type FeishuCardElement,
+  type FeishuMarkdownElement
+} from './feishu-card-markdown.js'
+
 export const FEISHU_CARD_MAX_BYTES = 26_000
 export const FEISHU_CARD_MAX_PATCH_AGE_MS = 13.5 * 86_400_000
 
@@ -16,66 +23,46 @@ export interface FeishuCardFitResult {
   readonly overflowMarkdown: string | null
 }
 
-function serializeCard(options: FeishuCardBuildOptions): string {
-  const elements: Array<Record<string, unknown>> = []
+function notation(content: string): FeishuMarkdownElement {
+  return { tag: 'markdown', text_size: 'notation', content: escapeFeishuMarkdown(content) }
+}
 
-  if (options.desktopQuote) {
-    elements.push({
-      tag: 'note',
-      elements: [
-        {
-          tag: 'plain_text',
-          content: `💻 From Desktop: ${options.desktopQuote}`
-        }
-      ]
-    })
-  }
-
-  const bodyLines: string[] = []
+function serializeCard(
+  options: FeishuCardBuildOptions,
+  body: readonly FeishuCardElement[]
+): string {
+  const elements: FeishuCardElement[] = []
+  if (options.desktopQuote) elements.push(notation(`💻 From Desktop: ${options.desktopQuote}`))
   if (options.speakerFallbackName) {
-    bodyLines.push(`**🤖 @${options.speakerFallbackName}**`)
-  }
-  if (options.markdown.trim().length > 0) {
-    bodyLines.push(options.markdown)
-  }
-
-  elements.push({
-    tag: 'markdown',
-    content: bodyLines.join('\n\n') || '...'
-  })
-
-  if (options.footerNote) {
     elements.push({
-      tag: 'note',
-      elements: [
-        {
-          tag: 'plain_text',
-          content: options.footerNote
-        }
-      ]
+      tag: 'markdown',
+      content: `**🤖 @${escapeFeishuMarkdown(options.speakerFallbackName)}**`
     })
   }
-
-  const card: Record<string, unknown> = {
-    config: { wide_screen_mode: true },
-    elements
+  elements.push(...body)
+  if (!body.length && !options.speakerFallbackName) {
+    elements.push({ tag: 'markdown', content: '...' })
   }
+  if (options.footerNote) elements.push(notation(options.footerNote))
 
-  if (options.headerTitle) {
-    card.header = {
-      title: {
-        tag: 'plain_text',
-        content: options.headerTitle
-      },
-      template: options.headerTemplate ?? 'blue'
-    }
-  }
-
-  return JSON.stringify(card)
+  return JSON.stringify({
+    schema: '2.0',
+    config: { update_multi: true, width_mode: 'fill' },
+    body: { direction: 'vertical', elements },
+    ...(options.headerTitle && {
+      header: {
+        title: { tag: 'plain_text', content: options.headerTitle },
+        template: options.headerTemplate ?? 'blue'
+      }
+    })
+  })
 }
 
 export function buildFeishuInteractiveCard(options: FeishuCardBuildOptions): string {
-  return serializeCard(options)
+  return serializeCard(
+    options,
+    renderFeishuMarkdown(options.markdown).map(({ element }) => element)
+  )
 }
 
 export function isCardWithinPatchAge(createdAtMs: number, nowMs: number = Date.now()): boolean {
@@ -88,60 +75,71 @@ export function truncateDesktopPromptQuote(rawContent: string, maxChars = 140): 
   return `${collapsed.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`
 }
 
+function serializedBytes(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value), 'utf8')
+}
+
+function fitMarkdownLines(element: FeishuMarkdownElement, maxBytes: number): string {
+  let remaining = maxBytes - serializedBytes({ ...element, content: '' })
+  const lines: string[] = []
+  for (const line of element.content.split('\n')) {
+    // JSON quotes are already counted in the empty element. Escaped newlines take two bytes.
+    remaining -= serializedBytes(line) - 2 + (lines.length ? 2 : 0)
+    if (remaining < 0) break
+    lines.push(line)
+  }
+  return lines.join('\n').trimEnd()
+}
+
 export function fitFeishuCardContent(
   options: FeishuCardBuildOptions,
   maxBytes: number = FEISHU_CARD_MAX_BYTES
 ): FeishuCardFitResult {
-  const fullJson = serializeCard(options)
+  const blocks = renderFeishuMarkdown(options.markdown)
+  const fullJson = serializeCard(
+    options,
+    blocks.map(({ element }) => element)
+  )
   if (Buffer.byteLength(fullJson, 'utf8') <= maxBytes) {
-    return {
-      cardJson: fullJson,
-      truncated: false,
-      overflowMarkdown: null
-    }
+    return { cardJson: fullJson, truncated: false, overflowMarkdown: null }
   }
 
-  const overflowFooter = options.footerNote
-    ? `${options.footerNote} · Full response attached as .md`
-    : 'Full response attached as .md'
-
-  let low = 0
-  let high = options.markdown.length
-  let best = ''
-
-  while (low <= high) {
-    const mid = Math.floor((low + high) / 2)
-    const slice = options.markdown.slice(0, mid).trimEnd()
-    const candidateMarkdown = slice ? `${slice}\n\n…` : '…'
-    const candidateJson = serializeCard({
-      ...options,
-      markdown: candidateMarkdown,
-      footerNote: overflowFooter
-    })
-    if (Buffer.byteLength(candidateJson, 'utf8') <= maxBytes) {
-      best = candidateMarkdown
-      low = mid + 1
-    } else {
-      high = mid - 1
-    }
+  const attachmentNote = 'Full response attached as .md'
+  const footerNote = options.footerNote
+    ? `${options.footerNote} · ${attachmentNote}`
+    : attachmentNote
+  let chrome: FeishuCardBuildOptions = { ...options, footerNote }
+  const ellipsis: FeishuMarkdownElement = { tag: 'markdown', content: '…' }
+  let remaining = maxBytes - Buffer.byteLength(serializeCard(chrome, [ellipsis]), 'utf8')
+  // If metadata alone exceeds the budget, prioritize the attachment notice over decoration.
+  if (remaining < 0) {
+    chrome = { markdown: options.markdown, footerNote: attachmentNote }
+    remaining = maxBytes - Buffer.byteLength(serializeCard(chrome, [ellipsis]), 'utf8')
   }
+  if (remaining < 0) {
+    chrome = { markdown: options.markdown }
+    remaining = maxBytes - Buffer.byteLength(serializeCard(chrome, [ellipsis]), 'utf8')
+  }
+  if (remaining < 0) throw new RangeError('Byte budget is too small for a Feishu card')
 
-  // Prefer snapping back to the last newline if it keeps a meaningful prefix.
-  const withoutEllipsis = best.endsWith('\n\n…') ? best.slice(0, -3) : best
-  const lastNewline = withoutEllipsis.lastIndexOf('\n')
-  const cleanBody =
-    lastNewline > Math.floor(withoutEllipsis.length * 0.7)
-      ? `${withoutEllipsis.slice(0, lastNewline).trimEnd()}\n\n…`
-      : best || '…'
-
-  const cardJson = serializeCard({
-    ...options,
-    markdown: cleanBody,
-    footerNote: overflowFooter
-  })
+  const preview: FeishuCardElement[] = []
+  for (const { element, canTrimLines } of blocks) {
+    const bytes = serializedBytes(element) + 1
+    if (bytes <= remaining) {
+      preview.push(element)
+      remaining -= bytes
+      continue
+    }
+    if (canTrimLines && element.tag === 'markdown') {
+      const content = fitMarkdownLines(element, remaining - 1)
+      if (content) preview.push({ ...element, content })
+    }
+    // Headings, tables, and code blocks are atomic, so the preview ends before a partial block.
+    break
+  }
 
   return {
-    cardJson,
+    cardJson: serializeCard(chrome, [...preview, ellipsis]),
     truncated: true,
     overflowMarkdown: options.markdown
   }
