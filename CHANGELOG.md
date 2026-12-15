@@ -2,6 +2,48 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.16.0] - 2026-12-15
+
+Changes since `v0.15.1`:
+
+### Features
+
+- refresh agent avatars with twelve app icon inspired colors (f857cfe)
+- replace agent initials with customizable jelly avatars and typing states (d52611c)
+- **mcp:** support fixed thread automations (1088635)
+- **desktop:** preview SVG, Mermaid, tables, and structured files (296ad48)
+- **daemon:** support editable SVG previews (ec01d42)
+- **shared:** define artifact preview kinds and usage events (0608e78)
+
+### Bug Fixes
+
+- **automations:** validate fixed thread targets (2fb9782)
+- **connector:** render Feishu Markdown in version 2 cards (9e0b9f2)
+- **daemon:** repair missing thread creation schema (79e9fa5)
+- recover orphaned turns after daemon restart (98e1d72)
+- **desktop:** standardize tooltip delay at 200 ms (94262dc)
+- **desktop:** remove traffic light spacing in macOS fullscreen (e7a2770)
+- **desktop:** refine message bubbles and action bar spacing (a185cf4)
+
+### Documentation
+
+- **automations:** describe MCP thread bindings (8fbe51f)
+- describe workspace artifact previews (128ead1)
+- describe daemon turn ownership and recovery (7e7cec2)
+
+### Styling
+
+- use the transparent jelly logo in desktop and website views (0bd28b2)
+- **website:** enlarge the transparent jelly logo (8b0d87d)
+- **desktop:** enlarge sidebar avatars and highlight selection with a subtle background (f350ecc)
+- **desktop:** enlarge sidebar agent avatars to 36px (6028ed8)
+- replace Cowoo app and website icons with the jelly trio (a832b60)
+- **desktop:** keep daemon IPC registration within lint limit (d696e8a)
+
+### Tests
+
+- **daemon:** cover Feishu card updates and attachments (e2adad3)
+
 ## [v0.15.1] - 2026-12-13
 
 Changes since `v0.15.0`:
