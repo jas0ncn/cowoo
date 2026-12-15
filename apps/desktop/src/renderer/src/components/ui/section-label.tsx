@@ -5,10 +5,7 @@ export function SectionLabel({ className, ...props }: HTMLAttributes<HTMLSpanEle
   return (
     <span
       data-slot="section-label"
-      className={cn(
-        'text-[11px] font-semibold tracking-wider text-sidebar-foreground/80',
-        className
-      )}
+      className={cn('text-xs font-semibold tracking-wide text-muted-foreground', className)}
       {...props}
     />
   )

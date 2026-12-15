@@ -19,7 +19,7 @@ export function Input({ className, type, ...props }: ComponentProps<'input'>) {
     <input
       data-slot="input"
       type={type}
-      className={cn(fieldStyle, 'flex h-7.5 py-0.5', className)}
+      className={cn(fieldStyle, 'flex h-8.5 py-0.5', className)}
       {...props}
     />
   )

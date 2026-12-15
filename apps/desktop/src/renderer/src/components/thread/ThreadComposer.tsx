@@ -158,7 +158,7 @@ export const ThreadComposer = memo(function ThreadComposer({
         />
         <div
           {...containerHandlers}
-          className={`rounded-[22px] border bg-card px-3 pt-3.5 pb-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition ${
+          className={`rounded-[22px] border bg-card px-3 pt-3.5 pb-2.5 shadow-md transition ${
             sessionDragOver
               ? 'border-dashed border-primary ring-2 ring-brand-soft'
               : 'border-border/65'

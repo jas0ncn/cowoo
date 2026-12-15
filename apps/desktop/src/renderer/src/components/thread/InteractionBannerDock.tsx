@@ -59,7 +59,7 @@ export const InteractionBannerDock = memo(function InteractionBannerDock({
   return (
     <div className="shrink-0 pt-2">
       <div className="thread-content-column space-y-2">
-        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card px-4 py-3.5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card px-4 py-3.5 shadow-md">
           {interactions.length > 1 && (
             <div className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-border pb-2.5">
               <span className="mr-1 text-[11px] font-medium text-muted-foreground">

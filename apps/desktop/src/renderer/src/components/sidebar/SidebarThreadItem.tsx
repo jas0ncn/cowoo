@@ -101,7 +101,7 @@ export const SidebarThreadItem = memo(function SidebarThreadItem({
               store().selectThread(thread.projectId, thread.id)
             }}
             className={cn(
-              'flex min-h-8 w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition',
+              'flex min-h-9 w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left transition',
               active
                 ? 'bg-brand-soft font-semibold text-brand-text'
                 : isArchived

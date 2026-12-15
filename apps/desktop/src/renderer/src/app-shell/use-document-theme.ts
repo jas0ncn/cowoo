@@ -2,7 +2,7 @@ import type { ThemePreference } from '@cowoo/shared'
 import { useEffect, useLayoutEffect, useState } from 'react'
 
 export const ACCENT_COLORS = {
-  blue: 'oklch(0.488 0.243 264.376)',
+  blue: '#315fe5',
   violet: 'oklch(0.49 0.21 300)',
   teal: 'oklch(0.47 0.085 183)',
   rose: 'oklch(0.50 0.18 8)'
@@ -51,8 +51,8 @@ export function useDocumentTheme() {
     (stored) => CODE_THEMES.find((value) => value === stored) ?? 'auto'
   )
   const [codeFont, setCodeFont] = usePreference('cowoo.codeFontFamily', (v) => v ?? '')
-  const [fontSize, setFontSize] = useFontSize('cowoo.fontSize', isWindows ? 16 : 13)
-  const [contentSize, setContentSize] = useFontSize('cowoo.contentSize', isWindows ? 16 : 14)
+  const [fontSize, setFontSize] = useFontSize('cowoo.fontSize', isWindows ? 16 : 14)
+  const [contentSize, setContentSize] = useFontSize('cowoo.contentSize', isWindows ? 16 : 15)
   const [codeSize, setCodeSize] = useFontSize('cowoo.codeSize', isWindows ? 14 : 12)
   const [smoothing, setSmoothing] = usePreference('cowoo.fontSmoothing', (v) => v !== 'false')
 

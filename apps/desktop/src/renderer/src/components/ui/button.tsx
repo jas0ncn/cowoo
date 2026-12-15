@@ -17,7 +17,7 @@ export const buttonVariants = cva(
         destructive: 'bg-destructive text-white hover:bg-destructive/90'
       },
       size: {
-        default: 'h-8 px-3',
+        default: 'h-8.5 px-3.5',
         sm: 'h-7 px-2.5 text-xs',
         xs: 'h-6 px-2 text-[11px]',
         icon: 'size-7',

@@ -126,7 +126,7 @@ export function ExternalSessionFooter({
   return (
     <footer className="shrink-0 pb-5 pt-2">
       <div className="thread-content-column">
-        <div className="flex items-center justify-between gap-3 rounded-[22px] border border-border/65 bg-card/70 px-4 py-3 text-xs text-muted-foreground shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+        <div className="flex items-center justify-between gap-3 rounded-[22px] border border-border/65 bg-card/70 px-4 py-3 text-xs text-muted-foreground shadow-md">
           <span className="inline-flex min-w-0 items-center gap-2">
             <Lock className="size-3.5 shrink-0" />
             <span className="truncate">

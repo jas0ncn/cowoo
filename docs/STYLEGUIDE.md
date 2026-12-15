@@ -6,9 +6,9 @@ This document defines Cowoo's visual language, semantic color roles, typography 
 
 ## 1. Visual Identity
 
-Cowoo is **quiet, cool-neutral, and anchored by a single cobalt-indigo brand hue (`264.376°` in OKLCH)**:
-* **Brand Accent**: Blue (`oklch(0.488 0.243 264.376)`) is the default. Users can select blue, violet, teal, or rose for primary actions, focus rings, and mentions. Status colors keep their semantic meaning.
-* **Neutral Surfaces**: All neutral surfaces (`background`, `sidebar`, `card`, `muted`, `border`, `foreground`) use pure neutrals (OKLCH chroma `0`), keeping chrome visually distinct from the single cobalt brand accent across Light and Dark themes.
+Cowoo is **quiet, cool-neutral, and anchored by a single cobalt brand hue**:
+* **Brand Accent**: Blue (`#315fe5`) is the default. Users can select blue, violet, teal, or rose for primary actions, focus rings, and mentions. Status colors keep their semantic meaning.
+* **Neutral Surfaces**: Use a white canvas and pearl-gray sidebar in light mode. In dark mode, use a graphite canvas with a darker sidebar and lighter raised surfaces. Use cool gray ink and low-contrast dividers in both themes.
 * **State Color Restraint**: Non-brand colors are reserved strictly for semantic states (ready/success, agent working, attention/guard/approval, destructive/error, git diff added/removed). Never use raw palette colors for decoration.
 
 ---
@@ -24,7 +24,7 @@ Never hardcode hex or raw Tailwind palette classes (`bg-zinc-900`, `text-blue-50
 | `card` / `card-foreground` | Lifted surfaces (composer box, engine cards, settings modal) |
 | `muted` / `muted-foreground` | Secondary badges, captions, timestamps, placeholders, inactive icons |
 | `accent` / `accent-foreground` | Hover/active background for ghost icon buttons and list rows |
-| `primary` / `primary-foreground` | Single affirmative CTA (`oklch(0.488 0.243 264.376)` with crisp white text in both Light and Dark modes) |
+| `primary` / `primary-foreground` | Single affirmative CTA (`#315fe5` with crisp white text in both Light and Dark modes) |
 | `brand-soft` / `brand-text` | Translucent cobalt tint and high-contrast cobalt ink for `@Agent` chips, active links, and subtle brand highlights |
 | `border` / `ring` | `1px` hairlines and `focus-visible` outlines |
 | `status-ready` | Engine installed, daemon connected, turn succeeded, diff added |
@@ -36,28 +36,30 @@ Never hardcode hex or raw Tailwind palette classes (`bg-zinc-900`, `text-blue-50
 
 ## 3. Typography Scale
 
-General settings accept separate interface and code font family lists and independent interface, message, and code sizes. The defaults are 16px, 16px, and 14px on Windows, and 13px, 14px, and 12px on other platforms. Empty font input uses the system font. Keep window controls at native size and code monospace. macOS users can choose native font smoothing.
+General settings accept separate interface and code font family lists and independent interface, message, and code sizes. The defaults are 16px, 16px, and 14px on Windows, and 14px, 15px, and 12px on other platforms. Empty font input uses the system font. Keep window controls at native size and code monospace. macOS users can choose native font smoothing.
 
 System UI sans (`-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif`) for chrome and prose; monospace (`SF Mono, ui-monospace, Menlo, Consolas, monospace`) strictly for code, file paths, branch names, and command output.
 
 | Step | Size | Usage |
 | :--- | :--- | :--- |
 | Heading | `18px` (`text-lg`) | Empty-state and dialog titles (`font-semibold tracking-tight`) |
-| Body / Chat | `13px` (`text-[13px]`) | Composer input and primary buttons. Primary sidebar navigation rows inherit the configured UI font size (default `16px` on Windows and `13px` elsewhere). Thread messages use the configured content font size. |
-| Secondary / Code | `12px` (`text-xs`) | Descriptions, timestamps, inline code blocks, tool output |
-| Meta / Section | `11px` (`text-[11px]`) | Sidebar section headers (`font-semibold tracking-wider`), pills |
-| Micro Badge | `10px` (`text-[10px]`) | Engine tags (`claude`, `codex`, `antigravity`), compact counters |
+| Navigation | `14px` | Primary sidebar rows inherit the configured UI size. |
+| Chat | `15px` | Composer and messages use the configured content size with 1.65 line height. |
+| Controls | `13px` | Buttons and text inputs |
+| Secondary / Code | `12px` | Section headings, descriptions, timestamps and default code on macOS |
+| Meta | `11px` | Pills and compact counters |
+| Micro Badge | `10px` | Engine tags |
 
-Sizes above are the declared `text-*` values; the UI applies a `--ui-type-scale` of `13/14` at runtime, so `text-[11px]` renders at ~`10.21px` and `text-[13px]` at ~`12.07px`.
+UI text utilities scale by the configured interface size divided by 14. Message and code sizes remain independent. Preserve saved preferences across upgrades.
 
----
+Use 36px minimum project and thread rows, 34px default form controls and 24px default dialog padding. Conversation gutters scale with pane width from 16px to 64px.
 
 ## 4. Window Chrome & Two-Column Layout
 
 * **Titlebar Height**: `38px` (`--app-header-height`), `-webkit-app-region: drag`, with interactive controls explicitly marked `titlebar-no-drag`.
 * **macOS Traffic Lights**: `titleBarStyle: 'hiddenInset'` with `trafficLightPosition` centered vertically inside the `38px` header; reserve an `84px` `.traffic-light-pad` clear of all hit targets.
 * **Top-Left Chrome**: Immediately to the right of the traffic-light gutter, display the **Cowoo** title (no colored dot next to traffic lights) and the **Collapse/Expand Sidebar** icon button (`⌘B`). When the sidebar is collapsed, those same controls appear seamlessly in the main workspace header so toggling back is always one click away.
-* Workspace and Settings sidebars use `sidebar-foreground` for primary navigation and 80% of that color for section headings.
+* Workspace and Settings sidebars use `sidebar-foreground` for primary navigation and `muted-foreground` for section headings.
 * **Resizable Left Sidebar**: Default `256px` (clamped `220px–380px`), unified `--sidebar` surface from top to bottom, separated from the main canvas by a single `1px` `--border` hairline with an invisible `4px` resize grab strip.
 * **Native System Menu**: Always register the platform application menu with `Settings...` (`⌘,` on macOS / `Ctrl+,` elsewhere), `Toggle Sidebar` (`⌘B`), standard `Edit` clipboard roles, and `Window` controls.
 
@@ -68,7 +70,7 @@ Sizes above are the declared `text-*` values; the UI applies a `--ui-type-scale`
 * **Radii**: Use the shared 12px, 14px, and 16px radii (`rounded-md`, `rounded-lg`, `rounded-xl`) for controls, rounded rows, and panels respectively. Switches and pills use `rounded-full`. Form fields use a subtle fill and `border-input`, with a distinct focus ring.
 * **Elevation (Max 3 Tiers)**:
   1. `1px border` hairline — default for chrome, panels, and dividers.
-  2. `border + shadow-xs` — composer box, embedded status cards.
+  2. `border + shadow-xs` for controls and embedded cards, with a wider `shadow-md` for the composer and interaction dock.
   3. `shadow-floating` — floating popovers (`@mention` picker, dropdown menus, Settings modal).
 * **Message bubbles**. Use a neutral muted surface for each agent publication and a soft brand tint for user messages. Keep identity color on the agent name. Place a single-line source preview above the body with a left accent and a jump action. Keep timestamps and per-message actions outside the bubble.
 * **Execution Trace Fold**. Group active agents in one card above the composer. Give each agent a compact row with their identity, live activity, timer, and Stop control together. Expand trace details beneath that row. Collapse completed activity into one compact summary outside the message body.

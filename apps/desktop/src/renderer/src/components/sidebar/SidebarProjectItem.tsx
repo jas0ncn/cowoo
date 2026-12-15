@@ -81,7 +81,7 @@ export const SidebarProjectItem = memo(function SidebarProjectItem({
           onDragOver={onDragOver}
           onDrop={onDrop}
           className={cn(
-            'group relative flex h-7 items-center gap-1 rounded-lg px-1.5 transition hover:bg-sidebar-accent/50',
+            'group relative flex min-h-9 items-center gap-1 rounded-lg px-1.5 transition hover:bg-sidebar-accent/50',
             dropPosition === 'before' &&
               'before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-brand-text',
             dropPosition === 'after' &&
