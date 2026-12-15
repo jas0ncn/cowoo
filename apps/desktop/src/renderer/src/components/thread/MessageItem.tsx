@@ -125,7 +125,7 @@ export const MessageItem = memo(function MessageItem({
   return (
     <div
       data-message-id={message.id}
-      className={cn('relative', working ? 'py-1' : continuation ? 'pb-2.5' : 'py-2.5')}
+      className={cn('relative', working ? 'py-1' : continuation ? 'pb-2.5' : 'pt-5 pb-2.5')}
     >
       <div className="min-w-0 space-y-1.5">
         {working ? (
