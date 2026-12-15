@@ -51,10 +51,10 @@ export function EmptyThreadPlaceholder({
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 py-16 text-center">
-      <img src={cowooLogo} width="84" height="39" alt="Cowoo" />
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold tracking-tight text-foreground">{heading}</h1>
+    <div className="flex flex-col items-center gap-6 py-32 text-center">
+      <img src={cowooLogo} width="150" alt="Cowoo" />
+      <div className="space-y-2">
+        <h1 className="text-lg font-bold tracking-tight text-foreground">{heading}</h1>
         <p className="text-sm text-muted-foreground">
           {t(
             'workspace.emptyThreadHint',
