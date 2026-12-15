@@ -44,14 +44,18 @@ export const TimelineMessage = memo(function TimelineMessage({
     (!message.turnAnchor && message.status !== 'streaming' && (!message.turnPending || quoteKey))
 
   return (
-    <div className={message.senderType === 'agent' ? 'timeline-agent-message' : undefined}>
+    <div
+      data-message-id={
+        publication && first?.turnAnchor && first.status === 'done' ? first.id : undefined
+      }
+      className={message.senderType === 'agent' ? 'timeline-agent-message' : undefined}
+    >
       <MessageItem {...props} message={message} />
       {showFooter && (
         <MessageActionBar
           projectId={props.projectId}
           quoteKey={quoteKey}
           message={message}
-          completion={publication ? first : undefined}
           isDirectChat={Boolean(props.isDirectChat)}
         />
       )}
