@@ -138,7 +138,8 @@ export function MessageTimeline(props: MessageTimelineProps) {
           onScroll()
           onScrollReadCheck()
         }}
-        className={hasRows ? 'flex-1 overflow-y-auto' : 'flex-1 overflow-y-auto py-5'}
+        data-under-composer={dockLiveTurns || undefined}
+        className={hasRows ? 'timeline-scroll overflow-y-auto' : 'flex-1 overflow-y-auto py-5'}
       >
         <div className="thread-content-column">
           {showLoading ? (

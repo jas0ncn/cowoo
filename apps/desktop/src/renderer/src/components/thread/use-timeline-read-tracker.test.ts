@@ -448,9 +448,18 @@ describe('P2 entry settle + under-1-screen auto-clear regression', () => {
     // m1 is taller than viewport (bottom 850 > 600), so all 3 remain unread.
     expect(liveUnreadFor(threadId)).toBe(3)
 
-    // Scroll down until m1's real DOM bottom edge enters viewport (bottom 590 <= 600).
+    // The bottom edge is inside the scroller but still behind the composer.
+    Object.assign(scrollEl, {
+      parentElement: { clientHeight: 480, getBoundingClientRect: () => ({ bottom: 480 }) }
+    })
     scrollEl.scrollTop = 650
     nodes[0]!.bottom = 590
+    latestTracker.onScrollReadCheck()
+    flushAnimationFrames()
+    expect(liveUnreadFor(threadId)).toBe(3)
+
+    scrollEl.scrollTop = 770
+    nodes[0]!.bottom = 470
     latestTracker.onScrollReadCheck()
     flushAnimationFrames()
     expect(liveUnreadFor(threadId)).toBe(2)

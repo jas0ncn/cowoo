@@ -41,10 +41,10 @@ export function positionSelectionPanel(
     }
     const bounds = host.getBoundingClientRect()
     const visible = viewport.getBoundingClientRect()
-    box.style.visibility =
-      rect.bottom < visible.top || rect.top > visible.bottom ? 'hidden' : 'visible'
+    const bottom = Math.min(visible.bottom, bounds.bottom)
+    box.style.visibility = rect.bottom < visible.top || rect.top > bottom ? 'hidden' : 'visible'
     const top =
-      rect.bottom + box.offsetHeight + 4 <= visible.bottom
+      rect.bottom + box.offsetHeight + 4 <= bottom
         ? rect.bottom + 4
         : Math.max(visible.top, rect.top - box.offsetHeight - 4)
     box.style.top = `${top - bounds.top}px`

@@ -1,3 +1,4 @@
+import { timelineViewport } from './observe-timeline-rect'
 import type { Message } from '@cowoo/shared'
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
@@ -68,7 +69,7 @@ export function useTimelineReadTracker({
     }
 
     // Use real DOM bottom edges so a single message taller than 1 screen is never marked read prematurely.
-    const scrollRect = scrollEl.getBoundingClientRect()
+    const scrollRect = timelineViewport(scrollEl).getBoundingClientRect()
     const nodes = scrollEl.querySelectorAll<HTMLElement>('[data-timeline-row="true"]')
     const currentRows = rowsRef.current
     let minMountedIndex = Number.POSITIVE_INFINITY

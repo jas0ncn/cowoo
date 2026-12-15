@@ -1,3 +1,4 @@
+import { timelineViewport } from './observe-timeline-rect'
 import { pulseMessage } from './pulse-message'
 import type { Message } from '@cowoo/shared'
 import type { Virtualizer } from '@tanstack/react-virtual'
@@ -71,17 +72,17 @@ export function useTimelineScrollAnchor({
   const syncScrollMetrics = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
-    const distance = Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight)
-    const awayFromBottom = distance > BOTTOM_THRESHOLD_PX
+    const clientHeight = timelineViewport(el).clientHeight
+    const awayFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight > BOTTOM_THRESHOLD_PX
     const atBottom = !awayFromBottom
     setActiveThreadBottomState(threadId, atBottom, settledRef.current)
     onAutoFollowChange(settledRef.current && atBottom && !driftLockedMirrorRef.current)
     setMetrics((prev) =>
       prev.scrollTop === el.scrollTop &&
-      prev.clientHeight === el.clientHeight &&
+      prev.clientHeight === clientHeight &&
       prev.awayFromBottom === awayFromBottom
         ? prev
-        : { scrollTop: el.scrollTop, clientHeight: el.clientHeight, awayFromBottom }
+        : { scrollTop: el.scrollTop, clientHeight, awayFromBottom }
     )
   }, [onAutoFollowChange, scrollRef, threadId])
 

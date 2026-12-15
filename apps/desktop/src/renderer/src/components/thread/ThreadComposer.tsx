@@ -130,8 +130,8 @@ export const ThreadComposer = memo(function ThreadComposer({
   })
 
   return (
-    <div className="shrink-0 pb-5 pt-2">
-      <div className="thread-content-column relative">
+    <div className="pointer-events-none relative shrink-0 bg-linear-to-t from-card via-card/90 via-12% to-transparent to-35% pb-5 pt-2">
+      <div className="thread-content-column relative pointer-events-auto">
         {picker.pickerOpen && (
           <MentionPickerPopover
             workspace={{ projectId, threadId: threadId || null }}
@@ -158,7 +158,7 @@ export const ThreadComposer = memo(function ThreadComposer({
         />
         <div
           {...containerHandlers}
-          className={`rounded-[22px] border bg-card px-3 pt-3.5 pb-2.5 shadow-md transition ${
+          className={`composer-surface rounded-[22px] border px-3 pt-3.5 pb-2.5 shadow-md ${
             sessionDragOver
               ? 'border-dashed border-primary ring-2 ring-brand-soft'
               : 'border-border/65'

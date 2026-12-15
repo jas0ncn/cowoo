@@ -48,7 +48,7 @@ export const ComposerActivityDock = memo(function ComposerActivityDock({
     <section
       ref={card}
       aria-label={t('workspace.running')}
-      className="thread-content-column max-h-[min(14rem,30dvh)] shrink-0 divide-y divide-border/50 overflow-y-auto overscroll-contain rounded-xl border border-border/65 bg-card"
+      className="thread-content-column relative max-h-[min(14rem,30dvh)] shrink-0 divide-y divide-border/50 overflow-y-auto overscroll-contain rounded-xl border border-border/65 bg-card"
     >
       {turns.map((turn) => (
         <div key={turn.id} className="px-3">

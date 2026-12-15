@@ -1,3 +1,4 @@
+import { timelineViewport } from './observe-timeline-rect'
 import type { Virtualizer } from '@tanstack/react-virtual'
 
 export function timelineJumpBehavior(): ScrollBehavior {
@@ -57,7 +58,9 @@ export function toQuote(
   const center = (target: Element) => {
     const body = container.querySelector(`[data-quote-source="${id}"]`) ?? target
     const delta =
-      quoteTop(body, offset) - container.getBoundingClientRect().top - container.clientHeight / 2
+      quoteTop(body, offset) -
+      container.getBoundingClientRect().top -
+      timelineViewport(container).clientHeight / 2
     virtualizer.scrollToOffset(container.scrollTop + delta, { behavior })
   }
 
