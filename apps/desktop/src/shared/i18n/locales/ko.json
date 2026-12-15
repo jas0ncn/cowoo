@@ -1586,6 +1586,9 @@
     "emptyPeek": "아직 동료 메시지가 없습니다.",
     "loadingPeek": "내부 토론 불러오는 중...",
     "ephemeralHint": "토론이 종료되면 내부 동료 메시지는 자동으로 삭제됩니다.",
-    "closedSummary": "{{count}}건의 대화 · {{duration}}"
+    "closedSummary": "{{count}}건의 대화 · {{duration}}",
+    "noticeOpened": "{{agent}}님이 토론을 열었습니다: {{topic}}",
+    "noticeClosedByAgent": "{{agent}}님이 토론을 닫았습니다",
+    "noticeClosedByUser": "토론을 닫았습니다"
   }
 }

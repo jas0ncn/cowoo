@@ -53,3 +53,12 @@ export const DiscussionMessageSchema = z.object({
   dispatchedAt: z.number().int().nullable()
 })
 export type DiscussionMessage = z.infer<typeof DiscussionMessageSchema>
+
+export const DiscussionNoticeSchema = z.object({
+  kind: z.enum(['opened', 'closed']),
+  discussionId: z.string().min(1),
+  topic: z.string().min(1),
+  agentId: z.string().min(1).nullable(),
+  agentName: z.string().min(1).nullable()
+})
+export type DiscussionNotice = z.infer<typeof DiscussionNoticeSchema>

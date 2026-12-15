@@ -183,12 +183,14 @@ export function executeDiscussionMcpTool(
     const result = createOrJoinDiscussion(deps.db, {
       threadId: caller.threadId,
       initiatorAgentId: caller.agentId,
+      initiatorAgentName: agentsById.get(caller.agentId) ?? null,
       topic: input.topic,
       participantAgentIds,
       anchorMessageId: anchor,
       now
     })
     if (result.created) {
+      if (result.noticeMessage) deps.onMessagePublished?.(result.noticeMessage)
       deps.onDiscussionStarted?.(result.discussion)
     } else {
       deps.onDiscussionUpdated?.(result.discussion)
@@ -304,11 +306,14 @@ export function executeDiscussionMcpTool(
       invocationId
     })
 
-    if (!result.alreadyClosed && result.summaryMessage) {
-      deps.onMessagePublished?.(result.summaryMessage)
-      if (result.delivery) {
-        deps.onHandoffQueued?.(result.delivery)
-        deps.onPublicDeliveriesCommitted?.(caller.threadId)
+    if (!result.alreadyClosed) {
+      if (result.noticeMessage) deps.onMessagePublished?.(result.noticeMessage)
+      if (result.summaryMessage) {
+        deps.onMessagePublished?.(result.summaryMessage)
+        if (result.delivery) {
+          deps.onHandoffQueued?.(result.delivery)
+          deps.onPublicDeliveriesCommitted?.(caller.threadId)
+        }
       }
       deps.onDiscussionClosed?.(result.discussion)
     }

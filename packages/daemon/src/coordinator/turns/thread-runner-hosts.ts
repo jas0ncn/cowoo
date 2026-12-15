@@ -95,8 +95,8 @@ export function buildMcpTurnHooks(turnRunner: ThreadTurnRunner) {
     onDiscussionClosedCallback: (threadId: string) => {
       turnRunner.discussionCoordinator.cancelHeartbeat(threadId)
     },
-    onAgentPublicMessage: (threadId: string, triggeredHandoff: boolean) => {
-      turnRunner.discussionCoordinator.onAgentPublicMessage(threadId, triggeredHandoff)
+    onAgentPublicMessage: (threadId: string, waitForHuman: boolean) => {
+      turnRunner.discussionCoordinator.onAgentPublicMessage(threadId, waitForHuman)
     }
   }
 }

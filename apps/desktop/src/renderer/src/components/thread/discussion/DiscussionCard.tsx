@@ -52,17 +52,20 @@ export const DiscussionCard = memo(function DiscussionCard({
 
   if (!discussion) return null
 
-  const badge = statusMeta(discussion, t)
+  const hasActiveParticipant = discussion.participants.some((item) =>
+    streamingAnchors.some((msg) => msg.senderAgentId === item.agentId)
+  )
+  const badge = statusMeta(discussion, hasActiveParticipant, t)
 
   return (
     <section
       aria-label={discussion.topic}
-      className="thread-content-column mb-2 shrink-0 overflow-hidden rounded-xl border border-border/65 bg-card shadow-xs"
+      className="thread-content-column relative z-10 mb-2 shrink-0 overflow-hidden rounded-xl border border-border/65 bg-card shadow-xs"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-2">
+        <div className="flex min-w-[11rem] flex-1 items-center gap-2 overflow-hidden">
           <MessagesSquare className="size-4 shrink-0 text-brand-text" aria-hidden="true" />
-          <span className="truncate text-[13px] font-semibold text-foreground">
+          <span className="min-w-0 truncate text-[13px] font-semibold text-foreground">
             {discussion.topic}
           </span>
           <span
@@ -93,20 +96,6 @@ export const DiscussionCard = memo(function DiscussionCard({
             <span>
               {peekOpen ? t('discussion.hidePeek', 'Hide') : t('discussion.peek', 'Peek')}
             </span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            disabled={!daemon || busy}
-            onClick={() => {
-              if (!daemon) return
-              void useThreadDiscussionsStore
-                .getState()
-                .requestCloseDiscussion(daemon, threadId, discussion.id)
-            }}
-          >
-            {t('discussion.requestSummary', 'Summarize')}
           </Button>
           <Button
             type="button"
@@ -164,20 +153,6 @@ export const DiscussionCard = memo(function DiscussionCard({
             >
               <Check className="size-3" />
               <span>{t('discussion.approveContinue', 'Approve & Continue')}</span>
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="secondary"
-              disabled={!daemon || busy}
-              onClick={() => {
-                if (!daemon) return
-                void useThreadDiscussionsStore
-                  .getState()
-                  .requestCloseDiscussion(daemon, threadId, discussion.id)
-              }}
-            >
-              {t('discussion.requestSummary', 'Summarize')}
             </Button>
           </div>
         </div>

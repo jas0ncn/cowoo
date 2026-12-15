@@ -1610,6 +1610,9 @@
     "emptyPeek": "Внутренних сообщений пока нет.",
     "loadingPeek": "Загрузка внутреннего обсуждения...",
     "ephemeralHint": "Внутренние сообщения автоматически удаляются после закрытия обсуждения.",
-    "closedSummary": "{{count}} сообщ. · {{duration}}"
+    "closedSummary": "{{count}} сообщ. · {{duration}}",
+    "noticeOpened": "{{agent}} открыл(а) обсуждение: {{topic}}",
+    "noticeClosedByAgent": "{{agent}} закрыл(а) обсуждение",
+    "noticeClosedByUser": "Вы закрыли обсуждение"
   }
 }

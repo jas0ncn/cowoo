@@ -30,6 +30,7 @@ import {
   drainNextThreadHandoff
 } from '../handoffs/thread-handoff-coordinator.js'
 import { DiscussionCoordinator } from '../discussions/discussion-coordinator.js'
+import { discussionIdFromRelayId } from '../../db/row-mappers.js'
 import { buildRunnerHosts, resolveThreadAndProjectFromRepo } from './thread-runner-hosts.js'
 import {
   PendingInteractionRegistry,
@@ -319,7 +320,8 @@ export class ThreadTurnRunner {
     const agentMessage = createStreamingAgentMessage(
       request.thread.id,
       request.agent.id,
-      request.createdAt
+      request.createdAt,
+      discussionIdFromRelayId(request.relayId)
     )
     insertMessageRow(this.deps.db, agentMessage, request.relayId, this.daemonInstanceId)
     this.deps.broadcast({ kind: 'message_created', message: agentMessage })
@@ -349,6 +351,7 @@ export class ThreadTurnRunner {
   }
 
   private runTurn(params: ThreadTurnRequest): void {
+    this.discussionCoordinator.onParticipantTurnStarted(params.thread.id, params.agent.id)
     const turn = runStreamingAgentTurn({
       deps: this.deps,
       adapters: this.adapters,

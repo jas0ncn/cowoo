@@ -84,7 +84,7 @@ export function registerMcpRoutes(
     readonly onPublicDeliveriesCommitted?: (threadId: string) => void
     readonly onDiscussionPeerMessageCommitted?: (threadId: string) => void
     readonly onDiscussionClosedCallback?: (threadId: string) => void
-    readonly onAgentPublicMessage?: (threadId: string, triggeredHandoff: boolean) => void
+    readonly onAgentPublicMessage?: (threadId: string, waitForHuman: boolean) => void
     readonly broadcast: (event: DaemonWsEvent) => void
   }
 ): void {

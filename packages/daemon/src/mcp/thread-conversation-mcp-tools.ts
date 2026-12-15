@@ -28,7 +28,13 @@ export const PublishMessageInput = z.strictObject({
     ),
   thread_id: ThreadMessagesInput.shape.thread_id
     .optional()
-    .describe('Destination task thread ID in the current project. Omit to publish here.')
+    .describe('Destination task thread ID in the current project. Omit to publish here.'),
+  wait_for_human: z
+    .boolean()
+    .optional()
+    .describe(
+      'Set to true only when asking the user a question or waiting for human input during an active internal discussion. Pauses the discussion heartbeat until the user replies or discussion work resumes.'
+    )
 })
 
 export function executeThreadConversationTool(
@@ -109,7 +115,8 @@ export function executeThreadConversationTool(
         (destinationId === caller.threadId && !thread.direct_agent_id && !thread.hidden
           ? deps.getActiveTurnTrigger?.(caller)
           : undefined),
-      invocationId
+      invocationId,
+      Boolean(publication.wait_for_human)
     )
   } else {
     const before = crossThread ? input?.before : CurrentThreadMessagesInput.parse(args).before
@@ -186,7 +193,8 @@ function publishMessage(
   direct: boolean,
   now: number,
   replyToMessageId?: string,
-  invocationId?: string
+  invocationId?: string,
+  waitForHuman = false
 ) {
   const { db } = deps
   const standalone = threadId !== caller.threadId
@@ -247,8 +255,8 @@ function publishMessage(
     deps.onHandoffQueued?.(publication.delivery)
     deps.onPublicDeliveriesCommitted?.(threadId)
   }
-  if (!direct && !standalone && publication.message) {
-    deps.onAgentPublicMessage?.(threadId, Boolean(publication.delivery))
+  if (!direct && !standalone && publication.message && waitForHuman && !publication.delivery) {
+    deps.onAgentPublicMessage?.(threadId, true)
   }
   return publicationResult(db, publication.messageId)
 }

@@ -11,6 +11,7 @@ import {
   listCowooMcpToolsForCaller,
   type CowooMcpCallerContext
 } from './cowoo-mcp-tool-executor.js'
+import { COWOO_MCP_TOOL_NAMES } from './cowoo-mcp-contract.js'
 import { DISCUSSION_MCP_TOOL_NAMES } from './discussion-mcp-tools.js'
 
 const tempDirs: string[] = []
@@ -163,6 +164,14 @@ describe('discussion MCP tools', () => {
       const startPayload = JSON.parse(startRes.content[0]!.text)
       expect(startPayload.created).toBe(true)
       expect(started).toHaveBeenCalledTimes(1)
+      expect(published).toHaveBeenCalledTimes(1)
+      expect(published.mock.calls[0]?.[0]?.discussionNotice).toEqual({
+        kind: 'opened',
+        discussionId: startPayload.discussion.id,
+        topic: 'Plan v2 release',
+        agentId: aliceCaller.agentId,
+        agentName: 'Alice'
+      })
 
       // Idempotent join if called again while open.
       const secondStart = await executeCowooMcpTool(
@@ -217,7 +226,15 @@ describe('discussion MCP tools', () => {
       const closePayload = JSON.parse(closeRes.content[0]!.text)
       expect(closePayload.closed).toBe(true)
       expect(closePayload.already_closed).toBe(false)
-      expect(published).toHaveBeenCalledTimes(1)
+      expect(published).toHaveBeenCalledTimes(3)
+      expect(published.mock.calls[1]?.[0]?.discussionNotice).toEqual({
+        kind: 'closed',
+        discussionId: startPayload.discussion.id,
+        topic: 'Plan v2 release',
+        agentId: bobCaller.agentId,
+        agentName: 'Bob'
+      })
+      expect(published.mock.calls[2]?.[0]?.content).toBe('Release plan approved by all.')
       expect(closed).toHaveBeenCalledTimes(1)
 
       // Reading after close fails since no active discussion remains.
@@ -257,6 +274,44 @@ describe('discussion MCP tools', () => {
         { topic: 'Archived thread' }
       )
       expect(archivedRes.isError).toBe(true)
+    } finally {
+      cowooDb.close()
+    }
+  })
+
+  it('triggers onAgentPublicMessage only when send_message sets wait_for_human without a handoff', async () => {
+    const { cowooDb, memoryStore, repo, taskThread, aliceCaller } = createFixture()
+    const onAgentPublicMessage = vi.fn()
+    try {
+      const deps = {
+        db: cowooDb.db,
+        memoryStore,
+        repository: repo,
+        onAgentPublicMessage
+      }
+
+      await executeCowooMcpTool(deps, aliceCaller, DISCUSSION_MCP_TOOL_NAMES.startDiscussion, {
+        topic: 'Wait for human test',
+        participants: ['Bob']
+      })
+
+      await executeCowooMcpTool(deps, aliceCaller, COWOO_MCP_TOOL_NAMES.sendMessage, {
+        text: 'Progress update: checking codebase now.'
+      })
+      expect(onAgentPublicMessage).not.toHaveBeenCalled()
+
+      await executeCowooMcpTool(deps, aliceCaller, COWOO_MCP_TOOL_NAMES.sendMessage, {
+        text: '@Bob please check too.',
+        wait_for_human: true
+      })
+      expect(onAgentPublicMessage).not.toHaveBeenCalled()
+
+      await executeCowooMcpTool(deps, aliceCaller, COWOO_MCP_TOOL_NAMES.sendMessage, {
+        text: 'Could you confirm whether to include legacy API routes?',
+        wait_for_human: true
+      })
+      expect(onAgentPublicMessage).toHaveBeenCalledTimes(1)
+      expect(onAgentPublicMessage).toHaveBeenCalledWith(taskThread.id, true)
     } finally {
       cowooDb.close()
     }

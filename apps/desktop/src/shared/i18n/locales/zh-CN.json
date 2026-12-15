@@ -1586,6 +1586,9 @@
     "emptyPeek": "暂无组内消息。",
     "loadingPeek": "正在加载组内讨论...",
     "ephemeralHint": "研讨组关闭后将自动清理内部讨论记录。",
-    "closedSummary": "{{count}} 条组内交流 · {{duration}}"
+    "closedSummary": "{{count}} 条组内交流 · {{duration}}",
+    "noticeOpened": "{{agent}} 打开了讨论组：{{topic}}",
+    "noticeClosedByAgent": "{{agent}} 关闭了讨论组",
+    "noticeClosedByUser": "你关闭了讨论组"
   }
 }

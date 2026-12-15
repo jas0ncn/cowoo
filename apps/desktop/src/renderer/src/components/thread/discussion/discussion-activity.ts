@@ -19,6 +19,7 @@ export function resolveParticipantActivity(
 
 export function statusMeta(
   discussion: ThreadDiscussion,
+  hasActiveParticipant: boolean,
   t: (key: string, fallback: string) => string
 ): { label: string; badgeClass: string } {
   if (discussion.status === 'paused_guard') {
@@ -27,7 +28,7 @@ export function statusMeta(
       badgeClass: 'bg-status-attention/15 text-status-attention'
     }
   }
-  if (discussion.waitingForHuman) {
+  if (discussion.waitingForHuman && !hasActiveParticipant) {
     return {
       label: t('discussion.statusWaiting', 'Waiting for you'),
       badgeClass: 'bg-status-attention/15 text-status-attention'

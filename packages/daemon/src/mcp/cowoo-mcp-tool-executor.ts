@@ -108,7 +108,7 @@ export interface CowooMcpExecutorDeps extends ConnectorMcpDeps, GrowthMcpDeps {
   ) => void
   readonly onDiscussionClosed?: (discussion: ThreadDiscussion) => void
   readonly onDiscussionPeerMessageCommitted?: (threadId: string) => void
-  readonly onAgentPublicMessage?: (threadId: string, triggeredHandoff: boolean) => void
+  readonly onAgentPublicMessage?: (threadId: string, waitForHuman: boolean) => void
   readonly onIdentityUpdated?: (agentId: string, scopeSummary: string) => void
   readonly onCreateAgents?: (manager: Agent, definitions: CreateManagedAgentInput[]) => Agent[]
   readonly onSetupThreadWorktree?: (input: {

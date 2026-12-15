@@ -54,4 +54,19 @@ CREATE INDEX IF NOT EXISTS idx_discussion_messages_pending_delivery
     `)
     db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (46, ?)').run(Date.now())
   })
+
+  withTransaction(db, () => {
+    if (
+      !db
+        .prepare(
+          "SELECT 1 FROM pragma_table_info('messages') WHERE name = 'discussion_notice_json'"
+        )
+        .get()
+    ) {
+      db.exec('ALTER TABLE messages ADD COLUMN discussion_notice_json TEXT')
+    }
+    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (47, ?)').run(
+      Date.now()
+    )
+  })
 }

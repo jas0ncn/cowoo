@@ -1586,6 +1586,9 @@
     "emptyPeek": "ยังไม่มีข้อความภายในกลุ่ม",
     "loadingPeek": "กำลังโหลดการหารือภายใน...",
     "ephemeralHint": "ข้อความภายในกลุ่มจะถูกลบอัตโนมัติเมื่อปิดการหารือ",
-    "closedSummary": "{{count}} ข้อความภายใน · {{duration}}"
+    "closedSummary": "{{count}} ข้อความภายใน · {{duration}}",
+    "noticeOpened": "{{agent}} เปิดการหารือ: {{topic}}",
+    "noticeClosedByAgent": "{{agent}} ปิดการหารือแล้ว",
+    "noticeClosedByUser": "คุณปิดการหารือแล้ว"
   }
 }

@@ -185,7 +185,7 @@ export const MessageItem = memo(function MessageItem({
               'w-fit min-w-0 max-w-full rounded-xl px-4 py-3',
               failed
                 ? 'chat-content select-text bg-destructive/10 text-sm leading-[1.6] text-destructive [overflow-wrap:anywhere]'
-                : 'bg-muted/30'
+                : 'bg-muted'
             )}
           >
             {failed ? (

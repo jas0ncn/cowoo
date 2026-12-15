@@ -1586,6 +1586,9 @@
     "emptyPeek": "メンバー間のメッセージはまだありません。",
     "loadingPeek": "内部ディスカッションを読み込み中...",
     "ephemeralHint": "内部メッセージはディスカッション終了時に自動削除されます。",
-    "closedSummary": "{{count}} 件のやり取り · {{duration}}"
+    "closedSummary": "{{count}} 件のやり取り · {{duration}}",
+    "noticeOpened": "{{agent}} がディスカッションを開始しました: {{topic}}",
+    "noticeClosedByAgent": "{{agent}} がディスカッションを終了しました",
+    "noticeClosedByUser": "ディスカッションを終了しました"
   }
 }

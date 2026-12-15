@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
   Agent,
+  DiscussionNotice,
   DiscussionParticipant,
   HandoffEvent,
   Message,
   ThreadDiscussion
 } from '@cowoo/shared'
 import { insertAgentPublication } from '../../chat/messages/agent-publication.js'
+import { insertMessageRow } from '../../chat/messages/thread-message-store.js'
 import { withTransaction } from '../../db/row-mappers.js'
 import { getActiveDiscussion, getDiscussionById } from './discussion-queries.js'
 
@@ -25,7 +27,7 @@ export {
   recordPeerMessage
 } from './discussion-peer-guard.js'
 
-export const MAX_DISCUSSION_HEARTBEATS = 3
+export const MAX_DISCUSSION_HEARTBEATS = 5
 export const DISCUSSION_HEARTBEAT_DELAY_MS = 20_000
 
 export function appendMissingParticipants(
@@ -50,17 +52,50 @@ export function appendMissingParticipants(
   return { updated: next, changed }
 }
 
+function insertDiscussionNoticeMessage(
+  db: DatabaseSync,
+  threadId: string,
+  discussionNotice: DiscussionNotice,
+  now: number
+): Message {
+  const message: Message = {
+    id: randomUUID(),
+    threadId,
+    senderType: 'system',
+    senderAgentId: null,
+    targetAgentId: null,
+    content: '',
+    discussionNotice,
+    steps: [],
+    status: 'done',
+    usage: null,
+    createdAt: now,
+    completedAt: now
+  }
+  insertMessageRow(db, message)
+  db.prepare('UPDATE messages SET discussion_notice_json = ? WHERE id = ?').run(
+    JSON.stringify(discussionNotice),
+    message.id
+  )
+  return message
+}
+
 export function createOrJoinDiscussion(
   db: DatabaseSync,
   input: {
     readonly threadId: string
     readonly initiatorAgentId: string
+    readonly initiatorAgentName?: string | null
     readonly topic: string
     readonly participantAgentIds: readonly string[]
     readonly anchorMessageId?: string | null
     readonly now?: number
   }
-): { readonly created: boolean; readonly discussion: ThreadDiscussion } {
+): {
+  readonly created: boolean
+  readonly discussion: ThreadDiscussion
+  readonly noticeMessage?: Message
+} {
   const now = input.now ?? Date.now()
   return withTransaction(db, () => {
     const existing = getActiveDiscussion(db, input.threadId)
@@ -101,7 +136,19 @@ export function createOrJoinDiscussion(
       now,
       now
     )
-    return { created: true, discussion: getDiscussionById(db, id)! }
+    const noticeMessage = insertDiscussionNoticeMessage(
+      db,
+      input.threadId,
+      {
+        kind: 'opened',
+        discussionId: id,
+        topic: input.topic,
+        agentId: input.initiatorAgentId,
+        agentName: input.initiatorAgentName ?? null
+      },
+      now
+    )
+    return { created: true, discussion: getDiscussionById(db, id)!, noticeMessage }
   })
 }
 
@@ -121,6 +168,7 @@ export function closeDiscussionAtomically(
   readonly closed: true
   readonly alreadyClosed: boolean
   readonly discussion: ThreadDiscussion
+  readonly noticeMessage?: Message
   readonly summaryMessage?: Message
   readonly delivery?: HandoffEvent | null
 } {
@@ -147,6 +195,21 @@ export function closeDiscussionAtomically(
       return { closed: true as const, alreadyClosed: true, discussion: existing }
     }
 
+    const updated = getDiscussionById(db, input.discussionId)!
+    const agentName = input.roster.find((agent) => agent.id === input.agentId)?.name ?? null
+    const noticeMessage = insertDiscussionNoticeMessage(
+      db,
+      input.threadId,
+      {
+        kind: 'closed',
+        discussionId: input.discussionId,
+        topic: updated.topic,
+        agentId: input.agentId,
+        agentName
+      },
+      now
+    )
+
     const publication = insertAgentPublication(
       db,
       {
@@ -154,7 +217,7 @@ export function closeDiscussionAtomically(
         turnId: input.turnId,
         agentId: input.agentId,
         text: input.summary,
-        now,
+        now: now + 1,
         invocationId: input.invocationId
       },
       input.roster
@@ -170,6 +233,7 @@ export function closeDiscussionAtomically(
       closed: true as const,
       alreadyClosed: false,
       discussion: getDiscussionById(db, input.discussionId)!,
+      noticeMessage,
       summaryMessage: publication.message,
       delivery: publication.delivery
     }
@@ -208,7 +272,7 @@ export function forceCloseDiscussion(
   db: DatabaseSync,
   discussionId: string,
   now = Date.now()
-): ThreadDiscussion | null {
+): { readonly discussion: ThreadDiscussion; readonly noticeMessage: Message } | null {
   return withTransaction(db, () => {
     const result = db
       .prepare(
@@ -223,7 +287,20 @@ export function forceCloseDiscussion(
       .run(now, now, discussionId)
     if (result.changes === 0) return null
     db.prepare('DELETE FROM discussion_messages WHERE discussion_id = ?').run(discussionId)
-    return getDiscussionById(db, discussionId)
+    const discussion = getDiscussionById(db, discussionId)!
+    const noticeMessage = insertDiscussionNoticeMessage(
+      db,
+      discussion.threadId,
+      {
+        kind: 'closed',
+        discussionId: discussion.id,
+        topic: discussion.topic,
+        agentId: null,
+        agentName: null
+      },
+      now
+    )
+    return { discussion, noticeMessage }
   })
 }
 

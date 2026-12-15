@@ -79,7 +79,7 @@ To prevent an unfinished discussion from stalling silently when an agent crashes
 * **Human-Waiting Pause**:
   * If a participant uses `send_message` to address the user directly (without handing off to another agent), or if an execution pauses on a pending permission or guard confirmation, the discussion transitions to a **waiting for you** state and suspends heartbeat wake-ups until the user responds.
 * **Bounded Retries & Restart Recovery**:
-  * Stall heartbeats are capped (maximum **3** consecutive automated nudges) to avoid runaway token spend; if the group still stalls afterward, Cowoo pauses automatic wake-ups and surfaces the status for user intervention.
+  * Stall heartbeats are capped (maximum **5** consecutive automated nudges) to avoid runaway token spend; if the group still stalls afterward, Cowoo pauses automatic wake-ups and surfaces the status for user intervention.
   * On daemon restart, any active discussions automatically drain pending queued P2P messages or resume stall-heartbeat scheduling.
 
 ---

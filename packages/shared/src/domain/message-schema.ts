@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { MessageOriginSchema } from './connector-schema.js'
 import { DiffQuoteReferenceSchema } from './git-diff-schema.js'
 import { ThreadOriginSchema } from './thread-conversation.js'
+import { DiscussionNoticeSchema } from './thread-discussion-schema.js'
 import { TurnReasoningSchema } from './turn-reasoning-schema.js'
 
 export const MessageSenderTypeSchema = z.enum(['user', 'agent', 'system'])
@@ -142,11 +143,13 @@ export const MessageSchema = z.object({
   recipientAgentIds: z.array(z.string().min(1)).optional(),
   content: z.string(),
   threadOrigin: ThreadOriginSchema.optional(),
+  discussionNotice: DiscussionNoticeSchema.optional(),
   turnModel: z.string().optional(),
   nativeTurnId: z.string().optional(),
   turnPending: z.boolean().optional(),
   turnAnchor: z.boolean().optional(),
   turnId: z.string().optional(),
+  discussionId: z.string().min(1).optional(),
   activity: TurnActivitySchema.optional(),
   attachments: z.array(MessageAttachmentSchema).optional(),
   diffReferences: z.array(DiffQuoteReferenceSchema).optional(),

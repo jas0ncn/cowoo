@@ -1598,6 +1598,9 @@
     "emptyPeek": "Aún no hay mensajes internos.",
     "loadingPeek": "Cargando debate interno...",
     "ephemeralHint": "Los mensajes internos se eliminan automáticamente al cerrar el debate.",
-    "closedSummary": "{{count}} mensajes · {{duration}}"
+    "closedSummary": "{{count}} mensajes · {{duration}}",
+    "noticeOpened": "{{agent}} abrió el debate: {{topic}}",
+    "noticeClosedByAgent": "{{agent}} cerró el debate",
+    "noticeClosedByUser": "Cerraste el debate"
   }
 }

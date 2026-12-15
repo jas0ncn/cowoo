@@ -1586,6 +1586,9 @@
     "emptyPeek": "No peer messages yet.",
     "loadingPeek": "Loading internal discussion...",
     "ephemeralHint": "Internal peer messages are cleared automatically when the discussion closes.",
-    "closedSummary": "{{count}} peer msgs · {{duration}}"
+    "closedSummary": "{{count}} peer msgs · {{duration}}",
+    "noticeOpened": "{{agent}} opened discussion: {{topic}}",
+    "noticeClosedByAgent": "{{agent}} closed discussion",
+    "noticeClosedByUser": "You closed discussion"
   }
 }

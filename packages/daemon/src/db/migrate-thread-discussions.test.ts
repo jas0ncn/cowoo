@@ -55,6 +55,13 @@ describe('migrateThreadDiscussions', () => {
         .get('idx_thread_discussions_single_active') as { name: string } | undefined
       expect(uniqueIdx?.name).toBe('idx_thread_discussions_single_active')
 
+      const noticeCol = database.db
+        .prepare(
+          "SELECT name FROM pragma_table_info('messages') WHERE name = 'discussion_notice_json'"
+        )
+        .get() as { name: string } | undefined
+      expect(noticeCol?.name).toBe('discussion_notice_json')
+
       migrateThreadDiscussions(database.db)
       migrateThreadDiscussions(database.db)
     } finally {

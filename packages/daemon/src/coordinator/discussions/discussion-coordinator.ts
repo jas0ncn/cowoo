@@ -43,6 +43,7 @@ export interface DiscussionCoordinatorHost {
     readonly agent: Agent
     readonly prompt: string
     readonly createdAt: number
+    readonly relayId?: string
     readonly triggerMessageId?: string
   }): Message
   abortThread?(threadId: string): boolean
@@ -135,6 +136,7 @@ export class DiscussionCoordinator {
           content: row.content
         }),
         createdAt: Math.max(now, row.created_at + 1),
+        relayId: `discussion:${active.id}:${row.id}`,
         triggerMessageId: active.anchorMessageId ?? undefined
       })
 
@@ -173,12 +175,22 @@ export class DiscussionCoordinator {
     if (updated) this.host.broadcast({ kind: 'discussion_updated', discussion: updated })
   }
 
-  onAgentPublicMessage(threadId: string, triggeredHandoff: boolean): void {
-    if (triggeredHandoff) return
+  onAgentPublicMessage(threadId: string, waitForHuman: boolean): void {
+    if (!waitForHuman) return
     const active = getActiveDiscussion(this.host.db, threadId)
     if (!active || active.status !== 'open') return
     this.cancelHeartbeat(threadId)
     const updated = setDiscussionWaitingForHuman(this.host.db, threadId, true)
+    if (updated) this.host.broadcast({ kind: 'discussion_updated', discussion: updated })
+  }
+
+  onParticipantTurnStarted(threadId: string, agentId: string): void {
+    const active = getActiveDiscussion(this.host.db, threadId)
+    if (!active || active.status !== 'open') return
+    if (!active.participants.some((participant) => participant.agentId === agentId)) return
+    this.cancelHeartbeat(threadId)
+    if (!active.waitingForHuman) return
+    const updated = setDiscussionWaitingForHuman(this.host.db, threadId, false)
     if (updated) this.host.broadcast({ kind: 'discussion_updated', discussion: updated })
   }
 
@@ -200,8 +212,9 @@ export class DiscussionCoordinator {
     this.host.abortThread?.(existing.threadId)
     const closed = forceCloseDiscussion(this.host.db, discussionId)
     if (!closed) return null
-    this.host.broadcast({ kind: 'discussion_closed', discussion: closed })
-    return closed
+    this.host.broadcast({ kind: 'message_created', message: closed.noticeMessage })
+    this.host.broadcast({ kind: 'discussion_closed', discussion: closed.discussion })
+    return closed.discussion
   }
 
   requestClose(discussionId: string): ThreadDiscussion | null {
@@ -235,6 +248,7 @@ export class DiscussionCoordinator {
       agent: target,
       prompt: buildWrapUpPrompt({ topic: existing.topic, participantNames }),
       createdAt: now,
+      relayId: `discussion:${existing.id}:wrapup:${now}`,
       triggerMessageId: existing.anchorMessageId ?? undefined
     })
 
@@ -327,6 +341,7 @@ export class DiscussionCoordinator {
         maxHeartbeats: this.maxHeartbeats
       }),
       createdAt: now,
+      relayId: `discussion:${updated.id}:heartbeat:${updated.heartbeatCount}:${now}`,
       triggerMessageId: updated.anchorMessageId ?? undefined
     })
   }

@@ -1586,6 +1586,9 @@
     "emptyPeek": "Belum ada pesan antar-rekan.",
     "loadingPeek": "Memuat diskusi internal...",
     "ephemeralHint": "Pesan internal dihapus otomatis saat diskusi ditutup.",
-    "closedSummary": "{{count}} pesan internal · {{duration}}"
+    "closedSummary": "{{count}} pesan internal · {{duration}}",
+    "noticeOpened": "{{agent}} membuka diskusi: {{topic}}",
+    "noticeClosedByAgent": "{{agent}} menutup diskusi",
+    "noticeClosedByUser": "Anda menutup diskusi"
   }
 }

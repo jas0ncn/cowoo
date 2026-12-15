@@ -3,6 +3,7 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
+import { EMPTY_DISCUSSIONS, useThreadDiscussionsStore } from '@/state/thread-discussions-store'
 import { isLiveAgentTurn } from '@/state/thread-message-order'
 import { EMPTY_MESSAGES, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
@@ -17,8 +18,27 @@ export const ComposerActivityDock = memo(function ComposerActivityDock({
 }) {
   const { t } = useTranslation()
   const card = useRef<HTMLElement>(null)
+  const activeDiscussion = useThreadDiscussionsStore(
+    (s) =>
+      (s.discussionsByThread[threadId] ?? EMPTY_DISCUSSIONS).find(
+        (item) => item.status !== 'closed'
+      ) ?? null
+  )
+  const activeParticipantIds = useMemo(
+    () => new Set(activeDiscussion?.participants.map((item) => item.agentId) ?? []),
+    [activeDiscussion]
+  )
   const turns = useThreadMessagesStore(
-    useShallow((s) => (s.messagesByThread[threadId] ?? EMPTY_MESSAGES).filter(isLiveAgentTurn))
+    useShallow((s) =>
+      (s.messagesByThread[threadId] ?? EMPTY_MESSAGES).filter((msg) => {
+        if (!isLiveAgentTurn(msg)) return false
+        if (!activeDiscussion) return true
+        return (
+          msg.discussionId !== activeDiscussion.id &&
+          !(msg.senderAgentId != null && activeParticipantIds.has(msg.senderAgentId))
+        )
+      })
+    )
   )
   const agents = useWorkspaceStore((s) => s.agentsByProject[projectId] ?? EMPTY_AGENTS)
   const agentLookup = useMemo(() => {

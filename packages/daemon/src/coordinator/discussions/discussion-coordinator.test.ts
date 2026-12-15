@@ -90,6 +90,7 @@ function createHarness(
     readonly prompt: string
     readonly project: Project
     readonly thread: Thread
+    readonly relayId?: string
   }> = []
   const busyAgents = overrides?.busyAgents ?? new Set<string>()
   let activeTurnsInThread = overrides?.activeTurnsInThread ?? false
@@ -112,7 +113,8 @@ function createHarness(
           agent: params.agent,
           prompt: params.prompt,
           project: params.project,
-          thread: params.thread
+          thread: params.thread,
+          relayId: params.relayId
         })
         const msg: Message = {
           id: `started-${startedTurns.length}`,
@@ -193,6 +195,7 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
       // Bob is busy, so draining skips Bob and dispatches Carol immediately.
       expect(coordinator.drainNextPeerMessage(fixture.thread.id)).toBe(true)
       expect(startedTurns.map((t) => t.agent.id)).toEqual([fixture.carol.id])
+      expect(startedTurns[0]!.relayId).toMatch(new RegExp(`^discussion:${discussion.id}:`))
       expect(startedTurns[0]!.prompt).toContain('[Internal Discussion: "Architecture review"]')
       expect(startedTurns[0]!.prompt).toContain('Carol, join and review UI.')
 
@@ -355,9 +358,21 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
       expect(secondClose.summaryMessage).toBeUndefined()
 
       const publicMessages = fixture.database.db
-        .prepare('SELECT content FROM messages WHERE thread_id = ? AND turn_anchor = 0')
+        .prepare(
+          "SELECT content FROM messages WHERE thread_id = ? AND turn_anchor = 0 AND sender_type != 'system'"
+        )
         .all(fixture.thread.id) as { content: string }[]
       expect(publicMessages).toEqual([{ content: 'Final agreed solution.' }])
+
+      const systemNotices = fixture.database.db
+        .prepare(
+          "SELECT discussion_notice_json FROM messages WHERE thread_id = ? AND sender_type = 'system' ORDER BY created_at"
+        )
+        .all(fixture.thread.id) as { discussion_notice_json: string }[]
+      expect(systemNotices.map((row) => JSON.parse(row.discussion_notice_json).kind)).toEqual([
+        'opened',
+        'closed'
+      ])
       expect(getActiveDiscussion(fixture.database.db, fixture.thread.id)).toBeNull()
     } finally {
       fixture.database.close()
@@ -380,8 +395,12 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
         now: 1000
       })
 
-      // Waiting for human suppresses heartbeat.
+      // Public message without wait_for_human does NOT enter waiting_for_human.
       coordinator.onAgentPublicMessage(fixture.thread.id, false)
+      expect(getDiscussionById(fixture.database.db, discussion.id)?.waitingForHuman).toBe(false)
+
+      // Waiting for human explicitly suppresses heartbeat.
+      coordinator.onAgentPublicMessage(fixture.thread.id, true)
       coordinator.scheduleHeartbeatIfStalled(fixture.thread.id)
       vi.advanceTimersByTime(10_000)
       expect(startedTurns).toHaveLength(0)
@@ -420,6 +439,81 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
       vi.advanceTimersByTime(5000)
       expect(startedTurns).toHaveLength(4)
       expect(startedTurns[3]!.agent.id).toBe(fixture.bob.id)
+
+      coordinator.stop()
+    } finally {
+      fixture.database.close()
+    }
+  })
+
+  it('broadcasts a closed notice with null agentId on forceClose', () => {
+    const fixture = setupFixture()
+    try {
+      const { coordinator, events } = createHarness(fixture)
+      const { discussion } = createOrJoinDiscussion(fixture.database.db, {
+        threadId: fixture.thread.id,
+        initiatorAgentId: fixture.alice.id,
+        initiatorAgentName: fixture.alice.name,
+        topic: 'Force close test',
+        participantAgentIds: [fixture.bob.id],
+        now: 1000
+      })
+
+      const closed = coordinator.forceClose(discussion.id)
+      expect(closed?.status).toBe('closed')
+      const messageEvents = events.filter((event) => event.kind === 'message_created')
+      expect(messageEvents).toHaveLength(1)
+      expect(messageEvents[0]).toMatchObject({
+        kind: 'message_created',
+        message: {
+          senderType: 'system',
+          discussionNotice: {
+            kind: 'closed',
+            discussionId: discussion.id,
+            topic: 'Force close test',
+            agentId: null,
+            agentName: null
+          }
+        }
+      })
+    } finally {
+      fixture.database.close()
+    }
+  })
+
+  it('clears waitingForHuman and resumes heartbeat when a discussion participant starts a turn', () => {
+    vi.useFakeTimers()
+    const fixture = setupFixture()
+    try {
+      const { coordinator, events, startedTurns } = createHarness(fixture, {
+        heartbeatDelayMs: 5000,
+        maxHeartbeats: 3
+      })
+      const { discussion } = createOrJoinDiscussion(fixture.database.db, {
+        threadId: fixture.thread.id,
+        initiatorAgentId: fixture.alice.id,
+        topic: 'Resume heartbeat test',
+        participantAgentIds: [fixture.bob.id],
+        now: 1000
+      })
+
+      coordinator.onAgentPublicMessage(fixture.thread.id, true)
+      expect(getDiscussionById(fixture.database.db, discussion.id)?.waitingForHuman).toBe(true)
+
+      // A participant starting work clears waitingForHuman and emits discussion_updated.
+      events.length = 0
+      coordinator.onParticipantTurnStarted(fixture.thread.id, fixture.bob.id)
+      expect(getDiscussionById(fixture.database.db, discussion.id)?.waitingForHuman).toBe(false)
+      expect(
+        events.some(
+          (event) => event.kind === 'discussion_updated' && !event.discussion.waitingForHuman
+        )
+      ).toBe(true)
+
+      // Heartbeat can now schedule and fire once turns become idle again.
+      coordinator.scheduleHeartbeatIfStalled(fixture.thread.id)
+      vi.advanceTimersByTime(5000)
+      expect(startedTurns).toHaveLength(1)
 
       coordinator.stop()
     } finally {
