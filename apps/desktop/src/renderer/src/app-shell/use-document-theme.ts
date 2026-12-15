@@ -2,7 +2,7 @@ import type { ThemePreference } from '@cowoo/shared'
 import { useEffect, useLayoutEffect, useState } from 'react'
 
 export const ACCENT_COLORS = {
-  blue: '#4169e1',
+  blue: '#2b59ff',
   violet: 'oklch(0.49 0.21 300)',
   teal: 'oklch(0.47 0.085 183)',
   rose: 'oklch(0.50 0.18 8)'

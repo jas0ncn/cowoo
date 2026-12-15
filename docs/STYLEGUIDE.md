@@ -7,7 +7,7 @@ This document defines Cowoo's visual language, semantic color roles, typography 
 ## 1. Visual Identity
 
 Cowoo is **quiet and neutral, with a royal blue accent**:
-* **Brand Accent**: Blue (`#4169e1`) is the default. Users can select blue, violet, teal, or rose for primary actions, focus rings, and mentions. Status colors keep their semantic meaning.
+* **Brand Accent**: Blue (`#2b59ff`) is the default. Users can select blue, violet, teal, or rose for primary actions, focus rings, and mentions. Status colors keep their semantic meaning.
 * **Neutral Surfaces**: Use a white canvas and pearl-gray sidebar in light mode. In dark mode, use a graphite canvas with a darker sidebar and lighter raised surfaces. Use neutral gray ink and low-contrast dividers in both themes.
 * **State Color Restraint**: Non-brand colors are reserved strictly for semantic states (ready/success, agent working, attention/guard/approval, destructive/error, git diff added/removed). Never use raw palette colors for decoration.
 
@@ -24,7 +24,7 @@ Never hardcode hex or raw Tailwind palette classes (`bg-zinc-900`, `text-blue-50
 | `card` / `card-foreground` | Lifted surfaces (composer box, engine cards, settings modal) |
 | `muted` / `muted-foreground` | Secondary badges, captions, timestamps, placeholders, inactive icons |
 | `accent` / `accent-foreground` | Hover/active background for ghost icon buttons and list rows |
-| `primary` / `primary-foreground` | Single affirmative CTA (`#4169e1` with crisp white text in both Light and Dark modes) |
+| `primary` / `primary-foreground` | Single affirmative CTA (`#2b59ff` with crisp white text in both Light and Dark modes) |
 | `brand-soft` / `brand-text` | Translucent accent tint and high-contrast ink for active links and subtle brand highlights |
 | `border` / `ring` | `1px` hairlines and `focus-visible` outlines |
 | `status-ready` | Engine installed, daemon connected, turn succeeded, diff added |

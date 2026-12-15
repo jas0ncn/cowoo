@@ -1,14 +1,14 @@
 /* Design tokens mirror apps/desktop/src/renderer/src/styles/app.css so the site matches the app. */
 :root {
-  --brand: #4169e1;
+  --brand: #2b59ff;
   --primary-foreground: #fff;
   --brand-soft: light-dark(
-    oklch(from var(--brand) l c h / 0.065),
+    oklch(from var(--brand) l c h / 0.08),
     oklch(from var(--brand) 0.72 calc(c * 0.85) h / 0.18)
   );
   --brand-text: light-dark(
-    oklch(from var(--brand) 0.49 calc(c * 0.92) h),
-    oklch(from var(--brand) 0.8 calc(c * 0.65) h)
+    oklch(from var(--brand) 0.5 calc(c * 0.96) h),
+    oklch(from var(--brand) 0.76 calc(c * 0.72) h)
   );
   --background: light-dark(#ffffff, #1e1e21);
   --foreground: light-dark(#28282c, #f0f0f3);

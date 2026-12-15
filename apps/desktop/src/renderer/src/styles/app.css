@@ -125,11 +125,11 @@
   --code-size: 12px;
   --ui-font: var(--system-font);
   --system-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
-  --brand: #4169e1;
+  --brand: #2b59ff;
   --primary: var(--brand);
   --primary-foreground: #fff;
-  --brand-soft: oklch(from var(--brand) l c h / 0.065);
-  --brand-text: oklch(from var(--brand) 0.49 calc(c * 0.92) h);
+  --brand-soft: oklch(from var(--brand) l c h / 0.08);
+  --brand-text: oklch(from var(--brand) 0.5 calc(c * 0.96) h);
   --background: #ffffff;
   --foreground: #28282c;
   --sidebar: #f8f8f9;
@@ -162,7 +162,7 @@
 
 :root.dark {
   --brand-soft: oklch(from var(--brand) 0.72 calc(c * 0.85) h / 0.18);
-  --brand-text: oklch(from var(--brand) 0.8 calc(c * 0.65) h);
+  --brand-text: oklch(from var(--brand) 0.76 calc(c * 0.72) h);
   --background: #1e1e21;
   --foreground: #f0f0f3;
   --sidebar: #19191c;
