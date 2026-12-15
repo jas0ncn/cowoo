@@ -1,3 +1,4 @@
+import { ArtifactAuthorKindSchema } from '../domain/thread-artifact-schema.js'
 import { z } from 'zod'
 import { AgentSchema } from '../domain/agent-schema.js'
 import {
@@ -134,7 +135,17 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     threadId: z.string().nullable(),
     path: z.string(),
     revision: z.string().nullable(),
-    deleted: z.boolean()
+    deleted: z.boolean(),
+    updatedByAgentId: z.string().nullable().optional(),
+    updatedByKind: ArtifactAuthorKindSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('thread_artifacts_updated'),
+    projectId: z.string(),
+    threadId: z.string(),
+    totalDeliverables: z.number().int().nonnegative(),
+    hasGitRepos: z.boolean(),
+    updatedAt: z.number().int()
   }),
   z.object({
     kind: z.literal('connector_updated'),

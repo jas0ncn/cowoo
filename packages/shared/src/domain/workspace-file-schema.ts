@@ -1,9 +1,19 @@
 import { z } from 'zod'
 
+export const THREAD_WORKSPACE_TREE_PREFIX = '__cowoo_workspace__'
+
+export function stripThreadWorkspacePrefix(path: string): string {
+  if (path === THREAD_WORKSPACE_TREE_PREFIX) return '.'
+  return path.startsWith(THREAD_WORKSPACE_TREE_PREFIX + '/')
+    ? path.slice(THREAD_WORKSPACE_TREE_PREFIX.length + 1)
+    : path
+}
+
 export const WorkspaceFileEntrySchema = z.object({
   name: z.string(),
   path: z.string(),
-  directory: z.boolean()
+  directory: z.boolean(),
+  rootKind: z.enum(['mount', 'thread_workspace']).optional()
 })
 export const WorkspaceDirectorySchema = z.object({ entries: z.array(WorkspaceFileEntrySchema) })
 export const FileLocationSchema = z.object({
@@ -43,6 +53,12 @@ export const FileBrowserPreviewSchema = z.union([
   FileLocationSchema.extend({
     kind: z.literal('image'),
     fallbackReason: ImagePreviewFallbackReasonSchema.optional()
+  }),
+  FileLocationSchema.extend({
+    kind: z.literal('video'),
+    mimeType: z.string(),
+    sizeBytes: z.number().int().nonnegative(),
+    playable: z.boolean()
   }),
   FileLocationSchema.extend({ kind: z.literal('unsupported') })
 ])
@@ -133,7 +149,44 @@ export const LocalHtmlBrowserOpenResultSchema = z.discriminatedUnion('ok', [
 export type LocalHtmlBrowserOpenResult = z.infer<typeof LocalHtmlBrowserOpenResultSchema>
 
 export function displayWorkspacePath(path: string, singleMount?: string) {
+  if (stripThreadWorkspacePrefix(path) !== path) return `./${stripThreadWorkspacePrefix(path)}`
   const relative =
     singleMount && path.startsWith(`${singleMount}/`) ? path.slice(singleMount.length + 1) : path
   return `./${relative}`
+}
+
+export const MediaTicketResponseSchema = z.object({
+  url: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  expiresAt: z.number().int()
+})
+export type MediaTicketResponse = z.infer<typeof MediaTicketResponseSchema>
+
+export const DefaultAppOpenRequestSchema = z.object({
+  path: z.string().min(1),
+  projectId: z.string().min(1),
+  threadId: z.string().optional()
+})
+export type DefaultAppOpenRequest = z.infer<typeof DefaultAppOpenRequestSchema>
+
+export const DefaultAppOpenResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true) }),
+  z.object({
+    ok: z.literal(false),
+    code: z.enum([
+      'invalid_path',
+      'not_found',
+      'permission_denied',
+      'unsupported_file_type',
+      'open_failed'
+    ])
+  })
+])
+export type DefaultAppOpenResult = z.infer<typeof DefaultAppOpenResultSchema>
+
+export function supportsDefaultAppOpen(path: string): boolean {
+  return /\.(?:pdf|docx?|pptx?|xlsx?|rtf|txt|mdx?|csv|tsv|jsonl?|ya?ml|xml|mp4|mov|webm|mkv|m4v|png|jpe?g|webp|gif|bmp|avif|ico|svg|drawio|excalidraw)$/i.test(
+    path
+  )
 }
