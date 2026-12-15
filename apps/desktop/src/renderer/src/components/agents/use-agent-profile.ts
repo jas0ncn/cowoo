@@ -12,6 +12,7 @@ import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import {
   agentProfileReducer,
+  avatarForSave,
   createInitialAgentProfileState,
   isProfileDirty,
   type ProfileMemory
@@ -74,7 +75,7 @@ export function useAgentProfile(projectId: string, agentId: string | undefined, 
       const workspace = useWorkspaceStore.getState()
       const fields = {
         name: state.name.trim(),
-        avatar: state.avatar,
+        avatar: avatarForSave(state.avatar, baseline.current?.agent),
         engine: selectedEngine,
         model: state.model,
         reasoning: state.reasoning

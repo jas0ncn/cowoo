@@ -1,0 +1,123 @@
+import {
+  AVATAR_COLOR_KEYS,
+  AVATAR_SHAPES,
+  type AvatarAppearance,
+  readAvatarAppearance,
+  type Agent
+} from '@cowoo/shared'
+import { memo, type CSSProperties } from 'react'
+import { cn } from '@/lib/class-names'
+import { observeAvatar } from './avatar-motion'
+import './agent-avatar.css'
+
+export const AVATAR_TONES = {
+  blue: 'text-[oklch(0.488_0.243_264.376)] dark:text-[oklch(0.75_0.14_264.376)]',
+  green: 'text-[oklch(0.55_0.16_160)] dark:text-[oklch(0.76_0.14_160)]',
+  orange: 'text-[oklch(0.58_0.17_38)] dark:text-[oklch(0.77_0.14_38)]',
+  purple: 'text-[oklch(0.54_0.18_305)] dark:text-[oklch(0.76_0.14_305)]',
+  teal: 'text-[oklch(0.54_0.15_215)] dark:text-[oklch(0.76_0.12_215)]',
+  red: 'text-[oklch(0.51_0.19_24)] dark:text-[oklch(0.75_0.16_24)]',
+  pink: 'text-[oklch(0.53_0.17_350)] dark:text-[oklch(0.77_0.14_350)]',
+  amber: 'text-[oklch(0.52_0.12_75)] dark:text-[oklch(0.80_0.13_75)]',
+  lime: 'text-[oklch(0.51_0.13_120)] dark:text-[oklch(0.79_0.16_120)]',
+  slate: 'text-[oklch(0.48_0.05_250)] dark:text-[oklch(0.76_0.05_250)]'
+} satisfies Record<(typeof AVATAR_COLOR_KEYS)[number], string>
+
+type AvatarAgent = Pick<Agent, 'id' | 'name' | 'scope'> & Partial<Pick<Agent, 'config'>>
+
+export function agentToneClass(agent: AvatarAgent) {
+  const { tone } = readAvatarAppearance(agent.config?.avatar, agent.id)
+  return AVATAR_TONES[AVATAR_COLOR_KEYS[tone]!]
+}
+
+const sizes = { sm: 'size-8', md: 'size-9', lg: 'size-10' }
+const poses = {
+  dome: [-12, 1, 1, 12, 9, 3],
+  cube: [-5, -1, 1, 12, 10, 4],
+  prism: [-5, 4, 0.86, 6, 5, 6],
+  cylinder: [3, 2, 1, 11, 9, -4],
+  pyramid: [-9, 7, 1.04, 4, 4, 4],
+  sphere: [-6, -1, 1.02, 13, 10, 7]
+} as const satisfies Record<AvatarAppearance['shape'], number[]>
+
+interface AgentAvatarProps {
+  agent: AvatarAgent
+  size?: keyof typeof sizes
+  className?: string
+  working?: boolean
+  preview?: AvatarAppearance
+}
+
+export const AgentAvatar = memo(function AgentAvatar({
+  agent,
+  size = 'md',
+  className,
+  working = false,
+  preview
+}: AgentAvatarProps) {
+  const { shape, tone } = preview ?? readAvatarAppearance(agent.config?.avatar, agent.id)
+  const [left, top, scale, dx, dy, angle] = poses[shape]
+  const center = shape === 'pyramid' ? left : left * 0.35
+
+  // The atlas has one row per shape and one column per palette entry.
+  const style = {
+    '--body-x': (tone * 100) / (AVATAR_COLOR_KEYS.length - 1) + '%',
+    '--body-y': (AVATAR_SHAPES.indexOf(shape) * 100) / (AVATAR_SHAPES.length - 1) + '%',
+    '--left': working ? center : left,
+    '--center': center,
+    '--top': working ? 10 + top * 0.5 : top,
+    '--angle': working ? 0 : angle,
+    '--scale': scale,
+    '--dx': dx,
+    '--dy': dy
+  } as CSSProperties
+
+  return (
+    <span
+      key={working ? 'working' : 'idle'}
+      ref={preview ? undefined : observeAvatar}
+      data-slot="agent-avatar"
+      data-shape={shape}
+      data-working={working || undefined}
+      aria-hidden="true"
+      className={cn(
+        'agent-avatar relative inline-block shrink-0 select-none',
+        sizes[size],
+        AVATAR_TONES[AVATAR_COLOR_KEYS[tone]!],
+        className
+      )}
+      style={style}
+      onClick={
+        preview
+          ? undefined
+          : (event) => {
+              if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+              event.currentTarget.firstElementChild?.animate(
+                [1, 0.82, 1.13, 0.94, 1.03, 1].map((y) => ({
+                  transform: `scale(${1 / Math.sqrt(y)},${y})`,
+                  easing: 'ease-in-out'
+                })),
+                520
+              )
+            }
+      }
+    >
+      <span className="jelly-bounce">
+        <span className="jelly-body">
+          <span className="jelly-face">
+            <span />
+            <span />
+          </span>
+        </span>
+      </span>
+      {working && (
+        <span className="jelly-keyboard">
+          {[0, 0.87, 0.36, 1.29, 0.57, 1.07, 0.17, 0.72].map((delay) => (
+            <span key={delay} style={{ animationDelay: delay - 1.52 + 's' }} />
+          ))}
+        </span>
+      )}
+    </span>
+  )
+})

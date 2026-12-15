@@ -1,3 +1,4 @@
+import { Keyboard } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -106,13 +107,8 @@ export const CollapsedProjectIndicator = memo(function CollapsedProjectIndicator
             <WaitingAlertBadge />
           </span>
         ) : mode === 'loading' ? (
-          <span
-            aria-label={label}
-            className="ml-1 inline-flex h-[15px] shrink-0 items-center gap-[2.5px] rounded-full bg-brand-soft px-[5px]"
-          >
-            <span className="dm-thinking-dot dm-thinking-dot-1 size-[2.8px] rounded-full bg-brand-text" />
-            <span className="dm-thinking-dot dm-thinking-dot-2 size-[2.8px] rounded-full bg-brand-text" />
-            <span className="dm-thinking-dot dm-thinking-dot-3 size-[2.8px] rounded-full bg-brand-text" />
+          <span aria-label={label} className="ml-1 inline-flex shrink-0 items-center">
+            <Keyboard className="size-4 text-status-working" />
           </span>
         ) : (
           <span aria-label={label} className="ml-1 inline-flex shrink-0 items-center">

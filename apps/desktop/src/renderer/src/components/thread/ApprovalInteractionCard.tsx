@@ -7,7 +7,7 @@ import type {
 import { Check, ChevronDown, ChevronRight, ShieldAlert, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
@@ -70,7 +70,7 @@ export function ApprovalInteractionCard({
         <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-status-working/15 text-status-working">
           <ShieldAlert className="size-3.5" />
         </span>
-        {agent && <AgentAvatar agent={agent} size="sm" className="size-5 text-[10px]" />}
+        {agent && <AgentAvatar agent={agent} size="sm" className="size-5" />}
         <span className="truncate font-semibold text-foreground">
           {agent?.name ?? t('agent.genericName', 'Agent')}
         </span>

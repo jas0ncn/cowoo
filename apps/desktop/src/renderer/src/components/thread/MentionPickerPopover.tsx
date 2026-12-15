@@ -11,7 +11,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BrowserWorkspace } from '@/components/files/use-workspace-file-request'
 import { useSingleMountName } from '@/components/files/workspace-display-path'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Badge } from '@/components/ui/badge'
 import { MentionIcon } from './ReferenceLabel'
 import {
@@ -124,7 +124,7 @@ export function MentionPickerPopover({
             >
               <span className="grid size-4 shrink-0 place-items-center text-muted-foreground">
                 {option.kind === 'agent' ? (
-                  <AgentAvatar agent={option.agent} className="size-4 text-[9px]" />
+                  <AgentAvatar agent={option.agent} className="size-4" />
                 ) : option.kind === 'session' && option.meta?.archived ? (
                   <Archive className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 ) : option.kind === 'session' ? (

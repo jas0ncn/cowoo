@@ -129,7 +129,7 @@ export class ProjectRepository {
             name: PROJECT_MANAGER_NAME,
             engine,
             model: null,
-            avatar: { text: 'L', tone: randomInt(AVATAR_COLOR_KEYS.length) },
+            avatar: { shape: 'dome', tone: randomInt(AVATAR_COLOR_KEYS.length) },
             config: {}
           },
           PROJECT_MANAGER_SCOPE

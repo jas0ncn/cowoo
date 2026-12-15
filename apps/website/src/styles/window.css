@@ -305,9 +305,6 @@
 .w-stack .av + .av {
   margin-left: -4px;
 }
-.w-stack .av {
-  box-shadow: 0 0 0 1px var(--sidebar);
-}
 .w-foot {
   padding: 6px 8px;
   border-top: 1px solid var(--border);

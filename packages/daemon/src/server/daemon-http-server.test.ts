@@ -229,7 +229,7 @@ it('starts Lead familiarization only after confirmation and only once for a proj
       scope: 'builtin',
       config: {
         avatar: {
-          text: 'L',
+          shape: 'dome',
           tone: expect.any(Number)
         }
       }

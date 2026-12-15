@@ -9,8 +9,8 @@ import { useConnectorsStore } from '@/state/connectors-store'
 import { useDirectAgentStatus } from '@/state/thread-status-hooks'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { AgentAvatar } from './AgentAvatar'
-import { DirectThinkingBubble, DirectUnreadBadge } from './DirectStatusBadges'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
+import { DirectUnreadBadge } from './DirectStatusBadges'
 import { DirectWaitingBadge } from './SidebarStatusBadges'
 
 interface ProjectAgentAvatarItemProps {
@@ -80,9 +80,8 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
                 canSort ? (isDraggingAny ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'
               )}
             >
-              <AgentAvatar agent={agent} size="sm" className="size-6.5" />
+              <AgentAvatar agent={agent} working={mode === 'loading'} className="size-7" />
               {mode === 'waiting' && <DirectWaitingBadge variant="avatar" />}
-              {mode === 'loading' && <DirectThinkingBubble variant="avatar" />}
               {mode === 'unread' && <DirectUnreadBadge count={unreadCount} variant="avatar" />}
             </button>
           </TooltipTrigger>

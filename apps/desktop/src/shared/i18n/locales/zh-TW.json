@@ -763,6 +763,14 @@
     "add": "新增",
     "remove": "移除"
   },
+  "avatarShapes": {
+    "dome": "果凍",
+    "cube": "立方體",
+    "prism": "三角柱",
+    "cylinder": "圓柱體",
+    "pyramid": "四角錐",
+    "sphere": "球體"
+  },
   "avatarColors": {
     "blue": "藍色",
     "green": "綠色",
@@ -787,11 +795,6 @@
     "noDirectHistory": "此代理程式沒有私聊記錄。",
     "historyLoadError": "無法載入私聊記錄。",
     "nameFormat": "名稱限 1–40 個字元，可使用英文字母、數字、空格、連字號及底線。",
-    "uploadAvatar": "上傳頭像圖片",
-    "useTextAvatar": "使用文字頭像",
-    "avatarText": "頭像文字",
-    "avatarTextLimit": "最多 {{count}} 個字元",
-    "avatarFileError": "請選擇 8 MB 以內的 PNG、JPEG 或 WebP 圖片。",
     "profileDocuments": "代理程式文件",
     "scopeUnset": "尚未設定職責。",
     "configure": "設定",

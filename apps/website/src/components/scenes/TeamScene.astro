@@ -18,7 +18,7 @@ const a = useAppStrings(locale)
 // then the project's agents A to Z. The meta line is "engine · scope summary"; the model is left out
 // when it is unset, which is the case for agents the Lead creates.
 const agents = [
-  { name: 'Lead', text: 'L', tone: 'blue', engine: 'claude', logo: 'claudecode-color.svg', scope: LEAD_SCOPE },
+  { name: 'Lead', tone: 'blue', engine: 'claude', logo: 'claudecode-color.svg', scope: LEAD_SCOPE },
   { name: AGENTS.ops, tone: 'purple', engine: 'antigravity', logo: 'antigravity-color.svg', scope: t('scene.team.ops') },
   { name: AGENTS.product, tone: 'orange', engine: 'codex', logo: 'codex-color.svg', scope: t('scene.team.product') },
   { name: AGENTS.research, tone: 'green', engine: 'claude', logo: 'claudecode-color.svg', scope: t('scene.team.research') }
@@ -30,7 +30,6 @@ const agents = [
     <AgentMessage
       locale={locale}
       name="Lead"
-      avatarText="L"
       tone="blue"
       time="09:31"
       seconds={68}
@@ -53,12 +52,7 @@ const agents = [
       {
         agents.map((agent) => (
           <li class="hm-row">
-            <Avatar
-              size="lg"
-              tone={agent.tone}
-              name={agent.name}
-              text={'text' in agent ? agent.text : undefined}
-            />
+            <Avatar size="lg" tone={agent.tone} />
             <span class="hm-txt">
               <b>{agent.name}</b>
               <span>

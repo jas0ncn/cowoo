@@ -1,6 +1,7 @@
 ---
 import Icon from './Icon.astro'
-import { TEAM_MEMBER_NAMES, avatarText } from '../agents'
+import Avatar from './Avatar.astro'
+import { TEAM_MEMBER_NAMES } from '../agents'
 import { useTranslations, type MessageKey } from '../i18n/messages'
 
 interface Props {
@@ -36,9 +37,7 @@ const teams = [
           <div class="roster">
             {[1, 2, 3].map((n) => (
               <div class="member">
-                <span class={`av ${team.colors[n - 1]}`}>
-                  {avatarText(TEAM_MEMBER_NAMES[team.key][n - 1])}
-                </span>
+                <Avatar tone={team.colors[n - 1]} />
                 <div>
                   <b>{TEAM_MEMBER_NAMES[team.key][n - 1]}</b>
                   <small>{text(`teams.${team.key}.m${n}.desc`)}</small>

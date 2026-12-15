@@ -763,6 +763,14 @@
     "add": "添加",
     "remove": "移除"
   },
+  "avatarShapes": {
+    "dome": "果冻",
+    "cube": "立方体",
+    "prism": "三棱柱",
+    "cylinder": "圆柱体",
+    "pyramid": "四棱锥",
+    "sphere": "球体"
+  },
   "avatarColors": {
     "blue": "蓝色",
     "green": "绿色",
@@ -787,11 +795,6 @@
     "noDirectHistory": "此智能体没有私聊记录。",
     "historyLoadError": "无法加载私聊记录。",
     "nameFormat": "名称限 1–40 个字符，可使用英文字母、数字、空格、短横线和下划线。",
-    "uploadAvatar": "上传头像图片",
-    "useTextAvatar": "使用文字头像",
-    "avatarText": "头像文字",
-    "avatarTextLimit": "最多 {{count}} 个字符",
-    "avatarFileError": "请选择 8 MB 以内的 PNG、JPEG 或 WebP 图片。",
     "profileDocuments": "智能体文档",
     "scopeUnset": "尚未设置职责。",
     "configure": "配置",

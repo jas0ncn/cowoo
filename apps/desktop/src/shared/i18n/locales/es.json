@@ -773,6 +773,14 @@
     "add": "Añadir",
     "remove": "Eliminar"
   },
+  "avatarShapes": {
+    "dome": "Cúpula",
+    "cube": "Cubo",
+    "prism": "Prisma triangular",
+    "cylinder": "Cilindro",
+    "pyramid": "Pirámide",
+    "sphere": "Esfera"
+  },
   "avatarColors": {
     "blue": "Azul",
     "green": "Verde",
@@ -797,11 +805,6 @@
     "noDirectHistory": "Este agente no tiene historial de chat directo.",
     "historyLoadError": "No se pudo cargar el historial del chat directo.",
     "nameFormat": "Usa entre 1 y 40 caracteres: letras de la A a la Z, dígitos, espacios, guiones o guiones bajos.",
-    "uploadAvatar": "Subir imagen de avatar",
-    "useTextAvatar": "Usar avatar de texto",
-    "avatarText": "Texto del avatar",
-    "avatarTextLimit": "Hasta {{count}} caracteres",
-    "avatarFileError": "Elige una imagen PNG, JPEG o WebP de hasta 8 MB.",
     "profileDocuments": "Documentos del agente",
     "scopeUnset": "Aún no se han asignado responsabilidades.",
     "configure": "Configurar",

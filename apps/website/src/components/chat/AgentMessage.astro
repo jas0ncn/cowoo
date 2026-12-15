@@ -7,7 +7,6 @@ interface Props {
   locale: string
   name: string
   tone: 'blue' | 'green' | 'orange' | 'purple'
-  avatarText?: string
   time: string
   replyTo?: string
   continuation?: boolean
@@ -15,14 +14,14 @@ interface Props {
   seconds?: number
 }
 
-const { locale, name, tone, avatarText, time, replyTo, continuation, summary, seconds } = Astro.props
+const { locale, name, tone, time, replyTo, continuation, summary, seconds } = Astro.props
 const a = useAppStrings(locale)
 ---
 
 <div class:list={['ch-agent', { continuation }]}>
   {!continuation && (
     <>
-      <Avatar name={name} tone={tone} text={avatarText} />
+      <Avatar tone={tone} />
       <b class:list={['ch-name', tone]}>{name}</b>
     </>
   )}

@@ -763,6 +763,14 @@
     "add": "追加",
     "remove": "削除"
   },
+  "avatarShapes": {
+    "dome": "ドーム",
+    "cube": "立方体",
+    "prism": "三角柱",
+    "cylinder": "円柱",
+    "pyramid": "四角錐",
+    "sphere": "球体"
+  },
   "avatarColors": {
     "blue": "青",
     "green": "緑",
@@ -787,11 +795,6 @@
     "noDirectHistory": "このエージェントにダイレクトチャットの履歴はありません。",
     "historyLoadError": "ダイレクトチャットの履歴を読み込めませんでした。",
     "nameFormat": "英字（A–Z）、数字、スペース、ハイフン、アンダースコアを 1〜40 文字使用してください。",
-    "uploadAvatar": "アバター画像をアップロード",
-    "useTextAvatar": "文字のアバターを使用",
-    "avatarText": "アバターの文字",
-    "avatarTextLimit": "最大 {{count}} 文字",
-    "avatarFileError": "8 MB 以下の PNG、JPEG、WebP 画像を選択してください。",
     "profileDocuments": "エージェントのドキュメント",
     "scopeUnset": "担当範囲はまだ設定されていません。",
     "configure": "設定",

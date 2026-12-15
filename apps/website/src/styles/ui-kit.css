@@ -71,74 +71,59 @@ a.btn:not(.btn-ghost):active {
   height: 16px;
 }
 
-/* Agent avatars: gradient squircles like AgentAvatar.tsx */
 .av {
-  display: inline-grid;
-  place-items: center;
+  position: relative;
+  display: inline-block;
   width: 28px;
   height: 28px;
   flex: none;
-  border-radius: 28%;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  --angle: 3;
+  --left: -5;
+  --top: 1;
+  --scale: 1;
+  --dx: 0;
+  --dy: 0;
 }
-.av .ico {
-  width: 14px;
-  height: 14px;
-}
-/* Sidebar avatars: AgentAvatar size="sm" at size-6.5 (26px). */
 .av.sm {
   width: 26px;
   height: 26px;
-  font-size: calc(14px * var(--ui-type-scale));
 }
 .av.xs {
   width: 16px;
   height: 16px;
-  font-size: calc(9px * var(--ui-type-scale));
 }
-/* Agent list rows: AgentAvatar size="sm" is 32px with text-sm initials. */
 .av.lg {
   width: 32px;
   height: 32px;
-  font-size: calc(14px * var(--ui-type-scale));
 }
-/* Chat avatars are 36px with text-base initials (AgentAvatar's default size). */
 .av.md {
   width: 36px;
   height: 36px;
-  font-size: calc(16px * var(--ui-type-scale));
-}
-.av.md .ico {
-  width: 50%;
-  height: 50%;
-}
-/* Initials shrink to fit like AgentAvatar's min(1em, 46cqi) so two letters never overflow. */
-.av-in {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  container-type: inline-size;
-  text-align: center;
-}
-.av-t {
-  font-size: min(1em, 46cqi);
-  line-height: 1;
-  white-space: nowrap;
 }
 .av.blue {
-  background: linear-gradient(135deg, oklch(0.72 0.2 280), oklch(0.55 0.22 258));
+  --body-x: 0%;
+  --body-y: 0%;
+  color: var(--brand-text);
 }
 .av.green {
-  background: linear-gradient(140deg, oklch(0.72 0.15 175), oklch(0.55 0.165 152));
+  --body-x: calc(100% / 9);
+  --body-y: 60%;
+  color: var(--agent-green);
 }
 .av.orange {
-  background: linear-gradient(130deg, oklch(0.72 0.17 55), oklch(0.55 0.187 30));
+  --body-x: calc(200% / 9);
+  --body-y: 40%;
+  --top: 4;
+  --scale: 0.86;
+  color: var(--agent-orange);
 }
 .av.purple {
-  background: linear-gradient(150deg, oklch(0.72 0.18 320), oklch(0.55 0.198 297));
+  --body-x: calc(300% / 9);
+  --body-y: 20%;
+  color: var(--agent-purple);
+}
+.av[data-working] {
+  --left: 0;
+  --angle: 0;
+  --top: 10;
 }

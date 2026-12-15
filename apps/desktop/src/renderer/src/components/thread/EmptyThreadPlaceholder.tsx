@@ -1,6 +1,6 @@
 import type { Agent } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import {
   composerDraftKey,
   readEditedComposerDraft,
@@ -71,7 +71,7 @@ export function EmptyThreadPlaceholder({
               onClick={() => handleAppendMention(agent.name)}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition hover:border-border hover:bg-muted/80"
             >
-              <AgentAvatar agent={agent} size="sm" className="size-5 text-[10px]" />
+              <AgentAvatar agent={agent} size="sm" className="size-5" />
               <span className="font-medium text-foreground">@{agent.name}</span>
             </button>
           ))}

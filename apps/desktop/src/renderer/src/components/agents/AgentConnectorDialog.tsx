@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'

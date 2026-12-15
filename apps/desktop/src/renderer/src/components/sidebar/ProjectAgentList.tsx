@@ -208,6 +208,7 @@ export const ProjectAgentList = memo(function ProjectAgentList({
       {drag && draggedAgent && (
         <ProjectAgentDragOverlay
           agent={draggedAgent}
+          projectId={projectId}
           isOverValidZone={drag.isOverValidZone}
           overlayRef={overlayRef}
         />

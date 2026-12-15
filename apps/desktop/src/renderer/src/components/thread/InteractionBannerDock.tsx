@@ -2,7 +2,7 @@ import type { InteractionResponseInput, PendingInteraction } from '@cowoo/shared
 import { HelpCircle, ShieldAlert } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { cn } from '@/lib/class-names'
 import { EMPTY_INTERACTIONS, useThreadInteractionsStore } from '@/state/thread-interactions-store'
 import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
@@ -83,9 +83,7 @@ export const InteractionBannerDock = memo(function InteractionBannerDock({
                         : 'border-border bg-secondary/40 text-muted-foreground hover:bg-accent hover:text-foreground'
                     )}
                   >
-                    {itemAgent && (
-                      <AgentAvatar agent={itemAgent} size="sm" className="size-3.5 text-[8px]" />
-                    )}
+                    {itemAgent && <AgentAvatar agent={itemAgent} size="sm" className="size-3.5" />}
                     <span>@{itemAgent?.name ?? t('agent.genericName', 'Agent')}</span>
                     {item.kind === 'ask_user' ? (
                       <span className="inline-flex items-center gap-0.5 text-[10.5px] opacity-80">

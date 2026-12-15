@@ -143,7 +143,7 @@ export const ReorderProjectAgentsResponseSchema = z.object({
 })
 export type ReorderProjectAgentsResponse = z.infer<typeof ReorderProjectAgentsResponseSchema>
 
-export const AVATAR_TEXT_LIMIT = 4
+export const AVATAR_SHAPES = ['dome', 'cube', 'prism', 'cylinder', 'pyramid', 'sphere'] as const
 export const AVATAR_COLOR_KEYS = [
   'blue',
   'green',
@@ -157,51 +157,32 @@ export const AVATAR_COLOR_KEYS = [
   'slate'
 ] as const
 
-const avatarTextSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-
-export function limitAvatarText(text: string, limit = AVATAR_TEXT_LIMIT): string {
-  let count = 0
-  for (const { index } of avatarTextSegmenter.segment(text)) {
-    if (count === limit) return text.slice(0, index)
-    count += 1
-  }
-  return text
-}
-
-const AvatarTextSchema = z
-  .string()
-  .trim()
-  .refine(
-    (text) => limitAvatarText(text) === text,
-    `Avatar text must have at most ${AVATAR_TEXT_LIMIT} characters`
-  )
-
-export const AvatarAppearanceSchema = z.object({
-  text: AvatarTextSchema,
-  tone: z
-    .number()
-    .int()
-    .min(0)
-    .max(AVATAR_COLOR_KEYS.length - 1)
-    .optional(),
-  image: z
-    .string()
-    .max(64 * 1024)
-    .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/)
-    .optional()
+const AvatarToneSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(AVATAR_COLOR_KEYS.length - 1)
+export const AvatarAppearanceSchema = z.strictObject({
+  shape: z.enum(AVATAR_SHAPES),
+  tone: AvatarToneSchema
 })
 export type AvatarAppearance = z.infer<typeof AvatarAppearanceSchema>
 
-const StoredAvatarAppearanceSchema = AvatarAppearanceSchema.extend({
-  text: z
-    .string()
-    .trim()
-    .transform((text) => limitAvatarText(text))
-})
+const StoredAvatarSchema = AvatarAppearanceSchema.strip().partial()
 
-export function readAvatarAppearance(value: unknown): AvatarAppearance {
-  if (typeof value === 'string') return { text: limitAvatarText(value.trim()) }
-  return StoredAvatarAppearanceSchema.safeParse(value).data ?? { text: '' }
+// Derive missing legacy fields without rewriting the stored avatar.
+export function readAvatarAppearance(value: unknown, agentId = ''): AvatarAppearance {
+  const stored =
+    value && typeof value === 'object' ? StoredAvatarSchema.safeParse(value).data : undefined
+  if (stored?.shape && stored.tone !== undefined) return { shape: stored.shape, tone: stored.tone }
+
+  let seed = 0
+  for (const char of agentId) seed = (seed * 31 + char.charCodeAt(0)) >>> 0
+
+  return {
+    shape: stored?.shape ?? AVATAR_SHAPES[seed % AVATAR_SHAPES.length]!,
+    tone: stored?.tone ?? (seed >>> 8) % AVATAR_COLOR_KEYS.length
+  }
 }
 
 export const CreateAgentInputSchema = z.object({
@@ -219,7 +200,7 @@ export const CreateAgentInputSchema = z.object({
   engine: EngineKindSchema,
   model: z.string().trim().min(1).nullable().default(null),
   reasoning: TurnReasoningSchema.nullish(),
-  avatar: z.union([AvatarTextSchema, AvatarAppearanceSchema]).optional(),
+  avatar: AvatarAppearanceSchema.optional(),
   learnPrompt: z.string().trim().optional(),
   config: z.record(z.string(), z.unknown()).default({})
 })

@@ -763,6 +763,14 @@
     "add": "추가",
     "remove": "제거"
   },
+  "avatarShapes": {
+    "dome": "돔",
+    "cube": "정육면체",
+    "prism": "삼각기둥",
+    "cylinder": "원기둥",
+    "pyramid": "사각뿔",
+    "sphere": "구"
+  },
   "avatarColors": {
     "blue": "파랑",
     "green": "초록",
@@ -787,11 +795,6 @@
     "noDirectHistory": "이 에이전트와의 1:1 채팅 기록이 없습니다.",
     "historyLoadError": "1:1 채팅 기록을 불러오지 못했습니다.",
     "nameFormat": "영문자(A–Z), 숫자, 공백, 하이픈, 밑줄을 사용하여 1~40자로 입력하세요.",
-    "uploadAvatar": "아바타 이미지 업로드",
-    "useTextAvatar": "텍스트 아바타 사용",
-    "avatarText": "아바타 텍스트",
-    "avatarTextLimit": "최대 {{count}}자",
-    "avatarFileError": "8 MB 이하의 PNG, JPEG 또는 WebP 이미지를 선택하세요.",
     "profileDocuments": "에이전트 문서",
     "scopeUnset": "아직 설정된 담당 업무가 없습니다.",
     "configure": "설정",

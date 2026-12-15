@@ -7,7 +7,7 @@ import {
 import { CornerDownRight, Image, Paperclip, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { EMPTY_QUEUE, useThreadMessagesStore } from '@/state/thread-messages-store'
@@ -134,7 +134,7 @@ export function ComposerQueueDock({
             <div key={item.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {!isDirectChat && agent && (
-                  <AgentAvatar agent={agent} className="size-4 shrink-0 text-[9px]" />
+                  <AgentAvatar agent={agent} className="size-4 shrink-0" />
                 )}
                 <QueueAttachmentPill attachments={attachments} hasContent={hasContent} />
                 {hasContent && (

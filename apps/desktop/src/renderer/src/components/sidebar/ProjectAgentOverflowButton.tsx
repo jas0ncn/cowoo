@@ -1,9 +1,9 @@
-import { ChevronUp } from 'lucide-react'
+import { ChevronUp, Keyboard } from 'lucide-react'
 import { memo, type DragEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useDirectGroupStatus } from '@/state/thread-status-hooks'
-import { DirectThinkingBubble, DirectUnreadBadge } from './DirectStatusBadges'
+import { DirectUnreadBadge } from './DirectStatusBadges'
 import { DirectWaitingBadge } from './SidebarStatusBadges'
 
 interface ProjectAgentOverflowButtonProps {
@@ -66,8 +66,13 @@ export const ProjectAgentOverflowButton = memo(function ProjectAgentOverflowButt
           className="relative inline-flex h-7 min-w-7 items-center justify-center rounded-[28%] bg-muted/80 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground transition hover:bg-sidebar-accent hover:text-foreground"
         >
           {expanded ? <ChevronUp className="size-3.5" /> : `+${hiddenCount}`}
+          {!expanded && mode === 'loading' && (
+            <Keyboard
+              aria-hidden
+              className="absolute -right-1 -top-1 size-3.5 bg-sidebar text-status-working"
+            />
+          )}
           {!expanded && mode === 'waiting' && <DirectWaitingBadge variant="overflow" />}
-          {!expanded && mode === 'loading' && <DirectThinkingBubble variant="overflow" />}
           {!expanded && mode === 'unread' && (
             <DirectUnreadBadge count={unreadCount} variant="overflow" />
           )}

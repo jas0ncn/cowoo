@@ -2,8 +2,9 @@ import type { Agent } from '@cowoo/shared'
 import { Ban } from 'lucide-react'
 import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { useDirectAgentStatus } from '@/state/thread-status-hooks'
 import { cn } from '@/lib/class-names'
-import { AgentAvatar } from './AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 
 export function ProjectAgentDragPlaceholder({ insertAfter }: { readonly insertAfter: boolean }) {
   return (
@@ -24,13 +25,17 @@ export function ProjectAgentDragPlaceholder({ insertAfter }: { readonly insertAf
 
 export function ProjectAgentDragOverlay({
   agent,
+  projectId,
   isOverValidZone,
   overlayRef
 }: {
   readonly agent: Agent
+  readonly projectId: string
   readonly isOverValidZone: boolean
   readonly overlayRef: RefObject<HTMLDivElement | null>
 }) {
+  const { loading } = useDirectAgentStatus(projectId, agent.id)
+
   return createPortal(
     <div ref={overlayRef} className="pointer-events-none fixed top-0 left-0 z-[9999]">
       <div
@@ -39,7 +44,7 @@ export function ProjectAgentDragOverlay({
           !isOverValidZone && 'opacity-80'
         )}
       >
-        <AgentAvatar agent={agent} size="sm" className="size-6.5" />
+        <AgentAvatar agent={agent} working={loading} className="size-7" />
         {!isOverValidZone && (
           <span className="absolute -right-1 -bottom-1 inline-flex size-3.5 items-center justify-center rounded-full bg-destructive text-primary-foreground shadow-sm">
             <Ban className="size-2.5" />

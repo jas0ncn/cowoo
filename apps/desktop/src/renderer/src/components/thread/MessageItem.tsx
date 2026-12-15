@@ -2,7 +2,7 @@ import { structuredAgentMentions, type Agent, type Message } from '@cowoo/shared
 import { memo } from 'react'
 import { cn } from '@/lib/class-names'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar, agentToneClass } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar, agentToneClass } from '@/components/avatar/AgentAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
 import { CompletedTurnSummary, LiveTurnSummary } from './TurnActivitySummary'
 import { PendingMentionDelivery } from './PublishedMention'
@@ -106,7 +106,7 @@ export const MessageItem = memo(function MessageItem({
           agentToneClass(sender)
         )}
       >
-        {working && <AgentAvatar agent={sender} className="size-5 text-[10px]" />}
+        {working && <AgentAvatar agent={sender} working className="size-6" />}
         <span className="truncate">{agentName}</span>
       </button>
     </AgentContactPopover>

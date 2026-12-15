@@ -1,7 +1,7 @@
 import { FileDiff, RefreshCw, Sparkles, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { markGrowthEventRead, revertGrowthEvent } from '@/services/daemon-growth-client'
 import { useGrowthEventsStore } from '@/state/growth-events-store'

@@ -763,6 +763,14 @@
     "add": "เพิ่ม",
     "remove": "ลบ"
   },
+  "avatarShapes": {
+    "dome": "โดม",
+    "cube": "ลูกบาศก์",
+    "prism": "ปริซึมสามเหลี่ยม",
+    "cylinder": "ทรงกระบอก",
+    "pyramid": "พีระมิด",
+    "sphere": "ทรงกลม"
+  },
   "avatarColors": {
     "blue": "น้ำเงิน",
     "green": "เขียว",
@@ -787,11 +795,6 @@
     "noDirectHistory": "เอเจนต์นี้ไม่มีประวัติแชตโดยตรง",
     "historyLoadError": "โหลดประวัติแชตโดยตรงไม่ได้",
     "nameFormat": "ใช้ตัวอักษร A–Z ตัวเลข ช่องว่าง ขีดกลาง หรือขีดล่าง รวม 1–40 อักขระ",
-    "uploadAvatar": "อัปโหลดภาพแทนตัว",
-    "useTextAvatar": "ใช้ข้อความแทนภาพ",
-    "avatarText": "ข้อความแทนภาพ",
-    "avatarTextLimit": "สูงสุด {{count}} อักขระ",
-    "avatarFileError": "เลือกภาพ PNG, JPEG หรือ WebP ขนาดไม่เกิน 8 MB",
     "profileDocuments": "เอกสารของเอเจนต์",
     "scopeUnset": "ยังไม่ได้กำหนดหน้าที่รับผิดชอบ",
     "configure": "กำหนดค่า",

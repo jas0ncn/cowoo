@@ -7,7 +7,7 @@ import type {
 import { Check, ChevronLeft, ChevronRight, HelpCircle, Send, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -104,7 +104,7 @@ export function AskUserInteractionCard({
             {t('interaction.askUserTitle', 'Question from agent')}
           </span>
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-            {agent && <AgentAvatar agent={agent} size="sm" className="size-4 text-[9px]" />}
+            {agent && <AgentAvatar agent={agent} size="sm" className="size-4" />}
             <span className="font-medium text-foreground">
               @{agent?.name ?? t('agent.genericName', 'Agent')}
             </span>

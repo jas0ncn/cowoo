@@ -10,7 +10,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, type ViewUpdate } from 
 import { EditorSelection, RangeSetBuilder, type Range } from '@codemirror/state'
 import { createRoot, type Root } from 'react-dom/client'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { agentToneClass } from '@/components/sidebar/AgentAvatar'
+import { agentToneClass } from '@/components/avatar/AgentAvatar'
 import type { BrowserWorkspace } from '@/components/files/use-workspace-file-request'
 import { ReferenceLabel } from './ReferenceLabel'
 

@@ -1,7 +1,7 @@
 import type { Agent } from '@cowoo/shared'
 import { useThreadActivityStore } from '@/state/thread-activity-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { AgentAvatar } from './AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 
 const MAX_VISIBLE_AVATARS = 4
 
@@ -43,12 +43,7 @@ export function SidebarThreadDetails({
           className="flex shrink-0 items-center -space-x-1"
         >
           {participants.slice(0, MAX_VISIBLE_AVATARS).map((agent) => (
-            <AgentAvatar
-              key={agent.id}
-              agent={agent}
-              size="sm"
-              className="size-4 text-[8px] ring-1 ring-sidebar"
-            />
+            <AgentAvatar key={agent.id} agent={agent} size="sm" className="size-4" />
           ))}
           {hiddenCount > 0 && (
             <span className="relative grid h-4 min-w-4 place-items-center rounded-full bg-muted px-0.5 text-[9px] font-medium tabular-nums ring-1 ring-sidebar">

@@ -1,0 +1,147 @@
+.agent-avatar {
+  container-type: inline-size;
+  --x: 0;
+  --y: 0;
+  --gaze-y: 21%;
+  --squint: 1;
+}
+
+.jelly-bounce,
+.jelly-body,
+.jelly-face {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: 50% 96%;
+}
+
+.jelly-body {
+  background: url('./bodies.webp') var(--body-x) var(--body-y) / 1000% 600% no-repeat;
+  transform: perspective(180cqw) rotateY(calc(var(--x) * 6deg)) skewX(calc(var(--x) * -1.6deg))
+    scaleY(calc(1 - var(--y) * 0.018));
+  transition: transform 0.32s ease-out;
+}
+
+.agent-avatar[data-tracking] .jelly-face {
+  --left: var(--center);
+}
+
+.jelly-face {
+  transform-origin: center;
+  transform: translate(
+      calc((var(--left) + var(--x) * var(--dx)) * 1%),
+      calc((var(--top) + var(--y) * var(--dy)) * 1%)
+    )
+    rotate(calc((var(--angle) - var(--x) * 1.5) * 1deg))
+    scale(var(--scale), calc(var(--scale) * var(--squint)));
+  transition: transform 0.18s ease-out;
+}
+
+.jelly-face > span {
+  position: absolute;
+  top: 43%;
+  left: 31%;
+  width: 9.8%;
+  height: 21%;
+  border-radius: 50% / 26%;
+  overflow: hidden;
+  transform: rotate(-3deg);
+  background: radial-gradient(
+    ellipse at 54% 40%,
+    #100e0c 25%,
+    #090807 49%,
+    #372c2c 77%,
+    #180907 94%
+  );
+  box-shadow:
+    0 0.65cqw 0.35cqw 0.2cqw #fff7,
+    0 0 1cqw 0.5cqw #0004;
+}
+
+.jelly-face > span + span {
+  left: 59%;
+}
+.agent-avatar[data-shape='pyramid'] .jelly-face > span {
+  left: 34%;
+  width: 10.6%;
+}
+.agent-avatar[data-shape='pyramid'] .jelly-face > span + span {
+  left: 55%;
+}
+
+.jelly-face > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 34% 22% at 50% var(--gaze-y), #fffa, #fff4 48%, transparent);
+  transform: translate(calc(var(--x) * 23%), calc(var(--y) * 19%));
+  transition: transform 0.18s ease-out;
+}
+
+.agent-avatar[data-working] {
+  --gaze-y: 66%;
+  --squint: 0.84;
+}
+
+.agent-avatar[data-working] .jelly-bounce {
+  inset: -1% 5% 11%;
+}
+
+.jelly-keyboard {
+  position: absolute;
+  pointer-events: none;
+  inset: 72% 15% 7%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 1.5cqw;
+  padding: 2cqw 3cqw;
+  border-radius: 4cqw;
+  transform: perspective(100cqw) rotateX(32deg);
+  background: linear-gradient(#a8a4b8, #716e86);
+  box-shadow:
+    0 3cqw #878299,
+    0 4cqw #4e495e;
+}
+
+.jelly-keyboard > span {
+  position: relative;
+  border-radius: 1.5cqw;
+  background: #49455a;
+}
+
+.jelly-keyboard > span:nth-child(7) {
+  grid-column: span 3;
+}
+.jelly-keyboard > span::before {
+  content: '';
+  position: absolute;
+  inset: -3.5cqw 0.3cqw 0.45cqw;
+  border-radius: 1.5cqw;
+  background: linear-gradient(#fff, #eeeaf8 65%, #bdb8ce 70%, #918ca5);
+  transform-origin: bottom;
+}
+.jelly-keyboard > span:last-child::before {
+  background: linear-gradient(color-mix(in srgb, currentColor 40%, white), currentColor);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-avatar[data-visible] .jelly-keyboard > span::before {
+    animation: avatar-type 1.52s ease-in-out infinite;
+    animation-delay: inherit;
+  }
+}
+@keyframes avatar-type {
+  0%,
+  10%,
+  100% {
+    transform: none;
+  }
+  3%,
+  5% {
+    transform: scaleY(0.52);
+  }
+  8% {
+    transform: scaleY(1.07);
+  }
+}

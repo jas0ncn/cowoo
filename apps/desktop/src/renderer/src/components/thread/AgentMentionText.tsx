@@ -1,4 +1,4 @@
-import { agentToneClass } from '@/components/sidebar/AgentAvatar'
+import { agentToneClass } from '@/components/avatar/AgentAvatar'
 import { agentMentionPattern, type Agent } from '@cowoo/shared'
 import { type ReactNode } from 'react'
 import { AgentContactPopover } from './AgentContactPopover'

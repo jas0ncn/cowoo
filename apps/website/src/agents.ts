@@ -14,10 +14,5 @@ export const TEAM_MEMBER_NAMES = {
   ops: ['Campaigns', 'Support', 'Reports']
 } as const
 
-/** Default avatar text for a Latin agent name: its first two letters. */
-export function avatarText(name: string): string {
-  return name.slice(0, 2).toUpperCase()
-}
-
 /** The Lead's role line as the daemon writes it (packages/daemon/src/agents/project-manager.ts). */
 export const LEAD_SCOPE = 'Manages project planning, teammate setup, and workspace coordination.'

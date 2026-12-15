@@ -176,8 +176,8 @@
   flex-shrink: 0;
 }
 .ch-identity .av {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 .ch-fold {
   font-size: calc(13px * var(--ui-type-scale));

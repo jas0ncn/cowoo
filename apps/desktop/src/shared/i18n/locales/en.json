@@ -763,6 +763,14 @@
     "add": "Add",
     "remove": "Remove"
   },
+  "avatarShapes": {
+    "dome": "Dome",
+    "cube": "Cube",
+    "prism": "Triangular prism",
+    "cylinder": "Cylinder",
+    "pyramid": "Pyramid",
+    "sphere": "Sphere"
+  },
   "avatarColors": {
     "blue": "Blue",
     "green": "Green",
@@ -787,11 +795,6 @@
     "noDirectHistory": "This agent has no direct chat history.",
     "historyLoadError": "Could not load direct chat history.",
     "nameFormat": "Use 1–40 letters (A–Z), digits, spaces, hyphens or underscores.",
-    "uploadAvatar": "Upload avatar image",
-    "useTextAvatar": "Use text avatar",
-    "avatarText": "Avatar text",
-    "avatarTextLimit": "Up to {{count}} characters",
-    "avatarFileError": "Choose a PNG, JPEG or WebP image up to 8 MB.",
     "profileDocuments": "Agent documents",
     "scopeUnset": "No responsibilities set yet.",
     "configure": "Configure",

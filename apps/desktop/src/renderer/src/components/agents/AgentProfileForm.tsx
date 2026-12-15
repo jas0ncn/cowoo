@@ -29,10 +29,8 @@ export function AgentProfileForm({
   const { t } = useTranslation()
   const formId = useId()
   const [nameTouched, setNameTouched] = useState(false)
-  const [uploading, setUploading] = useState(false)
   const profile = useAgentProfile(projectId, agentId, close)
-  const { original, isManager, name, ready, saving, selectedEngine, dirty } = profile
-  const busy = saving || uploading
+  const { original, isManager, name, ready, saving: busy, selectedEngine, dirty } = profile
   useEffect(() => onBusyChange(busy), [onBusyChange, busy])
   useEffect(() => onDirtyChange?.(dirty), [onDirtyChange, dirty])
 
@@ -105,7 +103,6 @@ export function AgentProfileForm({
               agent={{ id: agentId ?? '', scope: original?.scope ?? 'project', name }}
               avatar={profile.avatar}
               onChange={profile.setAvatar}
-              onLoading={setUploading}
             />
             <div className="min-w-0 flex-1 space-y-3">
               <FormField label={t('agent.nameLabel')} htmlFor={`${formId}-name`}>
@@ -157,7 +154,7 @@ export function AgentProfileForm({
       {agentId ? (
         <AgentProfileSaveBar
           dirty={dirty}
-          saving={saving}
+          saving={busy}
           canSave={canSave}
           error={error}
           onDiscard={profile.discard}

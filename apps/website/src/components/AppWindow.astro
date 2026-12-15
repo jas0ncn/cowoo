@@ -77,10 +77,10 @@ const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idl
       </div>
       <div class="w-body">
         <div class="w-agents">
-          <span class="w-slot"><Avatar size="sm" tone="blue" name="Lead" text="L" /></span>
-          <span class="w-slot"><Avatar size="sm" tone="green" name={AGENTS.research} /></span>
-          <span class="w-slot"><Avatar size="sm" tone="orange" name={AGENTS.product} /></span>
-          <span class="w-slot"><Avatar size="sm" tone="purple" name={AGENTS.ops} /></span>
+          <span class="w-slot"><Avatar size="sm" tone="blue" /></span>
+          <span class="w-slot"><Avatar size="sm" tone="green" /></span>
+          <span class="w-slot"><Avatar size="sm" tone="orange" /></span>
+          <span class="w-slot"><Avatar size="sm" tone="purple" /></span>
           <span class="w-slot add"><Icon name="plus" /></span>
         </div>
         <ul class="w-threads">
@@ -96,7 +96,7 @@ const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idl
                     <span>{thread.preview}</span>
                     <span class="w-stack">
                       {thread.avatars.map((agent) => (
-                        <Avatar size="xs" tone={agent.tone} name={agent.name} />
+                        <Avatar size="xs" tone={agent.tone} />
                       ))}
                     </span>
                   </span>

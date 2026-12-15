@@ -45,7 +45,10 @@ export function createInitialAgentProfileState(
   return {
     assignManager: false,
     name: original?.name ?? '',
-    avatar: readAvatarAppearance(original?.config.avatar),
+    avatar: readAvatarAppearance(
+      original?.config.avatar,
+      isNew ? crypto.randomUUID() : original?.id
+    ),
     engine: original?.engine,
     model: original?.model ?? null,
     reasoning: original?.reasoning ?? null,
@@ -92,7 +95,7 @@ export function agentProfileReducer(
 function profileFields(data: ProfileMemory) {
   return {
     name: data.agent.name,
-    avatar: readAvatarAppearance(data.agent.config.avatar),
+    avatar: readAvatarAppearance(data.agent.config.avatar, data.agent.id),
     engine: data.agent.engine,
     model: data.agent.model,
     reasoning: data.agent.reasoning ?? null,
@@ -100,6 +103,18 @@ function profileFields(data: ProfileMemory) {
     identity: data.identityMd,
     scope: data.agent.scopeSummary
   }
+}
+
+function avatarChanged(avatar: AvatarAppearance, saved: AvatarAppearance): boolean {
+  return avatar.shape !== saved.shape || avatar.tone !== saved.tone
+}
+
+// Leave legacy thumbnails intact when saving unrelated profile changes.
+export function avatarForSave(avatar: AvatarAppearance, previous?: Agent) {
+  if (!previous) return avatar
+
+  const saved = readAvatarAppearance(previous.config.avatar, previous.id)
+  return avatarChanged(avatar, saved) ? avatar : undefined
 }
 
 // Memory autosaves independently, so it never counts toward unsaved profile changes.
@@ -112,7 +127,7 @@ export function isProfileDirty(
   const saved = profileFields(baseline)
   return (
     state.name !== saved.name ||
-    JSON.stringify(state.avatar) !== JSON.stringify(saved.avatar) ||
+    avatarChanged(state.avatar, saved.avatar) ||
     state.engine !== saved.engine ||
     state.model !== saved.model ||
     JSON.stringify(state.reasoning) !== JSON.stringify(saved.reasoning) ||

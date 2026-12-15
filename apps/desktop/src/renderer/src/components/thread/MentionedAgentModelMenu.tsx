@@ -4,7 +4,7 @@ import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { ModelPickerContent } from '@/components/agents/ModelPickerContent'
 import { modelReasoningControl } from '@/components/agents/model-reasoning'
-import { AgentAvatar } from '@/components/sidebar/AgentAvatar'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import {
   composerReasoningModel,
@@ -66,7 +66,7 @@ function AgentOptionDropdown({
           aria-label={`@${agent.name}`}
           className="h-7 max-w-36 gap-1.5 px-2 text-[13px] font-medium text-muted-foreground hover:text-foreground"
         >
-          <AgentAvatar agent={agent} className="size-4 shrink-0 text-[9px]" />
+          <AgentAvatar agent={agent} className="size-4 shrink-0" />
           <span className="truncate">{agent.name}</span>
           <ChevronDown className="size-3 shrink-0 opacity-70" />
         </Button>

@@ -45,9 +45,18 @@ it('lists global, project and archived agents through the authenticated director
       ])
     )
 
+    const avatar = { shape: 'pyramid', tone: 0 }
+    const update = await fetch(`${url}/${manager.id}`, {
+      method: 'PATCH',
+      headers: { ...auth.headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar })
+    })
+    expect(update.status).toBe(200)
+
     const active = await fetch(`${url}?includeArchived=false`, auth)
     const payload = (await active.json()) as { agents: Agent[] }
     expect(active.ok).toBe(true)
+    expect(payload.agents.find((agent) => agent.id === manager.id)?.config.avatar).toEqual(avatar)
     expect(payload.agents.map((agent) => agent.id)).toContain(manager.id)
     expect(payload.agents.map((agent) => agent.id)).not.toContain(archived.id)
   } finally {

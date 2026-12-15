@@ -763,6 +763,14 @@
     "add": "Tambah",
     "remove": "Hapus"
   },
+  "avatarShapes": {
+    "dome": "Kubah",
+    "cube": "Kubus",
+    "prism": "Prisma segitiga",
+    "cylinder": "Silinder",
+    "pyramid": "Piramida",
+    "sphere": "Bola"
+  },
   "avatarColors": {
     "blue": "Biru",
     "green": "Hijau",
@@ -787,11 +795,6 @@
     "noDirectHistory": "Agen ini tidak memiliki riwayat obrolan langsung.",
     "historyLoadError": "Tidak dapat memuat riwayat obrolan langsung.",
     "nameFormat": "Gunakan 1–40 karakter berupa huruf (A–Z), angka, spasi, tanda hubung, atau garis bawah.",
-    "uploadAvatar": "Unggah gambar avatar",
-    "useTextAvatar": "Gunakan avatar teks",
-    "avatarText": "Teks avatar",
-    "avatarTextLimit": "Maksimal {{count}} karakter",
-    "avatarFileError": "Pilih gambar PNG, JPEG, atau WebP dengan ukuran hingga 8 MB.",
     "profileDocuments": "Dokumen agen",
     "scopeUnset": "Belum ada tanggung jawab yang ditetapkan.",
     "configure": "Atur",

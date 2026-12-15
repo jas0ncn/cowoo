@@ -23,7 +23,7 @@ const a = useAppStrings(locale)
   {turns.map(({ name, tone, seconds, summary, expandable }) => (
     <div class="ch-active">
       <div class="ch-identity">
-        <Avatar name={name} tone={tone} size="xs" />
+        <Avatar working tone={tone} size="xs" />
         <b class:list={['ch-name', tone]}>{name}</b>
       </div>
       <div class="ch-fold">
