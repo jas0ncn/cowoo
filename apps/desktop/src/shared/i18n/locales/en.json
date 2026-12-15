@@ -322,9 +322,7 @@
     "archivedReadOnlyHint": "This thread is archived. Worktrees are preserved on disk and locked in read-only mode. Unarchive to modify."
   },
   "diff": {
-    "toggleButton": "Diff",
-    "toggleTooltip": "Open changes for this conversation",
-    "title": "Changes",
+    "title": "Git Changes",
     "refresh": "Refresh diff",
     "loading": "Scanning repositories...",
     "cleanTitle": "Working tree is clean",
@@ -402,7 +400,7 @@
     "askRepo": "Ask about repository changes",
     "quoteAgentGroup": "Add group changes to composer",
     "askAgentGroup": "Ask about group changes",
-    "pendingDirectChatHint": "Send a first message to view changes for this chat",
+    "pendingDirectChatHint": "Send a first message to view Git changes for this chat",
     "currentAgentBadge": "Current",
     "originCurrentDirect": "This direct chat",
     "originSourceTooltip": "From: {{source}}"

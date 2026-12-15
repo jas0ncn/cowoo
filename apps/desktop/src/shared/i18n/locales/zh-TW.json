@@ -322,9 +322,7 @@
     "archivedReadOnlyHint": "此對話已封存，Git Worktree 保留於磁碟並鎖定為唯讀模式。取消封存後即可修改。"
   },
   "diff": {
-    "toggleButton": "變更",
-    "toggleTooltip": "檢視目前對話的程式碼變更",
-    "title": "變更",
+    "title": "Git 變更",
     "refresh": "重新整理變更",
     "loading": "正在掃描儲存庫…",
     "cleanTitle": "工作目錄很乾淨",
@@ -402,7 +400,7 @@
     "askRepo": "針對儲存庫變更提問",
     "quoteAgentGroup": "將該分組變更加入輸入框",
     "askAgentGroup": "針對該分組變更提問",
-    "pendingDirectChatHint": "傳送首則訊息後即可檢視目前對話變更",
+    "pendingDirectChatHint": "傳送首則訊息後即可檢視目前對話的 Git 變更",
     "currentAgentBadge": "目前",
     "originCurrentDirect": "目前私訊",
     "originSourceTooltip": "來源：{{source}}"

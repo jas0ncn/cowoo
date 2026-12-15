@@ -133,7 +133,7 @@ export function FloatingGitChanges({
           aria-hidden={!visible}
           data-pinned={effectivePinned}
           data-open={visible}
-          aria-label={t('diff.title', 'Changes')}
+          aria-label={t('diff.title', 'Git Changes')}
           onFocusCapture={onDrawerFocusCapture}
           onBlurCapture={onDrawerBlurCapture}
           onPointerDownCapture={onDrawerPointerDownCapture}

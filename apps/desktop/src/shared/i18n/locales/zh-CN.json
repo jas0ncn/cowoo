@@ -322,9 +322,7 @@
     "archivedReadOnlyHint": "此会话已归档，Git Worktree 已保留在磁盘并锁定为只读状态。取消归档后可修改。"
   },
   "diff": {
-    "toggleButton": "变更",
-    "toggleTooltip": "查看当前会话的代码变更",
-    "title": "变更",
+    "title": "Git 变更",
     "refresh": "刷新变更",
     "loading": "正在扫描仓库…",
     "cleanTitle": "工作区很干净",
@@ -402,7 +400,7 @@
     "askRepo": "针对仓库变更提问",
     "quoteAgentGroup": "将该分组变更加入输入框",
     "askAgentGroup": "针对该分组变更提问",
-    "pendingDirectChatHint": "发送首条消息后可查看当前会话变更",
+    "pendingDirectChatHint": "发送首条消息后可查看当前会话的 Git 变更",
     "currentAgentBadge": "当前",
     "originCurrentDirect": "当前私聊",
     "originSourceTooltip": "来源：{{source}}"

@@ -79,7 +79,7 @@ export function WorkspaceToolsHome({
           </span>
         )}
       </span>
-      <span>{t('diff.title')}</span>
+      <span>{t('diff.title', 'Git Changes')}</span>
     </Button>
   )
 

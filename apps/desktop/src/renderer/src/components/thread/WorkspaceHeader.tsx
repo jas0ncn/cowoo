@@ -167,7 +167,7 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
                     className="data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
                   >
                     <FileDiff className="size-3" />
-                    <span>{t('diff.toggleButton', 'Diff')}</span>
+                    <span>{t('diff.title', 'Git Changes')}</span>
                     {totalChanges > 0 && (
                       <span className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold tabular-nums text-primary-foreground">
                         {totalChanges}
@@ -175,9 +175,7 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
                     )}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  {t('diff.toggleTooltip', 'Open changes for this conversation')}
-                </TooltipContent>
+                <TooltipContent side="bottom">{t('diff.title', 'Git Changes')}</TooltipContent>
               </Tooltip>
             )}
 

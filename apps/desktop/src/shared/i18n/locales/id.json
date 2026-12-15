@@ -322,9 +322,7 @@
     "archivedReadOnlyHint": "Utas ini diarsipkan. Worktree tetap tersimpan di disk dalam mode hanya baca. Batalkan arsip untuk mengubah."
   },
   "diff": {
-    "toggleButton": "Perbedaan",
-    "toggleTooltip": "Buka perubahan untuk percakapan ini",
-    "title": "Perubahan",
+    "title": "Perubahan Git",
     "refresh": "Segarkan tampilan perbedaan",
     "loading": "Memindai repositori…",
     "cleanTitle": "Worktree bersih",
@@ -402,7 +400,7 @@
     "askRepo": "Tanyakan tentang perubahan repositori",
     "quoteAgentGroup": "Tambahkan perubahan grup ke kolom pesan",
     "askAgentGroup": "Tanyakan tentang perubahan grup",
-    "pendingDirectChatHint": "Kirim pesan pertama untuk melihat perubahan pada obrolan ini",
+    "pendingDirectChatHint": "Kirim pesan pertama untuk melihat perubahan Git pada obrolan ini",
     "currentAgentBadge": "Saat ini",
     "originCurrentDirect": "Obrolan langsung ini",
     "originSourceTooltip": "Dari: {{source}}"

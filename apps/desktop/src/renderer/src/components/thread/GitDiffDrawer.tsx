@@ -94,7 +94,7 @@ export function GitDiffDrawer({ projectId, threadId, open }: GitDiffDrawerProps)
         <div className="flex items-center gap-2">
           <FileDiff className="size-3.5 text-muted-foreground" />
           <span className="text-[13px] font-semibold text-foreground">
-            {t('diff.title', 'Changes')}
+            {t('diff.title', 'Git Changes')}
           </span>
           {diff && <Badge variant="neutral">{diff.totalFiles}</Badge>}
         </div>

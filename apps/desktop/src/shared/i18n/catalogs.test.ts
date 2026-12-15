@@ -29,6 +29,7 @@ describe('desktop translations', () => {
       const catalog = await desktopCatalogOptions.loadCatalog(locale)
       expect(catalog).toBeDefined()
       if (!catalog) throw new Error(`Missing catalog for ${locale}`)
+      expect(catalog.diff.title).toContain('Git')
 
       const expected = catalogEntries(en)
       const pluralKeys = expected.filter(({ key }) => key.endsWith('_other'))

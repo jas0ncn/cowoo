@@ -28,7 +28,7 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
     tab.kind === 'agent'
       ? (name ?? t('agent.configure'))
       : tab.kind === 'changes'
-        ? t('diff.title')
+        ? t('diff.title', 'Git Changes')
         : tab.kind === 'browser'
           ? tab.title || formatBrowserDisplayHost(tab.url).host
           : ((tab.kind === 'file' ? tab.displayName : undefined) ??

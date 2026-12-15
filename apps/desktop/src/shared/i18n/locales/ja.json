@@ -322,9 +322,7 @@
     "archivedReadOnlyHint": "このスレッドはアーカイブ済みです。Worktree はディスク上に保持され、読み取り専用でロックされています。変更するにはアーカイブを解除してください。"
   },
   "diff": {
-    "toggleButton": "差分",
-    "toggleTooltip": "この会話の変更を開く",
-    "title": "変更",
+    "title": "Git の変更",
     "refresh": "差分を更新",
     "loading": "リポジトリを確認中…",
     "cleanTitle": "作業ツリーに変更はありません",
@@ -402,7 +400,7 @@
     "askRepo": "リポジトリの変更について質問",
     "quoteAgentGroup": "グループの変更を入力欄に追加",
     "askAgentGroup": "グループの変更について質問",
-    "pendingDirectChatHint": "最初のメッセージを送信すると、このチャットの変更を表示できます",
+    "pendingDirectChatHint": "最初のメッセージを送信すると、このチャットの Git の変更を表示できます",
     "currentAgentBadge": "現在",
     "originCurrentDirect": "このダイレクト",
     "originSourceTooltip": "出典：{{source}}"

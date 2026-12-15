@@ -332,9 +332,7 @@
     "archivedReadOnlyHint": "Este hilo está archivado. Los worktrees se conservan en disco en modo de solo lectura. Desarchívalo para modificarlos."
   },
   "diff": {
-    "toggleButton": "Diferencias",
-    "toggleTooltip": "Abrir los cambios de esta conversación",
-    "title": "Cambios",
+    "title": "Cambios de Git",
     "refresh": "Actualizar diferencias",
     "loading": "Analizando repositorios…",
     "cleanTitle": "El árbol de trabajo está limpio",
@@ -412,7 +410,7 @@
     "askRepo": "Preguntar sobre los cambios del repositorio",
     "quoteAgentGroup": "Añadir cambios del grupo al compositor",
     "askAgentGroup": "Preguntar sobre los cambios del grupo",
-    "pendingDirectChatHint": "Envía un primer mensaje para ver los cambios de este chat",
+    "pendingDirectChatHint": "Envía un primer mensaje para ver los cambios de Git de este chat",
     "currentAgentBadge": "Actual",
     "originCurrentDirect": "Este chat directo",
     "originSourceTooltip": "Origen: {{source}}"

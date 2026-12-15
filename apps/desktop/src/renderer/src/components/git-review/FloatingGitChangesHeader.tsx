@@ -36,7 +36,7 @@ export function FloatingGitChangesHeader({
     <div className="shrink-0 border-b border-border">
       <div className="flex h-[30px] items-center justify-between px-2 text-xs text-muted-foreground">
         <span className="truncate font-medium text-foreground">
-          {t('diff.title', 'Changes')}
+          {t('diff.title', 'Git Changes')}
           {hasStatus && (
             <span className="ml-1 font-normal text-muted-foreground">
               ({totalFiles}

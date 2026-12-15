@@ -33,8 +33,8 @@ export function FloatingGitChangesTrigger({
       ref={triggerRef}
       size={totalFiles > 0 ? 'xs' : 'icon-sm'}
       variant="ghost"
-      title={isPendingDirect ? undefined : t('diff.title', 'Changes')}
-      aria-label={t('diff.title', 'Changes')}
+      title={isPendingDirect ? undefined : t('diff.title', 'Git Changes')}
+      aria-label={t('diff.title', 'Git Changes')}
       aria-expanded={visible}
       aria-controls={FLOATING_CHANGES_ID}
       data-active={visible}
@@ -59,7 +59,7 @@ export function FloatingGitChangesTrigger({
         <span className="inline-flex">{button}</span>
       </TooltipTrigger>
       <TooltipContent side="bottom">
-        {t('diff.pendingDirectChatHint', 'Send a first message to view changes for this chat')}
+        {t('diff.pendingDirectChatHint', 'Send a first message to view Git changes for this chat')}
       </TooltipContent>
     </Tooltip>
   )
