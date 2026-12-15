@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { WorkspaceCountBadge } from '@/components/ui/workspace-count-badge'
 import {
   dismissArtifact,
   fetchArtifacts,
@@ -52,6 +53,7 @@ export function FloatingArtifactsDrawer({
   const layout = useArtifactsDrawerLayout(open)
   const trigger = useRef<HTMLButtonElement>(null)
   const { data } = snapshot ?? {}
+  const badge = pendingDirect ? 0 : (snapshot?.badge ?? 0)
   const turns = useMemo(
     () => filterArtifactTimeline(data?.turns ?? [], category, member, query),
     [data, category, member, query]
@@ -85,22 +87,19 @@ export function FloatingArtifactsDrawer({
   const button = (
     <Button
       ref={trigger}
-      size="icon-sm"
+      size={badge > 0 ? 'xs' : 'icon-sm'}
       variant="ghost"
       disabled={!threadId || pendingDirect}
       title={t('artifacts.title')}
       aria-label={t('artifacts.title')}
       aria-controls={ARTIFACTS_DRAWER_ID}
       aria-expanded={open}
-      className="relative titlebar-no-drag"
+      data-active={open}
+      className="titlebar-no-drag gap-1 data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
       onClick={() => setDrawer(open ? null : 'artifacts')}
     >
-      <Layers3 />
-      {!pendingDirect && !!snapshot?.badge && (
-        <span className="absolute -top-0.5 -right-0.5 min-w-3 rounded-full bg-primary px-0.5 text-[8px] leading-3 text-primary-foreground">
-          {snapshot.badge > 99 ? '99+' : snapshot.badge}
-        </span>
-      )}
+      <Layers3 className="size-3.5" />
+      <WorkspaceCountBadge count={badge} />
     </Button>
   )
 

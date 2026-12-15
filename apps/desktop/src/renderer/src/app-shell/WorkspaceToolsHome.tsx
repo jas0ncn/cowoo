@@ -8,6 +8,7 @@ import { FLOATING_FILE_TREE_ID } from '@/components/files/FloatingFileTree'
 import { FLOATING_CHANGES_ID } from '@/components/git-review/FloatingGitChanges'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { WorkspaceCountBadge } from '@/components/ui/workspace-count-badge'
 import { cn } from '@/lib/class-names'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -73,10 +74,8 @@ export function WorkspaceToolsHome({
     >
       <span className="flex w-full items-center justify-between gap-2">
         <FileDiff />
-        {isDirectChat && !isPendingDirect && changesCount > 0 && (
-          <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums text-brand-text">
-            {changesCount}
-          </span>
+        {isDirectChat && !isPendingDirect && (
+          <WorkspaceCountBadge count={changesCount} variant="home" />
         )}
       </span>
       <span>{t('diff.title', 'Git Changes')}</span>
@@ -93,11 +92,7 @@ export function WorkspaceToolsHome({
     >
       <span className="flex w-full items-center justify-between gap-2">
         <Layers3 />
-        {!!artifacts && (
-          <span className="rounded-full bg-brand-soft px-1.5 text-[10px] font-semibold text-brand-text">
-            {artifacts}
-          </span>
-        )}
+        <WorkspaceCountBadge count={artifacts} variant="home" />
       </span>
       {t('artifacts.title')}
     </Button>
