@@ -1,0 +1,106 @@
+# Thread Discussions (Discuss)
+
+> **Purpose**: Defines the product model, behavioral contracts, guardrails, and timeline UX for internal multi-agent discussions inside a Cowoo task thread.
+
+A **thread discussion** lets teammates collaborate privately behind a single timeline card before surfacing one clear conclusion to the user. Instead of flooding the public transcript with dozens of intermediate back-and-forth handoffs, agents coordinate asynchronously via peer-to-peer messages inside the discussion, remain inspectable on demand while active, and atomically publish a single final summary when the discussion closes.
+
+```mermaid
+flowchart LR
+  Trigger["Multi-Agent Task\n(3+ Teammates)"] --> Start["start_discussion\n(Open Single Active Group)"]
+  Start --> Peer["send_to_peer\n(Async P2P & Auto-Join)"]
+  Peer -->|"Need User Input"| UserMsg["send_message\n(Pauses Heartbeat)"]
+  UserMsg -->|"User Replies"| Peer
+  Peer -->|"All Idle & Not Waiting"| Heartbeat["Stall Heartbeat\n(Wakes Initiator)"]
+  Heartbeat --> Peer
+  Peer -->|"Work Complete"| Close["close_discussion({ summary })\n(Atomic Close + Purge P2P)"]
+  Close --> Timeline["Single Final Summary\non Public Transcript"]
+```
+
+---
+
+## 1. Motivation & Core Product Model
+
+1. **Solving Timeline Noise Without Splitting Context**:
+   * In a busy task thread with three or more active agents, public handoffs quickly overwhelm the conversation timeline, burying questions that need human input and obscuring the final answer.
+   * A thread discussion folds intermediate teammate coordination into a dedicated **Discussion Card** on the timeline while preserving the user's shared thread workspace and each agent's existing thread session.
+2. **Task-Thread Scoped & Single Active Group**:
+   * Discussions are available only in active **task threads** (never in direct chats, hidden threads, or archived threads).
+   * At most **one non-closed discussion** may exist in a thread at any given time. Because only one discussion can be active per thread, agent tools operate implicitly on the thread's active discussion without juggling discussion identifiers.
+3. **Shared Sessions (No Session Isolation)**:
+   * Participation in a discussion does not fork or isolate an agent's underlying engine session. Each teammate continues using its existing per-`(thread, agent)` session so it retains full context of the thread, files, and earlier user instructions.
+4. **Dynamic Membership & Lightweight Initiator**:
+   * Any agent in a task thread may start a discussion (recommended whenever **3 or more agents** need to collaborate, though two-agent reviews may also use it).
+   * Sending a peer message to any project teammate outside the current group automatically brings that teammate into the discussion.
+   * The agent that opens the discussion is recorded as the **initiator** without privileged permissions: any participant may invite teammates or close the discussion. The initiator role exists solely as the default target for stall-recovery heartbeats.
+
+---
+
+## 2. Discussion Lifecycle & Agent Tools
+
+When inside an active task thread turn, agents have four discussion tools alongside `send_message`:
+
+1. **`start_discussion({ topic, participants? })`**:
+   * Opens a discussion in the current thread with a short topic and optional initial teammate names, returning the active discussion metadata.
+   * Idempotent: if an active discussion already exists in the thread, calling `start_discussion` joins the caller and returns the existing discussion without creating a duplicate.
+   * Opening a discussion does not automatically wake listed teammates; work begins when messages are sent via `send_to_peer`.
+2. **`send_to_peer({ to_agent, message })`**:
+   * Sends an asynchronous peer-to-peer message to another active teammate in the same project. Self-directed or unknown targets are rejected.
+   * Automatically adds both sender and recipient to the discussion roster if not already present, immediately returns delivery confirmation without blocking the sender's turn, and queues the recipient's turn if the recipient is busy.
+   * Internal P2P messages never appear as top-level public messages in the thread timeline.
+3. **`read_discussion({ before?, limit? })`**:
+   * Reads recent internal P2P messages and current live working teammates for the active (non-closed) discussion.
+   * Enables newly added teammates and heartbeat-resumed agents to catch up on internal context before replying or closing.
+4. **`close_discussion({ summary })`** *(Atomic Close & Single Summary)*:
+   * Any participant may call `close_discussion` with the final user-facing summary once the group's work is complete.
+   * Closing and publishing are **atomic and first-caller-wins**: the first member to close transitions the discussion to `closed`, publishes its `summary` once as a formal public message on the thread timeline, cancels remaining queued P2P deliveries and heartbeat timers, and purges internal P2P records.
+   * Any concurrent or subsequent `close_discussion` call by another teammate receives an `already_closed` confirmation without publishing a duplicate summary.
+5. **Preserving `send_message` for Human Communication**:
+   * Whenever an agent needs to ask the user a question, request clarification, or share an urgent user-facing update during an open discussion, it continues to use `send_message` directly.
+
+---
+
+## 3. Ephemeral Storage & Live Peek Visibility
+
+* **Inspectable While Active**:
+  * While a discussion is open, internal P2P messages are held transiently so teammates can catch up, daemon restarts can resume queued deliveries, and the user can click the Discussion Card to **peek** at the live read-only peer conversation (`Sender → Recipient`).
+* **Purged Upon Close**:
+  * As soon as `close_discussion` completes (or the user force-closes the discussion), all internal P2P message bodies are permanently deleted from Cowoo storage and cleared from the client peek drawer.
+  * Only lightweight card metadata (topic, participating agents, duration, internal message count, and the link to the final public summary message) remains on the timeline.
+
+---
+
+## 4. Stall-Recovery Heartbeat & Human-Waiting Semantics
+
+To prevent an unfinished discussion from stalling silently when an agent crashes, aborts, or forgets to pass the baton:
+
+* **Stall Detection**:
+  * Whenever a turn finishes in a thread with an open discussion, Cowoo checks whether all teammates are idle, no P2P or handoff deliveries are queued, no permission or guard prompt is pending, and the discussion is not waiting for the user.
+  * After a short debounce delay (20 seconds), Cowoo triggers a **stall heartbeat** that wakes the discussion initiator (falling back to the most recently active participant if the initiator is archived or unavailable) with instructions to inspect `read_discussion` and either continue delegating via `send_to_peer`, ask the user via `send_message`, or wrap up via `close_discussion`.
+* **Human-Waiting Pause**:
+  * If a participant uses `send_message` to address the user directly (without handing off to another agent), or if an execution pauses on a pending permission or guard confirmation, the discussion transitions to a **waiting for you** state and suspends heartbeat wake-ups until the user responds.
+* **Bounded Retries & Restart Recovery**:
+  * Stall heartbeats are capped (maximum **3** consecutive automated nudges) to avoid runaway token spend; if the group still stalls afterward, Cowoo pauses automatic wake-ups and surfaces the status for user intervention.
+  * On daemon restart, any active discussions automatically drain pending queued P2P messages or resume stall-heartbeat scheduling.
+
+---
+
+## 5. Safety Guardrails & User Controls
+
+* **Anti-Loop Rate Guardrails**:
+  * Internal `send_to_peer` exchanges share Cowoo's consecutive pair sliding-window guard (`1m <= 4`, `10m <= 8`, `1h <= 16` per unordered agent pair since the last human message) plus a per-discussion P2P message cap (**30** messages).
+  * When a guardrail triggers, P2P delivery pauses (`paused_guard`) and the Discussion Card surfaces inline controls allowing the user to **Approve & Continue** or **Request Summary**.
+* **User Intervention at Any Time**:
+  * **Peek**: Expand or collapse the live read-only peer feed while the discussion is active.
+  * **Interject**: Send a normal message in the thread composer (resetting wait/heartbeat counters).
+  * **Request Summary**: Ask an active teammate to wrap up immediately via `close_discussion`.
+  * **Stop / Force Close**: Abort active discussion turns, close the discussion, and purge internal P2P messages without waiting for a summary.
+
+---
+
+## 6. Timeline Presentation
+
+* **Active Discussion Card**:
+  * Displays the discussion topic, status indicator (discussing / waiting for you / paused by guard), elapsed duration, internal message count, and a row of live `AgentAvatar` characters for all participants reflecting each agent's real-time state (`thinking`, `working`, `waiting`, or `idle`) alongside the latest brief activity line.
+  * Provides an expandable read-only peek drawer and quick actions (Peek, Request Summary, Stop).
+* **Closed Discussion Card**:
+  * Collapses into a compact completion bar showing the topic, stacked participant avatars, total duration, and internal exchange count, paired immediately below with the single public summary message delivered by the closing representative.
