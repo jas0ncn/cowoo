@@ -10,3 +10,4 @@ export const WINDOWS_PREVIEW = {
 export const GITHUB_URL = 'https://github.com/jas0ncn/cowoo'
 export const PRONUNCIATION_AUDIO = '/cowoo-pronunciation.mp3'
 export const APP_ICON = '/cowoo-icon.png'
+export const BRAND_LOGO = '/cowoo-logo.webp'

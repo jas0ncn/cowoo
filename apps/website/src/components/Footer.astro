@@ -1,5 +1,5 @@
 ---
-import { APP_ICON } from '../site'
+import { BRAND_LOGO } from '../site'
 import { localePath } from '../i18n/config'
 import { useTranslations } from '../i18n/messages'
 
@@ -12,6 +12,6 @@ const t = useTranslations(locale)
 ---
 
 <footer>
-  <span class="brand"><img src={APP_ICON} alt="" width="20" height="20" />Cowoo</span>
+  <span class="brand"><img src={BRAND_LOGO} alt="" width="48" height="22" />Cowoo</span>
   <a id="code-signing-policy" href={localePath(locale, 'code-signing')}>{t('windows.policy.title')}</a>
 </footer>

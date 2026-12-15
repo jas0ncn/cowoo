@@ -62,8 +62,8 @@ html.js .nav:not(.scrolled) {
   letter-spacing: -0.01em;
 }
 .brand img {
-  width: 24px;
-  height: 24px;
+  width: 56px;
+  height: auto;
 }
 .brand-group {
   display: flex;
@@ -601,8 +601,8 @@ footer .brand {
   color: var(--foreground);
 }
 footer .brand img {
-  width: 20px;
-  height: 20px;
+  width: 48px;
+  height: auto;
 }
 footer a {
   text-align: right;
@@ -701,5 +701,16 @@ footer a:hover {
   }
   .nav nav:not(:has(.nav-download)) {
     display: none;
+  }
+}
+
+@media (max-width: 350px) {
+  .brand-group,
+  .nav .brand {
+    gap: 4px;
+  }
+  .nav .brand img {
+    width: calc(100vw - 286px);
+    max-width: 56px;
   }
 }
