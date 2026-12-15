@@ -2,6 +2,7 @@ import { ContextMenu } from 'radix-ui'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserOcclusionGuard } from '@/state/browser-occlusion'
+import { getDesktopPlatform, isDesktopFileManagerAvailable } from './file-manager-labels'
 import { useOpenInFileManager } from './use-open-in-file-manager'
 import type { BrowserWorkspace } from './use-workspace-file-request'
 
@@ -16,10 +17,9 @@ export function WorkspaceFileLinkMenu({
 }) {
   const { t } = useTranslation()
   const openInFileManager = useOpenInFileManager()
-  const desktop = window.cowooDesktop
-  if (!desktop) return children
+  if (!isDesktopFileManagerAvailable()) return children
 
-  const platform = desktop.platform
+  const platform = getDesktopPlatform()
   const label =
     platform === 'darwin'
       ? t('settings.skillsRevealMac', 'Reveal in Finder')

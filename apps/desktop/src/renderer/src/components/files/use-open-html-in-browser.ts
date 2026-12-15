@@ -7,7 +7,6 @@ import { useCallback } from 'react'
 import { DaemonRequestError, daemonFetch } from '@/lib/daemon-client'
 import { useFileManagerToastStore } from '@/state/file-manager-toast-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { isDesktopHtmlBrowserAvailable } from './html-browser-labels'
 import type { BrowserWorkspace } from './use-workspace-file-request'
 
 export interface OpenHtmlInBrowserInput {
@@ -34,7 +33,8 @@ function classifyDaemonError(error: unknown): LocalHtmlBrowserOpenErrorCode {
 
 export function useOpenHtmlInBrowser() {
   return useCallback(async (input: OpenHtmlInBrowserInput): Promise<LocalHtmlBrowserOpenResult> => {
-    if (!isDesktopHtmlBrowserAvailable()) {
+    const openHtmlInBrowser = window.cowooDesktop?.openHtmlInBrowser
+    if (!openHtmlInBrowser) {
       return { ok: false, code: 'open_failed' }
     }
 
@@ -62,7 +62,7 @@ export function useOpenHtmlInBrowser() {
     }
 
     try {
-      const result = await window.cowooDesktop!.openHtmlInBrowser({
+      const result = await openHtmlInBrowser({
         path: targetPath,
         ...(input.search ? { search: input.search } : {}),
         ...(input.hash ? { hash: input.hash } : {})

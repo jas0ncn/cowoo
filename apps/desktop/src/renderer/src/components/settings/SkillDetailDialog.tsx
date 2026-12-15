@@ -105,7 +105,7 @@ export function SkillDetailDialog({
   function handleReveal() {
     if (!skill) return
     setMenuOpen(false)
-    void window.cowooDesktop?.revealInFileManager(skill.path)
+    void window.cowooDesktop?.revealInFileManager?.(skill.path)
   }
 
   async function handleCopyMarkdown() {

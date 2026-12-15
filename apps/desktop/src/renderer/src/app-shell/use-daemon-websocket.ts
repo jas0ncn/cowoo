@@ -26,7 +26,8 @@ export function useDaemonWebSocket(
         return
       }
       const ws = new WebSocket(
-        `ws://${daemon.host}:${daemon.port}/ws?token=${encodeURIComponent(daemon.token)}`
+        window.cowooDesktop?.getDaemonWebSocketUrl?.() ??
+          `ws://${daemon.host}:${daemon.port}/ws?token=${encodeURIComponent(daemon.token)}`
       )
       socket = ws
       let malformedFrameReported = false

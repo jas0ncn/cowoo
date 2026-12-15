@@ -60,7 +60,7 @@ export function BrowserDownloadsDialog({ open, onOpenChange }: BrowserDownloadsD
                       variant="ghost"
                       size="icon-xs"
                       aria-label={t('common.cancel', 'Cancel')}
-                      onClick={() => void window.cowooDesktop?.browser.cancelDownload(item.id)}
+                      onClick={() => void window.cowooDesktop?.browser?.cancelDownload(item.id)}
                     >
                       <X className="size-3.5" />
                     </Button>
@@ -71,7 +71,7 @@ export function BrowserDownloadsDialog({ open, onOpenChange }: BrowserDownloadsD
                       size="icon-xs"
                       aria-label={t('browser.revealFile', 'Show in folder')}
                       title={t('browser.revealFile', 'Show in folder')}
-                      onClick={() => void window.cowooDesktop?.revealInFileManager(item.savePath)}
+                      onClick={() => void window.cowooDesktop?.revealInFileManager?.(item.savePath)}
                     >
                       <FolderOpen className="size-3.5" />
                     </Button>

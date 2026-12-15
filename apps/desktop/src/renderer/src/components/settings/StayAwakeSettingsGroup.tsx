@@ -23,7 +23,8 @@ export function StayAwakeSettingsGroup() {
     }
   }, [bridge])
 
-  if (!bridge?.getStayAwake || !bridge?.setStayAwake) return null
+  const setStayAwake = bridge?.setStayAwake
+  if (!bridge?.getStayAwake || !setStayAwake) return null
 
   const label = t('settings.preventSystemSleep', 'Prevent System Sleep')
   const description = t(
@@ -44,8 +45,7 @@ export function StayAwakeSettingsGroup() {
             onCheckedChange={(next) => {
               if (busy) return
               setBusy(true)
-              void bridge
-                .setStayAwake(next)
+              void setStayAwake(next)
                 .then((state) => setEnabled(state.enabled))
                 .catch(() => undefined)
                 .finally(() => setBusy(false))

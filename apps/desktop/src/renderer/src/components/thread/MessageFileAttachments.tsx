@@ -94,7 +94,7 @@ const MessageFileCard = memo(function MessageFileCard({
       })
       return
     }
-    const ok = await window.cowooDesktop?.revealInFileManager(meta.path)
+    const ok = await window.cowooDesktop?.revealInFileManager?.(meta.path)
     if (!ok) setMissing(true)
   }
 
@@ -105,7 +105,7 @@ const MessageFileCard = memo(function MessageFileCard({
       setMissing(true)
       return
     }
-    const ok = await window.cowooDesktop?.revealInFileManager(meta.path)
+    const ok = await window.cowooDesktop?.revealInFileManager?.(meta.path)
     if (!ok) setMissing(true)
   }
 

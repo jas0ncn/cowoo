@@ -53,7 +53,7 @@ function ProjectEditorBody({
 
   const handleAddFolders = async () => {
     const multiple = workspaceMode === 'worktree'
-    const picked = (await window.cowooDesktop?.pickFolders({ multiple })) ?? []
+    const picked = (await window.cowooDesktop?.pickFolders?.({ multiple })) ?? []
     const daemon = useWorkspaceStore.getState().daemon
     if (picked.length === 0 || !daemon) return
     const existingSet = new Set(repos.map((r) => r.path))

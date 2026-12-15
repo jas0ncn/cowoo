@@ -86,7 +86,7 @@ export function LocalWorkspaceBadgePopover({
             variant="outline"
             size="sm"
             disabled={!fullPath}
-            onClick={() => fullPath && void window.cowooDesktop?.revealInFileManager(fullPath)}
+            onClick={() => fullPath && void window.cowooDesktop?.revealInFileManager?.(fullPath)}
           >
             <ExternalLink className="size-3 text-muted-foreground" />
             <span>{t('localWorkspace.openInFinder', 'Show in Finder')}</span>

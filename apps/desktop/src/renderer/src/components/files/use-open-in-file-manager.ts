@@ -8,7 +8,6 @@ import { useCallback } from 'react'
 import { DaemonRequestError, daemonFetch } from '@/lib/daemon-client'
 import { useFileManagerToastStore } from '@/state/file-manager-toast-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { isDesktopFileManagerAvailable } from './file-manager-labels'
 import type { BrowserWorkspace } from './use-workspace-file-request'
 
 export interface OpenWorkspaceTargetInput {
@@ -33,7 +32,8 @@ function classifyDaemonError(error: unknown): FileManagerOpenErrorCode {
 
 export function useOpenInFileManager() {
   return useCallback(async (input: OpenWorkspaceTargetInput): Promise<FileManagerOpenResult> => {
-    if (!isDesktopFileManagerAvailable()) {
+    const openInFileManager = window.cowooDesktop?.openInFileManager
+    if (!openInFileManager) {
       return { ok: false, code: 'open_failed' }
     }
 
@@ -61,7 +61,7 @@ export function useOpenInFileManager() {
     }
 
     try {
-      const result = await window.cowooDesktop!.openInFileManager({
+      const result = await openInFileManager({
         path: targetPath,
         mode: input.mode
       })

@@ -72,7 +72,7 @@ export function PickThreadDirectoryDialog({
 
   const handleBrowseSystem = async () => {
     const picked =
-      (await window.cowooDesktop?.pickFolders({
+      (await window.cowooDesktop?.pickFolders?.({
         multiple: false,
         ...(rootRepo?.path ? { defaultPath: rootRepo.path } : {})
       })) ?? []

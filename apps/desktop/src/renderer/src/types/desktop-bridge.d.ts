@@ -52,12 +52,13 @@ export interface StayAwakeState {
 export interface CowooDesktopBridge {
   platform: NodeJS.Platform
   getUserHomeDirectory(): Promise<string | null>
+  getDaemonWebSocketUrl?(): string
   getDaemonConnection(): Promise<DaemonRuntimeInfo>
-  exportDaemonLog(): Promise<DaemonLogExportResult>
+  exportDaemonLog?(): Promise<DaemonLogExportResult>
   getUsageSettings(): Promise<UsageSettings>
   setUsageEnabled(enabled: boolean): Promise<UsageSettings>
   recordUsage(event: UsageEvent): void
-  pickFolders(options?: { multiple?: boolean; defaultPath?: string }): Promise<string[]>
+  pickFolders?(options?: { multiple?: boolean; defaultPath?: string }): Promise<string[]>
   setLanguage(language: UiLanguage): Promise<SupportedUiLocale>
   getUpdateState(): Promise<AppUpdateState>
   checkForUpdates(): Promise<AppUpdateState>
@@ -69,9 +70,9 @@ export interface CowooDesktopBridge {
   openExternalUrl(url: string): Promise<void>
   getFilePath(file: File): string
   inspectLocalFiles(paths: readonly string[]): Promise<LocalFileInspection[]>
-  revealInFileManager(path: string): Promise<boolean>
-  openInFileManager(request: FileManagerOpenRequest): Promise<FileManagerOpenResult>
-  openHtmlInBrowser(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
+  revealInFileManager?(path: string): Promise<boolean>
+  openInFileManager?(request: FileManagerOpenRequest): Promise<FileManagerOpenResult>
+  openHtmlInBrowser?(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
   onMacFullScreen(listener: (fullScreen: boolean) => void): () => void
@@ -81,10 +82,10 @@ export interface CowooDesktopBridge {
   onNotificationClicked(listener: (payload: NotificationClick) => void): () => void
   getNotificationPermission(): Promise<NotificationPermissionStatus>
   requestNotificationPermission(): Promise<NotificationPermissionStatus>
-  getStayAwake(): Promise<StayAwakeState>
-  setStayAwake(enabled: boolean): Promise<StayAwakeState>
+  getStayAwake?(): Promise<StayAwakeState>
+  setStayAwake?(enabled: boolean): Promise<StayAwakeState>
   onSystemResume(listener: () => void): () => void
-  browser: {
+  browser?: {
     ensureTab(tabId: string, url: string): Promise<BrowserTabState | null>
     navigate(tabId: string, url: string): Promise<BrowserTabState | null>
     goBack(tabId: string): Promise<void>

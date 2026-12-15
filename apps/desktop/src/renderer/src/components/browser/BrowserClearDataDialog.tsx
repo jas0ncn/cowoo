@@ -39,7 +39,7 @@ export function BrowserClearDataDialog({ open, onOpenChange }: BrowserClearDataD
         await daemonFetch(daemon, '/api/browser/history', { method: 'DELETE' })
       }
       if (selected.cookies || selected.cache || selected.storage) {
-        await window.cowooDesktop?.browser.clearBrowsingData({
+        await window.cowooDesktop?.browser?.clearBrowsingData({
           history: false,
           cookies: selected.cookies,
           cache: selected.cache,
