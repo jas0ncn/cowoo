@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { mentionName, workspaceMentions } from '@cowoo/shared'
+import { mentionName, stripThreadWorkspacePrefix, workspaceMentions } from '@cowoo/shared'
 
 export function engineMentionInput(prompt: string, cwd: string, singleMountName?: string) {
   const skills = new Map<string, { type: 'skill'; name: string; path: string }>()
@@ -12,12 +12,13 @@ export function engineMentionInput(prompt: string, cwd: string, singleMountName?
     text += before
     bytes += Buffer.byteLength(before)
     const name = mentionName(mention)
+    const path = stripThreadWorkspacePrefix(mention.path)
     const filePath =
-      singleMountName && mention.path.startsWith(`${singleMountName}/`)
-        ? mention.path.slice(singleMountName.length + 1)
-        : mention.path === singleMountName
+      singleMountName && path.startsWith(`${singleMountName}/`)
+        ? path.slice(singleMountName.length + 1)
+        : path === singleMountName
           ? '.'
-          : mention.path
+          : path
     const value =
       mention.kind === 'skill'
         ? `[$${name}](${encodeURI(mention.path)})`

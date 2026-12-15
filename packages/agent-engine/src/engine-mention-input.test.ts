@@ -58,3 +58,8 @@ describe('engine mention input', () => {
     )
   })
 })
+
+it('expands virtual thread workspace references relative to the engine cwd', () => {
+  const token = mentionToken({ kind: 'file', path: '__cowoo_workspace__/design/report.md' })
+  expect(engineMentionInput(token, '/workspace', 'repo').text).toBe('@design/report.md')
+})
