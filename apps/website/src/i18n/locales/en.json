@@ -124,8 +124,8 @@
   "more.engine.body": "Use Claude Code, Codex, Antigravity, Cursor, and more with the plans you already pay for. Put each teammate on the agent that suits the job.",
   "more.history.title": "Earlier conversations",
   "more.history.body": "Browse supported sessions from Codex, Claude Code, Cursor, and Antigravity and reference them in a new task.",
-  "more.lang.title": "Speaks your language",
-  "more.lang.body": "Available in {count} languages, with light and dark themes.",
+  "more.connectors.title": "Connectors",
+  "more.connectors.body": "Sync threads and agents with Feishu / Lark — with Slack and Discord coming soon.",
 
   "start.title": "Get started in three steps.",
   "start.1.title": "Download Cowoo",

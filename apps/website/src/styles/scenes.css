@@ -126,14 +126,13 @@
   overflow: hidden;
 }
 .br .w-tabs {
-  background: var(--background);
+  background: var(--sidebar);
 }
 .br-bar {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
   background: var(--background);
 }
 .br-pill {

@@ -124,8 +124,8 @@
   "more.engine.body": "Gunakan Claude Code, Codex, Antigravity, Cursor, dan lainnya dengan paket langganan yang sudah Anda bayar. Pilih agen yang paling cocok untuk setiap rekan satu tim.",
   "more.history.title": "Percakapan sebelumnya",
   "more.history.body": "Telusuri sesi yang didukung dari Codex, Claude Code, Cursor, dan Antigravity, lalu referensikan di tugas baru.",
-  "more.lang.title": "Bicara dalam bahasa Anda",
-  "more.lang.body": "Tersedia dalam {count} bahasa, dengan tema terang dan gelap.",
+  "more.connectors.title": "Konektor",
+  "more.connectors.body": "Sinkronkan utas dan agen dengan Feishu / Lark — Slack dan Discord segera hadir.",
 
   "start.title": "Mulai dalam tiga langkah.",
   "start.1.title": "Unduh Cowoo",

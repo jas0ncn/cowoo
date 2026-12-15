@@ -1,27 +1,35 @@
 /* Design tokens mirror apps/desktop/src/renderer/src/styles/app.css so the site matches the app. */
 :root {
-  --brand: oklch(0.488 0.243 264.376);
-  --primary-foreground: oklch(0.985 0 0);
-  --brand-soft: light-dark(oklch(0.488 0.243 264.376 / 0.075), oklch(0.488 0.243 264.376 / 0.16));
-  --brand-text: light-dark(oklch(0.44 0.243 264.376), oklch(0.75 0.17 264.376));
-  --background: light-dark(oklch(0.995 0 0), oklch(0.145 0 0));
-  --foreground: light-dark(oklch(0.145 0 0), oklch(0.96 0 0));
-  --sidebar: light-dark(oklch(0.972 0 0), oklch(0.175 0 0));
-  --sidebar-foreground: light-dark(oklch(0.19 0 0), oklch(0.91 0 0));
-  --accent: light-dark(oklch(0.945 0 0), oklch(0.24 0 0));
-  --popover: light-dark(oklch(1 0 0), oklch(0.195 0 0));
-  --sidebar-accent: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 9%));
-  --card: light-dark(oklch(1 0 0), oklch(0.188 0 0));
-  --muted: light-dark(oklch(0.958 0 0), oklch(0.228 0 0));
-  --muted-foreground: light-dark(oklch(0.49 0 0), oklch(0.67 0 0));
-  --border: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 6%));
+  --brand: #4169e1;
+  --primary-foreground: #fff;
+  --brand-soft: light-dark(
+    oklch(from var(--brand) l c h / 0.065),
+    oklch(from var(--brand) 0.72 calc(c * 0.85) h / 0.18)
+  );
+  --brand-text: light-dark(
+    oklch(from var(--brand) 0.49 calc(c * 0.92) h),
+    oklch(from var(--brand) 0.8 calc(c * 0.65) h)
+  );
+  --background: light-dark(#ffffff, #1e1e21);
+  --foreground: light-dark(#28282c, #f0f0f3);
+  --sidebar: light-dark(#f8f8f9, #19191c);
+  --sidebar-foreground: light-dark(#38383c, #e6e6ea);
+  --sidebar-accent: light-dark(rgb(37 36 43 / 5%), rgb(245 245 250 / 7%));
+  --card: light-dark(#ffffff, #27272b);
+  --popover: light-dark(#ffffff, #2d2d32);
+  --secondary: light-dark(#f1f1f3, #343439);
+  --muted: light-dark(#f6f6f7, #2e2e33);
+  --muted-foreground: light-dark(#6b6b73, #b5b5bf);
+  --accent: light-dark(#eeeef1, #39393f);
+  --border: light-dark(rgb(37 36 43 / 7.5%), rgb(245 245 250 / 10%));
   --status-ready: light-dark(oklch(0.59 0.175 151), oklch(0.67 0.18 151));
   --status-working: light-dark(oklch(0.72 0.17 75), oklch(0.79 0.165 78));
   --status-attention: light-dark(oklch(0.64 0.205 42), oklch(0.7 0.19 45));
   --destructive: light-dark(oklch(0.577 0.235 27.3), oklch(0.63 0.22 25));
-  --agent-green: light-dark(oklch(0.62 0.16 160), oklch(0.72 0.15 160));
-  --agent-orange: light-dark(oklch(0.64 0.18 42), oklch(0.74 0.16 50));
-  --agent-purple: light-dark(oklch(0.6 0.19 305), oklch(0.72 0.16 305));
+  --agent-blue: light-dark(oklch(0.5 0.16 247), oklch(0.78 0.14 247));
+  --agent-green: light-dark(oklch(0.5 0.16 168), oklch(0.78 0.14 168));
+  --agent-orange: light-dark(oklch(0.5 0.16 70), oklch(0.78 0.14 70));
+  --agent-purple: light-dark(oklch(0.5 0.16 306), oklch(0.78 0.14 306));
   /* Diff and git colors: the Tailwind palette steps the desktop git-review components use. */
   --diff-add-bg: oklch(0.696 0.17 162.48 / 0.1);
   --diff-del-bg: oklch(0.645 0.246 16.439 / 0.1);
@@ -33,18 +41,35 @@
   --diff-del-word: oklch(0.645 0.246 16.439 / 0.25);
   --git-modified: light-dark(oklch(0.666 0.179 58.318), oklch(0.828 0.189 84.429));
   --git-added: light-dark(oklch(0.596 0.145 163.225), oklch(0.765 0.177 163.223));
-  --wash-1: light-dark(oklch(0.488 0.243 264.376 / 0.14), oklch(0.68 0.207 264.376 / 0.18));
-  --wash-2: light-dark(oklch(0.488 0.243 264.376 / 0.08), oklch(0.68 0.207 264.376 / 0.11));
+  --wash-1: light-dark(
+    oklch(from var(--brand) l c h / 0.14),
+    oklch(from var(--brand) 0.68 calc(c * 0.85) h / 0.18)
+  );
+  --wash-2: light-dark(
+    oklch(from var(--brand) l c h / 0.08),
+    oklch(from var(--brand) 0.68 calc(c * 0.85) h / 0.11)
+  );
   --author-sky: oklch(0.746 0.16 232.661);
   --author-purple: oklch(0.714 0.203 305.504);
   --author-amber: oklch(0.828 0.189 84.429);
   --author-emerald: oklch(0.765 0.177 163.223);
+  --shadow-xs: 0 1px 3px light-dark(rgb(40 38 49 / 8%), rgb(0 0 0 / 24%));
+  --shadow-sm: 0 2px 6px -2px light-dark(rgb(40 38 49 / 10%), rgb(0 0 0 / 32%));
+  --shadow-md:
+    0 2px 4px -2px light-dark(rgb(40 38 49 / 8%), rgb(0 0 0 / 28%)),
+    0 8px 24px -8px light-dark(rgb(40 38 49 / 10%), rgb(0 0 0 / 42%));
+  --shadow-panel:
+    0 1px 3px light-dark(rgb(40 38 49 / 4%), rgb(0 0 0 / 22%)),
+    0 4px 12px -4px light-dark(rgb(40 38 49 / 7%), rgb(0 0 0 / 36%));
+  --shadow-floating:
+    0 18px 52px -12px light-dark(rgb(40 38 49 / 13%), rgb(0 0 0 / 48%)),
+    0 4px 12px -4px light-dark(rgb(40 38 49 / 9%), rgb(0 0 0 / 32%));
   --shadow-window:
-    0 1px 2px light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 4%)),
-    0 24px 64px -16px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 60%));
+    0 1px 2px light-dark(rgb(40 38 49 / 5%), rgb(255 255 255 / 4%)),
+    0 24px 64px -16px light-dark(rgb(40 38 49 / 18%), rgb(0 0 0 / 60%));
   --shadow-card:
-    0 1px 2px light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 3%)),
-    0 14px 32px -18px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 70%));
+    0 1px 2px light-dark(rgb(40 38 49 / 4%), rgb(255 255 255 / 3%)),
+    0 14px 32px -18px light-dark(rgb(40 38 49 / 16%), rgb(0 0 0 / 64%));
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
   --mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
   --page-max: 1280px;

@@ -124,8 +124,8 @@
   "more.engine.body": "Claude Code、Codex、Antigravity、Cursor などを、すでに契約しているプランのまま使えます。メンバーごとに、仕事に合ったエージェントを選べます。",
   "more.history.title": "過去の会話",
   "more.history.body": "Codex、Claude Code、Cursor、Antigravity の対応セッションを閲覧し、新しいタスクで参照できます。",
-  "more.lang.title": "あなたの言葉で使えます",
-  "more.lang.body": "{count} 言語に対応し、ライトとダークのテーマも選べます。",
+  "more.connectors.title": "コネクター",
+  "more.connectors.body": "スレッドやエージェントを Feishu / Lark と同期。Slack と Discord も近日対応予定です。",
 
   "start.title": "3 ステップで始められます。",
   "start.1.title": "Cowoo をダウンロード",

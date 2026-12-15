@@ -124,8 +124,8 @@
   "more.engine.body": "沿用你已付費的方案，即可使用 Claude Code、Codex、Antigravity、Cursor 等代理程式。讓每位隊友使用最適合該工作的那一個。",
   "more.history.title": "過往對話",
   "more.history.body": "瀏覽 Codex、Claude Code、Cursor 與 Antigravity 中受支援的工作階段，並在新任務中引用。",
-  "more.lang.title": "說你的語言",
-  "more.lang.body": "提供 {count} 種語言，並支援淺色與深色主題。",
+  "more.connectors.title": "連接器",
+  "more.connectors.body": "將對話與隊友同步至飛書 / Lark，Slack 與 Discord 即將支援。",
 
   "start.title": "三個步驟，立即上手。",
   "start.1.title": "下載 Cowoo",

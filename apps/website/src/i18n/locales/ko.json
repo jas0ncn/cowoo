@@ -124,8 +124,8 @@
   "more.engine.body": "Claude Code, Codex, Antigravity, Cursor 등을 이미 구독 중인 요금제 그대로 사용하세요. 팀원마다 업무에 맞는 에이전트를 지정할 수 있습니다.",
   "more.history.title": "이전 대화",
   "more.history.body": "Codex, Claude Code, Cursor, Antigravity에서 지원되는 세션을 찾아보고 새 작업에서 참조할 수 있습니다.",
-  "more.lang.title": "원하는 언어로 사용하세요",
-  "more.lang.body": "{count}개 언어를 지원하며 밝은 테마와 어두운 테마도 제공합니다.",
+  "more.connectors.title": "커넥터",
+  "more.connectors.body": "스레드와 에이전트를 Feishu / Lark와 동기화하세요. Slack과 Discord도 곧 지원됩니다.",
 
   "start.title": "세 단계로 시작하세요.",
   "start.1.title": "Cowoo 다운로드",

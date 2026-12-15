@@ -161,22 +161,20 @@ const same = removed.slice(0, shared)
 
       <div class="gdp-ask" data-step style="--s: 2">
         <div class="ask-top">
+          <span class="ask-tag">
+            <Icon name="diff" />{FILE}<em>L11-12</em><i class="add">+2</i>
+          </span>
+          <span class="ask-x"><Icon name="x" /></span>
+        </div>
+        <p class="ask-field">{t('scene.review.ask')}</p>
+        <div class="ask-row">
           <span class="ask-to">
             <i class="dot"></i>
             <span>@{AGENTS.product} · {thread} · {a('diff.authorLinesCount', { count: 2 })}</span>
             <Icon name="chevrons-up-down" />
           </span>
-          <span class="ask-meta">
-            <span class="ask-tag">
-              <Icon name="diff" />{FILE}<em>L11-12</em><i class="add">+2</i>
-            </span>
-            <span class="ask-x"><Icon name="x" /></span>
-          </span>
-        </div>
-        <div class="ask-row">
-          <p class="ask-field">{t('scene.review.ask')}</p>
           <span class="ask-btn">
-            <Icon name="send" />{a('diff.askNow')}<kbd>⌘↵</kbd>
+            <Icon name="send" />{a('diff.askNow')}
           </span>
         </div>
       </div>

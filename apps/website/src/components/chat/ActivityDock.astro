@@ -12,6 +12,7 @@ interface Props {
     seconds: number
     summary: string
     expandable?: boolean
+    activity?: 'working' | 'thinking'
   }[]
 }
 
@@ -20,10 +21,10 @@ const a = useAppStrings(locale)
 ---
 
 <div class="ch-dock">
-  {turns.map(({ name, tone, seconds, summary, expandable }) => (
+  {turns.map(({ name, tone, seconds, summary, expandable, activity = 'working' }) => (
     <div class="ch-active">
       <div class="ch-identity">
-        <Avatar working tone={tone} size="xs" />
+        <Avatar activity={activity} tone={tone} size="sm" />
         <b class:list={['ch-name', tone]}>{name}</b>
       </div>
       <div class="ch-fold">

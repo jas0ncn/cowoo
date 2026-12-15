@@ -446,6 +446,17 @@ html.js .nav:not(.scrolled) {
   height: 20px;
   color: var(--brand-text);
 }
+.grid-brands {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+}
+.grid-brands img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
 .grid h3 {
   margin: 16px 0 6px;
   font-size: 16px;

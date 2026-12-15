@@ -37,6 +37,9 @@
   color: var(--brand-text);
   font-weight: 600;
 }
+:is(.ch-name, .ch-mention).blue {
+  color: var(--agent-blue);
+}
 :is(.ch-name, .ch-mention).green {
   color: var(--agent-green);
 }
@@ -57,7 +60,7 @@
   max-width: 100%;
   padding: 10px 12px;
   border-radius: var(--r-xl);
-  background: color-mix(in oklch, var(--muted) 60%, transparent);
+  background: color-mix(in oklch, var(--muted) 30%, transparent);
   color: var(--foreground);
   font-size: 14px;
   line-height: 1.6;
@@ -133,7 +136,7 @@
 }
 .ch-tools {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   opacity: 0;
   color: var(--muted-foreground);
 }
@@ -141,8 +144,8 @@
   order: -1;
 }
 .ch-tools .ico {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
 }
 :is(.ch-agent, .ch-user):hover .ch-tools {
   opacity: 1;
@@ -176,8 +179,8 @@
   flex-shrink: 0;
 }
 .ch-identity .av {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 .ch-fold {
   font-size: calc(13px * var(--ui-type-scale));
@@ -228,9 +231,10 @@
   padding: 20px;
 }
 .panel {
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: 12px;
   background: var(--background);
+  box-shadow: var(--shadow-panel);
   text-align: left;
 }
 .panel.chat {

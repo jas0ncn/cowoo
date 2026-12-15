@@ -77,16 +77,11 @@ a.btn:not(.btn-ghost):active {
   width: 28px;
   height: 28px;
   flex: none;
-  --angle: 3;
-  --left: -5;
-  --top: 1;
-  --scale: 1;
-  --dx: 0;
-  --dy: 0;
+  cursor: pointer;
 }
 .av.sm {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
 }
 .av.xs {
   width: 16px;
@@ -101,29 +96,14 @@ a.btn:not(.btn-ghost):active {
   height: 36px;
 }
 .av.blue {
-  --body-x: 0%;
-  --body-y: 0%;
-  color: var(--brand-text);
+  color: var(--agent-blue);
 }
 .av.green {
-  --body-x: calc(300% / 11);
-  --body-y: 60%;
   color: var(--agent-green);
 }
 .av.orange {
-  --body-x: calc(200% / 11);
-  --body-y: 40%;
-  --top: 4;
-  --scale: 0.86;
   color: var(--agent-orange);
 }
 .av.purple {
-  --body-x: calc(400% / 11);
-  --body-y: 20%;
   color: var(--agent-purple);
-}
-.av[data-working] {
-  --left: 0;
-  --angle: 0;
-  --top: 10;
 }

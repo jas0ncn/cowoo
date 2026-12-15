@@ -4,19 +4,49 @@ import '../../../desktop/src/renderer/src/components/avatar/agent-avatar.css'
 interface Props {
   tone: 'blue' | 'green' | 'orange' | 'purple'
   size?: 'xs' | 'sm' | 'lg' | 'md'
+  activity?: 'idle' | 'thinking' | 'working' | 'waiting'
   working?: boolean
 }
 
 const { tone, size = 'md', working = false } = Astro.props
-const shapes = { blue: 'dome', green: 'cylinder', orange: 'prism', purple: 'cube' }
+const activity = Astro.props.activity ?? (working ? 'working' : 'idle')
+
+// Mirror AgentAvatar.tsx pose geometry and atlas coordinates so website avatars track the cursor,
+// blink, and animate identically to the desktop app.
+const presets = {
+  blue: { shape: 'dome', bodyX: '0%', bodyY: '0%', pose: [-12, 1, 1, 12, 9, 3], delay: 0.4 },
+  green: { shape: 'cylinder', bodyX: 'calc(300% / 11)', bodyY: '60%', pose: [3, 2, 1, 11, 9, -4], delay: 2.1 },
+  orange: { shape: 'prism', bodyX: 'calc(200% / 11)', bodyY: '40%', pose: [-5, 4, 0.86, 6, 5, 6], delay: 3.7 },
+  purple: { shape: 'cube', bodyX: 'calc(400% / 11)', bodyY: '20%', pose: [-5, -1, 1, 12, 10, 4], delay: 5.2 }
+} as const
+
+const preset = presets[tone]
+const [left, top, scale, dx, dy, angle] = preset.pose
+const center = left * 0.35
+const isWorking = activity === 'working'
+const isThinking = activity === 'thinking'
+
+const style = {
+  '--body-x': preset.bodyX,
+  '--body-y': preset.bodyY,
+  '--left': activity === 'idle' ? left : center,
+  '--center': center,
+  '--top': isWorking ? 10 + top * 0.5 : isThinking ? top - 6 : top,
+  '--angle': isWorking ? 0 : isThinking ? -7 : angle,
+  '--blink-delay': `-${preset.delay}s`,
+  '--scale': scale,
+  '--dx': dx,
+  '--dy': dy
+}
 ---
 
 <span
   class:list={['av', 'agent-avatar', tone, size]}
-  data-shape={shapes[tone]}
-  data-working={working || undefined}
+  data-shape={preset.shape}
+  data-activity={activity}
   data-visible
   aria-hidden="true"
+  style={style}
 >
   <span class="jelly-bounce">
     <span class="jelly-body">
@@ -24,7 +54,7 @@ const shapes = { blue: 'dome', green: 'cylinder', orange: 'prism', purple: 'cube
     </span>
   </span>
   {
-    working && (
+    isWorking && (
       <span class="jelly-keyboard">
         {[0, 0.87, 0.36, 1.29, 0.57, 1.07, 0.17, 0.72].map((delay) => (
           <span style={{ animationDelay: delay - 1.52 + 's' }}></span>

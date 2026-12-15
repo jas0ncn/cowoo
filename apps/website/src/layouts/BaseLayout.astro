@@ -1,7 +1,7 @@
 ---
 import '../styles/main.css'
 import Sprite from '../components/Sprite.astro'
-import { APP_ICON } from '../site'
+import { APP_ICON, FAVICON } from '../site'
 import { DEFAULT_LOCALE, LOCALES, SITE_URL, getLocale, localePath, type InfoPagePath } from '../i18n/config'
 import { useTranslations } from '../i18n/messages'
 
@@ -61,7 +61,7 @@ const redirectsVisitors = locale === DEFAULT_LOCALE && !page && !noindex
       ))
     }
     <meta name="twitter:card" content="summary" />
-    <link rel="icon" href={APP_ICON} />
+    <link rel="icon" type="image/png" href={FAVICON} />
     <script is:inline>
       try {
         const theme = localStorage.getItem('cowoo.theme')
@@ -133,6 +133,7 @@ const redirectsVisitors = locale === DEFAULT_LOCALE && !page && !noindex
     <Sprite />
     <slot />
     <script>
+      import '../scripts/avatars.ts'
       import '../scripts/chrome.ts'
       import '../scripts/reveal.ts'
       import '../scripts/timers.ts'

@@ -124,8 +124,8 @@
   "more.engine.body": "Работайте с Claude Code, Codex, Antigravity, Cursor и другими по подпискам, за которые вы уже платите. Подбирайте каждому участнику агента под задачу.",
   "more.history.title": "Прошлые диалоги",
   "more.history.body": "Просматривайте поддерживаемые сессии Codex, Claude Code, Cursor и Antigravity и ссылайтесь на них в новой задаче.",
-  "more.lang.title": "Говорит на вашем языке",
-  "more.lang.body": "Доступно на {count} языках, есть светлая и тёмная темы.",
+  "more.connectors.title": "Коннекторы",
+  "more.connectors.body": "Синхронизируйте треды и агентов с Feishu / Lark; скоро появятся Slack и Discord.",
 
   "start.title": "Начните за три шага.",
   "start.1.title": "Скачайте Cowoo",

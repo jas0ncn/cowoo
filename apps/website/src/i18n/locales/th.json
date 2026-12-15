@@ -124,8 +124,8 @@
   "more.engine.body": "ใช้ Claude Code, Codex, Antigravity, Cursor และอื่น ๆ ได้ด้วยแพ็กเกจที่คุณจ่ายอยู่แล้ว เลือกเอเจนต์ที่เหมาะกับงานให้เพื่อนร่วมทีมแต่ละคนได้เลย",
   "more.history.title": "บทสนทนาก่อนหน้า",
   "more.history.body": "เรียกดูเซสชันที่รองรับจาก Codex, Claude Code, Cursor และ Antigravity แล้วอ้างอิงในงานใหม่ได้",
-  "more.lang.title": "พูดภาษาของคุณ",
-  "more.lang.body": "ใช้งานได้ใน {count} ภาษา พร้อมธีมสว่างและธีมมืด",
+  "more.connectors.title": "ตัวเชื่อมต่อ",
+  "more.connectors.body": "ซิงก์เธรดและเอเจนต์กับ Feishu / Lark พร้อมรองรับ Slack และ Discord เร็วๆ นี้",
 
   "start.title": "เริ่มต้นใน 3 ขั้นตอน",
   "start.1.title": "ดาวน์โหลด Cowoo",

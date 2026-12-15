@@ -124,8 +124,8 @@
   "more.engine.body": "用你已付费的订阅，直接使用 Claude Code、Codex、Antigravity、Cursor 等智能体。让每位队友用上最适合这项工作的智能体。",
   "more.history.title": "过往对话",
   "more.history.body": "浏览 Codex、Claude Code、Cursor 和 Antigravity 中受支持的会话，并在新任务里引用它们。",
-  "more.lang.title": "支持你的语言",
-  "more.lang.body": "提供 {count} 种语言，另有浅色和深色主题。",
+  "more.connectors.title": "连接器",
+  "more.connectors.body": "将对话和队友同步到飞书 / Lark，Slack 与 Discord 即将支持。",
 
   "start.title": "三步上手。",
   "start.1.title": "下载 Cowoo",

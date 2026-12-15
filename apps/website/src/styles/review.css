@@ -16,17 +16,15 @@
 .gc {
   flex: 0 0 226px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: var(--r-lg);
   background: var(--background);
-  box-shadow:
-    0 10px 15px -3px rgb(0 0 0 / 10%),
-    0 4px 6px -4px rgb(0 0 0 / 10%);
+  box-shadow: var(--shadow-floating);
   font-size: calc(12px * var(--ui-type-scale));
   text-align: left;
 }
 .gc-head {
-  border-bottom: 1px solid var(--border);
+  padding-bottom: 2px;
 }
 .gc-title {
   display: flex;
@@ -249,9 +247,10 @@
   flex: 1;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   border-radius: var(--r-lg);
   background: var(--background);
+  box-shadow: var(--shadow-panel);
   text-align: left;
 }
 .gdp-bar {
@@ -259,8 +258,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 4px 10px;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in oklch, var(--muted) 25%, transparent);
+  background: color-mix(in srgb, var(--secondary) 25%, transparent);
 }
 .gdp-file {
   display: flex;
@@ -350,7 +348,7 @@
   gap: 4px;
   padding-inline: 6px;
   border-radius: var(--r-md);
-  background: var(--muted);
+  background: var(--secondary);
   color: var(--foreground);
   font-size: calc(11px * var(--ui-type-scale));
   font-weight: 500;
@@ -479,34 +477,31 @@
    follows the last line so a short diff is never covered. */
 .gdp-ask {
   margin: 14px 16px 0;
-  padding: 10px;
-  border: 1px solid color-mix(in oklch, var(--brand) 35%, transparent);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
   border-radius: var(--r-xl);
-  background: color-mix(in oklch, var(--card) 97%, transparent);
-  box-shadow:
-    0 25px 50px -12px rgb(0 0 0 / 25%),
-    0 0 0 1px color-mix(in oklch, var(--brand) 15%, transparent);
+  background: var(--popover);
+  box-shadow: var(--shadow-sm);
   font-family: var(--font);
-  backdrop-filter: blur(12px);
 }
 .ask-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   font-size: calc(11px * var(--ui-type-scale));
 }
 .ask-to {
   display: inline-flex;
+  min-width: 0;
   max-width: 100%;
   align-items: center;
   gap: 6px;
   padding: 2px 8px;
   border: 1px solid color-mix(in oklch, var(--border) 80%, transparent);
-  border-radius: var(--r-lg);
-  background: color-mix(in oklch, var(--muted) 70%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--secondary) 70%, transparent);
   color: var(--foreground);
   font-size: calc(11.5px * var(--ui-type-scale));
   font-weight: 500;
@@ -521,11 +516,6 @@
   height: 12px;
   flex: none;
   color: var(--muted-foreground);
-}
-.ask-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 .ask-tag {
   display: inline-flex;
@@ -558,48 +548,38 @@
   width: 14px;
   height: 14px;
 }
-.ask-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
 .ask-field {
   min-width: 0;
-  min-height: 36px;
-  flex: 1;
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in oklch, var(--border) 80%, transparent);
-  border-radius: var(--r-lg);
-  background: color-mix(in oklch, var(--background) 80%, transparent);
+  margin: 0 0 8px;
+  padding: 2px 6px;
   color: var(--foreground);
-  font-size: calc(12px * var(--ui-type-scale));
+  font-size: calc(13px * var(--ui-type-scale));
   line-height: 1.625;
+}
+.ask-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .ask-btn {
   display: inline-flex;
-  height: 36px;
+  height: 26px;
   flex: none;
   align-items: center;
-  gap: 6px;
-  padding-inline: 12px;
-  border-radius: var(--r-lg);
+  gap: 5px;
+  margin-left: auto;
+  padding-inline: 10px;
+  border-radius: 8px;
   background: var(--brand);
   color: var(--primary-foreground);
-  font-size: calc(12px * var(--ui-type-scale));
+  font-size: calc(11.5px * var(--ui-type-scale));
   font-weight: 500;
   white-space: nowrap;
 }
 .ask-btn .ico {
   width: 12px;
   height: 12px;
-}
-.ask-btn kbd {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: calc(9.5px * var(--ui-type-scale)) var(--mono);
-  opacity: 0.8;
 }
 
 @media (max-width: 680px) {

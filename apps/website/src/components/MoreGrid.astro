@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro'
-import { LANGUAGE_COUNT, useTranslations, type MessageKey } from '../i18n/messages'
+import { useTranslations, type MessageKey } from '../i18n/messages'
 
 interface Props {
   locale: string
@@ -9,13 +9,19 @@ interface Props {
 const { locale } = Astro.props
 const t = useTranslations(locale)
 
+const connectorLogos = [
+  { src: '/connectors/lark.svg', label: 'Feishu / Lark' },
+  { src: '/connectors/slack.svg', label: 'Slack' },
+  { src: '/connectors/discord.svg', label: 'Discord' }
+] as const
+
 const cards = [
   { key: 'auto', icon: 'clock' },
   { key: 'chat', icon: 'chat' },
   { key: 'tree', icon: 'branch' },
   { key: 'engine', icon: 'plug' },
   { key: 'history', icon: 'history' },
-  { key: 'lang', icon: 'lang' }
+  { key: 'connectors', icon: null }
 ] as const
 ---
 
@@ -25,9 +31,17 @@ const cards = [
     {
       cards.map((card, index) => (
         <article data-spot data-step style={`--s: ${index}`}>
-          <Icon name={card.icon} />
+          {card.icon ? (
+            <Icon name={card.icon} />
+          ) : (
+            <span class="grid-brands" aria-hidden="true">
+              {connectorLogos.map((logo) => (
+                <img src={logo.src} alt="" width="20" height="20" />
+              ))}
+            </span>
+          )}
           <h3>{t(`more.${card.key}.title` as MessageKey)}</h3>
-          <p>{t(`more.${card.key}.body` as MessageKey, { count: LANGUAGE_COUNT })}</p>
+          <p>{t(`more.${card.key}.body` as MessageKey)}</p>
         </article>
       ))
     }
