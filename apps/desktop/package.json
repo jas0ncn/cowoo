@@ -9,6 +9,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "node scripts/launch-dev-desktop.mjs",
+    "dev:web": "node scripts/launch-dev-web.mjs",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "stage:daemon": "node scripts/stage-daemon-bundle.mjs",

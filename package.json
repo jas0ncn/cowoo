@@ -12,6 +12,7 @@
   "scripts": {
     "dev:daemon": "pnpm --filter @cowoo/daemon dev",
     "dev:desktop": "pnpm --filter @cowoo/desktop dev",
+    "dev:web": "pnpm --filter @cowoo/desktop dev:web",
     "dev:website": "pnpm --filter @cowoo/website dev",
     "build:libs": "pnpm --filter @cowoo/shared --filter @cowoo/connector --filter @cowoo/agent-engine run build",
     "build": "pnpm build:libs && pnpm --filter @cowoo/daemon build && pnpm --filter @cowoo/desktop build",
