@@ -745,6 +745,8 @@
     "actionError": "專案操作失敗。",
     "discardDrafts": "關閉此專案的檔案分頁並捨棄未儲存的變更？",
     "folderLabel": "關聯資料夾",
+    "folderPathPlaceholder": "輸入資料夾的絕對路徑",
+    "addFolderPath": "新增資料夾",
     "selectFolder": "選擇資料夾",
     "replaceFolder": "更換資料夾",
     "emptyLocalFolder": "選擇一個專案資料夾（可選）",

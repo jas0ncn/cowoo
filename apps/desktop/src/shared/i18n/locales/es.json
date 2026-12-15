@@ -755,6 +755,8 @@
     "actionError": "No se pudo completar la operación.",
     "discardDrafts": "¿Cerrar las pestañas de este proyecto y descartar los cambios sin guardar?",
     "folderLabel": "Carpeta vinculada",
+    "folderPathPlaceholder": "Introduce la ruta absoluta de una carpeta",
+    "addFolderPath": "Añadir carpeta",
     "selectFolder": "Seleccionar carpeta",
     "replaceFolder": "Cambiar carpeta",
     "emptyLocalFolder": "Selecciona una carpeta del proyecto (opcional)",

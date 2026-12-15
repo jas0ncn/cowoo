@@ -745,6 +745,8 @@
     "actionError": "프로젝트 작업에 실패했습니다.",
     "discardDrafts": "이 프로젝트의 파일 탭을 닫고 저장하지 않은 변경 사항을 버릴까요?",
     "folderLabel": "연결된 폴더",
+    "folderPathPlaceholder": "폴더의 절대 경로 입력",
+    "addFolderPath": "폴더 추가",
     "selectFolder": "폴더 선택",
     "replaceFolder": "폴더 변경",
     "emptyLocalFolder": "프로젝트 폴더 선택(선택 사항)",

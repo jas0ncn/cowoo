@@ -1,24 +1,29 @@
 import type { ProjectRepo, WorkspaceMode } from '@cowoo/shared'
 import { Folder, FolderPlus, GitBranch, X } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form-field'
+import { Input } from '@/components/ui/input'
 
 interface ProjectRepoListProps {
   readonly workspaceMode: WorkspaceMode
   readonly repos: readonly ProjectRepo[]
-  onAddFolders(): void
+  onAddFolderPaths(paths: string[]): Promise<boolean>
   onRemoveRepo(path: string): void
 }
 
 export function ProjectRepoList({
   workspaceMode,
   repos,
-  onAddFolders,
+  onAddFolderPaths,
   onRemoveRepo
 }: ProjectRepoListProps) {
   const { t } = useTranslation()
+  const [folderPath, setFolderPath] = useState('')
+  const [addingPath, setAddingPath] = useState(false)
+  const canPickFolders = typeof window.cowooDesktop?.pickFolders === 'function'
   const isLocal = workspaceMode === 'local'
   const label = isLocal
     ? t('project.folderLabel', 'Linked Folder')
@@ -35,25 +40,70 @@ export function ProjectRepoList({
         'Link Git repositories (every folder must be a Git repository)'
       )
 
+  const handlePickFolders = async () => {
+    const paths = await window.cowooDesktop?.pickFolders?.({ multiple: !isLocal })
+    if (paths?.length) await onAddFolderPaths(paths)
+  }
+
+  const handleAddPath = async () => {
+    const path = folderPath.trim()
+    if (!path || addingPath) return
+    setAddingPath(true)
+    try {
+      if (await onAddFolderPaths([path])) setFolderPath('')
+    } finally {
+      setAddingPath(false)
+    }
+  }
+  const folderPathLabel = t('project.folderPathPlaceholder', 'Enter an absolute folder path')
+
   return (
     <FormField
       label={label}
       action={
-        <Button variant="secondary" size="xs" onClick={onAddFolders}>
-          <FolderPlus className="size-3.5" />
-          {actionLabel}
-        </Button>
+        canPickFolders && (
+          <Button variant="secondary" size="xs" onClick={() => void handlePickFolders()}>
+            <FolderPlus className="size-3.5" />
+            {actionLabel}
+          </Button>
+        )
       }
     >
+      {!canPickFolders && (
+        <div className="flex items-center gap-2">
+          <Input
+            aria-label={folderPathLabel}
+            placeholder={folderPathLabel}
+            value={folderPath}
+            disabled={addingPath}
+            onChange={(event) => setFolderPath(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              void handleAddPath()
+            }}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!folderPath.trim() || addingPath}
+            onClick={() => void handleAddPath()}
+          >
+            {t('project.addFolderPath', 'Add folder')}
+          </Button>
+        </div>
+      )}
       {repos.length === 0 ? (
-        <button
-          type="button"
-          onClick={onAddFolders}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border py-6 text-xs text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
-        >
-          <FolderPlus className="size-4 text-brand-text" />
-          <span>{emptyText}</span>
-        </button>
+        canPickFolders && (
+          <button
+            type="button"
+            onClick={() => void handlePickFolders()}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border py-6 text-xs text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
+          >
+            <FolderPlus className="size-4 text-brand-text" />
+            <span>{emptyText}</span>
+          </button>
+        )
       ) : (
         <ul className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
           {repos.map((repo) => (

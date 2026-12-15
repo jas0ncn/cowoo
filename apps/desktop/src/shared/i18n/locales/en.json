@@ -745,6 +745,8 @@
     "actionError": "Could not complete the project operation.",
     "discardDrafts": "Close this project’s file tabs and discard their unsaved edits?",
     "folderLabel": "Linked Folder",
+    "folderPathPlaceholder": "Enter an absolute folder path",
+    "addFolderPath": "Add folder",
     "selectFolder": "Select Folder",
     "replaceFolder": "Replace Folder",
     "emptyLocalFolder": "Select a project folder (optional)",

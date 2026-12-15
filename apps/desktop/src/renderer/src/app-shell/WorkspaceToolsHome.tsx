@@ -32,6 +32,7 @@ export function WorkspaceToolsHome({
   onOpenChanges
 }: WorkspaceToolsHomeProps) {
   const { t } = useTranslation()
+  const hasEmbeddedBrowser = Boolean(window.cowooDesktop?.browser)
   const isDirectChat = Boolean(projectId && directAgentId)
   const isPendingDirect = Boolean(projectId && !threadId && directAgentId)
   const changesCount = useGitReviewStore((s) =>
@@ -78,40 +79,45 @@ export function WorkspaceToolsHome({
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 p-5 pt-8">
-      <form onSubmit={handleOpenUrl} className="space-y-1.5">
-        <div className="flex h-9 items-center gap-2 rounded-full border border-border bg-muted/45 px-3 transition focus-within:border-ring focus-within:bg-background focus-within:ring-1 focus-within:ring-ring/30">
-          <Globe className="size-4 shrink-0 text-muted-foreground" />
-          <input
-            type="text"
-            value={urlInput}
-            placeholder={t('browser.homeAddressPlaceholder', 'Open a URL (https:// or localhost)')}
-            aria-label={t('browser.homeAddressPlaceholder', 'Open a URL (https:// or localhost)')}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none"
-            onChange={(event) => {
-              setUrlInput(event.target.value)
-              if (urlError) setUrlError(false)
-            }}
-          />
-          <Button
-            type="submit"
-            variant="ghost"
-            size="icon-xs"
-            disabled={!urlInput.trim()}
-            aria-label={t('browser.openUrl', 'Open URL')}
-            className="shrink-0 rounded-full"
-          >
-            <ArrowRight className="size-3.5" />
-          </Button>
-        </div>
-        {urlError && (
-          <p className="px-3 text-[11px] text-destructive">
-            {t('browser.invalidUrl', 'Enter a valid http:// or https:// address.')}
-          </p>
-        )}
-      </form>
+      {hasEmbeddedBrowser && (
+        <form onSubmit={handleOpenUrl} className="space-y-1.5">
+          <div className="flex h-9 items-center gap-2 rounded-full border border-border bg-muted/45 px-3 transition focus-within:border-ring focus-within:bg-background focus-within:ring-1 focus-within:ring-ring/30">
+            <Globe className="size-4 shrink-0 text-muted-foreground" />
+            <input
+              type="text"
+              value={urlInput}
+              placeholder={t(
+                'browser.homeAddressPlaceholder',
+                'Open a URL (https:// or localhost)'
+              )}
+              aria-label={t('browser.homeAddressPlaceholder', 'Open a URL (https:// or localhost)')}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none"
+              onChange={(event) => {
+                setUrlInput(event.target.value)
+                if (urlError) setUrlError(false)
+              }}
+            />
+            <Button
+              type="submit"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!urlInput.trim()}
+              aria-label={t('browser.openUrl', 'Open URL')}
+              className="shrink-0 rounded-full"
+            >
+              <ArrowRight className="size-3.5" />
+            </Button>
+          </div>
+          {urlError && (
+            <p className="px-3 text-[11px] text-destructive">
+              {t('browser.invalidUrl', 'Enter a valid http:// or https:// address.')}
+            </p>
+          )}
+        </form>
+      )}
       <div className={cn('grid gap-2', isDirectChat ? 'grid-cols-2' : 'grid-cols-3')}>
         {isPendingDirect ? (
           <Tooltip>

@@ -745,6 +745,8 @@
     "actionError": "プロジェクトの操作に失敗しました。",
     "discardDrafts": "このプロジェクトのファイルタブを閉じ、未保存の変更を破棄しますか？",
     "folderLabel": "リンク済みフォルダ",
+    "folderPathPlaceholder": "フォルダーの絶対パスを入力",
+    "addFolderPath": "フォルダーを追加",
     "selectFolder": "フォルダを選択",
     "replaceFolder": "フォルダを変更",
     "emptyLocalFolder": "プロジェクトフォルダを選択（任意）",

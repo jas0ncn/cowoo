@@ -745,6 +745,8 @@
     "actionError": "项目操作失败。",
     "discardDrafts": "关闭此项目的文件标签页并放弃未保存的修改？",
     "folderLabel": "关联文件夹",
+    "folderPathPlaceholder": "输入文件夹的绝对路径",
+    "addFolderPath": "添加文件夹",
     "selectFolder": "选择文件夹",
     "replaceFolder": "更换文件夹",
     "emptyLocalFolder": "选择一个项目文件夹（可选）",

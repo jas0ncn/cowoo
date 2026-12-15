@@ -176,15 +176,17 @@ export function PickThreadDirectoryDialog({
         )}
 
         <DialogFooter className="mt-4 justify-between">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void handleBrowseSystem()}
-          >
-            <FolderOpen className="size-3.5 text-muted-foreground" />
-            <span>{t('localWorkspace.browseSystemPicker', 'Browse in system picker')}</span>
-          </Button>
+          {window.cowooDesktop?.pickFolders && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleBrowseSystem()}
+            >
+              <FolderOpen className="size-3.5 text-muted-foreground" />
+              <span>{t('localWorkspace.browseSystemPicker', 'Browse in system picker')}</span>
+            </Button>
+          )}
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {t('common.cancel', 'Cancel')}

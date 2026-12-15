@@ -51,15 +51,14 @@ function ProjectEditorBody({
     'Worktree mode requires every folder to be a Git repository.'
   )
 
-  const handleAddFolders = async () => {
+  const addFolderPaths = async (paths: string[]) => {
     const multiple = workspaceMode === 'worktree'
-    const picked = (await window.cowooDesktop?.pickFolders?.({ multiple })) ?? []
     const daemon = useWorkspaceStore.getState().daemon
-    if (picked.length === 0 || !daemon) return
+    if (paths.length === 0 || !daemon) return false
     const existingSet = new Set(repos.map((r) => r.path))
     const nextPaths = multiple
-      ? [...repos.map((r) => r.path), ...picked.filter((p) => !existingSet.has(p))]
-      : [picked[0]!]
+      ? [...repos.map((r) => r.path), ...paths.filter((p) => !existingSet.has(p))]
+      : [paths[0]!]
     try {
       setError(null)
       const res = await daemonFetch<{ repos: ProjectRepo[] }>(
@@ -70,12 +69,14 @@ function ProjectEditorBody({
       if (workspaceMode === 'worktree' && res.repos.some((repo) => !repo.isGit)) {
         setRepos(res.repos.filter((repo) => repo.isGit))
         setError(gitError)
-        return
+        return false
       }
       setRepos(multiple ? res.repos : res.repos.slice(0, 1))
       if (!name.trim() && res.repos[0]) setName(res.repos[0].name)
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      return false
     }
   }
 
@@ -180,7 +181,7 @@ function ProjectEditorBody({
         <ProjectRepoList
           workspaceMode={workspaceMode}
           repos={repos}
-          onAddFolders={() => void handleAddFolders()}
+          onAddFolderPaths={addFolderPaths}
           onRemoveRepo={(p) => {
             const next = repos.filter((item) => item.path !== p)
             setRepos(next)

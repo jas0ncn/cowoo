@@ -745,6 +745,8 @@
     "actionError": "Operasi proyek gagal.",
     "discardDrafts": "Tutup tab file proyek ini dan buang perubahan yang belum disimpan?",
     "folderLabel": "Folder Tertaut",
+    "folderPathPlaceholder": "Masukkan jalur absolut folder",
+    "addFolderPath": "Tambahkan folder",
     "selectFolder": "Pilih Folder",
     "replaceFolder": "Ganti Folder",
     "emptyLocalFolder": "Pilih folder proyek (opsional)",
