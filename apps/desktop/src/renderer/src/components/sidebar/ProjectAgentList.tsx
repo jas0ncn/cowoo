@@ -22,8 +22,8 @@ import { ProjectAgentAvatarItem } from './ProjectAgentAvatarItem'
 import { ProjectAgentDragOverlay, ProjectAgentDragPlaceholder } from './ProjectAgentDragOverlay'
 import { ProjectAgentOverflowButton } from './ProjectAgentOverflowButton'
 
-const SLOT_SIZE_PX = 28
-const SLOT_GAP_PX = 6
+const SLOT_SIZE_PX = 36
+const SLOT_GAP_PX = 4
 // Matches px-1.5 (6px left + 6px right) so slot calculation reflects inner content width.
 const HORIZONTAL_PADDING_PX = 12
 
@@ -142,7 +142,7 @@ export const ProjectAgentList = memo(function ProjectAgentList({
       <div
         ref={containerRef}
         id={listId}
-        className="group/agent-list flex flex-wrap items-center gap-x-1.5 gap-y-2.5 px-1.5 pt-1"
+        className="group/agent-list flex flex-wrap items-center gap-x-1 gap-y-2.5 px-1.5 pt-1"
       >
         {previewIds.map((id) => {
           const agent = agentsById.get(id)
@@ -189,7 +189,7 @@ export const ProjectAgentList = memo(function ProjectAgentList({
               onDragStart={preventNativeDrag}
               aria-label={t('sidebar.addAgent')}
               onClick={() => openCreate(projectId)}
-              className="pointer-events-none inline-flex size-7 items-center justify-center rounded-[28%] border border-dashed border-border/80 text-muted-foreground opacity-0 transition group-hover/agent-list:pointer-events-auto group-hover/agent-list:opacity-100 hover:border-foreground/40 hover:bg-sidebar-accent hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100"
+              className="pointer-events-none inline-flex size-9 items-center justify-center rounded-[28%] border border-dashed border-border/80 text-muted-foreground opacity-0 transition group-hover/agent-list:pointer-events-auto group-hover/agent-list:opacity-100 hover:border-foreground/40 hover:bg-sidebar-accent hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100"
             >
               <Plus className="size-3.5" />
             </button>
