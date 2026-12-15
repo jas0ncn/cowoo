@@ -121,7 +121,7 @@ export function FloatingArtifactsDrawer({
           id={ARTIFACTS_DRAWER_ID}
           ref={layout.drawer}
           aria-label={t('artifacts.title')}
-          className="workspace-artifacts-drawer absolute top-10 bottom-2 left-2 z-30 flex flex-col rounded-lg border border-border bg-background shadow-floating"
+          className="workspace-artifacts-drawer titlebar-no-drag absolute top-10 bottom-2 left-2 z-30 flex flex-col rounded-lg border border-border bg-background shadow-floating"
           data-pinned={layout.pinned}
         >
           <ArtifactsDrawerHeader
