@@ -114,6 +114,7 @@
     "projectSummaryUnreadBreakdown": "{{total}} unread ({{task}} task, {{direct}} direct)"
   },
   "files": {
+    "threadWorkspace": "Thread Workspace",
     "selectionComment": "Comment",
     "addCommentToMessage": "Add to message",
     "frontmatter": "Document metadata (YAML)",
@@ -1513,5 +1514,65 @@
     "invalidJson": "Invalid JSON",
     "expandLimit": "Expanded the first three levels. Open individual branches to see more.",
     "treeLimit": "This tree exceeds the preview depth or node limit."
+  },
+  "artifacts": {
+    "pin": "Pin artifacts",
+    "unpin": "Unpin artifacts",
+    "scanning": "Scanning thread artifacts",
+    "baselineFiles": "{{count}} files were already in this workspace.",
+    "openFiles": "Open Files",
+    "title": "Artifacts",
+    "all": "All",
+    "members": "All members",
+    "search": "Search artifacts",
+    "select": "Select",
+    "pinWider": "Widen the sidebar to pin",
+    "refresh": "Refresh artifacts",
+    "updated": "Updated",
+    "added": "Added",
+    "removed": "Removed",
+    "dismiss": "Dismiss",
+    "addToChat": "Add to chat",
+    "ask": "Ask",
+    "cancel": "Cancel",
+    "selectShortcut": "{{modifier}} / Shift to select",
+    "locateMessage": "Locate message",
+    "addTurn": "Add turn to chat",
+    "movedOne": "↳ {{file}} was updated later",
+    "movedMany": "↳ {{count}} files were updated later",
+    "viewUpdated": "View ↑",
+    "pendingDirect": "Send a first message to view artifacts for this chat",
+    "requestFailed": "Could not update artifacts. Try refreshing.",
+    "truncated": "The scan reached its tracking limit. More files may appear in Files.",
+    "noMatches": "No matching artifacts.",
+    "empty": "Files created or updated in this conversation will appear here.",
+    "hidden": "{{count}} scripts or other files hidden · View in Files →",
+    "selected": "{{count}} selected",
+    "items": "{{count}} items",
+    "resize": "Resize artifacts drawer",
+    "openDefaultApp": "Open with default app",
+    "openFailed": "Could not open with the default app.",
+    "videoUnavailable": "This video cannot be played inline.",
+    "reloaded": "Updated by {{actor}} · just now",
+    "items_one": "{{count}} item",
+    "selected_one": "{{count}} selected",
+    "hidden_one": "{{count}} script or other file hidden · View in Files →"
+  },
+  "artifactCategories": {
+    "doc": "Docs",
+    "web": "Web",
+    "image": "Images",
+    "video": "Videos",
+    "chart": "Charts",
+    "data": "Data"
+  },
+  "artifactActor": {
+    "human": "You",
+    "local": "Local"
+  },
+  "artifactLineage": {
+    "added": "{{actor}} added · {{time}}",
+    "modified": "{{actor}} updated · {{time}}",
+    "deleted": "{{actor}} removed · {{time}}"
   }
 }

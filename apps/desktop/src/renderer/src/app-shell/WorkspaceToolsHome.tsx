@@ -1,5 +1,7 @@
+import { ARTIFACTS_DRAWER_ID } from '@/components/artifacts/FloatingArtifactsDrawer'
+import { useHasGitWorkspace, useThreadArtifactsStore } from '@/state/thread-artifacts-store'
 import { normalizeBrowserUrl } from '@cowoo/shared'
-import { ArrowRight, FileDiff, FolderTree, Globe, UserRoundPlus } from 'lucide-react'
+import { ArrowRight, FileDiff, FolderTree, Globe, Layers3, UserRoundPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FLOATING_FILE_TREE_ID } from '@/components/files/FloatingFileTree'
@@ -16,6 +18,7 @@ interface WorkspaceToolsHomeProps {
   readonly projectId: string | null
   readonly threadId: string | null
   readonly directAgentId: string | null
+  readonly artifactsPending: boolean
   readonly fileTreeOpen: boolean
   readonly changesOpen: boolean
   onOpenFiles(button: HTMLButtonElement): void
@@ -26,6 +29,7 @@ export function WorkspaceToolsHome({
   projectId,
   threadId,
   directAgentId,
+  artifactsPending,
   fileTreeOpen,
   changesOpen,
   onOpenFiles,
@@ -38,7 +42,9 @@ export function WorkspaceToolsHome({
   const changesCount = useGitReviewStore((s) =>
     threadId ? (s.statusByThread[threadId]?.totalFiles ?? 0) : 0
   )
-  const { openBrowserTab, openCreateAgent } = useUiShellStore.getState()
+  const hasGit = useHasGitWorkspace(projectId, threadId)
+  const artifacts = useThreadArtifactsStore((s) => (threadId ? s[threadId]?.badge : undefined))
+  const { openBrowserTab, openCreateAgent, setSidebarDrawer } = useUiShellStore.getState()
   const [urlInput, setUrlInput] = useState('')
   const [urlError, setUrlError] = useState(false)
   const actionClass =
@@ -58,7 +64,7 @@ export function WorkspaceToolsHome({
 
   const changesButton = (
     <Button
-      className={cn(actionClass, isPendingDirect && 'w-full')}
+      className={actionClass}
       variant="ghost"
       disabled={!threadId || !projectId}
       aria-controls={FLOATING_CHANGES_ID}
@@ -77,6 +83,25 @@ export function WorkspaceToolsHome({
     </Button>
   )
 
+  const artifactsButton = (
+    <Button
+      className={cn(actionClass, artifactsPending && 'w-full')}
+      variant="ghost"
+      disabled={!threadId || artifactsPending}
+      aria-controls={ARTIFACTS_DRAWER_ID}
+      onClick={() => setSidebarDrawer('artifacts')}
+    >
+      <span className="flex w-full items-center justify-between gap-2">
+        <Layers3 />
+        {!!artifacts && (
+          <span className="rounded-full bg-brand-soft px-1.5 text-[10px] font-semibold text-brand-text">
+            {artifacts}
+          </span>
+        )}
+      </span>
+      {t('artifacts.title')}
+    </Button>
+  )
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 p-5 pt-8">
       {hasEmbeddedBrowser && (
@@ -118,23 +143,27 @@ export function WorkspaceToolsHome({
           )}
         </form>
       )}
-      <div className={cn('grid gap-2', isDirectChat ? 'grid-cols-2' : 'grid-cols-3')}>
-        {isPendingDirect ? (
+      <div
+        className={cn(
+          'grid gap-2',
+          hasGit && !isDirectChat
+            ? 'grid-cols-2'
+            : isDirectChat && !hasGit
+              ? 'grid-cols-2'
+              : 'grid-cols-3'
+        )}
+      >
+        {artifactsPending ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              {/* Wrap disabled button so Chromium delivers hover events to Radix TooltipTrigger. */}
-              <span className="flex min-w-0">{changesButton}</span>
+              <span className="flex min-w-0">{artifactsButton}</span>
             </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {t(
-                'diff.pendingDirectChatHint',
-                'Send a first message to view changes for this chat'
-              )}
-            </TooltipContent>
+            <TooltipContent side="bottom">{t('artifacts.pendingDirect')}</TooltipContent>
           </Tooltip>
         ) : (
-          changesButton
+          threadId && artifactsButton
         )}
+        {hasGit && changesButton}
         <Button
           className={actionClass}
           variant="ghost"

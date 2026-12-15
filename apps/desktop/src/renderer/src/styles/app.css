@@ -663,3 +663,46 @@ pre code {
 .artifact-tree-array {
   color: var(--muted-foreground);
 }
+
+.workspace-artifacts-drawer {
+  width: var(--artifacts-drawer-width, 348px);
+  transition:
+    transform 160ms ease-out,
+    opacity 160ms ease-out;
+  @starting-style {
+    opacity: 0;
+    transform: translateX(-0.75rem);
+  }
+}
+.workspace-artifacts-drawer[data-pinned='true'] {
+  top: var(--app-header-height);
+  bottom: 0;
+  left: 0;
+  border-width: 0 1px 0 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#workspace-right-sidebar:has(.workspace-artifacts-drawer[data-pinned='true'])
+  [data-right-sidebar-panel] {
+  margin-inline-start: var(--artifacts-drawer-width, 348px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-artifacts-drawer {
+    transition: none;
+  }
+}
+.ft-doc {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.ft-web,
+.ft-video {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.ft-image,
+.ft-chart,
+.ft-data {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}

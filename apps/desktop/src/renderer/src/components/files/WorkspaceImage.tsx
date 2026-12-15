@@ -1,6 +1,6 @@
 import { ImagePreviewer } from './ImagePreviewer'
 import { FileQuestion, FolderOpen, Globe } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { daemonResponse } from '@/lib/daemon-client'
@@ -15,7 +15,8 @@ export function FileUnavailable({
   onOpenInBrowser,
   openBrowserLabel,
   onReveal,
-  revealLabel
+  revealLabel,
+  children
 }: {
   name: string
   missing?: boolean
@@ -24,6 +25,7 @@ export function FileUnavailable({
   openBrowserLabel?: string
   onReveal?: () => void
   revealLabel?: string
+  children?: ReactNode
 }) {
   const { t } = useTranslation()
   const showOpenBrowser = !missing && Boolean(onOpenInBrowser && openBrowserLabel)
@@ -37,8 +39,9 @@ export function FileUnavailable({
       <p className="text-sm">{t(missing ? 'files.missing' : 'files.unavailable')}</p>
       <span className="max-w-full truncate text-xs">{name.split(/[\\/]/).pop()}</span>
       {!missing && hint && <p className="max-w-xs text-xs text-muted-foreground/85">{hint}</p>}
-      {(showOpenBrowser || showReveal) && (
+      {(showOpenBrowser || showReveal || children) && (
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          {children}
           {showOpenBrowser && (
             <Button variant="default" size="sm" onClick={onOpenInBrowser}>
               <Globe className="size-3.5 shrink-0" />

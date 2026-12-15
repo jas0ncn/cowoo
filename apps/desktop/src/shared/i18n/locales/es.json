@@ -117,6 +117,7 @@
     "projectSummaryUnreadBreakdown": "{{total}} sin leer ({{task}} en tareas, {{direct}} directos)"
   },
   "files": {
+    "threadWorkspace": "Espacio de trabajo del hilo",
     "selectionComment": "Comentar",
     "addCommentToMessage": "Añadir al mensaje",
     "frontmatter": "Metadatos del documento (YAML)",
@@ -1525,5 +1526,65 @@
     "invalidJson": "JSON no válido",
     "expandLimit": "Se expandieron los tres primeros niveles. Abre las ramas para ver más.",
     "treeLimit": "El árbol supera el límite de profundidad o de nodos de la vista previa."
+  },
+  "artifacts": {
+    "pin": "Fijar entregables",
+    "unpin": "Desfijar entregables",
+    "scanning": "Buscando entregables del hilo",
+    "baselineFiles": "Ya había {{count}} archivos en este espacio de trabajo.",
+    "openFiles": "Abrir Archivos",
+    "title": "Entregables",
+    "all": "Todos",
+    "members": "Todos los miembros",
+    "search": "Buscar entregables",
+    "select": "Seleccionar",
+    "pinWider": "Amplía la barra lateral para fijar",
+    "refresh": "Actualizar entregables",
+    "updated": "Actualizado",
+    "added": "Añadido",
+    "removed": "Eliminado",
+    "dismiss": "Ocultar",
+    "addToChat": "Añadir al chat",
+    "ask": "Preguntar",
+    "cancel": "Cancelar",
+    "selectShortcut": "{{modifier}} / Mayús para seleccionar",
+    "locateMessage": "Localizar mensaje",
+    "addTurn": "Añadir el turno al chat",
+    "movedOne": "↳ {{file}} se actualizó más tarde",
+    "movedMany": "↳ {{count}} archivos se actualizaron más tarde",
+    "viewUpdated": "Ver ↑",
+    "pendingDirect": "Envía un primer mensaje para ver los entregables de este chat",
+    "requestFailed": "No se pudieron actualizar los entregables. Vuelve a intentarlo.",
+    "truncated": "Se alcanzó el límite de seguimiento. Consulta los demás elementos en Archivos.",
+    "noMatches": "No hay entregables que coincidan.",
+    "empty": "Aquí se muestran los archivos creados o actualizados en esta conversación.",
+    "hidden": "{{count}} scripts u otros archivos ocultos · Ver en Archivos →",
+    "selected": "{{count}} seleccionados",
+    "items": "{{count}} elementos",
+    "resize": "Cambiar el ancho del panel de entregables",
+    "openDefaultApp": "Abrir con la aplicación predeterminada",
+    "openFailed": "No se pudo abrir con la aplicación predeterminada.",
+    "videoUnavailable": "No se puede reproducir este vídeo en el panel.",
+    "reloaded": "Actualizado por {{actor}} · ahora",
+    "items_one": "{{count}} elemento",
+    "selected_one": "{{count}} seleccionado",
+    "hidden_one": "{{count}} script u otro archivo oculto · Ver en Archivos →"
+  },
+  "artifactCategories": {
+    "doc": "Documentos",
+    "web": "Web",
+    "image": "Imágenes",
+    "video": "Vídeos",
+    "chart": "Gráficos",
+    "data": "Datos"
+  },
+  "artifactActor": {
+    "human": "Tú",
+    "local": "Local"
+  },
+  "artifactLineage": {
+    "added": "{{actor}} añadió · {{time}}",
+    "modified": "{{actor}} actualizó · {{time}}",
+    "deleted": "{{actor}} eliminó · {{time}}"
   }
 }

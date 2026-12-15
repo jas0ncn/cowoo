@@ -114,6 +114,7 @@
     "projectSummaryUnreadBreakdown": "未読 {{total}} 件（タスク {{task}} 件、ダイレクト {{direct}} 件）"
   },
   "files": {
+    "threadWorkspace": "スレッドの作業領域",
     "selectionComment": "コメント",
     "addCommentToMessage": "メッセージに追加",
     "frontmatter": "ドキュメントのメタデータ（YAML）",
@@ -1513,5 +1514,65 @@
     "invalidJson": "無効な JSON",
     "expandLimit": "最初の 3 階層を展開しました。続きは各ブランチを開いてください。",
     "treeLimit": "ツリーがプレビューの深さまたはノード数の上限を超えています。"
+  },
+  "artifacts": {
+    "pin": "成果物を固定",
+    "unpin": "成果物の固定を解除",
+    "scanning": "スレッドの成果物を検索中",
+    "baselineFiles": "作業領域にはすでに {{count}} 件のファイルがあります。",
+    "openFiles": "ファイルを開く",
+    "title": "成果物",
+    "all": "すべて",
+    "members": "すべてのメンバー",
+    "search": "成果物を検索",
+    "select": "複数選択",
+    "pinWider": "サイドバーを広げると固定できます",
+    "refresh": "成果物を更新",
+    "updated": "更新済み",
+    "added": "追加",
+    "removed": "削除済み",
+    "dismiss": "非表示",
+    "addToChat": "チャットに追加",
+    "ask": "質問する",
+    "cancel": "キャンセル",
+    "selectShortcut": "{{modifier}} / Shift で選択",
+    "locateMessage": "メッセージを表示",
+    "addTurn": "このターンをチャットに追加",
+    "movedOne": "↳ {{file}} は後のターンで更新されました",
+    "movedMany": "↳ {{count}} 件のファイルが後で更新されました",
+    "viewUpdated": "表示 ↑",
+    "pendingDirect": "最初のメッセージを送信すると成果物を確認できます",
+    "requestFailed": "成果物を更新できませんでした。再読み込みしてください。",
+    "truncated": "追跡の上限に達しました。ほかの項目は「ファイル」で確認できます。",
+    "noMatches": "該当する成果物がありません。",
+    "empty": "この会話で作成・更新したファイルがここに表示されます。",
+    "hidden": "スクリプトなど {{count}} 件を非表示 · ファイルで表示 →",
+    "selected": "{{count}} 件選択",
+    "items": "{{count}} 件",
+    "resize": "成果物パネルの幅を調整",
+    "openDefaultApp": "既定のアプリで開く",
+    "openFailed": "既定のアプリで開けませんでした。",
+    "videoUnavailable": "この動画はインラインで再生できません。",
+    "reloaded": "{{actor}} が更新 · たった今",
+    "items_one": "{{count}} 件",
+    "selected_one": "{{count}} 件選択",
+    "hidden_one": "スクリプトなど {{count}} 件を非表示 · ファイルで表示 →"
+  },
+  "artifactCategories": {
+    "doc": "文書",
+    "web": "ウェブ",
+    "image": "画像",
+    "video": "動画",
+    "chart": "図表",
+    "data": "データ"
+  },
+  "artifactActor": {
+    "human": "あなた",
+    "local": "ローカル"
+  },
+  "artifactLineage": {
+    "added": "{{actor}} が追加 · {{time}}",
+    "modified": "{{actor}} が更新 · {{time}}",
+    "deleted": "{{actor}} が削除 · {{time}}"
   }
 }

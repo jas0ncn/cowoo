@@ -1,6 +1,6 @@
 import { toolTabId, type WorkspaceToolTab, type WorkspaceTabs } from './workspace-tool-tabs'
 
-export type SidebarDrawer = 'files' | 'changes' | null
+export type SidebarDrawer = 'artifacts' | 'files' | 'changes' | null
 export interface SidebarSession extends WorkspaceTabs {
   mountKey?: string
   drawer?: SidebarDrawer

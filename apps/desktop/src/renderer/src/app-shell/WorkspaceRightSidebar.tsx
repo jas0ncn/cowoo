@@ -1,15 +1,11 @@
-import { AgentProfileTab } from '@/components/agents/AgentProfileTab'
-import { BrowserPanel } from '@/components/browser/BrowserPanel'
-import { WorkspaceFilePanel } from '@/components/files/WorkspaceFilePanel'
+import { WorkspaceToolPanels } from './WorkspaceToolPanels'
+import { useArtifactSync, useHasGitWorkspace } from '@/state/thread-artifacts-store'
 import { GitDiffScopeAskDock } from '@/components/git-review/GitDiffScopeAskDock'
-import { GitDiffTabPanel } from '@/components/git-review/GitDiffTabPanel'
 import { PanelRightClose, Plus } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GitDiffDrawer } from '@/components/thread/GitDiffDrawer'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/class-names'
 import { EMPTY_TABS, isRightSidebarVisible, sidebarDrawer } from '@/state/right-sidebar-session'
 import { parseSidebarScope, useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -24,14 +20,13 @@ export function WorkspaceRightSidebar() {
   const { t } = useTranslation()
   const scope = useSidebarKey()
   const { projectId, threadId, pendingDirectAgentId } = parseSidebarScope(scope)
-  const threadDirectAgentId = useWorkspaceStore((s) => {
-    if (!projectId || !threadId) return null
-    return (
-      (s.threadsByProject[projectId] ?? EMPTY_THREADS).find((item) => item.id === threadId)
-        ?.directAgentId ?? null
-    )
-  })
-  const directAgentId = pendingDirectAgentId ?? threadDirectAgentId
+  const thread = useWorkspaceStore((s) =>
+    (s.threadsByProject[projectId ?? ''] ?? EMPTY_THREADS).find((item) => item.id === threadId)
+  )
+  const directAgentId = pendingDirectAgentId ?? thread?.directAgentId ?? null
+  const artifactsPending = Boolean(directAgentId && thread?.lastUserMessageAt == null)
+  useArtifactSync(projectId, artifactsPending ? null : threadId)
+  const hasGit = useHasGitWorkspace(projectId, threadId)
   const sessions = useUiShellStore((s) => s.sessions)
   const session = sessions[scope] ?? EMPTY_TABS
   const { toolTabs: tabs, activeToolTab: active } = session
@@ -49,11 +44,14 @@ export function WorkspaceRightSidebar() {
   const panelWidth = width
   const drawer = sidebarDrawer(session)
   const fileTreeOpen = open && Boolean(projectId) && drawer === 'files' && !agentTabActive
-  const changesOpen = open && Boolean(threadId) && drawer === 'changes' && !agentTabActive
+  const changesOpen = open && hasGit && Boolean(threadId) && drawer === 'changes' && !agentTabActive
+  const artifactsOpen =
+    open && Boolean(threadId) && drawer === 'artifacts' && !artifactsPending && !agentTabActive
   const setDrawer = useUiShellStore((s) => s.setSidebarDrawer)
   useEffect(() => {
-    if (agentTabActive && drawer !== null) setDrawer(null)
-  }, [agentTabActive, drawer, setDrawer])
+    if ((agentTabActive && drawer !== null) || (threadId && !hasGit && drawer === 'changes'))
+      setDrawer(null)
+  }, [agentTabActive, drawer, hasGit, setDrawer, threadId])
   const fileTreeOpener = useRef<HTMLButtonElement>(null)
   const changesOpener = useRef<HTMLButtonElement>(null)
   const select = useUiShellStore((s) => s.selectToolTab)
@@ -106,6 +104,9 @@ export function WorkspaceRightSidebar() {
             threadId={threadId}
             directAgentId={directAgentId}
             activeTab={current}
+            artifactsOpen={artifactsOpen}
+            artifactsPending={artifactsPending}
+            hasGit={hasGit}
             changesOpen={changesOpen}
             fileTreeOpen={fileTreeOpen}
             onChangesChange={handleChangesChange}
@@ -136,6 +137,7 @@ export function WorkspaceRightSidebar() {
             projectId={projectId}
             threadId={threadId}
             directAgentId={directAgentId}
+            artifactsPending={artifactsPending}
             fileTreeOpen={fileTreeOpen === true}
             changesOpen={changesOpen === true}
             onOpenFiles={(button) => {
@@ -148,51 +150,13 @@ export function WorkspaceRightSidebar() {
             }}
           />
         </Tabs.Content>
-        {Object.entries(sessions).flatMap(([owner, group]) =>
-          group.toolTabs.flatMap((tab) => {
-            const visible = owner === scope
-            const id = toolTabId(tab)
-            const selected = visible && open && active === id
-            if (tab.kind === 'file' ? !selected && !tab.dirty : !visible && tab.kind !== 'agent')
-              return []
-            if (tab.kind === 'browser' && !selected) return []
-            const panelKey = JSON.stringify([group.mountKey ?? owner, id])
-            return (
-              <Tabs.Content
-                key={panelKey}
-                value={visible ? id : panelKey}
-                data-right-sidebar-panel
-                forceMount
-                className={cn(
-                  'min-h-0 flex-1 overflow-auto bg-background outline-none data-[state=inactive]:hidden',
-                  tab.kind === 'agent' && 'flex flex-col'
-                )}
-              >
-                {tab.kind === 'file' ? (
-                  <WorkspaceFilePanel tab={tab} scope={owner} />
-                ) : tab.kind === 'agent' ? (
-                  <AgentProfileTab tab={tab} scope={owner} />
-                ) : tab.kind === 'git-diff' ? (
-                  <GitDiffTabPanel tab={tab} active={selected} />
-                ) : tab.kind === 'browser' ? (
-                  <BrowserPanel
-                    tab={tab}
-                    active={selected}
-                    occluded={
-                      overlayOccluded || fileTreeOpen === true || changesOpen === true || isResizing
-                    }
-                  />
-                ) : (
-                  <GitDiffDrawer
-                    projectId={tab.projectId}
-                    threadId={tab.threadId}
-                    open={selected}
-                  />
-                )}
-              </Tabs.Content>
-            )
-          })
-        )}
+        <WorkspaceToolPanels
+          sessions={sessions}
+          scope={scope}
+          active={active}
+          open={open}
+          occluded={overlayOccluded || artifactsOpen || fileTreeOpen || changesOpen || isResizing}
+        />
       </Tabs.Root>
       <GitDiffScopeAskDock />
       {open && (

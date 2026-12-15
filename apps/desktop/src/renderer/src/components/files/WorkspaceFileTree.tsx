@@ -79,6 +79,8 @@ const FileTreeRow = memo(function FileTreeRow({
   selected?: string
   onContextActionComplete?: () => void
 }) {
+  const { t } = useTranslation()
+  const name = entry.rootKind === 'thread_workspace' ? t('files.threadWorkspace') : entry.name
   const [expanded, setExpanded] = useState(initiallyExpanded)
   return (
     <li>
@@ -91,7 +93,7 @@ const FileTreeRow = memo(function FileTreeRow({
           type="button"
           aria-expanded={entry.directory ? expanded : undefined}
           aria-current={selected === entry.path || undefined}
-          title={entry.name}
+          title={name}
           className="grid h-7 w-full grid-cols-[0.75rem_0.875rem_minmax(0,1fr)] items-center gap-1 rounded-md px-1.5 text-left text-xs hover:bg-accent data-[state=open]:bg-accent aria-[current=true]:bg-accent aria-[current=true]:font-medium"
           onClick={(event) =>
             entry.directory
@@ -115,7 +117,7 @@ const FileTreeRow = memo(function FileTreeRow({
             </>
           )}
           <span className={cn('truncate', filesOnly ? 'col-span-2 col-start-2' : 'col-start-3')}>
-            {entry.name}
+            {name}
           </span>
         </button>
       </FileTreeRowContextMenu>

@@ -1,3 +1,4 @@
+import { useHasGitWorkspace } from '@/state/thread-artifacts-store'
 import { isThreadArchived, type Agent } from '@cowoo/shared'
 import { Archive, Settings2, ChevronRight, FileDiff, PanelLeft, PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -36,6 +37,7 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
   const rightLabel = t(rightOpen ? 'sidebar.collapseRight' : 'sidebar.expandRight')
   const changesOpen = sidebarDrawer(useCurrentSidebarTabs()) === 'changes'
   const setDrawer = useUiShellStore((s) => s.setSidebarDrawer)
+  const hasGit = useHasGitWorkspace(projectId, threadId)
   const totalChanges = useGitReviewStore((s) =>
     threadId ? (s.statusByThread[threadId]?.totalFiles ?? 0) : 0
   )
@@ -150,32 +152,34 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
               <WorktreeControlPopover project={project} thread={thread} readOnly={isArchived} />
             )}
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  aria-controls={FLOATING_CHANGES_ID}
-                  aria-expanded={rightOpen && changesOpen}
-                  data-active={rightOpen && changesOpen}
-                  onClick={() => {
-                    setDrawer(rightOpen && changesOpen ? null : 'changes')
-                  }}
-                  className="data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
-                >
-                  <FileDiff className="size-3" />
-                  <span>{t('diff.toggleButton', 'Diff')}</span>
-                  {totalChanges > 0 && (
-                    <span className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold tabular-nums text-primary-foreground">
-                      {totalChanges}
-                    </span>
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {t('diff.toggleTooltip', 'Open changes for this conversation')}
-              </TooltipContent>
-            </Tooltip>
+            {hasGit && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    aria-controls={FLOATING_CHANGES_ID}
+                    aria-expanded={rightOpen && changesOpen}
+                    data-active={rightOpen && changesOpen}
+                    onClick={() => {
+                      setDrawer(rightOpen && changesOpen ? null : 'changes')
+                    }}
+                    className="data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
+                  >
+                    <FileDiff className="size-3" />
+                    <span>{t('diff.toggleButton', 'Diff')}</span>
+                    {totalChanges > 0 && (
+                      <span className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold tabular-nums text-primary-foreground">
+                        {totalChanges}
+                      </span>
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {t('diff.toggleTooltip', 'Open changes for this conversation')}
+                </TooltipContent>
+              </Tooltip>
+            )}
 
             {!directAgent && !isArchived && <ThreadMoreMenuPopover thread={thread} />}
           </>

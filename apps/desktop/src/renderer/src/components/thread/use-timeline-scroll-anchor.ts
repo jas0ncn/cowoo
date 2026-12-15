@@ -1,3 +1,4 @@
+import { pulseMessage } from './pulse-message'
 import type { Message } from '@cowoo/shared'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { toQuote, toUnread, timelineJumpBehavior } from './scroll-to-quote-offset'
@@ -125,6 +126,7 @@ export function useTimelineScrollAnchor({
       cancelQuote.current = toQuote(container, virtualizer, idx, messageId, offset)
     } else {
       virtualizer.scrollToIndex(idx, { align: 'center', behavior: 'instant' })
+      if (container) cancelQuote.current = pulseMessage(container, messageId)
     }
     syncScrollMetrics()
   }, [

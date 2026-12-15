@@ -1,3 +1,4 @@
+import { applyArtifactUpdate } from '@/state/thread-artifacts-store'
 import type { DaemonWsEvent } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
 import { BrowserSyncBridge } from '@/app-shell/BrowserSyncBridge'
@@ -168,6 +169,8 @@ export function DaemonSyncBridge() {
               })
             )
             .catch(() => undefined)
+        } else if (event.kind === 'thread_artifacts_updated') {
+          applyArtifactUpdate(event)
         } else if (event.kind === 'workspace_file_updated') {
           useWorkspaceFileLiveStore
             .getState()

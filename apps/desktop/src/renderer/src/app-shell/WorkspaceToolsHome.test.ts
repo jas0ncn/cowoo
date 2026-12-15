@@ -16,6 +16,7 @@ function renderWorkspaceTools() {
       projectId: null,
       threadId: null,
       directAgentId: null,
+      artifactsPending: false,
       fileTreeOpen: false,
       changesOpen: false,
       onOpenFiles: vi.fn(),

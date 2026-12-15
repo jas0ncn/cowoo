@@ -114,6 +114,7 @@
     "projectSummaryUnreadBreakdown": "{{total}} 則未讀（{{task}} 則任務對話，{{direct}} 則單聊）"
   },
   "files": {
+    "threadWorkspace": "執行緒工作區",
     "selectionComment": "評論",
     "addCommentToMessage": "加入訊息",
     "frontmatter": "文件中繼資料（YAML）",
@@ -1513,5 +1514,65 @@
     "invalidJson": "無效的 JSON",
     "expandLimit": "已展開前三層，可個別展開分支查看更多。",
     "treeLimit": "此樹狀結構超出預覽深度或節點數上限。"
+  },
+  "artifacts": {
+    "pin": "釘選產物",
+    "unpin": "取消釘選產物",
+    "scanning": "正在掃描此對話的產物",
+    "baselineFiles": "工作區已有 {{count}} 個歷史檔案。",
+    "openFiles": "開啟檔案樹",
+    "title": "產物",
+    "all": "全部",
+    "members": "所有成員",
+    "search": "搜尋產物",
+    "select": "多選",
+    "pinWider": "加寬側欄即可釘選",
+    "refresh": "重新整理產物",
+    "updated": "已更新",
+    "added": "新增",
+    "removed": "已移除",
+    "dismiss": "隱藏",
+    "addToChat": "加入聊天",
+    "ask": "提問",
+    "cancel": "取消",
+    "selectShortcut": "{{modifier}} / Shift 多選",
+    "locateMessage": "定位訊息",
+    "addTurn": "將本輪產物加入聊天",
+    "movedOne": "↳ {{file}} 已於後續輪次更新",
+    "movedMany": "↳ {{count}} 個檔案已於後續輪次更新",
+    "viewUpdated": "查看 ↑",
+    "pendingDirect": "傳送第一則訊息後即可查看此對話的產物",
+    "requestFailed": "無法更新產物，請重新整理。",
+    "truncated": "已達到追蹤上限，其餘檔案可在「檔案」中查看。",
+    "noMatches": "找不到符合的產物。",
+    "empty": "此對話中新增或更新的檔案會顯示於此。",
+    "hidden": "已隱藏 {{count}} 個指令碼或其他檔案 · 在「檔案」中查看 →",
+    "selected": "已選取 {{count}} 項",
+    "items": "{{count}} 項",
+    "resize": "調整產物抽屜寬度",
+    "openDefaultApp": "使用預設應用程式開啟",
+    "openFailed": "無法使用預設應用程式開啟。",
+    "videoUnavailable": "此影片無法內嵌播放。",
+    "reloaded": "{{actor}} 已更新 · 剛剛",
+    "items_one": "{{count}} 項",
+    "selected_one": "已選取 {{count}} 項",
+    "hidden_one": "已隱藏 {{count}} 個指令碼或其他檔案 · 在「檔案」中查看 →"
+  },
+  "artifactCategories": {
+    "doc": "文件",
+    "web": "網頁",
+    "image": "圖片",
+    "video": "影片",
+    "chart": "圖表",
+    "data": "資料"
+  },
+  "artifactActor": {
+    "human": "你",
+    "local": "本機"
+  },
+  "artifactLineage": {
+    "added": "{{actor}} 新增 · {{time}}",
+    "modified": "{{actor}} 更新 · {{time}}",
+    "deleted": "{{actor}} 移除 · {{time}}"
   }
 }

@@ -114,6 +114,7 @@
     "projectSummaryUnreadBreakdown": "ยังไม่ได้อ่าน {{total}} (งาน {{task}}, แชตส่วนตัว {{direct}})"
   },
   "files": {
+    "threadWorkspace": "พื้นที่ทำงานของเธรด",
     "selectionComment": "แสดงความคิดเห็น",
     "addCommentToMessage": "เพิ่มลงในข้อความ",
     "frontmatter": "ข้อมูลเมตาของเอกสาร (YAML)",
@@ -1513,5 +1514,65 @@
     "invalidJson": "JSON ไม่ถูกต้อง",
     "expandLimit": "ขยายสามระดับแรกแล้ว เปิดแต่ละสาขาเพื่อดูเพิ่มเติม",
     "treeLimit": "ต้นไม้นี้เกินขีดจำกัดความลึกหรือจำนวนโหนดของตัวอย่าง"
+  },
+  "artifacts": {
+    "pin": "ปักหมุดผลงาน",
+    "unpin": "เลิกปักหมุดผลงาน",
+    "scanning": "กำลังสแกนผลงานของเธรด",
+    "baselineFiles": "มีไฟล์เดิม {{count}} ไฟล์ในพื้นที่ทำงานนี้",
+    "openFiles": "เปิดไฟล์",
+    "title": "ผลงาน",
+    "all": "ทั้งหมด",
+    "members": "สมาชิกทั้งหมด",
+    "search": "ค้นหาผลงาน",
+    "select": "เลือก",
+    "pinWider": "ขยายแถบด้านข้างเพื่อปักหมุด",
+    "refresh": "รีเฟรชผลงาน",
+    "updated": "อัปเดตแล้ว",
+    "added": "เพิ่มแล้ว",
+    "removed": "นำออกแล้ว",
+    "dismiss": "ซ่อน",
+    "addToChat": "เพิ่มในแชท",
+    "ask": "ถาม",
+    "cancel": "ยกเลิก",
+    "selectShortcut": "{{modifier}} / Shift เพื่อเลือก",
+    "locateMessage": "ไปที่ข้อความ",
+    "addTurn": "เพิ่มผลงานรอบนี้ในแชท",
+    "movedOne": "↳ {{file}} ได้รับการอัปเดตภายหลัง",
+    "movedMany": "↳ อัปเดตไฟล์ {{count}} ไฟล์ภายหลัง",
+    "viewUpdated": "ดู ↑",
+    "pendingDirect": "ส่งข้อความแรกเพื่อดูผลงานในแชทนี้",
+    "requestFailed": "อัปเดตผลงานไม่ได้ โปรดลองรีเฟรช",
+    "truncated": "ถึงขีดจำกัดการติดตามแล้ว ดูรายการอื่นได้ในไฟล์",
+    "noMatches": "ไม่พบผลงานที่ตรงกัน",
+    "empty": "ไฟล์ที่สร้างหรืออัปเดตในบทสนทนานี้จะแสดงที่นี่",
+    "hidden": "ซ่อนสคริปต์หรือไฟล์อื่น {{count}} รายการ · ดูในไฟล์ →",
+    "selected": "เลือก {{count}} รายการ",
+    "items": "{{count}} รายการ",
+    "resize": "ปรับความกว้างแผงผลงาน",
+    "openDefaultApp": "เปิดด้วยแอปเริ่มต้น",
+    "openFailed": "เปิดด้วยแอปเริ่มต้นไม่ได้",
+    "videoUnavailable": "วิดีโอนี้ไม่สามารถเล่นในแผงได้",
+    "reloaded": "อัปเดตโดย {{actor}} · เมื่อสักครู่",
+    "items_one": "{{count}} รายการ",
+    "selected_one": "เลือก {{count}} รายการ",
+    "hidden_one": "ซ่อนสคริปต์หรือไฟล์อื่น {{count}} รายการ · ดูในไฟล์ →"
+  },
+  "artifactCategories": {
+    "doc": "เอกสาร",
+    "web": "เว็บ",
+    "image": "รูปภาพ",
+    "video": "วิดีโอ",
+    "chart": "แผนภูมิ",
+    "data": "ข้อมูล"
+  },
+  "artifactActor": {
+    "human": "คุณ",
+    "local": "ในเครื่อง"
+  },
+  "artifactLineage": {
+    "added": "{{actor}} เพิ่ม · {{time}}",
+    "modified": "{{actor}} อัปเดต · {{time}}",
+    "deleted": "{{actor}} นำออก · {{time}}"
   }
 }

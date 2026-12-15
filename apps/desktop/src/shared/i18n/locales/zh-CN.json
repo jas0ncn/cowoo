@@ -114,6 +114,7 @@
     "projectSummaryUnreadBreakdown": "{{total}} 条未读（{{task}} 条任务会话，{{direct}} 条单聊）"
   },
   "files": {
+    "threadWorkspace": "线程工作区",
     "selectionComment": "评论",
     "addCommentToMessage": "添加到消息",
     "frontmatter": "文档元数据（YAML）",
@@ -1513,5 +1514,65 @@
     "invalidJson": "无效的 JSON",
     "expandLimit": "已展开前三层，可单独展开分支查看更多。",
     "treeLimit": "此树超过预览深度或节点数上限。"
+  },
+  "artifacts": {
+    "pin": "固定产物",
+    "unpin": "取消固定产物",
+    "scanning": "正在扫描本线程产物",
+    "baselineFiles": "工作区已有 {{count}} 个历史文件。",
+    "openFiles": "打开文件树",
+    "title": "产物",
+    "all": "全部",
+    "members": "全部成员",
+    "search": "搜索产物",
+    "select": "多选",
+    "pinWider": "加宽侧栏后即可固定",
+    "refresh": "刷新产物",
+    "updated": "已更新",
+    "added": "新增",
+    "removed": "已移除",
+    "dismiss": "忽略",
+    "addToChat": "加入聊天",
+    "ask": "提问",
+    "cancel": "取消",
+    "selectShortcut": "{{modifier}} / Shift 多选",
+    "locateMessage": "定位消息",
+    "addTurn": "将本轮产物加入聊天",
+    "movedOne": "↳ {{file}} 已在后续轮次更新",
+    "movedMany": "↳ {{count}} 个文件已在后续轮次更新",
+    "viewUpdated": "查看 ↑",
+    "pendingDirect": "发送首条消息后即可查看此会话的产物",
+    "requestFailed": "更新产物失败，请尝试刷新。",
+    "truncated": "已达到追踪上限，其余文件可在「文件」中查看。",
+    "noMatches": "没有匹配的产物。",
+    "empty": "本会话中新建或更新的文件会显示在这里。",
+    "hidden": "已隐藏 {{count}} 个脚本或杂项 · 在「文件」中查看 →",
+    "selected": "已选 {{count}} 项",
+    "items": "{{count}} 项",
+    "resize": "调整产物抽屉宽度",
+    "openDefaultApp": "用默认应用打开",
+    "openFailed": "无法用默认应用打开。",
+    "videoUnavailable": "此视频无法内联播放。",
+    "reloaded": "{{actor}} 已更新 · 刚刚",
+    "items_one": "{{count}} 项",
+    "selected_one": "已选 {{count}} 项",
+    "hidden_one": "已隐藏 {{count}} 个脚本或杂项 · 在「文件」中查看 →"
+  },
+  "artifactCategories": {
+    "doc": "文档",
+    "web": "网页",
+    "image": "图片",
+    "video": "视频",
+    "chart": "图表",
+    "data": "数据"
+  },
+  "artifactActor": {
+    "human": "你",
+    "local": "本地"
+  },
+  "artifactLineage": {
+    "added": "{{actor}} 新增 · {{time}}",
+    "modified": "{{actor}} 更新 · {{time}}",
+    "deleted": "{{actor}} 移除 · {{time}}"
   }
 }

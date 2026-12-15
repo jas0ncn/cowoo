@@ -1,3 +1,4 @@
+import { FloatingArtifactsDrawer } from '@/components/artifacts/FloatingArtifactsDrawer'
 import type { RefObject } from 'react'
 import { FloatingFileTree } from '@/components/files/FloatingFileTree'
 import { FloatingGitChanges } from '@/components/git-review/FloatingGitChanges'
@@ -9,6 +10,9 @@ interface WorkspaceSidebarDrawersProps {
   readonly threadId: string | null
   readonly directAgentId: string | null
   readonly activeTab: WorkspaceToolTab | undefined
+  readonly artifactsOpen: boolean
+  readonly artifactsPending: boolean
+  readonly hasGit: boolean
   readonly changesOpen: boolean
   readonly fileTreeOpen: boolean
   onChangesChange(open: boolean): void
@@ -23,6 +27,9 @@ export function WorkspaceSidebarDrawers({
   threadId,
   directAgentId,
   activeTab,
+  artifactsOpen,
+  artifactsPending,
+  hasGit,
   changesOpen,
   fileTreeOpen,
   onChangesChange,
@@ -34,16 +41,30 @@ export function WorkspaceSidebarDrawers({
   if (activeTab?.kind === 'agent') return null
   return (
     <>
-      <FloatingGitChanges
-        key={`git:${scope}`}
-        projectId={projectId}
-        threadId={threadId}
-        directAgentId={directAgentId}
-        activeDiff={activeTab?.kind === 'git-diff' ? activeTab : undefined}
-        open={changesOpen}
-        onOpenChange={onChangesChange}
-        opener={changesOpener}
-      />
+      {(threadId || directAgentId) && (
+        <FloatingArtifactsDrawer
+          key={`artifacts:${scope}`}
+          projectId={projectId}
+          threadId={threadId}
+          open={artifactsOpen}
+          pendingDirect={artifactsPending}
+          activePath={
+            activeTab?.kind === 'file' ? (activeTab.workspacePath ?? activeTab.path) : undefined
+          }
+        />
+      )}
+      {hasGit && (
+        <FloatingGitChanges
+          key={`git:${scope}`}
+          projectId={projectId}
+          threadId={threadId}
+          directAgentId={directAgentId}
+          activeDiff={activeTab?.kind === 'git-diff' ? activeTab : undefined}
+          open={changesOpen}
+          onOpenChange={onChangesChange}
+          opener={changesOpener}
+        />
+      )}
       <FloatingFileTree
         key={`files:${scope}`}
         projectId={projectId}

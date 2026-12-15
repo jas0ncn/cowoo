@@ -1,3 +1,5 @@
+import { FileDefaultAppButton } from './FileDefaultAppButton'
+import { FileLiveReloadNotice } from './FileLiveReloadNotice'
 import {
   displayWorkspacePath,
   isLocalHtmlFilePath,
@@ -26,6 +28,7 @@ import { toolTabId, type WorkspaceFileTab } from '@/state/workspace-tool-tabs'
 
 import type { FileTabViewState } from './file-tab-view-state'
 
+const FileVideoPreview = lazy(() => import('./FileVideoPreview'))
 const LargeSvgReadonlyPreview = lazy(() => import('./artifacts/LargeSvgReadonlyPreview'))
 
 export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
@@ -47,7 +50,7 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
     tab,
     'preview',
     tab.path,
-    true,
+    !tab.dirty,
     tab.dirty,
     (settled, elapsedMs) => recordFilePreview(tab.line != null, settled, elapsedMs),
     reloadToken
@@ -96,9 +99,23 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
           displayName={tab.displayName}
           file={addressFile}
           missing={missing}
-        />
+        >
+          {!missing && file && (
+            <FileLiveReloadNotice
+              workspace={tab}
+              path={file.workspacePath ?? tab.path}
+              signal={reloadToken}
+            />
+          )}
+        </FileAddressBar>
         {!result ? (
           <p className="p-3 text-xs text-muted-foreground">{t('files.loading')}</p>
+        ) : file?.kind === 'video' ? (
+          <Suspense
+            fallback={<p className="p-3 text-xs text-muted-foreground">{t('files.loading')}</p>}
+          >
+            <FileVideoPreview file={file} workspace={tab} reloadToken={reloadToken} />
+          </Suspense>
         ) : file?.kind === 'image' ? (
           file.fallbackReason === 'exceeds_text_limit' ? (
             <Suspense
@@ -114,6 +131,7 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
           ) : (
             <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
               <WorkspaceImage
+                key={reloadToken}
                 workspace={tab}
                 src={file.path}
                 alt={file.path.split(/[\\/]/).pop()}
@@ -163,7 +181,9 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
                   }
                 : undefined
             }
-          />
+          >
+            {file && !missing && <FileDefaultAppButton file={file} workspace={tab} />}
+          </FileUnavailable>
         )}
       </section>
     )
@@ -176,6 +196,7 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
       stale={stale}
       scope={scope}
       liveUpdate={liveUpdate}
+      reloadToken={reloadToken}
       viewStateRef={viewStateRef}
     />
   )

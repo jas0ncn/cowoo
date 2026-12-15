@@ -1,4 +1,9 @@
-import { displayWorkspacePath, type FileLocation } from '@cowoo/shared'
+import { FileChatActions } from './FileChatActions'
+import {
+  displayWorkspacePath,
+  THREAD_WORKSPACE_TREE_PREFIX,
+  type FileLocation
+} from '@cowoo/shared'
 import { Check, Copy, X } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,7 +41,7 @@ export function FileAddressBar({
   const relative = file.workspacePath
   const address = relative ? displayWorkspacePath(relative) : file.path
   const label = !relative && displayName ? displayName : address
-  const parts = relative ? address.split('/') : []
+  const parts = relative ? relative.split('/') : []
   const [directory, setDirectory] = useState<string | null>(null)
   const [copied, setCopied] = useState<'idle' | 'ok' | 'error'>('idle')
 
@@ -49,7 +54,8 @@ export function FileAddressBar({
       >
         {relative ? (
           parts.map((part, i) => {
-            const path = parts.slice(1, i + 1).join('/')
+            const path = parts.slice(0, i + 1).join('/')
+            const crumb = part === THREAD_WORKSPACE_TREE_PREFIX ? t('files.threadWorkspace') : part
             return (
               <Fragment key={path}>
                 {i > 0 && (
@@ -58,7 +64,7 @@ export function FileAddressBar({
                   </span>
                 )}
                 {i === parts.length - 1 ? (
-                  <span className="px-1 font-medium">{part}</span>
+                  <span className="px-1 font-medium">{crumb}</span>
                 ) : (
                   <Popover
                     open={directory === path}
@@ -69,7 +75,7 @@ export function FileAddressBar({
                         type="button"
                         className="rounded px-1 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                       >
-                        {part}
+                        {crumb}
                       </button>
                     </PopoverTrigger>
                     <PopoverContent
@@ -111,6 +117,7 @@ export function FileAddressBar({
         )}
       </nav>
       {children}
+      <FileChatActions file={file} workspace={workspace} missing={missing} />
       <FileExternalBrowserButton
         file={file}
         workspace={workspace}

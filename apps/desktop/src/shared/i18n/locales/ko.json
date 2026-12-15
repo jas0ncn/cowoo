@@ -114,6 +114,7 @@
     "projectSummaryUnreadBreakdown": "{{total}}개 읽지 않음 (작업 {{task}}개, 1:1 {{direct}}개)"
   },
   "files": {
+    "threadWorkspace": "스레드 작업 공간",
     "selectionComment": "댓글",
     "addCommentToMessage": "메시지에 추가",
     "frontmatter": "문서 메타데이터(YAML)",
@@ -1513,5 +1514,65 @@
     "invalidJson": "잘못된 JSON",
     "expandLimit": "처음 세 단계가 펼쳐졌습니다. 더 보려면 개별 분기를 펼치세요.",
     "treeLimit": "트리가 미리보기 깊이 또는 노드 수 한도를 초과했습니다."
+  },
+  "artifacts": {
+    "pin": "산출물 고정",
+    "unpin": "산출물 고정 해제",
+    "scanning": "스레드 산출물 검사 중",
+    "baselineFiles": "작업 공간에 기존 파일 {{count}}개가 있습니다.",
+    "openFiles": "파일 열기",
+    "title": "산출물",
+    "all": "전체",
+    "members": "모든 멤버",
+    "search": "산출물 검색",
+    "select": "다중 선택",
+    "pinWider": "사이드바를 넓혀 고정",
+    "refresh": "산출물 새로고침",
+    "updated": "업데이트됨",
+    "added": "추가됨",
+    "removed": "삭제됨",
+    "dismiss": "숨기기",
+    "addToChat": "채팅에 추가",
+    "ask": "질문",
+    "cancel": "취소",
+    "selectShortcut": "{{modifier}} / Shift로 선택",
+    "locateMessage": "메시지 찾기",
+    "addTurn": "이 턴의 산출물을 채팅에 추가",
+    "movedOne": "↳ {{file}}은 이후 턴에서 업데이트되었습니다",
+    "movedMany": "↳ 파일 {{count}}개가 나중에 업데이트되었습니다",
+    "viewUpdated": "보기 ↑",
+    "pendingDirect": "첫 메시지를 보내면 이 채팅의 산출물을 볼 수 있습니다",
+    "requestFailed": "산출물을 업데이트할 수 없습니다. 새로고침하세요.",
+    "truncated": "추적 한도에 도달했습니다. 나머지는 파일에서 확인할 수 있습니다.",
+    "noMatches": "일치하는 산출물이 없습니다.",
+    "empty": "이 대화에서 생성하거나 수정한 파일이 여기에 표시됩니다.",
+    "hidden": "스크립트 및 기타 파일 {{count}}개 숨김 · 파일에서 보기 →",
+    "selected": "{{count}}개 선택됨",
+    "items": "{{count}}개 항목",
+    "resize": "산출물 패널 크기 조절",
+    "openDefaultApp": "기본 앱으로 열기",
+    "openFailed": "기본 앱으로 열 수 없습니다.",
+    "videoUnavailable": "이 동영상은 인라인으로 재생할 수 없습니다.",
+    "reloaded": "{{actor}} 업데이트 · 방금",
+    "items_one": "{{count}}개 항목",
+    "selected_one": "{{count}}개 선택됨",
+    "hidden_one": "스크립트 및 기타 파일 {{count}}개 숨김 · 파일에서 보기 →"
+  },
+  "artifactCategories": {
+    "doc": "문서",
+    "web": "웹",
+    "image": "이미지",
+    "video": "동영상",
+    "chart": "차트",
+    "data": "데이터"
+  },
+  "artifactActor": {
+    "human": "나",
+    "local": "로컬"
+  },
+  "artifactLineage": {
+    "added": "{{actor}} 추가 · {{time}}",
+    "modified": "{{actor}} 수정 · {{time}}",
+    "deleted": "{{actor}} 삭제 · {{time}}"
   }
 }

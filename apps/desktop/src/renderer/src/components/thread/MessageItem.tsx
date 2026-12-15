@@ -1,3 +1,4 @@
+import { MessageArtifactCards } from './MessageArtifactCards'
 import { structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
 import { cn } from '@/lib/class-names'
@@ -217,6 +218,9 @@ export const MessageItem = memo(function MessageItem({
               </>
             )}
           </div>
+        )}
+        {!working && message.senderType === 'agent' && (
+          <MessageArtifactCards threadId={message.threadId} messageId={message.id} />
         )}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { FileLiveReloadNotice } from './FileLiveReloadNotice'
 import { resolveFilePreviewKind, isThreadArchived, type FilePreview } from '@cowoo/shared'
 import { Code, Eye, Save } from 'lucide-react'
 import { lazy, Suspense, useRef, useState, type RefObject } from 'react'
@@ -29,6 +30,7 @@ export function FileDocument({
   stale,
   scope,
   liveUpdate,
+  reloadToken,
   viewStateRef
 }: {
   viewStateRef: RefObject<FileTabViewState | null>
@@ -36,6 +38,7 @@ export function FileDocument({
   tab: WorkspaceFileTab
   file: FilePreview
   stale: boolean
+  reloadToken: number
   liveUpdate: WorkspaceFileLiveUpdate | undefined
 }) {
   const { t } = useTranslation()
@@ -132,6 +135,13 @@ export function FileDocument({
         dirty={Boolean(tab.dirty)}
         file={stale ? { ...file, workspacePath: null } : file}
       >
+        {!stale && (
+          <FileLiveReloadNotice
+            workspace={tab}
+            path={file.workspacePath ?? tab.path}
+            signal={reloadToken}
+          />
+        )}
         {descriptor && (
           <Button
             variant="ghost"

@@ -114,6 +114,7 @@
     "projectSummaryUnreadBreakdown": "{{total}} belum dibaca ({{task}} tugas, {{direct}} langsung)"
   },
   "files": {
+    "threadWorkspace": "Ruang kerja utas",
     "selectionComment": "Komentar",
     "addCommentToMessage": "Tambahkan ke pesan",
     "frontmatter": "Metadata dokumen (YAML)",
@@ -1513,5 +1514,65 @@
     "invalidJson": "JSON tidak valid",
     "expandLimit": "Tiga tingkat pertama diperluas. Buka tiap cabang untuk melihat lebih banyak.",
     "treeLimit": "Pohon melampaui batas kedalaman atau jumlah simpul pratinjau."
+  },
+  "artifacts": {
+    "pin": "Sematkan artefak",
+    "unpin": "Lepas sematan artefak",
+    "scanning": "Memindai artefak utas",
+    "baselineFiles": "Sudah ada {{count}} berkas di ruang kerja ini.",
+    "openFiles": "Buka Berkas",
+    "title": "Artefak",
+    "all": "Semua",
+    "members": "Semua anggota",
+    "search": "Cari artefak",
+    "select": "Pilih",
+    "pinWider": "Lebarkan bilah samping untuk menyematkan",
+    "refresh": "Segarkan artefak",
+    "updated": "Diperbarui",
+    "added": "Ditambahkan",
+    "removed": "Dihapus",
+    "dismiss": "Sembunyikan",
+    "addToChat": "Tambahkan ke obrolan",
+    "ask": "Tanya",
+    "cancel": "Batal",
+    "selectShortcut": "{{modifier}} / Shift untuk memilih",
+    "locateMessage": "Temukan pesan",
+    "addTurn": "Tambahkan hasil giliran ke obrolan",
+    "movedOne": "↳ {{file}} diperbarui kemudian",
+    "movedMany": "↳ {{count}} berkas diperbarui kemudian",
+    "viewUpdated": "Lihat ↑",
+    "pendingDirect": "Kirim pesan pertama untuk melihat artefak di obrolan ini",
+    "requestFailed": "Artefak tidak dapat diperbarui. Coba segarkan.",
+    "truncated": "Batas pelacakan tercapai. Lihat item lain di Berkas.",
+    "noMatches": "Tidak ada artefak yang cocok.",
+    "empty": "Berkas yang dibuat atau diperbarui dalam percakapan ini akan muncul di sini.",
+    "hidden": "{{count}} skrip atau berkas lain disembunyikan · Lihat di Berkas →",
+    "selected": "{{count}} dipilih",
+    "items": "{{count}} item",
+    "resize": "Ubah lebar panel artefak",
+    "openDefaultApp": "Buka dengan aplikasi bawaan",
+    "openFailed": "Tidak dapat membuka dengan aplikasi bawaan.",
+    "videoUnavailable": "Video ini tidak dapat diputar di panel.",
+    "reloaded": "Diperbarui oleh {{actor}} · baru saja",
+    "items_one": "{{count}} item",
+    "selected_one": "{{count}} dipilih",
+    "hidden_one": "{{count}} skrip atau berkas lain disembunyikan · Lihat di Berkas →"
+  },
+  "artifactCategories": {
+    "doc": "Dokumen",
+    "web": "Web",
+    "image": "Gambar",
+    "video": "Video",
+    "chart": "Bagan",
+    "data": "Data"
+  },
+  "artifactActor": {
+    "human": "Anda",
+    "local": "Lokal"
+  },
+  "artifactLineage": {
+    "added": "{{actor}} menambahkan · {{time}}",
+    "modified": "{{actor}} memperbarui · {{time}}",
+    "deleted": "{{actor}} menghapus · {{time}}"
   }
 }
