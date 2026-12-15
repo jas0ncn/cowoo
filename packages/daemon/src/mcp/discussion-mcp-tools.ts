@@ -56,7 +56,7 @@ export const DISCUSSION_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
   {
     name: DISCUSSION_MCP_TOOL_NAMES.startDiscussion,
     description:
-      'Open an internal multi-agent discussion in this task thread (recommended for 3+ agents) to collaborate privately without flooding the public timeline. Idempotent if a discussion is already open.',
+      'Open an internal multi-agent discussion in this task thread (recommended for 2+ agents, including yourself) to collaborate privately without flooding the public timeline. Idempotent if a discussion is already open.',
     inputSchema: z.toJSONSchema(StartDiscussionInputSchema, { io: 'input' })
   },
   {

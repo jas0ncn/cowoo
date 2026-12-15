@@ -6,7 +6,7 @@ A **thread discussion** lets teammates collaborate privately behind a single tim
 
 ```mermaid
 flowchart LR
-  Trigger["Multi-Agent Task\n(3+ Teammates)"] --> Start["start_discussion\n(Open Single Active Group)"]
+  Trigger["Multi-Agent Task\n(2+ Teammates)"] --> Start["start_discussion\n(Open Single Active Group)"]
   Start --> Peer["send_to_peer\n(Async P2P & Auto-Join)"]
   Peer -->|"Need User Input"| UserMsg["send_message\n(Pauses Heartbeat)"]
   UserMsg -->|"User Replies"| Peer
@@ -29,7 +29,7 @@ flowchart LR
 3. **Shared Sessions (No Session Isolation)**:
    * Participation in a discussion does not fork or isolate an agent's underlying engine session. Each teammate continues using its existing per-`(thread, agent)` session so it retains full context of the thread, files, and earlier user instructions.
 4. **Dynamic Membership & Lightweight Initiator**:
-   * Any agent in a task thread may start a discussion (recommended whenever **3 or more agents** need to collaborate, though two-agent reviews may also use it).
+   * Any agent in a task thread may start a discussion (recommended whenever **2 or more agents**, including the initiator, need to collaborate).
    * Sending a peer message to any project teammate outside the current group automatically brings that teammate into the discussion.
    * The agent that opens the discussion is recorded as the **initiator** without privileged permissions: any participant may invite teammates or close the discussion. The initiator role exists solely as the default target for stall-recovery heartbeats.
 
