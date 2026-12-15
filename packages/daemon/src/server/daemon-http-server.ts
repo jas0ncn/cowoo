@@ -277,6 +277,15 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     onPublicDeliveriesCommitted: (threadId) => {
       setImmediate(() => turnRunner.dispatchPublishedMessages(threadId))
     },
+    onDiscussionPeerMessageCommitted: (threadId) => {
+      setImmediate(() => turnRunner.dispatchDiscussionMessages(threadId))
+    },
+    onDiscussionClosedCallback: (threadId) => {
+      turnRunner.discussionCoordinator.cancelHeartbeat(threadId)
+    },
+    onAgentPublicMessage: (threadId, triggeredHandoff) => {
+      turnRunner.discussionCoordinator.onAgentPublicMessage(threadId, triggeredHandoff)
+    },
     db: database.db,
     paths,
     repository,

@@ -33,6 +33,10 @@ import {
   type HandoffCoordinatorHost
 } from '../handoffs/thread-handoff-coordinator.js'
 import {
+  DiscussionCoordinator,
+  type DiscussionCoordinatorHost
+} from '../discussions/discussion-coordinator.js'
+import {
   PendingInteractionRegistry,
   type LocalApprovalRequest,
   type LocalConnectorAuthRequest
@@ -62,6 +66,7 @@ export class ThreadTurnRunner {
   private readonly turnQueue = new ThreadTurnQueue()
   private readonly connectorAuthHost: ReturnType<typeof createConnectorAuthInteractionHost>
   private readonly daemonInstanceId: string
+  readonly discussionCoordinator: DiscussionCoordinator
 
   constructor(private readonly deps: ThreadTurnRunnerDeps) {
     this.daemonInstanceId = deps.daemonInstanceId ?? randomUUID()
@@ -77,6 +82,7 @@ export class ThreadTurnRunner {
       this.interactionRegistry,
       deps.broadcast
     )
+    this.discussionCoordinator = new DiscussionCoordinator(this.discussionHost())
     reconcileStartupThreadStates(this.handoffHost(), deps.paths)
   }
 
@@ -224,6 +230,7 @@ export class ThreadTurnRunner {
       return { userMessage: null, agentMessage: null, agentMessages: [], queuedItems: [] }
     }
     const { agent, turn } = prepareUserMessage(this.deps, thread, teammates, input)
+    this.discussionCoordinator.onUserMessage(thread.id)
 
     if (this.activeTurns.findForAgent(thread.id, agent.id)) {
       if (!input.origin && !input.forceTargetAgentId) {
@@ -257,6 +264,7 @@ export class ThreadTurnRunner {
       () => this.activeTurns.stopping,
       (threadId) => this.dispatchPublishedMessages(threadId)
     )
+    this.discussionCoordinator.reconcileStartupDiscussions()
   }
 
   activeMessageSnapshot(message: Message): Message {
@@ -288,6 +296,31 @@ export class ThreadTurnRunner {
     if (this.activeTurns.stopping || !thread || isThreadArchived(thread)) return
     while (drainNextThreadHandoff(this.handoffHost(), threadId)) {
       // Each successful drain advances one delivery.
+    }
+  }
+
+  dispatchDiscussionMessages(threadId: string): void {
+    const thread = this.deps.repository.getThreadById(threadId)
+    if (this.activeTurns.stopping || !thread || isThreadArchived(thread)) return
+    while (this.discussionCoordinator.drainNextPeerMessage(threadId)) {
+      // Each successful drain dispatches one peer message.
+    }
+    this.discussionCoordinator.scheduleHeartbeatIfStalled(threadId)
+  }
+
+  private discussionHost(): DiscussionCoordinatorHost {
+    return {
+      db: this.deps.db,
+      repository: this.deps.repository,
+      broadcast: this.deps.broadcast,
+      log: this.deps.log,
+      resolveThreadAndProject: (threadId) => this.resolveThreadAndProject(threadId),
+      hasActiveTurnsInThread: (threadId) => this.hasActiveTurnsInThread(threadId),
+      hasPendingInteractions: (threadId) =>
+        this.interactionRegistry.listForThread(threadId).length > 0,
+      isAgentBusy: (threadId, agentId) => Boolean(this.activeTurns.findForAgent(threadId, agentId)),
+      startAgentTurn: (params) => this.startStreamingAgentMessage(params),
+      abortThread: (threadId) => this.abortThread(threadId)
     }
   }
 
@@ -341,6 +374,7 @@ export class ThreadTurnRunner {
   }
 
   async stop(): Promise<void> {
+    this.discussionCoordinator.stop()
     const activeThreadIds = new Set([...this.activeTurns.values()].map((turn) => turn.threadId))
     await this.activeTurns.stop()
     const host = this.handoffHost()
@@ -385,5 +419,6 @@ export class ThreadTurnRunner {
       }
     }
     this.dispatchPublishedMessages(threadId)
+    this.dispatchDiscussionMessages(threadId)
   }
 }

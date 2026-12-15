@@ -247,6 +247,9 @@ function publishMessage(
     deps.onHandoffQueued?.(publication.delivery)
     deps.onPublicDeliveriesCommitted?.(threadId)
   }
+  if (!direct && !standalone && publication.message) {
+    deps.onAgentPublicMessage?.(threadId, Boolean(publication.delivery))
+  }
   return publicationResult(db, publication.messageId)
 }
 
