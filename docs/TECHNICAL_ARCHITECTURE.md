@@ -488,6 +488,12 @@ A distillation snapshots the pending reason counts with the last completed turn 
 
 ---
 
+### Thread Artifacts
+
+Migration 45 adds thread-scoped baseline fingerprints, artifact records, and coalesced lineage events. Thread deletion cascades through all four tables. The daemon schedules bounded asynchronous directory scans and watches active non-Git roots. Git roots contribute deliverables from porcelain status. Agent turns reconcile at their boundaries, using tool-path hints to disambiguate concurrent writers and linking lineage to public messages after settlement. The renderer reads the thread snapshot and uses the lightweight `thread_artifacts_updated` event to refresh it. Direct chats compare each turn against a fresh filesystem snapshot and admit new paths only with direct-turn attribution. Overlapping turns in shared folders require a matching tool path for direct-chat attribution. Reads exclude legacy direct-chat rows without an owning agent turn.
+
+Video previews request a scoped short-lived media ticket from the daemon. The media endpoint opens the validated regular file for each request and streams byte ranges. The desktop default-app bridge checks main-frame identity and validates the target through the daemon before opening the canonical file. In development, `pnpm dev:web` serves the renderer on loopback with an isolated daemon. Set `COWOO_HOME` to a dedicated test data directory to retain fixtures between runs.
+
 ## 6. Async Relay Queue & Sliding-Window Guard Algorithm
 
 ### 6.1 Async Relay Lifecycle
