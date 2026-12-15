@@ -1572,5 +1572,20 @@
     "added": "{{actor}} 新增 · {{time}}",
     "modified": "{{actor}} 更新 · {{time}}",
     "deleted": "{{actor}} 移除 · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "研讨中",
+    "statusWaiting": "等你回复",
+    "statusPaused": "已暂停",
+    "messageCount": "{{count}} 条对话",
+    "peek": "偷看",
+    "hidePeek": "收起",
+    "requestSummary": "要求总结",
+    "stop": "结束",
+    "approveContinue": "允许继续",
+    "emptyPeek": "暂无组内消息。",
+    "loadingPeek": "正在加载组内讨论...",
+    "ephemeralHint": "研讨组关闭后将自动清理内部讨论记录。",
+    "closedSummary": "{{count}} 条组内交流 · {{duration}}"
   }
 }

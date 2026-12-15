@@ -1584,5 +1584,20 @@
     "added": "{{actor}} añadió · {{time}}",
     "modified": "{{actor}} actualizó · {{time}}",
     "deleted": "{{actor}} eliminó · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "Debatiendo",
+    "statusWaiting": "Esperando tu respuesta",
+    "statusPaused": "Pausado",
+    "messageCount": "{{count}} msgs",
+    "peek": "Ver",
+    "hidePeek": "Ocultar",
+    "requestSummary": "Resumir",
+    "stop": "Detener",
+    "approveContinue": "Aprobar y continuar",
+    "emptyPeek": "Aún no hay mensajes internos.",
+    "loadingPeek": "Cargando debate interno...",
+    "ephemeralHint": "Los mensajes internos se eliminan automáticamente al cerrar el debate.",
+    "closedSummary": "{{count}} mensajes · {{duration}}"
   }
 }

@@ -14,10 +14,8 @@ import {
   type Message,
   type MessageOrigin,
   type PendingInteraction,
-  type Project,
   type QueuedTurnItem,
   type SendMessageInput,
-  type Thread,
   type ThreadStatus,
   type TransportKind
 } from '@cowoo/shared'
@@ -29,13 +27,10 @@ import { listThreadHandoffs } from '../handoffs/handoff-dispatcher.js'
 import {
   approvePendingHandoff,
   cancelPendingHandoff,
-  drainNextThreadHandoff,
-  type HandoffCoordinatorHost
+  drainNextThreadHandoff
 } from '../handoffs/thread-handoff-coordinator.js'
-import {
-  DiscussionCoordinator,
-  type DiscussionCoordinatorHost
-} from '../discussions/discussion-coordinator.js'
+import { DiscussionCoordinator } from '../discussions/discussion-coordinator.js'
+import { buildRunnerHosts, resolveThreadAndProjectFromRepo } from './thread-runner-hosts.js'
 import {
   PendingInteractionRegistry,
   type LocalApprovalRequest,
@@ -66,6 +61,7 @@ export class ThreadTurnRunner {
   private readonly turnQueue = new ThreadTurnQueue()
   private readonly connectorAuthHost: ReturnType<typeof createConnectorAuthInteractionHost>
   private readonly daemonInstanceId: string
+  private readonly hosts: ReturnType<typeof buildRunnerHosts>
   readonly discussionCoordinator: DiscussionCoordinator
 
   constructor(private readonly deps: ThreadTurnRunnerDeps) {
@@ -82,8 +78,17 @@ export class ThreadTurnRunner {
       this.interactionRegistry,
       deps.broadcast
     )
-    this.discussionCoordinator = new DiscussionCoordinator(this.discussionHost())
-    reconcileStartupThreadStates(this.handoffHost(), deps.paths)
+    this.hosts = buildRunnerHosts({
+      deps: this.deps,
+      activeTurns: this.activeTurns,
+      interactionRegistry: this.interactionRegistry,
+      hasActiveTurnsInThread: (threadId) => this.hasActiveTurnsInThread(threadId),
+      setThreadStatus: (threadId, status) => this.setThreadStatus(threadId, status),
+      startAgentTurn: (params) => this.startStreamingAgentMessage(params),
+      abortThread: (threadId) => this.abortThread(threadId)
+    })
+    this.discussionCoordinator = new DiscussionCoordinator(this.hosts.discussionHost)
+    reconcileStartupThreadStates(this.hosts.handoffHost, deps.paths)
   }
 
   listThreadMessages(threadId: string, limit?: number): Message[] {
@@ -177,19 +182,11 @@ export class ThreadTurnRunner {
   }
 
   reconcileStaleRunningThreads(threadIds?: readonly string[]): void {
-    reconcileStaleRunningThreads(this.handoffHost(), threadIds)
-  }
-
-  private resolveThreadAndProject(threadId: string): { thread: Thread; project: Project } {
-    const thread = this.deps.repository.getThreadById(threadId)
-    if (!thread) throw new Error(`Thread not found: ${threadId}`)
-    const project = this.deps.repository.getProjectById(thread.projectId)
-    if (!project) throw new Error(`Project not found: ${thread.projectId}`)
-    return { thread, project }
+    reconcileStaleRunningThreads(this.hosts.handoffHost, threadIds)
   }
 
   private startQueuedTurn(item: InternalQueuedTurn): void {
-    const { project, thread } = this.resolveThreadAndProject(item.threadId)
+    const { project, thread } = resolveThreadAndProjectFromRepo(this.deps, item.threadId)
     const teammates = this.deps.repository.listProjectAgents(project.id)
     const agent = teammates.find(({ id }) => id === item.targetAgentId)
     if (!agent) {
@@ -224,7 +221,7 @@ export class ThreadTurnRunner {
     readonly agentMessages: Message[]
     readonly queuedItems: QueuedTurnItem[]
   } {
-    const { project, thread } = this.resolveThreadAndProject(input.threadId)
+    const { project, thread } = resolveThreadAndProjectFromRepo(this.deps, input.threadId)
     const teammates = this.deps.repository.listProjectAgents(project.id)
     if (tryDispatchDistillCommand(this.deps, thread, teammates, input)) {
       return { userMessage: null, agentMessage: null, agentMessages: [], queuedItems: [] }
@@ -294,7 +291,7 @@ export class ThreadTurnRunner {
   dispatchPublishedMessages(threadId: string): void {
     const thread = this.deps.repository.getThreadById(threadId)
     if (this.activeTurns.stopping || !thread || isThreadArchived(thread)) return
-    while (drainNextThreadHandoff(this.handoffHost(), threadId)) {
+    while (drainNextThreadHandoff(this.hosts.handoffHost, threadId)) {
       // Each successful drain advances one delivery.
     }
   }
@@ -308,42 +305,12 @@ export class ThreadTurnRunner {
     this.discussionCoordinator.scheduleHeartbeatIfStalled(threadId)
   }
 
-  private discussionHost(): DiscussionCoordinatorHost {
-    return {
-      db: this.deps.db,
-      repository: this.deps.repository,
-      broadcast: this.deps.broadcast,
-      log: this.deps.log,
-      resolveThreadAndProject: (threadId) => this.resolveThreadAndProject(threadId),
-      hasActiveTurnsInThread: (threadId) => this.hasActiveTurnsInThread(threadId),
-      hasPendingInteractions: (threadId) =>
-        this.interactionRegistry.listForThread(threadId).length > 0,
-      isAgentBusy: (threadId, agentId) => Boolean(this.activeTurns.findForAgent(threadId, agentId)),
-      startAgentTurn: (params) => this.startStreamingAgentMessage(params),
-      abortThread: (threadId) => this.abortThread(threadId)
-    }
-  }
-
-  private handoffHost(): HandoffCoordinatorHost {
-    return {
-      db: this.deps.db,
-      repository: this.deps.repository,
-      broadcast: this.deps.broadcast,
-      log: this.deps.log,
-      resolveThreadAndProject: (threadId) => this.resolveThreadAndProject(threadId),
-      hasActiveTurnsInThread: (threadId) => this.hasActiveTurnsInThread(threadId),
-      setThreadStatus: (threadId, status) => this.setThreadStatus(threadId, status),
-      isAgentBusy: (threadId, agentId) => Boolean(this.activeTurns.findForAgent(threadId, agentId)),
-      startAgentTurn: (params) => this.startStreamingAgentMessage(params)
-    }
-  }
-
   approveHandoff(handoffId: string) {
-    return approvePendingHandoff(this.handoffHost(), handoffId)
+    return approvePendingHandoff(this.hosts.handoffHost, handoffId)
   }
 
   cancelHandoff(handoffId: string): HandoffEvent {
-    return cancelPendingHandoff(this.handoffHost(), handoffId)
+    return cancelPendingHandoff(this.hosts.handoffHost, handoffId)
   }
 
   startStreamingAgentMessage(
@@ -364,7 +331,7 @@ export class ThreadTurnRunner {
     this.runTurn(
       prepareResumeRetry(
         this.deps,
-        this.resolveThreadAndProject(threadId),
+        resolveThreadAndProjectFromRepo(this.deps, threadId),
         messageId,
         forkSession,
         (id) => Boolean(this.activeTurns.findForAgent(threadId, id)),
@@ -377,7 +344,7 @@ export class ThreadTurnRunner {
     this.discussionCoordinator.stop()
     const activeThreadIds = new Set([...this.activeTurns.values()].map((turn) => turn.threadId))
     await this.activeTurns.stop()
-    const host = this.handoffHost()
+    const host = this.hosts.handoffHost
     for (const threadId of activeThreadIds) settleThreadStatusWhenIdle(host, threadId)
   }
 
@@ -407,7 +374,7 @@ export class ThreadTurnRunner {
       this.delivery.cancelPending(threadId, agentId)
     }
     if (this.activeTurns.stopping) {
-      settleThreadStatusWhenIdle(this.handoffHost(), threadId)
+      settleThreadStatusWhenIdle(this.hosts.handoffHost, threadId)
       return
     }
 

@@ -45,7 +45,7 @@ describe('migrateThreadDiscussions', () => {
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('thread_discussions', 'discussion_messages')"
         )
         .all() as { name: string }[]
-      expect(tables.map((row) => row.name).sort()).toEqual([
+      expect(tables.map((row) => row.name).toSorted()).toEqual([
         'discussion_messages',
         'thread_discussions'
       ])

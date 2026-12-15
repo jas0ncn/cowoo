@@ -1572,5 +1572,20 @@
     "added": "{{actor}} 추가 · {{time}}",
     "modified": "{{actor}} 수정 · {{time}}",
     "deleted": "{{actor}} 삭제 · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "토론 중",
+    "statusWaiting": "답변 대기",
+    "statusPaused": "일시 중지됨",
+    "messageCount": "{{count}}개 메시지",
+    "peek": "엿보기",
+    "hidePeek": "숨기기",
+    "requestSummary": "요약 요청",
+    "stop": "중지",
+    "approveContinue": "승인 후 계속",
+    "emptyPeek": "아직 동료 메시지가 없습니다.",
+    "loadingPeek": "내부 토론 불러오는 중...",
+    "ephemeralHint": "토론이 종료되면 내부 동료 메시지는 자동으로 삭제됩니다.",
+    "closedSummary": "{{count}}건의 대화 · {{duration}}"
   }
 }

@@ -1572,5 +1572,20 @@
     "added": "{{actor}} added · {{time}}",
     "modified": "{{actor}} updated · {{time}}",
     "deleted": "{{actor}} removed · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "Discussing",
+    "statusWaiting": "Waiting for you",
+    "statusPaused": "Paused",
+    "messageCount": "{{count}} msgs",
+    "peek": "Peek",
+    "hidePeek": "Hide",
+    "requestSummary": "Summarize",
+    "stop": "Stop",
+    "approveContinue": "Approve & Continue",
+    "emptyPeek": "No peer messages yet.",
+    "loadingPeek": "Loading internal discussion...",
+    "ephemeralHint": "Internal peer messages are cleared automatically when the discussion closes.",
+    "closedSummary": "{{count}} peer msgs · {{duration}}"
   }
 }

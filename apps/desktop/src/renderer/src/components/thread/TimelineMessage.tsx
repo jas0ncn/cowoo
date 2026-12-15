@@ -1,6 +1,8 @@
 import { useShallow } from 'zustand/react/shallow'
 import { memo, type ComponentProps } from 'react'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
+import { EMPTY_DISCUSSIONS, useThreadDiscussionsStore } from '@/state/thread-discussions-store'
+import { ClosedDiscussionBar } from './discussion/ClosedDiscussionBar'
 import { MessageActionBar } from './MessageActionBar'
 import { MessageItem } from './MessageItem'
 import { ThreadOriginNotice } from './ThreadOriginNotice'
@@ -26,6 +28,13 @@ export const TimelineMessage = memo(function TimelineMessage({
     )
   )
   const message = publication ?? first
+  const closedDiscussion = useThreadDiscussionsStore((s) =>
+    message
+      ? (s.discussionsByThread[threadId] ?? EMPTY_DISCUSSIONS).find(
+          (item) => item.status === 'closed' && item.summaryMessageId === message.id
+        )
+      : undefined
+  )
   if (!message) return null
   if (message.threadOrigin) return <ThreadOriginNotice origin={message.threadOrigin} />
 
@@ -35,6 +44,9 @@ export const TimelineMessage = memo(function TimelineMessage({
 
   return (
     <div className={message.senderType === 'agent' ? 'timeline-agent-message' : undefined}>
+      {closedDiscussion && (
+        <ClosedDiscussionBar discussion={closedDiscussion} agentsById={props.agentsById} />
+      )}
       <MessageItem {...props} message={message} />
       {showFooter && (
         <MessageActionBar

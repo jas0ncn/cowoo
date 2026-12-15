@@ -12,6 +12,11 @@ import type { ProjectRepository } from '../../db/project-repository.js'
 import { isHiddenThread } from '../../connectors/connector-native-group-visibility.js'
 import type { DaemonLogWriter } from '../../server/daemon-log.js'
 import {
+  buildHeartbeatPrompt,
+  buildPeerTurnPrompt,
+  buildWrapUpPrompt
+} from './discussion-prompts.js'
+import {
   approvePausedDiscussion,
   DISCUSSION_HEARTBEAT_DELAY_MS,
   forceCloseDiscussion,
@@ -55,46 +60,6 @@ interface QueuedPeerRow {
   to_agent_id: string
   content: string
   created_at: number
-}
-
-function buildPeerTurnPrompt(input: {
-  readonly topic: string
-  readonly participantNames: readonly string[]
-  readonly fromName: string
-  readonly content: string
-}): string {
-  return [
-    `[Internal Discussion: "${input.topic}"]`,
-    `Participants: ${input.participantNames.join(', ')}`,
-    `Private peer message from ${input.fromName}:`,
-    '',
-    input.content,
-    '',
-    '---',
-    'You are inside an active internal discussion.',
-    '- Use `send_to_peer` to reply or bring in another teammate (invisible to the user timeline).',
-    '- Use `read_discussion` if you need earlier peer messages from this discussion.',
-    '- Use `send_message` ONLY when you need to ask the user a question or share an urgent update directly with the user.',
-    '- Once the work is done and a conclusion is ready, any member may call `close_discussion` with the final user-facing summary.'
-  ].join('\n')
-}
-
-function buildHeartbeatPrompt(input: {
-  readonly topic: string
-  readonly participantNames: readonly string[]
-  readonly heartbeatNumber: number
-  readonly maxHeartbeats: number
-}): string {
-  return [
-    `[Discussion Heartbeat (${input.heartbeatNumber}/${input.maxHeartbeats}): "${input.topic}"]`,
-    `Participants: ${input.participantNames.join(', ')}`,
-    '',
-    'All teammates in this open internal discussion have stopped and no peer messages are queued, yet the discussion is still open.',
-    'Please call `read_discussion` to review the latest peer messages and current progress, then either:',
-    '1. Continue the discussion via `send_to_peer` if follow-up work is still needed,',
-    '2. Ask the user for clarification or unblock via `send_message` if human input is needed, or',
-    '3. Call `close_discussion` with the final user-facing summary if the task is complete.'
-  ].join('\n')
 }
 
 export class DiscussionCoordinator {
@@ -237,6 +202,43 @@ export class DiscussionCoordinator {
     if (!closed) return null
     this.host.broadcast({ kind: 'discussion_closed', discussion: closed })
     return closed
+  }
+
+  requestClose(discussionId: string): ThreadDiscussion | null {
+    const existing = getDiscussionById(this.host.db, discussionId)
+    if (!existing || existing.status === 'closed') return null
+
+    const { thread, project } = this.host.resolveThreadAndProject(existing.threadId)
+    if (
+      isThreadArchived(thread) ||
+      thread.directAgentId ||
+      isHiddenThread(this.host.db, existing.threadId)
+    ) {
+      return null
+    }
+
+    const teammates = this.host.repository.listProjectAgents(project.id)
+    const target = this.pickHeartbeatTarget(existing, teammates)
+    if (!target) return null
+
+    this.cancelHeartbeat(existing.threadId)
+    const agentsById = new Map(teammates.map((agent) => [agent.id, agent]))
+    const participantNames = existing.participants.map(
+      (participant) => agentsById.get(participant.agentId)?.name ?? participant.agentId
+    )
+    const now = Date.now()
+
+    this.host.startAgentTurn({
+      project,
+      thread,
+      teammates,
+      agent: target,
+      prompt: buildWrapUpPrompt({ topic: existing.topic, participantNames }),
+      createdAt: now,
+      triggerMessageId: existing.anchorMessageId ?? undefined
+    })
+
+    return existing
   }
 
   reconcileStartupDiscussions(): void {

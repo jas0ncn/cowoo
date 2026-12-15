@@ -1596,5 +1596,20 @@
     "added": "{{actor}} · добавление · {{time}}",
     "modified": "{{actor}} · обновление · {{time}}",
     "deleted": "{{actor}} · удаление · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "Обсуждение",
+    "statusWaiting": "Ждёт вашего ответа",
+    "statusPaused": "Приостановлено",
+    "messageCount": "{{count}} сообщ.",
+    "peek": "Открыть",
+    "hidePeek": "Скрыть",
+    "requestSummary": "Подвести итог",
+    "stop": "Остановить",
+    "approveContinue": "Разрешить и продолжить",
+    "emptyPeek": "Внутренних сообщений пока нет.",
+    "loadingPeek": "Загрузка внутреннего обсуждения...",
+    "ephemeralHint": "Внутренние сообщения автоматически удаляются после закрытия обсуждения.",
+    "closedSummary": "{{count}} сообщ. · {{duration}}"
   }
 }

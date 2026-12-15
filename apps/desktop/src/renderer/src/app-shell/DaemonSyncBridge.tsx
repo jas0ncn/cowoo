@@ -17,6 +17,7 @@ import { useConnectorsStore } from '@/state/connectors-store'
 import { useEngineQuotaStore } from '@/state/engine-quota-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { recordThreadMessageActivity } from '@/state/thread-activity-store'
+import { applyDiscussionDaemonEvent } from '@/state/thread-discussions-store'
 import { useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { useThreadInteractionsStore } from '@/state/thread-interactions-store'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
@@ -194,6 +195,7 @@ export function DaemonSyncBridge() {
         } else if (event.kind === 'connector_pairing_updated') {
           useConnectorsStore.getState().applyPairing(event.provider, event.pairing)
         } else {
+          applyDiscussionDaemonEvent(event)
           applyGrowthDaemonEvent(event, useWorkspaceStore.getState().daemon)
         }
       }

@@ -1572,5 +1572,20 @@
     "added": "{{actor}} เพิ่ม · {{time}}",
     "modified": "{{actor}} อัปเดต · {{time}}",
     "deleted": "{{actor}} นำออก · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "กำลังหารือ",
+    "statusWaiting": "รอการตอบกลับจากคุณ",
+    "statusPaused": "หยุดชั่วคราว",
+    "messageCount": "{{count}} ข้อความ",
+    "peek": "แอบดู",
+    "hidePeek": "ซ่อน",
+    "requestSummary": "ขอสรุป",
+    "stop": "หยุด",
+    "approveContinue": "อนุมัติและทำต่อ",
+    "emptyPeek": "ยังไม่มีข้อความภายในกลุ่ม",
+    "loadingPeek": "กำลังโหลดการหารือภายใน...",
+    "ephemeralHint": "ข้อความภายในกลุ่มจะถูกลบอัตโนมัติเมื่อปิดการหารือ",
+    "closedSummary": "{{count}} ข้อความภายใน · {{duration}}"
   }
 }
