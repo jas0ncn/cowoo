@@ -1,6 +1,7 @@
-import { Archive, Undo2, X } from 'lucide-react'
+import { AlertCircle, Archive, Undo2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/class-names'
 import { useThreadArchiveToastStore } from '@/state/thread-archive-toast-store'
 
 export function ThreadArchiveToast() {
@@ -11,6 +12,8 @@ export function ThreadArchiveToast() {
 
   if (!toast) return null
 
+  const hasError = Boolean(toast.error)
+
   return (
     <div
       role="status"
@@ -18,17 +21,30 @@ export function ThreadArchiveToast() {
       data-slot="thread-archive-toast"
       className="pointer-events-none fixed bottom-8 left-1/2 z-50 w-max max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2"
     >
-      <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-border bg-popover/95 px-3 py-2 text-popover-foreground shadow-xl backdrop-blur-md">
-        <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <p
-          className="min-w-0 flex-1 truncate text-xs font-medium text-foreground"
-          title={toast.title}
-        >
-          {t('sidebar.archivedToast', {
-            title: toast.title,
-            defaultValue: 'Archived "{{title}}"'
-          })}
-        </p>
+      <div
+        className={cn(
+          'pointer-events-auto flex items-center gap-2.5 rounded-xl border bg-popover/95 px-3 py-2 text-popover-foreground shadow-xl backdrop-blur-md',
+          hasError ? 'border-destructive/40' : 'border-border'
+        )}
+      >
+        {hasError ? (
+          <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+        ) : (
+          <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium text-foreground" title={toast.title}>
+            {t('sidebar.archivedToast', {
+              title: toast.title,
+              defaultValue: 'Archived "{{title}}"'
+            })}
+          </p>
+          {toast.error && (
+            <p role="alert" className="mt-0.5 break-words text-[11px] text-destructive">
+              {toast.error}
+            </p>
+          )}
+        </div>
         <Button
           variant="secondary"
           size="xs"
@@ -37,7 +53,7 @@ export function ThreadArchiveToast() {
           className="shrink-0 gap-1"
         >
           <Undo2 className="size-3" aria-hidden="true" />
-          {t('sidebar.undoArchive', 'Undo')}
+          {hasError ? t('workspace.retryTurn', 'Retry') : t('sidebar.undoArchive', 'Undo')}
         </Button>
         <Button
           variant="ghost"

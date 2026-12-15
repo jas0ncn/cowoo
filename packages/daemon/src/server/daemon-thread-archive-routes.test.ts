@@ -11,6 +11,7 @@ import {
   createUserMessage,
   insertMessageRow
 } from '../chat/messages/thread-message-store.js'
+import type { DistillationCoordinator } from '../agents/distillation-coordinator.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { resolveCowooPaths, threadAttachmentsDir } from '../paths/cowoo-paths.js'
 import { SkillSettingsStore } from '../settings/skill-settings-store.js'
@@ -58,6 +59,7 @@ function setupRoutes() {
     workspaceMode: 'local'
   })
   const events: DaemonWsEvent[] = []
+  const archivedThreadIds: string[] = []
   let activeTurnsThreadIds = new Set<string>()
   const interactions = new Map<string, PendingInteraction>()
   const queue: Array<{
@@ -97,12 +99,16 @@ function setupRoutes() {
     listThreadHandoffs: () => []
   } as unknown as ThreadTurnRunner
 
+  const distillationCoordinator = {
+    onThreadArchived: (threadId: string) => archivedThreadIds.push(threadId)
+  } as unknown as DistillationCoordinator
   const app = new Hono()
   registerThreadRoutes(app, {
     paths,
     db: database.db,
     repository,
     turnRunner,
+    distillationCoordinator,
     broadcast: (event) => events.push(event)
   })
   registerGitRoutes(app, { repository, db: database.db })
@@ -128,6 +134,7 @@ function setupRoutes() {
     agent,
     thread,
     events,
+    archivedThreadIds,
     activeTurnsThreadIds,
     interactions,
     queue
@@ -215,6 +222,21 @@ describe('thread archive HTTP routes, busy guard, and 409 matrix', () => {
       expect((await app.request(`/api/threads/${thread.id}`, { method: 'DELETE' })).status).toBe(
         409
       )
+    } finally {
+      database.close()
+    }
+  })
+
+  it('notifies distillation on archive but not on unarchive', async () => {
+    const { app, database, thread, archivedThreadIds } = setupRoutes()
+    try {
+      const archived = await app.request(`/api/threads/${thread.id}/archive`, { method: 'POST' })
+      expect(archived.status).toBe(200)
+      expect(archivedThreadIds).toEqual([thread.id])
+
+      const restored = await app.request(`/api/threads/${thread.id}/unarchive`, { method: 'POST' })
+      expect(restored.status).toBe(200)
+      expect(archivedThreadIds).toEqual([thread.id])
     } finally {
       database.close()
     }

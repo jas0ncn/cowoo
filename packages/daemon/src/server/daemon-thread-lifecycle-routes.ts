@@ -166,7 +166,6 @@ export function registerThreadLifecycleRoutes(
       }
       if (outcome.changed) {
         broadcast({ kind: 'thread_updated', thread: outcome.thread })
-        void deps.distillationCoordinator?.onThreadArchived(outcome.thread.id)
       }
       return c.json({ thread: outcome.thread })
     })

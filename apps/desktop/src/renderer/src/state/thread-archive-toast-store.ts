@@ -9,11 +9,12 @@ export interface ThreadArchiveToastState {
   readonly previousPinned: boolean
   readonly wasActive: boolean
   readonly undoing: boolean
+  readonly error: string | null
 }
 
 interface ThreadArchiveToastStore {
   toast: ThreadArchiveToastState | null
-  showArchived: (entry: Omit<ThreadArchiveToastState, 'id' | 'undoing'>) => void
+  showArchived: (entry: Omit<ThreadArchiveToastState, 'id' | 'undoing' | 'error'>) => void
   undo: () => Promise<void>
   dismiss: () => void
   dismissIfThread: (threadId: string) => void
@@ -37,7 +38,7 @@ export const useThreadArchiveToastStore = create<ThreadArchiveToastStore>((set, 
   showArchived(entry) {
     clearDismissTimer()
     const id = ++nextToastId
-    set({ toast: { ...entry, id, undoing: false } })
+    set({ toast: { ...entry, id, undoing: false, error: null } })
     dismissTimer = setTimeout(() => {
       dismissTimer = null
       set((state) => (state.toast?.id === id ? { toast: null } : state))
@@ -48,7 +49,7 @@ export const useThreadArchiveToastStore = create<ThreadArchiveToastStore>((set, 
     const current = get().toast
     if (!current || current.undoing) return
     clearDismissTimer()
-    set({ toast: { ...current, undoing: true } })
+    set({ toast: { ...current, undoing: true, error: null } })
     try {
       await useWorkspaceStore
         .getState()
@@ -57,9 +58,12 @@ export const useThreadArchiveToastStore = create<ThreadArchiveToastStore>((set, 
           { restorePinned: current.previousPinned, select: current.wasActive }
         )
       set((state) => (state.toast?.id === current.id ? { toast: null } : state))
-    } catch {
+    } catch (cause) {
+      const error = cause instanceof Error ? cause.message : String(cause)
       set((state) =>
-        state.toast?.id === current.id ? { toast: { ...state.toast, undoing: false } } : state
+        state.toast?.id === current.id
+          ? { toast: { ...state.toast, undoing: false, error } }
+          : state
       )
     }
   },
