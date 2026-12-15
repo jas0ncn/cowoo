@@ -10,17 +10,19 @@ import { cn } from '@/lib/class-names'
 import { observeAvatar } from './avatar-motion'
 import './agent-avatar.css'
 
-export const AVATAR_TONES = {
-  blue: 'text-[oklch(0.488_0.243_264.376)] dark:text-[oklch(0.75_0.14_264.376)]',
-  green: 'text-[oklch(0.55_0.16_160)] dark:text-[oklch(0.76_0.14_160)]',
-  orange: 'text-[oklch(0.58_0.17_38)] dark:text-[oklch(0.77_0.14_38)]',
-  purple: 'text-[oklch(0.54_0.18_305)] dark:text-[oklch(0.76_0.14_305)]',
-  teal: 'text-[oklch(0.54_0.15_215)] dark:text-[oklch(0.76_0.12_215)]',
-  red: 'text-[oklch(0.51_0.19_24)] dark:text-[oklch(0.75_0.16_24)]',
-  pink: 'text-[oklch(0.53_0.17_350)] dark:text-[oklch(0.77_0.14_350)]',
-  amber: 'text-[oklch(0.52_0.12_75)] dark:text-[oklch(0.80_0.13_75)]',
-  lime: 'text-[oklch(0.51_0.13_120)] dark:text-[oklch(0.79_0.16_120)]',
-  slate: 'text-[oklch(0.48_0.05_250)] dark:text-[oklch(0.76_0.05_250)]'
+const AVATAR_TONES = {
+  sky: 'text-[oklch(0.5_0.16_247)] dark:text-[oklch(0.78_0.14_247)]',
+  strawberry: 'text-[oklch(0.5_0.16_21)] dark:text-[oklch(0.78_0.14_21)]',
+  mango: 'text-[oklch(0.5_0.16_70)] dark:text-[oklch(0.78_0.14_70)]',
+  mint: 'text-[oklch(0.5_0.16_168)] dark:text-[oklch(0.78_0.14_168)]',
+  grape: 'text-[oklch(0.5_0.16_306)] dark:text-[oklch(0.78_0.14_306)]',
+  tangerine: 'text-[oklch(0.5_0.16_45)] dark:text-[oklch(0.78_0.14_45)]',
+  lagoon: 'text-[oklch(0.5_0.16_219)] dark:text-[oklch(0.78_0.14_219)]',
+  raspberry: 'text-[oklch(0.5_0.16_351)] dark:text-[oklch(0.78_0.14_351)]',
+  lemon: 'text-[oklch(0.5_0.16_96)] dark:text-[oklch(0.78_0.14_96)]',
+  blueberry: 'text-[oklch(0.5_0.16_275)] dark:text-[oklch(0.78_0.14_275)]',
+  peach: 'text-[oklch(0.5_0.16_33)] dark:text-[oklch(0.78_0.14_33)]',
+  apple: 'text-[oklch(0.5_0.16_139)] dark:text-[oklch(0.78_0.14_139)]'
 } satisfies Record<(typeof AVATAR_COLOR_KEYS)[number], string>
 
 type AvatarAgent = Pick<Agent, 'id' | 'name' | 'scope'> & Partial<Pick<Agent, 'config'>>
@@ -28,6 +30,10 @@ type AvatarAgent = Pick<Agent, 'id' | 'name' | 'scope'> & Partial<Pick<Agent, 'c
 export function agentToneClass(agent: AvatarAgent) {
   const { tone } = readAvatarAppearance(agent.config?.avatar, agent.id)
   return AVATAR_TONES[AVATAR_COLOR_KEYS[tone]!]
+}
+
+export function avatarColorPosition(tone: number) {
+  return (tone * 100) / (AVATAR_COLOR_KEYS.length - 1) + '%'
 }
 
 const sizes = { sm: 'size-8', md: 'size-9', lg: 'size-10' }
@@ -61,7 +67,7 @@ export const AgentAvatar = memo(function AgentAvatar({
 
   // The atlas has one row per shape and one column per palette entry.
   const style = {
-    '--body-x': (tone * 100) / (AVATAR_COLOR_KEYS.length - 1) + '%',
+    '--body-x': avatarColorPosition(tone),
     '--body-y': (AVATAR_SHAPES.indexOf(shape) * 100) / (AVATAR_SHAPES.length - 1) + '%',
     '--left': working ? center : left,
     '--center': center,

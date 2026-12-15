@@ -1,10 +1,10 @@
 import { AVATAR_COLOR_KEYS, AVATAR_SHAPES, type Agent, type AvatarAppearance } from '@cowoo/shared'
-import { Check, Pencil } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { AgentAvatar, AVATAR_TONES } from '@/components/avatar/AgentAvatar'
+import { AgentAvatar, avatarColorPosition } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { cn } from '@/lib/class-names'
 
 export function AgentAvatarEditor({
   agent,
@@ -47,20 +47,19 @@ export function AgentAvatarEditor({
             </Button>
           ))}
         </div>
-        <div className="grid grid-cols-5 justify-items-center gap-1.5">
+        <div className="grid grid-cols-4 justify-items-center gap-1.5">
           {AVATAR_COLOR_KEYS.map((key, tone) => (
             <Button
               key={key}
-              size="icon-xs"
+              size="icon"
               variant="link"
-              className={cn('rounded-full bg-current hover:opacity-80', AVATAR_TONES[key])}
+              className="jelly-swatch relative overflow-hidden rounded-full hover:brightness-105 aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2 aria-pressed:ring-offset-popover"
+              style={{ '--body-x': avatarColorPosition(tone) } as CSSProperties}
               aria-label={t(`avatarColors.${key}`)}
               title={t(`avatarColors.${key}`)}
               aria-pressed={tone === avatar.tone}
               onClick={() => onChange({ ...avatar, tone })}
-            >
-              {tone === avatar.tone && <Check className="size-3 text-white dark:text-black" />}
-            </Button>
+            />
           ))}
         </div>
       </PopoverContent>

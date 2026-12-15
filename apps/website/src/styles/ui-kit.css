@@ -106,19 +106,19 @@ a.btn:not(.btn-ghost):active {
   color: var(--brand-text);
 }
 .av.green {
-  --body-x: calc(100% / 9);
+  --body-x: calc(300% / 11);
   --body-y: 60%;
   color: var(--agent-green);
 }
 .av.orange {
-  --body-x: calc(200% / 9);
+  --body-x: calc(200% / 11);
   --body-y: 40%;
   --top: 4;
   --scale: 0.86;
   color: var(--agent-orange);
 }
 .av.purple {
-  --body-x: calc(300% / 9);
+  --body-x: calc(400% / 11);
   --body-y: 20%;
   color: var(--agent-purple);
 }

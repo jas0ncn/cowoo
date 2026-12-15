@@ -772,16 +772,18 @@
     "sphere": "구"
   },
   "avatarColors": {
-    "blue": "파랑",
-    "green": "초록",
-    "orange": "주황",
-    "purple": "보라",
-    "teal": "청록",
-    "red": "빨강",
-    "pink": "분홍",
-    "amber": "호박색",
-    "lime": "연두",
-    "slate": "청회색"
+    "sky": "하늘색",
+    "strawberry": "딸기색",
+    "mango": "망고색",
+    "mint": "민트색",
+    "grape": "포도색",
+    "tangerine": "귤색",
+    "lagoon": "호수색",
+    "raspberry": "라즈베리색",
+    "lemon": "레몬색",
+    "blueberry": "블루베리색",
+    "peach": "복숭아색",
+    "apple": "사과색"
   },
   "agent": {
     "archive": "보관",

@@ -145,16 +145,18 @@ export type ReorderProjectAgentsResponse = z.infer<typeof ReorderProjectAgentsRe
 
 export const AVATAR_SHAPES = ['dome', 'cube', 'prism', 'cylinder', 'pyramid', 'sphere'] as const
 export const AVATAR_COLOR_KEYS = [
-  'blue',
-  'green',
-  'orange',
-  'purple',
-  'teal',
-  'red',
-  'pink',
-  'amber',
-  'lime',
-  'slate'
+  'sky',
+  'strawberry',
+  'mango',
+  'mint',
+  'grape',
+  'tangerine',
+  'lagoon',
+  'raspberry',
+  'lemon',
+  'blueberry',
+  'peach',
+  'apple'
 ] as const
 
 const AvatarToneSchema = z

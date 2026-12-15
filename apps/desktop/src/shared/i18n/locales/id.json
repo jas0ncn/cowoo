@@ -772,16 +772,18 @@
     "sphere": "Bola"
   },
   "avatarColors": {
-    "blue": "Biru",
-    "green": "Hijau",
-    "orange": "Jingga",
-    "purple": "Ungu",
-    "teal": "Hijau kebiruan",
-    "red": "Merah",
-    "pink": "Merah muda",
-    "amber": "Kuning ambar",
-    "lime": "Hijau limau",
-    "slate": "Abu-abu kebiruan"
+    "sky": "Biru langit",
+    "strawberry": "Merah stroberi",
+    "mango": "Kuning mangga",
+    "mint": "Hijau mint",
+    "grape": "Ungu anggur",
+    "tangerine": "Jingga jeruk",
+    "lagoon": "Biru laguna",
+    "raspberry": "Merah muda rasberi",
+    "lemon": "Kuning lemon",
+    "blueberry": "Biru bluberi",
+    "peach": "Persik",
+    "apple": "Hijau apel"
   },
   "agent": {
     "archive": "Arsipkan",

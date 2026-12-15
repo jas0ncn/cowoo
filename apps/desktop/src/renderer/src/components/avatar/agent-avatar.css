@@ -15,8 +15,18 @@
   transform-origin: 50% 96%;
 }
 
+.jelly-body,
+.jelly-swatch::before {
+  background: url('./bodies.webp') var(--body-x) var(--body-y, 0%) / 1200% 600% no-repeat;
+}
+
+.jelly-swatch::before {
+  content: '';
+  position: absolute;
+  inset: -28%;
+}
+
 .jelly-body {
-  background: url('./bodies.webp') var(--body-x) var(--body-y) / 1000% 600% no-repeat;
   transform: perspective(180cqw) rotateY(calc(var(--x) * 6deg)) skewX(calc(var(--x) * -1.6deg))
     scaleY(calc(1 - var(--y) * 0.018));
   transition: transform 0.32s ease-out;

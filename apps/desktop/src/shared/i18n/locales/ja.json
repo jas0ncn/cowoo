@@ -772,16 +772,18 @@
     "sphere": "球体"
   },
   "avatarColors": {
-    "blue": "青",
-    "green": "緑",
-    "orange": "オレンジ",
-    "purple": "紫",
-    "teal": "青緑",
-    "red": "赤",
-    "pink": "ピンク",
-    "amber": "琥珀色",
-    "lime": "黄緑",
-    "slate": "青みがかった灰色"
+    "sky": "スカイブルー",
+    "strawberry": "いちごレッド",
+    "mango": "マンゴーイエロー",
+    "mint": "ミントグリーン",
+    "grape": "グレープパープル",
+    "tangerine": "みかんオレンジ",
+    "lagoon": "ラグーンブルー",
+    "raspberry": "ラズベリーピンク",
+    "lemon": "レモンイエロー",
+    "blueberry": "ブルーベリーブルー",
+    "peach": "ピーチピンク",
+    "apple": "アップルグリーン"
   },
   "agent": {
     "archive": "アーカイブ",

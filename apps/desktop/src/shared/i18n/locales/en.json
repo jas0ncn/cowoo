@@ -772,16 +772,18 @@
     "sphere": "Sphere"
   },
   "avatarColors": {
-    "blue": "Blue",
-    "green": "Green",
-    "orange": "Orange",
-    "purple": "Purple",
-    "teal": "Teal",
-    "red": "Red",
-    "pink": "Pink",
-    "amber": "Amber",
-    "lime": "Lime",
-    "slate": "Slate"
+    "sky": "Sky blue",
+    "strawberry": "Strawberry red",
+    "mango": "Mango yellow",
+    "mint": "Mint green",
+    "grape": "Grape purple",
+    "tangerine": "Tangerine",
+    "lagoon": "Lagoon blue",
+    "raspberry": "Raspberry pink",
+    "lemon": "Lemon yellow",
+    "blueberry": "Blueberry blue",
+    "peach": "Peach",
+    "apple": "Apple green"
   },
   "agent": {
     "archive": "Archive",

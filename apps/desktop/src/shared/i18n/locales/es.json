@@ -782,16 +782,18 @@
     "sphere": "Esfera"
   },
   "avatarColors": {
-    "blue": "Azul",
-    "green": "Verde",
-    "orange": "Naranja",
-    "purple": "Morado",
-    "teal": "Verde azulado",
-    "red": "Rojo",
-    "pink": "Rosa",
-    "amber": "Ámbar",
-    "lime": "Verde lima",
-    "slate": "Gris pizarra"
+    "sky": "Azul cielo",
+    "strawberry": "Rojo fresa",
+    "mango": "Amarillo mango",
+    "mint": "Verde menta",
+    "grape": "Morado uva",
+    "tangerine": "Mandarina",
+    "lagoon": "Azul laguna",
+    "raspberry": "Rosa frambuesa",
+    "lemon": "Amarillo limón",
+    "blueberry": "Azul arándano",
+    "peach": "Melocotón",
+    "apple": "Verde manzana"
   },
   "agent": {
     "archive": "Archivar",

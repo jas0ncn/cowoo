@@ -772,16 +772,18 @@
     "sphere": "球体"
   },
   "avatarColors": {
-    "blue": "蓝色",
-    "green": "绿色",
-    "orange": "橙色",
-    "purple": "紫色",
-    "teal": "青色",
-    "red": "红色",
-    "pink": "粉色",
-    "amber": "琥珀色",
-    "lime": "青柠色",
-    "slate": "蓝灰色"
+    "sky": "晴空蓝",
+    "strawberry": "草莓红",
+    "mango": "芒果黄",
+    "mint": "薄荷绿",
+    "grape": "葡萄紫",
+    "tangerine": "橘子橙",
+    "lagoon": "湖水蓝",
+    "raspberry": "树莓粉",
+    "lemon": "柠檬黄",
+    "blueberry": "蓝莓蓝",
+    "peach": "蜜桃粉",
+    "apple": "苹果绿"
   },
   "agent": {
     "archive": "归档",
