@@ -76,7 +76,7 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => useWorkspaceStore.getState().openDirectChat(projectId, agent.id)}
               className={cn(
-                'relative inline-flex size-9 items-center justify-center rounded-[28%] hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:ring-2 aria-[current=page]:ring-brand-text',
+                'relative inline-flex size-10 items-center justify-center rounded-[28%] hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-sidebar-accent',
                 canSort ? (isDraggingAny ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'
               )}
             >

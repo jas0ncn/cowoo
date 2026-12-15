@@ -63,7 +63,7 @@ export const ProjectAgentOverflowButton = memo(function ProjectAgentOverflowButt
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={onToggle}
-          className="relative inline-flex h-9 min-w-9 items-center justify-center rounded-[28%] bg-muted/80 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground transition hover:bg-sidebar-accent hover:text-foreground"
+          className="relative inline-flex h-10 min-w-10 items-center justify-center rounded-[28%] bg-muted/80 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground transition hover:bg-sidebar-accent hover:text-foreground"
         >
           {expanded ? <ChevronUp className="size-3.5" /> : `+${hiddenCount}`}
           {!expanded && mode === 'loading' && (

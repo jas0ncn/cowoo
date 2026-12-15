@@ -10,7 +10,7 @@ export function ProjectAgentDragPlaceholder({ insertAfter }: { readonly insertAf
   return (
     <div
       data-agent-sort-item="true"
-      className="relative inline-flex size-9 items-center justify-center rounded-[28%] border border-dashed border-brand/60 bg-brand-soft"
+      className="relative inline-flex size-10 items-center justify-center rounded-[28%] border border-dashed border-brand/60 bg-brand-soft"
     >
       <span
         aria-hidden="true"
@@ -40,7 +40,7 @@ export function ProjectAgentDragOverlay({
     <div ref={overlayRef} className="pointer-events-none fixed top-0 left-0 z-[9999]">
       <div
         className={cn(
-          'relative inline-flex size-9 scale-[1.06] cursor-grabbing items-center justify-center rounded-[28%] ring-2 ring-brand/80 shadow-floating',
+          'relative inline-flex size-10 scale-[1.06] cursor-grabbing items-center justify-center rounded-[28%] ring-2 ring-brand/80 shadow-floating',
           !isOverValidZone && 'opacity-80'
         )}
       >
