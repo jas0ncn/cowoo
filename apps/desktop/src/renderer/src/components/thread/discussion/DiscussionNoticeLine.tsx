@@ -36,7 +36,7 @@ export const DiscussionNoticeLine = memo(function DiscussionNoticeLine({
   if (notice.kind === 'opened') {
     const agent = rawName ? `@${rawName}` : t('agent.genericName', 'Agent')
     return (
-      <p className="flex items-center gap-1.5 py-4 text-xs text-muted-foreground">
+      <p className="flex justify-center items-center gap-1.5 py-6 text-xs text-muted-foreground">
         <MessagesSquare className="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
         <span className="min-w-0 truncate">
           {t('discussion.noticeOpened', {
@@ -53,7 +53,7 @@ export const DiscussionNoticeLine = memo(function DiscussionNoticeLine({
     discussion?.closedAt != null ? formatDuration(discussion.closedAt - discussion.createdAt) : null
 
   return (
-    <p className="flex flex-wrap items-center gap-1.5 py-1.5 text-xs text-muted-foreground">
+    <p className="flex flex-wrap justify-center items-center gap-1.5 py-6 text-xs text-muted-foreground">
       <MessagesSquare className="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
       <span className="truncate">
         {rawName

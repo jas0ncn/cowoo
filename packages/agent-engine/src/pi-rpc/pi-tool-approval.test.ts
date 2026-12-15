@@ -87,7 +87,7 @@ it('applies the same pre-execution approval to built-in, extension, MCP and nest
   }
 })
 
-it('auto-approves nonce-scoped alwaysAutoApproveTools in Pi ask mode without bypassing mutating tools', async () => {
+it('auto-approves stable alwaysAutoApproveTools in Pi ask mode without bypassing mutating tools', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'cowoo-pi-always-approve-'))
   try {
     const bridge = await preparePiMcp(
@@ -111,6 +111,7 @@ it('auto-approves nonce-scoped alwaysAutoApproveTools in Pi ask mode without byp
       registerMcpServer: (name: string) => registeredServers.push(name),
       registerCommand: vi.fn()
     })
+    expect(registeredServers).toEqual(['cowoo'])
     const serverName = registeredServers[0]!
     const preflight = hooks.get('tool_call')
     const confirm = vi.fn().mockResolvedValue(false)

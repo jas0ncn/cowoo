@@ -64,7 +64,7 @@ export async function preparePiMcp(
   const approvalTitle = ask ? `cowoo-approve-${nonce}` : undefined
   const extension = join(directory, 'cowoo-mcp.mjs')
   const servers = specs.map(({ name, command, args, env }) => ({
-    name: `${name}_${nonce}`,
+    name,
     command,
     args,
     env,
@@ -72,7 +72,7 @@ export async function preparePiMcp(
   }))
 
   const autoApprovedTools = specs.flatMap(({ name, alwaysAutoApproveTools }) =>
-    (alwaysAutoApproveTools ?? []).map((tool) => `mcp__${name}_${nonce}__${tool}`)
+    (alwaysAutoApproveTools ?? []).map((tool) => `mcp__${name}__${tool}`)
   )
 
   await writeFile(extension, BRIDGE_SOURCE, { mode: 0o600 })
