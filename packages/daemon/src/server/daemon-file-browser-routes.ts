@@ -1,8 +1,12 @@
+import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
+import { MediaTicketStore, openWorkspaceRegularFile } from '../workspace/media-ticket-store.js'
+import { isHiddenThread } from '../connectors/connector-native-group-visibility.js'
 import { listSkillCatalog, readSkillDocument } from '../workspace/skill-catalog.js'
 import { searchWorkspaceMentions } from '../workspace/workspace-mention-search.js'
 import {
   isThreadArchived,
   SaveFileInputSchema,
+  supportsDefaultAppOpen,
   UpdateSkillEnabledInputSchema,
   WorkspaceFileWatchInputSchema
 } from '@cowoo/shared'
@@ -19,7 +23,9 @@ import {
   fileWorkspace,
   listWorkspaceDirectory,
   previewFile,
-  resolveWorkspaceFileTargetPath
+  resolveWorkspaceFileCanonicalPath,
+  resolveWorkspaceFileTargetPath,
+  resolveWorkspaceWatchPath
 } from '../workspace/workspace-file-browser.js'
 import type { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
 import { getWorkspaceFileBlame } from '../workspace/workspace-file-blame.js'
@@ -31,7 +37,9 @@ export function registerFileBrowserRoutes(
   repository: ProjectRepository,
   skillSettings: SkillSettingsStore,
   fileWatcher: WorkspaceFileWatcher,
-  db?: DatabaseSync
+  db?: DatabaseSync,
+  artifactService?: ThreadArtifactService,
+  mediaTickets = new MediaTicketStore()
 ): void {
   const isSkillEnabled = (canonicalPath: string) =>
     skillSettings.isCanonicalPathEnabled(canonicalPath)
@@ -87,6 +95,27 @@ export function registerFileBrowserRoutes(
     const enabled = await skillSettings.setEnabled(parsed.data.path, parsed.data.enabled)
     return c.json({ path: parsed.data.path, enabled })
   })
+  app.post('/api/projects/:projectId/files/media-ticket', async (c) => {
+    const project = repository.getProjectById(c.req.param('projectId'))
+    const threadId = c.req.query('threadId')
+    const thread = threadId ? repository.getThreadById(threadId) : null
+    if (
+      !project ||
+      (threadId && (thread?.projectId !== project.id || (db && isHiddenThread(db, threadId))))
+    )
+      return c.json({ error: 'Workspace not found' }, 404)
+    try {
+      const workspace = await fileWorkspace(paths, project, thread)
+      return c.json(await mediaTickets.mint(workspace, c.req.query('path') ?? ''))
+    } catch {
+      return c.json({ error: 'Video unavailable' }, 400)
+    }
+  })
+
+  app.on(['GET', 'HEAD'], '/api/media/:ticket', (c) =>
+    mediaTickets.serve(c.req.param('ticket'), c.req.raw)
+  )
+
   app.on(['GET', 'PUT'], '/api/projects/:projectId/files/:operation', async (c) => {
     const project = repository.getProjectById(c.req.param('projectId'))
     const threadId = c.req.query('threadId')
@@ -117,6 +146,8 @@ export function registerFileBrowserRoutes(
           path,
           parsed.data,
           async ({ canonicalPath, previousContent }) => {
+            if (thread)
+              await artifactService?.humanSave(project, thread, canonicalPath).catch(() => {})
             if (!db) {
               return
             }
@@ -155,7 +186,15 @@ export function registerFileBrowserRoutes(
         if (path.includes('\0')) {
           return c.json({ error: 'Invalid file path' }, 400)
         }
-        return c.json({ localPath: resolveWorkspaceFileTargetPath(workspace, path) })
+        return c.json({ localPath: await resolveWorkspaceFileTargetPath(workspace, path) })
+      }
+      if (c.req.param('operation') === 'default-app-target' && path) {
+        const canonical = await resolveWorkspaceFileCanonicalPath(workspace, path)
+        if (!supportsDefaultAppOpen(path) || !supportsDefaultAppOpen(canonical))
+          return c.json({ error: 'Unsupported file' }, 400)
+        const { handle } = await openWorkspaceRegularFile(workspace, canonical)
+        await handle.close()
+        return c.json({ localPath: canonical })
       }
       if (c.req.param('operation') === 'preview' && path) {
         return c.json(await previewFile(workspace, path))
@@ -191,11 +230,15 @@ export function registerFileBrowserRoutes(
       return c.json({ error: 'Invalid watch request' }, 400)
     }
     const workspace = await fileWorkspace(paths, project, thread)
+    const targetPath = await resolveWorkspaceWatchPath(workspace, parsed.data.path).catch(
+      () => null
+    )
+    if (!targetPath) return c.json({ watchId: null })
     const watchId = await fileWatcher.subscribe({
       projectId: project.id,
       threadId: thread?.id ?? null,
       logicalPath: parsed.data.path,
-      targetPath: resolveWorkspaceFileTargetPath(workspace, parsed.data.path)
+      targetPath
     })
     return c.json({ watchId })
   })

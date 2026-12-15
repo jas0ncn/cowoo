@@ -50,6 +50,9 @@ export async function runStreamingAgentTurn(context: {
   const abortController = new AbortController()
   let checkpoint: { sid: string; tid: string } | undefined
   let record: ActiveTurnRecord | undefined
+  let artifactTurn:
+    | Awaited<ReturnType<NonNullable<ThreadTurnRunnerDeps['artifactService']>['onTurnStart']>>
+    | undefined
   let workspaceSnapshot: WorkspaceGitSnapshot | null = null
   const startedAt = performance.now()
   const turnKey = `${thread.id}:${agent.id}:${message.id}`
@@ -140,6 +143,10 @@ export async function runStreamingAgentTurn(context: {
       workspaceSnapshot = null
     }
     abortController.signal.throwIfAborted()
+    artifactTurn = await deps.artifactService
+      ?.onTurnStart(params.project, thread, agent.id, message.id)
+      .catch(() => undefined)
+    abortController.signal.throwIfAborted()
     const adapter = adapters[agent.transport]
     failureKind = 'engine_error'
     if (turnInput.model) {
@@ -152,6 +159,8 @@ export async function runStreamingAgentTurn(context: {
     record.engineStarted = true
     queueMicrotask(context.onReady)
     for await (const rawEvent of adapter.runTurn(turnInput)) {
+      if (artifactTurn && (rawEvent.type === 'tool_start' || rawEvent.type === 'tool_update'))
+        deps.artifactService?.recordToolPathHint(artifactTurn, rawEvent.input)
       // The retry UI resumes a saved handle. A failed historical fork has no branch handle yet.
       const event =
         turnInput.forkAt && rawEvent.type === 'error' && rawEvent.resumeFailure
@@ -306,6 +315,16 @@ export async function runStreamingAgentTurn(context: {
         }
       } catch {
         // Best-effort broadcast; never prevent post-turn status settlement.
+      }
+      if (artifactTurn) {
+        const publicMessages = (
+          deps.db
+            .prepare(
+              'SELECT * FROM messages WHERE thread_id = ? AND turn_id = ? AND turn_pending = 0 ORDER BY created_at, id'
+            )
+            .all(thread.id, message.id) as unknown as MessageRow[]
+        ).map(rowToMessage)
+        await deps.artifactService?.onTurnFinish(artifactTurn, publicMessages).catch(() => {})
       }
       recordPostTurnDistillation(deps, params, message)
       broadcastTurnFinishedUsage(deps, agent.engine, message.status, firstReplyTime, failureKind)

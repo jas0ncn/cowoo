@@ -2,7 +2,12 @@ import { execFile } from 'node:child_process'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import { promisify } from 'node:util'
-import { displayWorkspacePath, type WorkspaceMention } from '@cowoo/shared'
+import {
+  displayWorkspacePath,
+  stripThreadWorkspacePrefix,
+  THREAD_WORKSPACE_TREE_PREFIX,
+  type WorkspaceMention
+} from '@cowoo/shared'
 import { listSkillCatalog } from './skill-catalog.js'
 import type { FileWorkspace as Workspace } from './workspace-file-browser.js'
 
@@ -25,7 +30,7 @@ function matchesQuery(
   const candidate = query.startsWith('./')
     ? displayWorkspacePath(path, singleMountName)
     : query.includes('/')
-      ? path
+      ? stripThreadWorkspacePrefix(path)
       : name
   return candidate.toLowerCase().includes(query)
 }
@@ -106,8 +111,10 @@ async function searchFallbackMount(
   folders: WorkspaceMention[],
   files: WorkspaceMention[],
   limit: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  excludedNames?: ReadonlySet<string>
 ): Promise<void> {
+  if (folders.length >= limit && files.length >= limit) return
   const dirs = [{ path: mount.name, directory: mount.path, depth: 0 }]
   const visited = new Set<string>()
   for (let i = 0; i < dirs.length; i++) {
@@ -118,7 +125,8 @@ async function searchFallbackMount(
     visited.add(real)
     const entries = await readdir(dir.directory, { withFileTypes: true }).catch(() => [])
     for (const entry of entries.toSorted((a, b) => a.name.localeCompare(b.name))) {
-      if (entry.name === '.git') continue
+      if (entry.name === '.git' || (dir.depth === 0 && excludedNames?.has(entry.name))) continue
+      if (excludedNames && entry.isSymbolicLink()) continue
       const path = posix.join(dir.path, entry.name)
       const absolute = join(dir.directory, entry.name)
       if (
@@ -157,6 +165,22 @@ export async function searchMentionPaths(
     } else {
       await searchFallbackMount(mount, query, singleMountName, folders, files, limit, signal)
     }
+  }
+  const root = await realpath(workspace.root).catch(() => null)
+  const mountPaths = await Promise.all(
+    workspace.mounts.map(({ path }) => realpath(path).catch(() => null))
+  )
+  if (root && !mountPaths.includes(root)) {
+    await searchFallbackMount(
+      { name: THREAD_WORKSPACE_TREE_PREFIX, path: root },
+      query,
+      singleMountName,
+      folders,
+      files,
+      limit,
+      signal,
+      new Set(workspace.mounts.map(({ name }) => name))
+    )
   }
   return [...folders, ...files]
 }

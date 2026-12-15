@@ -1,3 +1,4 @@
+import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import {
   CreateProjectAgentInputSchema,
   ReorderProjectAgentsInputSchema,
@@ -38,6 +39,7 @@ const TopicMemoryBodySchema = z.object({ content: z.string() })
 export function registerWorkspaceRoutes(
   app: Hono,
   deps: {
+    readonly artifactService?: ThreadArtifactService
     readonly db: DatabaseSync
     readonly repository: ProjectRepository
     readonly memoryStore: AgentMemoryStore
@@ -295,6 +297,8 @@ export function registerWorkspaceRoutes(
       c.req.param('agentId')
     )
     if (!thread) return c.json({ error: 'Agent not found in project' }, 404)
+    const project = repository.getProjectById(thread.projectId)
+    if (project) void deps.artifactService?.captureBaselineAsync(project, thread).catch(() => {})
     if (thread.status === 'running') {
       deps.turnRunner.reconcileStaleRunningThreads?.([thread.id])
       return c.json({ thread: repository.getThreadById(thread.id) ?? thread })

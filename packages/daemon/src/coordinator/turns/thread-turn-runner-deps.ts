@@ -1,3 +1,4 @@
+import type { ThreadArtifactService } from '../../workspace/artifacts/thread-artifact-service.js'
 import {
   createEngineAdapters,
   mapClaudeRateLimitEvent,
@@ -26,6 +27,7 @@ import type { EngineSettingsStore } from '../../settings/engine-settings-store.j
 import type { DaemonLogWriter } from '../../server/daemon-log.js'
 
 export interface ThreadTurnRunnerDeps {
+  readonly artifactService?: ThreadArtifactService
   readonly db: DatabaseSync
   readonly paths: CowooPaths
   readonly repository: ProjectRepository

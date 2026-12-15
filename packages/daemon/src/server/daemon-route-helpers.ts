@@ -46,6 +46,12 @@ export function configureDaemonMiddleware(
     if (c.req.method === 'OPTIONS') {
       return c.body(null, 204)
     }
+    if (
+      (c.req.method === 'GET' || c.req.method === 'HEAD') &&
+      /^\/api\/media\/[a-f0-9]{64}$/.test(c.req.path)
+    ) {
+      return next()
+    }
     const authHeader = c.req.header('authorization')
     const provided = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
     if (

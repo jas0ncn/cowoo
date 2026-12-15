@@ -1,3 +1,4 @@
+import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import {
   diagnosticErrorCode,
   CreateThreadInputSchema,
@@ -39,6 +40,7 @@ import { registerThreadSummaryRoutes } from './daemon-thread-summary-routes.js'
 export function registerThreadRoutes(
   app: Hono,
   deps: {
+    readonly artifactService?: ThreadArtifactService
     readonly paths: CowooPaths
     readonly db: DatabaseSync
     readonly repository: ProjectRepository
@@ -88,6 +90,7 @@ export function registerThreadRoutes(
       const targetAbs = join(project.repos[0].path, localWorkspaceSubpath)
       ensureLocalThreadWorkspace(paths, thread.id, targetAbs, basename(targetAbs))
     }
+    void deps.artifactService?.captureBaselineAsync(project, thread).catch(() => {})
     return c.json({ thread }, 201)
   })
 

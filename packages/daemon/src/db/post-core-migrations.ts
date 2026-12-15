@@ -1,3 +1,4 @@
+import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
 import { withTransaction } from './row-mappers.js'
 import { migrateAgentGrowth } from './migrate-agent-growth.js'
 import { migrateAutomationRunContext } from './migrate-automation-run-context.js'
@@ -69,4 +70,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
     `)
     db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (44, ?)').run(Date.now())
   })
+  migrateThreadArtifacts(db)
 }

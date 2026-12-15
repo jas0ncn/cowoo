@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, watch, type FSWatcher } from 'node:fs'
-import { open, stat, realpath } from 'node:fs/promises'
+import { open, realpath } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { DaemonWsEvent } from '@cowoo/shared'
 
@@ -194,18 +194,15 @@ async function resolveWatchTarget(
 }
 
 async function computeRevision(canonicalPath: string): Promise<string | null> {
-  let info
   try {
-    info = await stat(canonicalPath)
-  } catch {
-    return null
-  }
-  if (!info.isFile()) return null
-  const opaqueRevision = `${Math.trunc(info.mtimeMs)}:${info.size}`
-  if (info.size > MAX_HASH_BYTES) return opaqueRevision
-  try {
-    const handle = await open(canonicalPath, constants.O_RDONLY | constants.O_NONBLOCK)
+    const handle = await open(
+      canonicalPath,
+      constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW
+    )
     try {
+      const info = await handle.stat()
+      if (!info.isFile() || (await realpath(canonicalPath)) !== canonicalPath) return null
+      if (info.size > MAX_HASH_BYTES) return `${info.mtimeMs}:${info.size}`
       const buffer = Buffer.alloc(info.size)
       let offset = 0
       while (offset < buffer.length) {
@@ -218,6 +215,6 @@ async function computeRevision(canonicalPath: string): Promise<string | null> {
       await handle.close()
     }
   } catch {
-    return opaqueRevision
+    return null
   }
 }

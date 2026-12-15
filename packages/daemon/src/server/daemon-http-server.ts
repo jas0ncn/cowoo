@@ -1,3 +1,5 @@
+import { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
+import { registerArtifactRoutes } from './daemon-artifact-routes.js'
 import {
   isHiddenThread,
   threadIdForConnectorEvent
@@ -109,6 +111,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     }
   }
 
+  const artifactService = new ThreadArtifactService(database.db, paths, broadcast)
   const browserBridge = new BrowserCommandBridge(broadcast, options.log)
   const sessionIndexService = new SessionIndexService({
     db: database.db,
@@ -151,6 +154,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const turnRunner = new ThreadTurnRunner({
     ...sharedRuntimeDeps,
     ...growth,
+    artifactService,
     browserStore,
     sessionContextService,
     onNativeSessionRecorded: (nativeSessionId) => {
@@ -217,9 +221,11 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     repository,
     skillSettingsStore,
     workspaceFileWatcher,
-    database.db
+    database.db,
+    artifactService
   )
   registerWorkspaceRoutes(app, {
+    artifactService,
     db: database.db,
     repository,
     memoryStore,
@@ -238,7 +244,9 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     }
     await next()
   })
+  registerArtifactRoutes(app, repository, artifactService)
   registerThreadRoutes(app, {
+    artifactService,
     paths,
     db: database.db,
     repository,
@@ -345,6 +353,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
         server.close(() => resolveClose())
       })
       await Promise.all([turnsStopped, sessionsStopped, enginesStopped])
+      await artifactService.closeAll()
       database.close()
       removeDaemonRuntimeFileIfOwned(paths.daemonRuntimeFile, process.pid)
     }

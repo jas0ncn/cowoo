@@ -21,10 +21,14 @@ export async function fileWorkspace(paths: CowooPaths, project: Project, thread:
       project.repos[0].path,
       thread.localWorkspaceSubpath
     )
+    const root = threadWorkspaceDir(paths, thread.id)
+    checkWorkspaceDirectory(paths.rootDir, root)
     return {
-      root: threadWorkspaceDir(paths, thread.id),
+      root,
       mounts: [{ name: basename(targetPath), path: targetPath }]
     }
   }
-  return { root: projectWorkspaceDir(paths, project.id), mounts: project.repos }
+  const root = projectWorkspaceDir(paths, project.id)
+  checkWorkspaceDirectory(paths.rootDir, root)
+  return { root, mounts: project.repos }
 }

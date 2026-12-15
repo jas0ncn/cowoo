@@ -1,3 +1,4 @@
+import { THREAD_WORKSPACE_TREE_PREFIX as rootNode } from '@cowoo/shared'
 import { mkdtemp, mkdir, realpath, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
@@ -23,7 +24,6 @@ it('browses linked directories by their workspace aliases and confines writes to
     await writeFile(join(outside, 'notes.md'), 'Notes')
     const workspace = { root, mounts: [{ name: 'repo', path: repo }] }
     expect((await listWorkspaceDirectory(workspace, 'repo')).map((e) => e.name)).toEqual([
-      'external',
       'readme.md'
     ])
     for (const path of ['repo/../outside', outside])
@@ -40,16 +40,9 @@ it('browses linked directories by their workspace aliases and confines writes to
       })
     }
     await symlink(repo, join(outside, 'back'), 'dir')
-    expect(await listWorkspaceDirectory(workspace, 'repo/external')).toEqual([
-      { name: 'notes.md', path: 'repo/external/notes.md', directory: false }
-    ])
-    await expect(listWorkspaceDirectory(workspace, 'repo/external/back')).rejects.toThrow('cycle')
+    await expect(listWorkspaceDirectory(workspace, 'repo/external')).rejects.toThrow('outside')
     const alias = join(root, 'repo', 'external', 'notes.md')
-    expect(await previewFile(workspace, 'repo/external/notes.md')).toMatchObject({
-      path: alias,
-      workspacePath: 'repo/external/notes.md',
-      content: 'Notes'
-    })
+    await expect(previewFile(workspace, 'repo/external/notes.md')).rejects.toThrow('outside')
     await expect(
       saveFile(workspace, alias, { revision: 'any', content: 'Blocked' })
     ).rejects.toThrow('File outside workspace')
@@ -164,14 +157,7 @@ it('resolves localPath and isDirectory accurately across local, subpath, worktre
       isDirectory: false
     })
 
-    // User symlink inside the repository preserves its in-repo localPath for reveal.
-    const symlinkPreview = await previewFile(localWorkspace, 'cowoo/link-to-ext.md')
-    expect(symlinkPreview).toMatchObject({
-      workspacePath: 'cowoo/link-to-ext.md',
-      localPath: join(mainRepo, 'link-to-ext.md'),
-      isDirectory: false
-    })
-
+    await expect(previewFile(localWorkspace, 'cowoo/link-to-ext.md')).rejects.toThrow('outside')
     // Bundle directory returns unsupported preview with isDirectory: true.
     const bundlePreview = await previewFile(localWorkspace, './cowoo/dist/mac-arm64/Cowoo.app')
     expect(bundlePreview).toMatchObject({
@@ -209,20 +195,20 @@ it('resolves localPath and isDirectory accurately across local, subpath, worktre
     })
 
     // Target resolution expands tilde paths, preserves special characters and broken symlinks, and rejects null bytes.
-    expect(resolveWorkspaceFileTargetPath(localWorkspace, '~')).toBe(homedir())
-    expect(resolveWorkspaceFileTargetPath(localWorkspace, '~/Downloads/a #1 (2) %3.pdf')).toBe(
-      join(homedir(), 'Downloads', 'a #1 (2) %3.pdf')
-    )
-    expect(resolveWorkspaceFileTargetPath(localWorkspace, '~\\Downloads\\test.txt')).toBe(
-      join(homedir(), 'Downloads\\test.txt')
-    )
-    expect(resolveWorkspaceFileTargetPath(localWorkspace, 'cowoo/broken-link')).toBe(
+    await expect(resolveWorkspaceFileTargetPath(localWorkspace, '~')).resolves.toBe(homedir())
+    await expect(
+      resolveWorkspaceFileTargetPath(localWorkspace, '~/Downloads/a #1 (2) %3.pdf')
+    ).resolves.toBe(join(homedir(), 'Downloads', 'a #1 (2) %3.pdf'))
+    await expect(
+      resolveWorkspaceFileTargetPath(localWorkspace, '~\\Downloads\\test.txt')
+    ).resolves.toBe(join(homedir(), 'Downloads\\test.txt'))
+    await expect(resolveWorkspaceFileTargetPath(localWorkspace, 'cowoo/broken-link')).resolves.toBe(
       join(mainRepo, 'broken-link')
     )
-    expect(
+    await expect(
       resolveWorkspaceFileTargetPath(localWorkspace, 'cowoo/中文 文件夹 (1) #2 %3/file.txt')
-    ).toBe(join(mainRepo, '中文 文件夹 (1) #2 %3', 'file.txt'))
-    expect(() => resolveWorkspaceFileTargetPath(localWorkspace, 'cowoo/bad\0path')).toThrow(
+    ).resolves.toBe(join(mainRepo, '中文 文件夹 (1) #2 %3', 'file.txt'))
+    await expect(resolveWorkspaceFileTargetPath(localWorkspace, 'cowoo/bad\0path')).rejects.toThrow(
       'Invalid file path'
     )
   } finally {
@@ -280,5 +266,48 @@ it('applies SVG text and image byte limits and rejects invalid text encoding', a
     await expect(readPreviewImage(workspace, path)).rejects.toThrow()
   } finally {
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('lists thread files alongside mounts and resolves local paths before falling back to the mount', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cowoo-artifact-tree-'))
+  try {
+    const root = join(dir, 'workspace')
+    const mount = join(dir, 'mount')
+    await mkdir(join(root, 'design'), { recursive: true })
+    await mkdir(join(mount, 'design'), { recursive: true })
+    await symlink(mount, join(root, 'mount'), 'dir')
+    await symlink(mount, join(root, 'escaped'), 'dir')
+    await writeFile(join(root, 'design', 'report.md'), 'Thread report')
+    await writeFile(join(mount, 'design', 'report.md'), 'Mounted report')
+    await writeFile(join(mount, 'mounted.txt'), 'Mounted file')
+    const workspace = { root, mounts: [{ name: 'mount', path: mount }] }
+    expect(await listWorkspaceDirectory(workspace, '')).toMatchObject([
+      { path: rootNode, rootKind: 'thread_workspace' },
+      { path: 'mount', rootKind: 'mount' }
+    ])
+    expect(await listWorkspaceDirectory(workspace, rootNode)).toMatchObject([{ name: 'design' }])
+    expect(await listWorkspaceDirectory({ root, mounts: [] }, '')).toMatchObject([
+      { path: rootNode }
+    ])
+    await expect(listWorkspaceDirectory(workspace, rootNode + '/escaped')).rejects.toThrow(
+      'outside'
+    )
+    await expect(previewFile(workspace, rootNode + '/escaped/mounted.txt')).rejects.toThrow(
+      'outside'
+    )
+    await expect(
+      saveFile(workspace, rootNode + '/escaped/mounted.txt', { revision: 'any', content: '' })
+    ).rejects.toThrow('outside')
+    await expect(previewFile(workspace, './design/report.md')).resolves.toMatchObject({
+      content: 'Thread report',
+      workspacePath: rootNode + '/design/report.md'
+    })
+    await expect(previewFile(workspace, './mounted.txt')).resolves.toMatchObject({
+      content: 'Mounted file',
+      workspacePath: 'mount/mounted.txt'
+    })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
 })
