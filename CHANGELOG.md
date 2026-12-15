@@ -2,6 +2,12 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.16.1] - 2026-12-15
+
+Changes since `v0.16.0`:
+
+- Maintenance and internal updates.
+
 ## [v0.16.0] - 2026-12-15
 
 Changes since `v0.15.1`:
