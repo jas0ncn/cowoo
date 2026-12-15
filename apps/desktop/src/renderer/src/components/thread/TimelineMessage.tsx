@@ -34,7 +34,7 @@ export const TimelineMessage = memo(function TimelineMessage({
     (!message.turnAnchor && message.status !== 'streaming' && (!message.turnPending || quoteKey))
 
   return (
-    <>
+    <div className={message.senderType === 'agent' ? 'timeline-agent-message' : undefined}>
       <MessageItem {...props} message={message} />
       {showFooter && (
         <MessageActionBar
@@ -45,6 +45,6 @@ export const TimelineMessage = memo(function TimelineMessage({
           isDirectChat={Boolean(props.isDirectChat)}
         />
       )}
-    </>
+    </div>
   )
 })

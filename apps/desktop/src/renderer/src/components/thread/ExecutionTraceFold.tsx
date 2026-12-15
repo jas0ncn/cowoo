@@ -13,6 +13,7 @@ interface ExecutionTraceFoldProps {
   readonly steps: readonly MessageStep[]
   readonly duration: string
   readonly renderReply: (text: string) => ReactNode
+  readonly waiting?: boolean
   readonly identity: ReactNode
   readonly controls: ReactNode
 }
@@ -22,6 +23,7 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
   renderReply,
   steps,
   duration,
+  waiting,
   identity,
   controls
 }: ExecutionTraceFoldProps) {
@@ -61,7 +63,9 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
               )}
             />
           )}
-          <span className="truncate">{summary}</span>
+          <span className={waiting ? 'truncate font-medium text-foreground' : 'truncate'}>
+            {waiting ? t('sidebar.waitingForReply') : summary}
+          </span>
           <span role="timer" className="shrink-0 tabular-nums">
             · {duration}
           </span>

@@ -4,6 +4,7 @@ import { cn } from '@/lib/class-names'
 import { BrowserOcclusionGuard } from '@/state/browser-occlusion'
 
 export const Popover = PopoverPrimitive.Root
+export const PopoverAnchor = PopoverPrimitive.Anchor
 export const PopoverTrigger = PopoverPrimitive.Trigger
 
 export function PopoverContent({

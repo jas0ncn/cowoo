@@ -1,4 +1,4 @@
-import { ChevronRight, FileCode2, FileDiff, FileText, Send } from 'lucide-react'
+import { FileCode2, FileDiff, FileText, Send } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AgentDot, TeamScene, WorkspaceOverviewScene } from './WelcomeCollaborationScenes'
 import type { WelcomePage } from './WelcomeGuide'
@@ -25,16 +25,14 @@ function RelayScene() {
           </span>
         </div>
       </div>
-      <div className="welcome-beat rounded-lg border border-border bg-card p-3.5 text-xs shadow-sm">
-        <div className="flex items-center gap-1.5 text-muted-foreground">
-          <ChevronRight className="size-3.5 rotate-90 shrink-0" />
-          <span className="font-medium text-brand-text">{t('welcomeScene.handoffStatus')}</span>
-          <span className="truncate">
-            {dev} → {tester}
-          </span>
-        </div>
-        <div className="mt-2 ml-1.5 space-y-1.5 border-l border-border pl-3">
-          <p className="text-foreground">{t('welcomeScene.handoffSummary')}</p>
+      <div className="welcome-beat flex items-start gap-2 text-xs">
+        <AgentDot label={dev} accent="brand" />
+        <div className="min-w-0 space-y-1.5">
+          <div className="font-medium text-foreground">{dev}</div>
+          <p className="text-foreground">
+            <span className="font-semibold text-brand-text">@{tester}</span>{' '}
+            {t('welcomeScene.handoffSummary')}
+          </p>
           <div className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-text underline decoration-current/50 underline-offset-2">
             <FileText className="size-3" />
             src/auth.ts

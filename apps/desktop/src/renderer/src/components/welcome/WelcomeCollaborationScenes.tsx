@@ -1,26 +1,22 @@
-import { ChevronRight, Folder, GitBranch, MessageSquare } from 'lucide-react'
+import { Folder, GitBranch, MessageSquare } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { EngineLabel } from '@/components/agents/EngineLabel'
 
-export function AgentDot({
-  label,
-  accent
-}: {
-  label: string
-  accent: 'brand' | 'ready' | 'working'
-}) {
-  const tone =
-    accent === 'brand'
-      ? 'bg-brand-soft text-brand-text'
-      : accent === 'ready'
-        ? 'bg-status-ready/15 text-status-ready'
-        : 'bg-status-working/15 text-status-working'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
+
+const teamLooks = {
+  brand: { shape: 'cube', tone: 0 },
+  ready: { shape: 'dome', tone: 1 },
+  working: { shape: 'prism', tone: 2 }
+} as const
+
+export function AgentDot({ label, accent }: { label: string; accent: keyof typeof teamLooks }) {
   return (
-    <span
-      className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${tone}`}
-    >
-      {label.slice(0, 1)}
-    </span>
+    <AgentAvatar
+      agent={{ id: accent, name: label, scope: 'project' }}
+      preview={teamLooks[accent]}
+      className="size-6"
+    />
   )
 }
 
@@ -72,17 +68,11 @@ export function WorkspaceOverviewScene() {
           <AgentDot label={dev} accent="brand" />
           <div className="min-w-0">
             <div className="font-medium text-foreground">{dev}</div>
-            <p className="text-muted-foreground">{t('welcomeScene.devReply')}</p>
+            <p className="text-muted-foreground">
+              <span className="font-semibold text-brand-text">@{tester}</span>{' '}
+              {t('welcomeScene.handoffSummary')}
+            </p>
           </div>
-        </div>
-        <div className="welcome-beat ml-7 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <ChevronRight className="size-3 shrink-0" />
-          <span className="rounded bg-brand-soft px-1.5 py-0.5 font-medium text-brand-text">
-            {t('welcomeScene.handoffStatus')}
-          </span>
-          <span className="truncate">
-            {dev} → {tester}
-          </span>
         </div>
         <div className="welcome-beat flex items-start gap-2">
           <AgentDot label={tester} accent="ready" />

@@ -7,11 +7,13 @@ import { formatDuration, formatTurnActivity } from './step-summary-formatter'
 export function LiveTurnSummary({
   message,
   renderReply,
+  waiting,
   identity,
   controls
 }: {
   readonly message: Message
   readonly renderReply: (text: string) => ReactNode
+  readonly waiting?: boolean
   readonly identity: ReactNode
   readonly controls: ReactNode
 }) {
@@ -27,6 +29,7 @@ export function LiveTurnSummary({
       steps={message.steps}
       duration={formatDuration(now - message.createdAt)}
       renderReply={renderReply}
+      waiting={waiting}
       identity={identity}
       controls={controls}
     />

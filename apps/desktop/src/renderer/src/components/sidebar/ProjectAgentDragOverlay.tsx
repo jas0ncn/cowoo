@@ -34,7 +34,7 @@ export function ProjectAgentDragOverlay({
   readonly isOverValidZone: boolean
   readonly overlayRef: RefObject<HTMLDivElement | null>
 }) {
-  const { loading } = useDirectAgentStatus(projectId, agent.id)
+  const { waiting, loading } = useDirectAgentStatus(projectId, agent.id)
 
   return createPortal(
     <div ref={overlayRef} className="pointer-events-none fixed top-0 left-0 z-[9999]">
@@ -44,7 +44,11 @@ export function ProjectAgentDragOverlay({
           !isOverValidZone && 'opacity-80'
         )}
       >
-        <AgentAvatar agent={agent} working={loading} className="size-full" />
+        <AgentAvatar
+          agent={agent}
+          activity={waiting ? 'waiting' : loading ? 'working' : 'idle'}
+          className="size-full"
+        />
         {!isOverValidZone && (
           <span className="absolute -right-1 -bottom-1 inline-flex size-3.5 items-center justify-center rounded-full bg-destructive text-primary-foreground shadow-sm">
             <Ban className="size-2.5" />

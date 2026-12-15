@@ -38,6 +38,7 @@ function update() {
 
 function move(event: PointerEvent) {
   if (!visible.size || event.pointerType === 'touch') return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return leave()
 
   pointerX = event.clientX
   pointerY = event.clientY
@@ -58,7 +59,7 @@ export function observeAvatar(element: HTMLSpanElement | null) {
       for (const entry of entries) {
         const node = entry.target as HTMLElement
         node.toggleAttribute('data-visible', entry.isIntersecting)
-        if (entry.isIntersecting && !node.dataset.working) visible.add(node)
+        if (entry.isIntersecting && node.dataset.activity === 'idle') visible.add(node)
         else {
           visible.delete(node)
           reset(node)

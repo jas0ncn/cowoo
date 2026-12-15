@@ -1,4 +1,4 @@
-import { agentToneClass } from '@/components/avatar/AgentAvatar'
+import { AgentAvatar, agentToneClass } from '@/components/avatar/AgentAvatar'
 import { agentMentionPattern, type Agent } from '@cowoo/shared'
 import { type ReactNode } from 'react'
 import { AgentContactPopover } from './AgentContactPopover'
@@ -14,9 +14,10 @@ export function AgentMentionLink({
     <AgentContactPopover agent={agent}>
       <button
         type="button"
-        className={`inline cursor-pointer font-semibold ${agentToneClass(agent)}`}
+        className={`inline-flex max-w-full items-baseline gap-0.5 align-baseline font-semibold hover:underline ${agentToneClass(agent)}`}
       >
-        {label ?? `@${agent.name}`}
+        <AgentAvatar agent={agent} className="size-[1.15em] self-center" />
+        <span className="truncate">{label ?? `@${agent.name}`}</span>
       </button>
     </AgentContactPopover>
   )

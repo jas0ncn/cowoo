@@ -50,7 +50,7 @@ interface AgentAvatarProps {
   agent: AvatarAgent
   size?: keyof typeof sizes
   className?: string
-  working?: boolean
+  activity?: 'idle' | 'thinking' | 'working' | 'waiting'
   preview?: AvatarAppearance
 }
 
@@ -58,10 +58,12 @@ export const AgentAvatar = memo(function AgentAvatar({
   agent,
   size = 'md',
   className,
-  working = false,
+  activity = 'idle',
   preview
 }: AgentAvatarProps) {
   const { shape, tone } = preview ?? readAvatarAppearance(agent.config?.avatar, agent.id)
+  const working = activity === 'working'
+  const thinking = activity === 'thinking'
   const [left, top, scale, dx, dy, angle] = poses[shape]
   const center = shape === 'pyramid' ? left : left * 0.35
 
@@ -69,10 +71,11 @@ export const AgentAvatar = memo(function AgentAvatar({
   const style = {
     '--body-x': avatarColorPosition(tone),
     '--body-y': (AVATAR_SHAPES.indexOf(shape) * 100) / (AVATAR_SHAPES.length - 1) + '%',
-    '--left': working ? center : left,
+    '--left': activity === 'idle' ? left : center,
     '--center': center,
-    '--top': working ? 10 + top * 0.5 : top,
-    '--angle': working ? 0 : angle,
+    '--top': working ? 10 + top * 0.5 : thinking ? top - 6 : top,
+    '--angle': working ? 0 : thinking ? -7 : angle,
+    '--blink-delay': `-${(tone * 0.63 + agent.id.length * 0.37) % 6}s`,
     '--scale': scale,
     '--dx': dx,
     '--dy': dy
@@ -80,11 +83,11 @@ export const AgentAvatar = memo(function AgentAvatar({
 
   return (
     <span
-      key={working ? 'working' : 'idle'}
+      key={activity}
       ref={preview ? undefined : observeAvatar}
       data-slot="agent-avatar"
       data-shape={shape}
-      data-working={working || undefined}
+      data-activity={activity}
       aria-hidden="true"
       className={cn(
         'agent-avatar relative inline-block shrink-0 select-none',

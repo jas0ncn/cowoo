@@ -60,7 +60,7 @@ export function AgentContactPopover({
       >
         <div className="flex max-h-[calc(var(--radix-popover-content-available-height)-1.5rem)] flex-col gap-3 overflow-y-auto">
           <div className="flex items-start gap-2.5">
-            <AgentAvatar agent={agent} />
+            <AgentAvatar agent={agent} className="size-12" />
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-semibold">{agent.name}</p>
               {agent.archivedAt != null && (
@@ -89,7 +89,12 @@ export function AgentContactPopover({
                   <MessageCircle />
                   {t('agent.directChat')}
                 </Button>
-                <Button className="flex-1" variant="outline" size="sm" onClick={() => select(true)}>
+                <Button
+                  className="flex-1"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => select(true)}
+                >
                   <Settings2 />
                   {t('agent.configure')}
                 </Button>

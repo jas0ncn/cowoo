@@ -76,11 +76,15 @@ export const ProjectAgentAvatarItem = memo(function ProjectAgentAvatarItem({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => useWorkspaceStore.getState().openDirectChat(projectId, agent.id)}
               className={cn(
-                'relative inline-flex size-10 items-center justify-center rounded-[28%] hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-sidebar-accent',
+                'relative inline-flex size-10 items-center justify-center rounded-[28%] hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-brand-soft aria-[current=page]:ring-1 aria-[current=page]:ring-brand/25',
                 canSort ? (isDraggingAny ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'
               )}
             >
-              <AgentAvatar agent={agent} working={mode === 'loading'} className="size-full" />
+              <AgentAvatar
+                agent={agent}
+                activity={waiting ? 'waiting' : loading ? 'working' : 'idle'}
+                className="size-full"
+              />
               {mode === 'waiting' && <DirectWaitingBadge variant="avatar" />}
               {mode === 'unread' && <DirectUnreadBadge count={unreadCount} variant="avatar" />}
             </button>

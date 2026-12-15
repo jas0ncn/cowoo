@@ -16,7 +16,7 @@ export function DirectChatEmptyPlaceholder({ agent }: { readonly agent: Agent })
     <div className="flex flex-col items-center gap-2 py-16">
       <AgentContactPopover agent={agent}>
         <button type="button" aria-label={agent.name}>
-          <AgentAvatar agent={agent} size="lg" />
+          <AgentAvatar agent={agent} className="size-20" />
         </button>
       </AgentContactPopover>
       <h2 className="font-semibold">{agent.name}</h2>
@@ -71,7 +71,7 @@ export function EmptyThreadPlaceholder({
               onClick={() => handleAppendMention(agent.name)}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition hover:border-border hover:bg-muted/80"
             >
-              <AgentAvatar agent={agent} size="sm" className="size-5" />
+              <AgentAvatar agent={agent} className="size-6" />
               <span className="font-medium text-foreground">@{agent.name}</span>
             </button>
           ))}

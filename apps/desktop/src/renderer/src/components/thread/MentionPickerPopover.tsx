@@ -124,7 +124,7 @@ export function MentionPickerPopover({
             >
               <span className="grid size-4 shrink-0 place-items-center text-muted-foreground">
                 {option.kind === 'agent' ? (
-                  <AgentAvatar agent={option.agent} className="size-4" />
+                  <AgentAvatar agent={option.agent} className="size-6" />
                 ) : option.kind === 'session' && option.meta?.archived ? (
                   <Archive className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 ) : option.kind === 'session' ? (

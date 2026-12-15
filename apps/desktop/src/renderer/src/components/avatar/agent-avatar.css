@@ -88,12 +88,12 @@
   transition: transform 0.18s ease-out;
 }
 
-.agent-avatar[data-working] {
+.agent-avatar[data-activity='working'] {
   --gaze-y: 66%;
   --squint: 0.84;
 }
 
-.agent-avatar[data-working] .jelly-bounce {
+.agent-avatar[data-activity='working'] .jelly-bounce {
   inset: -1% 5% 11%;
 }
 
@@ -153,5 +153,57 @@
   }
   8% {
     transform: scaleY(1.07);
+  }
+}
+
+.agent-avatar[data-activity='waiting'] .jelly-bounce {
+  border-radius: 45%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--status-attention) 28%, transparent),
+    transparent 72%
+  );
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--status-attention) 65%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-avatar[data-visible][data-activity='thinking'] .jelly-bounce {
+    animation: jelly-ponder 2.6s ease-in-out infinite;
+  }
+
+  .agent-avatar[data-visible][data-activity='working'] .jelly-bounce {
+    animation: jelly-type 0.76s ease-in-out infinite;
+  }
+
+  @container (min-width: 28px) {
+    .agent-avatar[data-visible][data-activity='idle'] .jelly-face > span {
+      animation: jelly-blink 6.4s ease-in-out var(--blink-delay) infinite;
+    }
+  }
+}
+
+@keyframes jelly-ponder {
+  0%,
+  100% {
+    rotate: -3deg;
+  }
+  50% {
+    rotate: 4deg;
+    translate: 0 -4%;
+  }
+}
+@keyframes jelly-type {
+  50% {
+    scale: 1.02 0.96;
+  }
+}
+@keyframes jelly-blink {
+  0%,
+  95%,
+  100% {
+    scale: 1;
+  }
+  97.5% {
+    scale: 1 0.1;
   }
 }
