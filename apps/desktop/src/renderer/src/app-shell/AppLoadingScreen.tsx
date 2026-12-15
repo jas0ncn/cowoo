@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import cowooLogo from '../../../../resources/icons/cowoo-mac.png'
+import cowooLogo from '@/assets/cowoo-logo.webp'
 
 export function AppLoadingScreen() {
   const { t } = useTranslation()
@@ -8,7 +8,7 @@ export function AppLoadingScreen() {
     <div className="relative grid h-screen w-screen place-items-center bg-background text-foreground">
       <div className="titlebar-drag absolute inset-x-0 top-0" />
       <div className="workspace-loading-mark">
-        <img src={cowooLogo} width="72" height="72" alt="Cowoo" />
+        <img src={cowooLogo} width="112" height="52" alt="Cowoo" />
         <span
           role="status"
           aria-label={t('app.loadingWorkspace', 'Loading workspace...')}

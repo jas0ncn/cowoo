@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import cowooLogo from '@/assets/cowoo-logo.webp'
 import { Button } from '@/components/ui/button'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { AppUpdateRow } from './AppUpdateRow'
@@ -23,7 +24,10 @@ export function AboutSettingsSection() {
   })()
 
   return (
-    <SettingsSection title={t('settings.about', 'About')}>
+    <SettingsSection
+      title={t('settings.about', 'About')}
+      headerAction={<img src={cowooLogo} width="84" height="39" alt="Cowoo" />}
+    >
       <SettingsGroup title={t('settings.aboutVersion', 'Version')}>
         <SettingsRow
           label={t('settings.aboutCurrentVersion', 'Current Version')}

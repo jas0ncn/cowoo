@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import cowooLogo from '../../../../../resources/icons/cowoo-mac.png'
+import cowooLogo from '@/assets/cowoo-logo.webp'
 
 export function ProjectWelcome({
   projectName,
@@ -29,17 +29,7 @@ export function ProjectWelcome({
             {t('project.welcomeTitle', 'Welcome to {{projectName}}', { projectName })}
           </p>
         </div>
-        <div
-          aria-hidden="true"
-          className="relative grid size-16 shrink-0 place-items-center rounded-full border border-primary/20 bg-primary/5 sm:size-20"
-        >
-          <div className="absolute inset-2 rounded-full border border-primary/15 bg-card/55" />
-          <img
-            src={cowooLogo}
-            alt=""
-            className="relative size-10 object-contain drop-shadow-sm sm:size-13"
-          />
-        </div>
+        <img src={cowooLogo} alt="" className="h-auto w-21 sm:w-28" />
       </DialogHeader>
       <DialogDescription className="px-6 pt-6 text-base leading-relaxed sm:px-8">
         <span className="block font-medium text-foreground">

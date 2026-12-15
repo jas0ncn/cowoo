@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import cowooLogo from '@/assets/cowoo-logo.webp'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
@@ -61,7 +62,10 @@ function GuidePages() {
         )}
       >
         <div className="flex items-center justify-between px-7 pt-4 pb-3">
-          <span className="text-xs font-medium text-muted-foreground">{t('welcome.name')}</span>
+          <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <img src={cowooLogo} width="56" height="26" alt="" />
+            {t('welcome.name')}
+          </span>
           <Button variant="ghost" size="sm" onClick={dismiss}>
             {t('welcome.skip')}
           </Button>

@@ -1,6 +1,6 @@
 ---
 import DownloadOptions from './DownloadOptions.astro'
-import { APP_ICON, GITHUB_URL } from '../site'
+import { BRAND_LOGO, GITHUB_URL } from '../site'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
@@ -12,7 +12,7 @@ const t = useTranslations(locale)
 ---
 
 <section class="final wrap" data-reveal>
-  <img src={APP_ICON} alt={t('final.icon.alt')} width="88" height="88" />
+  <img src={BRAND_LOGO} alt={t('final.icon.alt')} width="112" height="52" />
   <h2>{t('final.title')}</h2>
   <div class="cta">
     <DownloadOptions locale={locale} />

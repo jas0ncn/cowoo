@@ -6,7 +6,7 @@ import {
   readEditedComposerDraft,
   writeComposerDraft
 } from '@/state/composer-drafts'
-import cowooLogo from '../../../../../resources/icons/cowoo-mac.png'
+import cowooLogo from '@/assets/cowoo-logo.webp'
 import { AgentContactPopover } from './AgentContactPopover'
 import { insertAgentMention } from './composer-mention-parser'
 
@@ -52,7 +52,7 @@ export function EmptyThreadPlaceholder({
 
   return (
     <div className="flex flex-col items-center gap-3 py-16 text-center">
-      <img src={cowooLogo} width="52" height="52" alt="Cowoo" className="rounded-xl" />
+      <img src={cowooLogo} width="84" height="39" alt="Cowoo" />
       <div className="space-y-1">
         <h1 className="text-lg font-semibold tracking-tight text-foreground">{heading}</h1>
         <p className="text-sm text-muted-foreground">
