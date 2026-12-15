@@ -6,7 +6,6 @@ import { AgentContactPopover } from './AgentContactPopover'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { FLOATING_CHANGES_ID } from '@/components/git-review/FloatingGitChanges'
 import { useGitReviewStore } from '@/state/git-review-store'
@@ -60,7 +59,7 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
   const isArchived = Boolean(thread && !directAgent && isThreadArchived(thread))
 
   return (
-    <header className="titlebar-drag flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+    <header className="titlebar-drag flex shrink-0 items-center justify-between gap-2 px-3">
       <div className="flex min-w-0 items-center gap-2">
         {!sidebarOpen && (
           <>
@@ -81,7 +80,6 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
               </TooltipTrigger>
               <TooltipContent side="bottom">{t('sidebar.expand', 'Expand Sidebar')}</TooltipContent>
             </Tooltip>
-            <Separator orientation="vertical" className="h-3.5" />
           </>
         )}
 

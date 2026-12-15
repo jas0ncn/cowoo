@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
-import { Input } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
@@ -82,12 +82,12 @@ export function AddCustomEngineButton() {
               />
             </FormField>
             <FormField label={t('settings.cliEnvVars')} htmlFor="custom-engine-env">
-              <textarea
+              <Textarea
                 id="custom-engine-env"
                 name="env"
                 rows={2}
                 placeholder="HTTP_PROXY=http://127.0.0.1:7890"
-                className="w-full rounded-md border border-input bg-muted/45 px-2.5 py-1.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="font-mono text-xs"
               />
             </FormField>
             {error && (

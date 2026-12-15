@@ -35,7 +35,7 @@ export function EngineQuotaPopover({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-5 items-center gap-2.5 rounded px-1.5 text-[11px] transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="inline-flex h-5 min-w-0 items-center gap-2.5 overflow-hidden rounded px-1.5 text-[11px] transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           aria-label={t('statusBar.usageTitle')}
         >
           {quotas.map((quota, index) => (
@@ -49,7 +49,7 @@ export function EngineQuotaPopover({
 
       <PopoverContent
         side="top"
-        align="start"
+        align="end"
         sideOffset={6}
         className="w-[360px] max-w-[calc(100vw-1rem)] p-3"
       >

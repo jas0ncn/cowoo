@@ -21,7 +21,7 @@ export function AgentAvatarEditor({
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          className="group relative size-14 shrink-0 p-0"
+          className="group relative size-18 shrink-0 p-0"
           aria-label={t('agent.editAvatar')}
           title={t('agent.editAvatar')}
         >

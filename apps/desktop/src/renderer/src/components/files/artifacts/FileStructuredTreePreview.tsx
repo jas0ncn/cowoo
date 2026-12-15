@@ -191,7 +191,7 @@ function StructuredTree({
         )}
       </div>
       {active && (
-        <div className="flex min-h-7 shrink-0 items-center gap-1 border-t border-border bg-muted/35 px-2">
+        <div className="flex min-h-7 shrink-0 items-center gap-1 bg-muted/70 px-2">
           <span
             className="max-h-20 min-w-0 flex-1 select-text overflow-auto break-all font-mono text-xs"
             title={active.path}

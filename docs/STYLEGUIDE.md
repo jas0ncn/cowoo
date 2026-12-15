@@ -6,9 +6,9 @@ This document defines Cowoo's visual language, semantic color roles, typography 
 
 ## 1. Visual Identity
 
-Cowoo is **quiet, cool-neutral, and anchored by a single cobalt brand hue**:
-* **Brand Accent**: Blue (`#315fe5`) is the default. Users can select blue, violet, teal, or rose for primary actions, focus rings, and mentions. Status colors keep their semantic meaning.
-* **Neutral Surfaces**: Use a white canvas and pearl-gray sidebar in light mode. In dark mode, use a graphite canvas with a darker sidebar and lighter raised surfaces. Use cool gray ink and low-contrast dividers in both themes.
+Cowoo is **quiet and neutral, with a royal blue accent**:
+* **Brand Accent**: Blue (`#4169e1`) is the default. Users can select blue, violet, teal, or rose for primary actions, focus rings, and mentions. Status colors keep their semantic meaning.
+* **Neutral Surfaces**: Use a white canvas and pearl-gray sidebar in light mode. In dark mode, use a graphite canvas with a darker sidebar and lighter raised surfaces. Use neutral gray ink and low-contrast dividers in both themes.
 * **State Color Restraint**: Non-brand colors are reserved strictly for semantic states (ready/success, agent working, attention/guard/approval, destructive/error, git diff added/removed). Never use raw palette colors for decoration.
 
 ---
@@ -20,12 +20,12 @@ Never hardcode hex or raw Tailwind palette classes (`bg-zinc-900`, `text-blue-50
 | Token | Role |
 | :--- | :--- |
 | `background` / `foreground` | Primary workspace canvas and body copy |
-| `sidebar` / `sidebar-foreground` / `sidebar-accent` | Unified left sidebar and macOS top-left titlebar strip |
+| `sidebar` / `sidebar-foreground` / `sidebar-accent` | Shared workspace backdrop, navigation, headers and status bar |
 | `card` / `card-foreground` | Lifted surfaces (composer box, engine cards, settings modal) |
 | `muted` / `muted-foreground` | Secondary badges, captions, timestamps, placeholders, inactive icons |
 | `accent` / `accent-foreground` | Hover/active background for ghost icon buttons and list rows |
-| `primary` / `primary-foreground` | Single affirmative CTA (`#315fe5` with crisp white text in both Light and Dark modes) |
-| `brand-soft` / `brand-text` | Translucent cobalt tint and high-contrast cobalt ink for `@Agent` chips, active links, and subtle brand highlights |
+| `primary` / `primary-foreground` | Single affirmative CTA (`#4169e1` with crisp white text in both Light and Dark modes) |
+| `brand-soft` / `brand-text` | Translucent accent tint and high-contrast ink for active links and subtle brand highlights |
 | `border` / `ring` | `1px` hairlines and `focus-visible` outlines |
 | `status-ready` | Engine installed, daemon connected, turn succeeded, diff added |
 | `status-working` | Active agent turn or background command running |
@@ -52,34 +52,37 @@ System UI sans (`-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', s
 
 UI text utilities scale by the configured interface size divided by 14. Message and code sizes remain independent. Preserve saved preferences across upgrades.
 
-Use 36px minimum project and thread rows, 34px default form controls and 24px default dialog padding. Conversation gutters scale with pane width from 16px to 64px.
+Use 36px minimum project and thread rows, 30px inputs and selects, 32px default buttons and 20px default dialog padding. Conversation gutters scale with pane width from 16px to 64px.
 
-## 4. Window Chrome & Two-Column Layout
+## 4. Window Chrome & Workspace Panels
 
 * **Titlebar Height**: `38px` (`--app-header-height`), `-webkit-app-region: drag`, with interactive controls explicitly marked `titlebar-no-drag`.
 * **macOS Traffic Lights**: `titleBarStyle: 'hiddenInset'` with `trafficLightPosition` centered vertically inside the `38px` header; reserve an `84px` `.traffic-light-pad` clear of all hit targets.
 * **Top-Left Chrome**: Immediately to the right of the traffic-light gutter, display the **Cowoo** title (no colored dot next to traffic lights) and the **Collapse/Expand Sidebar** icon button (`⌘B`). When the sidebar is collapsed, those same controls appear seamlessly in the main workspace header so toggling back is always one click away.
 * Workspace and Settings sidebars use `sidebar-foreground` for primary navigation and `muted-foreground` for section headings.
-* **Resizable Left Sidebar**: Default `256px` (clamped `220px–380px`), unified `--sidebar` surface from top to bottom, separated from the main canvas by a single `1px` `--border` hairline with an invisible `4px` resize grab strip.
+* **Resizable Left Sidebar**: Default `256px` (clamped `220px–380px`), with an invisible resize handle and no vertical divider.
+* **Workspace Panels**: Place navigation, titlebars, tool tabs and the borderless status bar on the shared sidebar backdrop. Group the conversation and composer in one rounded background panel. Give each right-hand tab a matching panel with an 8px radius and an 8px gutter. Use a soft shadow instead of a perimeter line. The invisible right resize target fills the gutter.
 * **Native System Menu**: Always register the platform application menu with `Settings...` (`⌘,` on macOS / `Ctrl+,` elsewhere), `Toggle Sidebar` (`⌘B`), standard `Edit` clipboard roles, and `Window` controls.
 
 ---
 
 ## 5. Radius, Elevation & Group-Chat Primitives
 
-* **Radii**: Use the shared 12px, 14px, and 16px radii (`rounded-md`, `rounded-lg`, `rounded-xl`) for controls, rounded rows, and panels respectively. Switches and pills use `rounded-full`. Form fields use a subtle fill and `border-input`, with a distinct focus ring.
+* **Radii**: Use the shared 12px, 14px, and 16px radii (`rounded-md`, `rounded-lg`, `rounded-xl`) for controls, rounded rows, and panels respectively. Switches and pills use `rounded-full`. Use a subtle fill with a transparent border on form fields. Keep visible focus rings and validation borders. Use matching secondary buttons for peer actions on contact cards.
 * **Elevation (Max 3 Tiers)**:
-  1. `1px border` hairline — default for chrome, panels, and dividers.
+  1. Use spacing and surface color to group workspace regions. Reserve hairlines for data boundaries and controls that need them.
   2. `border + shadow-xs` for controls and embedded cards, with a wider `shadow-md` for the composer and interaction dock.
   3. `shadow-floating` — floating popovers (`@mention` picker, dropdown menus, Settings modal).
 * **Message bubbles**. Use a neutral muted surface for each agent publication and a soft brand tint for user messages. Keep identity color on the agent name. Place a single-line source preview above the body with a left accent and a jump action. Keep timestamps and per-message actions outside the bubble.
 * **Execution Trace Fold**. Group active agents in one card above the composer. Give each agent a compact row with their identity, live activity, timer, and Stop control together. Expand trace details beneath that row. Collapse completed activity into one compact summary outside the message body.
+* **Agent identity**: Align the jelly avatar with the sender name. Inline mentions use a small avatar and the agent name in its identity color on the surrounding text baseline. Keep mention backgrounds transparent.
+* **Activity**: In the live turn dock, show a thinking pose until a tool runs, a keyboard during execution, and an amber outline when the turn needs a response. Keep the text summary visible and respect reduced motion.
 * **Mention confirmations**: Task-thread messages show inline approval and cancellation at mentions paused by the frequency guard. Live execution may expand while a turn runs. The finished activity summary remains one line and ends with elapsed time.
 * **Quiet Back-Out Path**: `Cancel`, `Close`, and `Dismiss` always use neutral ghost/secondary styling—never red `destructive`.
 * **Text Selection**: Keep desktop controls and navigation unselectable. Allow selection in editable fields, message bodies, code, and copyable paths. Use `select-text` on the content itself.
 * **Pointer Cursor Rule (Mandatory)**: Every interactive control (`button`, `[role="button"]`, `select`, `a[href]`, `summary`, clickable rows, toggles, and `label[for]`) MUST use `cursor: pointer` (enforced globally in `app.css`); disabled controls use `cursor: not-allowed`.
 * **Settings Copy**: Use group titles, control labels, and visible state to explain settings. Add helper text only when users need it to make a decision, such as granting tool permissions.
-* **Full-Window Settings**: Settings open full-window inside the app (never as a cramped modal overlay), with a dedicated left navigation sidebar (`Back` button to the right of macOS traffic lights, `Esc` to exit) and a centered content column (`max-w-[720px]`) using grouped bordered cards.
+* **Full-Window Settings**: Settings open full-window inside the app (never as a cramped modal overlay), with a dedicated left navigation sidebar (`Back` button to the right of macOS traffic lights, `Esc` to exit) and a centered content column (`max-w-[740px]`) inside the same scrollable `workspace-panel` used for conversations. Keep the titlebar and navigation on the shared backdrop.
 
 ---
 
@@ -91,7 +94,7 @@ Frontend code MUST be modular, composable, and strictly bounded in size (mechani
 * **UI Primitives (`src/renderer/src/components/ui/`)**:
   * All reusable primitives (`Button`, `Badge`, `Card`, `SectionLabel`, etc.) live in `components/ui/` using `class-variance-authority` (CVA) for variants, `cn()` (`clsx` + `tailwind-merge`) with caller `className` passed last, and a `data-slot="<name>"` root attribute.
   * Feature components MUST reach for `components/ui/` primitives before writing raw styled `<button>` / badge markup.
-  * **Button Variants**: `default` (single affirmative CTA in cobalt-indigo `primary`), `secondary` (lower-emphasis sibling), `outline` (standalone/toolbar), `ghost` (icon buttons & row triggers), `destructive` (irreversible delete only—never Cancel/Close). Match `size` (`default`, `sm`, `xs`, `icon`, `icon-sm`, `icon-xs`) to surrounding row height.
+  * **Button Variants**: `default` (single affirmative CTA in royal blue `primary`), `secondary` (lower-emphasis sibling), `outline` (standalone/toolbar), `ghost` (icon buttons & row triggers), `destructive` (irreversible delete only—never Cancel/Close). Match `size` (`default`, `sm`, `xs`, `icon`, `icon-sm`, `icon-xs`) to surrounding row height.
 * **Feature-Folder Decomposition**:
   * `src/renderer/src/app-shell/` — app-level lifecycle hooks (`use-document-theme.ts`, `use-desktop-menu-events.ts`, `use-sidebar-resize.ts`).
   * `src/renderer/src/components/sidebar/` — split by responsibility (`WorkspaceSidebar`, `SidebarHeader`, `SidebarProjectList`, `SidebarThreadList`, `SidebarAgentList`, `SidebarFooter`).

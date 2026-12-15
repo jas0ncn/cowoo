@@ -10,7 +10,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
-import { Input } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -112,13 +112,13 @@ export function AutomationEditorDialog({
           </FormField>
 
           <FormField label={t('automations.promptLabel', 'Instructions')}>
-            <textarea
+            <Textarea
               required
               rows={10}
               value={form.prompt}
               onChange={(e) => patchForm({ prompt: e.target.value })}
               placeholder={t('automations.promptPlaceholder')}
-              className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 font-mono text-xs leading-relaxed text-foreground outline-none focus:ring-2 focus:ring-ring"
+              className="px-3 py-2 font-mono text-xs leading-relaxed"
             />
           </FormField>
 

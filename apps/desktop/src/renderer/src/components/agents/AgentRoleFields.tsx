@@ -1,3 +1,4 @@
+import { Textarea } from '@/components/ui/input'
 import { useTranslation } from 'react-i18next'
 import { FormField } from '@/components/ui/form-field'
 
@@ -13,9 +14,9 @@ export function AgentRoleFields({
   const { t } = useTranslation()
   return (
     <FormField label={t('agent.scopeSummary')} htmlFor={`${formId}-scope`}>
-      <textarea
+      <Textarea
         rows={2}
-        className="w-full resize-y rounded-md border border-input bg-muted/45 px-2.5 py-1.5 text-sm focus-visible:outline-ring"
+        className="text-sm"
         id={`${formId}-scope`}
         maxLength={160}
         value={scope}

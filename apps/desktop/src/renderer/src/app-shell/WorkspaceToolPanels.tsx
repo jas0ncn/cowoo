@@ -37,7 +37,7 @@ export function WorkspaceToolPanels({
           data-right-sidebar-panel
           forceMount
           className={cn(
-            'min-h-0 flex-1 overflow-auto bg-background outline-none data-[state=inactive]:hidden',
+            'workspace-panel min-h-0 flex-1 overflow-auto outline-none data-[state=inactive]:hidden',
             tab.kind === 'agent' && 'flex flex-col'
           )}
         >

@@ -65,14 +65,10 @@ export function WorkspaceRightSidebar() {
       style={{ width: open ? panelWidth : 0, minWidth: open ? 280 : 0 }}
       data-resizing={isResizing}
       data-open={open}
-      className="relative min-w-0 overflow-clip opacity-0 transition-[width,opacity] duration-200 ease-out data-[resizing=true]:transition-none data-[open=true]:opacity-100 motion-reduce:transition-none"
+      className="relative min-w-0 opacity-0 data-[open=false]:overflow-clip transition-[width,opacity] duration-200 ease-out data-[resizing=true]:transition-none data-[open=true]:opacity-100 motion-reduce:transition-none"
     >
-      <Tabs.Root
-        value={active}
-        onValueChange={select}
-        className="flex h-full w-full flex-col border-l border-border bg-background"
-      >
-        <div className="titlebar-drag flex items-center gap-1 border-b border-border bg-background px-1.5">
+      <Tabs.Root value={active} onValueChange={select} className="flex h-full w-full flex-col">
+        <div className="titlebar-drag flex items-center gap-1 px-1.5">
           <Tabs.List
             aria-label={t('sidebar.tools')}
             className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [app-region:drag] [scrollbar-width:none]"
@@ -84,7 +80,7 @@ export function WorkspaceRightSidebar() {
                   size="icon-sm"
                   title={t('sidebar.newTab')}
                   aria-label={t('sidebar.newTab')}
-                  className="titlebar-no-drag shrink-0 data-[state=active]:bg-muted"
+                  className="titlebar-no-drag shrink-0 data-[state=active]:bg-card data-[state=active]:shadow-xs"
                 >
                   <Plus />
                 </Button>
@@ -130,7 +126,7 @@ export function WorkspaceRightSidebar() {
         <Tabs.Content
           value="home"
           data-right-sidebar-panel
-          className="min-h-0 flex-1 overflow-auto outline-none"
+          className="workspace-panel min-h-0 flex-1 overflow-auto outline-none"
         >
           <WorkspaceToolsHome
             key={scope}
@@ -176,7 +172,7 @@ export function WorkspaceRightSidebar() {
                 (event.key === 'ArrowLeft' ? 16 : -16)
             )
           }}
-          className="titlebar-no-drag absolute inset-y-0 left-0 z-40 w-1.5 cursor-col-resize hover:bg-brand-soft focus-visible:bg-brand-soft"
+          className="titlebar-no-drag absolute inset-y-0 right-full z-40 w-[var(--workspace-gutter)] cursor-col-resize outline-none"
         />
       )}
     </aside>

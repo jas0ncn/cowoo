@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import { cn } from '@/lib/class-names'
 
 const fieldStyle =
-  'w-full rounded-md border border-input bg-muted/45 px-2.5 text-[13px] text-foreground transition placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+  'w-full rounded-md border border-transparent bg-muted px-2.5 text-[13px] text-foreground transition placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return (
@@ -19,7 +19,7 @@ export function Input({ className, type, ...props }: ComponentProps<'input'>) {
     <input
       data-slot="input"
       type={type}
-      className={cn(fieldStyle, 'flex h-8.5 py-0.5', className)}
+      className={cn(fieldStyle, 'flex h-7.5 py-0.5', className)}
       {...props}
     />
   )

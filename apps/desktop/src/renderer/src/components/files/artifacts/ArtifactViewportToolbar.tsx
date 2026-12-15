@@ -39,7 +39,7 @@ export function ArtifactViewportToolbar({
   }
   const exportLabel = t('artifactPreview.export', 'Export')
   return (
-    <div className="flex h-[34px] shrink-0 items-center gap-0.5 border-b border-border bg-muted/35 px-1.5">
+    <div className="flex h-[34px] shrink-0 items-center gap-0.5 bg-muted/70 px-1.5">
       <ArtifactIconButton
         label={t('artifactPreview.zoomOut', 'Zoom out')}
         onClick={() => onZoom(0.8)}

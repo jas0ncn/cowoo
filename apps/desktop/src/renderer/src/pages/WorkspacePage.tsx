@@ -2,6 +2,7 @@ import { AgentCreationDialog } from '@/components/agents/AgentCreationDialog'
 import { AppLoadingScreen } from '@/app-shell/AppLoadingScreen'
 import { ProjectConnectorDialog } from '@/components/projects/ProjectConnectorDialog'
 import { ProjectEditorDialog } from '@/components/projects/ProjectEditorDialog'
+import { AppStatusBar } from '@/components/status-bar/AppStatusBar'
 import { WorkspaceSidebar } from '@/components/sidebar/WorkspaceSidebar'
 import { WorkspaceRightSidebar } from '@/app-shell/WorkspaceRightSidebar'
 import { ThreadWorkspace } from '@/components/thread/ThreadWorkspace'
@@ -17,10 +18,15 @@ export function WorkspacePage() {
   }
 
   return (
-    <div className="flex h-full w-full overflow-hidden text-foreground">
+    <div className="flex h-full w-full text-foreground">
       <WorkspaceSidebar open={sidebarOpen} />
-      <ThreadWorkspace />
-      <WorkspaceRightSidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1">
+          <ThreadWorkspace />
+          <WorkspaceRightSidebar />
+        </div>
+        <AppStatusBar />
+      </div>
       <ProjectEditorDialog />
       <ProjectConnectorDialog />
       <AgentCreationDialog />

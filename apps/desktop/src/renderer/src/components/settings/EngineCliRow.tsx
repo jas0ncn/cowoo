@@ -14,7 +14,7 @@ import { modelReasoningControl } from '@/components/agents/model-reasoning'
 import { Button } from '@/components/ui/button'
 import { FoldContent } from '@/components/ui/fold-content'
 import { FormField } from '@/components/ui/form-field'
-import { Input } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
 import { EngineOperationStatus } from './EngineOperationStatus'
@@ -198,13 +198,13 @@ export const EngineCliRow = memo(function EngineCliRow({
             label={t('settings.cliEnvVars', 'Environment Variables (KEY=VALUE per line)')}
             htmlFor={`${baseId}-env`}
           >
-            <textarea
+            <Textarea
               id={`${baseId}-env`}
               rows={2}
               value={draft.env}
               onChange={(event) => setDraft((prev) => ({ ...prev, env: event.target.value }))}
               placeholder="HTTP_PROXY=http://127.0.0.1:7890"
-              className="w-full rounded-md border border-input bg-muted/45 px-2.5 py-1.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="font-mono text-xs"
             />
           </FormField>
 

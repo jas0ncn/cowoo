@@ -41,10 +41,7 @@ export function ArchivedThreadFooterBar({ thread }: { readonly thread: Thread })
   }
 
   return (
-    <div
-      data-slot="archived-thread-footer"
-      className="shrink-0 border-t border-border bg-card/60 px-4 py-3"
-    >
+    <div data-slot="archived-thread-footer" className="shrink-0 bg-muted/70 px-4 py-3">
       <div className="thread-content-column flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           <Archive className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

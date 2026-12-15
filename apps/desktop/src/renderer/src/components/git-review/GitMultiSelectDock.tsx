@@ -30,7 +30,7 @@ export function GitMultiSelectDock({
             type="button"
             title={`${t('diff.askShort', 'Ask')} (⌘K)`}
             onClick={onAsk}
-            className="inline-flex items-center gap-1 rounded-lg bg-primary px-2 py-1 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center gap-1 rounded-lg bg-primary px-2 py-1 font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
           >
             <MessageSquare className="size-3" />
             <span>{t('diff.askShort', 'Ask')}</span>

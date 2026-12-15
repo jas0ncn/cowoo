@@ -61,7 +61,7 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
     : t('sidebar.closeTab', { name: title })
 
   return (
-    <div className="group flex shrink-0 items-center rounded-md pr-0.5 text-muted-foreground has-[[data-state=active]]:bg-muted has-[[data-state=active]]:text-foreground">
+    <div className="group flex shrink-0 items-center rounded-md pr-0.5 text-muted-foreground has-[[data-state=active]]:bg-card has-[[data-state=active]]:shadow-xs has-[[data-state=active]]:text-foreground">
       <Tabs.Trigger asChild value={id}>
         <Button
           ref={ref}

@@ -61,7 +61,7 @@ export function FileFindBar(props: FileFindBarProps) {
       : `${props.active + 1}/${props.total}${props.truncated ? '+' : ''}`
 
   return (
-    <div className="flex items-center gap-1 border-b border-border bg-muted/35 px-2 py-1.5">
+    <div className="flex items-center gap-1 bg-muted/70 px-2 py-1.5">
       <input
         ref={inputRef}
         type="text"

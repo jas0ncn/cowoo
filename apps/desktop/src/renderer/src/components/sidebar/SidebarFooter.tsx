@@ -8,7 +8,7 @@ export function SidebarFooter() {
   const openSettings = useUiShellStore((s) => s.openSettings)
 
   return (
-    <footer className="border-t border-border p-2">
+    <footer className="p-2">
       <SidebarUpdateBanner />
       <button
         type="button"

@@ -76,7 +76,7 @@ export function ArtifactsDrawerHeader({
     </Button>
   )
   return (
-    <div className="shrink-0 border-b border-border">
+    <div className="shrink-0">
       <div className="flex h-8 items-center gap-0.5 pl-2.5 pr-1.5">
         <h2 className="min-w-0 flex-1 truncate text-xs font-semibold">
           {t('artifacts.title')}{' '}

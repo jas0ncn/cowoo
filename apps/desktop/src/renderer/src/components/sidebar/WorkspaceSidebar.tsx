@@ -2,7 +2,6 @@ import { useDeferredValue, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LeftSidebarSeparator } from '@/app-shell/LeftSidebarSeparator'
 import { useSidebarResize } from '@/app-shell/use-sidebar-resize'
-import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/class-names'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -46,15 +45,15 @@ export function WorkspaceSidebar({ open }: WorkspaceSidebarProps) {
       aria-hidden={!open}
       style={{ width: open ? width : 0 }}
       className={cn(
-        'workspace-sidebar window-sidebar relative flex shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground',
-        open ? 'border-r border-border opacity-100' : 'pointer-events-none border-r-0 opacity-0',
+        'workspace-sidebar window-sidebar relative flex shrink-0 flex-col overflow-hidden text-sidebar-foreground',
+        !open && 'pointer-events-none opacity-0',
         !isResizing && 'transition-[width,opacity] duration-200 ease-out'
       )}
     >
       <div style={{ width }} className="flex h-full shrink-0 flex-col">
         <SidebarHeader onCollapse={() => setSidebarOpen(false)} />
 
-        <div className="shrink-0 space-y-3 px-2.5 pt-2 pb-2">
+        <div className="shrink-0 px-2.5 py-2">
           <div
             role="tablist"
             aria-label={t('sidebar.projects', 'Projects')}
@@ -89,7 +88,6 @@ export function WorkspaceSidebar({ open }: WorkspaceSidebarProps) {
               {t('externalSessions.sidebarTitle', 'External Sessions')}
             </button>
           </div>
-          <Separator />
         </div>
 
         <div className="flex-1 overflow-y-auto px-2.5 py-2">

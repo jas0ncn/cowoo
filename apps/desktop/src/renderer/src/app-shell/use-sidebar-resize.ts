@@ -20,6 +20,7 @@ export function useSidebarResize(side: 'left' | 'right' = 'left') {
   )
   const width = right ? rightWidth : leftWidth
   const resizingRef = useRef(false)
+  const grabOffset = useRef(0)
   const resize = useCallback(
     (requested: number) => {
       if (right) setRightWidth(Math.max(280, requested))
@@ -50,7 +51,7 @@ export function useSidebarResize(side: 'left' | 'right' = 'left') {
         return
       }
       event.preventDefault()
-      resize(right ? window.innerWidth - event.clientX : event.clientX)
+      resize(right ? window.innerWidth - event.clientX - grabOffset.current : event.clientX)
     }
 
     window.addEventListener('mousemove', handleMouseMove)
@@ -67,6 +68,7 @@ export function useSidebarResize(side: 'left' | 'right' = 'left') {
   const startResize = useCallback((event: ReactMouseEvent<HTMLElement>) => {
     event.preventDefault()
     window.getSelection()?.removeAllRanges()
+    grabOffset.current = event.currentTarget.getBoundingClientRect().right - event.clientX
     resizingRef.current = true
     setIsResizing(true)
     document.body.style.cursor = 'col-resize'

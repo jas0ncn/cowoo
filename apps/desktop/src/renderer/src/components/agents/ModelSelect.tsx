@@ -2,7 +2,7 @@ import type { EngineModelCatalog } from '@cowoo/shared'
 import { ChevronDown } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import { selectTriggerClassName } from '@/components/ui/select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/class-names'
 import { ModelPickerContent } from './ModelPickerContent'
@@ -53,12 +53,13 @@ export const ModelSelect = memo(function ModelSelect({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
+        <button
+          type="button"
           disabled={disabled}
           aria-label={`${t('agent.modelLabel', 'Model')} · ${selectedLabel}${levelLabel ? ` · ${levelLabel}` : ''}`}
           className={cn(
-            'h-7.5 w-full min-w-0 justify-between gap-2 px-2 text-left font-normal',
+            selectTriggerClassName,
+            'w-full min-w-0 text-left font-normal',
             triggerClassName
           )}
         >
@@ -69,7 +70,7 @@ export const ModelSelect = memo(function ModelSelect({
             )}
           </span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        </Button>
+        </button>
       </PopoverTrigger>
       <PopoverContent
         align={align}

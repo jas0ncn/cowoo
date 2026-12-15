@@ -10,7 +10,6 @@ import { GrowthOverlays } from '@/components/growth/GrowthOverlays'
 import { ThreadArchiveToast } from '@/components/sidebar/ThreadArchiveToast'
 import { AppUpdateDialog } from '@/components/settings/AppUpdateDialog'
 import { AppLoadingScreen } from '@/app-shell/AppLoadingScreen'
-import { AppStatusBar } from '@/components/status-bar/AppStatusBar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WorkspacePage } from '@/pages/WorkspacePage'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -60,21 +59,18 @@ export function App() {
       <FileManagerErrorToast />
       <ThreadArchiveToast />
       <GrowthOverlays />
-      <div className="flex h-screen w-screen flex-col overflow-hidden">
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <Activity mode={settingsOpen ? 'hidden' : 'visible'}>
-            <WorkspacePage />
+      <div className="h-screen w-screen overflow-hidden bg-sidebar">
+        <Activity mode={settingsOpen ? 'hidden' : 'visible'}>
+          <WorkspacePage />
+        </Activity>
+        {settingsVisited && (
+          <Activity mode={settingsOpen ? 'visible' : 'hidden'}>
+            <Suspense fallback={<AppLoadingScreen />}>
+              <SettingsPage appearance={appearance} />
+            </Suspense>
           </Activity>
-          {settingsVisited && (
-            <Activity mode={settingsOpen ? 'visible' : 'hidden'}>
-              <Suspense fallback={<AppLoadingScreen />}>
-                <SettingsPage appearance={appearance} />
-              </Suspense>
-            </Activity>
-          )}
-          <AgentConnectorDialog />
-        </div>
-        <AppStatusBar />
+        )}
+        <AgentConnectorDialog />
       </div>
     </TooltipProvider>
   )

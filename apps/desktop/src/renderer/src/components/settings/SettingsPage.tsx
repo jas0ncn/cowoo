@@ -13,6 +13,7 @@ import { GrowthSettingsSection } from '@/components/growth/GrowthSettingsSection
 import { GeneralSettingsSection } from './GeneralSettingsSection'
 import { NotificationsSettingsSection } from './NotificationsSettingsSection'
 import { PrivacySettingsSection } from './PrivacySettingsSection'
+import { AppStatusBar } from '@/components/status-bar/AppStatusBar'
 import { SettingsSidebar } from './SettingsSidebar'
 import { SkillsSettingsSection } from './SkillsSettingsSection'
 
@@ -38,17 +39,20 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
   }, [closeSettings])
 
   return (
-    <div className="flex h-full w-full overflow-hidden text-foreground">
+    <div className="flex h-full w-full text-foreground">
       <SettingsSidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
         onBack={closeSettings}
       />
 
-      <main className="flex min-w-0 flex-1 flex-col bg-background">
-        <div aria-hidden="true" className="titlebar-drag shrink-0" />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <div
+          aria-hidden="true"
+          className="h-[var(--workspace-gutter)] shrink-0 [app-region:drag]"
+        />
 
-        <div className="flex-1 overflow-y-auto px-8 py-6">
+        <div className="workspace-panel min-h-0 flex-1 overflow-y-auto px-8 pt-4 pb-6">
           <div className="mx-auto max-w-[740px] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
             {activeSection === 'appearance' ? (
               <GeneralSettingsSection
@@ -83,6 +87,7 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
             )}
           </div>
         </div>
+        <AppStatusBar />
       </main>
     </div>
   )

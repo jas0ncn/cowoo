@@ -202,7 +202,11 @@ export function BrowserPanel({ tab, active, occluded }: BrowserPanelProps) {
           onClose={handleCloseFind}
         />
       )}
-      <div ref={viewportRef} className="relative min-h-0 flex-1 overflow-hidden bg-background">
+      {/* The native browser view cannot inherit the renderer panel's clipping. */}
+      <div
+        ref={viewportRef}
+        className="relative mb-[var(--workspace-panel-radius)] min-h-0 flex-1 overflow-hidden bg-background"
+      >
         {effectiveOccluded && snapshotUrl && (
           <img
             src={snapshotUrl}

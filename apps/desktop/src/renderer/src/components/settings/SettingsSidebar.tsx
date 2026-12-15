@@ -139,7 +139,7 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
   return (
     <aside
       style={{ width: sidebar.width }}
-      className="window-sidebar relative flex shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground"
+      className="window-sidebar relative flex shrink-0 flex-col text-sidebar-foreground"
     >
       <div className="titlebar-drag flex items-center pr-2">
         <div className="traffic-light-pad" />
@@ -157,7 +157,7 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
         </Button>
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-2">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2">
         <div className="px-2.5 pt-1 pb-1">
           <SectionLabel>{t('settings.general', 'General')}</SectionLabel>
         </div>
@@ -173,7 +173,7 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
         </div>
         {integrationItems.map(renderNavButton)}
 
-        <div className="my-3 border-t border-border" />
+        <div className="h-3" />
         {renderNavButton(privacyItem)}
         {renderNavButton(aboutItem)}
       </nav>

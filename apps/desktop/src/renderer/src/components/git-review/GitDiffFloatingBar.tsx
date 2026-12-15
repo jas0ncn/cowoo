@@ -54,7 +54,7 @@ export function GitDiffFloatingBar({
       <button
         type="button"
         onClick={onOpenInlineAsk}
-        className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+        className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover"
       >
         <MessageSquare className="size-3" />
         <span>{t('diff.askAction', 'Ask')}</span>

@@ -33,7 +33,7 @@ export function FloatingGitChangesHeader({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="shrink-0 border-b border-border">
+    <div className="shrink-0">
       <div className="flex h-[30px] items-center justify-between px-2 text-xs text-muted-foreground">
         <span className="truncate font-medium text-foreground">
           {t('diff.title', 'Git Changes')}

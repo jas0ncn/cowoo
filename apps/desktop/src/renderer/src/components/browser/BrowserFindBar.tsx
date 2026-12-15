@@ -29,7 +29,7 @@ export function BrowserFindBar({
   }, [])
 
   return (
-    <div className="flex items-center gap-1.5 border-b border-border bg-muted/35 px-3 py-1.5">
+    <div className="flex items-center gap-1.5 bg-muted/70 px-3 py-1.5">
       <input
         ref={inputRef}
         type="text"

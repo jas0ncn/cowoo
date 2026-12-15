@@ -40,7 +40,7 @@ export function StructuredTreeToolbar({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="flex h-[34px] shrink-0 items-center gap-0.5 border-b border-border bg-muted/35 px-1.5">
+    <div className="flex h-[34px] shrink-0 items-center gap-0.5 bg-muted/70 px-1.5">
       <ArtifactSearchInput
         inputRef={inputRef}
         label={t('artifactPreview.searchTree', 'Search keys or values')}

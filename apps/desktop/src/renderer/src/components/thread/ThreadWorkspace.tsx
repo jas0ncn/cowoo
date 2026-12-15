@@ -88,26 +88,29 @@ export function ThreadWorkspace() {
   }
 
   return (
-    <main className="@container flex min-w-0 flex-1 flex-col bg-background">
+    <main className="@container flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         directAgent={directAgent}
         projectId={activeProjectId}
         threadId={activeThreadId}
       />
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" {...dropHandlers}>
+      <div
+        className="workspace-panel relative flex min-h-0 flex-1 flex-col overflow-hidden"
+        {...dropHandlers}
+      >
         <WorkspaceDropOverlay visible={fileDragOver} />
         <MessageTimeline
           key={`timeline:${activeThreadId ?? ''}`}
           directAgent={directAgent}
           projectId={activeProjectId}
           threadId={activeThreadId}
-          dockLiveTurns={showComposer}
+          dockLiveTurns={showComposer && Boolean(activeProjectId)}
         />
         {activeProjectId && activeThreadId && daemon && (
           <InteractionBannerDock projectId={activeProjectId} threadId={activeThreadId} />
         )}
         {directAgent?.archivedAt != null && (
-          <p className="border-t border-border px-4 py-3 text-center text-sm text-muted-foreground">
+          <p className="bg-muted/70 px-4 py-3 text-center text-sm text-muted-foreground">
             {t('agent.archived', 'Archived')}
           </p>
         )}

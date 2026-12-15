@@ -90,7 +90,7 @@ export function GitDiffDrawer({ projectId, threadId, open }: GitDiffDrawerProps)
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-2">
           <FileDiff className="size-3.5 text-muted-foreground" />
           <span className="text-[13px] font-semibold text-foreground">
@@ -137,7 +137,7 @@ export function GitDiffDrawer({ projectId, threadId, open }: GitDiffDrawerProps)
         </div>
       ) : (
         <>
-          <div className="max-h-52 shrink-0 overflow-y-auto border-b border-border bg-secondary/20">
+          <div className="max-h-52 shrink-0 overflow-y-auto bg-secondary/20">
             {diff.repos.map((repo) => (
               <div key={repo.repoName} className="border-b border-border/60 last:border-b-0">
                 <div className="flex items-center justify-between gap-2 bg-secondary/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">

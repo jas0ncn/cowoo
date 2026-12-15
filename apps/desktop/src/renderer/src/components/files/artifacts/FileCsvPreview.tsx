@@ -81,7 +81,7 @@ function CsvViewer({
   const stats = { rows: totalRows, cols: totalCols, visible: visible.length }
   return (
     <div className="@container flex h-full min-h-0 min-w-0 flex-col">
-      <div className="flex h-[34px] shrink-0 items-center gap-1 border-b border-border bg-muted/35 px-1.5">
+      <div className="flex h-[34px] shrink-0 items-center gap-1 bg-muted/70 px-1.5">
         <ArtifactSearchInput
           inputRef={searchInputRef}
           label={t('artifactPreview.searchTable', 'Filter rows')}
@@ -179,7 +179,7 @@ function CsvViewer({
         }}
       />
       {selected && (
-        <div className="flex min-h-7 shrink-0 items-center gap-2 border-t border-border bg-muted/35 px-2 text-xs">
+        <div className="flex min-h-7 shrink-0 items-center gap-2 bg-muted/70 px-2 text-xs">
           <span className="max-w-[35%] shrink-0 truncate text-muted-foreground">
             {t('artifactPreview.cellPosition', 'R{{row}} · {{column}}', {
               row: selected.row + (hasHeader ? 0 : 1),

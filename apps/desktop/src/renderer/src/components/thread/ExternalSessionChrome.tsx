@@ -8,7 +8,6 @@ import { Check, ChevronRight, Copy, Lock, PanelLeft, PanelRightOpen, RefreshCw }
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useRightSidebarVisible, useUiShellStore } from '@/state/ui-shell-store'
 import { SessionSourceIcon, sessionGroupLabel } from './SessionSourceIcon'
@@ -37,7 +36,7 @@ export function ExternalSessionHeader({
   const sourceLabel = sessionGroupLabel(sessionSourceToGroup(source))
 
   return (
-    <header className="titlebar-drag flex shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+    <header className="titlebar-drag flex shrink-0 items-center justify-between gap-2 px-3">
       <div className="flex min-w-0 items-center gap-2">
         {!sidebarOpen && (
           <>
@@ -58,7 +57,6 @@ export function ExternalSessionHeader({
               </TooltipTrigger>
               <TooltipContent side="bottom">{t('sidebar.expand', 'Expand Sidebar')}</TooltipContent>
             </Tooltip>
-            <Separator orientation="vertical" className="h-3.5" />
           </>
         )}
 

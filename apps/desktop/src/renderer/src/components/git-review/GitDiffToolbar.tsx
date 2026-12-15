@@ -51,7 +51,7 @@ export function GitDiffToolbar({
   const { t } = useTranslation()
 
   return (
-    <div className="@container shrink-0 border-b border-border bg-secondary/25 px-2.5 py-1">
+    <div className="@container shrink-0 bg-secondary/25 px-2.5 py-1">
       <div className="flex min-h-[26px] flex-col gap-1 @[560px]:flex-row @[560px]:items-center @[560px]:justify-between @[560px]:gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
           {diff && (

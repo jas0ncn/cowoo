@@ -46,7 +46,7 @@ export function FileAddressBar({
   const [copied, setCopied] = useState<'idle' | 'ok' | 'error'>('idle')
 
   return (
-    <header className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-2">
+    <header className="flex h-9 shrink-0 items-center gap-1 px-2">
       <nav
         aria-label={address}
         title={address}

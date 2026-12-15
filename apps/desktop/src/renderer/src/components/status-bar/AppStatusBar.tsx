@@ -30,16 +30,13 @@ export function AppStatusBar() {
   }
 
   return (
-    <footer className="flex h-6 min-h-[24px] shrink-0 items-center justify-between border-t border-border/80 bg-sidebar/80 px-2 text-[11px] whitespace-nowrap select-none dark:bg-background">
-      <div className="flex min-w-0 items-center gap-2 overflow-hidden">
-        {visibleQuotas.length > 0 && <EngineQuotaPopover quotas={visibleQuotas} now={now} />}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <StatusBarGrowthNotiButton
-          onOpenDomainMap={(projectId) => useUiShellStore.getState().openDomainMap(projectId)}
-          onRefreshViaLearn={refreshDomainMapViaLearn}
-        />
-      </div>
+    <footer className="relative flex h-6 min-h-[24px] shrink-0 items-center justify-end gap-3 px-2 text-[11px] whitespace-nowrap select-none">
+      {visibleQuotas.length > 0 && <EngineQuotaPopover quotas={visibleQuotas} now={now} />}
+      <StatusBarGrowthNotiButton
+        className="shrink-0"
+        onOpenDomainMap={(projectId) => useUiShellStore.getState().openDomainMap(projectId)}
+        onRefreshViaLearn={refreshDomainMapViaLearn}
+      />
     </footer>
   )
 }

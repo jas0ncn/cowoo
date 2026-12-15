@@ -8,7 +8,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
+        default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         outline: 'border border-input bg-muted/45 text-foreground hover:bg-accent',
         ghost: 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
@@ -17,7 +17,7 @@ export const buttonVariants = cva(
         destructive: 'bg-destructive text-white hover:bg-destructive/90'
       },
       size: {
-        default: 'h-8.5 px-3.5',
+        default: 'h-8 px-3',
         sm: 'h-7 px-2.5 text-xs',
         xs: 'h-6 px-2 text-[11px]',
         icon: 'size-7',
