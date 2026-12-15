@@ -17,6 +17,7 @@ import {
 } from '../mcp/browser-mcp-tools.js'
 import { CONNECTOR_MCP_TOOL_NAMES } from '../mcp/connector-mcp-tools.js'
 import { COWOO_MCP_TOOL_NAMES } from '../mcp/cowoo-mcp-contract.js'
+import { DISCUSSION_MCP_TOOL_NAMES } from '../mcp/discussion-mcp-tools.js'
 import {
   listCowooMcpToolsForCaller,
   type CowooMcpCallerContext
@@ -44,7 +45,8 @@ const McpCallerSchema = z.object({
 const cowooToolNames = new Set<string>([
   ...Object.values(COWOO_MCP_TOOL_NAMES),
   ...Object.values(AUTOMATION_MCP_TOOL_NAMES),
-  ...Object.values(CONNECTOR_MCP_TOOL_NAMES)
+  ...Object.values(CONNECTOR_MCP_TOOL_NAMES),
+  ...Object.values(DISCUSSION_MCP_TOOL_NAMES)
 ])
 const browserToolNames = new Set<string>(Object.values(BROWSER_MCP_TOOL_NAMES))
 
@@ -80,6 +82,9 @@ export function registerMcpRoutes(
     readonly getActiveTurnTrigger?: CowooMcpExecutorDeps['getActiveTurnTrigger']
     readonly listWorkingAgents?: CowooMcpExecutorDeps['listWorkingAgents']
     readonly onPublicDeliveriesCommitted?: (threadId: string) => void
+    readonly onDiscussionPeerMessageCommitted?: (threadId: string) => void
+    readonly onDiscussionClosedCallback?: (threadId: string) => void
+    readonly onAgentPublicMessage?: (threadId: string, waitForHuman: boolean) => void
     readonly broadcast: (event: DaemonWsEvent) => void
   }
 ): void {
@@ -176,6 +181,21 @@ export function registerMcpRoutes(
         onHandoffQueued: (handoff) => {
           broadcast({ kind: 'handoff_updated', handoff })
         },
+        onDiscussionStarted: (discussion) => {
+          broadcast({ kind: 'discussion_started', discussion })
+        },
+        onDiscussionUpdated: (discussion) => {
+          broadcast({ kind: 'discussion_updated', discussion })
+        },
+        onDiscussionMessageAdded: (threadId, discussionId, message) => {
+          broadcast({ kind: 'discussion_message_added', threadId, discussionId, message })
+        },
+        onDiscussionClosed: (discussion) => {
+          deps.onDiscussionClosedCallback?.(discussion.threadId)
+          broadcast({ kind: 'discussion_closed', discussion })
+        },
+        onDiscussionPeerMessageCommitted: deps.onDiscussionPeerMessageCommitted,
+        onAgentPublicMessage: deps.onAgentPublicMessage,
         onIdentityUpdated: (agentId) => {
           const updatedAgent = repository.getAgentById(agentId)
           if (updatedAgent) {

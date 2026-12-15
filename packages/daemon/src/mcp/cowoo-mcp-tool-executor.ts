@@ -12,10 +12,12 @@ import {
   type Agent,
   type Automation,
   type CreateManagedAgentInput,
+  type DiscussionMessage,
   type HandoffEvent,
   type Message,
   type MessageOrigin,
   type Thread,
+  type ThreadDiscussion,
   type WorkingAgentItem,
   type WorktreeRef
 } from '@cowoo/shared'
@@ -59,6 +61,12 @@ import type { SessionContextService } from '../chat/session-history/session-cont
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { hasThreadAttachments } from '../workspace/thread-attachments.js'
 import { executeGrowthMcpTool, isGrowthMcpTool, type GrowthMcpDeps } from './growth-mcp-tools.js'
+import {
+  DISCUSSION_MCP_TOOL_NAMES,
+  DISCUSSION_MCP_TOOLS,
+  executeDiscussionMcpTool,
+  isDiscussionMcpTool
+} from './discussion-mcp-tools.js'
 
 export type { CowooMcpToolDefinition } from './cowoo-mcp-tool-catalog.js'
 
@@ -91,6 +99,16 @@ export interface CowooMcpExecutorDeps extends ConnectorMcpDeps, GrowthMcpDeps {
   readonly onMessagePublished?: (message: Message) => void
   readonly onPublicDeliveriesCommitted?: (threadId: string) => void
   readonly onHandoffQueued?: (handoff: HandoffEvent) => void
+  readonly onDiscussionStarted?: (discussion: ThreadDiscussion) => void
+  readonly onDiscussionUpdated?: (discussion: ThreadDiscussion) => void
+  readonly onDiscussionMessageAdded?: (
+    threadId: string,
+    discussionId: string,
+    message: DiscussionMessage
+  ) => void
+  readonly onDiscussionClosed?: (discussion: ThreadDiscussion) => void
+  readonly onDiscussionPeerMessageCommitted?: (threadId: string) => void
+  readonly onAgentPublicMessage?: (threadId: string, waitForHuman: boolean) => void
   readonly onIdentityUpdated?: (agentId: string, scopeSummary: string) => void
   readonly onCreateAgents?: (manager: Agent, definitions: CreateManagedAgentInput[]) => Agent[]
   readonly onSetupThreadWorktree?: (input: {
@@ -123,7 +141,8 @@ const nativeGroupBlockedTools = new Set([
   'list_project_work',
   'read_agent_thread_work',
   'read_session_context',
-  'search_session_context'
+  'search_session_context',
+  ...Object.values(DISCUSSION_MCP_TOOL_NAMES)
 ])
 const collaboratorBlockedTools = new Set([
   'update_identity',
@@ -168,7 +187,9 @@ export function listCowooMcpToolsForCaller(
   const withSessionTools = sessionContextService?.hasAuthorizedSessionsForThread(caller.threadId)
     ? [...withAutomations, ...SESSION_CONTEXT_COWOO_MCP_TOOLS]
     : withAutomations
-  const withWorktree = isDirect ? withSessionTools : [...withSessionTools, WORKTREE_COWOO_MCP_TOOL]
+  const withWorktree = isDirect
+    ? withSessionTools
+    : [...withSessionTools, WORKTREE_COWOO_MCP_TOOL, ...DISCUSSION_MCP_TOOLS]
   const withSelfWork = [...withWorktree, ...SELF_WORK_AWARENESS_MCP_TOOLS]
   const withAttachments = hasThreadAttachments(db, caller.threadId)
     ? [...withSelfWork, ...THREAD_ATTACHMENT_MCP_TOOLS]
@@ -226,6 +247,10 @@ export async function executeCowooMcpTool(
       invocationId
     )
     if (conversation) return conversation
+
+    if (isDiscussionMcpTool(toolName)) {
+      return executeDiscussionMcpTool(deps, caller, toolName, rawArgs, invocationId)
+    }
 
     if (isThreadAttachmentMcpTool(toolName)) {
       const attachmentResult = await executeThreadAttachmentMcpTool(deps, caller, toolName, rawArgs)

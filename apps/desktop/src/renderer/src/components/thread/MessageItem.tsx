@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { AgentAvatar, agentToneClass } from '@/components/avatar/AgentAvatar'
 import { PopoverAnchor } from '@/components/ui/popover'
 import { AgentContactPopover } from './AgentContactPopover'
-import { CompletedTurnSummary, LiveTurnSummary } from './TurnActivitySummary'
+import { LiveTurnSummary } from './TurnActivitySummary'
 import { useTurnActivity } from './use-turn-activity'
 import { PendingMentionDelivery } from './PublishedMention'
 import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
@@ -160,12 +160,6 @@ export const MessageItem = memo(function MessageItem({
           )
         )}
 
-        {!working &&
-          message.senderType === 'agent' &&
-          !failed &&
-          (message.turnAnchor || message.status !== 'done') && (
-            <CompletedTurnSummary message={message} />
-          )}
         {handoffs
           .filter(
             (handoff) =>
@@ -185,7 +179,7 @@ export const MessageItem = memo(function MessageItem({
               'w-fit min-w-0 max-w-full rounded-xl px-4 py-3',
               failed
                 ? 'chat-content select-text bg-destructive/10 text-sm leading-[1.6] text-destructive [overflow-wrap:anywhere]'
-                : 'bg-muted/30'
+                : 'bg-muted'
             )}
           >
             {failed ? (

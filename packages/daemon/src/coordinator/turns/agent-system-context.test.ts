@@ -158,4 +158,31 @@ describe('agent-system-context', () => {
     expect(prompt).toContain('read_agent_skill("order-smoke-test")')
     expect(prompt).toContain('read_agent_skill("sqlite-migrations")')
   })
+
+  it('includes internal discussion tool guidance in task threads and omits it in direct chats', async () => {
+    const { memoryStore, project, lead, specialist, thread } = createContextFixtures()
+    const taskContext = await buildAgentSystemContext(
+      memoryStore,
+      project,
+      specialist,
+      [lead, specialist],
+      { cwd: '/tmp/ws', mounts: [], mode: 'local' },
+      thread
+    )
+    expect(taskContext).toContain('start_discussion')
+    expect(taskContext).toContain('send_to_peer')
+    expect(taskContext).toContain('read_discussion')
+    expect(taskContext).toContain('close_discussion')
+
+    const directContext = await buildAgentSystemContext(
+      memoryStore,
+      project,
+      specialist,
+      [lead, specialist],
+      { cwd: '/tmp/ws', mounts: [], mode: 'local' },
+      { ...thread, directAgentId: specialist.id }
+    )
+    expect(directContext).not.toContain('start_discussion')
+    expect(directContext).not.toContain('send_to_peer')
+  })
 })

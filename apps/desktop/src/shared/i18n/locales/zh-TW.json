@@ -1572,5 +1572,23 @@
     "added": "{{actor}} 新增 · {{time}}",
     "modified": "{{actor}} 更新 · {{time}}",
     "deleted": "{{actor}} 移除 · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "研討中",
+    "statusWaiting": "等你回覆",
+    "statusPaused": "已暫停",
+    "messageCount": "{{count}} 則對話",
+    "peek": "查看",
+    "hidePeek": "收合",
+    "requestSummary": "要求總結",
+    "stop": "結束",
+    "approveContinue": "允許繼續",
+    "emptyPeek": "暫無組內訊息。",
+    "loadingPeek": "正在載入組內討論...",
+    "ephemeralHint": "研討組關閉後將自動清理內部討論紀錄。",
+    "closedSummary": "{{count}} 則組內交流 · {{duration}}",
+    "noticeOpened": "{{agent}} 開啟了討論組：{{topic}}",
+    "noticeClosedByAgent": "{{agent}} 關閉了討論組",
+    "noticeClosedByUser": "你關閉了討論組"
   }
 }

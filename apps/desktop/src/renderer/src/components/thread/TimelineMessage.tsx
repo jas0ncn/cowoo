@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { memo, type ComponentProps } from 'react'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
+import { DiscussionNoticeLine } from './discussion/DiscussionNoticeLine'
 import { MessageActionBar } from './MessageActionBar'
 import { MessageItem } from './MessageItem'
 import { ThreadOriginNotice } from './ThreadOriginNotice'
@@ -28,20 +29,33 @@ export const TimelineMessage = memo(function TimelineMessage({
   const message = publication ?? first
   if (!message) return null
   if (message.threadOrigin) return <ThreadOriginNotice origin={message.threadOrigin} />
+  if (message.discussionNotice) {
+    return (
+      <DiscussionNoticeLine
+        threadId={threadId}
+        notice={message.discussionNotice}
+        agentsById={props.agentsById}
+      />
+    )
+  }
 
   const showFooter =
     message.status === 'error' ||
     (!message.turnAnchor && message.status !== 'streaming' && (!message.turnPending || quoteKey))
 
   return (
-    <div className={message.senderType === 'agent' ? 'timeline-agent-message' : undefined}>
+    <div
+      data-message-id={
+        publication && first?.turnAnchor && first.status === 'done' ? first.id : undefined
+      }
+      className={message.senderType === 'agent' ? 'timeline-agent-message' : undefined}
+    >
       <MessageItem {...props} message={message} />
       {showFooter && (
         <MessageActionBar
           projectId={props.projectId}
           quoteKey={quoteKey}
           message={message}
-          completion={publication ? first : undefined}
           isDirectChat={Boolean(props.isDirectChat)}
         />
       )}

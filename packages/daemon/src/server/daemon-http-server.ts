@@ -1,5 +1,6 @@
 import { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import { registerArtifactRoutes } from './daemon-artifact-routes.js'
+import { registerDiscussionRoutes } from './daemon-discussion-routes.js'
 import {
   isHiddenThread,
   threadIdForConnectorEvent
@@ -21,6 +22,7 @@ import { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
 import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import { createGrowthServices } from '../agents/create-growth-services.js'
 import { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
+import { buildMcpTurnHooks } from '../coordinator/turns/thread-runner-hosts.js'
 import { resolveCowooPaths, type CowooPaths } from '../paths/cowoo-paths.js'
 import { BrowserStore } from '../settings/browser-store.js'
 import { EngineSettingsStore } from '../settings/engine-settings-store.js'
@@ -245,6 +247,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     await next()
   })
   registerArtifactRoutes(app, repository, artifactService)
+  registerDiscussionRoutes(app, { db: database.db, repository, turnRunner })
   registerThreadRoutes(app, {
     artifactService,
     paths,
@@ -266,17 +269,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     settingsStore: externalSessionSettingsStore
   })
   registerMcpRoutes(app, {
-    getActiveTurnOrigin: (caller) =>
-      turnRunner.getActiveTurn(caller.threadId, caller.agentId, caller.sourceMessageId)?.origin,
-    getActiveTurnTrigger: (caller) =>
-      turnRunner.getActiveTurn(caller.threadId, caller.agentId, caller.sourceMessageId)
-        ?.triggerMessageId,
-    listWorkingAgents: (caller) => turnRunner.listWorkingAgents(caller.threadId, caller.agentId),
-    canUseTurnConversation: (caller) =>
-      turnRunner.canUseTurnConversation(caller.threadId, caller.agentId, caller.sourceMessageId),
-    onPublicDeliveriesCommitted: (threadId) => {
-      setImmediate(() => turnRunner.dispatchPublishedMessages(threadId))
-    },
+    ...buildMcpTurnHooks(turnRunner),
     db: database.db,
     paths,
     repository,

@@ -1572,5 +1572,23 @@
     "added": "{{actor}} が追加 · {{time}}",
     "modified": "{{actor}} が更新 · {{time}}",
     "deleted": "{{actor}} が削除 · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "議論中",
+    "statusWaiting": "返信待ち",
+    "statusPaused": "一時停止",
+    "messageCount": "{{count}} 件",
+    "peek": "のぞき見",
+    "hidePeek": "閉じる",
+    "requestSummary": "要約を依頼",
+    "stop": "停止",
+    "approveContinue": "承認して続行",
+    "emptyPeek": "メンバー間のメッセージはまだありません。",
+    "loadingPeek": "内部ディスカッションを読み込み中...",
+    "ephemeralHint": "内部メッセージはディスカッション終了時に自動削除されます。",
+    "closedSummary": "{{count}} 件のやり取り · {{duration}}",
+    "noticeOpened": "{{agent}} がディスカッションを開始しました: {{topic}}",
+    "noticeClosedByAgent": "{{agent}} がディスカッションを終了しました",
+    "noticeClosedByUser": "ディスカッションを終了しました"
   }
 }

@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { composerDraftKey } from '@/state/composer-drafts'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useThreadHandoffsStore } from '@/state/thread-handoffs-store'
+import { useThreadDiscussionsStore } from '@/state/thread-discussions-store'
 import { useThreadInteractionsStore } from '@/state/thread-interactions-store'
 import { ensureThreadHistory } from '@/state/thread-history-cache'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { ArchivedThreadFooterBar } from './ArchivedThreadFooterBar'
 import { ComposerActivityDock } from './ComposerActivityDock'
+import { DiscussionCard } from './discussion/DiscussionCard'
 import { ExternalSessionWorkspace } from './ExternalSessionWorkspace'
 import { InteractionBannerDock } from './InteractionBannerDock'
 import { MessageTimeline } from './MessageTimeline'
@@ -44,6 +46,7 @@ export function ThreadWorkspace() {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const showComposer = !isArchivedTaskThread && directAgent?.archivedAt == null && Boolean(daemon)
   const loadHandoffs = useThreadHandoffsStore((s) => s.loadHandoffs)
+  const loadDiscussions = useThreadDiscussionsStore((s) => s.loadDiscussions)
   const loadInteractions = useThreadInteractionsStore((s) => s.loadInteractions)
   const isSending = useThreadMessagesStore((s) =>
     activeThreadId ? Boolean(s.sendingByThread[activeThreadId]) : false
@@ -79,9 +82,10 @@ export function ThreadWorkspace() {
     if (daemon && activeThreadId) {
       void ensureThreadHistory(daemon, activeThreadId)
       void loadHandoffs(daemon, activeThreadId)
+      void loadDiscussions(daemon, activeThreadId).catch(() => undefined)
       void loadInteractions(daemon, activeThreadId)
     }
-  }, [daemon, activeThreadId, loadHandoffs, loadInteractions])
+  }, [daemon, activeThreadId, loadDiscussions, loadHandoffs, loadInteractions])
 
   if (activeExternalSession) {
     return <ExternalSessionWorkspace />
@@ -117,6 +121,9 @@ export function ThreadWorkspace() {
         {isArchivedTaskThread && activeThread && <ArchivedThreadFooterBar thread={activeThread} />}
         {showComposer && activeProjectId && (
           <>
+            {activeThreadId && !directAgent && (
+              <DiscussionCard projectId={activeProjectId} threadId={activeThreadId} />
+            )}
             {activeThreadId && (
               <ComposerActivityDock projectId={activeProjectId} threadId={activeThreadId} />
             )}

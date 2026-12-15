@@ -14,6 +14,7 @@ type TimelineEntry = Pick<
   | 'quote'
   | 'content'
   | 'threadOrigin'
+  | 'discussionNotice'
 > & {
   messageIndex: number
   isSilentTurn: boolean
@@ -24,7 +25,7 @@ export function isSilentCompletedTurn(message: Message | undefined): boolean {
     message?.turnAnchor === true &&
     message.status === 'done' &&
     !message.content.trim() &&
-    !Object.values(message.activity ?? {}).some(Boolean)
+    (Boolean(message.discussionId) || !Object.values(message.activity ?? {}).some(Boolean))
   )
 }
 
@@ -63,7 +64,7 @@ export function groupTimelineMessages(
   const publishedTurns = new Set(order.flatMap(({ turnId }) => (turnId ? [turnId] : [])))
   for (const entry of order) {
     if (entry.senderType === 'system') {
-      if (entry.threadOrigin) groups.push([entry])
+      if (entry.threadOrigin || entry.discussionNotice) groups.push([entry])
       continue
     }
     if (entry.turnAnchor) {
@@ -132,6 +133,7 @@ export function messageOrder(messages: readonly Message[]) {
       quote: message.quote,
       content: message.turnId ? message.content : '',
       threadOrigin: message.threadOrigin,
+      discussionNotice: message.discussionNotice,
       messageIndex,
       isSilentTurn: isSilentCompletedTurn(message)
     }))

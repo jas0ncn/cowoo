@@ -1,4 +1,8 @@
 import { ArtifactAuthorKindSchema } from '../domain/thread-artifact-schema.js'
+import {
+  DiscussionMessageSchema,
+  ThreadDiscussionSchema
+} from '../domain/thread-discussion-schema.js'
 import { z } from 'zod'
 import { AgentSchema } from '../domain/agent-schema.js'
 import {
@@ -172,6 +176,24 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     kind: z.literal('project_freshness_updated'),
     projectId: z.string().min(1),
     freshness: ProjectDomainMapFreshnessSchema
+  }),
+  z.object({
+    kind: z.literal('discussion_started'),
+    discussion: ThreadDiscussionSchema
+  }),
+  z.object({
+    kind: z.literal('discussion_updated'),
+    discussion: ThreadDiscussionSchema
+  }),
+  z.object({
+    kind: z.literal('discussion_message_added'),
+    threadId: z.string().min(1),
+    discussionId: z.string().min(1),
+    message: DiscussionMessageSchema
+  }),
+  z.object({
+    kind: z.literal('discussion_closed'),
+    discussion: ThreadDiscussionSchema
   })
 ])
 export type DaemonWsEvent = z.infer<typeof DaemonWsEventSchema>

@@ -1572,5 +1572,23 @@
     "added": "{{actor}} menambahkan · {{time}}",
     "modified": "{{actor}} memperbarui · {{time}}",
     "deleted": "{{actor}} menghapus · {{time}}"
+  },
+  "discussion": {
+    "statusOpen": "Berdiskusi",
+    "statusWaiting": "Menunggu balasan Anda",
+    "statusPaused": "Dijeda",
+    "messageCount": "{{count}} pesan",
+    "peek": "Intip",
+    "hidePeek": "Sembunyikan",
+    "requestSummary": "Ringkas",
+    "stop": "Hentikan",
+    "approveContinue": "Setujui & Lanjutkan",
+    "emptyPeek": "Belum ada pesan antar-rekan.",
+    "loadingPeek": "Memuat diskusi internal...",
+    "ephemeralHint": "Pesan internal dihapus otomatis saat diskusi ditutup.",
+    "closedSummary": "{{count}} pesan internal · {{duration}}",
+    "noticeOpened": "{{agent}} membuka diskusi: {{topic}}",
+    "noticeClosedByAgent": "{{agent}} menutup diskusi",
+    "noticeClosedByUser": "Anda menutup diskusi"
   }
 }
