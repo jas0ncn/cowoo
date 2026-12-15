@@ -86,7 +86,7 @@ const usageStatistics = new UsageStatistics(
 
 let mainWindow: BrowserWindow | null = null
 registerDaemonLogExport(() => mainWindow)
-registerFileManagerIpc(() => mainWindow)
+registerFileManagerIpc(() => mainWindow, supervisor)
 registerHtmlBrowserIpc(() => mainWindow)
 registerNotificationIpc(() => mainWindow)
 

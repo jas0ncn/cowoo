@@ -1,9 +1,11 @@
+import { registerDefaultAppIpc } from './default-app-ipc.js'
 import { constants } from 'node:fs'
 import { access, lstat, realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, normalize, parse } from 'node:path'
 import {
   FileManagerOpenRequestSchema,
   isKnownMacBundleName,
+  type DaemonRuntimeInfo,
   type FileManagerOpenErrorCode,
   type FileManagerOpenResult
 } from '@cowoo/shared'
@@ -102,7 +104,11 @@ export async function openInFileManager(
   return { ok: true, effectiveMode: 'open_dir' }
 }
 
-export function registerFileManagerIpc(getMainWindow: () => BrowserWindow | null): void {
+export function registerFileManagerIpc(
+  getMainWindow: () => BrowserWindow | null,
+  daemon?: { ensureRunning(): Promise<DaemonRuntimeInfo> }
+): void {
+  if (daemon) registerDefaultAppIpc(getMainWindow, () => daemon.ensureRunning())
   ipcMain.handle(
     'cowoo:open-in-file-manager',
     async (event, rawInput: unknown): Promise<FileManagerOpenResult> => {

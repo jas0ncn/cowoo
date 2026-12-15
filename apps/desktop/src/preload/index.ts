@@ -14,6 +14,8 @@ import type {
   ClearBrowserDataInput,
   DaemonLogExportResult,
   DaemonRuntimeInfo,
+  DefaultAppOpenRequest,
+  DefaultAppOpenResult,
   DesktopNotificationPayload,
   FileManagerOpenRequest,
   FileManagerOpenResult,
@@ -71,6 +73,7 @@ export interface CowooDesktopBridge {
   getFilePath(file: File): string
   inspectLocalFiles(paths: readonly string[]): Promise<LocalFileInspection[]>
   revealInFileManager(path: string): Promise<boolean>
+  openFileInDefaultApp(request: DefaultAppOpenRequest): Promise<DefaultAppOpenResult>
   openInFileManager(request: FileManagerOpenRequest): Promise<FileManagerOpenResult>
   openHtmlInBrowser(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
   onOpenSettings(listener: (section?: string) => void): () => void
@@ -159,6 +162,7 @@ const bridge: CowooDesktopBridge = {
   },
   inspectLocalFiles: (paths) => ipcRenderer.invoke('cowoo:inspect-local-files', paths),
   revealInFileManager: (path) => ipcRenderer.invoke('cowoo:reveal-in-file-manager', path),
+  openFileInDefaultApp: (request) => ipcRenderer.invoke('cowoo:open-file-in-default-app', request),
   openInFileManager: (request) => ipcRenderer.invoke('cowoo:open-in-file-manager', request),
   openHtmlInBrowser: (request) => ipcRenderer.invoke('cowoo:open-html-in-browser', request),
   onOpenSettings: (listener) => {

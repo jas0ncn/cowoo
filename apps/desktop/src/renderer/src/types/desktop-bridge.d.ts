@@ -14,6 +14,8 @@ import type {
   ClearBrowserDataInput,
   DaemonLogExportResult,
   DaemonRuntimeInfo,
+  DefaultAppOpenRequest,
+  DefaultAppOpenResult,
   DesktopNotificationPayload,
   FileManagerOpenRequest,
   FileManagerOpenResult,
@@ -73,6 +75,7 @@ export interface CowooDesktopBridge {
   revealInFileManager?(path: string): Promise<boolean>
   openInFileManager?(request: FileManagerOpenRequest): Promise<FileManagerOpenResult>
   openHtmlInBrowser?(request: LocalHtmlBrowserOpenRequest): Promise<LocalHtmlBrowserOpenResult>
+  openFileInDefaultApp?(request: DefaultAppOpenRequest): Promise<DefaultAppOpenResult>
   onOpenSettings(listener: (section?: string) => void): () => void
   onToggleSidebar(listener: () => void): () => void
   onMacFullScreen(listener: (fullScreen: boolean) => void): () => void
