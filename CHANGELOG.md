@@ -2,6 +2,19 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.16.3] - 2026-12-16
+
+Changes since `v0.16.2`:
+
+### Features
+
+- **agent-engine:** switch OpenCode integration to v2 APIs (bfbb7b1)
+
+### Bug Fixes
+
+- **daemon:** search nested git repos in workspace mentions (26641bc)
+- **desktop:** align mention picker avatars with text (0530af8)
+
 ## [v0.16.2] - 2026-12-16
 
 Changes since `v0.16.1`:
