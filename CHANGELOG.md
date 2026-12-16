@@ -2,6 +2,59 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.16.2] - 2026-12-16
+
+Changes since `v0.16.1`:
+
+### Features
+
+- finalize thread discussion notices, wait_for_human flag, and UI polish (0a80cf5)
+- add discussion HTTP routes, desktop DiscussionCard UI, and i18n (6764738)
+- implement thread discussion core, MCP tools, and stall heartbeat (2e9fc04)
+- **desktop:** scroll messages beneath the translucent composer and preserve read positions (c72860b)
+- **desktop:** show agent activity and anchor contact cards to timeline avatars (6fd35ca)
+- **desktop:** add the thread artifacts drawer and previews (c095418)
+- **desktop:** open workspace documents in the default app (3d1cc3f)
+- **daemon:** track thread artifacts and stream scoped video (0507f6a)
+- **agent-engine:** resolve thread workspace file mentions (d29a11f)
+- **shared:** define thread artifact contracts (a2ba3d0)
+- **desktop:** adapt workspace controls for web mode (412b724)
+- **desktop:** bridge the web renderer to the isolated daemon (d41cb26)
+- **desktop:** launch web development with an isolated daemon (41c05df)
+
+### Bug Fixes
+
+- lower discussion threshold to 2+ agents and increase message spacing (d05fe92)
+- **agent-engine,desktop:** use stable Pi MCP server names and center discussion notices (d069df5)
+- **desktop:** add spacing above agent messages so avatars clear the previous message (e4d8a51)
+- stop unarchive from firing archive callback and surface archive undo errors (0a3eb6f)
+- **desktop:** align workspace count badges (cd63fc0)
+- **desktop:** use Git Changes across workspace entry points (c0228c9)
+- **desktop:** enable mouse input in the artifacts drawer (6b32cb1)
+
+### Refactors
+
+- **desktop:** remove CompletedTurnSummary from assistant messages (5130bcf)
+
+### Documentation
+
+- update README logo and add hero screenshot (b09641f)
+- add thread discussion product design (27b20cf)
+- describe thread artifacts and preview boundaries (ba5cc68)
+- **skills:** add cowoo-web-dev skill (f44d50e)
+
+### Styling
+
+- update default brand blue to vibrant royal blue (44a715e)
+- **website:** align UI mockups with desktop, add interactive avatars and transparent favicon (637a692)
+- **desktop:** unify workspace panels, settings and royal blue controls (62d5af1)
+- **desktop:** refine theme colors, typography, spacing and elevation (5c306a0)
+- **desktop:** enlarge the jelly logo and refresh loading and empty states (245e640)
+
+### Other Changes
+
+- Merge branch 'feat/thread-discussion' (da1a6ac)
+
 ## [v0.16.1] - 2026-12-15
 
 Changes since `v0.16.0`:
