@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
+import { buildMacScreenHelper } from './build-mac-screen-helper.mjs'
 
 const DEV_DISPLAY_NAME = 'Cowoo Dev'
 const DEV_BUNDLE_ID = 'dev.cowoo.desktop.dev'
@@ -136,6 +137,7 @@ const tscWatch = spawn(
 // Resolving Electron through its entry point downloads the runtime on first launch.
 env['ELECTRON_EXEC_PATH'] ||= require('electron')
 if (process.platform === 'darwin') {
+  buildMacScreenHelper(join(desktopRoot, '.cache/screen-helper/cowoo-screen-helper'))
   const customExecPath = prepareMacosDevBundle()
   if (customExecPath) {
     env['ELECTRON_EXEC_PATH'] = customExecPath

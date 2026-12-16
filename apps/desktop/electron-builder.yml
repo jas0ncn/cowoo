@@ -8,6 +8,7 @@ directories:
 files:
   - out/**/*
   - resources/icons/cowoo.ico
+  - resources/icons/cowoo-mac.png
   - resources/icons/linux/512x512.png
 extraResources:
   - from: ../../LICENSE
@@ -25,6 +26,9 @@ publish:
     repo: cowoo
     releaseType: release
 mac:
+  extendInfo:
+    NSAccessibilityUsageDescription: Cowoo uses Accessibility to select the screen content you choose.
+    NSScreenCaptureUsageDescription: Cowoo captures the screen region you select to share with your agent.
   category: public.app-category.developer-tools
   icon: resources/icons/cowoo.icns
   artifactName: Cowoo-${version}-${arch}.${ext}

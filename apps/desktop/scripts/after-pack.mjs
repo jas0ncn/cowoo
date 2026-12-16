@@ -1,6 +1,8 @@
 import { cpSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Arch } from 'electron-builder'
+import { buildMacScreenHelper } from './build-mac-screen-helper.mjs'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const desktopDir = resolve(scriptDir, '..')
@@ -18,6 +20,10 @@ export default async function afterPack(context) {
     context.electronPlatformName === 'darwin'
       ? join(context.appOutDir, `${productFilename}.app`, 'Contents', 'Resources')
       : join(context.appOutDir, 'resources')
+
+  if (context.electronPlatformName === 'darwin') {
+    buildMacScreenHelper(join(resourcesDir, 'bin', 'cowoo-screen-helper'), Arch[context.arch])
+  }
 
   const targetDaemonDir = join(resourcesDir, 'daemon')
   rmSync(targetDaemonDir, { recursive: true, force: true })
