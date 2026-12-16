@@ -587,3 +587,126 @@ After a successful publication, both release workflows run `node scripts/prune-r
 4. Verify that the public manifest returns the seeded version and that both architecture aliases respond successfully. Deploy the website after the seed succeeds. The tagged release workflow checks the public feed before publishing a new GitHub release.
 
 For a local release, configure macOS signing and notarization in the repository root `.env`. `CSC_NAME` selects an existing Developer ID identity in Keychain. `CSC_LINK` and `CSC_KEY_PASSWORD` import a `.p12` certificate when needed. `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` configure Apple notarization. You can also store notarization credentials using `xcrun notarytool store-credentials` and set `APPLE_KEYCHAIN_PROFILE` while leaving `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD` empty. Run `pnpm dist:mac`, upload the binaries and `apps/desktop/dist/github/latest-mac.yml` to the matching GitHub release, then run `pnpm publish:r2 vX.Y.Z` using the same build output. Keep one publishing run active at a time across CI and local execution. Retry a partially uploaded release with the original artifacts.
+
+## Screen Snap & Ask
+
+Electron Main owns the global shortcut, macOS permission checks, and the transparent
+selection overlay, floating conversation, and TCC guide windows. A Swift helper
+communicates over NDJSON. It finds the frontmost third-party window before
+querying its Accessibility hierarchy. The window scan ignores the transparent
+selection surfaces by window ID. A frontmost Cowoo window blocks snapping, and
+the nonfocusable overlay consumes the gesture. Display-sized Dock surfaces are skipped
+so they do not mask the app underneath. The overlay uses the returned candidate
+chain for depth changes. The native overlay frame supplies the origin for input
+and drawing. Capture still uses the display bounds for clipping and scaling.
+The auxiliary windows share native Spaces with the main window and stay below
+the system menu bar. The overlay is clamped to the display work area. The
+shortcut toggles between an idle desktop and a new picker. Closing any open
+state releases the overlay and cancels active capture without interrupting
+daemon turns. The panel must be visible and a global Escape shortcut registered
+before the overlay can take input.
+
+The locked overlay stays interactive beneath the panel. It tracks hover and
+display changes independently of the staged attachment. Only a new successful
+capture replaces that attachment. Main tracks whether the composer has text.
+The overlay is destroyed in chat. A passive AppKit left-click monitor checks
+the work area and frontmost window and reports only desktop clicks. The helper
+reads requests off the AppKit thread and serializes notifications and replies
+on one output stream. Watch IDs discard late events. If monitoring fails,
+a debounced panel blur probes the window under the pointer. Missing helper
+responses never count as wallpaper.
+
+ScreenSnapMainLink lowers only a focused, visible, non-minimized, windowed
+macOS main window on the picker display. It tries a wallpaper anchor, checks
+the resulting window order, and falls back to activating the app behind it.
+A 350 ms guard suppresses transient activation. A fullscreen text send checks
+the originating display and active Space again before handing off. Explicit
+handoff closes the panel before restoring and focusing the main window. Silent
+sync sends only an IPC event to an existing main window. Both navigation paths
+request the latest timeline position and leave read tracking gated by focus.
+Main-window activation dismisses a chatting panel only on the same display.
+
+The native helper starts with a direct AX hit and builds a per-window spatial
+index in the background. It batches geometry and role reads, queries visible
+children first, and samples the viewport and tail of long lists. The index
+holds up to three windows and 600 nodes per window. A geometry spot check
+invalidates a shifted index, and leaving selection clears the cache. The helper
+ranks readable semantic blocks and returns the recommended depth alongside the
+inner-to-outer candidate chain. The overlay holds its current block across
+minor pointer movement and changes depth locally. A smart picker samples the
+pointer at the actual overlay origin as soon as its bounds are available.
+A concurrent live AX query with a 25 ms budget finds newly revealed controls.
+Buttons, links, fields and independent images take priority over rows.
+Ordinary groups stay in the security ancestry. Only windows and real viewports
+clip nested geometry. Locking verifies live bounds before text extraction.
+
+With Screen Recording permission on macOS 14 or later, a 90 ms dwell over
+a coarse AX leaf of at least 120 by 80 points can trigger a pane capture.
+The helper scales its long edge to at most 1280 pixels, splits columns,
+combines Vision line geometry with color components and groups items into
+rows. It keeps geometry and fingerprints for at most four panes per window
+for 2.5 seconds. On lock it rechecks AX, geometry and pixels and crops from
+that same fresh frame. Secure Event Input stops indexing and protected nodes
+are excluded. Hover reads short AX summaries and locking reads up to 4 KiB
+of visible text. Vision returns geometry only.
+
+An isolated Swift helper installs a mouse event tap while the overlay and
+Escape shortcut are ready. It lets the underlying app track pointer movement,
+excludes the panel and system areas, and forwards selection gestures to the
+overlay. A drag beyond eight points hands control to the overlay with a
+passive monitor for the remaining gesture. A missed heartbeat releases the
+tap. Failure to arm or a disabled tap restores the regular overlay.
+
+Main owns one configurable global toggle. It suspends registration during
+recording and restores it on cancellation, blur or renderer loss. It reserves
+a replacement before releasing the previous shortcut and persists the
+preference atomically. Conflicts and write failures preserve the old binding.
+
+ScreenCaptureKit crops the selection on macOS 14 and later, with an Electron
+desktop capture fallback. Cropped images are capped at a 2048-pixel long edge
+and under 4 MiB, and remain in Main memory until the renderer sends the message
+through the existing attachment endpoint.
+
+Manual selection uses drawing, adjusting, and scrolling phases. From an open
+conversation, a confirmed capture attaches to the current composer and the
+overlay is destroyed. During scrolling the overlay forwards mouse events to
+the underlying app. It takes input only over the floating capture toolbar.
+
+Main samples through one native request at a time on a 220 ms timer. On macOS 14
+or later, the Swift helper keeps the frames in memory, verifies that the
+external target window stays visible and in place, and captures without Cowoo
+windows. The stitcher compares grayscale fingerprints across textured rows in
+the overlap, excluding scrollbar and stable header or footer pixels. It appends
+new pixels only when the overlap has a clear match. If a capture moves past the
+last aligned frame, the toolbar asks the user to scroll back and allows an
+explicit export of the captured portion. It stops at 30 accepted
+frames, 12,000 vertical pixels, or the raw buffer limit.
+
+The first sample and each successful append include an in-memory JPEG thumbnail
+of the stitched image, capped at 448 × 1280 pixels and 96 KiB. Main validates
+the thumbnail and forwards it only to the overlay on a separate event. The
+shared session state carries progress without image data. The overlay places
+the preview clear of the toolbar and conversation panel and forwards pointer
+events through it. Cancelling or finishing removes the preview. Full frames
+stay in Swift until the final PNG or JPEG export below 7.5 MiB.
+Screen count and accepted frame count use
+the existing structured message context. Closing or cancelling releases the
+helper session and restores native mouse input.
+
+The reusable TCC guide resolves the executable's real app bundle
+in Main, starts the native drag from its trusted frame, and checks authorization
+without prompting.
+
+The selection overlay stays within the display work area beneath the native
+menu bar. Both auxiliary windows join fullscreen spaces without transforming the
+application activation policy. The main process makes the overlay click-through
+until the panel and overlay renderers signal readiness and a global Escape
+shortcut is available. Hiding or losing the panel releases the overlay and
+unregisters Escape. Capture and submit deadlines prevent stalled work from
+leaving the picker busy. A submit ID prevents a late response from changing a
+new picker after the user closes the original window.
+
+SQLite migration v48 adds `messages.screen_context_json`. Existing message and
+WebSocket contracts carry optional structured screen context. The turn queue
+and resume retry retain it. The agent prompt receives an XML-escaped
+`<screen_context>` block and a default question for a capture-only message.

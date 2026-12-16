@@ -185,3 +185,76 @@ Cowoo stays visually calm and focused with a three-region desktop layout:
 - Embedded terminal emulators.
 - Remote SSH / WSL / cloud VM execution hosts and multi-tenant team accounts.
 - Public plugin marketplaces.
+
+## Screen Snap & Ask
+
+On macOS, press Option–Space from any app to open the Cowoo question capsule.
+Hover to preview a block such as a conversation row, paragraph, or control.
+For actions that appear only on hover, point at the visible button before
+pressing the shortcut. The picker previews it without requiring a mouse move.
+On a compact accessible toolbar, the button is the first choice and the
+toolbar is the next level.
+Scroll up or down to adjust the selection level, or drag to select a region.
+On macOS 14 and later, a short pause over a canvas or image can reveal visual
+blocks when Screen Recording is available. Clicking locks the visible range
+and places the capsule nearby. A solid blue outline marks the current selection.
+Hovering over a different block adds a lighter dashed preview. Click it to
+replace the attachment, or drag to draw a new region. A capsule with a typed
+draft stays in place unless it covers the new selection. You can also send
+a text question without selecting anything.
+Cowoo windows show a prompt to select from another app. Clicking or dragging
+over Cowoo leaves the question capsule focused.
+
+With Accessibility enabled, moving the pointer keeps hover controls visible
+in the underlying app. The picker prioritizes buttons, links, input fields and
+independent images. For text and decoration it prefers the closest meaningful
+block. It can detect a canvas or a chat pane even when other parts of the
+window expose accessible controls.
+
+Change the global shortcut in Settings → Appearance → Screen Snap & Ask. Click
+the current shortcut, then press a modifier and a key. Escape cancels recording.
+A shortcut conflict leaves the previous binding active. Reset restores
+Option–Space.
+
+Sending opens a floating view of an existing agent direct chat or active project
+group chat. The centered conversation switcher changes the live conversation
+while preserving the question draft and staged attachment. The close control
+is on the left and Open in Main Window is on the right. The latter closes the
+floating view and shows the selected conversation at its latest message.
+
+If the focused main window is on the same display, opening the capsule reveals
+an application behind it when available. Each successful send synchronizes
+the conversation in the background. Activating the main window takes over
+the conversation on the same display. On different displays both views stay
+open. A text-only question started and sent inside Cowoo's full-screen Space
+opens directly in that conversation in the full-screen window.
+
+Clicks in another application keep a floating conversation available for
+reference. Clicking empty wallpaper closes the picker or conversation unless
+there is a typed draft, an active manual selection, a capture or a pending
+send. Closing either window leaves running replies and approvals intact.
+
+The configured shortcut closes the capsule, picker, or conversation from any open state.
+Replies continue in the background. The next opening offers Expand Window below
+the capsule for the most recent Quick Ask from the past 30 minutes. Picking
+screen content dismisses the recall strip.
+
+Smart Snap and Manual Capture sit next to the conversation input. Release a
+drawn box to move it or resize it from any edge or corner, then confirm with
+Enter, a double-click, or the toolbar. On macOS 14 and later with Screen
+Recording, Scroll Capture lets the underlying window scroll normally while
+Cowoo stitches the selected area. A small preview shows the entire stitched
+image as it grows. It sits to the right of the selection when space allows,
+moves to a clear side near screen edges, and uses a compact inset for large
+selections. If scrolling skips content, the preview holds the last aligned
+image until the user scrolls back. Finish adds one image with a screen count
+and a full preview. The toolbar shows live progress, a pause hint, and capture
+limits. Escape cancels selection even when the window has lost focus. A capture
+started from a conversation returns to that conversation with the attachment.
+
+Settings → Appearance → Screen Snap & Ask offers the enable switch, shortcut
+recorder, default agent, and macOS permission status. The floating permission
+guide opens System Settings and lets users drag the actual Cowoo app bundle
+or reveal it in Finder. Screen Recording alone supports windows and drawn
+regions. With Accessibility alone, questions can include visible element text.
+Plain text questions work without either permission.
