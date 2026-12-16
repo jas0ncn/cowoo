@@ -6,10 +6,8 @@ import {
   BrowserViewBoundsSchema,
   ClearBrowserDataInputSchema
 } from '@cowoo/shared'
-import { readdirSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { dialog, ipcMain, shell } from 'electron'
+import { checkMacFullDiskAccess } from '../macos-tcc/check-full-disk-access.js'
 import { executeBrowserAgentCommand } from './browser-agent-executor.js'
 import type { BrowserPolicyController } from './browser-policy-controller.js'
 import type { BrowserViewManager } from './browser-view-manager.js'
@@ -145,20 +143,7 @@ export function registerBrowserIpc(
     }
   })
 
-  ipcMain.handle('cowoo:browser-check-mac-full-disk-access', () => {
-    if (process.platform !== 'darwin') return true
-    const probes = [defaultChromeUserDataDir(), join(homedir(), 'Library', 'Safari')]
-    for (const dir of probes) {
-      try {
-        readdirSync(dir)
-        return true
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException | null)?.code
-        if (code === 'EPERM' || code === 'EACCES') return false
-      }
-    }
-    return true
-  })
+  ipcMain.handle('cowoo:browser-check-mac-full-disk-access', checkMacFullDiskAccess)
 
   ipcMain.handle(
     'cowoo:browser-import-chrome-cookies',

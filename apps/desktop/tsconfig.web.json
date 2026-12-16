@@ -14,6 +14,7 @@
     "src/renderer/src/**/*.ts",
     "src/renderer/src/**/*.tsx",
     "src/shared/i18n/desktop-catalogs.ts",
+    "src/shared/screen-snap-accelerator.ts",
     "src/shared/**/*.json"
   ]
 }

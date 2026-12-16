@@ -11,6 +11,7 @@
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/i18n/desktop-catalogs.ts",
+    "src/shared/screen-snap-accelerator.ts",
     "src/shared/**/*.json"
   ]
 }
