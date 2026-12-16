@@ -38,6 +38,7 @@ export class ConnectorStreamPool {
 
     try {
       const handle = await adapter.connectBotStream(bot.id, creds, {
+        getBotOpenId: () => this.deps.connectorRepo.getBotById(bot.id)?.botOpenId,
         onMessage: (message) => this.deps.onMessage(message),
         onStatusChange: (status, errorMessage) => {
           this.deps.connectorRepo.updateBotState(bot.id, {

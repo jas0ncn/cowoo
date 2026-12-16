@@ -276,12 +276,12 @@ export function resolveMentionedAgents(input: {
     }
   }
 
-  // Also check explicit @AgentName text mentions when no bot open_id matched.
+  // Match typed aliases before Feishu placeholders are replaced with display names.
   for (const agent of input.projectAgents) {
     if (globalBotMentionNames.has(agent.name.toLowerCase())) continue
     const escaped = agent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const pattern = new RegExp(`(^|\\s)@${escaped}(?=$|[\\s,.:;!?])`, 'i')
-    if (pattern.test(input.message.text)) {
+    if (pattern.test(input.message.rawText)) {
       matched.set(agent.id, agent)
     }
   }

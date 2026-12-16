@@ -2,10 +2,11 @@ import { runPostCoreMigrations } from '../db/post-core-migrations.js'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type {
-  BotCredentials,
-  ConnectorProviderAdapter,
-  NormalizedInboundMessage
+import {
+  normalizeFeishuMessageEvent,
+  type BotCredentials,
+  type ConnectorProviderAdapter,
+  type NormalizedInboundMessage
 } from '@cowoo/connector'
 import type { PendingAskUserInteraction } from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -172,7 +173,7 @@ function setupHarness(initialNow = 1_700_000_000_000) {
     senderOpenId: 'ou_owner',
     senderUnionId: 'on_owner',
     text: 'hello team',
-    rawText: 'hello team',
+    rawText: overrides.text ?? 'hello team',
     mentions: [],
     attachments: [],
     createTimeMs: currentNow,
@@ -204,6 +205,39 @@ function setupHarness(initialNow = 1_700_000_000_000) {
 }
 
 describe('connector-inbound-router', () => {
+  it('passes a Feishu member mention from a direct message to the agent turn', async () => {
+    const now = 1_700_000_000_000
+    const h = setupHarness(now)
+    h.connectorRepo.upsertAllowlistEntry('feishu', {
+      id: 'on_owner',
+      idType: 'union_id',
+      source: 'qr_scan'
+    })
+    const message = normalizeFeishuMessageEvent(
+      h.otherProjectBot.id,
+      {
+        sender: { sender_type: 'user', sender_id: { open_id: 'ou_owner', union_id: 'on_owner' } },
+        message: {
+          message_id: 'om_dm_member_mention',
+          chat_id: 'oc_dm',
+          chat_type: 'p2p',
+          message_type: 'text',
+          create_time: String(now),
+          content: JSON.stringify({ text: '@_user_1 呢' }),
+          mentions: [{ key: '@_user_1', id: { open_id: 'ou_member' }, name: '陈劲宇' }]
+        }
+      },
+      h.otherProjectBot.botOpenId
+    )!
+
+    await h.router.handleInboundMessage(message)
+
+    expect(h.sendUserMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ content: '@陈劲宇 呢', targetAgentId: h.otherProjectBot.agentId })
+    )
+    h.database.close()
+  })
+
   it('enforces fail-closed auth, pairing code DM, and open_id -> union_id auto-upgrade', async () => {
     const h = setupHarness()
     h.connectorRepo.createBinding({
@@ -328,8 +362,9 @@ describe('connector-inbound-router', () => {
     await h.router.handleInboundMessage(
       h.baseMsg({
         threadId: 'omt_topic',
-        text: 'review this',
-        mentions: [{ openId: agentBot.botOpenId, name: 'QA Bot', key: '@_user_2' }]
+        text: `@${h.managerAgent.name} review this`,
+        rawText: '@_user_2 review this',
+        mentions: [{ openId: agentBot.botOpenId, name: h.managerAgent.name, key: '@_user_2' }]
       })
     )
     expect(h.sendUserMessage).toHaveBeenLastCalledWith(
