@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://cowoo.dev/">
-    <img src="./apps/desktop/resources/icons/cowoo-mac.png" width="96" height="96" alt="Cowoo app icon">
+    <img src="./apps/website/public/cowoo-logo.webp" width="288" alt="Cowoo logo">
   </a>
 </p>
 
@@ -18,6 +18,10 @@
 </p>
 
 Cowoo brings AI agents like Claude Code and Codex into a shared workspace on your Mac, so you can give a project a team of specialists. Give each teammate a role, start a conversation for a task, and review the work alongside the chat. You can start with one agent app and use it for several roles, or choose a different one for each teammate.
+
+<p align="center">
+  <img src="./docs/assets/hero-window.png" width="880" alt="Cowoo app window: a task chat with Research and Product agents beside a launch plan document">
+</p>
 
 ## What you can do
 
