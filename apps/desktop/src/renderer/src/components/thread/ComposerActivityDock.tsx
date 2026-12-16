@@ -72,7 +72,12 @@ export const ComposerActivityDock = memo(function ComposerActivityDock({
     >
       {turns.map((turn) => (
         <div key={turn.id} className="px-3">
-          <MessageItem projectId={projectId} message={turn} {...agentLookup} />
+          <MessageItem
+            projectId={projectId}
+            message={turn}
+            scrollableTrace={false}
+            {...agentLookup}
+          />
         </div>
       ))}
     </section>

@@ -8,13 +8,15 @@ export function LiveTurnSummary({
   renderReply,
   waiting,
   identity,
-  controls
+  controls,
+  scrollable
 }: {
   readonly message: Message
   readonly renderReply: (text: string) => ReactNode
   readonly waiting?: boolean
   readonly identity: ReactNode
   readonly controls: ReactNode
+  readonly scrollable?: boolean
 }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -31,6 +33,7 @@ export function LiveTurnSummary({
       waiting={waiting}
       identity={identity}
       controls={controls}
+      scrollable={scrollable}
     />
   )
 }

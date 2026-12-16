@@ -16,6 +16,7 @@ interface ExecutionTraceFoldProps {
   readonly waiting?: boolean
   readonly identity: ReactNode
   readonly controls: ReactNode
+  readonly scrollable?: boolean
 }
 
 export const ExecutionTraceFold = memo(function ExecutionTraceFold({
@@ -25,7 +26,8 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
   duration,
   waiting,
   identity,
-  controls
+  controls,
+  scrollable = true
 }: ExecutionTraceFoldProps) {
   const { t } = useTranslation()
   const expanded = useTraceFoldStore((s) => s.expandedTraces.has(messageId))
@@ -75,7 +77,12 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
 
       <FoldContent open={expanded}>
         {trace.length > 0 && (
-          <ul className="mt-1.5 ml-1.5 scroll-fade-bottom max-h-80 space-y-1 overflow-y-auto overscroll-contain border-l border-border pr-1.5 pl-3">
+          <ul
+            className={cn(
+              'mt-1.5 ml-1.5 space-y-1 border-l border-border pr-1.5 pl-3',
+              scrollable && 'scroll-fade-bottom max-h-80 overflow-y-auto overscroll-contain'
+            )}
+          >
             {trace.map((step, index) =>
               step.kind === 'tool' ? (
                 <ToolTraceRow key={step.toolCallId} messageId={messageId} step={step} />

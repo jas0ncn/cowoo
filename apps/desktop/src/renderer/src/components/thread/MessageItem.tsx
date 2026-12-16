@@ -28,6 +28,7 @@ interface MessageItemProps {
   readonly mentionPattern: RegExp | null
   readonly isDirectChat?: boolean
   readonly continuation?: boolean
+  readonly scrollableTrace?: boolean
 }
 
 export const MessageItem = memo(function MessageItem({
@@ -36,7 +37,8 @@ export const MessageItem = memo(function MessageItem({
   agentsById,
   agentsByLowerName,
   mentionPattern,
-  continuation
+  continuation,
+  scrollableTrace
 }: MessageItemProps) {
   const { t } = useTranslation()
   const handoffs = useThreadHandoffsStore(
@@ -134,6 +136,7 @@ export const MessageItem = memo(function MessageItem({
             renderReply={renderReply}
             waiting={activity === 'waiting'}
             identity={identity}
+            scrollable={scrollableTrace}
             controls={
               <MessageTurnStatus
                 threadId={message.threadId}
