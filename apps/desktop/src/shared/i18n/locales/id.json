@@ -1515,6 +1515,7 @@
     "treeLimit": "Pohon melampaui batas kedalaman atau jumlah simpul pratinjau."
   },
   "artifacts": {
+    "openMore": "Buka artefak ({{count}} lainnya)",
     "pin": "Sematkan artefak",
     "unpin": "Lepas sematan artefak",
     "scanning": "Memindai artefak utas",

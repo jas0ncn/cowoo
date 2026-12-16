@@ -1527,6 +1527,7 @@
     "treeLimit": "El árbol supera el límite de profundidad o de nodos de la vista previa."
   },
   "artifacts": {
+    "openMore": "Abrir entregables ({{count}} más)",
     "pin": "Fijar entregables",
     "unpin": "Desfijar entregables",
     "scanning": "Buscando entregables del hilo",

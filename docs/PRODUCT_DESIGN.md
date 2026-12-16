@@ -92,7 +92,7 @@ Each Thread supports two workspace modes. The agent's working directory and the 
 
 ### 3.3 Thread Artifacts
 
-Each thread tracks deliverables created or changed since its filesystem baseline. The six categories are documents, web pages, images, videos, charts, and data. Cache and temporary files are ignored. Scripts and other non-deliverable files remain in the Files tree. Files shows the thread workspace beside linked repositories, and relative paths check the thread root before falling back to a single linked folder. Direct chats show files attributed to their own agent turns. The Artifacts entry becomes available after the first user message.
+Each thread tracks deliverables created or changed since its filesystem baseline. The six categories are documents, web pages, images, videos, charts, and data. Cache and temporary files are ignored. Scripts and other non-deliverable files remain in the Files tree. Files shows the thread workspace beside linked repositories, and relative paths check the thread root before falling back to a single linked folder. Direct chats show files attributed to their own agent turns. The Artifacts entry becomes available after the first user message. Agent messages show up to three artifact chips, with folder paths for matching filenames. The overflow count opens the Artifacts drawer.
 
 ## 4. Agent Creation & `/learn` Lifecycle
 

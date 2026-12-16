@@ -1,17 +1,15 @@
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { execFile } from 'node:child_process'
 import { lstat, open, opendir, realpath } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import { promisify } from 'node:util'
 import { classifyArtifactCategory, IGNORED_ARTIFACT_DIRS, isSystemGarbagePath } from '@cowoo/shared'
 import { isWithinRoot } from '../project-directory.js'
+import { readArtifactGitStatus, type ArtifactGitChange } from './git-artifact-status.js'
 import type { ArtifactRoots } from './thread-artifact-roots.js'
 
 const maxFiles = 15_000
 const maxDepth = 10
 const maxDirectories = 15_000
-const execFileAsync = promisify(execFile)
 
 export interface ArtifactFingerprint {
   mtimeMs: number
@@ -23,7 +21,6 @@ export interface ScannedArtifact extends ArtifactFingerprint {
   path: string
   birthtimeMs: number
   private: boolean
-  gitTracked: boolean
 }
 
 export async function fingerprintFile(path: string, root: string) {
@@ -40,6 +37,9 @@ export async function fingerprintFile(path: string, root: string) {
 }
 
 export async function scanArtifacts(scope: ArtifactRoots) {
+  const gitHeads = new Map<string, string>()
+  const gitChanges = new Map<string, ArtifactGitChange>()
+  const gitRoots = scope.git.map((repo) => repo.scope)
   const files = new Map<string, ScannedArtifact>()
   const directories: { root: string; path: string; prefix: string; excludeNames: Set<string> }[] =
     []
@@ -53,6 +53,11 @@ export async function scanArtifacts(scope: ArtifactRoots) {
       }
       const canonical = await realpath(path).catch(() => null)
       if (canonical !== path || root.excludePaths.has(canonical)) return
+      // A worktree can appear on disk before its mount is registered.
+      if (await lstat(join(path, '.git')).catch(() => null)) {
+        gitRoots.push(path)
+        return
+      }
       const dir = await opendir(path).catch(() => null)
       if (!dir) return
       directories.push({
@@ -71,7 +76,7 @@ export async function scanArtifacts(scope: ArtifactRoots) {
           else truncateReason ??= 'depth_limit'
         } else if (entry.isFile()) {
           const info = await fingerprintFile(child, root.path).catch(() => null)
-          if (info) files.set(logical, { ...info, private: root.private, gitTracked: false })
+          if (info) files.set(logical, { ...info, private: root.private })
         }
         if (truncateReason === 'file_limit' || files.size >= maxFiles) {
           truncateReason = 'file_limit'
@@ -83,28 +88,12 @@ export async function scanArtifacts(scope: ArtifactRoots) {
   }
 
   for (const repo of scope.git) {
-    if (files.size >= maxFiles) break
-    const status = await execFileAsync(
-      'git',
-      [
-        '-C',
-        repo.repoPath,
-        '--no-optional-locks',
-        'status',
-        '--porcelain=v1',
-        '-z',
-        '-uall',
-        '--',
-        repo.scopePathPrefix ?? '.'
-      ],
-      { timeout: 4_000, maxBuffer: 4 * 1024 * 1024 }
-    ).catch(() => null)
+    if (files.size >= maxFiles || gitChanges.size >= maxFiles) break
+    const status = await readArtifactGitStatus(repo)
     if (!status) continue
-    const records = status.stdout.split('\0').filter(Boolean)
-    for (let i = 0; i < records.length; i++) {
-      const record = records[i]!
-      const path = join(repo.repoPath, record.slice(3))
-      if (/^[RC]|^.[RC]/.test(record)) i++
+    gitHeads.set(repo.repoPath, status.head)
+    for (const entry of status.entries) {
+      const path = join(repo.repoPath, entry.path)
       const tail = relative(repo.scope, path).split(sep).join('/')
       if (
         !isWithinRoot(repo.scope, path) ||
@@ -112,21 +101,20 @@ export async function scanArtifacts(scope: ArtifactRoots) {
         !classifyArtifactCategory(tail)
       )
         continue
-      const info = await fingerprintFile(path, repo.scope).catch(() => null)
-      if (info)
-        files.set(repo.workspacePrefix + '/' + tail, {
-          ...info,
-          private: false,
-          gitTracked: !record.startsWith('??') && record[0] !== 'A'
-        })
-      if (files.size >= maxFiles) {
+      const logical = repo.workspacePrefix + '/' + tail
+      gitChanges.set(logical, { repoPath: repo.repoPath, head: status.head, kind: entry.kind })
+      if (entry.kind !== 'deleted') {
+        const info = await fingerprintFile(path, repo.scope).catch(() => null)
+        if (info) files.set(logical, { ...info, private: false })
+      }
+      if (files.size >= maxFiles || gitChanges.size >= maxFiles) {
         truncateReason = 'file_limit'
         break
       }
     }
   }
 
-  return { files, directories, truncateReason }
+  return { files, directories, truncateReason, gitHeads, gitChanges, gitRoots }
 }
 
 const maxHashBytes = 2 * 1024 * 1024
@@ -134,7 +122,7 @@ const scanHashBudget = 32 * 1024 * 1024
 
 export function createArtifactFingerprinter() {
   let budget = scanHashBudget
-  return async (file: ScannedArtifact): Promise<ScannedArtifact> => {
+  return async (file: ArtifactFingerprint & { path: string }): Promise<ArtifactFingerprint> => {
     if (file.sizeBytes > maxHashBytes || file.sizeBytes + 1 > budget) return file
     budget -= file.sizeBytes + 1
     try {

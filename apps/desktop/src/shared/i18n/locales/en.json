@@ -1515,6 +1515,7 @@
     "treeLimit": "This tree exceeds the preview depth or node limit."
   },
   "artifacts": {
+    "openMore": "Open Artifacts (+{{count}})",
     "pin": "Pin artifacts",
     "unpin": "Unpin artifacts",
     "scanning": "Scanning thread artifacts",

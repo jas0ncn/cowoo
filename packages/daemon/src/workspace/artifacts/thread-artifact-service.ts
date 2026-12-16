@@ -9,6 +9,7 @@ import {
   type Thread
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
+import { getThreadById } from '../../chat/threads/thread-listing-sql.js'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
 import { isWithinRoot } from '../project-directory.js'
 import {
@@ -59,7 +60,7 @@ export class ThreadArtifactService {
   private closed = false
 
   constructor(
-    db: DatabaseSync,
+    private readonly db: DatabaseSync,
     private readonly paths: CowooPaths,
     private readonly broadcast: (event: DaemonWsEvent) => void
   ) {
@@ -80,7 +81,7 @@ export class ThreadArtifactService {
     return this.enqueue(thread.id, async () => {
       const state = this.activate(project, thread)
       if (refresh || !state.refreshedAt || Date.now() - state.refreshedAt > 5_000) {
-        await this.reconcile(state, undefined, refresh)
+        await this.reconcile(state, { reloadScope: refresh })
       }
       const singleMount =
         state.scope?.folders.length === 2 ? state.scope.folders[1]?.prefix : undefined
@@ -97,22 +98,22 @@ export class ThreadArtifactService {
   async onTurnStart(project: Project, thread: Thread, agentId: string, turnId: string) {
     return this.enqueue(thread.id, async () => {
       const state = this.activate(project, thread)
+      const initial = await this.reconcile(state, { reloadScope: true })
       const turn: ArtifactTurn = {
         threadId: thread.id,
         turnId,
         agentId,
         hints: new Set(),
+        gitHeads: initial?.gitHeads ?? new Map(),
         requiresPathHint: false
       }
       if (thread.directAgentId && !state.turns.size) {
-        await this.reconcile(state, undefined, true)
         noteSharedTurnOverlap(state, turn, this.threads.values())
         const scan = await scanArtifacts(state.scope!)
+        turn.gitHeads = scan.gitHeads
         state.directTurnBaseline = scan.files
         state.limit = scan.truncateReason
         state.watcher.watch(scan)
-      } else {
-        await this.reconcile(state, undefined, true)
       }
       noteSharedTurnOverlap(state, turn, this.threads.values())
       state.turns.set(turnId, turn)
@@ -129,7 +130,7 @@ export class ThreadArtifactService {
       const state = this.threads.get(turn.threadId)
       if (!state) return
       try {
-        await this.reconcile(state)
+        await this.reconcile(state, { finishing: true })
       } finally {
         state.turns.delete(turn.turnId)
         if (state.thread.directAgentId && !state.turns.size) {
@@ -145,7 +146,7 @@ export class ThreadArtifactService {
 
   humanSave(project: Project, thread: Thread, path: string) {
     return this.enqueue(thread.id, async () => {
-      await this.reconcile(this.activate(project, thread), path)
+      await this.reconcile(this.activate(project, thread), { humanPath: path })
     })
   }
 
@@ -225,7 +226,19 @@ export class ThreadArtifactService {
     this.store.saveBaseline(thread.id, baseline, scan.truncateReason)
   }
 
-  private async reconcile(state: ActiveThread, humanPath?: string, reloadScope = false) {
+  private async reconcile(
+    state: ActiveThread,
+    {
+      humanPath,
+      reloadScope,
+      finishing
+    }: { humanPath?: string; reloadScope?: boolean; finishing?: boolean } = {}
+  ) {
+    // An agent may have provisioned a worktree since this turn started, without a renderer refresh.
+    if (finishing && state.thread.workspaceMode === 'worktree') {
+      const latest = getThreadById(this.db, state.thread.id)
+      if (latest) this.activate(state.project, latest)
+    }
     if (isThreadArchived(state.thread) || !this.store.canTrack(state.thread.id)) {
       state.watcher.close()
       state.watcher.touch()
@@ -251,11 +264,16 @@ export class ThreadArtifactService {
     const baseline = directAgentId
       ? (state.directTurnBaseline ?? new Map<string, ArtifactFingerprint>())
       : this.store.fingerprints(state.thread.id)
+    // A watcher or UI refresh can catch an intermediate index during a rebase.
+    const deferGit = state.turns.size > 0 && !finishing
+    const gitRoots = scan?.gitRoots ?? state.scope.git.map(({ scope }) => scope)
     const changes: Parameters<ThreadArtifactStore['recordChanges']>[1][number][] = []
     const fingerprint = createArtifactFingerprinter()
     for (const [path, file] of scan?.files ?? []) {
+      const git = scan?.gitChanges.get(path)
+      if (git && deferGit && file.path !== humanPath) continue
       const last = previous.get(path)
-      const actor = attributeArtifactChange(state, path, file.path, humanPath)
+      const actor = attributeArtifactChange(state, path, file.path, humanPath, git)
       if (directAgentId) {
         if (actor.kind !== 'agent' && !(last && actor.kind === 'human')) continue
         if (sameFile(baseline.get(path), file)) continue
@@ -275,13 +293,9 @@ export class ThreadArtifactService {
         path,
         file: scanned,
         status:
-          last?.status === 'deleted'
-            ? baseline.has(path) || file.gitTracked
-              ? 'modified'
-              : 'added'
-            : last || baseline.has(path) || file.gitTracked
-              ? 'modified'
-              : 'added',
+          (last && last.status !== 'deleted') || baseline.has(path) || git?.kind === 'tracked'
+            ? 'modified'
+            : 'added',
         actor
       })
     }
@@ -293,17 +307,25 @@ export class ThreadArtifactService {
       if (!folder) continue
       const target = resolve(folder.path, path.slice(slash + 1))
       if (!isWithinRoot(folder.path, target)) continue
+      const inGit = gitRoots.some((root) => isWithinRoot(root, target))
+      if (inGit && deferGit && target !== humanPath) continue
       const info = await fingerprintFile(target, folder.path).catch(() => null)
-      const owner = attributeArtifactChange(state, path, info?.path ?? target, humanPath)
+      const owner = attributeArtifactChange(
+        state,
+        path,
+        info?.path ?? target,
+        humanPath,
+        scan?.gitChanges.get(path) ?? (inGit ? 'clean' : undefined)
+      )
       if (directAgentId && state.turns.size && owner.kind === 'local') continue
       if (info) {
-        if (!sameFile(last, info) && !sameFile(state.directTurnBaseline?.get(path), info))
-          changes.push({
-            path,
-            file: info,
-            status: 'modified',
-            actor: owner
-          })
+        if (sameFile(last, info) || sameFile(state.directTurnBaseline?.get(path), info)) continue
+        const file: ArtifactFingerprint = last.category ? await fingerprint(info) : info
+        if (last.contentHash && last.contentHash === file.contentHash) {
+          this.store.noteUnchangedContents(state.thread.id, path, file.mtimeMs, false)
+          continue
+        }
+        changes.push({ path, file, status: 'modified', actor: owner })
         continue
       }
       const missing = await lstat(target).then(
@@ -318,9 +340,11 @@ export class ThreadArtifactService {
           actor: owner
         })
     }
-    if (!changes.length || this.closed) return
-    this.store.recordChanges(state.thread, changes)
-    this.publish(state)
+    if (changes.length && !this.closed) {
+      this.store.recordChanges(state.thread, changes)
+      this.publish(state)
+    }
+    return scan
   }
 
   private publish(state: ActiveThread) {

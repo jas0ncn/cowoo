@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { stripThreadWorkspacePrefix, type Thread } from '@cowoo/shared'
 import { isWithinRoot } from '../project-directory.js'
+import type { ArtifactGitChange } from './git-artifact-status.js'
 import type { ArtifactRoots } from './thread-artifact-roots.js'
 import type { ArtifactActor } from './thread-artifact-store.js'
 
@@ -9,6 +10,7 @@ export type ArtifactTurn = {
   turnId: string
   agentId: string
   hints: Set<string>
+  gitHeads: ReadonlyMap<string, string>
   requiresPathHint: boolean
 }
 
@@ -57,13 +59,32 @@ export function noteSharedTurnOverlap(
   }
 }
 
+function canInferOwner(turn: ArtifactTurn, path: string, git?: ArtifactGitChange) {
+  if (turn.requiresPathHint) return false
+  if (
+    /(?:^|\/)(?:package(?:-lock)?\.json|pnpm-(?:lock|workspace)\.ya?ml|tsconfig(?:\.[^/]+)?\.json)$/i.test(
+      path
+    )
+  )
+    return false
+  if (!git) return true
+  if (/(?:^|\/)(?:i18n|locales)\/.*\.json$/i.test(path)) return false
+  // Untracked script outputs survive a sync. Tracked and staged paths need a stable base.
+  return (
+    git.kind === 'untracked' || (turn.gitHeads.get(git.repoPath) === git.head && !turn.hints.size)
+  )
+}
+
 export function attributeArtifactChange(
   state: ArtifactTurnScope,
   path: string,
   canonical: string,
-  humanPath?: string
+  humanPath?: string,
+  git?: ArtifactGitChange | 'clean'
 ): ArtifactActor {
   if (canonical === humanPath) return humanActor
+  // An old artifact can be refreshed by checkout even if a tool also read the file.
+  if (git === 'clean' || !state.turns.size) return localActor
   const turns = [...state.turns.values()]
   const cwd = state.scope!.cwd
   const workspaceAlias = resolve(cwd, stripThreadWorkspacePrefix(path))
@@ -78,7 +99,7 @@ export function attributeArtifactChange(
   const turn =
     matching.length === 1
       ? matching[0]
-      : turns.length === 1 && !turns[0]?.requiresPathHint
+      : turns.length === 1 && canInferOwner(turns[0]!, path, git)
         ? turns[0]
         : undefined
   return turn ? { kind: 'agent', turnId: turn.turnId, agentId: turn.agentId } : localActor

@@ -1515,6 +1515,7 @@
     "treeLimit": "此樹狀結構超出預覽深度或節點數上限。"
   },
   "artifacts": {
+    "openMore": "開啟產物清單（另有 {{count}} 項）",
     "pin": "釘選產物",
     "unpin": "取消釘選產物",
     "scanning": "正在掃描此對話的產物",
