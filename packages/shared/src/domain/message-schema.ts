@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ScreenCaptureContextSchema } from './screen-snap-schema.js'
 import { MessageOriginSchema } from './connector-schema.js'
 import { DiffQuoteReferenceSchema } from './git-diff-schema.js'
 import { ThreadOriginSchema } from './thread-conversation.js'
@@ -153,6 +154,7 @@ export const MessageSchema = z.object({
   activity: TurnActivitySchema.optional(),
   attachments: z.array(MessageAttachmentSchema).optional(),
   diffReferences: z.array(DiffQuoteReferenceSchema).optional(),
+  screenContext: ScreenCaptureContextSchema.optional(),
   origin: MessageOriginSchema.optional(),
   steps: z.array(MessageStepSchema),
   status: MessageStatusSchema,
@@ -193,18 +195,20 @@ export const SendMessageInputSchema = z
     quote: MessageQuoteSchema.optional(),
     content: z.string().trim(),
     attachments: z.array(MessageAttachmentSchema).max(MAX_ATTACHMENTS_PER_MESSAGE).optional(),
-    diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional()
+    diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional(),
+    screenContext: ScreenCaptureContextSchema.optional()
   })
   .superRefine((data, ctx) => {
     const hasBody =
       Boolean(data.quote) ||
+      Boolean(data.screenContext) ||
       data.content.length > 0 ||
       (data.attachments?.length ?? 0) > 0 ||
       (data.diffReferences?.length ?? 0) > 0
     if (!hasBody) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Message must contain text, an attachment, or a diff reference'
+        message: 'Message must contain text, an attachment, screen context, or a diff reference'
       })
       return
     }
@@ -218,6 +222,16 @@ export const SendMessageInputSchema = z
     }
 
     const images = attachments.filter(isImageLikeAttachment)
+    if (
+      data.screenContext?.attachmentId &&
+      !images.some(({ id }) => id === data.screenContext?.attachmentId)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['screenContext', 'attachmentId'],
+        message: 'Screen context must reference an image attached to this message'
+      })
+    }
     if (images.length > MAX_IMAGES_PER_MESSAGE) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

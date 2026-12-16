@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type {
   DiffQuoteReference,
+  ScreenCaptureContext,
   MessageAttachment,
   MessageQuote,
   MessageOrigin,
@@ -10,6 +11,7 @@ import type {
 
 export interface EnqueueTurnInput {
   readonly quote?: MessageQuote
+  readonly screenContext?: ScreenCaptureContext
   readonly threadId: string
   readonly targetAgentId: string
   readonly content: string
@@ -24,6 +26,7 @@ export interface EnqueueTurnInput {
 
 export interface InternalQueuedTurn extends QueuedTurnItem {
   readonly quote?: MessageQuote
+  readonly screenContext?: ScreenCaptureContext
   readonly diffReferences?: DiffQuoteReference[]
   readonly recipientAgentIds?: readonly string[]
   readonly origin?: MessageOrigin
@@ -41,6 +44,7 @@ export class ThreadTurnQueue {
       threadId: input.threadId,
       targetAgentId: input.targetAgentId,
       content: input.content,
+      ...(input.screenContext ? { screenContext: input.screenContext } : {}),
       ...(input.quote ? { quote: input.quote } : {}),
       ...(input.reasoning ? { reasoning: input.reasoning } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),

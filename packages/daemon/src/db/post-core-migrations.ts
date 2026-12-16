@@ -73,4 +73,16 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   })
   migrateThreadArtifacts(db)
   migrateThreadDiscussions(db)
+  withTransaction(db, () => {
+    if (
+      !db
+        .prepare("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'screen_context_json'")
+        .get()
+    ) {
+      db.exec('ALTER TABLE messages ADD COLUMN screen_context_json TEXT')
+    }
+    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (48, ?)').run(
+      Date.now()
+    )
+  })
 }

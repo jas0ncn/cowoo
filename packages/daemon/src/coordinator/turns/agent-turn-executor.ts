@@ -208,7 +208,8 @@ export async function runStreamingAgentTurn(context: {
           reasoning,
           otherMentionedAgents,
           appendThreadTitlePrompt,
-          diffReferences
+          diffReferences,
+          screenContext
         } = params
         deps.db.prepare('UPDATE messages SET resume_retry_json = ? WHERE id = ?').run(
           JSON.stringify({
@@ -220,6 +221,7 @@ export async function runStreamingAgentTurn(context: {
             images,
             fileAttachments,
             diffReferences,
+            screenContext,
             reasoning,
             otherMentionedAgents,
             triggerMessageId: params.triggerMessageId,

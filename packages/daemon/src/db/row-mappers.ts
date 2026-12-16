@@ -1,5 +1,6 @@
 import {
   ThreadAgentOverridesSchema,
+  ScreenCaptureContextSchema,
   displayStructuredAgentMentions,
   summarizeTurnSteps,
   type ThreadActivity
@@ -81,6 +82,7 @@ export interface MessageRow {
   reply_to_message_id?: string | null
   quote_json?: string | null
   diff_refs_json?: string | null
+  screen_context_json?: string | null
   origin_json?: string | null
   thread_origin_json?: string | null
   discussion_notice_json?: string | null
@@ -199,7 +201,17 @@ export function discussionIdFromRelayId(relayId?: string | null): string | undef
   return id || undefined
 }
 
+function parseScreenContext(raw: string | null | undefined): Message['screenContext'] {
+  if (!raw) return undefined
+  try {
+    return ScreenCaptureContextSchema.safeParse(JSON.parse(raw)).data
+  } catch {
+    return undefined
+  }
+}
+
 export function rowToMessage(row: MessageRow): Message {
+  const screenContext = parseScreenContext(row.screen_context_json)
   const retry =
     row.status === 'error' && row.resume_retry_json ? JSON.parse(row.resume_retry_json) : null
   const recipientAgentIds = row.recipient_agent_ids_json
@@ -239,6 +251,7 @@ export function rowToMessage(row: MessageRow): Message {
     ...(row.steer_status && { steerStatus: row.steer_status }),
     ...(row.reply_to_message_id && { replyToMessageId: row.reply_to_message_id }),
     ...(row.quote_json ? { quote: JSON.parse(row.quote_json) as Message['quote'] } : {}),
+    ...(screenContext && { screenContext }),
     ...(row.diff_refs_json
       ? { diffReferences: JSON.parse(row.diff_refs_json) as Message['diffReferences'] }
       : {}),

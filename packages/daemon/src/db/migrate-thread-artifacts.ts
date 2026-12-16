@@ -3,7 +3,14 @@ import { withTransaction } from './row-mappers.js'
 
 export function migrateThreadArtifacts(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 45').get()) {
+    const applied = db.prepare('SELECT 1 FROM schema_migrations WHERE version = 45').get()
+    const hasBaseline = db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'thread_artifact_baseline_entries'"
+      )
+      .get()
+    // Screen Snap preview builds already used v45 without the artifact tables.
+    if (applied && hasBaseline) {
       if (
         !db
           .prepare(
@@ -77,6 +84,8 @@ CREATE INDEX IF NOT EXISTS idx_thread_artifact_events_artifact
 CREATE INDEX IF NOT EXISTS idx_thread_artifact_events_thread
   ON thread_artifact_events(thread_id, turn_id);
     `)
-    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (45, ?)').run(Date.now())
+    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (45, ?)').run(
+      Date.now()
+    )
   })
 }

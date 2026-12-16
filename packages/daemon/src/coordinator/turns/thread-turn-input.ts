@@ -13,6 +13,7 @@ import {
   resolveThreadAgent,
   type Agent,
   type DiffQuoteReference,
+  type ScreenCaptureContext,
   type Project,
   type Thread,
   type TurnReasoning,
@@ -38,6 +39,7 @@ import { appendTurnSystemNotes, buildAgentSystemContext } from './agent-system-c
 import type { ResolvedFileAttachment } from '../../workspace/thread-attachments.js'
 import { loadAgentSessionHandle } from './agent-session-store.js'
 import { buildAttachmentPromptContext, composeTurnPromptParts } from './thread-attachment-prompt.js'
+import { composeScreenPrompt } from './screen-context-prompt.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner.js'
 
 export interface ThreadTurnRequest {
@@ -55,6 +57,7 @@ export interface ThreadTurnRequest {
   readonly connectorContextHint?: string
   readonly images?: readonly AgentTurnImageAttachment[]
   readonly fileAttachments?: readonly ResolvedFileAttachment[]
+  readonly screenContext?: ScreenCaptureContext
   readonly diffReferences?: readonly DiffQuoteReference[]
   readonly reasoning?: TurnReasoning
   readonly agentMessage: Message
@@ -140,7 +143,11 @@ export async function buildThreadTurnPrompt(
   const rawPrompt = composeTurnPromptParts({
     diffContext,
     attachmentContext,
-    prompt: params.prompt,
+    prompt: composeScreenPrompt(
+      params.prompt,
+      params.screenContext,
+      Boolean(params.images?.length)
+    ),
     hasFileAttachments: fileAttachments.length > 0
   })
   const skills =

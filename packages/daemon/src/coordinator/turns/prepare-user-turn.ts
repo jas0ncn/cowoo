@@ -97,6 +97,7 @@ export function prepareUserTurn(
     reasoning: item.reasoning,
     images,
     fileAttachments,
+    screenContext: item.screenContext,
     diffReferences: item.diffReferences
   }
 }

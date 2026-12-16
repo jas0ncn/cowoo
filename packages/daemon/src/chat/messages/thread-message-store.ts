@@ -108,8 +108,8 @@ export function insertMessageRow(
 ): void {
   db.prepare(
     `INSERT INTO messages
-      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending, steer_status, reply_to_message_id, quote_json, streaming_owner_id, streaming_owner_pid)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending, steer_status, reply_to_message_id, quote_json, streaming_owner_id, streaming_owner_pid, screen_context_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     message.id,
     message.threadId,
@@ -135,7 +135,8 @@ export function insertMessageRow(
     message.replyToMessageId ?? null,
     message.quote ? JSON.stringify(message.quote) : null,
     streamingOwnerId ?? null,
-    streamingOwnerId ? process.pid : null
+    streamingOwnerId ? process.pid : null,
+    message.screenContext ? JSON.stringify(message.screenContext) : null
   )
 }
 

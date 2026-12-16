@@ -74,7 +74,7 @@ export function publishUserMessage(
   deps: MessageRecordingDeps,
   input: Pick<
     SendMessageInput,
-    'targetAgentId' | 'content' | 'attachments' | 'diffReferences' | 'quote'
+    'targetAgentId' | 'content' | 'attachments' | 'diffReferences' | 'quote' | 'screenContext'
   > & {
     readonly threadId: string
     readonly recipientAgentIds?: readonly string[]
@@ -97,6 +97,7 @@ export function publishUserMessage(
   if (input.quote) {
     userMessage.quote = input.quote
   }
+  if (input.screenContext) userMessage.screenContext = input.screenContext
   if (pending) userMessage.steerStatus = 'pending'
   if (messageId) userMessage.id = messageId
   insertMessageRow(deps.db, userMessage)
@@ -152,6 +153,7 @@ export function prepareUserMessage(
       ...(input.quote ? { quote: validateMessageQuote(deps.db, thread.id, input.quote) } : {}),
       attachments: input.attachments ?? [],
       diffReferences: input.diffReferences ?? [],
+      screenContext: input.screenContext,
       recipientAgentIds: resolvedTargets.map(({ id }) => id),
       origin: input.origin,
       connectorContextHint: input.connectorContextHintByAgentId?.get(agent.id),

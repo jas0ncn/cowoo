@@ -29,6 +29,7 @@ export function prepareResumeRetry(
     | 'images'
     | 'fileAttachments'
     | 'diffReferences'
+    | 'screenContext'
     | 'reasoning'
     | 'triggerMessageId'
     | 'otherMentionedAgents'

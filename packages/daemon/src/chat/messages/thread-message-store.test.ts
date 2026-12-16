@@ -15,7 +15,7 @@ it('paginates messages without skipping rows with the same timestamp', () => {
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, thread_id TEXT, sender_type TEXT, sender_agent_id TEXT,
         target_agent_id TEXT, recipient_agent_ids_json TEXT, content TEXT,
-        attachments_json TEXT, diff_refs_json TEXT,
+        attachments_json TEXT, diff_refs_json TEXT, screen_context_json TEXT,
         steps_json TEXT, status TEXT, usage_json TEXT, origin_json TEXT,
         created_at INTEGER, completed_at INTEGER,
         quote_json TEXT, reply_to_message_id TEXT, steer_status TEXT,
@@ -61,7 +61,7 @@ it('persists and reads back the explicit recipient list', () => {
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, thread_id TEXT, sender_type TEXT, sender_agent_id TEXT,
         target_agent_id TEXT, recipient_agent_ids_json TEXT, content TEXT,
-        attachments_json TEXT, diff_refs_json TEXT,
+        attachments_json TEXT, diff_refs_json TEXT, screen_context_json TEXT,
         steps_json TEXT, status TEXT, usage_json TEXT, origin_json TEXT,
         created_at INTEGER, completed_at INTEGER,
         quote_json TEXT, reply_to_message_id TEXT, steer_status TEXT,

@@ -3,7 +3,18 @@ import { withTransaction } from './row-mappers.js'
 
 export function migrateThreadDiscussions(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 46').get()) return
+    if (
+      db.prepare('SELECT 1 FROM schema_migrations WHERE version = 46').get() &&
+      db
+        .prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'thread_discussions'")
+        .get() &&
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'discussion_messages'"
+        )
+        .get()
+    )
+      return
 
     db.exec(`
 CREATE TABLE IF NOT EXISTS thread_discussions (
@@ -52,7 +63,9 @@ CREATE INDEX IF NOT EXISTS idx_discussion_messages_disc_created
 CREATE INDEX IF NOT EXISTS idx_discussion_messages_pending_delivery
   ON discussion_messages(thread_id, delivery_status, created_at);
     `)
-    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (46, ?)').run(Date.now())
+    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (46, ?)').run(
+      Date.now()
+    )
   })
 
   withTransaction(db, () => {
