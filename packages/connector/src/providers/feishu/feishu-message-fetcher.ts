@@ -5,7 +5,13 @@ import type {
 } from '../../connector-provider-adapter.js'
 import { assertFeishuOk, type FeishuApiTransport } from './feishu-http-client.js'
 import { parseFeishuMessageContent } from './feishu-inbound-parser.js'
+import {
+  createFeishuHistoryMentionFormatter,
+  type FeishuApiMessageMention
+} from './feishu-mentions.js'
 import { resolveFeishuUserIdentityDetailed } from './feishu-scope-verifier.js'
+
+export { replaceFeishuMentionPlaceholders } from './feishu-mentions.js'
 
 export const MAX_MERGE_FORWARD_DEPTH = 5
 export const MAX_MERGE_FORWARD_ITEMS = 50
@@ -24,13 +30,6 @@ interface FeishuApiMessageSender {
   readonly id_type?: string
   readonly sender_type?: string
   readonly sender_name?: string
-}
-
-interface FeishuApiMessageMention {
-  readonly key?: string
-  readonly id?: string | { readonly open_id?: string; readonly union_id?: string }
-  readonly id_type?: string
-  readonly name?: string
 }
 
 export interface FeishuApiMessageItem {
@@ -105,23 +104,6 @@ function harvestMentionNames(
       // Ignore non-JSON post bodies.
     }
   }
-}
-
-/** Replaces Feishu `@_user_N` placeholders in a single whole-token pass so `@_user_1` never corrupts `@_user_10`. */
-export function replaceFeishuMentionPlaceholders(
-  text: string,
-  mentions: readonly FeishuApiMessageMention[] | undefined
-): string {
-  if (!text || !mentions?.length) return text
-  const nameByKey = new Map<string, string>()
-  for (const m of mentions) {
-    if (m.key?.trim() && m.name?.trim()) nameByKey.set(m.key.trim(), m.name.trim())
-  }
-  if (nameByKey.size === 0) return text
-  return text.replace(/@_user_\d+/g, (token) => {
-    const name = nameByKey.get(token)
-    return name ? `@${name}` : token
-  })
 }
 
 function buildCandidateMessageIds(
@@ -256,12 +238,12 @@ async function expandChildren(
     const parsed = parseFeishuMessageContent(
       childType,
       child.body?.content ?? '',
-      childId || undefined
+      childId || undefined,
+      createFeishuHistoryMentionFormatter(child.mentions)
     )
     const candidateMessageIds = buildCandidateMessageIds(state.rootMessageId, childId, ancestors)
     for (const att of parsed.attachments) state.attachments.push({ ...att, candidateMessageIds })
-    const resolvedText = replaceFeishuMentionPlaceholders(parsed.rawText.trim(), child.mentions)
-    const bodyText = [resolvedText, formatAttachmentLabels(parsed.attachments)]
+    const bodyText = [parsed.rawText.trim(), formatAttachmentLabels(parsed.attachments)]
       .filter(Boolean)
       .join(' ')
     state.lines.push(
@@ -365,8 +347,13 @@ export async function normalizeFeishuHistoryMessage(
     }
   }
 
-  const parsed = parseFeishuMessageContent(rootType, root.body?.content ?? '', messageId)
-  const resolvedText = replaceFeishuMentionPlaceholders(parsed.rawText.trim(), root.mentions)
+  const parsed = parseFeishuMessageContent(
+    rootType,
+    root.body?.content ?? '',
+    messageId,
+    createFeishuHistoryMentionFormatter(root.mentions)
+  )
+  const resolvedText = parsed.rawText.trim()
   const attachmentNote = !resolvedText ? formatAttachmentLabels(parsed.attachments) : ''
   return {
     messageId,

@@ -5,6 +5,32 @@ import {
   unwrapParagraphWrappedText
 } from './feishu-inbound-parser.js'
 
+const BOT_OPEN_ID = 'ou_receiving_bot'
+const botMention = { key: '@_user_1', id: { open_id: BOT_OPEN_ID }, name: 'Agent Bot' }
+const personMention = { key: '@_user_10', id: { open_id: 'ou_person' }, name: '陈劲宇' }
+
+function normalizeBody(
+  messageType: string,
+  content: object,
+  mentions: (typeof botMention | { key: string; name?: string })[],
+  botOpenId: string | null = BOT_OPEN_ID
+) {
+  return normalizeFeishuMessageEvent(
+    'bot_1',
+    {
+      message: {
+        message_id: 'om_message',
+        chat_id: 'oc_dm',
+        chat_type: 'p2p',
+        message_type: messageType,
+        content: JSON.stringify(content),
+        mentions
+      }
+    },
+    botOpenId
+  )
+}
+
 describe('feishu-inbound-parser', () => {
   it('strictly unwraps paragraph-wrapped text without altering HTML discussions', () => {
     expect(unwrapParagraphWrappedText('<p>你能读到这里的消息吗</p>')).toBe('你能读到这里的消息吗')
@@ -33,7 +59,7 @@ describe('feishu-inbound-parser', () => {
     )
   })
 
-  it('normalizes parent_id, messageType, unwrapped text, whole-token mention stripping, and merge_forward', () => {
+  it('normalizes parent_id, messageType, unwrapped text, and merge_forward', () => {
     const replyEvent = normalizeFeishuMessageEvent('bot_1', {
       sender: { sender_type: 'user', sender_id: { open_id: 'ou_u1', union_id: 'on_u1' } },
       message: {
@@ -54,21 +80,6 @@ describe('feishu-inbound-parser', () => {
       text: '你能读到这里的消息吗'
     })
 
-    // Stripping @_user_1 must not corrupt @_user_10.
-    const multiMentionEvent = normalizeFeishuMessageEvent('bot_1', {
-      sender: { sender_type: 'user', sender_id: { open_id: 'ou_u1', union_id: 'on_u1' } },
-      message: {
-        message_id: 'om_m10',
-        chat_id: 'oc_group_1',
-        chat_type: 'group',
-        message_type: 'text',
-        content: JSON.stringify({ text: '@_user_1 @_user_10 please check' }),
-        mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot' }, name: 'Bot' }],
-        create_time: '1700000001000'
-      }
-    })
-    expect(multiMentionEvent?.text).toBe('@_user_10 please check')
-
     const mergeEvent = normalizeFeishuMessageEvent('bot_1', {
       sender: { sender_type: 'user', sender_id: { open_id: 'ou_u1', union_id: 'on_u1' } },
       message: {
@@ -87,6 +98,76 @@ describe('feishu-inbound-parser', () => {
       text: '',
       attachments: []
     })
+  })
+
+  it.each([
+    ['@_user_10 呢', [personMention], '@陈劲宇 呢'],
+    ['@_user_1 /status', [botMention], '/status'],
+    ['@_user_1', [botMention], ''],
+    ['@_user_1 @_user_10呢', [botMention, personMention], '@陈劲宇呢'],
+    [
+      '@_user_1 @_user_10 @_all',
+      [botMention, personMention, { key: '@_all', name: '所有人' }],
+      '@陈劲宇 @所有人'
+    ],
+    ['@_all @_user_all', [], '@All @All'],
+    [
+      '@_user_1 @_user_100 @_user_10_suffix',
+      [botMention, personMention],
+      '@_user_100 @_user_10_suffix'
+    ],
+    [
+      '@member.1 @memberX1 @_user_20',
+      [{ key: '@member.1', name: 'Second Bot' }],
+      '@Second Bot @memberX1 @_user_20'
+    ]
+  ])('resolves only the matching Feishu mention tokens in %s', (text, mentions, expected) => {
+    expect(normalizeBody('text', { text }, mentions)).toMatchObject({
+      text: expected,
+      rawText: text
+    })
+  })
+
+  it('keeps same-name mentions and preserves the bot mention when its identity is unavailable', () => {
+    const sameName = { ...personMention, name: botMention.name }
+    const body = { text: '@_user_1 @_user_10 @Agent Bot' }
+    expect(normalizeBody('text', body, [botMention, sameName])).toMatchObject({
+      text: '@Agent Bot @Agent Bot',
+      mentions: [
+        expect.objectContaining({ openId: BOT_OPEN_ID }),
+        expect.objectContaining({ openId: 'ou_person' })
+      ]
+    })
+    expect(normalizeBody('text', body, [botMention, sameName], null)?.text).toBe(
+      '@Agent Bot @Agent Bot @Agent Bot'
+    )
+  })
+
+  it('resolves post at nodes by ID or key and keeps code and attachments intact', () => {
+    const content = {
+      zh_cn: {
+        content: [
+          [{ tag: 'at', user_id: BOT_OPEN_ID, user_name: 'Agent Bot' }],
+          [
+            { tag: 'at', user_id: '@_user_10' },
+            { tag: 'text', text: ' and ' },
+            { tag: 'at', user_id: 'all' },
+            { tag: 'text', text: ' ask @_user_20' }
+          ],
+          [{ tag: 'code_block', text: '@_user_1 @_user_10' }],
+          [{ tag: 'img', image_key: 'img_example' }]
+        ]
+      }
+    }
+    const result = normalizeBody('post', content, [
+      botMention,
+      personMention,
+      { key: '@_user_20', name: 'Another Person' }
+    ])
+    expect(result?.text).toBe('@陈劲宇 and @All ask @Another Person\n```\n@_user_1 @_user_10\n```')
+    expect(result?.attachments).toEqual([
+      { kind: 'image', fileKey: 'img_example', sourceMessageId: 'om_message' }
+    ])
   })
 
   it('parses post rich text, code blocks, interactive cards, and tags attachments with sourceMessageId', () => {

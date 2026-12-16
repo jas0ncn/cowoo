@@ -119,6 +119,7 @@ export type ChannelHistoryResult =
     }
 
 export interface ConnectorStreamHandlers {
+  readonly getBotOpenId?: () => string | null | undefined
   readonly onMessage: (message: NormalizedInboundMessage) => void | Promise<void>
   readonly onStatusChange: (status: ConnectorBotStatus, errorMessage?: string | null) => void
 }

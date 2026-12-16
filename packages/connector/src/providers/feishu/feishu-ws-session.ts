@@ -28,10 +28,13 @@ export async function connectFeishuBotStream(
   }).register({
     'im.message.receive_v1': async (data: unknown) => {
       if (closed) return
-      const normalized = normalizeFeishuMessageEvent(botId, data as FeishuRawMessageEvent)
-      if (!normalized) return
       try {
-        await handlers.onMessage(normalized)
+        const normalized = normalizeFeishuMessageEvent(
+          botId,
+          data as FeishuRawMessageEvent,
+          handlers.getBotOpenId?.()
+        )
+        if (normalized) await handlers.onMessage(normalized)
       } catch {
         // Inbound handler errors must never crash the SDK WebSocket loop.
       }
