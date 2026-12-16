@@ -18,6 +18,13 @@ function usePreference<T>(key: string, read: (stored: string | null) => T) {
   useEffect(() => {
     localStorage.setItem(key, String(value))
   }, [key, value])
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === key) setValue(read(event.newValue))
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [key, read])
   return [value, setValue] as const
 }
 

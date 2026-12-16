@@ -595,3 +595,43 @@ describe('P2 entry settle + under-1-screen auto-clear regression', () => {
     expect(liveUnreadFor(threadId)).toBe(0)
   })
 })
+
+it('navigates a silent screen question to the latest message without advancing unread progress', async () => {
+  const { useComposerDiffRefsStore } = await import('@/state/composer-diff-refs')
+  const threadId = 't-1'
+  const msg = makeAgentMsg('reply-1', threadId, 2000)
+  docHasFocus = false
+  statusStore.useThreadStatusStore.getState().registerThreads([makeThread(threadId)])
+  statusStore.useThreadStatusStore.getState().recordMessageUpdate(msg)
+  const scrollEl = makeFakeScrollElement({ scrollHeight: 1400, clientHeight: 600 })
+  const { virtualizer, scrollToEnd } = makeFakeVirtualizer(scrollEl, [0], 1400)
+  const scrollRef = { current: scrollEl }
+  const rows = [[{ id: msg.id }]]
+  const messages = [msg]
+  const onAutoFollowChange = vi.fn()
+  useComposerDiffRefsStore.getState().jumpToLatest(threadId)
+  harness.renderFn = () => {
+    const anchor = anchorMod.useTimelineScrollAnchor({
+      threadId,
+      messages,
+      rows,
+      historyReady: true,
+      scrollRef,
+      contentRef: { current: null },
+      virtualizer,
+      onAutoFollowChange
+    })
+    trackerMod.useTimelineReadTracker({
+      threadId,
+      messages,
+      rows,
+      settled: anchor.settled,
+      scrollRef
+    })
+  }
+  flushRender()
+  flushAnimationFrames()
+  expect(useComposerDiffRefsStore.getState().pendingMessageJump).toBeNull()
+  expect(scrollToEnd).toHaveBeenCalledExactlyOnceWith({ behavior: 'instant' })
+  expect(liveUnreadFor(threadId)).toBe(1)
+})

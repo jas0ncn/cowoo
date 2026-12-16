@@ -20,12 +20,8 @@ import {
   upsertMessageByFreshness
 } from './thread-message-merge'
 
-type UserMessageSentListener = (threadId: string, createdAt: number) => void
-let onUserMessageSent: UserMessageSentListener | null = null
-
-export function setUserMessageSentListener(listener: UserMessageSentListener | null): void {
-  onUserMessageSent = listener
-}
+import { notifyUserMessageSent } from './thread-message-send-listener'
+export { setUserMessageSentListener } from './thread-message-send-listener'
 
 export const EMPTY_MESSAGES: readonly Message[] = []
 export const EMPTY_QUEUE: readonly QueuedTurnItem[] = []
@@ -51,7 +47,9 @@ interface ThreadMessagesState extends ThreadMessageHistory {
     attachments?: readonly MessageAttachment[],
     targetAgentIds?: readonly string[],
     diffReferences?: Readonly<SendMessageInput['diffReferences']>,
-    quote?: Message['quote']
+    quote?: Message['quote'],
+    screenContext?: Message['screenContext'],
+    signal?: AbortSignal
   ): Promise<string | null>
   steerQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<boolean>
   removeQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<void>
@@ -80,11 +78,8 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
     get().retainHistory(threadId)
     const tracker = loadTracker.begin(threadId)
 
-    if (!get().messagesByThread[threadId]) {
-      set((state) => ({
-        loadingByThread: { ...state.loadingByThread, [threadId]: true }
-      }))
-    }
+    if (!get().messagesByThread[threadId])
+      set((state) => ({ loadingByThread: { ...state.loadingByThread, [threadId]: true } }))
 
     try {
       const messages = await loadThreadMessagePages(daemon, threadId, tracker.controller.signal)
@@ -147,7 +142,9 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
     attachments,
     targetAgentIds,
     diffReferences,
-    quote
+    quote,
+    screenContext,
+    signal
   ) {
     set((state) => ({
       sendingByThread: { ...state.sendingByThread, [threadId]: true },
@@ -162,6 +159,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
         queuedItems?: QueuedTurnItem[]
       }>(daemon, `/api/threads/${threadId}/messages`, {
         method: 'POST',
+        signal,
         body: JSON.stringify({
           targetAgentId,
           ...(targetAgentIds && targetAgentIds.length > 0 ? { targetAgentIds } : {}),
@@ -169,6 +167,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
           ...(reasoningByAgentId ? { reasoningByAgentId } : {}),
           ...(attachments && attachments.length > 0 ? { attachments } : {}),
           ...(quote ? { quote } : {}),
+          ...(screenContext ? { screenContext } : {}),
           ...(diffReferences && diffReferences.length > 0 ? { diffReferences } : {})
         })
       })
@@ -197,9 +196,8 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
           sendingByThread
         }
       })
-      if (res.userMessage || res.queuedItems?.length) {
-        onUserMessageSent?.(threadId, res.userMessage?.createdAt ?? Date.now())
-      }
+      if (res.userMessage || res.queuedItems?.length)
+        notifyUserMessageSent(threadId, res.userMessage?.createdAt ?? Date.now())
       return res.userMessage?.id ?? res.queuedItems?.[0]?.id ?? null
     } catch (error) {
       set((state) => ({

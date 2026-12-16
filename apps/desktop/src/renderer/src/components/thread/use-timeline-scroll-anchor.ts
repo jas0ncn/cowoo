@@ -9,21 +9,17 @@ import { readCursor, setActiveThreadBottomState, useReadThrough } from '@/state/
 import { useThreadStatusStore } from '@/state/thread-status-store'
 import { computeEntryUnreadSnapshot, type EntryUnreadSnapshot } from './thread-unread-snapshot'
 import { UNREAD_ANCHOR_TOP_GAP_PX, useTimelineDriftPin } from './use-timeline-drift-pin'
+import {
+  stableTimelineMetrics,
+  findTimelineRowIndex,
+  type TimelineRowRef,
+  type TimelineScrollMetrics
+} from './timeline-scroll-metrics'
 
 export { UNREAD_ANCHOR_TOP_GAP_PX }
 export const BOTTOM_THRESHOLD_PX = 80
 
-export type TimelineRowRef = readonly { readonly id: string }[]
-
-export function findTimelineRowIndex(rows: readonly TimelineRowRef[], messageId: string): number {
-  return rows.findIndex((row) => row.some((entry) => entry.id === messageId))
-}
-
-export interface TimelineScrollMetrics {
-  readonly scrollTop: number
-  readonly clientHeight: number
-  readonly awayFromBottom: boolean
-}
+export { findTimelineRowIndex, type TimelineRowRef, type TimelineScrollMetrics }
 
 interface UseTimelineScrollAnchorParams {
   readonly threadId: string | null
@@ -77,13 +73,8 @@ export function useTimelineScrollAnchor({
     const atBottom = !awayFromBottom
     setActiveThreadBottomState(threadId, atBottom, settledRef.current)
     onAutoFollowChange(settledRef.current && atBottom && !driftLockedMirrorRef.current)
-    setMetrics((prev) =>
-      prev.scrollTop === el.scrollTop &&
-      prev.clientHeight === clientHeight &&
-      prev.awayFromBottom === awayFromBottom
-        ? prev
-        : { scrollTop: el.scrollTop, clientHeight, awayFromBottom }
-    )
+    const next = { scrollTop: el.scrollTop, clientHeight, awayFromBottom }
+    setMetrics((prev) => stableTimelineMetrics(prev, next))
   }, [onAutoFollowChange, scrollRef, threadId])
 
   const { driftLockedRef, anchorRowIndexRef, lockToRow, pinAnchorRow, releaseDriftLock } =
@@ -111,7 +102,7 @@ export function useTimelineScrollAnchor({
   useLayoutEffect(() => {
     if (!historyReady || !pendingJump || pendingJump.threadId !== threadId) return
     const { messageId, offset } = pendingJump
-    const idx = findTimelineRowIndex(rows, messageId)
+    const idx = messageId === null ? rows.length : findTimelineRowIndex(rows, messageId)
     if (idx < 0 || !useComposerDiffRefsStore.getState().consumeMessageJump(pendingJump)) return
     if (settleFrameRef.current !== null) {
       cancelAnimationFrame(settleFrameRef.current)
@@ -123,7 +114,10 @@ export function useTimelineScrollAnchor({
     setSettled(true)
     cancelQuote.current?.()
     const container = scrollRef.current
-    if (container && offset !== undefined) {
+    if (messageId === null) {
+      onAutoFollowChange(true)
+      virtualizer.scrollToEnd({ behavior: 'instant' })
+    } else if (container && offset !== undefined) {
       cancelQuote.current = toQuote(container, virtualizer, idx, messageId, offset)
     } else {
       virtualizer.scrollToIndex(idx, { align: 'center', behavior: 'instant' })
@@ -133,6 +127,7 @@ export function useTimelineScrollAnchor({
   }, [
     historyReady,
     pendingJump,
+    onAutoFollowChange,
     releaseDriftLock,
     rows,
     scrollRef,

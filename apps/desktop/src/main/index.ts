@@ -1,11 +1,6 @@
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
-import {
-  writeDiagnosticLog,
-  diagnosticErrorCode,
-  UiLanguageSchema,
-  type AppUpdateState
-} from '@cowoo/shared'
+import { writeDiagnosticLog, diagnosticErrorCode, UiLanguageSchema } from '@cowoo/shared'
 import { WindowsPrivateDataError } from '@cowoo/shared/windows-private-data'
 import {
   app,
@@ -41,6 +36,9 @@ import { registerNotificationIpc } from './notifications/register-notification-i
 import { registerStayAwakeIpc, StayAwakeController } from './stay-awake-controller.js'
 import { AppUpdaterController } from './updater/app-updater.js'
 import { UsageStatistics } from './usage-statistics.js'
+
+import { bootstrapScreenSnap } from './screen-snap/screen-snap-bootstrap.js'
+import { broadcastToDesktopWindows } from './screen-snap/auxiliary-window.js'
 
 declare const COWOO_APTABASE_APP_KEY: string
 
@@ -85,6 +83,10 @@ const usageStatistics = new UsageStatistics(
 )
 
 let mainWindow: BrowserWindow | null = null
+const { attachMainWindow: attachSnapMainWindow } = bootstrapScreenSnap(
+  () => mainWindow,
+  () => mainWindow ?? createMainWindow()
+)
 registerDaemonLogExport(() => mainWindow)
 registerFileManagerIpc(() => mainWindow, supervisor)
 registerHtmlBrowserIpc(() => mainWindow)
@@ -105,25 +107,9 @@ const browserViewManager = new BrowserViewManager(() => mainWindow, {
 const browserPolicyController = new BrowserPolicyController(() => mainWindow)
 
 function sendToMainWindow(channel: string, payload?: unknown): void {
-  const target = BrowserWindow.getFocusedWindow() ?? mainWindow
+  const target = mainWindow
   if (target && !target.isDestroyed()) {
     target.webContents.send(channel, payload)
-  }
-}
-
-function broadcastUpdateState(state: AppUpdateState): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send('cowoo:update-state', state)
-    }
-  }
-}
-
-function broadcastSystemResume(): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send('cowoo:system-resume')
-    }
   }
 }
 
@@ -134,7 +120,7 @@ const quitHandler = createDesktopQuitHandler(
 )
 const updater = new AppUpdaterController({
   settingsFile: join(app.getPath('userData'), 'update-settings.json'),
-  onStateChange: broadcastUpdateState,
+  onStateChange: (state) => broadcastToDesktopWindows('cowoo:update-state', state),
   onBeforeInstall: quitHandler.beforeInstall,
   onInstallFailure: quitHandler.onInstallFailure
 })
@@ -245,6 +231,7 @@ function createMainWindow(): BrowserWindow {
   })
 
   mainWindow = win
+  attachSnapMainWindow(win)
   return win
 }
 
@@ -306,6 +293,7 @@ ipcMain.handle('cowoo:set-language', async (_event, rawLanguage: unknown) => {
   }
   const activeLocale = await setMainUiLanguage(parsed.data)
   applyAppMenu()
+  broadcastToDesktopWindows('cowoo:language-changed', activeLocale)
   return activeLocale
 })
 
@@ -361,10 +349,10 @@ void app.whenReady().then(async () => {
 
   createMainWindow()
   updater.start()
-  stayAwake.attachPowerMonitor(powerMonitor, broadcastSystemResume)
+  stayAwake.attachPowerMonitor(powerMonitor, () => broadcastToDesktopWindows('cowoo:system-resume'))
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (!mainWindow) {
       createMainWindow()
     }
   })

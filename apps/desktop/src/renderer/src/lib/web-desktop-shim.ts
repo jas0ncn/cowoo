@@ -1,3 +1,4 @@
+import { createWebScreenSnapShim } from './web-screen-snap-shim'
 import {
   createInitialAppUpdateState,
   DaemonRuntimeInfoSchema,
@@ -28,6 +29,7 @@ export function installWebDesktopShimIfNeeded(): void {
   const platform = navigator.platform
   document.documentElement.classList.add('mac-full-screen')
   window.cowooDesktop = {
+    ...createWebScreenSnapShim(),
     platform: /mac/i.test(platform) ? 'darwin' : /win/i.test(platform) ? 'win32' : 'linux',
     async getDaemonConnection() {
       const response = await fetch('/__cowoo/daemon', { cache: 'no-store' })

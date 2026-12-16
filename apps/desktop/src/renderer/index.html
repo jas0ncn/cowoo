@@ -4,7 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cowoo</title>
+    <script>
+      const route = new URLSearchParams(location.search).get('window')
+      if (route?.startsWith('screen-snap-') || route === 'tcc-guide') {
+        document.documentElement.classList.add('transparent-window')
+      }
+    </script>
     <style>
+      html.transparent-window,
+      html.transparent-window body {
+        background: transparent !important;
+      }
+      html.transparent-window .bootstrap-loading-mark {
+        display: none;
+      }
       .workspace-loading-mark {
         display: grid;
         justify-items: center;

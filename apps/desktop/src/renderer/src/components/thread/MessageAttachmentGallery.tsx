@@ -13,11 +13,13 @@ import { splitFileName } from './file-attachment-meta'
 interface AttachmentThumbProps {
   readonly threadId: string
   readonly attachment: MessageImageAttachment
+  readonly label?: string
 }
 
-const AttachmentThumb = memo(function AttachmentThumb({
+export const AttachmentThumb = memo(function AttachmentThumb({
   threadId,
-  attachment
+  attachment,
+  label
 }: AttachmentThumbProps) {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
@@ -61,6 +63,9 @@ const AttachmentThumb = memo(function AttachmentThumb({
     }
   }, [daemon, threadId, attachment.id])
 
+  if (label && (missing || !url))
+    return <span className="truncate text-xs text-brand-text">{label}</span>
+
   if (missing) {
     return (
       <div className="flex size-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border bg-background/60 px-3 text-center">
@@ -85,8 +90,13 @@ const AttachmentThumb = memo(function AttachmentThumb({
       <button
         type="button"
         onClick={() => setPreviewOpen(true)}
-        className="block size-full overflow-hidden rounded-md border border-border bg-background/60 transition hover:opacity-95 focus-visible:outline-2 focus-visible:outline-ring"
+        className={
+          label
+            ? 'max-w-full truncate rounded-md border border-border px-2 py-0.5 text-xs text-brand-text hover:bg-brand-soft'
+            : 'block size-full overflow-hidden rounded-md border border-border bg-background/60 transition hover:opacity-95 focus-visible:outline-2 focus-visible:outline-ring'
+        }
       >
+        {label && <span>{label}</span>}
         <img
           src={url}
           alt={attachment.name}
@@ -96,7 +106,7 @@ const AttachmentThumb = memo(function AttachmentThumb({
               height: event.currentTarget.naturalHeight
             })
           }}
-          className="size-full object-cover"
+          className={label ? 'hidden' : 'size-full object-cover'}
         />
       </button>
       {previewOpen && size && (

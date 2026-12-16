@@ -1,3 +1,4 @@
+import type { ScreenSnapBridge, TccGuideBridge } from '@cowoo/shared'
 import type {
   AppUpdateState,
   BrowserCommandRequest,
@@ -30,6 +31,7 @@ import type {
   UsageEvent,
   UsageSettings
 } from '@cowoo/shared'
+import { screenSnapBridge, tccGuideBridge } from './screen-snap-bridge.js'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 export type LocalFileInspection =
@@ -53,6 +55,8 @@ export interface StayAwakeState {
 }
 
 export interface CowooDesktopBridge {
+  screenSnap: ScreenSnapBridge
+  tccGuide: TccGuideBridge
   platform: NodeJS.Platform
   getUserHomeDirectory(): Promise<string | null>
   getDaemonConnection(): Promise<DaemonRuntimeInfo>
@@ -137,6 +141,8 @@ export interface CowooDesktopBridge {
 
 const bridge: CowooDesktopBridge = {
   platform: process.platform,
+  screenSnap: screenSnapBridge,
+  tccGuide: tccGuideBridge,
   getUserHomeDirectory: () => ipcRenderer.invoke('cowoo:get-user-home-directory'),
   getDaemonConnection: () => ipcRenderer.invoke('cowoo:get-daemon-connection'),
   exportDaemonLog: () => ipcRenderer.invoke('cowoo:export-daemon-log'),

@@ -1,0 +1,63 @@
+html.transparent-window,
+html.transparent-window body {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.screen-snap-overlay {
+  transition: opacity 120ms ease-out;
+}
+
+.screen-snap-drag {
+  -webkit-app-region: drag;
+}
+
+.screen-snap-panel {
+  animation: screen-snap-appear 120ms ease-out;
+}
+
+@keyframes screen-snap-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-snap-panel {
+    animation: none;
+  }
+}
+
+.screen-snap-self-shake {
+  animation: screen-snap-self-shake 280ms ease-in-out;
+}
+
+@keyframes screen-snap-self-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes screen-snap-self-emphasis {
+  50% {
+    outline: 2px solid currentColor;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-snap-self-shake {
+    animation-name: screen-snap-self-emphasis;
+  }
+}

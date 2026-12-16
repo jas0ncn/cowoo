@@ -53,7 +53,7 @@ export const ComposerActivityDock = memo(function ComposerActivityDock({
   const pendingJump = useComposerDiffRefsStore((s) => s.pendingMessageJump)
 
   useLayoutEffect(() => {
-    if (!pendingJump || pendingJump.threadId !== threadId) return
+    if (!pendingJump?.messageId || pendingJump.threadId !== threadId) return
     const target = card.current?.querySelector(
       `[data-message-id="${CSS.escape(pendingJump.messageId)}"]`
     )

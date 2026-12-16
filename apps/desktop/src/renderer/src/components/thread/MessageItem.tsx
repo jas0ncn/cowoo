@@ -12,12 +12,12 @@ import { PendingMentionDelivery } from './PublishedMention'
 import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { SessionResumeRetry } from './SessionResumeRetry'
 import { MessageTurnStatus } from './MessageTurnStatus'
-import { MessageAttachmentGallery } from './MessageAttachmentGallery'
+import { MessageScreenContextChip } from './MessageScreenContextChip'
+import { MessageUserAttachments } from './MessageUserAttachments'
 import { MarkdownCommentChips } from './MarkdownCommentChips'
 import { MessageReplyLink } from './MessageReplyLink'
 import { MessageQuoteCard } from './MessageQuoteCard'
 import { MessageDiffRefCards } from './MessageDiffRefCards'
-import { MessageFileAttachments } from './MessageFileAttachments'
 import { useThreadMessageMarkdown } from './use-thread-message-markdown'
 
 interface MessageItemProps {
@@ -53,17 +53,11 @@ export const MessageItem = memo(function MessageItem({
   )
 
   if (userMarkdown) {
-    const attachments = message.attachments ?? []
-
     return (
       <div data-message-id={message.id} className="flex flex-col items-end gap-2 pt-2 pb-2.5">
-        <MessageAttachmentGallery threadId={message.threadId} attachments={attachments} />
-        <MessageFileAttachments
-          projectId={projectId}
-          threadId={message.threadId}
-          attachments={attachments}
-        />
+        <MessageUserAttachments projectId={projectId} message={message} />
         <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-brand-soft py-3 px-4 text-sm leading-relaxed text-foreground empty:hidden">
+          {message.screenContext && <MessageScreenContextChip message={message} />}
           {message.steerStatus && (
             <span className="text-xs text-muted-foreground" role="status">
               {t(

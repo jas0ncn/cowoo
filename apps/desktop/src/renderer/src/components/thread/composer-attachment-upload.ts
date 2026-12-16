@@ -5,12 +5,14 @@ import { hasDuplicateBasename } from './file-attachment-meta'
 export async function deleteAttachmentOrphans(
   daemon: DaemonRuntimeInfo,
   threadId: string,
-  ids: readonly string[]
+  ids: readonly string[],
+  signal?: AbortSignal
 ): Promise<void> {
   await Promise.all(
     ids.map((id) =>
       fetch(`http://${daemon.host}:${daemon.port}/api/threads/${threadId}/attachments/${id}`, {
         method: 'DELETE',
+        signal,
         headers: { Authorization: `Bearer ${daemon.token}` }
       }).catch(() => undefined)
     )
@@ -20,7 +22,8 @@ export async function deleteAttachmentOrphans(
 export async function uploadComposerAttachments(
   daemon: DaemonRuntimeInfo,
   threadId: string,
-  pending: readonly PendingComposerAttachment[]
+  pending: readonly PendingComposerAttachment[],
+  signal?: AbortSignal
 ): Promise<MessageAttachment[]> {
   if (pending.length === 0) return []
   const uploaded: MessageAttachment[] = []
@@ -34,6 +37,7 @@ export async function uploadComposerAttachments(
         `http://${daemon.host}:${daemon.port}/api/threads/${threadId}/attachments?${params}`,
         {
           method: 'POST',
+          signal,
           headers: {
             Authorization: `Bearer ${daemon.token}`,
             'Content-Type': item.mimeType
@@ -53,7 +57,8 @@ export async function uploadComposerAttachments(
     await deleteAttachmentOrphans(
       daemon,
       threadId,
-      uploaded.map((item) => item.id)
+      uploaded.map((item) => item.id),
+      signal ? AbortSignal.timeout(1500) : undefined
     )
     throw error
   }

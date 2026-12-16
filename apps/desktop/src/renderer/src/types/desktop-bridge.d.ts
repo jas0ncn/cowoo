@@ -1,3 +1,4 @@
+import type { ScreenSnapBridge, TccGuideBridge } from '@cowoo/shared'
 import type {
   AppUpdateState,
   BrowserCommandRequest,
@@ -52,6 +53,8 @@ export interface StayAwakeState {
 }
 
 export interface CowooDesktopBridge {
+  screenSnap: ScreenSnapBridge
+  tccGuide: TccGuideBridge
   platform: NodeJS.Platform
   getUserHomeDirectory(): Promise<string | null>
   getDaemonWebSocketUrl?(): string
