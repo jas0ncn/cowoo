@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 import {
   configuredEngineExecutable,
   createDefaultEngineCliSettings,
+  engineCompatibilityIssue,
   type EngineCliSettings,
   type EngineKind,
   type AllEngineCliSettings,
@@ -95,13 +96,15 @@ export async function probeInstalledEngine(
         signal
       )
     : null
+  const compatibilityIssue = engineCompatibilityIssue(engine, version)
   return {
     engine,
     transport,
     available:
       executablePath !== null &&
       (version !== null || engine.startsWith('custom:') || engine === 'acp_custom'),
-    supportsModelDiscovery: Boolean(models),
+    ...(compatibilityIssue && { compatibilityIssue }),
+    supportsModelDiscovery: Boolean(models) && !compatibilityIssue,
     executablePath,
     version
   }

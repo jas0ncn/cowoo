@@ -80,7 +80,7 @@ export function engineInstallSource(
       return { packageName: '@earendil-works/pi-coding-agent', bin: 'pi' }
     case 'opencode':
       return {
-        packageName: 'opencode-' + (platform === 'win32' ? 'windows' : 'darwin') + '-' + arch,
+        packageName: '@opencode/cli-' + (platform === 'win32' ? 'windows' : platform) + '-' + arch,
         bin: 'opencode',
         entry: 'bin/opencode' + exe
       }

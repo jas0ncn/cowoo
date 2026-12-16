@@ -27,6 +27,18 @@ vi.mock('./engine-download.js', async (importOriginal) => ({
 }))
 
 it.each([
+  ['darwin', 'arm64', '@opencode/cli-darwin-arm64', 'bin/opencode'],
+  ['darwin', 'x64', '@opencode/cli-darwin-x64', 'bin/opencode'],
+  ['win32', 'x64', '@opencode/cli-windows-x64', 'bin/opencode.exe']
+] as const)('installs OpenCode v2 CLI packages on %s %s', (platform, arch, packageName, entry) => {
+  expect(engineInstallSource('opencode', platform, arch)).toMatchObject({
+    packageName,
+    bin: 'opencode',
+    entry
+  })
+})
+
+it.each([
   ['win32', 'x64'],
   ['darwin', 'x64'],
   ['darwin', 'arm64']

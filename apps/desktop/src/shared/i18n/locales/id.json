@@ -626,6 +626,7 @@
     "engineModels": "{{name}} models",
     "engineModelsLoading": "Loading models…",
     "engineModelsEmpty": "No models found.",
+    "opencodeV1Warning": "OpenCode v1 tidak lagi didukung. Tingkatkan ke OpenCode v2 untuk menggunakannya dengan Cowoo.",
     "engineThinkingLevels": "Thinking levels",
     "engineThinkingUnavailable": "Not provided by engine",
     "engineUpdateAvailable": "Pembaruan tersedia: {{version}}",

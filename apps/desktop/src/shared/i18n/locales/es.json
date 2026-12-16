@@ -636,6 +636,7 @@
     "engineModels": "{{name}} models",
     "engineModelsLoading": "Loading models…",
     "engineModelsEmpty": "No models found.",
+    "opencodeV1Warning": "OpenCode v1 ya no es compatible. Actualiza a OpenCode v2 para usarlo con Cowoo.",
     "engineThinkingLevels": "Thinking levels",
     "engineThinkingUnavailable": "Not provided by engine",
     "engineUpdateAvailable": "Actualización disponible: {{version}}",

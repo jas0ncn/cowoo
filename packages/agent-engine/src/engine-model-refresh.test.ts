@@ -6,20 +6,46 @@ import { expect, it } from 'vitest'
 import { parseOpenCodeModels } from './acp/opencode-models.js'
 import { refreshEngineModels } from './engine-registry.js'
 
-it('reads OpenCode model variants as available thinking levels', () => {
+it('reads OpenCode v2 plain model IDs and ignores non-model lines', () => {
   const result = parseOpenCodeModels(
-    'provider/model\n{ "name": "Model", "variants": { "low": {}, "high": {} }, "limit": { "context": 128000 } }\nprovider/other\n{ "name": "Other", "variants": {} }\n'
+    'provider/model\nprovider/other\n\nmagpie/deepseek/deepseek-flash\nprovider/model\nnot a model\n'
   )
 
   expect(result.models).toEqual([
-    {
-      id: 'provider/model',
-      label: 'Model',
-      reasoningLevels: ['low', 'high'],
-      contextWindow: 128000
-    },
-    { id: 'provider/other', label: 'Other' }
+    { id: 'provider/model', label: 'provider/model' },
+    { id: 'provider/other', label: 'provider/other' },
+    { id: 'magpie/deepseek/deepseek-flash', label: 'magpie/deepseek/deepseek-flash' }
   ])
+})
+
+it('loads OpenCode v2 models with the plain models command', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-models-'))
+  const executable = join(directory, 'opencode.cjs')
+  try {
+    await writeFile(
+      executable,
+      `#!/usr/bin/env node
+const assert = require('node:assert/strict')
+assert.deepEqual(process.argv.slice(2), ['models'])
+console.log('provider/model\\nprovider/other')
+`
+    )
+    await chmod(executable, 0o755)
+    const catalog = await refreshEngineModels('opencode', {
+      ...createDefaultEngineCliSettings().opencode,
+      executableOverride: executable
+    })
+    expect(catalog).toEqual({
+      engine: 'opencode',
+      defaultModel: null,
+      models: [
+        { id: 'provider/model', label: 'provider/model' },
+        { id: 'provider/other', label: 'provider/other' }
+      ]
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 })
 
 it('loads the Cursor CLI model list and preserves the current model and parameterized IDs', async () => {

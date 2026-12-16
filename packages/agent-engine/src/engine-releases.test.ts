@@ -55,3 +55,14 @@ it('isolates release failures and skips missing and unsupported engines', async 
   expect(fetchRelease.mock.calls.flat().join(' ')).not.toMatch(/opencode|custom:test/)
   expect(agentEngine('opencode').latestVersion).toBeTypeOf('function')
 })
+
+it('checks OpenCode v2 releases through the v2 release manifest', async () => {
+  const fetchRelease = vi.fn(async (url: string) => {
+    expect(url).toBe('https://opencode.ai/update/api/latest/cli/npm')
+    return Response.json({ version: '2.5.1' })
+  })
+  vi.stubGlobal('fetch', fetchRelease)
+  await expect(checkEngineUpdates([probe('opencode', '1.19.6')])).resolves.toEqual([
+    { engine: 'opencode', installedVersion: '1.19.6', latestVersion: '2.5.1' }
+  ])
+})

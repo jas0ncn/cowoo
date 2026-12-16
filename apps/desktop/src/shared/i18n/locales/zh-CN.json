@@ -626,6 +626,7 @@
     "engineModels": "{{name}} 模型列表",
     "engineModelsLoading": "正在查询模型…",
     "engineModelsEmpty": "未查询到模型。",
+    "opencodeV1Warning": "不再支持 OpenCode v1。请升级到 OpenCode v2 后再与 Cowoo 一起使用。",
     "engineThinkingLevels": "思考级别",
     "engineThinkingUnavailable": "引擎未提供",
     "engineUpdateAvailable": "可升级到 {{version}}",

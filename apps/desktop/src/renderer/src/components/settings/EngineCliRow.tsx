@@ -17,6 +17,7 @@ import { FormField } from '@/components/ui/form-field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
+import { EngineCompatibilityWarning } from './EngineCompatibilityWarning'
 import { EngineOperationStatus } from './EngineOperationStatus'
 import { EngineOperationButton } from './EngineOperationButton'
 import { EngineVersionStatus } from './EngineVersionStatus'
@@ -117,6 +118,7 @@ export const EngineCliRow = memo(function EngineCliRow({
         />
       </div>
 
+      <EngineCompatibilityWarning probe={probe} />
       <EngineOperationStatus engine={probe.engine} />
       <FoldContent id={`${baseId}-settings`} open={expanded}>
         <div className="mt-2.5 -mx-4 space-y-3 border-t border-border/70 bg-muted/30 px-4 py-3">

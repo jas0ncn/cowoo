@@ -246,12 +246,25 @@ const EngineAuthTerminalReasonSchema = z.enum([
   'provider-interaction'
 ])
 
+export const EngineCompatibilityIssueSchema = z.enum(['opencode-v1'])
+export type EngineCompatibilityIssue = z.infer<typeof EngineCompatibilityIssueSchema>
+
+export function engineCompatibilityIssue(
+  engine: EngineKind,
+  version: string | null
+): EngineCompatibilityIssue | undefined {
+  if (engine !== 'opencode' || !version) return
+  const major = /\bv?(\d+)\.\d+\.\d+\b/i.exec(version)?.[1]
+  return major !== undefined && Number(major) < 2 ? 'opencode-v1' : undefined
+}
+
 export const EngineProbeStatusSchema = z.object({
   engine: EngineKindSchema,
   transport: TransportKindSchema,
   available: z.boolean(),
   executablePath: z.string().nullable(),
   version: z.string().nullable(),
+  compatibilityIssue: EngineCompatibilityIssueSchema.optional(),
   supportsModelDiscovery: z.boolean().optional(),
   supportsSignIn: z.boolean().optional(),
   signInMode: EngineSignInModeSchema.optional(),

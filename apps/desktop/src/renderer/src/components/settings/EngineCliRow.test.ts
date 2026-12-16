@@ -122,3 +122,21 @@ it.each([
 it('keeps the full path when there is no macOS home directory', () => {
   expect(render({ executablePath })).toContain(`title="${executablePath}">${executablePath}</p>`)
 })
+
+it('warns when OpenCode v1 is installed', () => {
+  const legacy = render({
+    engine: 'opencode',
+    transport: 'acp',
+    version: '1.19.6',
+    supportsModelDiscovery: false,
+    compatibilityIssue: 'opencode-v1'
+  })
+  expect(legacy).toContain('OpenCode v1 is no longer supported')
+  const current = render({
+    engine: 'opencode',
+    transport: 'acp',
+    version: '2.5.1',
+    supportsModelDiscovery: true
+  })
+  expect(current).not.toContain('OpenCode v1 is no longer supported')
+})

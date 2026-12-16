@@ -16,6 +16,10 @@ export function npmRelease(packageName: string) {
   return () => manifestVersion(`https://registry.npmjs.org/${packageName}/latest`)
 }
 
+export function opencodeRelease() {
+  return manifestVersion('https://opencode.ai/update/api/latest/cli/npm')
+}
+
 export async function cursorRelease() {
   // The official installer embeds the current build in its download URL.
   const script = await (await fetchRelease('https://cursor.com/install')).text()

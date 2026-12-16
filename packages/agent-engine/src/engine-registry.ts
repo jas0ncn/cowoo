@@ -20,7 +20,12 @@ import {
   refreshCodexModels,
   resolveCodexReasoning
 } from './codex/codex-models.js'
-import { antigravityRelease, cursorRelease, npmRelease } from './engine-releases.js'
+import {
+  antigravityRelease,
+  cursorRelease,
+  npmRelease,
+  opencodeRelease
+} from './engine-releases.js'
 import { refreshPiModels } from './pi-rpc/pi-models.js'
 import { resolveCliExecutable } from './resolve-cli-executable.js'
 import type { EngineNodeExecutableResolver } from './engine-adapter-contract.js'
@@ -68,7 +73,7 @@ const capabilities: Partial<
     models: { load: loadAgyCatalog, refresh: refreshAntigravityModels }
   },
   opencode: {
-    latestVersion: npmRelease('opencode-ai'),
+    latestVersion: opencodeRelease,
     models: { refresh: refreshOpenCodeModels }
   },
   pi: {

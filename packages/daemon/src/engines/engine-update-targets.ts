@@ -34,7 +34,7 @@ function manualUpdateUrl(engine: EngineKind): string | undefined {
     case 'cursor':
       return 'https://cursor.com/docs/cli/installation'
     case 'opencode':
-      return 'https://opencode.ai/docs/cli/commands/#upgrade'
+      return 'https://opencode.ai/v2/docs'
   }
 }
 
