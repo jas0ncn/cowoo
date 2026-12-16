@@ -46,6 +46,32 @@ it('avoids infinite loops on cyclic symlinks during search', async () => {
   }
 })
 
+it('searches symlinked git repositories inside a non-git workspace by path', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'cowoo-mention-symlink-'))
+  const root = join(base, 'workspace')
+  const repo = join(base, 'adk-server-go')
+  const workspace = { root, mounts: [{ name: 'workspace', path: root, isGit: false }] }
+  try {
+    await mkdir(join(root, 'repos'), { recursive: true })
+    await mkdir(join(repo, 'internal', 'services', 'agentossource'), { recursive: true })
+    execFileSync('git', ['init', '-q'], { cwd: repo })
+    await writeFile(join(repo, 'internal', 'services', 'agentossource', 'source.go'), '')
+    await symlink(repo, join(root, 'repos', 'adk-server-go'), 'dir')
+
+    const matches = await searchMentionPaths(workspace, 'internal/services/agentos')
+    expect(matches).toContainEqual({
+      kind: 'folder',
+      path: 'workspace/repos/adk-server-go/internal/services/agentossource'
+    })
+    expect(matches).toContainEqual({
+      kind: 'file',
+      path: 'workspace/repos/adk-server-go/internal/services/agentossource/source.go'
+    })
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
 it('respects root, nested, and negated gitignore rules inside git repositories', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cowoo-mention-gitignore-'))
   const workspace = { root, mounts: [{ name: 'repo', path: root, isGit: true }] }

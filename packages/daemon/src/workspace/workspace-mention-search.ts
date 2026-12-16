@@ -15,7 +15,15 @@ const execFileAsync = promisify(execFile)
 
 type WorkspaceMount = Workspace['mounts'][number]
 
-const skipTraversal = new Set(['node_modules', '.pnpm', '.next', '.venv', '__pycache__'])
+const skipTraversal = new Set([
+  'node_modules',
+  '.pnpm',
+  '.pnpm-store',
+  '.next',
+  '.venv',
+  '__pycache__',
+  '.worktrees'
+])
 const MAX_SEARCH_DEPTH = 12
 const MAX_VISITED_DIRS = 500
 const GIT_LS_MAX_BUFFER = 16 * 1024 * 1024
@@ -117,6 +125,7 @@ async function searchFallbackMount(
   if (folders.length >= limit && files.length >= limit) return
   const dirs = [{ path: mount.name, directory: mount.path, depth: 0 }]
   const visited = new Set<string>()
+  const nestedRepos: Array<{ name: string; path: string }> = []
   for (let i = 0; i < dirs.length; i++) {
     signal?.throwIfAborted()
     const dir = dirs[i]!
@@ -124,24 +133,55 @@ async function searchFallbackMount(
     if (!real || visited.has(real)) continue
     visited.add(real)
     const entries = await readdir(dir.directory, { withFileTypes: true }).catch(() => [])
+    if (query && entries.some((entry) => entry.name === '.git')) {
+      nestedRepos.push({ name: dir.path, path: dir.directory })
+      continue
+    }
     for (const entry of entries.toSorted((a, b) => a.name.localeCompare(b.name))) {
       if (entry.name === '.git' || (dir.depth === 0 && excludedNames?.has(entry.name))) continue
       if (excludedNames && entry.isSymbolicLink()) continue
       const path = posix.join(dir.path, entry.name)
       const absolute = join(dir.directory, entry.name)
+      const info = entry.isSymbolicLink() ? await stat(absolute).catch(() => null) : entry
       if (
         query &&
-        entry.isDirectory() &&
+        info?.isDirectory() &&
         !skipTraversal.has(entry.name) &&
         dir.depth < MAX_SEARCH_DEPTH &&
         visited.size + dirs.length - i <= MAX_VISITED_DIRS
       )
         dirs.push({ path, directory: absolute, depth: dir.depth + 1 })
       if (!matchesQuery(path, entry.name, query, singleMountName)) continue
-      const info = entry.isSymbolicLink() ? await stat(absolute).catch(() => null) : entry
       if (info?.isDirectory() && folders.length < limit) folders.push({ kind: 'folder', path })
       if (info?.isFile() && files.length < limit) files.push({ kind: 'file', path })
-      if (folders.length === limit && files.length === limit) return
+      if (folders.length === limit && files.length === limit) break
+    }
+  }
+  if (nestedRepos.length > 0) {
+    const results = await Promise.all(
+      nestedRepos.map(async (repo) => {
+        const gitFiles = await listGitFiles(repo.path, signal)
+        if (gitFiles === null) return null
+        const repoFolders: WorkspaceMention[] = []
+        const repoFiles: WorkspaceMention[] = []
+        collectGitMountMentions(
+          repo,
+          gitFiles,
+          query,
+          singleMountName,
+          repoFolders,
+          repoFiles,
+          limit
+        )
+        return { folders: repoFolders, files: repoFiles }
+      })
+    )
+    for (const result of results) {
+      if (!result) continue
+      const folderRoom = Math.max(0, limit - folders.length)
+      const fileRoom = Math.max(0, limit - files.length)
+      if (folderRoom > 0) folders.push(...result.folders.slice(0, folderRoom))
+      if (fileRoom > 0) files.push(...result.files.slice(0, fileRoom))
     }
   }
 }
