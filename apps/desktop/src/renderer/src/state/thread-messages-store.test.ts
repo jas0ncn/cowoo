@@ -712,7 +712,6 @@ it('hides duration-only completed turns on reload while retaining visible activi
 
   const groups = groupTimelineMessages(messageOrder(messages), new Set(['pending']))
   expect(groups.map((group) => group.map(({ id }) => id))).toEqual([
-    ['stopped'],
     ['failed'],
     ['command'],
     ['pending'],

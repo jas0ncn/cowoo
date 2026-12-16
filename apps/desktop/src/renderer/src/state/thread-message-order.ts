@@ -71,8 +71,9 @@ export function groupTimelineMessages(
       if (entry.status === 'streaming') {
         if (includeLiveAgentTurns || !isLiveAgentTurn(entry)) live.push([entry])
       } else if (
-        entry.status !== 'done' ||
-        (!publishedTurns.has(entry.id) &&
+        entry.status === 'error' ||
+        (entry.status === 'done' &&
+          !publishedTurns.has(entry.id) &&
           (!entry.isSilentTurn || pendingHandoffSources?.has(entry.id)))
       )
         groups.push([entry])

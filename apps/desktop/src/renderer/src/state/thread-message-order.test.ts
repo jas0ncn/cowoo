@@ -155,4 +155,37 @@ describe('thread-message-order', () => {
       ['notice-close']
     ])
   })
+
+  it('hides aborted turn anchors while keeping their published messages visible', () => {
+    const messages: Message[] = [
+      makeMessage({
+        id: 'user-1',
+        senderType: 'user',
+        senderAgentId: null,
+        content: 'Review this',
+        createdAt: 1000,
+        completedAt: 1000
+      }),
+      makeMessage({
+        id: 'stopped',
+        senderAgentId: 'core',
+        turnAnchor: true,
+        status: 'aborted',
+        activity: makeActivity({ commands: 2 }),
+        createdAt: 1100,
+        completedAt: 1900
+      }),
+      makeMessage({
+        id: 'partial',
+        senderAgentId: 'core',
+        turnId: 'stopped',
+        content: 'Partial result',
+        createdAt: 1500,
+        completedAt: 1500
+      })
+    ]
+
+    const rows = groupTimelineMessages(messageOrder(messages))
+    expect(rows.map((row) => row.map((entry) => entry.id))).toEqual([['user-1'], ['partial']])
+  })
 })
