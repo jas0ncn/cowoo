@@ -122,7 +122,7 @@ export function MentionPickerPopover({
               onClick={() => onSelect(option)}
               className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left aria-selected:bg-accent"
             >
-              <span className="grid size-4 shrink-0 place-items-center text-muted-foreground">
+              <span className="grid size-6 shrink-0 place-items-center text-muted-foreground">
                 {option.kind === 'agent' ? (
                   <AgentAvatar agent={option.agent} className="size-6" />
                 ) : option.kind === 'session' && option.meta?.archived ? (
