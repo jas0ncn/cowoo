@@ -11,6 +11,19 @@ export function usableWindow(entry?: SnapWindow) {
   return entry && !entry.win.isDestroyed() ? entry.win : undefined
 }
 
+export function watchSnapRenderer(win: BrowserWindow, discard: () => void) {
+  const contents = win.webContents
+  win.on('unresponsive', discard)
+  contents.on('render-process-gone', discard)
+  contents.on('did-start-loading', () => {
+    if (win.isVisible()) discard()
+  })
+  // Only this auxiliary window's main frame can invalidate its cached ready state.
+  contents.ipc.on('cowoo:screen-snap-renderer-failed', (event) => {
+    if (!win.isDestroyed() && event.senderFrame === contents.mainFrame) discard()
+  })
+}
+
 export type ScreenSnapWindows = Pick<
   ScreenSnapWindowManager,
   | 'getOverlayBounds'

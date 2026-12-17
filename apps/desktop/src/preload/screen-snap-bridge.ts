@@ -33,6 +33,7 @@ function navigationListener(channel: string) {
 
 export const screenSnapBridge: ScreenSnapBridge = {
   getState: () => invoke('screen-snap-get-state'),
+  rendererFailed: () => ipcRenderer.send('cowoo:screen-snap-renderer-failed'),
   registerSession: (id, session) => invoke('screen-snap-register-session', { id, session }),
   syncRecentActivity: (activity) => invoke('screen-snap-sync-activity', activity),
   recallSession: (threadId) => invoke('screen-snap-recall', threadId),

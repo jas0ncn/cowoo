@@ -12,7 +12,7 @@ import {
   type ScreenSnapRect,
   type ScreenSnapScrollPreview
 } from '@cowoo/shared'
-import { usableWindow, type SnapWindow } from './screen-snap-native-window.js'
+import { usableWindow, watchSnapRenderer, type SnapWindow } from './screen-snap-native-window.js'
 import { ScreenSnapScrollToolbar } from './screen-snap-scroll-toolbar.js'
 import { createAuxiliaryWindow } from './auxiliary-window.js'
 import { withScreenSnapDeadline } from './screen-snap-deadline.js'
@@ -112,11 +112,7 @@ export class ScreenSnapWindowManager {
       event.preventDefault()
       close()
     })
-    win.on('unresponsive', discard)
-    win.webContents.on('render-process-gone', discard)
-    win.webContents.on('did-start-loading', () => {
-      if (win.isVisible()) discard()
-    })
+    watchSnapRenderer(win, discard)
     if (overlay) {
       this.overlayWindow = entry
       win.setIgnoreMouseEvents(true)

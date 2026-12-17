@@ -41,6 +41,7 @@ export type ScreenSnapRead = { threadId: string; at: number; messageId: string }
 
 export interface ScreenSnapBridge {
   getState(): Promise<ScreenSnapSessionState>
+  rendererFailed(): void
   registerSession(id: number, session: ScreenSnapRecentSession): Promise<void>
   syncRecentActivity(activity: ScreenSnapActivity[]): Promise<void>
   recallSession(threadId: string): Promise<void>

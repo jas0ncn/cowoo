@@ -9,6 +9,12 @@ import { installWebDesktopShimIfNeeded } from './lib/web-desktop-shim.js'
 import { useUiShellStore } from './state/ui-shell-store.js'
 import './styles/app.css'
 
+// An uncaught React error unmounts the tree without terminating the Electron renderer.
+function onSnapRenderError(error: unknown) {
+  window.cowooDesktop?.screenSnap.rendererFailed()
+  window.reportError(error)
+}
+
 const container = document.getElementById('root')
 
 if (container) {
@@ -19,8 +25,8 @@ if (container) {
   import.meta.hot?.dispose(() => stopFullScreenSync?.())
 
   const route = new URLSearchParams(location.search).get('window')
-  const auxiliary =
-    route === 'screen-snap-overlay' || route === 'screen-snap-panel' || route === 'tcc-guide'
+  const snapWindow = route === 'screen-snap-overlay' || route === 'screen-snap-panel'
+  const auxiliary = snapWindow || route === 'tcc-guide'
   const offLanguage = auxiliary
     ? window.cowooDesktop?.screenSnap.onLanguage((locale) => {
         document.documentElement.lang = locale
@@ -30,7 +36,7 @@ if (container) {
   import.meta.hot?.dispose(() => offLanguage?.())
   const { language, setLanguage } = useUiShellStore.getState()
   await setLanguage(language)
-  createRoot(container).render(
+  createRoot(container, snapWindow ? { onUncaughtError: onSnapRenderError } : undefined).render(
     <I18nextProvider i18n={rendererI18n}>
       <LucideProvider strokeWidth={1.5}>
         {auxiliary ? (

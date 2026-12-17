@@ -30,7 +30,11 @@ const point = { x: 400, y: 250 }
 
 class TestWindow extends EventEmitter {
   private bounds = { x: 0, y: 0, width: 1, height: 1 }
-  webContents = Object.assign(new EventEmitter(), { send: vi.fn() })
+  webContents = Object.assign(new EventEmitter(), {
+    send: vi.fn(),
+    ipc: new EventEmitter(),
+    mainFrame: {}
+  })
   destroyed = false
   visible = false
   focused = false
@@ -161,6 +165,29 @@ it.each(['hide', 'closed', 'render-process-gone', 'unresponsive'])(
     manager.dispose()
   }
 )
+
+it('discards an unmounted panel and waits for a fresh renderer before enabling input', async () => {
+  const { manager, overlay, panel, ready } = fixtures()
+  ready()
+  await vi.waitFor(() => expect(overlay.isVisible()).toBe(true))
+  const channel = 'cowoo:screen-snap-renderer-failed'
+  panel.webContents.ipc.emit(channel, { senderFrame: {} })
+  expect(panel.isVisible()).toBe(true)
+  panel.webContents.ipc.emit(channel, { senderFrame: panel.webContents.mainFrame })
+  expect(panel.isDestroyed()).toBe(true)
+  expect(overlay.isVisible()).toBe(false)
+  expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true)
+  expect(unregister).toHaveBeenCalledExactlyOnceWith('Escape')
+
+  manager.showPicker(display, point, true, false)
+  const replacement = windows.get('screen-snap-panel')!
+  expect(replacement).not.toBe(panel)
+  expect(replacement.isVisible()).toBe(false)
+  manager.rendererReady(replacement as unknown as BrowserWindow)
+  await vi.waitFor(() => expect(overlay.isVisible()).toBe(true))
+  expect(replacement.isVisible()).toBe(true)
+  manager.dispose()
+})
 
 it('keeps Escape armed with scrolling passthrough and intercepts only inside the toolbar', async () => {
   const { manager, overlay, ready } = fixtures()

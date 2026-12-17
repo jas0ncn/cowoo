@@ -45,12 +45,21 @@ export function createWebScreenSnapShim(): {
     state = { ...state, ...patch }
     states.emit(state)
   }
+  const close = () =>
+    update({
+      mode: 'idle',
+      stage: null,
+      selection: null,
+      submitting: null,
+      marqueeState: null
+    })
   let hover: Awaited<ReturnType<ScreenSnapBridge['hover']>> = null
   let sample = 0
   let submitId = 0
   return {
     screenSnap: {
       getState: async () => state,
+      rendererFailed: close,
       registerSession: async (_id, session) =>
         update({
           recentSessions: [
@@ -142,14 +151,7 @@ export function createWebScreenSnapShim(): {
           ...(state.mode !== 'repicking' && { stage: null, selection: null }),
           marqueeState: null
         }),
-      close: async () =>
-        update({
-          mode: 'idle',
-          stage: null,
-          selection: null,
-          submitting: null,
-          marqueeState: null
-        }),
+      close: async () => close(),
       beginSubmit: async () => {
         if (state.submitting || state.mode === 'idle') return null
         const id = ++submitId
