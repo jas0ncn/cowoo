@@ -17,6 +17,7 @@ import type { DistillationCoordinator } from '../agents/distillation-coordinator
 import type { ProjectRepository } from '../db/project-repository.js'
 import { getHandoffById } from '../coordinator/handoffs/handoff-dispatcher.js'
 import { listThreadMessagePage } from '../chat/messages/thread-message-store.js'
+import { retryTurnWrite } from '../coordinator/turns/turn-settlement.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
@@ -270,10 +271,11 @@ export function registerThreadRoutes(
     }
   })
 
-  app.post('/api/threads/:threadId/messages/:messageId/abort', (c) => {
-    return c.json({
-      aborted: turnRunner.abortTurn(c.req.param('threadId'), c.req.param('messageId'))
-    })
+  app.post('/api/threads/:threadId/messages/:messageId/abort', async (c) => {
+    const threadId = c.req.param('threadId')
+    const messageId = c.req.param('messageId')
+    const aborted = await retryTurnWrite(() => turnRunner.abortTurn(threadId, messageId))
+    return c.json({ aborted })
   })
 
   app.post('/api/threads/:threadId/abort', (c) => {

@@ -48,8 +48,10 @@ import { ThreadTurnQueue, type InternalQueuedTurn } from './thread-turn-queue.js
 import { prepareUserTurn, tryDispatchDistillCommand } from './prepare-user-turn.js'
 import { prepareUserMessage, publishUserMessage } from '../../chat/messages/record-user-message.js'
 import {
+  listStreamingTurnIds,
   reconcileStaleRunningThreads,
   reconcileStartupThreadStates,
+  reconcileStoppedTurn,
   settleThreadStatusWhenIdle,
   updateAndBroadcastThreadStatus
 } from './thread-status-reconciler.js'
@@ -125,13 +127,16 @@ export class ThreadTurnRunner {
   }
 
   abortTurn(threadId: string, messageId: string): boolean {
-    return abortActiveTurn(this.activeTurns.get(messageId), threadId)
+    const active = this.activeTurns.get(messageId)
+    if (active) return abortActiveTurn(active, threadId)
+    return reconcileStoppedTurn(this.deps, this.hosts.handoffHost, threadId, messageId)
   }
 
   abortThread(threadId: string): boolean {
     this.delivery.clear(threadId)
     let aborted = false
-    for (const id of this.activeTurns.keys()) aborted = this.abortTurn(threadId, id) || aborted
+    for (const id of listStreamingTurnIds(this.deps.db, threadId))
+      aborted = this.abortTurn(threadId, id) || aborted
     return aborted
   }
 

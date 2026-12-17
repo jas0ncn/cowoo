@@ -1,7 +1,9 @@
 import { isThreadArchived, type DaemonWsEvent, type ThreadStatus } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../../db/project-repository.js'
-import { withTransaction } from '../../db/row-mappers.js'
+import { rowToMessage, withTransaction, type MessageRow } from '../../db/row-mappers.js'
+import { broadcastSettledTurn } from './turn-settlement.js'
+import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
 import { isPidAlive, listLiveSiblingDaemons } from '../../server/daemon-runtime-file.js'
 
@@ -84,14 +86,83 @@ export function reconcileStaleRunningThreads(
   }
 }
 
+function streamingOwners(paths: CowooPaths) {
+  const siblings = listLiveSiblingDaemons(paths)
+  const siblingsByPid = new Map(siblings.map((sibling) => [sibling.pid, sibling.instanceId]))
+  const hasLegacySibling = siblings.some(({ instanceId }) => !instanceId)
+  return {
+    hasSiblings: siblings.length > 0,
+    hasLegacySibling,
+    isLive(id: string | null, pid: number | null) {
+      if (!id) return hasLegacySibling
+      if (!pid || pid === process.pid) return false
+      const siblingId = siblingsByPid.get(pid)
+      // A daemon can outlive its runtime file. A new instance at the same PID cannot own the old turn.
+      return siblingId ? siblingId === id : isPidAlive(pid)
+    }
+  }
+}
+
+export function listStreamingTurnIds(db: DatabaseSync, threadId: string): string[] {
+  const rows = db
+    .prepare(
+      "SELECT id FROM messages WHERE thread_id = ? AND turn_anchor = 1 AND status = 'streaming'"
+    )
+    .all(threadId) as { id: string }[]
+  return rows.map(({ id }) => id)
+}
+
+export function reconcileStoppedTurn(
+  deps: ThreadTurnRunnerDeps,
+  host: ThreadStatusReconcilerHost,
+  threadId: string,
+  messageId: string
+): boolean {
+  const { db, paths } = deps
+  const result = withTransaction(db, () => {
+    const row = db
+      .prepare(
+        `SELECT * FROM messages WHERE thread_id = ? AND id = ? AND sender_type = 'agent' AND turn_anchor = 1`
+      )
+      .get(threadId, messageId) as
+      | (MessageRow & {
+          streaming_owner_id: string | null
+          streaming_owner_pid: number | null
+        })
+      | undefined
+    if (!row) return
+    const aborted = row.status === 'streaming'
+    if (aborted) {
+      if (streamingOwners(paths).isLive(row.streaming_owner_id, row.streaming_owner_pid)) return
+      row.status = 'aborted'
+      row.completed_at ??= Date.now()
+      db.prepare(
+        `UPDATE messages SET status = 'aborted', completed_at = ?,
+         streaming_owner_id = NULL, streaming_owner_pid = NULL
+         WHERE thread_id = ? AND id = ? AND status = 'streaming'`
+      ).run(row.completed_at, threadId, messageId)
+    }
+    db.prepare('UPDATE messages SET turn_pending = 0 WHERE turn_id = ? AND turn_pending = 1').run(
+      messageId
+    )
+    const publications = db
+      .prepare('SELECT * FROM messages WHERE turn_id = ? ORDER BY created_at, rowid')
+      .all(messageId) as unknown as MessageRow[]
+    return { aborted, message: rowToMessage(row), publications }
+  })
+  if (!result) return false
+
+  broadcastSettledTurn(deps, result.message, result.publications)
+  reconcileStaleRunningThreads(host, [threadId])
+  return result.aborted
+}
+
 export function reconcileStartupThreadStates(
   host: ThreadStatusReconcilerHost,
   paths: CowooPaths
 ): void {
   withTransaction(host.db, () => {
-    const siblings = listLiveSiblingDaemons(paths)
-    const siblingsByPid = new Map(siblings.map((sibling) => [sibling.pid, sibling.instanceId]))
-    const hasLegacySibling = siblings.some(({ instanceId }) => !instanceId)
+    const { hasSiblings, hasLegacySibling, isLive } = streamingOwners(paths)
     const owners = host.db
       .prepare(
         `SELECT DISTINCT streaming_owner_id AS id, streaming_owner_pid AS pid
@@ -99,14 +170,9 @@ export function reconcileStartupThreadStates(
       )
       .all() as Array<{ id: string; pid: number }>
     const exitedOwners: Array<string | null> = owners
-      .filter(({ id, pid }) => {
-        const siblingId = siblingsByPid.get(pid)
-        if (siblingId) return siblingId !== id
-        // An older process can keep running after its runtime file has been replaced.
-        return pid === process.pid || !isPidAlive(pid)
-      })
+      .filter(({ id, pid }) => !isLive(id, pid))
       .map(({ id }) => id)
-    if (exitedOwners.length === owners.length && siblings.length === 0) {
+    if (exitedOwners.length === owners.length && !hasSiblings) {
       host.db
         .prepare(
           `UPDATE messages
