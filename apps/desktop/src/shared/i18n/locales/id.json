@@ -925,7 +925,20 @@
     "discardOnClose": "Tutup editor Agent dan buang perubahan yang belum disimpan?",
     "tabSkills": "Keterampilan"
   },
+  "screenSnapIntro": {
+    "badge": "Baru",
+    "ctaTry": "Coba {{shortcut}}",
+    "ctaEnablePermissions": "Aktifkan izin",
+    "ctaGotIt": "Mengerti",
+    "customizeShortcut": "Ubah pintasan",
+    "permissionsReady": "Aksesibilitas dan Perekaman Layar siap",
+    "permissionsHint": "Aktifkan Aksesibilitas dan Perekaman Layar untuk memilih elemen dan mengambil tangkapan layar"
+  },
   "welcome": {
+    "screenSnapTitle": "Pilih konten di layar dan tanyakan kepada agen",
+    "screenSnapBody": "Tekan {{shortcut}} di aplikasi apa pun untuk memilih elemen atau mengambil tangkapan layar bergulir. Balasan di jendela mini juga muncul di utas.",
+    "accessibilityDescription": "Pilih kartu dan elemen di aplikasi lain dengan tepat.",
+    "screenRecordingDescription": "Lampirkan tangkapan area pilihan atau tangkapan layar bergulir.",
     "name": "Selamat datang di Cowoo",
     "help": "Bantuan",
     "replay": "Lihat panduan",
@@ -958,6 +971,14 @@
     "permissionUnsupported": "Tidak didukung"
   },
   "welcomeScene": {
+    "snapApp": "Monitor API",
+    "snapToolbar": "Bilah alat",
+    "snapErrorCard": "API 403",
+    "snapPlaceholder": "Pilih lalu tanyakan",
+    "snapQuestion": "Apa ini?",
+    "snapAgent": "Pengembang · DM",
+    "snapAnswer": "Galat 403 karena VPN tidak aktif. Aktifkan VPN untuk terhubung lagi.",
+    "snapStep": "Langkah {{step}}",
     "thread": "Peninjauan alur masuk",
     "threads": "Utas",
     "agents": "Agen",

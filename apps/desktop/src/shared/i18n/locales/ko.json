@@ -925,7 +925,20 @@
     "discardOnClose": "Agent 편집기를 닫고 저장되지 않은 변경 사항을 버릴까요?",
     "tabSkills": "스킬"
   },
+  "screenSnapIntro": {
+    "badge": "새 기능",
+    "ctaTry": "{{shortcut}} 사용해 보기",
+    "ctaEnablePermissions": "권한 허용",
+    "ctaGotIt": "확인",
+    "customizeShortcut": "단축키 변경",
+    "permissionsReady": "손쉬운 사용 및 화면 기록 권한이 허용되었습니다",
+    "permissionsHint": "손쉬운 사용과 화면 기록을 허용하면 요소를 정확히 선택하고 캡처해 질문할 수 있습니다"
+  },
   "welcome": {
+    "screenSnapTitle": "화면에서 바로 선택하고 에이전트에게 질문하기",
+    "screenSnapBody": "어떤 앱에서든 {{shortcut}} 키를 누르고 마우스를 올려 요소를 선택하거나 스크롤 캡처를 하세요. 작은 창의 답변은 해당 대화에도 동기화됩니다.",
+    "accessibilityDescription": "다른 앱의 카드와 요소를 정확히 선택합니다.",
+    "screenRecordingDescription": "선택 영역이나 스크롤 화면을 캡처해 질문에 첨부합니다.",
     "name": "Cowoo에 오신 것을 환영합니다",
     "help": "도움말",
     "replay": "가이드 보기",
@@ -958,6 +971,14 @@
     "permissionUnsupported": "지원 안 함"
   },
   "welcomeScene": {
+    "snapApp": "API 모니터",
+    "snapToolbar": "도구 막대",
+    "snapErrorCard": "API 403",
+    "snapPlaceholder": "화면에서 선택해 질문하기",
+    "snapQuestion": "이게 뭔가요?",
+    "snapAgent": "개발 · 개인 채팅",
+    "snapAnswer": "VPN이 꺼져 있어 403 오류가 발생했습니다. VPN을 켜세요.",
+    "snapStep": "{{step}}단계",
     "thread": "로그인 검토",
     "threads": "스레드",
     "agents": "에이전트",

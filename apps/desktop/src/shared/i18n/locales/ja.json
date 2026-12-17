@@ -925,7 +925,20 @@
     "discardOnClose": "Agent エディターを閉じて未保存の変更を破棄しますか？",
     "tabSkills": "スキル"
   },
+  "screenSnapIntro": {
+    "badge": "新機能",
+    "ctaTry": "{{shortcut}} を試す",
+    "ctaEnablePermissions": "権限を許可",
+    "ctaGotIt": "了解",
+    "customizeShortcut": "ショートカットを変更",
+    "permissionsReady": "アクセシビリティと画面収録は許可済みです",
+    "permissionsHint": "アクセシビリティと画面収録を許可すると、要素を選択して画像付きで質問できます"
+  },
   "welcome": {
+    "screenSnapTitle": "画面の内容を選んで、エージェントに質問",
+    "screenSnapBody": "どのアプリでも {{shortcut}} を押して、ポインターで要素を選択したり、スクロール撮影したりできます。小窓に届く回答はスレッドにも同期されます。",
+    "accessibilityDescription": "他のアプリのカードや要素を正確に選択できます。",
+    "screenRecordingDescription": "選択範囲やスクロール画面の画像を添えて質問できます。",
     "name": "Cowoo へようこそ",
     "help": "ヘルプ",
     "replay": "ガイドを見る",
@@ -958,6 +971,14 @@
     "permissionUnsupported": "非対応"
   },
   "welcomeScene": {
+    "snapApp": "API モニター",
+    "snapToolbar": "ツールバー",
+    "snapErrorCard": "API 403",
+    "snapPlaceholder": "画面から選んで質問",
+    "snapQuestion": "これは何？",
+    "snapAgent": "開発 · DM",
+    "snapAnswer": "VPN がオフのため 403 が発生しました。オンにしてください。",
+    "snapStep": "ステップ {{step}}",
     "thread": "ログイン機能のレビュー",
     "threads": "スレッド",
     "agents": "エージェント",

@@ -188,6 +188,20 @@ Cowoo stays visually calm and focused with a three-region desktop layout:
 
 ## Screen Snap & Ask
 
+On macOS Desktop, the fifth welcome page demonstrates Screen Snap with the
+configured shortcut. It shows a user selecting an error card, asking a question
+and reading the reply in a mini window. The sixth page offers optional
+Accessibility and Screen Recording permissions. Each opens the corresponding
+system permission guide. Skipping or finishing onboarding also dismisses the
+introduction permanently.
+
+Existing users who have never tried Screen Snap see the same demonstration
+once, after the workspace has been clear of dialogs for 800 ms. They can try
+the picker immediately, grant missing permissions or jump to the shortcut
+setting. Closing the introduction or opening the picker prevents future prompts.
+With reduced motion, the demonstration shows the completed reply.
+Windows, Linux and standard Web Mode keep the five-page welcome flow.
+
 On macOS, press Option–Space from any app to open the Cowoo question capsule.
 Hover to preview a block such as a conversation row, paragraph, or control.
 For actions that appear only on hover, point at the visible button before

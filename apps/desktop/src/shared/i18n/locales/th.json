@@ -925,7 +925,20 @@
     "discardOnClose": "ปิดตัวแก้ไข Agent และละทิ้งการเปลี่ยนแปลงที่ยังไม่ได้บันทึกหรือไม่",
     "tabSkills": "ทักษะ"
   },
+  "screenSnapIntro": {
+    "badge": "ใหม่",
+    "ctaTry": "ลองใช้ {{shortcut}}",
+    "ctaEnablePermissions": "เปิดสิทธิ์",
+    "ctaGotIt": "เข้าใจแล้ว",
+    "customizeShortcut": "ปรับแต่งปุ่มลัด",
+    "permissionsReady": "การช่วยการเข้าถึงและการบันทึกหน้าจอพร้อมใช้งาน",
+    "permissionsHint": "เปิดการช่วยการเข้าถึงและการบันทึกหน้าจอเพื่อเลือกองค์ประกอบและจับภาพหน้าจอ"
+  },
   "welcome": {
+    "screenSnapTitle": "เลือกเนื้อหาบนหน้าจอแล้วถามเอเจนต์ได้ทันที",
+    "screenSnapBody": "กด {{shortcut}} ในแอปใดก็ได้ แล้ววางเมาส์เพื่อเลือกองค์ประกอบหรือจับภาพหน้าจอแบบเลื่อน ดูคำตอบในหน้าต่างเล็กและในเธรดเดียวกัน",
+    "accessibilityDescription": "เลือกการ์ดและองค์ประกอบในแอปอื่นได้อย่างแม่นยำ",
+    "screenRecordingDescription": "แนบภาพพื้นที่ที่เลือกหรือภาพหน้าจอแบบเลื่อนไปกับคำถาม",
     "name": "ยินดีต้อนรับสู่ Cowoo",
     "help": "วิธีใช้",
     "replay": "ดูคู่มือ",
@@ -958,6 +971,14 @@
     "permissionUnsupported": "ไม่รองรับ"
   },
   "welcomeScene": {
+    "snapApp": "ตัวตรวจสอบ API",
+    "snapToolbar": "แถบเครื่องมือ",
+    "snapErrorCard": "API 403",
+    "snapPlaceholder": "เลือกเนื้อหาแล้วถาม",
+    "snapQuestion": "นี่คืออะไร",
+    "snapAgent": "นักพัฒนา · แชทส่วนตัว",
+    "snapAnswer": "เกิดข้อผิดพลาด 403 เพราะปิด VPN อยู่ เปิด VPN เพื่อเชื่อมต่ออีกครั้ง",
+    "snapStep": "ขั้นตอนที่ {{step}}",
     "thread": "ตรวจสอบการเข้าสู่ระบบ",
     "threads": "เธรด",
     "agents": "เอเจนต์",

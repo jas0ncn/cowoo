@@ -949,7 +949,20 @@
     "discardOnClose": "Закрыть редактор Agent и отменить несохранённые изменения?",
     "tabSkills": "Навыки"
   },
+  "screenSnapIntro": {
+    "badge": "Новинка",
+    "ctaTry": "Попробовать {{shortcut}}",
+    "ctaEnablePermissions": "Дать доступ",
+    "ctaGotIt": "Понятно",
+    "customizeShortcut": "Изменить сочетание",
+    "permissionsReady": "Универсальный доступ и запись экрана включены",
+    "permissionsHint": "Включите универсальный доступ и запись экрана для выбора элементов и создания снимков"
+  },
   "welcome": {
+    "screenSnapTitle": "Спросите агента о том, что на экране",
+    "screenSnapBody": "В любом приложении нажмите {{shortcut}}, наведите курсор на элемент или сделайте снимок с прокруткой. Ответ появится в мини-окне и в беседе.",
+    "accessibilityDescription": "Точный выбор карточек и элементов в других приложениях.",
+    "screenRecordingDescription": "Прикладывайте снимки выделенной области или снимки с прокруткой.",
     "name": "Добро пожаловать в Cowoo",
     "help": "Справка",
     "replay": "Открыть руководство",
@@ -982,6 +995,14 @@
     "permissionUnsupported": "Не поддерживается"
   },
   "welcomeScene": {
+    "snapApp": "Монитор API",
+    "snapToolbar": "Инструменты",
+    "snapErrorCard": "API 403",
+    "snapPlaceholder": "Выберите и спросите",
+    "snapQuestion": "Что это?",
+    "snapAgent": "Разработка · Чат",
+    "snapAnswer": "Ошибка 403 из-за отключённого VPN. Включите его для доступа.",
+    "snapStep": "Шаг {{step}}",
     "thread": "Проверка входа",
     "threads": "Ветки обсуждения",
     "agents": "Агенты",

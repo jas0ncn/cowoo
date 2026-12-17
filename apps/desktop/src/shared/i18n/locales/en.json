@@ -925,7 +925,20 @@
     "discardOnClose": "Close this agent editor and discard unsaved changes?",
     "tabSkills": "Skills"
   },
+  "screenSnapIntro": {
+    "badge": "New",
+    "ctaTry": "Try {{shortcut}}",
+    "ctaEnablePermissions": "Enable permissions",
+    "ctaGotIt": "Got it",
+    "customizeShortcut": "Customize shortcut",
+    "permissionsReady": "Accessibility and Screen Recording ready",
+    "permissionsHint": "Enable Accessibility and Screen Recording to snap elements and capture screenshots"
+  },
   "welcome": {
+    "screenSnapTitle": "Snap anything on screen, ask an agent",
+    "screenSnapBody": "Press {{shortcut}} in any app to snap elements or capture scrolling screenshots, get replies in a mini window, and sync straight to your thread.",
+    "accessibilityDescription": "Snap precisely to cards and elements inside external apps.",
+    "screenRecordingDescription": "Capture selected regions or scrolling screenshots to ask with context.",
     "name": "Welcome to Cowoo",
     "help": "Help",
     "replay": "View guide",
@@ -958,6 +971,14 @@
     "permissionUnsupported": "Unsupported"
   },
   "welcomeScene": {
+    "snapApp": "API Monitor",
+    "snapToolbar": "Toolbar",
+    "snapErrorCard": "API 403",
+    "snapPlaceholder": "Snap anything to ask",
+    "snapQuestion": "What is this?",
+    "snapAgent": "Developer · DM",
+    "snapAnswer": "403 caused by inactive VPN tunnel. Turn it on to recover.",
+    "snapStep": "Step {{step}}",
     "thread": "Login review",
     "threads": "Threads",
     "agents": "Agents",

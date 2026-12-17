@@ -925,7 +925,20 @@
     "discardOnClose": "关闭 Agent 编辑页并放弃未保存的更改？",
     "tabSkills": "Skills"
   },
+  "screenSnapIntro": {
+    "badge": "新功能",
+    "ctaTry": "立即试试 {{shortcut}}",
+    "ctaEnablePermissions": "去开启权限",
+    "ctaGotIt": "知道了",
+    "customizeShortcut": "自定义快捷键",
+    "permissionsReady": "辅助功能与屏幕录制已就绪",
+    "permissionsHint": "开启辅助功能与屏幕录制后，可精准吸附并截图提问"
+  },
   "welcome": {
+    "screenSnapTitle": "随时吸住屏幕内容，直接问智能体",
+    "screenSnapBody": "在任意应用中按 {{shortcut}} 唤起，悬停吸附元素或框选长截图，原地小窗回复并同步到对应会话。",
+    "accessibilityDescription": "用于精准吸附外部应用内的卡片与内容元素。",
+    "screenRecordingDescription": "用于截取选区画面或滚动长截图并附带提问。",
     "name": "欢迎使用 Cowoo",
     "help": "帮助",
     "replay": "查看指南",
@@ -958,6 +971,14 @@
     "permissionUnsupported": "不支持"
   },
   "welcomeScene": {
+    "snapApp": "接口监控",
+    "snapToolbar": "工具栏",
+    "snapErrorCard": "API 403",
+    "snapPlaceholder": "选一块内容，直接提问",
+    "snapQuestion": "这是什么？",
+    "snapAgent": "开发 · 私聊",
+    "snapAnswer": "内网 VPN 未开启导致 403，开启后即可恢复。",
+    "snapStep": "第 {{step}} 步",
     "thread": "登录流程审查",
     "threads": "对话",
     "agents": "智能体",

@@ -595,6 +595,24 @@ For a local release, configure macOS signing and notarization in the repository 
 
 ## Screen Snap & Ask
 
+The macOS welcome flow and the one-time introduction share
+`ScreenSnapGuideScene`. A ResizeObserver aligns the simulated selection to
+the rendered toolbar and card. The 7.8-second loop pauses in hidden windows
+and uses a still frame for reduced motion. The renderer identifies the Web
+Mode shim by `getDaemonWebSocketUrl`, even on a Mac. Only development builds
+allow the explicit `?screenSnapGuide` preview in Web Mode.
+
+Main persists `introSeen` and `everUsed` in `userData/screen-snap-settings.json`.
+A saved target or dismissed accessibility banner implies prior use in legacy
+files without either flag. The renderer mirrors positive flags in local storage.
+The first non-idle transition records both flags independently of the renderer.
+The workspace must remain ready, idle and free of competing dialogs for 800 ms.
+The gate checks native TCC visibility before and after this interval and ignores
+its own browser occlusion lock after opening. Permission rows refresh on focus
+and every 750 ms. A mounted dialog host waits 180 ms after dismissal before
+invoking the picker. Main accepts this request only from its trusted main
+frame while idle. The panel retains its existing repick behavior.
+
 Electron Main owns the global shortcut, macOS permission checks, and the transparent
 selection overlay, floating conversation, and TCC guide windows. A Swift helper
 communicates over NDJSON. It finds the frontmost third-party window before

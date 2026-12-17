@@ -937,7 +937,20 @@
     "discardOnClose": "¿Cerrar el editor del Agent y descartar los cambios sin guardar?",
     "tabSkills": "Habilidades"
   },
+  "screenSnapIntro": {
+    "badge": "Novedad",
+    "ctaTry": "Probar {{shortcut}}",
+    "ctaEnablePermissions": "Dar permisos",
+    "ctaGotIt": "Entendido",
+    "customizeShortcut": "Personalizar atajo",
+    "permissionsReady": "Accesibilidad y grabación de pantalla activadas",
+    "permissionsHint": "Activa Accesibilidad y Grabación de pantalla para seleccionar elementos y hacer capturas"
+  },
   "welcome": {
+    "screenSnapTitle": "Selecciona la pantalla y pregunta a un agente",
+    "screenSnapBody": "Pulsa {{shortcut}} en cualquier app para seleccionar elementos o hacer capturas con desplazamiento. Recibe respuestas en una miniventana y en el hilo.",
+    "accessibilityDescription": "Selecciona con precisión tarjetas y elementos de otras apps.",
+    "screenRecordingDescription": "Adjunta capturas de un área o de toda una página al desplazarte.",
     "name": "Te damos la bienvenida a Cowoo",
     "help": "Ayuda",
     "replay": "Ver guía",
@@ -970,6 +983,14 @@
     "permissionUnsupported": "No compatible"
   },
   "welcomeScene": {
+    "snapApp": "Monitor de API",
+    "snapToolbar": "Herramientas",
+    "snapErrorCard": "API 403",
+    "snapPlaceholder": "Selecciona y pregunta",
+    "snapQuestion": "¿Qué es esto?",
+    "snapAgent": "Desarrollo · MD",
+    "snapAnswer": "Error 403 porque la VPN está desactivada. Actívala para volver a conectar.",
+    "snapStep": "Paso {{step}}",
     "thread": "Revisión del inicio de sesión",
     "threads": "Hilos",
     "agents": "Agentes",
