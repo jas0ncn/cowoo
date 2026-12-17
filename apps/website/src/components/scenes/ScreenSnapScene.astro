@@ -1,0 +1,103 @@
+---
+import Avatar from '../Avatar.astro'
+import Icon from '../Icon.astro'
+import { TEAM_MEMBER_NAMES } from '../../agents'
+import { useAppStrings } from '../../i18n/app-strings'
+import { graphemeCount, useTranslations } from '../../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const a = useAppStrings(locale)
+const agent = TEAM_MEMBER_NAMES.product[2]
+const app = a('welcomeScene.snapApp')
+const target = a('welcomeScene.snapErrorCard')
+const question = t('scene.snap.ask')
+const trace = 'M0 58 L16 56 25 42 34 52 48 49 59 54 70 26 78 44 89 47 99 39 107 42 121 12 131 36 149 42 163 33 175 43 193 37 208 51 224 45 239 18 250 42 268 31 282 44 308 37 328 50 348 36 369 40 380 27 400 54'
+---
+
+<div class="scene snap-scene" aria-hidden="true">
+  <div class="snap-stage" data-reveal>
+    <div class="panel snap-monitor">
+      <div class="snap-titlebar">
+        <span class="snap-lights"><i></i><i></i><i></i></span>
+        <b>{app}</b>
+      </div>
+      <div class="snap-target">
+        <div class="snap-fault">
+          <strong>403 Forbidden</strong>
+          <code>GET /v1/projects</code>
+        </div>
+        <span class="snap-vpn">{t('scene.snap.vpn')}</span>
+        <span class="snap-outline">
+          <span class="snap-label"><Icon name="check" />{app} · {target}</span>
+        </span>
+        <svg class="snap-pointer" viewBox="0 0 24 24">
+          <path d="M3 2v18l5.4-5 4.2 7 3.3-1.9-4.3-7.1H19Z"></path>
+        </svg>
+      </div>
+      <div class="snap-history">
+        <svg viewBox="0 0 400 80" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="snap-fill" x2="0" y2="1">
+              <stop stop-color="currentColor" stop-opacity=".22" />
+              <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M0 10h400M0 40h400M0 70h400" stroke="var(--border)" stroke-dasharray="4 4" />
+          <path d={trace + 'V80H0Z'} fill="url(#snap-fill)" />
+          <path d={trace} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        </svg>
+      </div>
+    </div>
+    <div class="snap-keys"><kbd>⌥</kbd><kbd>Space</kbd></div>
+
+    <div class="snap-action">
+      <div class="panel snap-capsule">
+        <span class="snap-chip"><Icon name="frame" />{app} · {target}<Icon name="x" /></span>
+        <div class="snap-row">
+          <Avatar tone="orange" /><b>{agent}</b><Icon name="chev-down" />
+          <span class="snap-question" style={`--n: ${graphemeCount(question, locale)}`}>{question}</span>
+          <Icon name="rotate-ccw" />
+          <span class="w-send"><Icon name="arrow-up" /></span>
+          <Icon name="x" />
+        </div>
+      </div>
+
+      <div class="panel snap-chat">
+        <div class="snap-chat-title">
+          <Icon name="x" />
+          <span class="snap-person">
+            <span class="snap-avatar">
+              <Avatar tone="orange" />
+              <Avatar tone="orange" activity="working" />
+            </span>
+            <b>{agent}</b> · {t('mock.project')} <Icon name="chev-down" />
+          </span>
+          <Icon name="arrow-up-right" />
+        </div>
+        <div class="snap-exchange">
+          <div class="snap-ask">
+            <span class="snap-chip"><Icon name="frame" />{app} · {target}</span>
+            <p>{question}</p>
+          </div>
+          <p class="snap-answer">{t('scene.snap.answer')}</p>
+        </div>
+        <div class="snap-row">
+          <Icon name="crosshair" />
+          <Icon name="frame" />
+          <span>{a('screenSnap.followUp')}</span>
+          <span class="w-send"><Icon name="arrow-up" /></span>
+        </div>
+      </div>
+
+      <div class="snap-sync">
+        <Icon name="check" />
+        <span>{t('scene.snap.synced')}</span>
+      </div>
+    </div>
+  </div>
+</div>

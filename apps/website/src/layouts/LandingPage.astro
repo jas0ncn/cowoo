@@ -15,6 +15,7 @@ import BrowserScene from '../components/scenes/BrowserScene.astro'
 import GrowthScene from '../components/scenes/GrowthScene.astro'
 import ParallelScene from '../components/scenes/ParallelScene.astro'
 import ReviewScene from '../components/scenes/ReviewScene.astro'
+import ScreenSnapScene from '../components/scenes/ScreenSnapScene.astro'
 import TeamScene from '../components/scenes/TeamScene.astro'
 import { useTranslations } from '../i18n/messages'
 
@@ -70,6 +71,16 @@ const t = useTranslations(locale)
       paragraphs={[t('browser.p1'), t('browser.p2')]}
     >
       <BrowserScene locale={locale} />
+    </Story>
+    <Story
+      id="screen-snap"
+      flip
+      eyebrow={t('snap.eyebrow')}
+      title={t('snap.title')}
+      paragraphs={[t('snap.p1'), t('snap.p2')]}
+      note={t('snap.note')}
+    >
+      <ScreenSnapScene locale={locale} />
     </Story>
     <MoreGrid locale={locale} />
     <GetStarted locale={locale} />

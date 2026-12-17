@@ -113,6 +113,17 @@
 
   "scene.browser.ask": "把这个套餐和我们的对比一下",
 
+  "snap.eyebrow": "屏幕吸附提问",
+  "snap.title": "不用切换应用，<br>选中就能问。",
+  "snap.p1": "在任意应用中按 <kbd>⌥ Space</kbd> 或自定义快捷键，悬停吸附界面元素，或拖动框选区域。macOS 14 及以上版本还支持滚动长截图。",
+  "snap.p2": "选好项目里的智能体或会话，在浮窗里直接提问、查看回复。对话会同步到 Cowoo 主窗口，随时可以接着聊。",
+  "snap.note": "仅支持 macOS。你可以在系统设置中管理权限。Cowoo 在本机识别界面元素，发送时只附带你选中的内容。",
+
+  "scene.snap.vpn": "VPN 未开启",
+  "scene.snap.ask": "为什么报错？",
+  "scene.snap.answer": "内网 VPN 没开。连上公司 VPN，再试一次这个请求。",
+  "scene.snap.synced": "已同步到 Cowoo 会话",
+
   "more.title": "还有更多实用功能。",
   "more.auto.title": "自动化",
   "more.auto.body": "把定期要做的工作指派给某位队友。比如让运营每周发送一份汇总，或让审查员每天早上汇总待处理的 PR。",
@@ -153,6 +164,8 @@
   "faq.who.a": "智能体工作时，Cowoo 会记录它改了哪些行，你自己的修改则单独记录。在 Cowoo 之外所做的改动会显示为未归属。",
   "faq.learn.q": "智能体学到的东西存在哪里？",
   "faq.learn.a": "保存在你 Mac 上的 Markdown 笔记里，位于项目文件夹之外。你可以随时查看和编辑；即使给队友换了引擎，笔记依然跟着它。",
+  "faq.snap.q": "屏幕吸附提问需要哪些权限？",
+  "faq.snap.a": "开启「辅助功能」后，Cowoo 可以吸附应用内的元素并读取可见文字。开启「屏幕录制」后，可以附上截图提问。你可以在 macOS 系统设置中按需授权，两项都不开也能用文字提问。",
 
   "windows.title": "Windows 预览版",
   "downloads.about": "Cowoo 让不同的 AI 编程智能体在同一个桌面工作区协作。",

@@ -113,6 +113,17 @@
 
   "scene.browser.ask": "compare this plan with ours",
 
+  "snap.eyebrow": "Screen Snap",
+  "snap.title": "Ask without<br>switching apps.",
+  "snap.p1": "Press <kbd>⌥ Space</kbd> or your own shortcut in any app. Hover to snap to an element, drag to select an area, or capture a scrolling page on macOS 14 or later.",
+  "snap.p2": "Choose a project agent or thread. Ask in the floating window and read the reply right there. The conversation syncs to the main Cowoo window.",
+  "snap.note": "macOS only. You control access in System Settings. Cowoo detects elements locally and attaches only your selection when you send.",
+
+  "scene.snap.vpn": "VPN off",
+  "scene.snap.ask": "Why did this fail?",
+  "scene.snap.answer": "The VPN is off. Connect to the company VPN and try the request again.",
+  "scene.snap.synced": "Synced to your chat in Cowoo",
+
   "more.title": "And everything in between.",
   "more.auto.title": "Automations",
   "more.auto.body": "Assign recurring work to a specific teammate. For example, have Operations send a weekly digest, or your reviewer summarize open pull requests each morning.",
@@ -153,6 +164,8 @@
   "faq.who.a": "Cowoo records which agent edited which lines while it works, and keeps your own edits separate. Changes made outside Cowoo show up as unattributed.",
   "faq.learn.q": "Where do agents keep what they learn?",
   "faq.learn.a": "In Markdown notes on your Mac, outside your project folders. You can read and edit them, and they stay with the teammate if you switch its engine.",
+  "faq.snap.q": "Which permissions does Screen Snap need?",
+  "faq.snap.a": "Accessibility lets Cowoo snap to elements and read visible text. Screen Recording lets you attach screenshots. You can grant either permission in macOS System Settings or ask a text question with both turned off.",
 
   "windows.title": "Windows preview",
   "downloads.about": "Cowoo brings AI coding agents together in a shared desktop workspace.",

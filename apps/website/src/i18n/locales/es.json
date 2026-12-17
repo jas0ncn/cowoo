@@ -113,6 +113,17 @@
 
   "scene.browser.ask": "compara este plan con el nuestro",
 
+  "snap.eyebrow": "Seleccionar y preguntar",
+  "snap.title": "Pregunta sin<br>cambiar de app.",
+  "snap.p1": "Pulsa <kbd>⌥ Space</kbd> o tu propio atajo en cualquier app. Sitúa el cursor sobre un elemento para seleccionarlo o arrastra para marcar un área. En macOS 14 o posterior también puedes capturar una página al desplazarte.",
+  "snap.p2": "Elige un agente o un hilo del proyecto. Pregunta y lee la respuesta en una ventana flotante. La conversación se sincroniza con la ventana principal de Cowoo.",
+  "snap.note": "Solo en macOS. Tú controlas los permisos en Ajustes del Sistema. Cowoo detecta los elementos en tu Mac y solo adjunta lo que seleccionas al enviar.",
+
+  "scene.snap.vpn": "VPN inactiva",
+  "scene.snap.ask": "¿Por qué falla?",
+  "scene.snap.answer": "La VPN está desactivada. Conéctate a la VPN de la empresa y repite la solicitud.",
+  "scene.snap.synced": "Sincronizado con tu chat en Cowoo",
+
   "more.title": "Y todo lo demás.",
   "more.auto.title": "Automatizaciones",
   "more.auto.body": "Asigna el trabajo recurrente a un miembro concreto del equipo. Por ejemplo, haz que Operaciones envíe un resumen semanal o que tu agente de revisión resuma cada mañana las pull requests abiertas.",
@@ -153,6 +164,8 @@
   "faq.who.a": "Cowoo registra qué agente editó qué líneas mientras trabaja y mantiene tus propias ediciones aparte. Los cambios hechos fuera de Cowoo aparecen sin atribuir.",
   "faq.learn.q": "¿Dónde guardan los agentes lo que aprenden?",
   "faq.learn.a": "En notas Markdown en tu Mac, fuera de las carpetas de tu proyecto. Puedes leerlas y editarlas, y se quedan con el miembro del equipo si le cambias el motor.",
+  "faq.snap.q": "¿Qué permisos se necesitan para preguntar sobre la pantalla?",
+  "faq.snap.a": "Accesibilidad permite seleccionar elementos y leer el texto visible. Grabación de pantalla permite adjuntar capturas. Puedes conceder cada permiso por separado en Ajustes del Sistema de macOS. Sin ellos también puedes preguntar por escrito.",
 
   "windows.title": "Vista previa para Windows",
   "downloads.about": "Cowoo reúne agentes de programación con IA en un espacio de trabajo de escritorio compartido.",

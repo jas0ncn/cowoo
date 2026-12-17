@@ -113,6 +113,17 @@
 
   "scene.browser.ask": "bandingkan dengan paket kita",
 
+  "snap.eyebrow": "Pilih dari layar",
+  "snap.title": "Bertanya tanpa<br>berpindah aplikasi.",
+  "snap.p1": "Tekan <kbd>⌥ Space</kbd> atau pintasan pilihan Anda di aplikasi apa pun. Arahkan kursor untuk memilih elemen atau seret untuk menandai area. Di macOS 14 atau lebih baru, Anda juga bisa mengambil tangkapan layar sambil menggulir.",
+  "snap.p2": "Pilih agen atau utas proyek. Ajukan pertanyaan dan baca balasannya di jendela mengambang. Percakapan tersinkron dengan jendela utama Cowoo.",
+  "snap.note": "Khusus macOS. Atur izin di Pengaturan Sistem. Cowoo mendeteksi elemen di Mac dan hanya melampirkan bagian yang Anda pilih saat mengirim pesan.",
+
+  "scene.snap.vpn": "VPN mati",
+  "scene.snap.ask": "Kenapa gagal?",
+  "scene.snap.answer": "VPN belum aktif. Hubungkan ke VPN kantor, lalu ulangi permintaan tadi.",
+  "scene.snap.synced": "Tersinkron dengan obrolan Cowoo",
+
   "more.title": "Dan masih banyak lagi.",
   "more.auto.title": "Otomatisasi",
   "more.auto.body": "Tetapkan pekerjaan berulang ke rekan satu tim tertentu. Misalnya, minta Operasional mengirim ringkasan mingguan, atau peninjau Anda merangkum pull request yang masih terbuka setiap pagi.",
@@ -153,6 +164,8 @@
   "faq.who.a": "Cowoo mencatat agen mana yang mengedit baris mana saat bekerja, dan memisahkan edit Anda sendiri. Perubahan yang dibuat di luar Cowoo ditampilkan sebagai tanpa atribusi.",
   "faq.learn.q": "Di mana agen menyimpan apa yang mereka pelajari?",
   "faq.learn.a": "Dalam catatan Markdown di Mac Anda, di luar folder proyek. Anda dapat membaca dan mengeditnya, dan catatan itu tetap menyertai rekan satu tim meski Anda mengganti mesinnya.",
+  "faq.snap.q": "Izin apa yang diperlukan untuk bertanya dari layar?",
+  "faq.snap.a": "Aksesibilitas memungkinkan Cowoo memilih elemen dan membaca teks yang terlihat. Perekaman Layar memungkinkan Anda melampirkan tangkapan layar. Berikan izin sesuai kebutuhan di Pengaturan Sistem macOS. Tanpa kedua izin ini pun Anda bisa bertanya lewat teks.",
 
   "windows.title": "Pratinjau Windows",
   "downloads.about": "Cowoo menyatukan agen AI untuk pengodean di satu ruang kerja desktop.",

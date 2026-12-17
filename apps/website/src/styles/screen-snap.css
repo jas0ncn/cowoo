@@ -1,0 +1,433 @@
+/* Keep the permission note at full contrast, even in light mode. */
+#screen-snap .note {
+  opacity: 1;
+}
+#screen-snap .copy kbd {
+  color: var(--foreground);
+  white-space: nowrap;
+  font-size: 0.85em;
+}
+@media (max-width: 440px) {
+  #screen-snap {
+    scroll-margin-top: 28px;
+  }
+}
+.snap-scene {
+  container-type: inline-size;
+  background:
+    radial-gradient(ellipse at 85% 10%, var(--brand-soft), transparent 75%), var(--sidebar);
+}
+.snap-stage {
+  position: relative;
+  width: min(100%, 650px);
+  margin: auto;
+  --ink: color-mix(in srgb, var(--muted-foreground) 75%, var(--foreground));
+  --edge: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --highlight: light-dark(
+    color-mix(in srgb, var(--brand-text) 80%, var(--foreground)),
+    color-mix(in srgb, var(--brand-text) 45%, var(--foreground))
+  );
+}
+.snap-stage .panel {
+  border-color: var(--edge);
+  border-radius: var(--r-xl);
+}
+.snap-monitor {
+  width: 85%;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.snap-titlebar,
+.snap-keys,
+.snap-lights,
+.snap-label,
+.snap-vpn,
+.snap-row,
+.snap-person,
+.snap-chat-title,
+.snap-sync {
+  display: flex;
+  align-items: center;
+}
+.snap-titlebar {
+  position: relative;
+  justify-content: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+  font-size: calc(14px * var(--ui-type-scale));
+}
+.snap-lights {
+  position: absolute;
+  left: 15px;
+  gap: 6px;
+}
+.snap-lights i,
+.snap-vpn::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--destructive);
+}
+.snap-lights i:nth-child(2) {
+  background: var(--status-attention);
+}
+.snap-lights i:last-child {
+  background: var(--status-ready);
+}
+.snap-keys {
+  position: absolute;
+  right: 0;
+  top: 4px;
+  gap: 5px;
+}
+.snap-keys kbd {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 3px;
+  border-radius: 9px;
+  background: var(--popover);
+  box-shadow: var(--shadow-sm);
+  font: 550 14px var(--font);
+}
+.snap-keys kbd:first-child {
+  font-size: 18px;
+}
+.snap-target {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 44px 16px 12px;
+  padding: 13px 16px;
+  border: 1px solid color-mix(in srgb, var(--destructive) 22%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--destructive) 5%, var(--card));
+}
+.snap-fault {
+  display: grid;
+  gap: 4px;
+}
+.snap-fault strong {
+  color: color-mix(in oklab, var(--destructive), var(--foreground));
+  font-weight: 650;
+}
+.snap-fault code {
+  font: calc(13px * var(--ui-type-scale)) var(--mono);
+  color: var(--ink);
+}
+.snap-vpn {
+  gap: 5px;
+  align-self: flex-start;
+  color: var(--ink);
+  font-size: calc(12px * var(--ui-type-scale));
+  font-weight: 550;
+}
+.snap-vpn::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+}
+.snap-outline {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 0 0 2px var(--brand);
+  border-radius: inherit;
+  background: var(--brand-soft);
+}
+.snap-label {
+  position: absolute;
+  left: -2px;
+  bottom: calc(100% + 5px);
+  gap: 4px;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: var(--brand);
+  color: var(--primary-foreground);
+  font-size: calc(12px * var(--ui-type-scale));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.snap-pointer {
+  position: absolute;
+  bottom: -6px;
+  right: 12%;
+  width: 24px;
+  fill: var(--foreground);
+  stroke: var(--background);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 2px var(--edge));
+}
+.snap-history {
+  padding: 4px 18px 18px;
+}
+.snap-history svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  color: var(--brand-text);
+}
+.snap-action {
+  display: grid;
+  position: relative;
+  grid-template-columns: 1fr clamp(280px, 58%, 362px);
+  margin-top: -96px;
+}
+.snap-capsule,
+.snap-chat {
+  grid-area: 1 / 2;
+  min-width: 0;
+  box-shadow: var(--shadow-floating);
+  background: var(--popover);
+}
+.snap-capsule {
+  grid-column: 1 / -1;
+  place-self: start center;
+  width: min(100%, 388px);
+  visibility: hidden;
+  padding: 10px 12px;
+}
+.snap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--highlight);
+  font-size: calc(12px * var(--ui-type-scale));
+  font-weight: 550;
+}
+.snap-row,
+.snap-chat-title {
+  gap: 10px;
+  font-size: calc(14px * var(--ui-type-scale));
+}
+.snap-row {
+  color: var(--ink);
+}
+.snap-row .ico,
+.snap-chat-title > .ico {
+  font-size: 16px;
+}
+.snap-capsule .snap-row {
+  margin-top: 7px;
+  gap: 6px;
+  color: var(--foreground);
+}
+.snap-stage .w-send {
+  margin-left: auto;
+}
+.snap-chat-title {
+  justify-content: space-between;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.snap-person {
+  gap: 5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.snap-person b {
+  color: var(--foreground);
+}
+.snap-avatar {
+  display: grid;
+}
+.snap-avatar .av {
+  grid-area: 1 / 1;
+}
+.snap-avatar [data-activity='working'] {
+  visibility: hidden;
+}
+.snap-exchange {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  line-height: 1.45;
+}
+.snap-ask,
+.snap-answer {
+  padding: 8px 12px;
+  border-radius: var(--r-xl);
+}
+.snap-ask {
+  justify-self: end;
+  background: var(--brand-soft);
+}
+.snap-ask p {
+  margin-top: 4px;
+}
+.snap-answer {
+  justify-self: start;
+  max-width: 91%;
+  background: var(--muted);
+}
+.snap-chat .snap-row {
+  border-top: 1px solid var(--border);
+  padding: 10px 14px;
+}
+.snap-chat .w-send {
+  opacity: 0.45;
+}
+.snap-sync {
+  grid-area: 1 / 1;
+  align-self: end;
+  gap: 7px;
+  max-width: 204px;
+  padding: 0 14px 4px 2px;
+  font-size: calc(14px * var(--ui-type-scale));
+  font-weight: 500;
+  color: var(--ink);
+}
+.snap-sync .ico {
+  color: var(--highlight);
+  border-radius: 50%;
+  background: var(--brand-soft);
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+}
+@container (max-width: 450px) {
+  .snap-monitor {
+    width: 100%;
+  }
+  .snap-keys {
+    right: 10px;
+    top: 8px;
+  }
+  .snap-keys kbd {
+    height: 28px;
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .snap-keys kbd:first-child {
+    font-size: 14px;
+  }
+  .snap-history svg {
+    height: 56px;
+  }
+  .snap-action {
+    margin-top: -22px;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .snap-chat {
+    grid-column: 1;
+    width: min(100%, 352px);
+    justify-self: end;
+  }
+  .snap-sync {
+    grid-area: 2 / 1;
+    justify-self: center;
+    max-width: 100%;
+    padding: 0;
+  }
+  .snap-target {
+    margin-inline: 10px;
+    padding-inline: 10px;
+  }
+}
+@container (max-width: 350px) {
+  .snap-titlebar {
+    justify-content: start;
+    padding-left: 14px;
+  }
+  .snap-lights,
+  .snap-capsule .snap-row b {
+    display: none;
+  }
+  .snap-row,
+  .snap-chat-title {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .snap-exchange {
+    padding: 10px;
+  }
+}
+
+/* Play once on scroll. Without motion the selected card and the reply stay together. */
+@keyframes snap-press {
+  45% {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 3px var(--brand-soft);
+    border-color: var(--brand);
+  }
+}
+@keyframes snap-point {
+  from {
+    opacity: 0;
+    transform: translate(52px, 38px);
+  }
+  70% {
+    transform: none;
+  }
+  85% {
+    transform: scale(0.8);
+  }
+}
+@keyframes snap-capsule {
+  0%,
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.94) translateY(10px);
+  }
+  16%,
+  86% {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+}
+@keyframes snap-write {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+@keyframes snap-idle {
+  from {
+    visibility: hidden;
+  }
+}
+html.motion .snap-stage.is-visible {
+  .snap-keys kbd {
+    animation: snap-press 0.5s ease 0.85s;
+  }
+  .snap-pointer {
+    animation: snap-point 0.95s var(--ease-out) 1.15s backwards;
+  }
+  .snap-outline {
+    animation: label-in 0.35s ease-out 1.65s backwards;
+  }
+  .snap-capsule {
+    animation: snap-capsule 2.1s var(--ease-out) 2s;
+  }
+  .snap-question {
+    clip-path: inset(0);
+    animation: type 1s steps(var(--n), end) 2.4s backwards;
+  }
+  .snap-chat {
+    animation: pop 0.5s var(--ease-out) 4.05s backwards;
+  }
+  .snap-avatar [data-activity='working'] {
+    animation: snap-write 1s 4s;
+  }
+  .snap-avatar [data-activity='idle'] {
+    animation: snap-idle 0s 5s backwards;
+  }
+  .snap-answer {
+    animation: pop 0.5s var(--ease-out) 5s backwards;
+  }
+  .snap-sync {
+    animation: label-in 0.45s ease-out 5.35s backwards;
+  }
+}
