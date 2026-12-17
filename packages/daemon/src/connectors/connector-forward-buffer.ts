@@ -43,7 +43,7 @@ interface BufferedSeedEntry {
   readonly senderKey: string
   readonly seedMessages: NormalizedInboundMessage[]
   readonly seedMessageIds: Set<string>
-  readonly hasMergeForward: boolean
+  readonly isMedia: boolean
   attachmentCount: number
   timer: ReturnType<typeof setTimeout>
 }
@@ -75,7 +75,7 @@ function toStandaloneBatch(entry: BufferedSeedEntry): InboundDispatchBatch {
 }
 
 /**
- * Buffers text-less rich-media/merge_forward seeds briefly so an immediate follow-up
+ * Buffers media, forwarded messages and shared group cards briefly so an immediate follow-up
  * question merges into a single Cowoo user message and single Agent turn while preserving
  * strict FIFO ordering for unrelated messages.
  */
@@ -95,7 +95,10 @@ export class ConnectorForwardBuffer {
   }
 
   private classifySeedWaitMs(msg: NormalizedInboundMessage, isSlashCommand: boolean): number {
-    if (isSlashCommand || msg.text.trim().length > 0) return 0
+    if (isSlashCommand) return 0
+    // A shared card's text is generated metadata, not a user instruction.
+    if (msg.messageType === 'share_chat') return Math.max(0, this.mergeForwardWaitMs)
+    if (msg.text.trim().length > 0) return 0
     if (msg.messageType === 'merge_forward') return Math.max(0, this.mergeForwardWaitMs)
     if (msg.messageType && MEDIA_SEED_TYPES.has(msg.messageType) && msg.attachments.length > 0) {
       return Math.max(0, this.mediaSeedWaitMs)
@@ -158,13 +161,13 @@ export class ConnectorForwardBuffer {
     const waitMs = this.classifySeedWaitMs(msg, isSlashCommand)
 
     if (waitMs > 0) {
-      const isMergeForward = msg.messageType === 'merge_forward'
+      const isMedia = MEDIA_SEED_TYPES.has(msg.messageType ?? '')
       const lastAnchorIdx = this.findLastAnchorIndex(anchorKey)
       if (lastAnchorIdx !== -1) {
         const existing = this.entries[lastAnchorIdx]!
         const canAppendMedia =
-          !isMergeForward &&
-          !existing.hasMergeForward &&
+          isMedia &&
+          existing.isMedia &&
           existing.senderKey === senderKey &&
           existing.seedMessages.length < MAX_MERGED_MEDIA_SEEDS &&
           existing.attachmentCount + msg.attachments.length <= MAX_ATTACHMENTS_PER_MESSAGE
@@ -185,7 +188,7 @@ export class ConnectorForwardBuffer {
         senderKey,
         seedMessages: [msg],
         seedMessageIds: new Set([msg.messageId]),
-        hasMergeForward: isMergeForward,
+        isMedia,
         attachmentCount: msg.attachments.length,
         timer: undefined as unknown as ReturnType<typeof setTimeout>
       }

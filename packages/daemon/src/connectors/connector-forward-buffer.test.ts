@@ -33,6 +33,37 @@ afterEach(() => {
 })
 
 describe('connector-forward-buffer', () => {
+  it('keeps shared cards separate from adjacent cards and media and flushes in order', () => {
+    vi.useFakeTimers()
+    const onFlush = vi.fn()
+    const buffer = new ConnectorForwardBuffer({ onFlush })
+    const image = makeMsg({
+      messageType: 'image',
+      attachments: [{ kind: 'image', fileKey: 'img' }]
+    })
+    const card = makeMsg({
+      messageType: 'share_chat',
+      sharedChatId: 'oc_one',
+      text: '[Shared chat] (chat_id: oc_one)'
+    })
+    const next = makeMsg({
+      messageType: 'share_chat',
+      sharedChatId: 'oc_two',
+      text: '[Shared chat] (chat_id: oc_two)'
+    })
+    expect(buffer.ingest(image)).toEqual([])
+    expect(buffer.ingest(card)).toMatchObject([
+      { seedMessages: [image], mergedWithFollowup: false }
+    ])
+    expect(buffer.ingest(next)).toMatchObject([{ seedMessages: [card], mergedWithFollowup: false }])
+    expect(buffer.ingest(makeMsg({ ...image, messageId: 'om_next_image' }))).toMatchObject([
+      { seedMessages: [next], mergedWithFollowup: false }
+    ])
+    buffer.dispose()
+    vi.runAllTimers()
+    expect(onFlush).not.toHaveBeenCalled()
+  })
+
   it('dispatches plain text and slash commands at 0ms while buffering merge_forward (2000ms) and media (1200ms)', () => {
     vi.useFakeTimers()
     const flushed: InboundDispatchBatch[] = []

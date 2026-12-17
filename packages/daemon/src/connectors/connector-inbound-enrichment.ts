@@ -1,8 +1,9 @@
-import type {
-  BotCredentials,
-  ConnectorProviderAdapter,
-  NormalizedInboundAttachment,
-  NormalizedInboundMessage
+import {
+  formatSharedChat,
+  type BotCredentials,
+  type ConnectorProviderAdapter,
+  type NormalizedInboundAttachment,
+  type NormalizedInboundMessage
 } from '@cowoo/connector'
 import type { ConnectorAllowlistEntry, MessageAttachment } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
@@ -77,7 +78,11 @@ function lookupLocalParentMessage(
 
 function isUsableLocalContent(content: string): boolean {
   const trimmed = content.trim()
-  return trimmed.length > 0 && trimmed !== LEGACY_MERGE_FORWARD_PLACEHOLDER
+  return (
+    trimmed.length > 0 &&
+    trimmed !== LEGACY_MERGE_FORWARD_PLACEHOLDER &&
+    trimmed !== '[Shared chat]'
+  )
 }
 
 function formatQuotedBlock(quotedText: string, senderLabel?: string): string {
@@ -214,6 +219,22 @@ export async function enrichInboundMessageContent(input: {
   const seedTextBlocks: string[] = []
   const mergedSeedIds = new Set<string>()
 
+  async function resolveText(
+    message: Pick<NormalizedInboundMessage, 'text' | 'sharedChatId'>
+  ): Promise<string> {
+    const { sharedChatId } = message
+    if (!sharedChatId) return message.text.trim()
+    if (adapter?.getChatInfo && credentials) {
+      try {
+        const info = await adapter.getChatInfo(credentials, sharedChatId)
+        return formatSharedChat(sharedChatId, info.name)
+      } catch {
+        // The receiving bot may not belong to the shared group.
+      }
+    }
+    return formatSharedChat(sharedChatId)
+  }
+
   // Expand buffered seeds (for merged follow-ups, all seeds precede msg; for multi-media flush, extra seeds follow msg[0]).
   const precedingSeeds = mergedWithFollowup ? seedMessages : []
   const extraStandaloneSeeds = !mergedWithFollowup ? seedMessages.slice(1) : []
@@ -230,8 +251,9 @@ export async function enrichInboundMessageContent(input: {
       )
       if (expanded.text) seedTextBlocks.push(expanded.text)
       pushUniqueAttachments(attachments, seenAttachmentKeys, expanded.attachments)
-    } else if (seed.text.trim()) {
-      seedTextBlocks.push(seed.text.trim())
+    } else {
+      const text = await resolveText(seed)
+      if (text) seedTextBlocks.push(text)
     }
   }
 
@@ -240,7 +262,7 @@ export async function enrichInboundMessageContent(input: {
     pushUniqueAttachments(attachments, seenAttachmentKeys, extraSeed.attachments)
   }
 
-  let bodyText = msg.text.trim()
+  let bodyText = await resolveText(msg)
   if (msg.messageType === 'merge_forward') {
     const expanded = await resolveMergeForwardSeed(adapter, credentials, msg.messageId, resolveOpts)
     bodyText = expanded.text || bodyText || '[Merged and Forwarded Message]'
@@ -263,14 +285,15 @@ export async function enrichInboundMessageContent(input: {
           resolveOpts
         )
         if (resolvedParent) {
-          if (resolvedParent.text.trim()) {
+          const parentText = await resolveText(resolvedParent)
+          if (parentText) {
             const quoteSender =
               !resolvedParent.senderIsFallback && resolvedParent.senderLabel
                 ? resolvedParent.senderLabel
                 : resolvedParent.senderOpenId && resolvedParent.senderOpenId === msg.senderOpenId
                   ? 'your earlier message'
                   : undefined
-            quotedBlock = formatQuotedBlock(resolvedParent.text, quoteSender)
+            quotedBlock = formatQuotedBlock(parentText, quoteSender)
           }
           pushUniqueAttachments(attachments, seenAttachmentKeys, resolvedParent.attachments)
         }

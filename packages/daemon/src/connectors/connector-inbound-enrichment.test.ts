@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   FeishuApiError,
+  normalizeFeishuMessageEvent,
   type BotCredentials,
   type ConnectorProviderAdapter,
   type NormalizedInboundMessage
 } from '@cowoo/connector'
+import type { MessageOrigin } from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import { createUserMessage, insertMessageRow } from '../chat/messages/thread-message-store.js'
@@ -70,12 +72,14 @@ function setupDmHarness(forwardBufferOptions?: {
     addedAt: 1
   })
 
-  const sendUserMessage = vi.fn(() => ({
-    userMessage: null,
-    agentMessage: null,
-    agentMessages: [],
-    queuedItems: []
-  }))
+  const sendUserMessage = vi.fn(
+    (_input: { threadId: string; content: string; origin?: MessageOrigin }) => ({
+      userMessage: null,
+      agentMessage: null,
+      agentMessages: [],
+      queuedItems: []
+    })
+  )
 
   const downloadResource = vi.fn(
     async (
@@ -93,14 +97,16 @@ function setupDmHarness(forwardBufferOptions?: {
     })
   )
 
-  const resolveMessageContent = vi.fn(
-    async (_creds: BotCredentials, _messageId: string, _options?: unknown) => null
-  )
+  const resolveMessageContent = vi.fn<
+    NonNullable<ConnectorProviderAdapter['resolveMessageContent']>
+  >(async () => null)
+  const getChatInfo = vi.fn<NonNullable<ConnectorProviderAdapter['getChatInfo']>>(async () => ({}))
   const sendCard = vi.fn(async () => ({ externalMessageId: 'om_out_1' }))
 
   const adapter = {
     provider: 'feishu',
     sendCard,
+    getChatInfo,
     downloadResource,
     resolveMessageContent
   } as unknown as ConnectorProviderAdapter
@@ -160,12 +166,122 @@ function setupDmHarness(forwardBufferOptions?: {
     agentBot,
     router,
     sendUserMessage,
+    getChatInfo,
     downloadResource,
     resolveMessageContent,
     sendCard,
     dmMsg
   }
 }
+
+function sharedCard(botId: string) {
+  return normalizeFeishuMessageEvent(botId, {
+    sender: { sender_type: 'user', sender_id: { open_id: 'ou_owner', union_id: 'on_owner' } },
+    message: {
+      message_id: 'om_card',
+      chat_id: 'oc_dm_lead',
+      chat_type: 'p2p',
+      message_type: 'share_chat',
+      content: JSON.stringify({ chat_id: 'oc_shared' }),
+      create_time: '1700000000000'
+    }
+  })!
+}
+
+describe('inbound shared group cards', () => {
+  it.each([undefined, 'om_card'])(
+    'delivers one turn for an immediate follow-up (parent %s)',
+    async (parentId) => {
+      vi.useFakeTimers()
+      const h = setupDmHarness()
+      h.getChatInfo.mockResolvedValueOnce({ name: '  Design team  ' })
+      await h.router.handleInboundMessage(sharedCard(h.agentBot.id))
+      await vi.advanceTimersByTimeAsync(1_500)
+      expect(h.sendUserMessage).not.toHaveBeenCalled()
+      expect(h.getChatInfo).not.toHaveBeenCalled()
+      await h.router.handleInboundMessage(h.dmMsg({ parentId, text: 'Summarize the discussion.' }))
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(h.getChatInfo).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'oc_shared')
+      expect(h.resolveMessageContent).not.toHaveBeenCalled()
+      expect(h.sendUserMessage).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          content: '[Shared chat] Design team (chat_id: oc_shared)\n\nSummarize the discussion.',
+          origin: expect.objectContaining({
+            externalChatId: 'oc_dm_lead',
+            externalMessageId: 'om_dm_1'
+          })
+        })
+      )
+      h.database.close()
+    }
+  )
+
+  it('flushes the card with its ID on lookup failure and quotes it locally for a late reply', async () => {
+    vi.useFakeTimers()
+    const h = setupDmHarness()
+    h.getChatInfo.mockRejectedValueOnce(new Error('Access denied'))
+    await h.router.handleInboundMessage(sharedCard(h.agentBot.id))
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(1)
+    const sent = h.sendUserMessage.mock.calls[0]![0]
+    expect(sent.content).toBe('[Shared chat] (chat_id: oc_shared)')
+    insertMessageRow(
+      h.database.db,
+      createUserMessage(
+        sent.threadId,
+        h.manager.id,
+        sent.content,
+        1_700_000_000_000,
+        [],
+        [],
+        [h.manager.id],
+        sent.origin
+      )
+    )
+    await h.router.handleInboundMessage(h.dmMsg({ parentId: 'om_card', text: 'Which group?' }))
+    expect(h.resolveMessageContent).not.toHaveBeenCalled()
+    expect(h.getChatInfo).toHaveBeenCalledTimes(1)
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: '> [Replying to message]\n> [Shared chat] (chat_id: oc_shared)\n\nWhich group?'
+      })
+    )
+    h.database.close()
+  })
+
+  it('recovers a legacy placeholder from the remote parent and resolves the shared group name', async () => {
+    const h = setupDmHarness()
+    const thread = h.repository.getOrCreateDirectThread(h.project.id, h.manager.id)!
+    insertMessageRow(
+      h.database.db,
+      createUserMessage(
+        thread.id,
+        h.manager.id,
+        '[Shared chat]',
+        1_700_000_000_000,
+        [],
+        [],
+        [h.manager.id],
+        { provider: 'feishu', externalChatId: 'oc_dm_lead', externalMessageId: 'om_card' }
+      )
+    )
+    h.resolveMessageContent.mockResolvedValueOnce({
+      ...sharedCard(h.agentBot.id),
+      messageType: 'share_chat',
+      senderLabel: 'George'
+    })
+    h.getChatInfo.mockResolvedValueOnce({ name: 'Design team' })
+    await h.router.handleInboundMessage(h.dmMsg({ parentId: 'om_card', text: 'Any updates?' }))
+    expect(h.getChatInfo).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'oc_shared')
+    expect(h.sendUserMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content:
+          '> [Replying to George]\n> [Shared chat] Design team (chat_id: oc_shared)\n\nAny updates?'
+      })
+    )
+    h.database.close()
+  })
+})
 
 describe('connector inbound merge_forward, forward buffer, and parent_id enrichment', () => {
   it('merges merge_forward + immediate follow-up into 1 turn, suppresses duplicate quote, and marks unavailable images without Feishu spam', async () => {
