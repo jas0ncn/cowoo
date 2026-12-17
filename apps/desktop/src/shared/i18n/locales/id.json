@@ -907,6 +907,8 @@
     "modelLabel": "Model",
     "defaultModel": "Bawaan mesin",
     "searchModels": "Cari model",
+    "refreshModels": "Sinkronkan model",
+    "refreshModelsFailed": "Tidak dapat menyinkronkan model",
     "noModelsFound": "Model tidak ditemukan",
     "createDescription": "Pilih avatar dan nama, lalu tentukan peran agen dalam obrolan langsung.",
     "welcomeMessage": "Halo! Apa tanggung jawab saya di proyek ini? Beri tahu saya tugas yang perlu saya tangani, dari mana saya harus mulai, dan aturan apa yang perlu saya ikuti. Dari situ kita dapat menentukan profil dan tanggung jawab saya.",

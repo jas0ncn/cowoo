@@ -919,6 +919,8 @@
     "modelLabel": "Modelo",
     "defaultModel": "Predeterminado del motor",
     "searchModels": "Buscar modelos",
+    "refreshModels": "Sincronizar modelos",
+    "refreshModelsFailed": "No se pudieron sincronizar los modelos",
     "noModelsFound": "No se encontraron modelos",
     "createDescription": "Elige un avatar y un nombre. Luego define la función del agente en un chat directo.",
     "welcomeMessage": "¡Hola! ¿De qué debería encargarme en este proyecto? Dime qué quieres que lleve, por dónde debo empezar y qué convenciones debo seguir. Con eso podemos definir mi perfil y mis responsabilidades.",

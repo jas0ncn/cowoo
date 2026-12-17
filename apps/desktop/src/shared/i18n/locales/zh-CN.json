@@ -907,6 +907,8 @@
     "modelLabel": "模型",
     "defaultModel": "引擎默认值",
     "searchModels": "搜索模型",
+    "refreshModels": "同步模型",
+    "refreshModelsFailed": "无法同步模型",
     "noModelsFound": "未找到模型",
     "createDescription": "选择头像并命名，然后在私聊中确定智能体的角色。",
     "welcomeMessage": "你好！你希望我在这个项目中负责什么？可以告诉我我该负责哪些工作、从哪里开始，以及有哪些约定需要遵守。我们可以一起明确我的角色和职责。",

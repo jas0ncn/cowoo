@@ -1,16 +1,19 @@
-import type { EngineModelCatalog } from '@cowoo/shared'
-import { Check, Search } from 'lucide-react'
+import type { EngineKind, EngineModelCatalog } from '@cowoo/shared'
+import { Check, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/class-names'
+import { useEngineSettingsStore } from '@/state/engine-settings-store'
+import { useWorkspaceStore } from '@/state/workspace-store'
 import { defaultModelOptionId, filterModelOptions, modelOptions } from './model-options'
 import { ModelReasoningOptions, type ModelReasoning } from './ModelReasoningOptions'
 
 interface ModelPickerContentProps {
   readonly value: string | null
   readonly catalog?: EngineModelCatalog
+  readonly engine?: EngineKind
   readonly reasoning?: ModelReasoning
   readonly disabled?: boolean
   readonly menuMode?: boolean
@@ -20,6 +23,7 @@ interface ModelPickerContentProps {
 export function ModelPickerContent({
   value,
   catalog,
+  engine,
   reasoning,
   disabled = false,
   menuMode = false,
@@ -27,6 +31,14 @@ export function ModelPickerContent({
 }: ModelPickerContentProps) {
   const { t } = useTranslation()
   const listId = useId()
+  const resolvedEngine = engine ?? catalog?.engine
+  const daemon = useWorkspaceStore((s) => s.daemon)
+  const supportsModelDiscovery = useEngineSettingsStore((s) => {
+    const probe = s.engines.find((entry) => entry.engine === resolvedEngine)
+    return probe?.supportsModelDiscovery !== false
+  })
+  const [refreshingModels, setRefreshingModels] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const defaultId = defaultModelOptionId(catalog)
   const defaultName = catalog?.models.find((model) => model.id === defaultId)?.label ?? defaultId
   const defaultLabel = defaultName ?? t('agent.defaultModel', 'Engine Default')
@@ -49,6 +61,30 @@ export function ModelPickerContent({
     if (filtered.length)
       document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView({ block: 'nearest' })
   }, [listId, activeIndex, filtered.length])
+
+  useEffect(() => {
+    if (!daemon) return
+    void useEngineSettingsStore
+      .getState()
+      .syncModelCatalogs(daemon)
+      .catch(() => undefined)
+  }, [daemon])
+
+  const refreshLabel = t('agent.refreshModels', 'Sync models')
+  const refreshFailedLabel = t('agent.refreshModelsFailed', 'Could not sync models')
+
+  async function refreshModels() {
+    if (!daemon || !resolvedEngine || refreshingModels) return
+    setRefreshingModels(true)
+    setRefreshFailed(false)
+    try {
+      await useEngineSettingsStore.getState().refreshModelCatalog(daemon, resolvedEngine)
+    } catch {
+      setRefreshFailed(true)
+    } finally {
+      setRefreshingModels(false)
+    }
+  }
 
   return (
     <div
@@ -92,7 +128,31 @@ export function ModelPickerContent({
           }}
           className="h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] shadow-none focus-visible:ring-0"
         />
+        <Button
+          type="button"
+          size="icon-xs"
+          variant="ghost"
+          disabled={
+            disabled || refreshingModels || !daemon || !resolvedEngine || !supportsModelDiscovery
+          }
+          aria-label={refreshLabel}
+          aria-busy={refreshingModels}
+          title={refreshFailed ? refreshFailedLabel : refreshLabel}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => void refreshModels()}
+          className="shrink-0"
+        >
+          <RefreshCw
+            className={cn('size-3.5', refreshingModels && 'animate-spin')}
+            aria-hidden="true"
+          />
+        </Button>
       </div>
+      {refreshFailed && (
+        <span role="status" className="sr-only">
+          {refreshFailedLabel}
+        </span>
+      )}
       <div
         id={listId}
         role="listbox"

@@ -145,6 +145,7 @@ export function GrowthSettingsSection() {
                   <ModelSelect
                     value={settings.customModel}
                     catalog={customCatalog}
+                    engine={activeCustomEngine ?? undefined}
                     disabled={loading || saving || !daemon || !activeCustomEngine}
                     align="end"
                     onChange={(model) => void commitPatch({ customModel: model })}

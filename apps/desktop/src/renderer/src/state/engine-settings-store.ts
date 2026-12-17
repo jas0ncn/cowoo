@@ -11,41 +11,6 @@ import {
 import { create } from 'zustand'
 import { daemonFetch } from '@/lib/daemon-client'
 
-const MODEL_CATALOG_STORAGE_KEY = 'cowoo.ui.refreshedModelCatalogs'
-
-function readRefreshedCatalogs(): Partial<Record<EngineKind, EngineModelCatalog>> {
-  try {
-    return JSON.parse(window.localStorage.getItem(MODEL_CATALOG_STORAGE_KEY) ?? '{}')
-  } catch {
-    return {}
-  }
-}
-
-function mergeRefreshedCatalogs(
-  catalogs: Partial<Record<EngineKind, EngineModelCatalog>>,
-  refreshed = readRefreshedCatalogs()
-): Partial<Record<EngineKind, EngineModelCatalog>> {
-  for (const [engine, catalog] of Object.entries(refreshed)) {
-    if (!catalog || !Array.isArray(catalog.models)) continue
-    if (engine === 'codex') {
-      const local = catalogs.codex
-      refreshed.codex = {
-        ...catalog,
-        defaultModel: local?.defaultModel ?? catalog.defaultModel,
-        models: catalog.models.map((model) => {
-          const option = local?.models.find((item) => item.id === model.id)
-          return {
-            ...model,
-            reasoningLevels: option?.reasoningLevels,
-            defaultReasoning: option?.defaultReasoning
-          }
-        })
-      }
-    }
-  }
-  return { ...catalogs, ...refreshed }
-}
-
 interface EngineSettingsState {
   engines: EngineProbeStatus[]
   engineSettings: AllEngineCliSettings
@@ -55,12 +20,14 @@ interface EngineSettingsState {
   createCustomEngine(daemon: DaemonRuntimeInfo, input: CreateCustomEngineInput): Promise<void>
   reorderEngines(daemon: DaemonRuntimeInfo, order: EngineKind[]): Promise<void>
   loadFromDaemon(daemon: DaemonRuntimeInfo): Promise<void>
+  syncModelCatalogs(daemon: DaemonRuntimeInfo): Promise<void>
   updateEngineSettings(
     daemon: DaemonRuntimeInfo,
     engine: EngineKind,
     patch: UpdateEngineCliSettingsInput
   ): Promise<void>
   refreshEngines(daemon: DaemonRuntimeInfo): Promise<void>
+  refreshModelCatalog(daemon: DaemonRuntimeInfo, engine: EngineKind): Promise<void>
   setRefreshedCatalog(catalog: EngineModelCatalog): void
 }
 
@@ -71,13 +38,9 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
   refreshing: false,
 
   setRefreshedCatalog(catalog) {
-    const refreshed = { ...readRefreshedCatalogs(), [catalog.engine]: catalog }
-    try {
-      window.localStorage.setItem(MODEL_CATALOG_STORAGE_KEY, JSON.stringify(refreshed))
-    } catch {
-      // Keep the refreshed catalog in memory if storage is unavailable.
-    }
-    set((state) => ({ modelCatalogs: mergeRefreshedCatalogs(state.modelCatalogs, refreshed) }))
+    set((state) => ({
+      modelCatalogs: { ...state.modelCatalogs, [catalog.engine]: catalog }
+    }))
   },
 
   async loadFromDaemon(daemon) {
@@ -94,8 +57,15 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
     set({
       engines: engineSettingsRes.engines,
       engineSettings: engineSettingsRes.settings,
-      modelCatalogs: mergeRefreshedCatalogs(modelsRes.catalogs)
+      modelCatalogs: modelsRes.catalogs
     })
+  },
+
+  async syncModelCatalogs(daemon) {
+    const modelsRes = await daemonFetch<{
+      catalogs: Partial<Record<EngineKind, EngineModelCatalog>>
+    }>(daemon, '/api/models')
+    set({ modelCatalogs: modelsRes.catalogs })
   },
 
   async createCustomEngine(daemon, input) {
@@ -116,11 +86,17 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
       }
     )
     set({ engineSettings: res.settings, engines: res.engines })
-    if (patch.executableOverride !== undefined || patch.preferredSource !== undefined) {
+    if (
+      patch.executableOverride !== undefined ||
+      patch.preferredSource !== undefined ||
+      patch.extraArgs !== undefined ||
+      patch.env !== undefined ||
+      patch.enabled !== undefined
+    ) {
       const modelsRes = await daemonFetch<{
         catalogs: Partial<Record<EngineKind, EngineModelCatalog>>
       }>(daemon, '/api/models')
-      set({ modelCatalogs: mergeRefreshedCatalogs(modelsRes.catalogs) })
+      set({ modelCatalogs: modelsRes.catalogs })
     }
   },
 
@@ -150,10 +126,19 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
       set({
         engineSettings: res.settings,
         engines: res.engines,
-        modelCatalogs: mergeRefreshedCatalogs(modelsRes.catalogs)
+        modelCatalogs: modelsRes.catalogs
       })
     } finally {
       set({ refreshing: false })
     }
+  },
+
+  async refreshModelCatalog(daemon, engine) {
+    const { catalog } = await daemonFetch<{ catalog: EngineModelCatalog }>(
+      daemon,
+      `/api/models/${encodeURIComponent(engine)}/refresh`,
+      { method: 'POST' }
+    )
+    useEngineSettingsStore.getState().setRefreshedCatalog(catalog)
   }
 }))

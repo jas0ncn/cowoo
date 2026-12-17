@@ -907,6 +907,8 @@
     "modelLabel": "モデル",
     "defaultModel": "エンジンの既定値",
     "searchModels": "モデルを検索",
+    "refreshModels": "モデルを同期",
+    "refreshModelsFailed": "モデルを同期できませんでした",
     "noModelsFound": "モデルが見つかりません",
     "createDescription": "アバターと名前を選び、ダイレクトチャットでエージェントの役割を決めます。",
     "welcomeMessage": "こんにちは！ このプロジェクトで何を担当しましょうか？ 任せたいこと、最初に取り組むこと、守るべきルールを教えてください。それを基に、私の役割と担当範囲を決めましょう。",

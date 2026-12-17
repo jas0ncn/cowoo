@@ -1,4 +1,4 @@
-import type { EngineModelCatalog } from '@cowoo/shared'
+import type { EngineKind, EngineModelCatalog } from '@cowoo/shared'
 import { ChevronDown } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +12,7 @@ import { defaultModelOptionId } from './model-options'
 interface ModelSelectProps {
   readonly value: string | null
   readonly catalog?: EngineModelCatalog
+  readonly engine?: EngineKind
   readonly reasoning?: ModelReasoning
   readonly triggerClassName?: string
   readonly contentClassName?: string
@@ -24,6 +25,7 @@ interface ModelSelectProps {
 export const ModelSelect = memo(function ModelSelect({
   value,
   catalog,
+  engine,
   reasoning,
   triggerClassName,
   contentClassName,
@@ -83,6 +85,7 @@ export const ModelSelect = memo(function ModelSelect({
         <ModelPickerContent
           value={value}
           catalog={catalog}
+          engine={engine}
           reasoning={reasoning}
           disabled={disabled}
           onSelect={(next) => {

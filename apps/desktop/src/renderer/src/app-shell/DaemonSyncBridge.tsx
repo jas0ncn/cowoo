@@ -15,6 +15,7 @@ import { useAppUpdateStore } from '@/state/app-update-store'
 import { useAutomationsStore } from '@/state/automations-store'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useEngineQuotaStore } from '@/state/engine-quota-store'
+import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { recordThreadMessageActivity } from '@/state/thread-activity-store'
 import { applyDiscussionDaemonEvent } from '@/state/thread-discussions-store'
@@ -128,6 +129,8 @@ export function DaemonSyncBridge() {
           applyProjectAgentOrder(event.projectId, event.agentIds)
         } else if (event.kind === 'engine_quota_updated') {
           useEngineQuotaStore.getState().setQuotas(event.quotas)
+        } else if (event.kind === 'engine_models_updated') {
+          useEngineSettingsStore.getState().setRefreshedCatalog(event.catalog)
         } else if (event.kind === 'thread_updated') {
           upsertThread(event.thread)
         } else if (event.kind === 'thread_deleted') {

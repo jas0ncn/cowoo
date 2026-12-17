@@ -76,6 +76,7 @@ export function AgentRuntimeFields({
         <ModelSelect
           value={model}
           catalog={catalog}
+          engine={selectedEngine}
           reasoning={modelReasoning}
           disabled={!selectedEngine}
           onChange={selectModel}

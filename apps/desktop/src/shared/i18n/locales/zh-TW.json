@@ -907,6 +907,8 @@
     "modelLabel": "模型",
     "defaultModel": "引擎預設值",
     "searchModels": "搜尋模型",
+    "refreshModels": "同步模型",
+    "refreshModelsFailed": "無法同步模型",
     "noModelsFound": "找不到模型",
     "createDescription": "選擇頭像並命名，接著在私聊中確認代理程式的角色。",
     "welcomeMessage": "你好！你希望我在這個專案中負責什麼？可以告訴我我該負責哪些工作、從哪裡開始，以及有哪些約定需要遵守。我們可以一起釐清我的角色與職責。",

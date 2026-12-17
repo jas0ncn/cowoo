@@ -83,6 +83,7 @@ function AgentOptionDropdown({
             <ModelPickerContent
               value={agent.model}
               catalog={effectiveCatalog}
+              engine={agent.engine}
               reasoning={reasoning}
               menuMode
               onSelect={(value) => onChange(agent, value)}

@@ -149,6 +149,7 @@ export const EngineCliRow = memo(function EngineCliRow({
               <ModelSelect
                 value={settings.defaultModel}
                 catalog={catalog}
+                engine={probe.engine}
                 reasoning={modelReasoningControl(
                   probe.engine,
                   settings.defaultModel,

@@ -43,6 +43,7 @@ export function ComposerModelPicker({
     <ModelSelect
       value={agent.model}
       catalog={effectiveCatalog}
+      engine={agent.engine}
       reasoning={reasoning}
       align="end"
       side="top"

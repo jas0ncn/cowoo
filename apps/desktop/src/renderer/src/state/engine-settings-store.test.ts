@@ -6,35 +6,43 @@ vi.mock('@/lib/daemon-client', () => ({ daemonFetch: fetchDaemon }))
 
 import { useEngineSettingsStore } from './engine-settings-store'
 
-const values = new Map<string, string>()
 const daemon = {} as DaemonRuntimeInfo
+const catalog = {
+  engine: 'opencode' as const,
+  defaultModel: null,
+  models: [{ id: 'provider/model', label: 'Model', reasoningLevels: ['high'] }]
+}
 
 beforeEach(() => {
-  values.clear()
-  vi.stubGlobal('window', {
-    localStorage: {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value)
-    }
-  })
   useEngineSettingsStore.setState({ modelCatalogs: {} })
   fetchDaemon.mockReset()
 })
 
-it('makes refreshed models available to selectors and restores them on reload', async () => {
-  const catalog = {
-    engine: 'opencode' as const,
-    defaultModel: null,
-    models: [{ id: 'provider/model', label: 'Model', reasoningLevels: ['high'] }]
-  }
+it('loads model catalogs from the daemon and applies pushed updates', async () => {
+  fetchDaemon.mockImplementation(async (_daemon, path: string) =>
+    path === '/api/models' ? { catalogs: { opencode: catalog } } : { settings: {}, engines: [] }
+  )
+  await useEngineSettingsStore.getState().loadFromDaemon(daemon)
+  expect(useEngineSettingsStore.getState().modelCatalogs.opencode).toEqual(catalog)
 
   useEngineSettingsStore.getState().setRefreshedCatalog(catalog)
   expect(useEngineSettingsStore.getState().modelCatalogs.opencode).toEqual(catalog)
+})
 
-  useEngineSettingsStore.setState({ modelCatalogs: {} })
-  fetchDaemon.mockImplementation(async (_daemon, path: string) =>
-    path === '/api/models' ? { catalogs: {} } : { settings: {}, engines: [] }
+it('refreshes a single engine catalog through the daemon and stores the result', async () => {
+  fetchDaemon.mockResolvedValue({ catalog })
+  await useEngineSettingsStore.getState().refreshModelCatalog(daemon, 'opencode')
+  expect(fetchDaemon).toHaveBeenCalledWith(
+    daemon,
+    '/api/models/opencode/refresh',
+    expect.objectContaining({ method: 'POST' })
   )
-  await useEngineSettingsStore.getState().loadFromDaemon(daemon)
+  expect(useEngineSettingsStore.getState().modelCatalogs.opencode).toEqual(catalog)
+})
+
+it('syncs model catalogs without reloading engine settings', async () => {
+  fetchDaemon.mockResolvedValue({ catalogs: { opencode: catalog } })
+  await useEngineSettingsStore.getState().syncModelCatalogs(daemon)
+  expect(fetchDaemon).toHaveBeenCalledTimes(1)
   expect(useEngineSettingsStore.getState().modelCatalogs.opencode).toEqual(catalog)
 })

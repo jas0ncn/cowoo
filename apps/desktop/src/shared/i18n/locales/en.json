@@ -907,6 +907,8 @@
     "modelLabel": "Model",
     "defaultModel": "Engine Default",
     "searchModels": "Search models",
+    "refreshModels": "Sync models",
+    "refreshModelsFailed": "Could not sync models",
     "noModelsFound": "No models found",
     "createDescription": "Choose an avatar and name, then define the agent’s role in a direct chat.",
     "welcomeMessage": "Hi! What should I be responsible for in this project? Tell me what you’d like me to own, where I should start, and any conventions I should follow. We can use that to shape my identity and responsibilities.",
