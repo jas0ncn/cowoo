@@ -378,6 +378,8 @@
     "steer": "Направить",
     "copyCode": "Скопировать код",
     "copyCodeFailed": "Не удалось скопировать код",
+    "expandCodeBlock": "Развернуть",
+    "collapseCodeBlock": "Свернуть",
     "expandQuote": "Показать цитату целиком",
     "collapseQuote": "Свернуть",
     "replyYou": "Вы",

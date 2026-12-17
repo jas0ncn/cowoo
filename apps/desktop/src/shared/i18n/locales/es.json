@@ -369,6 +369,8 @@
     "steer": "Guiar",
     "copyCode": "Copiar código",
     "copyCodeFailed": "No se pudo copiar el código",
+    "expandCodeBlock": "Expandir",
+    "collapseCodeBlock": "Contraer",
     "expandQuote": "Ver cita completa",
     "collapseQuote": "Ver menos",
     "replyYou": "Tú",

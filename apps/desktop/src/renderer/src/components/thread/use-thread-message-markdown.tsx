@@ -4,7 +4,10 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { isInlineCodeFilePath } from '@/components/files/message-link-target'
 import { WorkspaceLink, linkMessageText, markdownLinkUrl } from '@/components/files/WorkspaceLink'
-import { MarkdownCodeBlock } from '@/components/markdown/MarkdownCodeBlock'
+import {
+  CHAT_CODE_BLOCK_MAX_LINES,
+  MarkdownCodeBlock
+} from '@/components/markdown/MarkdownCodeBlock'
 import {
   EMPTY_REHYPE_PLUGINS,
   hasMarkdownMath,
@@ -20,6 +23,10 @@ import { prepareUserMessageMarkdown } from './user-message-markdown'
 
 const MessageMarkdown = memo(Markdown)
 const REMARK_PLUGINS = [remarkGfm]
+
+function ChatCodeBlock(props: Parameters<typeof MarkdownCodeBlock>[0]) {
+  return <MarkdownCodeBlock {...props} maxLines={CHAT_CODE_BLOCK_MAX_LINES} />
+}
 
 function markdownWithAgentMentions(text: string, messageId: string): string {
   let result = text
@@ -75,7 +82,7 @@ export function useThreadMessageMarkdown(
       strong: ({ children }) => <strong>{decorate(children)}</strong>,
       em: ({ children }) => <em>{decorate(children)}</em>,
       li: ({ children }) => <li>{decorate(children)}</li>,
-      pre: userMarkdown?.pre ?? MarkdownCodeBlock,
+      pre: userMarkdown?.pre ?? ChatCodeBlock,
       a: ({ href, children }) => {
         if (href && parseThreadLink(href))
           return <ConversationThreadLink href={href}>{children}</ConversationThreadLink>

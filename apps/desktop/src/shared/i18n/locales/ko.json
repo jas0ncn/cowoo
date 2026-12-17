@@ -360,6 +360,8 @@
     "steer": "안내",
     "copyCode": "코드 복사",
     "copyCodeFailed": "코드를 복사할 수 없습니다",
+    "expandCodeBlock": "펼치기",
+    "collapseCodeBlock": "접기",
     "expandQuote": "인용문 전체 보기",
     "collapseQuote": "접기",
     "replyYou": "나",

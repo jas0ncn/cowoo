@@ -360,6 +360,8 @@
     "steer": "ชี้นำ",
     "copyCode": "คัดลอกโค้ด",
     "copyCodeFailed": "ไม่สามารถคัดลอกโค้ดได้",
+    "expandCodeBlock": "ขยาย",
+    "collapseCodeBlock": "ย่อ",
     "expandQuote": "แสดงข้อความอ้างอิงทั้งหมด",
     "collapseQuote": "ย่อข้อความ",
     "replyYou": "คุณ",

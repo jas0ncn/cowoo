@@ -56,3 +56,55 @@ it('keeps the original code text when chat prepares workspace references', () =>
   expect(html).toContain('aria-label="Copy code"')
   expect(html).toContain('<code>@[file:src%2Fmain.ts]\n</code>')
 })
+
+it('collapses chat code blocks longer than 10 lines', () => {
+  const longCode = Array.from({ length: 11 }, (_, index) => `line ${index + 1}`).join('\n')
+  const html = renderToStaticMarkup(
+    createElement(Markdown, {
+      components: {
+        pre: (props) => createElement(MarkdownCodeBlock, { ...props, maxLines: 10 })
+      },
+      children: `\`\`\`\n${longCode}\n\`\`\``
+    })
+  )
+  expect(html).toContain('aria-expanded="false"')
+  expect(html).toContain('>Expand<')
+  expect(html).toContain('max-height:calc(10 * 1.55em + 1.5rem + 2px)')
+
+  const { text, pre } = prepareUserMessageMarkdown(
+    `@[file:src%2Fmain.ts]\n\n\`\`\`\n${longCode}\n\`\`\``
+  )
+  const userHtml = renderToStaticMarkup(
+    createElement(Markdown, { components: { pre: pre ?? MarkdownCodeBlock }, children: text })
+  )
+  expect(userHtml).toContain('aria-expanded="false"')
+  expect(userHtml).toContain('>Expand<')
+})
+
+it('keeps chat code blocks of 10 lines or fewer fully visible', () => {
+  const shortCode = Array.from({ length: 10 }, (_, index) => `line ${index + 1}`).join('\n')
+  const html = renderToStaticMarkup(
+    createElement(Markdown, {
+      components: {
+        pre: (props) => createElement(MarkdownCodeBlock, { ...props, maxLines: 10 })
+      },
+      children: `\`\`\`\n${shortCode}\n\`\`\``
+    })
+  )
+  expect(html).not.toContain('aria-expanded')
+  expect(html).not.toContain('max-height')
+})
+
+it('does not collapse code blocks in file previews', () => {
+  const longCode = Array.from({ length: 11 }, (_, index) => `line ${index + 1}`).join('\n')
+  const html = renderToStaticMarkup(
+    createElement(FileMarkdown, {
+      text: `\`\`\`\n${longCode}\n\`\`\``,
+      path: 'readme.md',
+      projectId: 'project',
+      threadId: 'thread'
+    })
+  )
+  expect(html).not.toContain('aria-expanded')
+  expect(html).not.toContain('max-height')
+})

@@ -371,6 +371,8 @@
     "copiedMarkdown": "Copied",
     "copyCode": "Copy code",
     "copyCodeFailed": "Could not copy code",
+    "expandCodeBlock": "Expand",
+    "collapseCodeBlock": "Collapse",
     "branchFromMessage": "Branch into new thread",
     "emptyThreadHint": "Mention an @agent to start collaborating, or reference files and browser tabs with @.",
     "stopTurn": "Stop {{name}}’s current response",

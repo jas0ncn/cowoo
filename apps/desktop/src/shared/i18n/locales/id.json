@@ -360,6 +360,8 @@
     "steer": "Arahkan",
     "copyCode": "Salin kode",
     "copyCodeFailed": "Tidak dapat menyalin kode",
+    "expandCodeBlock": "Perluas",
+    "collapseCodeBlock": "Ciutkan",
     "expandQuote": "Tampilkan kutipan lengkap",
     "collapseQuote": "Ringkas",
     "replyYou": "Anda",

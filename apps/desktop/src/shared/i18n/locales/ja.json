@@ -360,6 +360,8 @@
     "steer": "ガイド",
     "copyCode": "コードをコピー",
     "copyCodeFailed": "コードをコピーできませんでした",
+    "expandCodeBlock": "展開",
+    "collapseCodeBlock": "折りたたむ",
     "expandQuote": "引用全文を表示",
     "collapseQuote": "折りたたむ",
     "replyYou": "あなた",
