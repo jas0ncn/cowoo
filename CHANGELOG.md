@@ -2,6 +2,20 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.16.5] - 2026-12-17
+
+Changes since `v0.16.4`:
+
+### Features
+
+- **website:** show latest release versions and fix downloads deploy (7e793c0)
+- **release:** unify artifact names and update feeds (cf122eb)
+- **website:** demonstrate Screen Snap and explain permissions in nine locales (a945120)
+
+### Documentation
+
+- **readme:** describe Screen Snap for macOS (72f1f9f)
+
 ## [v0.16.4] - 2026-12-17
 
 Changes since `v0.16.3`:
