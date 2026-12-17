@@ -21,3 +21,25 @@ it('recovers corrupt preferences and replaces settings atomically with private p
     rmSync(folder, { force: true, recursive: true })
   }
 })
+
+it('infers prior use only when a legacy file contains evidence and no explicit flags', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'cowoo-screen-intro-'))
+  try {
+    const file = join(folder, 'settings.json')
+    const unseen = { introSeen: false, everUsed: false }
+    expect(readScreenSnapSettings(file)).toMatchObject(unseen)
+    for (const legacy of [
+      { lastTarget: { kind: 'agent', agentId: 'a', projectId: 'p' } },
+      { dismissedAccessibilityBanner: true }
+    ]) {
+      writeFileSync(file, JSON.stringify(legacy))
+      expect(readScreenSnapSettings(file)).toMatchObject({ introSeen: true, everUsed: true })
+      writeFileSync(file, JSON.stringify({ ...legacy, ...unseen }))
+      expect(readScreenSnapSettings(file)).toMatchObject(unseen)
+    }
+    writeFileSync(file, JSON.stringify({ lastTarget: null, dismissedAccessibilityBanner: false }))
+    expect(readScreenSnapSettings(file)).toMatchObject(unseen)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

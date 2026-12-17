@@ -128,7 +128,12 @@ export function registerScreenSnapIpc(deps: {
     if (controller.getState().marqueeState?.phase === 'scrolling')
       windows.setScrollToolbarHover(hover, rect)
   })
-  handle('screen-snap-pick', ['panel'], () => controller.pick())
+  handle('screen-snap-pick', ['panel', 'main'], (_input, scope) => {
+    if (scope === 'panel') return controller.pick()
+    if (controller.getState().mode !== 'idle') return
+    guide.close(false)
+    return controller.pick(false, false)
+  })
   handle('screen-snap-cancel', [...both], () => controller.cancel())
   handle('screen-snap-close', ['panel'], () => controller.close())
   handle('screen-snap-begin-submit', ['panel'], () => controller.beginSubmit())

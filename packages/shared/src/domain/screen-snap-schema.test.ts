@@ -3,7 +3,8 @@ import { SendMessageInputSchema } from './message-schema.js'
 import {
   ScreenCaptureContextSchema,
   ScreenSnapScrollSampleSchema,
-  ScreenSnapSettingsPatchSchema
+  ScreenSnapSettingsPatchSchema,
+  ScreenSnapSettingsSchema
 } from './screen-snap-schema.js'
 
 const screenContext = {
@@ -38,6 +39,17 @@ describe('screen capture context', () => {
       ScreenCaptureContextSchema.safeParse({ ...screenContext, bounds: { width: 42, height: -1 } })
         .success
     ).toBe(false)
+  })
+
+  it('defaults guide flags only on full settings and accepts independent patches', () => {
+    expect(ScreenSnapSettingsSchema.parse({})).toMatchObject({ introSeen: false, everUsed: false })
+    for (const patch of [
+      { introSeen: true },
+      { everUsed: true },
+      { introSeen: false, everUsed: false }
+    ]) {
+      expect(ScreenSnapSettingsPatchSchema.parse(patch)).toEqual(patch)
+    }
   })
 
   it('preserves settings that are omitted from updates', () => {

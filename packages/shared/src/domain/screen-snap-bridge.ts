@@ -36,6 +36,7 @@ export type ScreenSnapSettingsState = {
   settings: ScreenSnapSettings
   shortcutStatus: ScreenSnapShortcutStatus
   permissions: ScreenSnapPermissions
+  tccGuideOpen?: boolean
 }
 export type ScreenSnapRead = { threadId: string; at: number; messageId: string }
 

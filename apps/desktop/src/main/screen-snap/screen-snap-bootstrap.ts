@@ -9,7 +9,11 @@ import { canCaptureScreen, createScreenInspector } from './screen-inspector.js'
 import { ScreenSnapController } from './screen-snap-controller.js'
 import { ScreenSnapHoverTap } from './screen-snap-hover-tap.js'
 import { ScreenSnapShortcut } from './screen-snap-shortcut.js'
-import { readScreenSnapSettings, writeScreenSnapSettings } from './screen-snap-settings-store.js'
+import {
+  recordScreenSnapUse,
+  readScreenSnapSettings,
+  writeScreenSnapSettings
+} from './screen-snap-settings-store.js'
 import { ScreenSnapWindowManager } from './screen-snap-window-manager.js'
 import { QuickAskActivityTracker } from './quick-ask-activity-tracker.js'
 import { screenSnapWindowIdentity } from './screen-snap-window-identity.js'
@@ -42,6 +46,7 @@ export function bootstrapScreenSnap(
     inspector,
     windows,
     (state) => {
+      settings = recordScreenSnapUse(settingsFile, settings, state.mode)
       desktopClick.sync(windows.panel)
       tap.sync(state)
       const main = mainWindow()
@@ -62,6 +67,7 @@ export function bootstrapScreenSnap(
     return {
       settings,
       shortcutStatus: shortcut.getStatus(),
+      tccGuideOpen: Boolean(guide.window && !guide.window.isDestroyed()),
       permissions: inspector.checkPermissions()
     }
   }

@@ -43,7 +43,9 @@ export const ScreenSnapSettingsSchema = z.object({
   shortcut: z.string().trim().min(1).max(100).default(DEFAULT_SCREEN_SNAP_SHORTCUT),
   defaultTarget: ScreenSnapDefaultTargetSchema.nullable().default(null),
   lastTarget: ScreenSnapTargetSchema.nullable().default(null),
-  dismissedAccessibilityBanner: z.boolean().default(false)
+  dismissedAccessibilityBanner: z.boolean().default(false),
+  introSeen: z.boolean().default(false),
+  everUsed: z.boolean().default(false)
 })
 export type ScreenSnapSettings = z.infer<typeof ScreenSnapSettingsSchema>
 export const ScreenSnapShortcutStatusSchema = z.enum([
@@ -224,6 +226,8 @@ export const ScreenSnapSettingsPatchSchema = z.object({
   shortcut: ScreenSnapSettingsSchema.shape.shortcut.removeDefault().optional(),
   defaultTarget: ScreenSnapSettingsSchema.shape.defaultTarget.removeDefault().optional(),
   lastTarget: ScreenSnapSettingsSchema.shape.lastTarget.removeDefault().optional(),
+  introSeen: ScreenSnapSettingsSchema.shape.introSeen.removeDefault().optional(),
+  everUsed: ScreenSnapSettingsSchema.shape.everUsed.removeDefault().optional(),
   dismissedAccessibilityBanner: ScreenSnapSettingsSchema.shape.dismissedAccessibilityBanner
     .removeDefault()
     .optional()
