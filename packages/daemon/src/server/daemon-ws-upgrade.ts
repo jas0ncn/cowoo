@@ -53,6 +53,11 @@ export function broadcastDaemonEvent(clients: ReadonlySet<WebSocket>, event: Dae
       client.terminate()
       continue
     }
-    client.send(payload)
+    try {
+      client.send(payload)
+    } catch {
+      // Force this client to resync without dropping the event for other subscribers.
+      client.terminate()
+    }
   }
 }

@@ -6,7 +6,7 @@ import {
   threadIdForConnectorEvent
 } from '../connectors/connector-native-group-visibility.js'
 import { serve } from '@hono/node-server'
-import type { DaemonWsEvent } from '@cowoo/shared'
+import { diagnosticErrorCode, type DaemonWsEvent } from '@cowoo/shared'
 import { Hono } from 'hono'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
@@ -99,7 +99,11 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       const diagnostic = describeOperationalEvent(event)
       if (diagnostic) options.log(diagnostic)
     }
-    connectorManager?.handleDaemonEvent(event)
+    try {
+      connectorManager?.handleDaemonEvent(event)
+    } catch (error) {
+      options.log?.({ event: 'connector_event_failed', code: diagnosticErrorCode(error) })
+    }
     const threadId = threadIdForConnectorEvent(event)
     if (threadId && (hiddenThreadIds.has(threadId) || isHiddenThread(database.db, threadId))) {
       if (hiddenThreadIds.size >= 4_096)

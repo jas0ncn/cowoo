@@ -20,3 +20,19 @@ it('disconnects only the slow subscriber and keeps sending ordered events to oth
   expect(healthy.send).toHaveBeenCalledWith(JSON.stringify(event))
   expect(healthy.terminate).not.toHaveBeenCalled()
 })
+
+it('isolates a failed socket so the next subscriber still gets the final update', () => {
+  const broken = socket(0)
+  broken.send.mockImplementation(() => {
+    throw new Error('Socket closed')
+  })
+  const healthy = socket(0)
+  const event = {
+    kind: 'thread_status_changed' as const,
+    threadId: 'thread',
+    status: 'idle' as const
+  }
+  broadcastDaemonEvent(new Set([broken, healthy] as unknown as WebSocket[]), event)
+  expect(broken.terminate).toHaveBeenCalledOnce()
+  expect(healthy.send).toHaveBeenCalledWith(JSON.stringify(event))
+})

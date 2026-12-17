@@ -22,6 +22,7 @@ export type DaemonLogEvent =
   | { event: 'startup_failed' | 'process_failed'; code?: string }
   | { event: 'stopping'; signal: 'SIGINT' | 'SIGTERM' | 'desktop_disconnect' }
   | { event: 'request_failed'; status: number; route: string; code?: string }
+  | { event: 'connector_event_failed'; code?: string }
   | { event: 'automation_dispatch_failed'; automationId: string; error: string }
   | { event: 'distillation_failed'; threadId: string; agentId?: string; code?: string }
   | GrowthLogEvent
