@@ -1,4 +1,4 @@
-import type { ScreenSnapSettings, ScreenSnapSettingsState, TccPermissionKind } from '@cowoo/shared'
+import type { ScreenSnapSettings, TccPermissionKind } from '@cowoo/shared'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,8 @@ import { Switch } from '@/components/ui/switch'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { loadScreenSnapRoster } from '../screen-snap/screen-snap-roster'
 import type { ScreenSnapProject } from '../screen-snap/resolve-snap-target'
+import { useScreenSnapSettings } from '../screen-snap/use-screen-snap-settings'
+import { useShortcutRowFocus } from './use-shortcut-row-focus'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { ShortcutRecorderButton } from './ShortcutRecorderButton'
 
@@ -14,31 +16,11 @@ export function QuickAskSettingsGroup() {
   const bridge = window.cowooDesktop
   const api = bridge?.screenSnap
   const daemon = useWorkspaceStore((state) => state.daemon)
-  const [value, setValue] = useState<ScreenSnapSettingsState>()
+  const [value, setValue] = useScreenSnapSettings('live')
+  const shortcutRow = useShortcutRowFocus(Boolean(value?.permissions.platformSupported))
   const [roster, setRoster] = useState<ScreenSnapProject[]>([])
   const [bindingError, setBindingError] = useState<'invalid' | 'conflict'>()
   const [error, setError] = useState(false)
-
-  useEffect(() => {
-    if (!api) return
-    let alive = true
-    const refresh = () => {
-      void api
-        .getSettings()
-        .then((next) => {
-          if (alive) setValue(next)
-        })
-        .catch(() => {})
-    }
-    refresh()
-    const timer = setInterval(refresh, 750)
-    window.addEventListener('focus', refresh)
-    return () => {
-      alive = false
-      clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-    }
-  }, [api])
 
   useEffect(() => {
     let live = true
@@ -109,23 +91,28 @@ export function QuickAskSettingsGroup() {
           />
         }
       />
-      <SettingsRow
-        label={t('screenSnap.shortcut')}
-        description={
-          binding === 'conflict'
-            ? t('screenSnap.conflict')
-            : binding === 'invalid'
-              ? t('screenSnap.shortcutInvalid')
-              : t('screenSnap.shortcutHint')
-        }
-        control={
-          <ShortcutRecorderButton
-            shortcut={settings.shortcut}
-            disabled={!settings.enabled}
-            onChange={(shortcut) => update({ shortcut })}
-          />
-        }
-      />
+      <div
+        ref={shortcutRow}
+        className="rounded-lg transition-colors duration-300 data-[highlighted]:bg-brand-soft/45 data-[highlighted]:ring-2 data-[highlighted]:ring-brand/45 motion-reduce:transition-none"
+      >
+        <SettingsRow
+          label={t('screenSnap.shortcut')}
+          description={
+            binding === 'conflict'
+              ? t('screenSnap.conflict')
+              : binding === 'invalid'
+                ? t('screenSnap.shortcutInvalid')
+                : t('screenSnap.shortcutHint')
+          }
+          control={
+            <ShortcutRecorderButton
+              shortcut={settings.shortcut}
+              disabled={!settings.enabled}
+              onChange={(shortcut) => update({ shortcut })}
+            />
+          }
+        />
+      </div>
       <SettingsRow
         label={t('screenSnap.defaultAgent')}
         control={

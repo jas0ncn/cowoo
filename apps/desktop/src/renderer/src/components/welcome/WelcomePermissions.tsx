@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/class-names'
+import { WelcomeScreenSnapPermissions } from './WelcomeScreenSnapPermissions'
 import { NotificationPermissionRow } from './NotificationPermissionRow'
 
 interface RecommendedPermission {
@@ -20,9 +21,11 @@ interface RecommendedPermission {
 
 export function WelcomePermissions({
   isMac,
+  showScreenSnap,
   usage
 }: {
   isMac: boolean
+  showScreenSnap?: boolean
   usage: ReturnType<typeof useUsageStatistics>
 }) {
   const { t } = useTranslation()
@@ -54,6 +57,7 @@ export function WelcomePermissions({
       <ul className="mt-5 divide-y divide-border rounded-xl border border-border bg-card">
         <NotificationPermissionRow />
         {isMac && <PermissionRow permission={fullDiskAccess} />}
+        {isMac && showScreenSnap && <WelcomeScreenSnapPermissions />}
         {usage.settings?.available && (
           <li className="px-4 py-1.5">
             <UsageStatisticsRow {...usage} />

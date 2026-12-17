@@ -3,20 +3,7 @@ import { DEFAULT_SCREEN_SNAP_SHORTCUT } from '@cowoo/shared'
 import { recordedAccelerator } from '../../../../shared/screen-snap-accelerator'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-
-function shortcutLabel(shortcut: string) {
-  if (window.cowooDesktop?.platform !== 'darwin') return shortcut
-  return shortcut.replace(
-    /Command\+|Control\+|Alt\+|Shift\+/g,
-    (key) =>
-      ({
-        'Command+': '⌘',
-        'Control+': '⌃',
-        'Alt+': '⌥',
-        'Shift+': '⇧'
-      })[key] ?? key
-  )
-}
+import { formatScreenSnapShortcut } from '../screen-snap/screen-snap-shortcut-label'
 
 export function ShortcutRecorderButton({
   shortcut,
@@ -86,7 +73,7 @@ export function ShortcutRecorderButton({
       >
         {recording
           ? t(invalid ? 'screenSnap.useModifier' : 'screenSnap.record')
-          : shortcutLabel(shortcut)}
+          : formatScreenSnapShortcut(shortcut)}
       </Button>
       <Button
         size="sm"

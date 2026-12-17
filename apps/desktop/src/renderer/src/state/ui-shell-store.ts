@@ -6,6 +6,8 @@ import { useSidebarKey } from './sidebar-context'
 import { createSidebarTabs, type SidebarTabsState } from './sidebar-tabs'
 import { setRendererUiLanguage } from '@/i18n/renderer-i18n'
 
+export type SettingsFocusTarget = 'screenSnapShortcut'
+
 export type SettingsSectionId =
   | 'appearance'
   | 'notifications'
@@ -53,7 +55,9 @@ export interface UiShellState extends SidebarTabsState {
 
   setSidebarOpen(open: boolean): void
   toggleSidebar(): void
-  openSettings(section?: SettingsSectionId): void
+  settingsFocusTarget: SettingsFocusTarget | null
+  clearSettingsFocusTarget(): void
+  openSettings(section?: SettingsSectionId, focusTarget?: SettingsFocusTarget | null): void
   closeSettings(): void
   setLanguage(next: UiLanguage): Promise<void>
   openCreateProject(): void
@@ -97,15 +101,18 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
     set({ welcomeOpen: false })
   },
   settingsSection: 'appearance',
-  selectSettingsSection: (settingsSection) => set({ settingsSection }),
+  selectSettingsSection: (settingsSection) => set({ settingsSection, settingsFocusTarget: null }),
   settingsOpen: false,
   language: UiLanguageSchema.catch('system').parse(localStorage.getItem(LANGUAGE_STORAGE_KEY)),
   projectEditor: null,
 
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-  openSettings: (settingsSection = 'appearance') => set({ settingsOpen: true, settingsSection }),
-  closeSettings: () => set({ settingsOpen: false }),
+  settingsFocusTarget: null,
+  clearSettingsFocusTarget: () => set({ settingsFocusTarget: null }),
+  openSettings: (settingsSection = 'appearance', settingsFocusTarget = null) =>
+    set({ settingsOpen: true, settingsSection, settingsFocusTarget }),
+  closeSettings: () => set({ settingsOpen: false, settingsFocusTarget: null }),
   async setLanguage(next) {
     set({ language: next })
     localStorage.setItem(LANGUAGE_STORAGE_KEY, next)

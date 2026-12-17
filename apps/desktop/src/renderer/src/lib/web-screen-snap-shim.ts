@@ -24,7 +24,9 @@ export function createWebScreenSnapShim(): {
   const query = new URLSearchParams(window.location?.search)
   const { permissions, getSettings, setSettings } = webScreenSnapSettings(query)
   let state = ScreenSnapSessionStateSchema.parse({
-    mode: query.get('mode') ?? 'picking',
+    mode:
+      query.get('mode') ??
+      (query.has('screenSnapGuide') && !query.has('window') ? 'idle' : 'picking'),
     ...mockQuickAskReply(query),
     stage: null,
     selection: null,

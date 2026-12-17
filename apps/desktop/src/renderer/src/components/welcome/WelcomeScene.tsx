@@ -1,7 +1,8 @@
 import { FileCode2, FileDiff, FileText, Send } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AgentDot, TeamScene, WorkspaceOverviewScene } from './WelcomeCollaborationScenes'
-import type { WelcomePage } from './WelcomeGuide'
+import type { WelcomePage } from './screen-snap-guide-support'
+import { ScreenSnapGuideScene } from './ScreenSnapGuideScene'
 import './welcome-scene.css'
 
 function RelayScene() {
@@ -85,7 +86,8 @@ function FilesSplitScene() {
   )
 }
 
-export function WelcomeScene({ page }: { page: WelcomePage }) {
+export function WelcomeScene({ page, shortcut }: { page: WelcomePage; shortcut: string }) {
+  if (page === 'screenSnap') return <ScreenSnapGuideScene shortcut={shortcut} />
   return (
     <div
       aria-hidden="true"

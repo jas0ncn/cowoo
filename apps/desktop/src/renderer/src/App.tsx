@@ -1,4 +1,6 @@
 import { AgentConnectorDialog } from '@/components/agents/AgentConnectorDialog'
+import { ScreenSnapSpotlightDialog } from '@/components/welcome/ScreenSnapSpotlightDialog'
+import { isScreenSnapGuideSupported } from '@/components/welcome/screen-snap-guide-support'
 import { WelcomeGuide } from '@/components/welcome/WelcomeGuide'
 import { Activity, lazy, Suspense, useEffect, useState } from 'react'
 import { DaemonSyncBridge } from '@/app-shell/DaemonSyncBridge'
@@ -55,6 +57,7 @@ export function App() {
     <TooltipProvider>
       <DaemonSyncBridge />
       <WelcomeGuide />
+      {isScreenSnapGuideSupported() && <ScreenSnapSpotlightDialog />}
       <AppUpdateDialog />
       <FileManagerErrorToast />
       <ThreadArchiveToast />

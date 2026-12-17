@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { useState } from 'react'
+import { DEFAULT_SCREEN_SNAP_SHORTCUT } from '@cowoo/shared'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import cowooLogo from '@/assets/cowoo-logo.webp'
 import { Button } from '@/components/ui/button'
@@ -11,10 +12,11 @@ import { cn } from '@/lib/class-names'
 import { WelcomePermissions } from './WelcomePermissions'
 import { useUsageStatistics } from '@/components/settings/UsageStatisticsRow'
 import { WelcomeScene } from './WelcomeScene'
-
-const basePages = ['workspace', 'team', 'relay', 'files'] as const
-const permissionPages = [...basePages, 'permissions'] as const
-export type WelcomePage = (typeof basePages)[number]
+import { formatScreenSnapShortcut } from '../screen-snap/screen-snap-shortcut-label'
+import { useScreenSnapSettings } from '../screen-snap/use-screen-snap-settings'
+import { isScreenSnapGuideSupported, welcomePages } from './screen-snap-guide-support'
+import { markScreenSnapIntroSeen, reconcileScreenSnapIntro } from './screen-snap-intro-persistence'
+import { ShortcutInlineText } from './ShortcutInlineText'
 
 export function WelcomeGuide() {
   const open = useUiShellStore((s) => s.welcomeOpen)
@@ -26,14 +28,30 @@ function GuidePages() {
   const { t } = useTranslation()
   const usage = useUsageStatistics()
   const isMac = window.cowooDesktop?.platform === 'darwin'
-  const guidePages = permissionPages
+  const showScreenSnap = isScreenSnapGuideSupported()
+  const guidePages = welcomePages(showScreenSnap)
+  const [preferences] = useScreenSnapSettings(showScreenSnap && 'once')
+  const api = window.cowooDesktop?.screenSnap
+  const shortcut = formatScreenSnapShortcut(
+    preferences?.settings.shortcut ?? DEFAULT_SCREEN_SNAP_SHORTCUT
+  )
   const [index, setIndex] = useState(0)
   const page = guidePages[index]!
   const hasProject = useWorkspaceStore((s) => s.projects.length > 0)
   const hasEngine = useEngineSettingsStore((s) =>
     s.engines.some((e) => e.available && s.engineSettings[e.engine]?.enabled)
   )
-  const dismiss = useUiShellStore((s) => s.dismissWelcome)
+  const dismissWelcome = useUiShellStore((s) => s.dismissWelcome)
+  useEffect(() => {
+    if (api && preferences) reconcileScreenSnapIntro(api, preferences.settings)
+  }, [api, preferences])
+  useEffect(() => {
+    if (page === 'screenSnap') markScreenSnapIntroSeen(api)
+  }, [api, page])
+  function dismiss() {
+    if (showScreenSnap) markScreenSnapIntroSeen(api)
+    dismissWelcome()
+  }
   const action = !hasEngine ? 'configure' : hasProject ? 'enter' : 'create'
   function finish() {
     const shell = useUiShellStore.getState()
@@ -71,18 +89,26 @@ function GuidePages() {
           </Button>
         </div>
         {page === 'permissions' ? (
-          <WelcomePermissions isMac={isMac} usage={usage} />
+          <WelcomePermissions
+            isMac={isMac || showScreenSnap}
+            showScreenSnap={showScreenSnap}
+            usage={usage}
+          />
         ) : (
           <>
             <div className="min-h-0 px-7">
-              <WelcomeScene key={page} page={page} />
+              <WelcomeScene key={page} page={page} shortcut={shortcut} />
             </div>
             <div aria-live="polite" aria-atomic="true" className="overflow-y-auto px-7 pt-5">
               <DialogTitle className="text-xl tracking-tight">
                 {t(`welcome.${page}Title`)}
               </DialogTitle>
               <DialogDescription className="mt-2 text-sm leading-relaxed">
-                {t(`welcome.${page}Body`)}
+                {page === 'screenSnap' ? (
+                  <ShortcutInlineText shortcut={shortcut} />
+                ) : (
+                  t(`welcome.${page}Body`)
+                )}
               </DialogDescription>
             </div>
           </>
