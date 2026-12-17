@@ -45,7 +45,7 @@ import {
   writeDaemonRuntimeFile
 } from './daemon-runtime-file.js'
 import { registerSessionRoutes } from './daemon-session-routes.js'
-import { registerProjectAndSettingsRoutes } from './daemon-settings-routes.js'
+import { setupDaemonSettingsRoutes } from './daemon-settings-setup.js'
 import { EngineAuthentication } from '../engines/engine-authentication.js'
 import { EngineInstaller } from '../engines/engine-installer.js'
 import { EngineOperations } from '../engines/engine-operations.js'
@@ -205,15 +205,19 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     connectorManager
   )
   growth.registerProjectHooks(app)
-  const getEngineProbes = registerProjectAndSettingsRoutes(
+  const { getEngineProbes, modelCatalogSync } = setupDaemonSettingsRoutes({
     app,
     repository,
     engineSettingsStore,
     engineQuotaService,
     engineInstaller,
     engineOperations,
-    engineAuthentication
-  )
+    engineAuthentication,
+    paths,
+    broadcast,
+    hasActiveClients: () => clients.size > 0,
+    log: options.log
+  })
   registerBrowserRoutes(app, browserStore, browserBridge)
   registerConnectorRoutes(app, connectorManager)
   registerAutomationRoutes(app, {
@@ -333,6 +337,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     async close(): Promise<void> {
       connectorManager?.dispose()
       engineQuotaService.stop()
+      modelCatalogSync.service.stop()
       const enginesStopped = Promise.all([engineOperations.stop(), engineAuthentication.stop()])
       const turnsStopped = Promise.all([
         automationScheduler.stop(),

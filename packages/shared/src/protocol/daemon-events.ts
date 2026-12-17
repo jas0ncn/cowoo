@@ -4,7 +4,7 @@ import {
   ThreadDiscussionSchema
 } from '../domain/thread-discussion-schema.js'
 import { z } from 'zod'
-import { AgentSchema } from '../domain/agent-schema.js'
+import { AgentSchema, EngineModelCatalogSchema } from '../domain/agent-schema.js'
 import {
   AgentGrowthEventSchema,
   ProjectDomainMapFreshnessSchema
@@ -76,6 +76,10 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('engine_quota_updated'),
     quotas: z.array(EngineQuotaSnapshotSchema)
+  }),
+  z.object({
+    kind: z.literal('engine_models_updated'),
+    catalog: EngineModelCatalogSchema
   }),
   z.object({
     kind: z.literal('thread_deleted'),

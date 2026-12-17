@@ -19,11 +19,10 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import {
   checkEngineUpdates,
   probeInstalledEngines,
-  loadAllEngineModelCatalogs,
-  refreshEngineModels,
   UnsupportedReasoningError
 } from '@cowoo/agent-engine'
 import type { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
+import type { EngineModelSyncService } from '../engine-models/model-catalog-service.js'
 import type { EngineInstaller } from '../engines/engine-installer.js'
 import type { EngineOperations } from '../engines/engine-operations.js'
 import {
@@ -37,6 +36,7 @@ import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { inspectRepoPaths } from '../workspace/workspace-provisioner.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { registerEngineAuthenticationRoutes } from './engine-authentication-routes.js'
+import { registerEngineModelRoutes } from './engine-models-routes.js'
 
 function sameEngineSource(first: EngineCliSettings, second: EngineCliSettings): boolean {
   return (
@@ -52,7 +52,8 @@ export function registerProjectAndSettingsRoutes(
   engineQuotaService?: EngineQuotaService,
   engineInstaller?: EngineInstaller,
   engineOperations?: EngineOperations,
-  engineAuthentication = new EngineAuthentication()
+  engineAuthentication = new EngineAuthentication(),
+  modelCatalogService?: EngineModelSyncService
 ): () => ReturnType<typeof probeInstalledEngines> {
   type Probes = Awaited<ReturnType<typeof probeInstalledEngines>>
   const updateTargets = new EngineUpdateTargets(engineSettingsStore, engineInstaller)
@@ -156,26 +157,7 @@ export function registerProjectAndSettingsRoutes(
     return c.json({ engines })
   })
 
-  app.get('/api/models', async (c) => {
-    const catalogs = await loadAllEngineModelCatalogs()
-    return c.json({ catalogs })
-  })
-
-  app.post('/api/models/:engine/refresh', async (c) => {
-    const parsed = EngineKindSchema.safeParse(c.req.param('engine'))
-    if (!parsed.success) return c.json({ error: 'Invalid engine.' }, 400)
-    try {
-      const catalog = await refreshEngineModels(
-        parsed.data,
-        engineSettingsStore.get(parsed.data),
-        engineInstaller?.resolveNodeExecutable,
-        c.req.raw.signal
-      )
-      return c.json({ catalog })
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 500)
-    }
-  })
+  registerEngineModelRoutes(app, engineSettingsStore, engineInstaller, modelCatalogService)
 
   app.get('/api/settings/engines/updates', async (c) => {
     const detected = await (probes ?? refreshProbes())
@@ -263,6 +245,8 @@ export function registerProjectAndSettingsRoutes(
       () => {
         probes = undefined
         engineQuotaService?.onSettingsChanged()
+        if (kind !== 'uninstall') modelCatalogService?.requestForceRefresh(engine.data)
+        else modelCatalogService?.requestStaleRefresh()
       },
       requestId,
       kind === 'update' && updateTarget
@@ -324,6 +308,14 @@ export function registerProjectAndSettingsRoutes(
         await engineSettingsStore.reorder(activeOrder(engines))
       if (previous.enabled !== updated.enabled || executableChanged || environmentChanged) {
         engineQuotaService?.onSettingsChanged()
+      }
+      if (
+        previous.enabled !== updated.enabled ||
+        previous.extraArgs !== updated.extraArgs ||
+        executableChanged ||
+        environmentChanged
+      ) {
+        modelCatalogService?.requestStaleRefresh()
       }
       return c.json({ settings: engineSettingsStore.getAll(), engines: ordered(engines) })
     } catch (error) {
