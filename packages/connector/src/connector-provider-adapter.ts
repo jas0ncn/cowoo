@@ -61,6 +61,7 @@ export interface NormalizedInboundMessage {
   readonly chatId: string
   readonly chatType: 'p2p' | 'group'
   readonly messageType?: string
+  readonly sharedChatId?: string
   readonly senderType: 'user' | 'bot' | 'app' | 'unknown'
   readonly senderOpenId?: string
   readonly senderUnionId?: string
@@ -78,6 +79,7 @@ export interface ResolvedRemoteMessage {
   readonly messageId: string
   readonly messageType: string
   readonly chatId?: string
+  readonly sharedChatId?: string
   readonly threadId?: string
   readonly text: string
   readonly attachments: readonly NormalizedInboundAttachment[]

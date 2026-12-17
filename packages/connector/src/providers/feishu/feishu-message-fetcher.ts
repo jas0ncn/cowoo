@@ -354,11 +354,11 @@ export async function normalizeFeishuHistoryMessage(
     createFeishuHistoryMentionFormatter(root.mentions)
   )
   const resolvedText = parsed.rawText.trim()
-  const attachmentNote = !resolvedText ? formatAttachmentLabels(parsed.attachments) : ''
   return {
     messageId,
     messageType: rootType,
-    text: [resolvedText, attachmentNote].filter(Boolean).join(' '),
+    ...(parsed.sharedChatId && { sharedChatId: parsed.sharedChatId }),
+    text: resolvedText || formatAttachmentLabels(parsed.attachments),
     attachments: parsed.attachments,
     ...senderMeta
   }

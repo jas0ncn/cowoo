@@ -32,6 +32,34 @@ function normalizeBody(
 }
 
 describe('feishu-inbound-parser', () => {
+  it('keeps the shared group ID separate from the receiving conversation', () => {
+    const card = normalizeFeishuMessageEvent('bot_1', {
+      message: {
+        message_id: 'om_card',
+        chat_id: 'oc_dm',
+        chat_type: 'p2p',
+        message_type: 'share_chat',
+        content: JSON.stringify({ chat_id: ' oc_shared ' })
+      }
+    })
+    expect(card).toMatchObject({
+      chatId: 'oc_dm',
+      sharedChatId: 'oc_shared',
+      text: '[Shared chat] (chat_id: oc_shared)',
+      attachments: []
+    })
+  })
+
+  it.each(['', '{', 'null', '{}', '{"chat_id":42}', '{"chat_id":" "}'])(
+    'uses a safe placeholder for an invalid group card (%s)',
+    (content) => {
+      expect(parseFeishuMessageContent('share_chat', content)).toEqual({
+        rawText: '[Shared chat]',
+        attachments: []
+      })
+    }
+  )
+
   it('strictly unwraps paragraph-wrapped text without altering HTML discussions', () => {
     expect(unwrapParagraphWrappedText('<p>你能读到这里的消息吗</p>')).toBe('你能读到这里的消息吗')
     expect(unwrapParagraphWrappedText('<p>First line</p><p>Second<br/>line</p>')).toBe(

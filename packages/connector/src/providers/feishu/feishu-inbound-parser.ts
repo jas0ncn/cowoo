@@ -38,6 +38,7 @@ export interface FeishuRawMessageEvent {
 
 export interface ParsedFeishuMessageBody {
   readonly rawText: string
+  readonly sharedChatId?: string
   readonly attachments: NormalizedInboundAttachment[]
 }
 
@@ -212,6 +213,24 @@ function extractInteractiveTableTexts(table: Record<string, unknown>, out: strin
   }
 }
 
+export function formatSharedChat(chatId: string, name?: string): string {
+  const title = name?.trim().replace(/\s+/g, ' ')
+  return `[Shared chat]${title ? ` ${title}` : ''} (chat_id: ${chatId})`
+}
+
+function parseSharedChat(rawContent: string): ParsedFeishuMessageBody {
+  try {
+    const body = JSON.parse(rawContent) as { chat_id?: unknown } | null
+    const sharedChatId = typeof body?.chat_id === 'string' ? body.chat_id.trim() : ''
+    if (/^[\w-]+$/.test(sharedChatId)) {
+      return { rawText: formatSharedChat(sharedChatId), sharedChatId, attachments: [] }
+    }
+  } catch {
+    // Malformed cards should never surface raw JSON as a user instruction.
+  }
+  return { rawText: '[Shared chat]', attachments: [] }
+}
+
 export function parseFeishuMessageContent(
   messageType: string,
   rawContent: string,
@@ -221,6 +240,7 @@ export function parseFeishuMessageContent(
   if (messageType === 'merge_forward') {
     return { rawText: '', attachments: [] }
   }
+  if (messageType === 'share_chat') return parseSharedChat(rawContent)
   if (!rawContent) return { rawText: '', attachments: [] }
   const formatText = (text: string) => {
     const unwrapped = unwrapParagraphWrappedText(text)
@@ -266,7 +286,6 @@ export function parseFeishuMessageContent(
       return { rawText: mentions ? mentions.text(text) : text, attachments: [] }
     }
     if (messageType === 'sticker') return { rawText: '[Sticker]', attachments: [] }
-    if (messageType === 'share_chat') return { rawText: '[Shared chat]', attachments: [] }
     if (messageType === 'share_user') return { rawText: '[Shared contact]', attachments: [] }
     if (typeof parsed.text === 'string') {
       return { rawText: formatText(parsed.text), attachments: [] }
@@ -303,7 +322,7 @@ export function normalizeFeishuMessageEvent(
       name: item.name
     }))
 
-  const { rawText, attachments } = parseFeishuMessageContent(
+  const { rawText, attachments, sharedChatId } = parseFeishuMessageContent(
     messageType,
     message.content ?? '',
     message.message_id
@@ -325,6 +344,7 @@ export function normalizeFeishuMessageEvent(
     chatId: message.chat_id,
     chatType,
     messageType,
+    ...(sharedChatId && { sharedChatId }),
     senderType,
     senderOpenId: event.sender?.sender_id?.open_id,
     senderUnionId: event.sender?.sender_id?.union_id,

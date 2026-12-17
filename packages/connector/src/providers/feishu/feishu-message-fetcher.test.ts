@@ -16,6 +16,26 @@ const CREDS: BotCredentials = {
 }
 
 describe('feishu-message-fetcher', () => {
+  it('preserves the shared group on a fetched parent without changing the history scope', async () => {
+    const item = {
+      message_id: 'om_card',
+      chat_id: 'oc_dm',
+      msg_type: 'share_chat',
+      body: { content: JSON.stringify({ chat_id: 'oc_shared' }) }
+    }
+    const transport = {
+      requestJson: async () => ({ code: 0, data: { items: [item] } })
+    } as unknown as FeishuApiTransport
+    const parent = await fetchFeishuMessageContent(transport, CREDS, item.message_id, {
+      expectedChatId: 'oc_dm'
+    })
+    expect(parent).toMatchObject({
+      chatId: 'oc_dm',
+      sharedChatId: 'oc_shared',
+      text: '[Shared chat] (chat_id: oc_shared)'
+    })
+  })
+
   it('requests with_sender_name=true, builds candidateMessageIds, and uses server sender_name without contact API', async () => {
     const requestJson = vi.fn(
       async (
