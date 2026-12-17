@@ -88,10 +88,10 @@ export function useScreenSnapThread(state: ScreenSnapSessionState | undefined) {
   }, [])
   useDaemonWebSocket(open ? daemon : null, onBatch)
   useEffect(() => {
-    if (!daemon || !threadId || !open) return
-    const store = useThreadMessagesStore.getState()
-    store.retainHistory(threadId)
-    void store.loadMessages(daemon, threadId)
+    // The panel has its own renderer store. Reconnect must rehydrate its selected thread.
+    useWorkspaceStore.setState({ activeThreadId: open ? (threadId ?? null) : null })
+    if (daemon && threadId && open)
+      void useThreadMessagesStore.getState().loadMessages(daemon, threadId)
   }, [daemon, threadId, open])
 
   useEffect(() => {

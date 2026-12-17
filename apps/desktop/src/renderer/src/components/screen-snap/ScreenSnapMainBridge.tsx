@@ -1,10 +1,8 @@
 import { useEffect } from 'react'
-import { messageAgentMentions, type ScreenSnapFocus, type ScreenSnapTarget } from '@cowoo/shared'
-import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
+import { messageAgentMentions, type ScreenSnapTarget } from '@cowoo/shared'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
-import { markThreadReadUpTo } from '@/state/thread-read-state'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { useUiShellStore } from '@/state/ui-shell-store'
+import { bindScreenSnapNavigation } from './screen-snap-navigation'
 import { useQuickAskActivity } from './use-quick-ask-activity'
 
 export function ScreenSnapMainBridge() {
@@ -60,42 +58,11 @@ export function ScreenSnapMainBridge() {
     const unsubscribe = useWorkspaceStore.subscribe(sync)
     const unsubscribeMessages = useThreadMessagesStore.subscribe(sync)
     sync()
-    let navigation = 0
-    function navigateToThread({ projectId, threadId, directAgentId }: ScreenSnapFocus) {
-      const revision = ++navigation
-      useUiShellStore.getState().closeSettings()
-      if (!projectId) return
-      void (async () => {
-        const store = useWorkspaceStore.getState()
-        if (!store.daemon) await store.bootstrap()
-        if (revision !== navigation) return
-        const threads = useWorkspaceStore.getState().threadsByProject[projectId]
-        if (!threads?.some((thread) => thread.id === threadId))
-          await useWorkspaceStore.getState().loadProjectChildren(projectId)
-        if (revision !== navigation) return
-        const current = useWorkspaceStore.getState()
-        if (threadId) {
-          current.selectThread(projectId, threadId)
-          useComposerDiffRefsStore.getState().jumpToLatest(threadId)
-          if (directAgentId)
-            useUiShellStore.getState().promoteDirectSidebar(projectId, directAgentId, threadId)
-        } else if (directAgentId) {
-          current.openDirectChat(projectId, directAgentId)
-        }
-      })().catch(() => {})
-    }
-    const offSilent = api.onSyncThreadSilent(navigateToThread)
-    const offFocus = api.onFocusThread(navigateToThread)
-    const offRead = api.onThreadRead(({ threadId, at, messageId }) =>
-      markThreadReadUpTo(threadId, at, messageId)
-    )
+    const offNavigation = bindScreenSnapNavigation(api)
     return () => {
       unsubscribe()
       unsubscribeMessages()
-      navigation++
-      offFocus()
-      offSilent()
-      offRead()
+      offNavigation()
     }
   }, [])
   return null
