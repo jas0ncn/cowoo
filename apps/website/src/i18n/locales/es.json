@@ -170,6 +170,7 @@
   "windows.title": "Vista previa para Windows",
   "downloads.about": "Cowoo reúne agentes de programación con IA en un espacio de trabajo de escritorio compartido.",
   "downloads.appleSilicon": "Descargar para Apple Silicon",
+  "downloads.macosVersion": "Versión {version} para Mac con Apple Silicon e Intel.",
   "windows.details": "Detalles de la compilación",
   "windows.platform": "Versión {version} para Windows 10 y 11 (x64).",
   "windows.installation": "El instalador no está firmado y puede activar un aviso de Windows SmartScreen. Las actualizaciones de esta vista previa se instalan manualmente.",

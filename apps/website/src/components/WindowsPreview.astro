@@ -1,34 +1,24 @@
 ---
 import Icon from './Icon.astro'
-import { GITHUB_URL, WINDOWS_PREVIEW } from '../site'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
   locale: string
+  version: string
+  downloadUrl: string
 }
 
-const { locale } = Astro.props
+const { locale, version, downloadUrl } = Astro.props
 const t = useTranslations(locale)
 ---
 
 <section id="windows" aria-labelledby="windows-heading">
   <h2 id="windows-heading">{t('windows.title')}</h2>
-  <p>{t('windows.platform', { version: WINDOWS_PREVIEW.version })}</p>
-  <a class="btn" href={WINDOWS_PREVIEW.url}>
+  <p>{t('windows.platform', { version })}</p>
+  <a class="btn" href={downloadUrl}>
     <Icon name="windows" fill />{t('windows.download')}
   </a>
   <p>{t('windows.installation')}</p>
-
-  <details>
-    <summary>{t('windows.details')}</summary>
-    <dl>
-      <dt>SHA-256</dt>
-      <dd><code>{WINDOWS_PREVIEW.sha256}</code></dd>
-    </dl>
-    <a class="text-link" href={`${GITHUB_URL}/tree/${WINDOWS_PREVIEW.commit}`}>
-      {t('windows.source')}
-    </a>
-  </details>
 </section>
 
 <style>
@@ -40,29 +30,5 @@ const t = useTranslations(locale)
 
   .btn {
     margin-top: 8px;
-  }
-
-  details {
-    margin-top: 24px;
-    font-size: 14px;
-    color: var(--muted-foreground);
-  }
-
-  summary {
-    width: fit-content;
-    cursor: pointer;
-  }
-
-  dl {
-    margin-block: 12px;
-  }
-
-  dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  code {
-    font-family: var(--mono);
   }
 </style>

@@ -2,7 +2,7 @@
 import Icon from './Icon.astro'
 import { localePath } from '../i18n/config'
 import { useTranslations } from '../i18n/messages'
-import { DOWNLOAD_ARM64, DOWNLOAD_X64, WINDOWS_PREVIEW } from '../site'
+import { getMacRelease, getWindowsRelease } from '../releases'
 
 interface Props {
   locale: string
@@ -10,16 +10,18 @@ interface Props {
 
 const { locale } = Astro.props
 const t = useTranslations(locale)
+const mac = await getMacRelease()
+const windows = await getWindowsRelease()
 ---
 
 <div>
   <div class="download-options" data-download="macos">
-    <a class="btn btn-lg" href={DOWNLOAD_ARM64}>
+    <a class="btn btn-lg" href={mac.downloads.arm64}>
       <Icon name="apple" class="download-apple-icon" fill />{t('hero.download')}
     </a>
-    <a class="download-alt" href={DOWNLOAD_X64}>{t('hero.intel')}</a>
+    <a class="download-alt" href={mac.downloads.x64}>{t('hero.intel')}</a>
   </div>
-  <a class="btn btn-lg" data-download="windows" href={WINDOWS_PREVIEW.url}>
+  <a class="btn btn-lg" data-download="windows" href={windows.downloadUrl}>
     <Icon name="windows" fill />{t('windows.download')}
   </a>
   <a class="btn btn-lg" data-download="all" href={localePath(locale, 'download')}>

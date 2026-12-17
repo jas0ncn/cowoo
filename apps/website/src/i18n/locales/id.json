@@ -170,6 +170,7 @@
   "windows.title": "Pratinjau Windows",
   "downloads.about": "Cowoo menyatukan agen AI untuk pengodean di satu ruang kerja desktop.",
   "downloads.appleSilicon": "Unduh untuk Apple Silicon",
+  "downloads.macosVersion": "Versi {version} untuk Mac Apple Silicon dan Intel.",
   "windows.details": "Detail build",
   "windows.platform": "Versi {version} untuk Windows 10 dan 11 (x64).",
   "windows.installation": "Penginstal ini belum ditandatangani dan dapat memicu peringatan Windows SmartScreen. Pembaruan pratinjau harus dipasang secara manual.",

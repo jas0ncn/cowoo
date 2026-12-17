@@ -3,7 +3,7 @@ import Icon from './Icon.astro'
 import WindowsPreview from './WindowsPreview.astro'
 import InfoPage from '../layouts/InfoPage.astro'
 import { useTranslations } from '../i18n/messages'
-import { DOWNLOAD_ARM64, DOWNLOAD_X64 } from '../site'
+import { getMacRelease, getWindowsRelease } from '../releases'
 
 interface Props {
   locale: string
@@ -11,6 +11,8 @@ interface Props {
 
 const { locale } = Astro.props
 const t = useTranslations(locale)
+const mac = await getMacRelease()
+const windows = await getWindowsRelease()
 ---
 
 <InfoPage locale={locale} page="download" title={t('start.1.title')} description={t('downloads.about')}>
@@ -18,20 +20,29 @@ const t = useTranslations(locale)
 
   <section aria-labelledby="macos-heading">
     <h2 id="macos-heading">macOS</h2>
+    <p class="download-version">{t('downloads.macosVersion', { version: mac.version })}</p>
     <div class="macos-downloads">
-      <a class="btn" href={DOWNLOAD_ARM64}>
+      <a class="btn" href={mac.downloads.arm64}>
         <Icon name="apple" fill />{t('downloads.appleSilicon')}
       </a>
-      <a class="btn btn-ghost" href={DOWNLOAD_X64}>{t('hero.intel')}</a>
+      <a class="btn btn-ghost" href={mac.downloads.x64}>{t('hero.intel')}</a>
     </div>
   </section>
 
-  <WindowsPreview locale={locale} />
+  <WindowsPreview
+    locale={locale}
+    version={windows.version}
+    downloadUrl={windows.downloadUrl}
+  />
 </InfoPage>
 
 <style>
   section {
     margin-top: 32px;
+  }
+
+  .download-version {
+    margin-top: -8px;
   }
 
   .macos-downloads {

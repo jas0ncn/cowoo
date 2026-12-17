@@ -170,6 +170,7 @@
   "windows.title": "Windows プレビュー版",
   "downloads.about": "Cowoo は複数の AI コーディングエージェントが協力できるデスクトップワークスペースです。",
   "downloads.appleSilicon": "Apple Silicon 版をダウンロード",
+  "downloads.macosVersion": "Apple Silicon および Intel Mac 向けのバージョン {version}。",
   "windows.details": "ビルドの詳細",
   "windows.platform": "Windows 10 および 11（x64）向けのバージョン {version}。",
   "windows.installation": "このインストーラーは未署名のため、Windows SmartScreen の警告が表示される場合があります。更新するには手動でインストールしてください。",

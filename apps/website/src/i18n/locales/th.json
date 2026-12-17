@@ -170,6 +170,7 @@
   "windows.title": "รุ่นทดลองสำหรับ Windows",
   "downloads.about": "Cowoo รวมเอเจนต์ AI สำหรับเขียนโค้ดไว้ในพื้นที่ทำงานเดสก์ท็อปร่วมกัน",
   "downloads.appleSilicon": "ดาวน์โหลดสำหรับ Apple Silicon",
+  "downloads.macosVersion": "เวอร์ชัน {version} สำหรับ Mac ชิป Apple Silicon และ Intel",
   "windows.details": "รายละเอียดบิลด์",
   "windows.platform": "เวอร์ชัน {version} สำหรับ Windows 10 และ 11 (x64)",
   "windows.installation": "ตัวติดตั้งยังไม่ได้ลงลายเซ็นดิจิทัล Windows SmartScreen จึงอาจแสดงคำเตือน เมื่อต้องการอัปเดตให้ติดตั้งเวอร์ชันใหม่ด้วยตนเอง",

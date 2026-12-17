@@ -170,6 +170,7 @@
   "windows.title": "Предварительная версия для Windows",
   "downloads.about": "Cowoo объединяет ИИ-агентов для программирования в общей рабочей среде на компьютере.",
   "downloads.appleSilicon": "Скачать для Apple Silicon",
+  "downloads.macosVersion": "Версия {version} для Mac на Apple Silicon и Intel.",
   "windows.details": "Сведения о сборке",
   "windows.platform": "Версия {version} для Windows 10 и 11 (x64).",
   "windows.installation": "Установщик не подписан, поэтому Windows SmartScreen может показать предупреждение. Обновления предварительной версии устанавливаются вручную.",

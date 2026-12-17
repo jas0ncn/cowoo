@@ -170,6 +170,7 @@
   "windows.title": "Windows 預覽版",
   "downloads.about": "Cowoo 讓不同的 AI 程式設計代理程式在同一個桌面工作區協作。",
   "downloads.appleSilicon": "下載 Apple Silicon 版",
+  "downloads.macosVersion": "適用於 Apple Silicon 和 Intel Mac 的 {version} 版。",
   "windows.details": "組建詳細資訊",
   "windows.platform": "適用於 Windows 10 和 11（x64）的 {version} 版。",
   "windows.installation": "安裝程式尚未簽署，Windows 可能會顯示 SmartScreen 提示。預覽版需手動安裝新版本。",

@@ -170,6 +170,7 @@
   "windows.title": "Windows preview",
   "downloads.about": "Cowoo brings AI coding agents together in a shared desktop workspace.",
   "downloads.appleSilicon": "Download for Apple Silicon",
+  "downloads.macosVersion": "Version {version} for Apple Silicon and Intel Macs.",
   "windows.details": "Build details",
   "windows.platform": "Version {version} for Windows 10 and 11 (x64).",
   "windows.installation": "This installer is unsigned and may trigger a Windows SmartScreen warning. This preview updates by manual installation.",

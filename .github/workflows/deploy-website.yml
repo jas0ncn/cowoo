@@ -9,6 +9,12 @@ on:
       # The website mockups read the desktop app's interface strings at build time.
       - 'apps/desktop/src/shared/i18n/locales/**'
       - '.github/workflows/deploy-website.yml'
+  workflow_run:
+    workflows:
+      - Release macOS
+      - Release Windows
+    types:
+      - completed
   workflow_dispatch:
 
 permissions:
@@ -21,6 +27,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to Cloudflare Pages
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -29,16 +36,35 @@ jobs:
       - name: Checkout repository
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REF_NAME: ${{ github.ref_name }}
+          REF_NAME: ${{ github.event_name == 'workflow_run' && 'main' || github.ref_name }}
           REPO_SLUG: ${{ github.repository }}
         run: |
           git clone --depth 1 --branch "${REF_NAME}" "https://x-access-token:${GH_TOKEN}@github.com/${REPO_SLUG}.git" .
 
-      - name: Check public macOS downloads
+      - name: Check public downloads
         run: |
+          check() {
+            if curl --fail --head --silent --show-error --retry 2 --max-time 20 \
+              "$1" --output /dev/null; then
+              return 0
+            fi
+            if [[ -n ${2:-} ]]; then
+              curl --fail --head --silent --show-error --retry 2 --max-time 20 \
+                "$2" --output /dev/null
+            else
+              return 1
+            fi
+          }
+          check \
+            "https://download.cowoo.dev/mac/latest-macOS.yml" \
+            "https://download.cowoo.dev/mac/latest-mac.yml"
+          check \
+            "https://download.cowoo.dev/windows/latest-Windows.yml" \
+            "https://download.cowoo.dev/latest/Cowoo-Windows-x64-Setup.exe"
           for arch in arm64 x64; do
-            curl --fail --head --silent --show-error --retry 2 --max-time 20 \
-              "https://download.cowoo.dev/latest/Cowoo-macOS-$arch.dmg" --output /dev/null
+            check \
+              "https://download.cowoo.dev/latest/Cowoo-macOS-$arch.dmg" \
+              "https://download.cowoo.dev/latest/Cowoo-$arch.dmg"
           done
 
       - name: Setup pnpm
