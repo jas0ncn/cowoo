@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import { extractChangelogSection } from '../../../scripts/release-changelog.mjs'
@@ -27,4 +28,13 @@ const result = spawnSync(process.execPath, [cli, ...process.argv.slice(2)], {
   stdio: 'inherit'
 })
 if (result.error) throw result.error
+if (result.status === 0) {
+  const distDir = fileURLToPath(new URL('../dist/', import.meta.url))
+  const generated = join(distDir, 'latest-mac.yml')
+  const manifest = join(distDir, 'latest-macOS.yml')
+  if (existsSync(generated)) {
+    rmSync(manifest, { force: true })
+    renameSync(generated, manifest)
+  }
+}
 process.exitCode = result.status ?? 1

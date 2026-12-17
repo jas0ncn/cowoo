@@ -38,7 +38,7 @@ jobs:
         run: |
           for arch in arm64 x64; do
             curl --fail --head --silent --show-error --retry 2 --max-time 20 \
-              "https://download.cowoo.dev/latest/Cowoo-$arch.dmg" --output /dev/null
+              "https://download.cowoo.dev/latest/Cowoo-macOS-$arch.dmg" --output /dev/null
           done
 
       - name: Setup pnpm

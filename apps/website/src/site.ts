@@ -1,6 +1,6 @@
 // The macOS download URLs are also probed by .github/workflows/deploy-website.yml.
-export const DOWNLOAD_ARM64 = 'https://download.cowoo.dev/latest/Cowoo-arm64.dmg'
-export const DOWNLOAD_X64 = 'https://download.cowoo.dev/latest/Cowoo-x64.dmg'
+export const DOWNLOAD_ARM64 = 'https://download.cowoo.dev/latest/Cowoo-macOS-arm64.dmg'
+export const DOWNLOAD_X64 = 'https://download.cowoo.dev/latest/Cowoo-macOS-x64.dmg'
 export const WINDOWS_PREVIEW = {
   version: '0.13.3',
   url: 'https://download.cowoo.dev/windows/preview/0.13.3-482ff9d/Cowoo-0.13.3-x64-Setup.exe',

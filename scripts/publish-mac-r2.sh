@@ -21,8 +21,8 @@ export AWS_PAGER=''
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
 export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 
-asset_prefix="Cowoo-${version}"
-manifest="$dist/latest-mac.yml"
+asset_prefix="Cowoo-${version}-macOS"
+manifest="$dist/latest-macOS.yml"
 if ! grep -Fqx -- "version: $version" "$manifest"; then
   printf 'Expected version %s in %s.\n' "$version" "$manifest" >&2
   exit 1
@@ -52,17 +52,21 @@ r2() {
 immutable='public, max-age=31536000, immutable'
 short_cache='public, max-age=300, must-revalidate'
 release_prefix="releases/$tag"
-update_key='mac/latest-mac.yml'
+update_key='mac/latest-macOS.yml'
+legacy_update_key='mac/latest-mac.yml'
 
-current_key=$(r2 s3api list-objects-v2 --bucket "$bucket" --prefix "$update_key" --max-keys 1 --query 'Contents[0].Key' --output text)
 current_version=''
-if [[ $current_key == "$update_key" ]]; then
-  current_version=$(r2 s3 cp "s3://$bucket/$update_key" - | awk '$1 == "version:" { print $2 }')
-  if [[ ! $current_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    printf 'Could not read the current R2 release version.\n' >&2
-    exit 1
+for key in "$update_key" "$legacy_update_key"; do
+  current_key=$(r2 s3api list-objects-v2 --bucket "$bucket" --prefix "$key" --max-keys 1 --query 'Contents[0].Key' --output text)
+  if [[ $current_key == "$key" ]]; then
+    current_version=$(r2 s3 cp "s3://$bucket/$key" - | awk '$1 == "version:" { print $2 }')
+    if [[ ! $current_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+      printf 'Could not read the current R2 release version.\n' >&2
+      exit 1
+    fi
+    break
   fi
-fi
+done
 
 for file in "${assets[@]}"; do
   key="$release_prefix/$file"
@@ -90,12 +94,17 @@ if [[ -n $current_version && $current_version != "$version" ]]; then
 fi
 
 for arch in arm64 x64; do
-  r2 s3api copy-object --bucket "$bucket" --copy-source "$bucket/$release_prefix/$asset_prefix-$arch.dmg" \
-    --key "latest/Cowoo-$arch.dmg" --metadata-directive REPLACE \
-    --content-type application/x-apple-diskimage --cache-control "$short_cache" >/dev/null
+  for alias in "latest/Cowoo-macOS-$arch.dmg" "latest/Cowoo-$arch.dmg"; do
+    r2 s3api copy-object --bucket "$bucket" --copy-source "$bucket/$release_prefix/$asset_prefix-$arch.dmg" \
+      --key "$alias" --metadata-directive REPLACE \
+      --content-type application/x-apple-diskimage --cache-control "$short_cache" >/dev/null
+  done
 done
 
 # Publish the updater feed only after all of its referenced artifacts exist.
-r2 s3api put-object --bucket "$bucket" --key "$update_key" --body "$manifest" \
-  --content-type application/yaml --cache-control "$short_cache" >/dev/null
+# The legacy feed name keeps existing installations able to discover this release.
+for key in "$update_key" "$legacy_update_key"; do
+  r2 s3api put-object --bucket "$bucket" --key "$key" --body "$manifest" \
+    --content-type application/yaml --cache-control "$short_cache" >/dev/null
+done
 printf 'Published %s to R2.\n' "$tag"

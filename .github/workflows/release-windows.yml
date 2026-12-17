@@ -12,7 +12,11 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   build-windows:
@@ -80,6 +84,36 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: ./scripts/publish-windows-r2.ps1 -Tag $env:TAG_NAME -VerifyOnly -Unsigned:($env:COWOO_WINDOWS_PRODUCTION -ne '1')
 
+      - name: Publish GitHub Release
+        if: env.COWOO_WINDOWS_PUBLISH == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $assets = @(Get-ChildItem -Path 'apps/desktop/dist' -Filter '*.exe' -File | ForEach-Object { $_.FullName })
+          if ($assets.Count -eq 0) { throw 'No Windows installer was produced.' }
+          $notesArgs = @()
+          if (Test-Path 'CHANGELOG.md') {
+            node scripts/release-changelog.mjs $env:TAG_NAME release-notes.md
+            if ($LASTEXITCODE -ne 0) { throw 'Could not extract release notes.' }
+            if ((Test-Path 'release-notes.md') -and (Get-Item 'release-notes.md').Length -gt 0) {
+              $notesArgs = @('--notes-file', 'release-notes.md')
+            }
+          }
+          gh release view $env:TAG_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG_NAME --clobber @assets
+            if ($LASTEXITCODE -ne 0) { throw 'Could not upload Windows release assets.' }
+            if ($notesArgs.Count -gt 0) {
+              $releaseId = (gh release view $env:TAG_NAME --json databaseId --jq .databaseId).Trim()
+              gh api --method PATCH "repos/${{ github.repository }}/releases/$releaseId" -F 'body=@release-notes.md' | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw 'Could not update release notes.' }
+            }
+          } else {
+            gh release create $env:TAG_NAME --title ($env:TAG_NAME.TrimStart('v')) @notesArgs @assets
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create GitHub release.' }
+          }
+
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -87,7 +121,7 @@ jobs:
           path: |
             apps/desktop/dist/*.exe
             apps/desktop/dist/*.exe.blockmap
-            apps/desktop/dist/latest.yml
+            apps/desktop/dist/latest-Windows.yml
           if-no-files-found: error
           retention-days: 14
 

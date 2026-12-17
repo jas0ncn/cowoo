@@ -13,9 +13,16 @@ vi.mock('electron-updater', async () => {
   const autoUpdater = Object.assign(new EventEmitter(), {
     checkForUpdates: vi.fn(),
     downloadUpdate: vi.fn(),
-    quitAndInstall: vi.fn()
+    quitAndInstall: vi.fn(),
+    setFeedURL: vi.fn()
   })
-  return { default: { autoUpdater } }
+  class Provider {
+    readonly runtimeOptions: unknown
+    constructor(runtimeOptions?: unknown) {
+      this.runtimeOptions = runtimeOptions
+    }
+  }
+  return { default: { autoUpdater, Provider }, Provider }
 })
 
 const updater = electronUpdater.autoUpdater

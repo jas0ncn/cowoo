@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extractChangelogSection } from '../../../scripts/release-changelog.mjs'
 
@@ -26,4 +27,13 @@ if (process.env.COWOO_WINDOWS_PRODUCTION === '1') {
 }
 const result = spawnSync(process.execPath, [cli, ...args], { stdio: 'inherit' })
 if (result.error) throw result.error
+if (result.status === 0) {
+  const distDir = fileURLToPath(new URL('../dist/', import.meta.url))
+  const generated = join(distDir, 'latest.yml')
+  const manifest = join(distDir, 'latest-Windows.yml')
+  if (existsSync(generated)) {
+    rmSync(manifest, { force: true })
+    renameSync(generated, manifest)
+  }
+}
 process.exitCode = result.status ?? 1

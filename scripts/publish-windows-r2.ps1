@@ -11,9 +11,9 @@ if ($Tag -notmatch '^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$') {
 }
 $version = $Tag.Substring(1)
 $releaseVersion = [version]$version
-$installerName = "Cowoo-${version}-x64-Setup.exe"
+$installerName = "Cowoo-${version}-Windows-x64.exe"
 $blockmapName = "$installerName.blockmap"
-$manifest = (Resolve-Path -LiteralPath (Join-Path $Artifacts 'latest.yml')).Path
+$manifest = (Resolve-Path -LiteralPath (Join-Path $Artifacts 'latest-Windows.yml')).Path
 $installer = (Resolve-Path -LiteralPath (Join-Path $Artifacts $installerName)).Path
 $blockmap = (Resolve-Path -LiteralPath (Join-Path $Artifacts $blockmapName)).Path
 
@@ -124,14 +124,15 @@ function Put-R2Object([string]$Path, [string]$Key, [string]$Type, [bool]$Immutab
 Put-R2Object $installer "windows/$installerName" 'application/octet-stream' $true
 Put-R2Object $blockmap "windows/$blockmapName" 'application/octet-stream' $true
 if (-not $Unsigned) {
-  Put-R2Object $manifest "windows/releases/$Tag/latest.yml" 'application/yaml' $true
+  Put-R2Object $manifest "windows/releases/$Tag/latest-Windows.yml" 'application/yaml' $true
 }
 foreach ($asset in @($installerName, $blockmapName)) {
   $response = Invoke-WebRequest -Uri "https://download.cowoo.dev/windows/$asset" -Method Head -TimeoutSec 30
   if ($response.StatusCode -ne 200) { throw "R2 CDN cannot serve '$asset'." }
 }
+Put-R2Object $installer 'latest/Cowoo-Windows-x64.exe' 'application/octet-stream' $false
 Put-R2Object $installer 'latest/Cowoo-Windows-x64-Setup.exe' 'application/octet-stream' $false
 if (-not $Unsigned) {
-  Put-R2Object $manifest 'windows/latest.yml' 'application/yaml' $false
+  Put-R2Object $manifest 'windows/latest-Windows.yml' 'application/yaml' $false
 }
 Write-Host "Finished Windows R2 publication for $Tag."

@@ -21,17 +21,13 @@ releaseInfo:
 publish:
   - provider: generic
     url: https://download.cowoo.dev/mac
-  - provider: github
-    owner: jas0ncn
-    repo: cowoo
-    releaseType: release
 mac:
   extendInfo:
     NSAccessibilityUsageDescription: Cowoo uses Accessibility to select the screen content you choose.
     NSScreenCaptureUsageDescription: Cowoo captures the screen region you select to share with your agent.
   category: public.app-category.developer-tools
   icon: resources/icons/cowoo.icns
-  artifactName: Cowoo-${version}-${arch}.${ext}
+  artifactName: Cowoo-${version}-macOS-${arch}.${ext}
   hardenedRuntime: true
   gatekeeperAssess: false
   entitlements: resources/entitlements.mac.plist
@@ -47,10 +43,10 @@ mac:
         - x64
 dmg:
   format: ULFO
-  artifactName: Cowoo-${version}-${arch}.${ext}
+  artifactName: Cowoo-${version}-macOS-${arch}.${ext}
 win:
   icon: resources/icons/cowoo.ico
-  artifactName: Cowoo-${version}-${arch}-Setup.${ext}
+  artifactName: Cowoo-${version}-Windows-${arch}.${ext}
   target:
     - target: nsis
       arch:

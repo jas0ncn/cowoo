@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 const RELEASE_KEY_PATTERNS = [
   /^releases\/v(\d+\.\d+\.\d+)\//,
   /^mac\/Cowoo-(\d+\.\d+\.\d+)-/,
-  /^windows\/Cowoo-(\d+\.\d+\.\d+)-x64-Setup\.exe/,
+  /^windows\/Cowoo-(\d+\.\d+\.\d+)-/,
   /^windows\/releases\/v(\d+\.\d+\.\d+)\//
 ]
 

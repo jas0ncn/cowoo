@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-mac
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -107,6 +107,7 @@ jobs:
           if ! command -v aws >/dev/null; then brew install awscli; fi
           aws --endpoint-url "https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com" \
             --region auto s3api head-bucket --bucket "$R2_BUCKET"
+          # The legacy feed remains published for existing installations that still check it.
           curl --fail --silent --show-error --max-time 30 \
             https://download.cowoo.dev/mac/latest-mac.yml --output /dev/null
 
@@ -119,10 +120,6 @@ jobs:
           shopt -s nullglob
           ASSETS=(
             apps/desktop/dist/*.dmg
-            apps/desktop/dist/*.dmg.blockmap
-            apps/desktop/dist/*.zip
-            apps/desktop/dist/*.zip.blockmap
-            apps/desktop/dist/github/latest-mac.yml
           )
           NOTES_ARGS=()
           if [[ -f CHANGELOG.md ]]; then
@@ -172,7 +169,6 @@ jobs:
             apps/desktop/dist/*.dmg.blockmap
             apps/desktop/dist/*.zip
             apps/desktop/dist/*.zip.blockmap
-            apps/desktop/dist/latest-mac.yml
-            apps/desktop/dist/github/latest-mac.yml
+            apps/desktop/dist/latest-macOS.yml
           if-no-files-found: error
           retention-days: 14

@@ -80,7 +80,7 @@ without it (or without JavaScript) every element renders in its final state.
   the review story says "Git-tracked folders". Drop that qualifier only after the desktop app supports other folders.
 - Keep `id="download"` on the hero. The desktop app opens `https://cowoo.dev/#download`
   (`COWOO_DOWNLOADS_URL` in `packages/shared`).
-- The macOS downloads are `download.cowoo.dev/latest/Cowoo-arm64.dmg` and `Cowoo-x64.dmg`
+- The macOS downloads are `download.cowoo.dev/latest/Cowoo-macOS-arm64.dmg` and `Cowoo-macOS-x64.dmg`
   (`src/site.ts`); the deploy workflow checks that both exist.
 - The site supports light and dark themes through `prefers-color-scheme` and stays responsive at the 1000px and 680px breakpoints.
 

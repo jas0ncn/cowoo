@@ -8,6 +8,7 @@ import {
 } from '@cowoo/shared'
 import { app } from 'electron'
 import electronUpdater, { type UpdateDownloadedEvent, type UpdateInfo } from 'electron-updater'
+import { configureUpdateFeed } from './update-feed-provider.js'
 import { configureWindowsUpdater, type WindowsUpdateVerifier } from './windows-update-signature.js'
 
 const { autoUpdater } = electronUpdater
@@ -51,6 +52,7 @@ export class AppUpdaterController {
   private installation: Promise<void> | null = null
 
   constructor(private readonly options: AppUpdaterOptions) {
+    if (app.isPackaged) configureUpdateFeed(autoUpdater)
     const verifier = app.isPackaged && configureWindowsUpdater(autoUpdater)
     this.updateSupported = verifier !== false
     this.verifyWindowsUpdate = verifier || null
