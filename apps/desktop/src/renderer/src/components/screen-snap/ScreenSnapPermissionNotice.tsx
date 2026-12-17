@@ -23,7 +23,7 @@ export function ScreenSnapPermissionNotice({
   const permission = t(`screenSnap.permission-${kind}`)
   return (
     <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-1 text-xs text-muted-foreground">
-      <span className="min-w-0 truncate" title={description}>
+      <span className="min-w-0 truncate text-[11px] tracking-tight" title={description}>
         {description}
       </span>
       <Button
