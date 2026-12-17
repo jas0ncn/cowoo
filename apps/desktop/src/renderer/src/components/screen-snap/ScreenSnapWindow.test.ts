@@ -7,6 +7,10 @@ import { ScreenSnapWindow } from './ScreenSnapWindow'
 const getMessages = vi.fn<() => Message[]>()
 
 vi.mock('@/app-shell/use-document-theme', () => ({ useDocumentTheme: vi.fn() }))
+vi.mock('@/components/thread/MessageReplyLink', () => ({
+  MessageReplyLink: ({ sourceId }: { sourceId: string }) =>
+    createElement('span', { 'data-reply-to': sourceId })
+}))
 vi.mock('./ScreenSnapStatusAvatar', () => ({ ScreenSnapStatusAvatar: () => null }))
 vi.mock('./use-screen-snap-state', () => ({
   useScreenSnapState: () => ({ mode: 'chatting', recentSessions: [] })
@@ -18,7 +22,9 @@ vi.mock('./use-screen-snap-thread', () => ({
     resolved: {
       project: { name: 'Test project' },
       agent: { id: 'agent', name: 'Reviewer' },
-      teammates: []
+      teammates: [
+        { id: 'agent', name: 'Reviewer', scope: 'project', scopeSummary: 'Test reviewer' }
+      ]
     },
     messages: getMessages()
   })
@@ -87,3 +93,69 @@ it.each([
     expect(html).toContain('<header')
   }
 )
+
+const agent = {
+  ...history,
+  senderType: 'agent' as const,
+  senderAgentId: 'agent',
+  targetAgentId: null
+}
+const anchor = { ...agent, id: 'turn', turnAnchor: true }
+const publication = {
+  ...agent,
+  id: 'reply',
+  turnId: anchor.id,
+  content: 'Only answer',
+  replyToMessageId: history.id
+}
+
+function renderChat(messages: Message[]) {
+  getMessages.mockReturnValue(messages)
+  return renderToStaticMarkup(createElement(ScreenSnapWindow, { route: 'screen-snap-panel' }))
+}
+
+it('renders only the publication and its reply link for a completed turn in the mini window', () => {
+  const html = renderChat([history, anchor, publication])
+  expect(html).not.toContain('data-message-id="turn"')
+  expect(html.match(/message-sender-avatar/g)).toHaveLength(1)
+  expect(html).toContain('data-message-id="reply"')
+  expect(html).toContain('Only answer')
+  expect(html).toContain('data-reply-to="history"')
+})
+
+it('keeps live progress and failures visible without exposing silent or stopped anchors', () => {
+  const html = renderChat([
+    { ...anchor, id: 'working', status: 'streaming', completedAt: null },
+    { ...anchor, id: 'failed', status: 'error', content: 'Could not finish' },
+    { ...anchor, id: 'stopped', status: 'aborted' },
+    { ...anchor, id: 'silent' },
+    {
+      ...anchor,
+      id: 'activity',
+      activity: {
+        explored: 0,
+        edits: 0,
+        commands: 1,
+        other: 0,
+        memoryUpdated: false,
+        memoryFailed: false
+      }
+    }
+  ])
+  expect(html).toContain('role="timer"')
+  expect(html).toContain('Could not finish')
+  expect(html).not.toContain('data-message-id="stopped"')
+  expect(html).not.toContain('data-message-id="silent"')
+  expect(html).not.toContain('data-message-id="activity"')
+})
+
+it('keeps distinct publications from one turn together under one identity', () => {
+  const html = renderChat([
+    anchor,
+    publication,
+    { ...publication, id: 'follow-up', content: 'More detail' }
+  ])
+  expect(html.match(/message-sender-avatar/g)).toHaveLength(1)
+  expect(html).toContain('Only answer')
+  expect(html).toContain('More detail')
+})

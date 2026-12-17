@@ -1,6 +1,13 @@
 import { agentMentionPattern, type Agent, type Message } from '@cowoo/shared'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  continuesAgentMessages,
+  groupTimelineMessages,
+  messageOrder
+} from '@/state/thread-message-order'
+import { DiscussionNoticeLine } from '@/components/thread/discussion/DiscussionNoticeLine'
+import { ThreadOriginNotice } from '@/components/thread/ThreadOriginNotice'
 import { MessageItem } from '@/components/thread/MessageItem'
 
 export function ScreenSnapChatView({
@@ -21,6 +28,16 @@ export function ScreenSnapChatView({
     [agents]
   )
   const mentions = useMemo(() => agentMentionPattern(agents.map((agent) => agent.name)), [agents])
+  const order = messageOrder(messages)
+  const rows = useMemo(
+    () =>
+      groupTimelineMessages(order).filter((row) => {
+        // The compact view has no standalone activity footer for completed turns.
+        const last = row.at(-1)!
+        return !last.turnAnchor || last.status !== 'done'
+      }),
+    [order]
+  )
   const followLatest = useCallback(() => {
     const list = timeline.current
     if (list && atBottom.current) list.scrollTop = list.scrollHeight
@@ -42,17 +59,32 @@ export function ScreenSnapChatView({
         atBottom.current = scrollHeight - scrollTop - clientHeight < 24
       }}
     >
-      {messages.length ? (
-        messages.map((message) => (
-          <MessageItem
-            key={message.id}
-            message={message}
-            projectId={projectId}
-            agentsById={byId}
-            agentsByLowerName={byName}
-            mentionPattern={mentions}
-          />
-        ))
+      {rows.length ? (
+        rows.map((row, index) => {
+          const message = messages[row.at(-1)!.messageIndex]!
+          if (message.threadOrigin)
+            return <ThreadOriginNotice key={message.id} origin={message.threadOrigin} />
+          if (message.discussionNotice)
+            return (
+              <DiscussionNoticeLine
+                key={message.id}
+                threadId={message.threadId}
+                notice={message.discussionNotice}
+                agentsById={byId}
+              />
+            )
+          return (
+            <MessageItem
+              key={message.id}
+              message={message}
+              continuation={continuesAgentMessages(rows[index - 1], row)}
+              projectId={projectId}
+              agentsById={byId}
+              agentsByLowerName={byName}
+              mentionPattern={mentions}
+            />
+          )
+        })
       ) : (
         <p className="py-4 text-xs text-muted-foreground">{t('screenSnap.emptyChat')}</p>
       )}
