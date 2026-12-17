@@ -1,5 +1,12 @@
 import type { AgentTurnInput } from '@cowoo/agent-engine'
-import type { Message, MessageOrigin, TransportKind, WorkingAgentItem } from '@cowoo/shared'
+import {
+  diagnosticErrorCode,
+  type Message,
+  type MessageOrigin,
+  type TransportKind,
+  type WorkingAgentItem
+} from '@cowoo/shared'
+import type { DaemonLogWriter } from '../../server/daemon-log.js'
 
 export interface ActiveTurnRecord {
   readonly threadId: string
@@ -20,11 +27,14 @@ export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {
   private readonly tasks = new Set<Promise<void>>()
   stopping = false
 
-  track(task: Promise<void>): void {
+  track(task: Promise<void>, messageId: string, log?: DaemonLogWriter): void {
     this.tasks.add(task)
     void task.then(
       () => this.tasks.delete(task),
-      () => this.tasks.delete(task)
+      (error) => {
+        this.tasks.delete(task)
+        log?.({ event: 'turn_settlement_failed', messageId, code: diagnosticErrorCode(error) })
+      }
     )
   }
 
@@ -33,6 +43,20 @@ export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {
       if (turn.threadId === threadId && turn.agentId === agentId) return turn
     }
     return null
+  }
+
+  findLiveTurn(threadId: string, agentId: string, messageId: string): ActiveTurnRecord | undefined {
+    const active = this.get(messageId)
+    // A retained turn may already be waiting for its final database write.
+    if (
+      active &&
+      active.threadId === threadId &&
+      active.agentId === agentId &&
+      !active.controller.signal.aborted &&
+      active.snapshot.status === 'streaming'
+    ) {
+      return active
+    }
   }
 
   isSteering(queueId: string): boolean {

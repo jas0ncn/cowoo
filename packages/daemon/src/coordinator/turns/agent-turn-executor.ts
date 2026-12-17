@@ -1,4 +1,4 @@
-import { rowToMessage, withTransaction, type MessageRow } from '../../db/row-mappers.js'
+import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import { prependSessionHistory } from '../../db/pi-history.js'
 import {
   applyLiveTurnEvent,
@@ -17,7 +17,6 @@ import {
   eventToPendingInteraction,
   type PendingInteractionRegistry
 } from './pending-interaction-registry.js'
-import { updateMessageRow } from '../../chat/messages/thread-message-store.js'
 import { saveAgentSessionHandle } from './agent-session-store.js'
 import {
   buildThreadTurnInput,
@@ -25,13 +24,14 @@ import {
   type ThreadTurnRequest
 } from './thread-turn-input.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
-import type { ActiveTurnRecord } from './active-agent-turns.js'
+import type { ActiveAgentTurns, ActiveTurnRecord } from './active-agent-turns.js'
+import { broadcastSettledTurn, commitTurn, retryTurnWrite } from './turn-settlement.js'
 import { broadcastTurnFinishedUsage, recordPostTurnDistillation } from './turn-post-hooks.js'
 
 export async function runStreamingAgentTurn(context: {
   readonly deps: ThreadTurnRunnerDeps
   readonly adapters: Record<TransportKind, AgentEngineAdapter>
-  readonly activeTurns: Map<string, ActiveTurnRecord>
+  readonly activeTurns: ActiveAgentTurns
   readonly interactionRegistry: PendingInteractionRegistry
   readonly params: ThreadTurnRequest
   readonly onReady: () => void
@@ -257,13 +257,6 @@ export async function runStreamingAgentTurn(context: {
     abortController.abort()
     releaseEngine?.()
     message.steps = []
-    const firstPublication = deps.db
-      .prepare('SELECT min(created_at) AS time FROM messages WHERE turn_id = ? AND thread_id = ?')
-      .get(message.id, message.threadId) as { time: number | null }
-    const firstReplyTime =
-      firstPublication.time === null
-        ? undefined
-        : usageDuration(firstPublication.time - message.createdAt)
     if (workspaceSnapshot) {
       try {
         await recordAgentTurnAttribution(deps.db, workspaceSnapshot, {
@@ -276,7 +269,6 @@ export async function runStreamingAgentTurn(context: {
         // Attribution tracking is best-effort and must never fail turn completion.
       }
     }
-    activeTurns.delete(message.id)
     try {
       for (const stale of interactionRegistry.clearForMessage(message.id)) {
         try {
@@ -289,20 +281,16 @@ export async function runStreamingAgentTurn(context: {
           // Best-effort broadcast; never skip persisting turn completion.
         }
       }
-      const publications = withTransaction(deps.db, () => {
-        if (checkpoint && message.status === 'done') {
-          message.nativeTurnId = checkpoint.tid
-          deps.db
-            .prepare(`UPDATE messages SET native_turn_id = ?, checkpoint_sid = ?, checkpoint_engine = ?
-            WHERE thread_id = ? AND (id = ? OR turn_id = ?)`)
-            .run(checkpoint.tid, checkpoint.sid, agent.engine, thread.id, message.id, message.id)
-        }
-        updateMessageRow(deps.db, message)
-        return deps.db
-          .prepare(`UPDATE messages SET turn_pending = 0, turn_model = ?
-        WHERE turn_id = ? AND turn_pending = 1 RETURNING *`)
-          .all(message.turnModel ?? null, message.id) as unknown as MessageRow[]
-      })
+      let publications: MessageRow[]
+      try {
+        const result = retryTurnWrite(
+          () => commitTurn(deps.db, message, agent.engine, checkpoint),
+          () => !activeTurns.stopping
+        )
+        publications = result instanceof Promise ? await result : result
+      } finally {
+        activeTurns.delete(message.id)
+      }
       deps.log?.({
         event: 'turn_finished',
         turnKey,
@@ -310,14 +298,7 @@ export async function runStreamingAgentTurn(context: {
         elapsedMs: Math.round(performance.now() - startedAt),
         ...(message.status === 'error' && { failureKind })
       })
-      try {
-        deps.broadcast({ kind: 'message_updated', message })
-        for (const publication of publications) {
-          deps.broadcast({ kind: 'message_updated', message: rowToMessage(publication) })
-        }
-      } catch {
-        // Best-effort broadcast; never prevent post-turn status settlement.
-      }
+      broadcastSettledTurn(deps, message, publications)
       if (artifactTurn) {
         const publicMessages = (
           deps.db
@@ -329,6 +310,13 @@ export async function runStreamingAgentTurn(context: {
         await deps.artifactService?.onTurnFinish(artifactTurn, publicMessages).catch(() => {})
       }
       recordPostTurnDistillation(deps, params, message)
+      const firstPublication = deps.db
+        .prepare('SELECT min(created_at) AS time FROM messages WHERE turn_id = ? AND thread_id = ?')
+        .get(message.id, message.threadId) as { time: number | null }
+      const firstReplyTime =
+        firstPublication.time === null
+          ? undefined
+          : usageDuration(firstPublication.time - message.createdAt)
       broadcastTurnFinishedUsage(deps, agent.engine, message.status, firstReplyTime, failureKind)
     } finally {
       onFinished(thread.id, agent.id, message.status, record?.steered ?? false)

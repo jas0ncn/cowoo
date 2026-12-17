@@ -270,19 +270,11 @@ export class ThreadTurnRunner {
   }
 
   canUseTurnConversation(threadId: string, agentId: string, messageId: string): boolean {
-    const active = this.activeTurns.get(messageId)
-    return Boolean(
-      active &&
-      active.threadId === threadId &&
-      active.agentId === agentId &&
-      !active.controller.signal.aborted &&
-      active.snapshot.status === 'streaming'
-    )
+    return Boolean(this.getActiveTurn(threadId, agentId, messageId))
   }
 
   getActiveTurn(threadId: string, agentId: string, messageId: string) {
-    if (this.canUseTurnConversation(threadId, agentId, messageId))
-      return this.activeTurns.get(messageId)
+    return this.activeTurns.findLiveTurn(threadId, agentId, messageId)
   }
 
   listWorkingAgents(threadId: string, callerAgentId: string) {
@@ -364,7 +356,7 @@ export class ThreadTurnRunner {
         this.handleTurnFinished(threadId, agentId, status, steered)
     })
 
-    this.activeTurns.track(turn)
+    this.activeTurns.track(turn, params.agentMessage.id, this.deps.log)
   }
 
   private handleTurnFinished(
