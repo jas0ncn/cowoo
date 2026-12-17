@@ -2,6 +2,44 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.16.4] - 2026-12-17
+
+Changes since `v0.16.3`:
+
+### Features
+
+- **desktop:** show the macOS Screen Snap guide and one-time introduction (d63c56f)
+- **desktop:** localize and document the Screen Snap guide (cd12c7e)
+- persist Screen Snap onboarding state and allow idle picker requests (8805c2f)
+- **desktop:** add screen questions, floating chats and shortcut recording (9fae9b8)
+- **desktop:** manage screen picking windows, permissions and configurable global shortcuts (cbf6c83)
+- **desktop:** fuse macOS accessibility and visual selection with scroll capture (d6d512d)
+- persist screen context and include it in agent turns (38a975d)
+
+### Bug Fixes
+
+- **ci:** skip Windows release signing while the certificate is pending (d5cfeb5)
+- **desktop:** label the Quick Ask recall action as View chat (6733ff3)
+- **desktop:** remove duplicate reply avatars in Quick Ask (a8918bb)
+- **desktop:** sync Quick Ask history across windows (d22ac4e)
+- **desktop:** explain what screen snap permissions enable (06cd019)
+- keep the screen snap panel usable after sending (307aa30)
+- **desktop:** refresh stale turn history after settlement and Stop (8a4bff3)
+- **daemon:** recover orphaned turns when Stop finds no local owner (105e5d8)
+- **daemon:** retain active turns while retrying SQLite settlement (9b59163)
+- **daemon:** isolate connector and WebSocket broadcast failures (27304fd)
+- **daemon:** group Feishu shared cards with follow-ups and restore quotes (d0b0a1e)
+- **connector:** preserve Feishu shared group IDs in events and history (b580153)
+- **artifacts:** keep git sync files off turn artifact cards (16c8c90)
+- **daemon:** preserve Feishu mention routing (24de51f)
+- **connector:** preserve Feishu inbound mentions (ca09a41)
+- **desktop:** scroll expanded trace in activity dock (993bbea)
+- **desktop:** hide aborted turn anchors from timeline (6520226)
+
+### Documentation
+
+- describe screen selection, shortcut settings and capture privacy (6a94f31)
+
 ## [v0.16.3] - 2026-12-16
 
 Changes since `v0.16.2`:
