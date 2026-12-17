@@ -10,7 +10,7 @@ Upgrades retain the existing program and data locations. App startup also recogn
 
 ## Signing and verification
 
-Configure `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` as repository CI signing secrets. Set the `COWOO_WINDOWS_UPDATE_SIGNERS` CI variable to the comma separated SHA-256 fingerprints of trusted signer certificates. The workflow embeds the fingerprints in the Windows application and fails production packaging without signing configuration. A Windows release requires PowerShell 7 and AWS CLI v2. Before publication, the workflow verifies Authenticode on the installed executable and the installer, compares both signers with the configured fingerprints, and checks that `latest.yml` describes the signed installer bytes.
+Signing is disabled by default while the certificate is pending. To enable signing for a new release, configure `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` as repository CI signing secrets, set the `COWOO_WINDOWS_UPDATE_SIGNERS` CI variable to the comma separated SHA-256 fingerprints of trusted signer certificates, and set `COWOO_WINDOWS_SIGNING` to `1`. With signing enabled, the workflow embeds the fingerprints in the Windows application, requires the signing configuration, and verifies Authenticode and the configured fingerprints on both the application executable and the installer. All releases require PowerShell 7 and AWS CLI v2 and verify that `latest.yml` matches the installer bytes.
 
 Windows verifies Authenticode and the signing certificate fingerprint before marking a downloaded or cached installer ready. A verified update installs on quit when automatic updates are enabled. For certificate renewal, first release a bridge build signed by the current certificate with both fingerprints embedded. Users who miss that build must manually install a release signed by the new certificate.
 
@@ -18,11 +18,11 @@ Windows verifies Authenticode and the signing certificate fingerprint before mar
 
 Release Windows publishes stable `vX.Y.Z` tags to the existing R2 bucket and public download domain. Configure `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `CLOUDFLARE_ACCOUNT_ID` as CI secrets. Set `R2_BUCKET` if the bucket differs from `cowoo-downloads`. The release script accepts the R2 credentials through the standard `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables.
 
-The installer and its block map are immutable versioned objects under `windows/`. The stable download is `latest/Cowoo-Windows-x64-Setup.exe`. The updater reads `windows/latest.yml` after the referenced artifacts are publicly reachable. Conditional writes prevent an older release from advancing either the download alias or feed. Retry an interrupted publication with the original signed artifacts. To recover from a bad release, publish a corrected build under a new, higher version.
+The installer and its block map are immutable versioned objects under `windows/`. The stable download is `latest/Cowoo-Windows-x64-Setup.exe`. Unsigned releases are for manual installation. Signed releases also update `windows/latest.yml` after the referenced artifacts are publicly reachable. Conditional writes prevent an older release from advancing either the download alias or feed. Retry an interrupted publication with the original artifacts. To recover from a bad release, publish a corrected build under a new, higher version.
 
 After publishing, the release workflow prunes the versioned macOS and Windows objects of every version older than the newest three (`scripts/prune-r2-releases.mjs`). The `latest/` aliases, both update feeds, and the `windows/preview/` builds are never pruned.
 
-The [Windows preview download page](https://cowoo.dev/windows/) links to an unsigned installer under `windows/preview/` and lists its SHA-256 checksum and source commit. Preview users install new releases manually. Use the signed release workflow to publish the stable download alias and update feed.
+The [Windows preview download page](https://cowoo.dev/windows/) links to an unsigned installer under `windows/preview/` and lists its SHA-256 checksum and source commit. Preview users install new releases manually.
 
 ## Uninstall and data
 

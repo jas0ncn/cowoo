@@ -19,7 +19,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 30
     env:
-      COWOO_WINDOWS_PRODUCTION: ${{ (startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)) && '1' || '0' }}
+      COWOO_WINDOWS_PUBLISH: ${{ (startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)) && '1' || '0' }}
+      COWOO_WINDOWS_PRODUCTION: ${{ (startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish) && vars.COWOO_WINDOWS_SIGNING == '1') && '1' || '0' }}
     steps:
       - name: Checkout repository
         env:
@@ -72,12 +73,12 @@ jobs:
           $env:COWOO_BUILD_TIME = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
           pnpm dist:win
 
-      - name: Verify production signatures and update metadata
-        if: env.COWOO_WINDOWS_PRODUCTION == '1'
+      - name: Verify Windows release artifacts
+        if: env.COWOO_WINDOWS_PUBLISH == '1'
         env:
           COWOO_WINDOWS_UPDATE_SIGNERS: ${{ vars.COWOO_WINDOWS_UPDATE_SIGNERS }}
           TAG_NAME: ${{ github.ref_name }}
-        run: ./scripts/publish-windows-r2.ps1 -Tag $env:TAG_NAME -VerifyOnly
+        run: ./scripts/publish-windows-r2.ps1 -Tag $env:TAG_NAME -VerifyOnly -Unsigned:($env:COWOO_WINDOWS_PRODUCTION -ne '1')
 
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
@@ -90,8 +91,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish signed Windows release to R2
-        if: env.COWOO_WINDOWS_PRODUCTION == '1'
+      - name: Publish Windows release to R2
+        if: env.COWOO_WINDOWS_PUBLISH == '1'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -99,10 +100,10 @@ jobs:
           R2_BUCKET: ${{ vars.R2_BUCKET || 'cowoo-downloads' }}
           COWOO_WINDOWS_UPDATE_SIGNERS: ${{ vars.COWOO_WINDOWS_UPDATE_SIGNERS }}
           TAG_NAME: ${{ github.ref_name }}
-        run: ./scripts/publish-windows-r2.ps1 -Tag $env:TAG_NAME
+        run: ./scripts/publish-windows-r2.ps1 -Tag $env:TAG_NAME -Unsigned:($env:COWOO_WINDOWS_PRODUCTION -ne '1')
 
       - name: Prune R2 releases older than the newest three versions
-        if: env.COWOO_WINDOWS_PRODUCTION == '1'
+        if: env.COWOO_WINDOWS_PUBLISH == '1'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

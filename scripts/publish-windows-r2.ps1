@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory)][string]$Tag,
   [string]$Artifacts = 'apps/desktop/dist',
+  [switch]$Unsigned,
   [switch]$VerifyOnly
 )
 
@@ -15,19 +16,8 @@ $blockmapName = "$installerName.blockmap"
 $manifest = (Resolve-Path -LiteralPath (Join-Path $Artifacts 'latest.yml')).Path
 $installer = (Resolve-Path -LiteralPath (Join-Path $Artifacts $installerName)).Path
 $blockmap = (Resolve-Path -LiteralPath (Join-Path $Artifacts $blockmapName)).Path
-$app = (Resolve-Path -LiteralPath (Join-Path $Artifacts 'win-unpacked/Cowoo.exe')).Path
-$updateConfig = Get-Content -LiteralPath (Join-Path $Artifacts 'win-unpacked/resources/app-update.yml') -Raw
-if ($updateConfig -notmatch '(?m)^url: https://download\.cowoo\.dev/windows\r?$' -or
-    $updateConfig -notmatch '(?m)^publisherName:\r?\n[ \t]+-[ \t]+\S') {
-  throw 'The packaged Windows update configuration does not identify the production feed and publisher.'
-}
 
-$signers = @($env:COWOO_WINDOWS_UPDATE_SIGNERS -split ',' | ForEach-Object { $_.Trim().ToUpperInvariant() })
-if (-not $signers.Count -or @($signers | Where-Object { $_ -notmatch '^[A-F0-9]{64}$' }).Count) {
-  throw 'Set COWOO_WINDOWS_UPDATE_SIGNERS to the release certificate fingerprints.'
-}
-
-function Assert-SignedBinary([string]$Path) {
+function Assert-SignedBinary([string]$Path, [string[]]$Signers) {
   $signature = Get-AuthenticodeSignature -LiteralPath $Path
   if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) {
     throw "Authenticode verification failed for $([IO.Path]::GetFileName($Path))."
@@ -36,8 +26,23 @@ function Assert-SignedBinary([string]$Path) {
   if ($fingerprint -notin $signers) { throw 'The Windows signing certificate is not allowlisted.' }
 }
 
-Assert-SignedBinary $app
-Assert-SignedBinary $installer
+if (-not $Unsigned) {
+  $app = (Resolve-Path -LiteralPath (Join-Path $Artifacts 'win-unpacked/Cowoo.exe')).Path
+  $updateConfig = Get-Content -LiteralPath (Join-Path $Artifacts 'win-unpacked/resources/app-update.yml') -Raw
+  if ($updateConfig -notmatch '(?m)^url: https://download\.cowoo\.dev/windows\r?$' -or
+      $updateConfig -notmatch '(?m)^publisherName:\r?\n[ \t]+-[ \t]+\S') {
+    throw 'The packaged Windows update configuration does not identify the production feed and publisher.'
+  }
+
+  $signers = @($env:COWOO_WINDOWS_UPDATE_SIGNERS -split ',' | ForEach-Object { $_.Trim().ToUpperInvariant() })
+  if (-not $signers.Count -or @($signers | Where-Object { $_ -notmatch '^[A-F0-9]{64}$' }).Count) {
+    throw 'Set COWOO_WINDOWS_UPDATE_SIGNERS to the release certificate fingerprints.'
+  }
+
+  Assert-SignedBinary $app $signers
+  Assert-SignedBinary $installer $signers
+}
+
 $installerBytes = Get-Item -LiteralPath $installer
 $installerDigest = [Convert]::ToBase64String([Convert]::FromHexString(
   (Get-FileHash -LiteralPath $installer -Algorithm SHA512).Hash
@@ -50,10 +55,10 @@ if ($manifestText -notmatch "(?m)^version: $expectedVersion\r?$" -or
     $manifestText -notmatch "(?m)^path: $expectedName\r?$" -or
     $manifestText -notmatch "(?m)^sha512: $expectedDigest\r?$" -or
     $manifestText -notmatch "(?m)^  - url: $expectedName\r?\n    sha512: $expectedDigest\r?\n    size: $($installerBytes.Length)\r?$") {
-  throw 'The Windows update manifest does not match the signed installer.'
+  throw 'The Windows update manifest does not match the installer.'
 }
 if ((Get-Item -LiteralPath $blockmap).Length -eq 0) { throw 'The Windows block map is empty.' }
-Write-Host "Verified signed Windows release $Tag and its update manifest."
+Write-Host "Verified Windows release $Tag and its update manifest."
 if ($VerifyOnly) { return }
 
 if ($env:CLOUDFLARE_ACCOUNT_ID -notmatch '^[a-f0-9]{32}$') { throw 'Set CLOUDFLARE_ACCOUNT_ID.' }
@@ -118,11 +123,15 @@ function Put-R2Object([string]$Path, [string]$Key, [string]$Type, [bool]$Immutab
 
 Put-R2Object $installer "windows/$installerName" 'application/octet-stream' $true
 Put-R2Object $blockmap "windows/$blockmapName" 'application/octet-stream' $true
-Put-R2Object $manifest "windows/releases/$Tag/latest.yml" 'application/yaml' $true
+if (-not $Unsigned) {
+  Put-R2Object $manifest "windows/releases/$Tag/latest.yml" 'application/yaml' $true
+}
 foreach ($asset in @($installerName, $blockmapName)) {
   $response = Invoke-WebRequest -Uri "https://download.cowoo.dev/windows/$asset" -Method Head -TimeoutSec 30
   if ($response.StatusCode -ne 200) { throw "R2 CDN cannot serve '$asset'." }
 }
 Put-R2Object $installer 'latest/Cowoo-Windows-x64-Setup.exe' 'application/octet-stream' $false
-Put-R2Object $manifest 'windows/latest.yml' 'application/yaml' $false
+if (-not $Unsigned) {
+  Put-R2Object $manifest 'windows/latest.yml' 'application/yaml' $false
+}
 Write-Host "Finished Windows R2 publication for $Tag."
