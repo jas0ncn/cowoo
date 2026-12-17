@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLatestCallback } from '@/lib/use-latest-callback'
+import { refreshThreadHistory } from '@/state/thread-history-cache'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -29,7 +30,10 @@ export function useThreadAbort(options: {
   const handleAbort = useLatestCallback(() => {
     const daemon = useWorkspaceStore.getState().daemon
     if (!daemon || !threadId || isAborting) return
-    void useThreadMessagesStore.getState().abortThread(daemon, threadId)
+    void useThreadMessagesStore
+      .getState()
+      .abortThread(daemon, threadId)
+      .then(() => refreshThreadHistory(daemon, threadId))
   })
 
   const enabled = isRunning && !isAborting && !pickerOpen

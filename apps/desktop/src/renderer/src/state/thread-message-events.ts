@@ -55,6 +55,13 @@ export function applyDaemonMessageEvents<T extends MessageEventsSlice>(
       if (index < 0) continue
       if (list?.[index]?.turnAnchor && list[index]?.status !== 'streaming') continue
     } else {
+      // A delayed creation frame must not reopen a turn or mark a settled publication pending.
+      if (
+        event.kind === 'message_created' &&
+        index >= 0 &&
+        (event.message.status === 'streaming' || event.message.turnPending)
+      )
+        continue
       loadTracker.recordAuthoritative(threadId, id)
       if (event.kind === 'message_updated' && !event.message.steps.length)
         useTraceFoldStore.getState().clearTrace(id)

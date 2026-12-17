@@ -14,6 +14,14 @@ export function setHistoryConnection(daemon: DaemonRuntimeInfo, connected: boole
   }
 }
 
+export function refreshThreadHistory(daemon: DaemonRuntimeInfo, threadId: string) {
+  requests.get(daemon)?.delete(threadId)
+  // A late Stop response must not bring back an evicted conversation.
+  if (!useThreadMessagesStore.getState().recentThreadIds.includes(threadId))
+    return Promise.resolve(false)
+  return ensureThreadHistory(daemon, threadId)
+}
+
 export function ensureThreadHistory(daemon: DaemonRuntimeInfo, threadId: string) {
   let cache = requests.get(daemon)
   if (!cache) {

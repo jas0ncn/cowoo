@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { daemonFetch } from '@/lib/daemon-client'
+import { stopMessageTurn } from '@/state/stop-message-turn'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { Square } from 'lucide-react'
 import { useState } from 'react'
@@ -20,9 +20,8 @@ export function MessageTurnStatus({ threadId, messageId, agentName }: MessageTur
     setStopping(true)
     setFailed(false)
     try {
-      await daemonFetch(daemon, `/api/threads/${threadId}/messages/${messageId}/abort`, {
-        method: 'POST'
-      })
+      const stopped = await stopMessageTurn(daemon, threadId, messageId)
+      setFailed(!stopped)
     } catch {
       setFailed(true)
     } finally {

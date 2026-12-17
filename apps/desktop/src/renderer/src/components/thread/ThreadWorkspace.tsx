@@ -19,6 +19,7 @@ import { ThreadComposer } from './ThreadComposer'
 import { WorkspaceDropOverlay } from './WorkspaceDropOverlay'
 import { WorkspaceHeader } from './WorkspaceHeader'
 import { appendComposerAttachmentFiles } from './use-composer-attachments'
+import { useTurnSettlementSync } from './use-turn-settlement-sync'
 import { useWorkspaceFileDrop } from './use-workspace-file-drop'
 
 export function ThreadWorkspace() {
@@ -44,6 +45,7 @@ export function ThreadWorkspace() {
     activeThread && !directAgent && isThreadArchived(activeThread)
   )
   const daemon = useWorkspaceStore((s) => s.daemon)
+  useTurnSettlementSync(daemon, activeThreadId)
   const showComposer = !isArchivedTaskThread && directAgent?.archivedAt == null && Boolean(daemon)
   const loadHandoffs = useThreadHandoffsStore((s) => s.loadHandoffs)
   const loadDiscussions = useThreadDiscussionsStore((s) => s.loadDiscussions)

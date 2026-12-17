@@ -208,6 +208,10 @@ Migration 43 adds `messages.steer_status`. Pending messages show inline delivery
 
 Migration 44 records the daemon instance UUID and PID on streaming anchors. Startup aborts turns owned by an exited instance and releases their pending publications. A live daemon from before this migration can own an anchor without an instance ID, so startup preserves those anchors until no such daemon is online.
 
+A finishing turn retains its in-memory owner while SQLite is busy. The daemon retries the whole transaction that saves the anchor, checkpoint and publications, then broadcasts each update independently. The renderer refreshes an open conversation if a settled thread still shows streaming or pending messages.
+
+`POST /api/threads/:threadId/messages/:messageId/abort` signals a local turn or checks the persisted anchor when no local turn exists. Stop aborts an orphan and releases its pending publications using the same sibling liveness rules as startup. A terminal anchor keeps its original outcome and is replayed with its publications. The response `aborted` is true only for a newly signaled or repaired turn. The renderer refreshes history even when no signal was sent.
+
 The coordinator builds per-turn context in `coordinator/turns/agent-system-context.ts` and relay prompts in `coordinator/handoffs/handoff-prompt.ts`. Agents own the `/learn` instructions in `agents/learn-prompt.ts`. The MCP tool descriptions live in `mcp/cowoo-mcp-tool-catalog.ts`. The adapters deliver the assembled context through their native transports.
 
 Thread message history is returned in pages of up to 100 messages. `GET /api/threads/:threadId/messages` returns `nextCursor` when another page exists. Pass it as the `cursor` query parameter to fetch the next page in chronological order.
