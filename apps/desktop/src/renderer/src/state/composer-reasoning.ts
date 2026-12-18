@@ -20,7 +20,6 @@ export function composerReasoningModel(
 }
 
 export function selectedTurnReasoning(agent: Agent, draftKey: string): TurnReasoning | undefined {
-  if (agent.engine !== 'codex') return undefined
   const settings = useEngineSettingsStore.getState()
   const { model, key } = composerReasoningModel(
     agent,

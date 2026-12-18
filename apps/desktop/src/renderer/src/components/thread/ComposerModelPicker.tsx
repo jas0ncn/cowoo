@@ -32,7 +32,6 @@ export function ComposerModelPicker({
       ? { engine: agent.engine, defaultModel: engineDefault, models: [] }
       : undefined
   const reasoning = modelReasoningControl(
-    agent.engine,
     agent.model,
     effectiveCatalog,
     chosen && model ? { model: model.id, effort: chosen } : null,

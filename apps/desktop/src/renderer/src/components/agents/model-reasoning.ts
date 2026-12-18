@@ -1,15 +1,13 @@
-import type { EngineKind, EngineModelCatalog, TurnReasoning } from '@cowoo/shared'
+import type { EngineModelCatalog, TurnReasoning } from '@cowoo/shared'
 import type { ModelReasoning } from './ModelReasoningOptions'
 
 export function modelReasoningControl(
-  engine: EngineKind | undefined,
   model: string | null,
   catalog: EngineModelCatalog | undefined,
   selected: TurnReasoning | null | undefined,
   inherited: readonly (TurnReasoning | null | undefined)[],
   onChange: (reasoning: TurnReasoning | null) => void
 ): ModelReasoning | undefined {
-  if (engine !== 'codex') return undefined
   const modelId = model ?? catalog?.defaultModel
   const option = catalog?.models.find((item) => item.id === modelId)
   const levels = option?.reasoningLevels

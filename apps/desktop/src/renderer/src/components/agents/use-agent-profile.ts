@@ -203,7 +203,6 @@ export function useAgentProfile(projectId: string, agentId: string | undefined, 
     model: state.model,
     selectModel,
     modelReasoning: modelReasoningControl(
-      selectedEngine,
       state.model,
       effectiveCatalog,
       state.reasoning,
