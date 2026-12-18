@@ -2,6 +2,56 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.17.0] - 2026-12-18
+
+Changes since `v0.16.6`:
+
+### Features
+
+- **cli:** add version command synced with app release version (86a9869)
+- add @cowoo/cli, first-class agent REST routes, and O(1) MCP bridge (PR #16) (b2444f1)
+- **daemon:** add optional global CLI path installer and sync architecture docs (75f3973)
+- **daemon:** switch MCP shim to constant 2-tool CLI bridge (f6d335f)
+- **daemon:** add cowoo CLI launcher shim, staging, and turn env injection (9073e9f)
+- **cli:** add @cowoo/cli package and first-class agent REST routes (a19d420)
+- **daemon:** add turn credentials and default-deny agent route policy (150d5eb)
+- **daemon:** steer busy agents on agent-to-agent messages (369c64c)
+- **daemon:** nudge agents that finish without communicating (e7bc804)
+
+### Bug Fixes
+
+- **docs:** crop GitHub cover images to 2:1 before resizing (ffb1fe2)
+- **desktop:** polish models dialog, remove settings flash, anchor modals top (12f993a)
+- **agent-engine:** fall back to ~/.opencode/bin/opencode when not on PATH (65db6c6)
+- **daemon:** retire idle session workers and discard stale provider paths (2cd5bbc)
+- **daemon:** release file watchers across subscription and shutdown races (99d077f)
+- **daemon:** bound MCP and WebSocket input and reuse verified requests (9e88c4e)
+- **daemon:** guard agent memory against linked paths and index collisions (e6779f1)
+- **desktop:** release snap windows before update quit (ca0e579)
+- **desktop:** route close shortcuts to the focused desktop window (7fb0a03)
+- **desktop:** close one workspace layer per shortcut (9d21487)
+- **desktop:** keep Escape and dismissal actions within the top dialog (770f5ec)
+
+### Performance
+
+- **daemon:** parse external transcripts directly into bounded pages (81f7077)
+- **daemon:** index visible messages and bound SQLite transcript pages (fc05b34)
+- **daemon:** stream JSONL input and resolve session projects asynchronously (b034161)
+
+### Refactors
+
+- **agent-engine:** simplify resolveCliExecutable control flow (1b7aa09)
+- **daemon:** retire legacy /api/mcp routes after REST convergence (3a68b16)
+
+### Documentation
+
+- add light and dark GitHub cover images to README (5d2bc0f)
+- **desktop:** describe the close order for desktop shortcuts (a4809fc)
+
+### Tests
+
+- **daemon:** update connector security test for 2-tool MCP bridge (a374dea)
+
 ## [v0.16.6] - 2026-12-18
 
 Changes since `v0.16.5`:
