@@ -2,6 +2,40 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.16.6] - 2026-12-18
+
+Changes since `v0.16.5`:
+
+### Features
+
+- **agent-engine:** support OpenCode ACP steering (6013a47)
+- give Screen Snap its own Integrations page and update its Chinese name (dfac404)
+- **agent-engine:** add thinking levels for Antigravity, Cursor, and DeepSeek Harness (892c7bc)
+- **desktop:** show thinking levels for engines that advertise them (ea277d4)
+- **agent-engine:** expose thinking levels for Pi and OpenCode (4396a74)
+- **agent-engine:** unify engine config defaults for model and permission (a5e52f5)
+- **agent-engine:** sync default permission mode from engine config (63b195d)
+- **desktop:** add model picker refresh and live catalog sync (9d5d45a)
+- **daemon:** persist and auto-sync engine model catalogs (08e6954)
+- **desktop:** collapse long chat code blocks after 10 lines (79714bf)
+
+### Bug Fixes
+
+- **desktop:** keep agent header pinned in activity dock (b69ceb2)
+- **daemon:** reset discussion guard budget after approval (ec3644d)
+- **desktop:** label active discussions as working (1531442)
+- **daemon:** raise discussion message and rate limits (b554dde)
+- **desktop:** cancel screen selection when macOS Spaces change (43916e0)
+- **desktop:** verify Screen Snap windows on the active macOS Space (21b9bdb)
+- **desktop:** keep floating chats open when returning to a Space (bc4e7db)
+- suppress screen selection previews and clicks beneath the floating panel (e9af16e)
+- **desktop:** wait for the UI language before showing shortcut conflicts (440e3cf)
+
+### Documentation
+
+- use English hero screenshot in README (d7aa437)
+- refresh README hero screenshot (9e68246)
+
 ## [v0.16.5] - 2026-12-17
 
 Changes since `v0.16.4`:
