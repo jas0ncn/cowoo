@@ -39,6 +39,7 @@ import type { DaemonLogWriter } from './daemon-log.js'
 import { describeOperationalEvent } from './daemon-operational-events.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
+import { ensureCowooCliLauncher } from '../cli/cowoo-cli-launcher.js'
 import { registerAgentRestRoutes } from './daemon-agent-capability-routes.js'
 import { registerMcpRoutes } from './daemon-mcp-routes.js'
 import {
@@ -322,6 +323,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     startedAt: Date.now(),
     appVersion: process.env['COWOO_DAEMON_APP_VERSION'] || 'unknown'
   })
+  void ensureCowooCliLauncher(paths).catch(() => {})
   turnRunner.resumeConversation()
   automationScheduler.start()
 

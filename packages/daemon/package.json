@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@cowoo/agent-engine": "workspace:*",
+    "@cowoo/cli": "workspace:*",
     "@cowoo/connector": "workspace:*",
     "@cowoo/shared": "workspace:*",
     "@hono/node-server": "^2.1.11",

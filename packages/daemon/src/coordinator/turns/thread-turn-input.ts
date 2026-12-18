@@ -6,6 +6,7 @@ import {
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { buildAgentCliEnv } from '../../cli/cowoo-cli-launcher.js'
 import { buildCowooMcpStdioSpecs } from '../../mcp/cowoo-mcp-launcher.js'
 import {
   configuredEngineExecutable,
@@ -290,6 +291,15 @@ export async function buildThreadTurnInput(
     })
   }
 
+  const agentEnv = buildAgentCliEnv(deps.paths, {
+    daemonUrl: deps.getDaemonUrl(),
+    turnToken: bearerToken !== deps.daemonToken ? bearerToken : undefined,
+    projectId: caller.projectId,
+    threadId: caller.threadId,
+    agentId: caller.agentId,
+    baseEnv: extraEnv
+  })
+
   return {
     turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
     engine: agent.engine,
@@ -316,7 +326,7 @@ export async function buildThreadTurnInput(
     ...currentAgentTurnModel(deps, effectiveAgent, params.reasoning),
     executableOverride: configuredEngineExecutable(engineCli),
     extraArgs,
-    env: extraEnv,
+    env: agentEnv,
     permissionMode,
     mcpServers: buildCowooMcpStdioSpecs({
       url: deps.getDaemonUrl(),

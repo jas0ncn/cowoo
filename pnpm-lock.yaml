@@ -385,6 +385,9 @@ importers:
       '@cowoo/agent-engine':
         specifier: workspace:*
         version: link:../agent-engine
+      '@cowoo/cli':
+        specifier: workspace:*
+        version: link:../cli
       '@cowoo/connector':
         specifier: workspace:*
         version: link:../connector

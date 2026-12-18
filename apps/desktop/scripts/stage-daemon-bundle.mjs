@@ -7,7 +7,7 @@ const scriptDir = dirname(fileURLToPath(import.meta.url))
 const desktopDir = resolve(scriptDir, '..')
 const repoRoot = resolve(desktopDir, '../..')
 const daemonDir = resolve(repoRoot, 'packages/daemon')
-const packages = ['shared', 'connector', 'agent-engine']
+const packages = ['shared', 'connector', 'agent-engine', 'cli']
 const stageDir = resolve(desktopDir, 'build/daemon')
 
 function ensureBuilt(pathToCheck, hint) {
@@ -89,6 +89,10 @@ ensureBuilt(resolve(stageDir, 'dist/index.js'), 'Staged daemon entry missing.')
 ensureBuilt(
   resolve(stageDir, 'dist/mcp/cowoo-mcp-stdio-shim.js'),
   'Staged Cowoo MCP stdio shim missing.'
+)
+ensureBuilt(
+  resolve(stageDir, 'node_modules/@cowoo/cli/dist/bin.js'),
+  'Staged Cowoo CLI bin entry missing.'
 )
 
 console.log(`[stage-daemon] staged self-contained daemon at ${stageDir}`)
