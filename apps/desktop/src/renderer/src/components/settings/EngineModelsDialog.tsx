@@ -2,6 +2,7 @@ import type { EngineModelCatalog, EngineProbeStatus } from '@cowoo/shared'
 import { List, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EngineIcon } from '@/components/agents/EngineLabel'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,8 +12,9 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { daemonFetch } from '@/lib/daemon-client'
-import { useWorkspaceStore } from '@/state/workspace-store'
+import { cn } from '@/lib/class-names'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
+import { useWorkspaceStore } from '@/state/workspace-store'
 
 export function EngineModelsDialog({ probe, label }: { probe: EngineProbeStatus; label: string }) {
   const { t } = useTranslation()
@@ -26,10 +28,13 @@ export function EngineModelsDialog({ probe, label }: { probe: EngineProbeStatus;
 
   const refresh = async () => {
     const daemon = useWorkspaceStore.getState().daemon
-    if (!daemon) return
+    if (!daemon) {
+      return
+    }
+
     setLoading(true)
     setError('')
-    setCatalog(null)
+
     try {
       const result = await daemonFetch<{ catalog: EngineModelCatalog }>(
         daemon,
@@ -50,7 +55,9 @@ export function EngineModelsDialog({ probe, label }: { probe: EngineProbeStatus;
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (next) void refresh()
+        if (next) {
+          void refresh()
+        }
       }}
     >
       <Button
@@ -67,14 +74,24 @@ export function EngineModelsDialog({ probe, label }: { probe: EngineProbeStatus;
         <List className="size-4" />
         <span>{t('settings.engineModelsButton')}</span>
       </Button>
+
       <DialogContent
         aria-describedby={undefined}
         showClose={false}
-        className="flex max-h-[75vh] flex-col"
+        className="flex max-h-[75vh] max-w-[560px] flex-col"
       >
         <DialogHeader className="flex items-center justify-between gap-3 space-y-0 pr-0">
-          <DialogTitle>{t('settings.engineModels', { name: label })}</DialogTitle>
-          <div className="flex shrink-0 items-center gap-2">
+          <DialogTitle className="flex min-w-0 items-center gap-2">
+            <EngineIcon engine={probe.engine} className="size-4 shrink-0" />
+            <span className="truncate">{t('settings.engineModels', { name: label })}</span>
+            {catalog && catalog.models.length > 0 ? (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-normal tabular-nums text-muted-foreground">
+                {catalog.models.length}
+              </span>
+            ) : null}
+          </DialogTitle>
+
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button variant="secondary" size="sm" disabled={loading} onClick={() => void refresh()}>
               <RefreshCw className={loading ? 'size-3.5 animate-spin' : 'size-3.5'} />
               {t('settings.refreshClis')}
@@ -86,31 +103,71 @@ export function EngineModelsDialog({ probe, label }: { probe: EngineProbeStatus;
             </DialogClose>
           </div>
         </DialogHeader>
-        {loading ? (
-          <p className="text-xs text-muted-foreground">{t('settings.engineModelsLoading')}</p>
+
+        {loading && !catalog ? (
+          <p className="py-6 text-center text-xs text-muted-foreground">
+            {t('settings.engineModelsLoading')}
+          </p>
         ) : null}
+
         {error ? (
           <p role="alert" className="text-xs text-destructive select-text">
             {error}
           </p>
         ) : null}
+
         {catalog && catalog.models.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t('settings.engineModelsEmpty')}</p>
+          <p className="py-6 text-center text-xs text-muted-foreground">
+            {t('settings.engineModelsEmpty')}
+          </p>
         ) : null}
+
         {catalog && catalog.models.length > 0 ? (
-          <div className="space-y-2 overflow-y-auto">
-            {catalog.models.map((model) => (
-              <div key={model.id} className="rounded-md border border-border p-3 text-xs">
-                <div className="font-medium">{model.label}</div>
-                <div className="select-text font-mono text-muted-foreground">{model.id}</div>
-                <div className="mt-1 text-muted-foreground">
-                  {t('settings.engineThinkingLevels')}:{' '}
-                  {model.reasoningLevels?.length
-                    ? model.reasoningLevels.join(', ')
-                    : t('settings.engineThinkingUnavailable')}
+          <div
+            className={cn(
+              'min-h-0 overflow-y-auto rounded-lg border border-border/70 transition-opacity',
+              loading && 'opacity-60'
+            )}
+          >
+            <div className="divide-y divide-border/50">
+              {catalog.models.map((model) => (
+                <div
+                  key={model.id}
+                  className="flex items-center justify-between gap-4 px-3.5 py-2.5 transition-colors hover:bg-muted/40"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-medium text-foreground">
+                      {model.label}
+                    </div>
+                    <div className="truncate select-text font-mono text-[11px] text-muted-foreground">
+                      {model.id}
+                    </div>
+                  </div>
+
+                  <div
+                    className="flex shrink-0 flex-wrap items-center justify-end gap-1"
+                    title={
+                      model.reasoningLevels?.length
+                        ? `${t('settings.engineThinkingLevels')}: ${model.reasoningLevels.join(', ')}`
+                        : `${t('settings.engineThinkingLevels')}: ${t('settings.engineThinkingUnavailable')}`
+                    }
+                  >
+                    {model.reasoningLevels?.length ? (
+                      model.reasoningLevels.map((level) => (
+                        <span
+                          key={level}
+                          className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                        >
+                          {level}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground/50">—</span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         ) : null}
       </DialogContent>

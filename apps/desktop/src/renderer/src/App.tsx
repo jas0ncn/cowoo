@@ -11,7 +11,6 @@ import { FileManagerErrorToast } from '@/components/files/FileManagerErrorToast'
 import { GrowthOverlays } from '@/components/growth/GrowthOverlays'
 import { ThreadArchiveToast } from '@/components/sidebar/ThreadArchiveToast'
 import { AppUpdateDialog } from '@/components/settings/AppUpdateDialog'
-import { AppLoadingScreen } from '@/app-shell/AppLoadingScreen'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WorkspacePage } from '@/pages/WorkspacePage'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -68,7 +67,7 @@ export function App() {
         </Activity>
         {settingsVisited && (
           <Activity mode={settingsOpen ? 'visible' : 'hidden'}>
-            <Suspense fallback={<AppLoadingScreen />}>
+            <Suspense fallback={null}>
               <SettingsPage appearance={appearance} />
             </Suspense>
           </Activity>
