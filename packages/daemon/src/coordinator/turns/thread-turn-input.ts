@@ -282,13 +282,13 @@ export async function buildThreadTurnInput(
   const browserMcpEnabled =
     !collaborator && (deps.browserStore?.getSettings().agentMcpEnabled ?? true)
   let bearerToken = deps.daemonToken
-  if (agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
-    if (!deps.turnMcpCredentials)
-      throw new Error('This turn requires scoped Cowoo MCP credentials.')
+  if (deps.turnMcpCredentials) {
     bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, {
       permissionMode,
       origin: params.origin
     })
+  } else if (agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
+    throw new Error('This turn requires scoped Cowoo MCP credentials.')
   }
 
   const agentEnv = buildAgentCliEnv(deps.paths, {
