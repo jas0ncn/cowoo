@@ -19,6 +19,7 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import {
   checkEngineUpdates,
   probeInstalledEngines,
+  resolveEngineDefaultPermission,
   UnsupportedReasoningError
 } from '@cowoo/agent-engine'
 import type { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
@@ -88,6 +89,10 @@ export function registerProjectAndSettingsRoutes(
         return ordered(list).map((probe) => ({
           ...probe,
           installable: engineInstaller?.supports(probe.engine) ?? false,
+          defaultPermissionMode: resolveEngineDefaultPermission(
+            probe.engine,
+            engineSettingsStore.get(probe.engine)
+          ),
           ...engineAuthenticationCapabilities(probe, settings[probe.engine]!)
         }))
       })
@@ -296,11 +301,12 @@ export function registerProjectAndSettingsRoutes(
       const executableChanged =
         configuredEngineExecutable(previous) !== configuredEngineExecutable(updated)
       const environmentChanged = !isDeepStrictEqual(previous.env, updated.env)
-      const signOutModeChanged =
-        previous.extraArgs !== updated.extraArgs && engineParsed.data === 'antigravity'
+      const extraArgsChanged = previous.extraArgs !== updated.extraArgs
+      const autoApproveChanged = previous.autoApprove !== updated.autoApprove
       const engines = await (executableChanged ||
       environmentChanged ||
-      signOutModeChanged ||
+      extraArgsChanged ||
+      autoApproveChanged ||
       !probes
         ? refreshProbes()
         : probes)

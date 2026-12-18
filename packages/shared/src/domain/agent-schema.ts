@@ -98,10 +98,12 @@ export function agentPermissionModes(engine: EngineKind): readonly AgentPermissi
 
 export function defaultAgentPermission(
   engine: EngineKind,
-  autoApprove: boolean
+  autoApprove: boolean,
+  engineDefault?: AgentPermissionMode | null
 ): AgentPermissionMode {
   if (!autoApprove || engine === 'pi') return 'ask'
   const modes = agentPermissionModes(engine)
+  if (engineDefault && modes.includes(engineDefault)) return engineDefault
   if (modes.includes('auto')) return 'auto'
   if (modes.includes('full-access')) return 'full-access'
   if (modes.includes('accept-edits')) return 'accept-edits'
@@ -266,6 +268,7 @@ export const EngineProbeStatusSchema = z.object({
   version: z.string().nullable(),
   compatibilityIssue: EngineCompatibilityIssueSchema.optional(),
   supportsModelDiscovery: z.boolean().optional(),
+  defaultPermissionMode: AgentPermissionModeSchema.optional(),
   supportsSignIn: z.boolean().optional(),
   signInMode: EngineSignInModeSchema.optional(),
   signInTerminalReason: EngineAuthTerminalReasonSchema.optional(),

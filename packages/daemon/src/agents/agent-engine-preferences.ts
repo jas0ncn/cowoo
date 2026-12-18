@@ -1,5 +1,5 @@
-import { defaultAgentPermission, type Agent, type TurnReasoning } from '@cowoo/shared'
-import { resolveTurnModel } from '@cowoo/agent-engine'
+import type { Agent, TurnReasoning } from '@cowoo/shared'
+import { resolveEngineDefaultPermission, resolveTurnModel } from '@cowoo/agent-engine'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 
 export function currentAgentPermission(
@@ -8,10 +8,7 @@ export function currentAgentPermission(
 ) {
   return (
     agent.permissionMode ??
-    defaultAgentPermission(
-      agent.engine,
-      deps.engineSettingsStore?.get(agent.engine).autoApprove ?? true
-    )
+    resolveEngineDefaultPermission(agent.engine, deps.engineSettingsStore?.get(agent.engine))
   )
 }
 export function currentAgentTurnModel(

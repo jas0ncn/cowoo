@@ -75,7 +75,10 @@ export function PermissionMenu({
   const autoApprove = useEngineSettingsStore(
     (s) => s.engineSettings[agent.engine]?.autoApprove ?? true
   )
-  const fallback = defaultAgentPermission(agent.engine, autoApprove)
+  const engineDefault = useEngineSettingsStore(
+    (s) => s.engines.find((entry) => entry.engine === agent.engine)?.defaultPermissionMode
+  )
+  const fallback = defaultAgentPermission(agent.engine, autoApprove, engineDefault)
   const selected = agent.permissionMode ?? fallback
   const modes = agentPermissionModes(agent.engine)
   const selectedLabel = t(`permissions.${selected}`)

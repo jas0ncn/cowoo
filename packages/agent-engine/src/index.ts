@@ -29,6 +29,10 @@ export {
 } from './engine-sign-in.js'
 export { STANDARD_APPROVAL_OPTIONS } from './engine-interaction-normalizer.js'
 export { agentEngine, loadAllEngineModelCatalogs, refreshEngineModels } from './engine-registry.js'
+export {
+  readEngineNativeDefaultPermission,
+  resolveEngineDefaultPermission
+} from './engine-default-permission.js'
 export type { EngineLogEvent } from './engine-turn-diagnostics.js'
 export { createEngineAdapters } from './transport-registry.js'
 export {

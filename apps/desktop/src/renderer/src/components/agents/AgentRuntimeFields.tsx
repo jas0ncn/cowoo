@@ -47,7 +47,14 @@ export function AgentRuntimeFields({
   const autoApprove = useEngineSettingsStore((s) =>
     selectedEngine ? (s.engineSettings[selectedEngine]?.autoApprove ?? true) : true
   )
-  const fallback = selectedEngine ? defaultAgentPermission(selectedEngine, autoApprove) : null
+  const engineDefault = useEngineSettingsStore((s) =>
+    selectedEngine
+      ? s.engines.find((entry) => entry.engine === selectedEngine)?.defaultPermissionMode
+      : undefined
+  )
+  const fallback = selectedEngine
+    ? defaultAgentPermission(selectedEngine, autoApprove, engineDefault)
+    : null
 
   return (
     <div className="grid gap-3 @sm:grid-cols-2 @xl:grid-cols-3">
