@@ -1,3 +1,5 @@
+import { BrowserWindow } from 'electron'
+
 export interface CloseTabKeyInput {
   readonly type: string
   readonly key: string
@@ -58,26 +60,26 @@ export function attachCloseTabShortcutListener(
   })
 }
 
-export function createMainWindowCloseTabTrigger(
-  getMainWindow: () => Electron.BrowserWindow | null,
-  getFocusedWindow: () => Electron.BrowserWindow | null
-): {
-  readonly onMenuCloseActiveTab: () => void
-  readonly onInputCloseActiveTab: () => void
-} {
+export function createWindowCloseShortcut(getFocusedWindow: () => Electron.BrowserWindow | null) {
+  const targets = new WeakSet<Electron.BrowserWindow>()
+  // A menu echo can arrive after closing a panel has already moved focus back to the workspace.
   const dispatch = createCloseTabShortcutDispatcher((triggeredAt) => {
-    const win = getMainWindow()
-    if (win && !win.isDestroyed()) {
-      const payload: CloseActiveTabPayload = { triggeredAt }
-      win.webContents.send('cowoo:close-active-tab', payload)
-    }
+    const win = getFocusedWindow()
+    if (!win || !targets.has(win) || win.isDestroyed()) return
+    const payload: CloseActiveTabPayload = { triggeredAt }
+    win.webContents.send('cowoo:close-active-tab', payload)
   })
+  function onInput(win: Electron.BrowserWindow | null) {
+    if (win && win === getFocusedWindow()) dispatch('before-input-event')
+  }
   return {
-    onMenuCloseActiveTab: () => {
-      const win = getMainWindow()
-      const focused = getFocusedWindow()
-      if (focused && focused === win && !focused.isDestroyed()) dispatch('menu')
+    attach(win: Electron.BrowserWindow) {
+      targets.add(win)
+      attachCloseTabShortcutListener(win.webContents, () => onInput(win))
     },
-    onInputCloseActiveTab: () => dispatch('before-input-event')
+    onMenu: () => dispatch('menu'),
+    onInput
   }
 }
+
+export const windowCloseShortcut = createWindowCloseShortcut(() => BrowserWindow.getFocusedWindow())

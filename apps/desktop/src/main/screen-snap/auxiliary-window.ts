@@ -1,5 +1,6 @@
 import { BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
 import { join } from 'node:path'
+import { windowCloseShortcut } from '../menu/close-tab-shortcut.js'
 import { joinSnapSpaces } from './screen-snap-space.js'
 
 export function createAuxiliaryWindow(
@@ -27,6 +28,7 @@ export function createAuxiliaryWindow(
       sandbox: true
     }
   })
+  if (route !== 'screen-snap-overlay') windowCloseShortcut.attach(win)
   if (route === 'tcc-guide') joinSnapSpaces(win)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())

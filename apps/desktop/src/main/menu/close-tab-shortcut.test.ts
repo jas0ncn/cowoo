@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { EventEmitter } from 'node:events'
+import { BrowserWindow } from 'electron'
+import { createAuxiliaryWindow } from '../screen-snap/auxiliary-window.js'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   attachCloseTabShortcutListener,
   createCloseTabShortcutDispatcher,
-  createMainWindowCloseTabTrigger,
+  windowCloseShortcut,
   isCloseTabShortcut,
   type CloseTabKeyInput
 } from './close-tab-shortcut'
@@ -119,37 +122,87 @@ describe('attachCloseTabShortcutListener', () => {
   })
 })
 
-describe('createMainWindowCloseTabTrigger', () => {
-  it('only dispatches menu triggers when the main window is focused', () => {
-    const mainWin = {
-      isDestroyed: () => false,
-      webContents: { send: vi.fn() }
-    } as unknown as Electron.BrowserWindow
-    const detachedDevTools = {
-      isDestroyed: () => false,
-      webContents: { send: vi.fn() }
-    } as unknown as Electron.BrowserWindow
+const focused = vi.hoisted(() => vi.fn<() => Electron.BrowserWindow | null>())
+vi.mock('electron', () => ({
+  BrowserWindow: class {
+    static getFocusedWindow = focused
+    webContents = Object.assign(new EventEmitter(), {
+      send: vi.fn(),
+      setWindowOpenHandler: vi.fn()
+    })
+    isDestroyed = vi.fn(() => false)
+    loadURL = vi.fn(async () => {})
+    loadFile = vi.fn(async () => {})
+    setVisibleOnAllWorkspaces = vi.fn()
+  }
+}))
 
-    let focused: Electron.BrowserWindow | null = detachedDevTools
-    const trigger = createMainWindowCloseTabTrigger(
-      () => mainWin,
-      () => focused
-    )
+function pressClose(win: Electron.BrowserWindow) {
+  const event = { preventDefault: vi.fn() }
+  win.webContents.emit('before-input-event', event, {
+    ...baseInput,
+    meta: process.platform === 'darwin',
+    control: process.platform !== 'darwin'
+  })
+  expect(event.preventDefault).toHaveBeenCalledOnce()
+}
 
-    // Detached DevTools focused -> menu trigger must not mutate background main window.
-    trigger.onMenuCloseActiveTab()
-    expect(mainWin.webContents.send).not.toHaveBeenCalled()
+describe('windowCloseShortcut', () => {
+  beforeAll(() => {
+    vi.useFakeTimers()
+  })
+  afterAll(() => {
+    vi.useRealTimers()
+  })
+  beforeEach(() => {
+    vi.advanceTimersByTime(100)
+  })
 
-    // No window focused -> ignored.
-    focused = null
-    trigger.onMenuCloseActiveTab()
-    expect(mainWin.webContents.send).not.toHaveBeenCalled()
+  it('only sends menu commands to a live registered window with focus', () => {
+    const main = new BrowserWindow()
+    windowCloseShortcut.attach(main)
+    const devTools = new BrowserWindow()
+    const overlay = createAuxiliaryWindow('screen-snap-overlay', {}).win
+    for (const win of [devTools, overlay, null]) {
+      focused.mockReturnValue(win)
+      windowCloseShortcut.onMenu()
+    }
+    expect(overlay.webContents.listenerCount('before-input-event')).toBe(0)
+    for (const win of [devTools, overlay, main]) expect(win.webContents.send).not.toHaveBeenCalled()
 
-    // Main window focused -> dispatches IPC payload with triggeredAt.
-    focused = mainWin
-    trigger.onMenuCloseActiveTab()
-    expect(mainWin.webContents.send).toHaveBeenCalledWith('cowoo:close-active-tab', {
+    focused.mockReturnValue(main)
+    windowCloseShortcut.onMenu()
+    expect(main.webContents.send).toHaveBeenCalledWith('cowoo:close-active-tab', {
       triggeredAt: expect.any(Number)
     })
+    vi.mocked(main.isDestroyed).mockReturnValue(true)
+    windowCloseShortcut.onMenu()
+    expect(main.webContents.send).toHaveBeenCalledOnce()
   })
+
+  it.each(['screen-snap-panel', 'tcc-guide'] as const)(
+    'routes menu and input to %s and drops echoes even if focus changes',
+    (route) => {
+      const main = new BrowserWindow()
+      windowCloseShortcut.attach(main)
+      const panel = createAuxiliaryWindow(route, {}).win
+      focused.mockReturnValue(panel)
+      windowCloseShortcut.onMenu()
+      expect(panel.webContents.send).toHaveBeenCalledWith('cowoo:close-active-tab', {
+        triggeredAt: Date.now()
+      })
+      pressClose(panel)
+      pressClose(main)
+      expect(panel.webContents.send).toHaveBeenCalledOnce()
+      vi.advanceTimersByTime(100)
+      pressClose(panel)
+      expect(panel.webContents.send).toHaveBeenCalledTimes(2)
+      focused.mockReturnValue(main)
+      windowCloseShortcut.onMenu()
+      expect(main.webContents.send).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(100)
+      windowCloseShortcut.onInput(main)
+      expect(main.webContents.send).toHaveBeenCalledOnce()
+    }
+  )
 })
