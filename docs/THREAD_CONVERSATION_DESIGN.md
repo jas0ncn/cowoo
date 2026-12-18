@@ -55,7 +55,7 @@ flowchart LR
    * Prose such as `ask @Bob about it` addresses Bob directly.
    * A **direct chat** always routes to its fixed agent, accepts ordinary messages without a mention, and cannot wake third-party agents.
 4. **Single-Commit Persistence & Queueing**:
-   * Cowoo saves each desktop message once on acceptance. If the recipient is busy, Cowoo attempts native steering in send order. Accepted follow-ups share the current turn. Rejected input waits for a new turn. The original trigger remains stable across follow-ups.
+   * Cowoo saves each desktop message once on acceptance. If the recipient is busy, Cowoo attempts native steering in send order, including OpenCode v2 ACP `_session/steering` when advertised. Accepted follow-ups share the current turn. Rejected input waits for a new turn. The original trigger remains stable across follow-ups.
    * The resolved first recipient, ordered distinct additional mentions, attachments, and turn options are preserved through queueing, retries, and agent renames after acceptance. Reloading or browsing history never replays routing.
    * Mention-based routing is the sole dispatch mechanism in task threads (with no separate assignee bar or legacy dispatch-mode setting).
 

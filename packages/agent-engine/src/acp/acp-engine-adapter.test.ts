@@ -18,6 +18,14 @@ vi.mock('../resolve-cli-executable.js', () => ({
   resolveCliExecutable: async (command: string, override?: string) => override || command
 }))
 vi.mock('../jsonrpc-stdio-client.js', () => ({
+  JsonRpcRequestError: class extends Error {
+    constructor(
+      readonly rpcCode: number,
+      message: string
+    ) {
+      super(message)
+    }
+  },
   JsonRpcStdioClient: class {
     constructor(command: string, args: string[], opts: unknown, callbacks: Handlers) {
       handlers = callbacks
@@ -271,6 +279,86 @@ it('applies OpenCode model and thought level through session config options', as
     ['session/set_config_option', { sessionId: 's', configId: 'effort', value: 'high' }],
     ['session/prompt', expect.any(Object)]
   ])
+})
+
+it('steers a running OpenCode turn through _session/steering when advertised', async () => {
+  const adapter = new AcpEngineAdapter()
+  request.mockReset().mockImplementation(async (method) => {
+    if (method === 'initialize')
+      return { agentCapabilities: {}, _meta: { steering: { supported: true } } }
+    if (method === 'session/new') return { sessionId: 'oc-session' }
+    if (method === 'session/prompt') {
+      expect(await adapter.steerTurn('active', 'Use another approach', '/workspace')).toBe(
+        'accepted'
+      )
+    }
+    if (method === '_session/steering') return { outcome: 'injected' }
+    return {}
+  })
+  const events = await Array.fromAsync(
+    adapter.runTurn({
+      engine: 'opencode',
+      turnKey: 'active',
+      cwd: '/workspace',
+      prompt: 'Review',
+      systemContext: '',
+      signal: new AbortController().signal
+    })
+  )
+  expect(request).toHaveBeenCalledWith(
+    '_session/steering',
+    { sessionId: 'oc-session', prompt: [{ type: 'text', text: 'Use another approach' }] },
+    expect.anything()
+  )
+  expect(events.at(-1)?.type).toBe('turn_complete')
+  expect(await adapter.steerTurn('active', 'Too late', '/workspace')).toBe('rejected')
+})
+
+it('treats promptRequired steering as rejected and skips engines without support', async () => {
+  const adapter = new AcpEngineAdapter()
+  request.mockReset().mockImplementation(async (method) => {
+    if (method === 'initialize')
+      return { agentCapabilities: {}, _meta: { steering: { supported: true } } }
+    if (method === 'session/new') return { sessionId: 'oc-session' }
+    if (method === 'session/prompt') {
+      expect(await adapter.steerTurn('active', 'Redirect', '/workspace')).toBe('rejected')
+      expect(await adapter.steerTurn('missing', 'Redirect', '/workspace')).toBe('rejected')
+    }
+    if (method === '_session/steering')
+      return { outcome: 'promptRequired', reason: 'noRunningTurn' }
+    return {}
+  })
+  await Array.fromAsync(
+    adapter.runTurn({
+      engine: 'opencode',
+      turnKey: 'active',
+      cwd: '/workspace',
+      prompt: 'Review',
+      systemContext: '',
+      signal: new AbortController().signal
+    })
+  )
+  expect(request.mock.calls.filter(([method]) => method === '_session/steering')).toHaveLength(1)
+
+  request.mockReset().mockImplementation(async (method) => {
+    if (method === 'initialize') return { agentCapabilities: {} }
+    if (method === 'session/new') return { sessionId: 'unsupported-session' }
+    if (method === 'session/prompt') {
+      expect(await adapter.steerTurn('unsupported', 'Redirect', '/workspace')).toBe('rejected')
+    }
+    return {}
+  })
+  await Array.fromAsync(
+    adapter.runTurn({
+      engine: 'opencode',
+      turnKey: 'unsupported',
+      cwd: '/workspace',
+      prompt: 'Review',
+      systemContext: '',
+      signal: new AbortController().signal
+    })
+  )
+  expect(request.mock.calls.map(([method]) => method)).not.toContain('_session/steering')
 })
 
 it.each(['unsupported', 'busy', 'fork', 'invalid-fork'] as const)(

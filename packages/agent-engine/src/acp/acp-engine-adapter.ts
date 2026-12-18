@@ -14,8 +14,10 @@ import { AcpAlwaysApprovedMcpTracker } from './acp-mcp-auto-approve.js'
 import { AsyncEventChannel } from '../async-event-channel.js'
 import type {
   AgentEngineAdapter,
+  AgentTurnImageAttachment,
   AgentTurnInput,
-  EngineNodeExecutableResolver
+  EngineNodeExecutableResolver,
+  SteerTurnResult
 } from '../engine-adapter-contract.js'
 import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
 import {
@@ -27,15 +29,26 @@ import { JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
 import type { AcpSessionOptions } from './acp-session-options.js'
 import { configureAcpSession } from './acp-session-config.js'
 import { resolveCliExecutable } from '../resolve-cli-executable.js'
+import { AcpActiveTurns, acpSteeringSupported } from './acp-turn-steering.js'
 
 export class AcpEngineAdapter implements AgentEngineAdapter {
   readonly transport = 'acp' as const
   private readonly pendingInteractions = new InteractionWaiterMap()
+  private readonly activeTurns = new AcpActiveTurns()
 
   constructor(
     private readonly log?: EngineLogWriter,
     private readonly resolveNodeExecutable?: EngineNodeExecutableResolver
   ) {}
+
+  steerTurn(
+    turnKey: string,
+    prompt: string,
+    cwd: string,
+    images?: readonly AgentTurnImageAttachment[]
+  ): Promise<SteerTurnResult> {
+    return this.activeTurns.steer(turnKey, prompt, cwd, images)
+  }
 
   async *runTurn(input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
     const diagnostics = createEngineTurnDiagnostics(input, this.transport, this.log)
@@ -191,6 +204,7 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
             loadSession?: boolean
           }
         }
+        const steeringSupported = acpSteeringSupported(initRes)
 
         diagnostics.mark('session_open')
         const mcpServers = input.mcpServers
@@ -305,15 +319,20 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
             : userText
 
         const promptBlocks = await buildAcpPromptBlocks(promptText, input.images)
-        activeSessionId = sessionId
-        await client.request(
-          'session/prompt',
-          {
-            sessionId,
-            prompt: promptBlocks
-          },
-          input.signal
-        )
+        const finishActiveTurn = this.activeTurns.begin(input, client, sessionId, steeringSupported)
+        try {
+          activeSessionId = sessionId
+          await client.request(
+            'session/prompt',
+            {
+              sessionId,
+              prompt: promptBlocks
+            },
+            input.signal
+          )
+        } finally {
+          finishActiveTurn()
+        }
 
         push(lastUsage ? { type: 'turn_complete', usage: lastUsage } : { type: 'turn_complete' })
       } catch (error) {
