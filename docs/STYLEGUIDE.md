@@ -83,6 +83,7 @@ Use 36px minimum project and thread rows, 30px inputs and selects, 32px default 
 * **Pointer Cursor Rule (Mandatory)**: Every interactive control (`button`, `[role="button"]`, `select`, `a[href]`, `summary`, clickable rows, toggles, and `label[for]`) MUST use `cursor: pointer` (enforced globally in `app.css`); disabled controls use `cursor: not-allowed`.
 * **Settings Copy**: Use group titles, control labels, and visible state to explain settings. Add helper text only when users need it to make a decision, such as granting tool permissions.
 * **Full-Window Settings**: Settings open full-window inside the app (never as a cramped modal overlay), with a dedicated left navigation sidebar (`Back` button to the right of macOS traffic lights, `Esc` to exit) and a centered content column (`max-w-[740px]`) inside the same scrollable `workspace-panel` used for conversations. Keep the titlebar and navigation on the shared backdrop.
+* **Modal Positioning**: Anchor dialogs at a fixed distance from the top of the viewport (`top-[12vh]`, horizontally centered with `left-1/2 -translate-x-1/2`, bounded by `max-h-[calc(88vh-3rem)]`) rather than vertically centering them at `top-1/2 -translate-y-1/2`, so headers do not jump as content height changes.
 
 ---
 

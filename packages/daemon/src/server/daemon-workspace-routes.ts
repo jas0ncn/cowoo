@@ -24,7 +24,12 @@ import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { projectFamiliarizationPrompt } from '../agents/project-manager.js'
-import { readJsonBody } from './daemon-route-helpers.js'
+import { createManagedAgents } from '../agents/project-agent-store.js'
+import { COWOO_MCP_TOOL_NAMES } from '../mcp/cowoo-mcp-contract.js'
+import { executeCowooMcpTool } from '../mcp/cowoo-mcp-tool-executor.js'
+import type { CowooPaths } from '../paths/cowoo-paths.js'
+import { toolResultToJsonResponse } from './daemon-agent-rest-helpers.js'
+import { readJsonBody, resolveAgentIdParam, resolveProjectIdParam } from './daemon-route-helpers.js'
 import { listProjectSubdirectories } from '../workspace/thread-local-workspace.js'
 import { scanProjectContent } from '../workspace/workspace-provisioner.js'
 
@@ -41,6 +46,7 @@ export function registerWorkspaceRoutes(
   deps: {
     readonly artifactService?: ThreadArtifactService
     readonly db: DatabaseSync
+    readonly paths?: CowooPaths
     readonly repository: ProjectRepository
     readonly memoryStore: AgentMemoryStore
     readonly growthStore?: AgentGrowthStore
@@ -128,7 +134,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.get('/api/projects/:projectId/agents', (c) => {
-    return c.json({ agents: repository.listProjectAgents(c.req.param('projectId'), true) })
+    return c.json({ agents: repository.listProjectAgents(resolveProjectIdParam(c), true) })
   })
 
   app.put('/api/projects/:projectId/agents/order', async (c) => {
@@ -149,12 +155,40 @@ export function registerWorkspaceRoutes(
   app.post('/api/projects/:projectId/agents', async (c) => {
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
+    const principal = c.get('principal')
+    if (principal?.kind === 'agent_turn') {
+      if (!deps.paths) return c.json({ error: 'Daemon paths unavailable.' }, 500)
+      const result = await executeCowooMcpTool(
+        {
+          db: deps.db,
+          paths: deps.paths,
+          memoryStore,
+          repository,
+          onCreateAgents: (manager, definitions) => {
+            const created = createManagedAgents(
+              deps.db,
+              deps.paths!,
+              memoryStore,
+              principal.grant.caller.projectId,
+              manager,
+              definitions
+            )
+            for (const agent of created) broadcast({ kind: 'agent_updated', agent })
+            return created
+          }
+        },
+        principal.grant.caller,
+        COWOO_MCP_TOOL_NAMES.createAgent,
+        body.data
+      )
+      return toolResultToJsonResponse(c, result)
+    }
     const parsed = CreateProjectAgentInputSchema.safeParse(body.data)
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
     try {
-      const projectId = c.req.param('projectId')
+      const projectId = resolveProjectIdParam(c)
       const { welcomeMessage, ...fields } = parsed.data
       const input = { ...fields, scope: 'project' as const, projectId }
       const result = welcomeMessage
@@ -222,7 +256,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.get('/api/agents/:agentId/memory', async (c) => {
-    const agent = repository.getAgentById(c.req.param('agentId'))
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent) {
       return c.json({ error: 'Agent not found' }, 404)
     }
@@ -235,7 +269,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.put('/api/agents/:agentId/memory', async (c) => {
-    const agent = repository.getAgentById(c.req.param('agentId'))
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent) {
       return c.json({ error: 'Agent not found' }, 404)
     }
@@ -266,7 +300,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.get('/api/agents/:agentId/memory/topics/:topic', async (c) => {
-    const agent = repository.getAgentById(c.req.param('agentId'))
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent) return c.json({ error: 'Agent not found' }, 404)
     const topic = c.req.param('topic')
     const content = await memoryStore.readTopicMemory(agent, topic)
@@ -275,7 +309,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.put('/api/agents/:agentId/memory/topics/:topic', async (c) => {
-    const agent = repository.getAgentById(c.req.param('agentId'))
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent) return c.json({ error: 'Agent not found' }, 404)
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
@@ -285,6 +319,20 @@ export function registerWorkspaceRoutes(
       await mutateAssets(() =>
         memoryStore.writeTopicMemory(agent, c.req.param('topic'), parsed.data.content)
       )
+      return c.json({ ok: true })
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+    }
+  })
+
+  app.delete('/api/agents/:agentId/memory/topics/:topic', async (c) => {
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
+    if (!agent) return c.json({ error: 'Agent not found' }, 404)
+    try {
+      const deleted = await mutateAssets(() =>
+        memoryStore.deleteTopicMemory(agent, c.req.param('topic'))
+      )
+      if (!deleted) return c.json({ error: 'Memory topic not found' }, 404)
       return c.json({ ok: true })
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)

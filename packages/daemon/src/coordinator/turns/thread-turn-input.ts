@@ -6,6 +6,7 @@ import {
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { buildAgentCliEnv } from '../../cli/cowoo-cli-launcher.js'
 import { buildCowooMcpStdioSpecs } from '../../mcp/cowoo-mcp-launcher.js'
 import {
   configuredEngineExecutable,
@@ -269,6 +270,9 @@ export async function buildThreadTurnInput(
     )
   }
 
+  const effectiveAgent = resolveThreadAgent(agent, thread)
+  const permissionMode = collaborator ? 'ask' : currentAgentPermission(deps, effectiveAgent)
+
   const caller = {
     projectId: project.id,
     threadId: thread.id,
@@ -278,13 +282,23 @@ export async function buildThreadTurnInput(
   const browserMcpEnabled =
     !collaborator && (deps.browserStore?.getSettings().agentMcpEnabled ?? true)
   let bearerToken = deps.daemonToken
-  if (agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
-    if (!deps.turnMcpCredentials)
-      throw new Error('This turn requires scoped Cowoo MCP credentials.')
-    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal)
+  if (deps.turnMcpCredentials) {
+    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, {
+      permissionMode,
+      origin: params.origin
+    })
+  } else if (agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
+    throw new Error('This turn requires scoped Cowoo MCP credentials.')
   }
 
-  const effectiveAgent = resolveThreadAgent(agent, thread)
+  const agentEnv = buildAgentCliEnv(deps.paths, {
+    daemonUrl: deps.getDaemonUrl(),
+    turnToken: bearerToken !== deps.daemonToken ? bearerToken : undefined,
+    projectId: caller.projectId,
+    threadId: caller.threadId,
+    agentId: caller.agentId,
+    baseEnv: extraEnv
+  })
 
   return {
     turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
@@ -312,8 +326,8 @@ export async function buildThreadTurnInput(
     ...currentAgentTurnModel(deps, effectiveAgent, params.reasoning),
     executableOverride: configuredEngineExecutable(engineCli),
     extraArgs,
-    env: extraEnv,
-    permissionMode: collaborator ? 'ask' : currentAgentPermission(deps, effectiveAgent),
+    env: agentEnv,
+    permissionMode,
     mcpServers: buildCowooMcpStdioSpecs({
       url: deps.getDaemonUrl(),
       bearerToken,

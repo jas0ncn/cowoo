@@ -38,7 +38,9 @@ import { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 import { describeOperationalEvent } from './daemon-operational-events.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
-import { registerMcpRoutes } from './daemon-mcp-routes.js'
+import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
+import { ensureCowooCliLauncher } from '../cli/cowoo-cli-launcher.js'
+import { registerAgentRestRoutes } from './daemon-agent-capability-routes.js'
 import {
   generateDaemonToken,
   removeDaemonRuntimeFileIfOwned,
@@ -61,6 +63,7 @@ export interface DaemonServerOptions {
   readonly cowooHome?: string
   readonly port?: number
   readonly token?: string
+  readonly turnCredentials?: TurnMcpCredentials
   readonly log?: DaemonLogWriter
 }
 
@@ -140,7 +143,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   })
   engineQuotaService.start()
 
-  const turnMcpCredentials = new TurnMcpCredentials()
+  const turnMcpCredentials = options.turnCredentials ?? new TurnMcpCredentials()
   const sharedRuntimeDeps = {
     db: database.db,
     paths,
@@ -190,10 +193,14 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
 
   const app = new Hono()
   configureDaemonMiddleware(app, token, turnMcpCredentials, options.log)
-
-  app.get('/health', (c) => {
-    return c.json({ status: 'ok', version: '0.0.1', pid: process.pid })
+  setupCliPolicyAndContext(app, {
+    db: database.db,
+    paths,
+    sessionContextService,
+    requestLocalApproval: (params) => turnRunner.requestLocalApproval(params)
   })
+
+  app.get('/health', (c) => c.json({ status: 'ok', version: '0.0.1', pid: process.pid }))
 
   registerProjectLifecycleRoutes(
     app,
@@ -237,6 +244,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   registerWorkspaceRoutes(app, {
     artifactService,
     db: database.db,
+    paths,
     repository,
     memoryStore,
     growthStore: growth.growthStore,
@@ -248,12 +256,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
         ({ engine, available }) => available && engineSettingsStore.get(engine).enabled
       )?.engine ?? 'claude'
   })
-  app.use('/api/threads/:threadId/*', async (c, next) => {
-    if (isHiddenThread(database.db, c.req.param('threadId'))) {
-      return c.json({ error: 'Thread not found' }, 404)
-    }
-    await next()
-  })
+  registerHiddenThreadGuard(app, database.db)
   registerArtifactRoutes(app, repository, artifactService)
   registerDiscussionRoutes(app, { db: database.db, repository, turnRunner })
   registerThreadRoutes(app, {
@@ -276,22 +279,19 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     liveWatcher: sessionLiveWatcher,
     settingsStore: externalSessionSettingsStore
   })
-  registerMcpRoutes(app, {
+  const agentRestDeps = {
     ...buildMcpTurnHooks(turnRunner),
-    db: database.db,
-    paths,
-    repository,
-    memoryStore,
+    ...sharedRuntimeDeps,
     ...growth.mcpDeps,
     automationStore,
     connectorManager,
-    requestLocalApproval: (params) => turnRunner.requestLocalApproval(params),
+    requestLocalApproval: (params: Parameters<typeof turnRunner.requestLocalApproval>[0]) =>
+      turnRunner.requestLocalApproval(params),
     browserStore,
     browserBridge,
-    sessionContextService,
-    log: options.log,
-    broadcast
-  })
+    sessionContextService
+  }
+  registerAgentRestRoutes(app, agentRestDeps)
 
   const server = serve({
     fetch: app.fetch,
@@ -323,6 +323,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     startedAt: Date.now(),
     appVersion: process.env['COWOO_DAEMON_APP_VERSION'] || 'unknown'
   })
+  void ensureCowooCliLauncher(paths).catch(() => {})
   turnRunner.resumeConversation()
   automationScheduler.start()
 

@@ -21,6 +21,12 @@
       }
     },
     {
+      "files": ["packages/cli/**/*.ts"],
+      "rules": {
+        "curly": ["error", "all"]
+      }
+    },
+    {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "max-lines": "off"

@@ -1,11 +1,14 @@
 <p align="center">
   <a href="https://cowoo.dev/">
-    <img src="./apps/website/public/cowoo-logo.webp" width="288" alt="Cowoo logo">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/github-cover-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="./docs/assets/github-cover-light.png">
+      <img src="./docs/assets/github-cover-light.png" width="880" alt="Cowoo — Get work done with your AI team.">
+    </picture>
   </a>
 </p>
 
-<h1 align="center">Cowoo</h1>
-<p align="center"><strong>Get work done with your AI team.</strong><br>
+<p align="center">
   Move several tasks forward at once, with teammates who learn your project inside out.
 </p>
 <p align="center">

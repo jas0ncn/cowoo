@@ -41,6 +41,10 @@ This document is for Coding Agents working on the Cowoo repository. Read these r
 7. **Local Security & Credential Boundary**
    * Bind `cowoo-daemon` strictly to `127.0.0.1` (or a local Unix domain socket) and authenticate every HTTP, WebSocket, and MCP request with a high-entropy local token (`~/.cowoo/daemon.json` mode `0600`).
    * Never store or proxy third-party LLM API keys or OAuth tokens; rely solely on each local CLI's own authentication state.
+8. **Isomorphic CLI / First-Class REST & O(1) MCP Surface** (see [`docs/COWOO_CLI_DESIGN.md`](./docs/COWOO_CLI_DESIGN.md))
+   * Add new agent capabilities as **first-class Hono REST routes** in `packages/daemon`, explicitly register them in the **default-deny `AGENT_ROUTE_POLICIES` allowlist** (`packages/daemon/src/auth/`), and expose them under `packages/cli/src/commands/<domain>.ts`. **Do not grow the injected MCP tool catalog** beyond the constant 2-tool surface (`send_message` + `cowoo`).
+   * Keep `packages/cli` (`@cowoo/cli`) a pure Node.js (`>= 24`) thin HTTP client with zero SQLite access, zero duplicated business logic, and zero C++ native addons. When `COWOO_TURN_TOKEN` is present, `@cowoo/cli` must **never** fall back to `~/.cowoo/daemon.json`.
+   * Under `agent_turn` principals, derive caller identity strictly from the server-issued `TurnCredentials` token; unregistered `/api/*` routes must default to `403 Forbidden`.
 
 ---
 
@@ -60,6 +64,7 @@ This document is for Coding Agents working on the Cowoo repository. Read these r
 ## 4. Code Style, Naming & Verification
 
 * **Formatting**: Run `pnpm format` before committing code changes and review the resulting diff before staging.
+* **CLI Control-Flow Readability**: Inside `packages/cli`, always wrap `if` bodies in braces (no single-line `if () throw`, enforced by `oxlint` `curly: ["error", "all"]`), and leave a blank line between distinct logical branch blocks.
 
 * **Concrete Domain Naming**: Never create generic dumping-ground files such as `utils.ts`, `helpers.ts`, `common.ts`, or `misc.ts`. Name modules after their concrete domain concept (e.g., `handoff-rate-limiter.ts`, `workspace-provisioner.ts`, `agent-memory-store.ts`).
 * **Frontend Modularity & Primitives**: Follow [`docs/STYLEGUIDE.md`](./docs/STYLEGUIDE.md) strictly—keep every renderer file under `220` non-blank lines (enforced by `oxlint` `max-lines`), split UI by feature folder (`sidebar/`, `thread/`, `settings/`, `app-shell/`), and reuse CVA primitives from `apps/desktop/src/renderer/src/components/ui/` with `cn()`. Never build monolithic `App.tsx` components.

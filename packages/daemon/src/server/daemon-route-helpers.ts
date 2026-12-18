@@ -1,17 +1,15 @@
 import { timingSafeEqual } from 'node:crypto'
 import { diagnosticErrorCode } from '@cowoo/shared'
 import type { Context, Hono } from 'hono'
-import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { routePath } from 'hono/route'
-import type { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
+import type { DaemonPrincipal, TurnCredentials } from '../auth/turn-credentials.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 
 declare module 'hono' {
   interface ContextVariableMap {
-    checkMcpCaller?: (body: unknown) => boolean
-    authorizedMcpBody?: Record<string, unknown>
+    principal?: DaemonPrincipal
   }
 }
 
@@ -24,7 +22,7 @@ export function tokensEqual(a: string, b: string): boolean {
 export function configureDaemonMiddleware(
   app: Hono,
   token: string,
-  turnMcpCredentials: TurnMcpCredentials,
+  turnCredentials: TurnCredentials,
   log?: DaemonLogWriter
 ): void {
   app.onError((error, c) => {
@@ -46,7 +44,7 @@ export function configureDaemonMiddleware(
         return ''
       },
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Authorization', 'Content-Type']
+      allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key']
     })
   )
 
@@ -63,10 +61,12 @@ export function configureDaemonMiddleware(
     const authHeader = c.req.header('authorization')
     const provided = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
     if (!provided) return c.json({ error: 'Unauthorized' }, 401)
-    if (!tokensEqual(provided, token)) {
-      const check = turnMcpCredentials.callerCheck(provided, c.req.method, c.req.path)
-      if (!check) return c.json({ error: 'Unauthorized' }, 401)
-      c.set('checkMcpCaller', check)
+    if (tokensEqual(provided, token)) {
+      c.set('principal', { kind: 'master' })
+    } else {
+      const grant = turnCredentials.resolve(provided)
+      if (!grant) return c.json({ error: 'Unauthorized' }, 401)
+      c.set('principal', { kind: 'agent_turn', grant })
     }
     await next()
     if (c.res.status >= 500) {
@@ -78,17 +78,6 @@ export function configureDaemonMiddleware(
       })
     }
   })
-
-  app.use('/api/mcp/*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
-  app.use('/api/mcp/*', async (c, next) => {
-    const check = c.get('checkMcpCaller')
-    if (check) {
-      const body = await readJsonBody(c)
-      if (!body.ok || !check(body.data)) return c.json({ error: 'Unauthorized' }, 401)
-      c.set('authorizedMcpBody', body.data)
-    }
-    await next()
-  })
 }
 
 export async function readJsonBody<T = Record<string, unknown>>(
@@ -97,11 +86,33 @@ export async function readJsonBody<T = Record<string, unknown>>(
   { readonly ok: true; readonly data: T } | { readonly ok: false; readonly response: Response }
 > {
   try {
-    const data = (c.get('authorizedMcpBody') ?? (await c.req.json())) as T
+    const data = (await c.req.json()) as T
     return { ok: true, data }
   } catch {
     return { ok: false, response: c.json({ error: 'Invalid JSON request body' }, 400) }
   }
+}
+
+export function resolveProjectIdParam(c: Context, paramName = 'projectId'): string {
+  const raw = c.req.param(paramName) ?? ''
+  const principal = c.get('principal')
+  return principal?.kind === 'agent_turn' && raw === 'current'
+    ? principal.grant.caller.projectId
+    : raw
+}
+
+export function resolveThreadIdParam(c: Context, paramName = 'threadId'): string {
+  const raw = c.req.param(paramName) ?? ''
+  const principal = c.get('principal')
+  return principal?.kind === 'agent_turn' && raw === 'current'
+    ? principal.grant.caller.threadId
+    : raw
+}
+
+export function resolveAgentIdParam(c: Context, paramName = 'agentId'): string {
+  const raw = c.req.param(paramName) ?? ''
+  const principal = c.get('principal')
+  return principal?.kind === 'agent_turn' && raw === 'me' ? principal.grant.caller.agentId : raw
 }
 
 export async function readOptionalJsonBody<T = Record<string, unknown>>(
