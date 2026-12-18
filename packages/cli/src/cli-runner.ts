@@ -10,6 +10,7 @@ import {
   type CliExitCode,
   type CliIo
 } from './cli-types.js'
+import { resolveCliVersion } from './cli-version.js'
 import { resolveDaemonConnection } from './daemon-connection.js'
 import { ALL_CLI_COMMANDS, renderDomainHelp, renderRootHelp } from './help-renderer.js'
 
@@ -104,6 +105,18 @@ export async function runCowooCli(
   const fetchImpl = options.fetchImpl ?? fetch
   const domain = argv[0]
   const wantsHelp = argv.includes('--help') || argv.includes('-h')
+  const wantsVersion = domain === 'version' || domain === '--version' || domain === '-v'
+
+  if (wantsVersion) {
+    const version = resolveCliVersion()
+    if (argv.includes('--json')) {
+      io.stdout(`${JSON.stringify({ version })}\n`)
+    } else {
+      io.stdout(`${version}\n`)
+    }
+
+    return CLI_EXIT_CODES.ok
+  }
 
   const tryResolveConnection = (): CliConnection | undefined => {
     if (options.connection) {

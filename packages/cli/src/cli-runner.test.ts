@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -14,6 +14,10 @@ afterEach(() => {
     }
   }
 })
+
+const failFetch: typeof fetch = async () => {
+  throw new Error('daemon should not be called')
+}
 
 const mockHelpFetch: typeof fetch = async () =>
   new Response(JSON.stringify({ capabilities: ['status.health', 'thread.send'] }), {
@@ -150,5 +154,41 @@ describe('@cowoo/cli', () => {
       }
     )
     expect(downCode).toBe(CLI_EXIT_CODES.unreachable)
+  })
+
+  it('prints synced package version for version, --version, and -v without contacting daemon', async () => {
+    const pkg = JSON.parse(
+      readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')
+    ) as { version: string }
+
+    for (const args of [['version'], ['--version'], ['-v']]) {
+      let stdout = ''
+      const code = await runCowooCli(
+        args,
+        {
+          stdout: (text) => {
+            stdout += text
+          },
+          stderr: () => {}
+        },
+        { fetchImpl: failFetch }
+      )
+      expect(code).toBe(CLI_EXIT_CODES.ok)
+      expect(stdout.trim()).toBe(pkg.version)
+    }
+
+    let jsonOut = ''
+    const jsonCode = await runCowooCli(
+      ['version', '--json'],
+      {
+        stdout: (text) => {
+          jsonOut += text
+        },
+        stderr: () => {}
+      },
+      { fetchImpl: failFetch }
+    )
+    expect(jsonCode).toBe(CLI_EXIT_CODES.ok)
+    expect(JSON.parse(jsonOut)).toEqual({ version: pkg.version })
   })
 })

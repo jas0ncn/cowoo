@@ -37,7 +37,8 @@ export function renderRootHelp(allowedCapabilities?: ReadonlySet<string>): strin
     '  --project <id>           Project selector (operator mode)',
     '  --thread <id>            Thread selector (operator mode)',
     '  --agent <id>             Agent selector (operator mode)',
-    '  -h, --help               Show help for a domain or command'
+    '  -h, --help               Show help for a domain or command',
+    '  -v, --version            Show Cowoo CLI version'
   ]
   return lines.join('\n')
 }
