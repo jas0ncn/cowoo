@@ -20,6 +20,12 @@ const secondHigh = { model: secondModel, effort: 'high' }
 let directory: string
 let database: CowooDatabase
 
+function markTurnReplied(runner: ThreadTurnRunner, input: AgentTurnInput) {
+  const [threadId, agentId, sourceMessageId] = input.turnKey?.split(':') ?? []
+  if (threadId && agentId && sourceMessageId)
+    runner.recordTurnAction({ threadId, agentId, sourceMessageId }, 'send_message')
+}
+
 function writeCatalog() {
   writeFileSync(
     join(directory, 'models_cache.json'),
@@ -159,7 +165,8 @@ it.each(['accepted', 'uncertain'] as const)(
     const receipt = Promise.withResolvers<typeof delivery>()
     const adapter = vi
       .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
-      .mockImplementation(async function* () {
+      .mockImplementation(async function* (input) {
+        markTurnReplied(runner, input)
         await finish.promise
         yield { type: 'turn_complete' }
       })
@@ -318,14 +325,16 @@ it('waits for normal completion on rejected steering and dispatches once', async
   const steer = vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue('rejected')
   const adapter = vi
     .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
-    .mockImplementationOnce(async function* ({ signal }) {
+    .mockImplementationOnce(async function* (input) {
+      markTurnReplied(runner, input)
       yield { type: 'session_init', nativeSessionId: 'original-session' }
       yield { type: 'message_delta', text: 'Before steering' }
-      signal.addEventListener('abort', () => finish.resolve(), { once: true })
+      input.signal.addEventListener('abort', () => finish.resolve(), { once: true })
       await finish.promise
       yield { type: 'turn_complete' }
     })
-    .mockImplementationOnce(async function* () {
+    .mockImplementationOnce(async function* (input) {
+      markTurnReplied(runner, input)
       yield { type: 'message_delta', text: 'After steering' }
       yield { type: 'turn_complete' }
     })

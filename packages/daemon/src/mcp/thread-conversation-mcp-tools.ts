@@ -118,6 +118,7 @@ export function executeThreadConversationTool(
       invocationId,
       Boolean(publication.wait_for_human)
     )
+    deps.onTurnAction?.(caller, 'send_message')
   } else {
     const before = crossThread ? input?.before : CurrentThreadMessagesInput.parse(args).before
     const working = crossThread ? [] : (deps.listWorkingAgents?.(caller) ?? [])

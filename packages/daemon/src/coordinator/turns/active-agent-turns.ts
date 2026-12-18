@@ -8,6 +8,8 @@ import {
 } from '@cowoo/shared'
 import type { DaemonLogWriter } from '../../server/daemon-log.js'
 
+export type TurnCommunicationTool = 'send_message' | 'send_to_peer' | 'close_discussion'
+
 export interface ActiveTurnRecord {
   readonly threadId: string
   readonly agentId: string
@@ -18,6 +20,7 @@ export interface ActiveTurnRecord {
   engineStarted: boolean
   input?: AgentTurnInput
   steering?: { queueId: string; done: Promise<void> }
+  readonly communicationTools: Set<TurnCommunicationTool>
   readonly controller: AbortController
   snapshot: Message
   steered: boolean
@@ -64,6 +67,15 @@ export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {
       if (turn.steering?.queueId === queueId) return true
     }
     return false
+  }
+
+  recordCommunication(
+    caller: { threadId: string; agentId: string; sourceMessageId: string },
+    tool: TurnCommunicationTool
+  ): void {
+    const turn = this.get(caller.sourceMessageId)
+    if (turn?.threadId !== caller.threadId || turn.agentId !== caller.agentId) return
+    turn.communicationTools.add(tool)
   }
 
   listWorkingAgents(threadId: string, callerAgentId: string): WorkingAgentItem[] {

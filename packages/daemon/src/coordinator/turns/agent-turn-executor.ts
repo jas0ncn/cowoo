@@ -24,9 +24,22 @@ import {
   type ThreadTurnRequest
 } from './thread-turn-input.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
-import type { ActiveAgentTurns, ActiveTurnRecord } from './active-agent-turns.js'
+import type {
+  ActiveAgentTurns,
+  ActiveTurnRecord,
+  TurnCommunicationTool
+} from './active-agent-turns.js'
 import { broadcastSettledTurn, commitTurn, retryTurnWrite } from './turn-settlement.js'
 import { broadcastTurnFinishedUsage, recordPostTurnDistillation } from './turn-post-hooks.js'
+
+export interface TurnFinishDetail {
+  readonly threadId: string
+  readonly agentId: string
+  readonly status: Message['status']
+  readonly steered: boolean
+  readonly messageId: string
+  readonly communicationTools?: ReadonlySet<TurnCommunicationTool>
+}
 
 export async function runStreamingAgentTurn(context: {
   readonly deps: ThreadTurnRunnerDeps
@@ -36,12 +49,7 @@ export async function runStreamingAgentTurn(context: {
   readonly params: ThreadTurnRequest
   readonly onReady: () => void
   readonly onRunning: (threadId: string) => void
-  readonly onFinished: (
-    threadId: string,
-    agentId: string,
-    status: Message['status'],
-    steered: boolean
-  ) => void
+  readonly onFinished: (detail: TurnFinishDetail) => void
 }): Promise<void> {
   const { deps, adapters, activeTurns, interactionRegistry, params, onRunning, onFinished } =
     context
@@ -71,6 +79,7 @@ export async function runStreamingAgentTurn(context: {
       origin: params.origin,
       transport: agent.transport,
       engineStarted: false,
+      communicationTools: new Set(),
       controller: abortController,
       snapshot: message,
       steered: false
@@ -319,7 +328,14 @@ export async function runStreamingAgentTurn(context: {
           : usageDuration(firstPublication.time - message.createdAt)
       broadcastTurnFinishedUsage(deps, agent.engine, message.status, firstReplyTime, failureKind)
     } finally {
-      onFinished(thread.id, agent.id, message.status, record?.steered ?? false)
+      onFinished({
+        threadId: thread.id,
+        agentId: agent.id,
+        status: message.status,
+        steered: record?.steered ?? false,
+        messageId: message.id,
+        communicationTools: record?.communicationTools
+      })
     }
   }
 }

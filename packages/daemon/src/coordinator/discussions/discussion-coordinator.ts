@@ -17,6 +17,10 @@ import {
   buildWrapUpPrompt
 } from './discussion-prompts.js'
 import {
+  TurnCompletionFallback,
+  type TurnCompletionFinish
+} from '../turns/turn-completion-fallback.js'
+import {
   approvePausedDiscussion,
   DISCUSSION_HEARTBEAT_DELAY_MS,
   forceCloseDiscussion,
@@ -67,6 +71,7 @@ export class DiscussionCoordinator {
   private readonly heartbeatTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly heartbeatDelayMs: number
   private readonly maxHeartbeats: number
+  private readonly turnFallback: TurnCompletionFallback
   private stopped = false
 
   constructor(
@@ -75,6 +80,7 @@ export class DiscussionCoordinator {
   ) {
     this.heartbeatDelayMs = options?.heartbeatDelayMs ?? DISCUSSION_HEARTBEAT_DELAY_MS
     this.maxHeartbeats = options?.maxHeartbeats ?? MAX_DISCUSSION_HEARTBEATS
+    this.turnFallback = new TurnCompletionFallback(host)
   }
 
   drainNextPeerMessage(threadId: string, nowMs = Date.now()): boolean {
@@ -124,7 +130,7 @@ export class DiscussionCoordinator {
         (participant) => agentsById.get(participant.agentId)?.name ?? participant.agentId
       )
 
-      this.host.startAgentTurn({
+      const started = this.host.startAgentTurn({
         project,
         thread,
         teammates,
@@ -139,6 +145,7 @@ export class DiscussionCoordinator {
         relayId: `discussion:${active.id}:${row.id}`,
         triggerMessageId: active.anchorMessageId ?? undefined
       })
+      this.turnFallback.trackDiscussion(started, active.id, target.id)
 
       const refreshed = getDiscussionById(this.host.db, active.id)
       if (refreshed) this.host.broadcast({ kind: 'discussion_updated', discussion: refreshed })
@@ -194,6 +201,14 @@ export class DiscussionCoordinator {
     if (updated) this.host.broadcast({ kind: 'discussion_updated', discussion: updated })
   }
 
+  trackUserTurn(started: Message, triggerMessageId?: string): void {
+    this.turnFallback.trackUser(started, triggerMessageId)
+  }
+
+  onTurnFinished(input: TurnCompletionFinish): void {
+    this.turnFallback.onTurnFinished(input)
+  }
+
   approveDiscussion(discussionId: string): ThreadDiscussion | null {
     const updated = approvePausedDiscussion(this.host.db, discussionId)
     if (!updated) return null
@@ -241,7 +256,7 @@ export class DiscussionCoordinator {
     )
     const now = Date.now()
 
-    this.host.startAgentTurn({
+    const started = this.host.startAgentTurn({
       project,
       thread,
       teammates,
@@ -251,6 +266,7 @@ export class DiscussionCoordinator {
       relayId: `discussion:${existing.id}:wrapup:${now}`,
       triggerMessageId: existing.anchorMessageId ?? undefined
     })
+    this.turnFallback.trackDiscussion(started, existing.id, target.id)
 
     return existing
   }
@@ -329,7 +345,7 @@ export class DiscussionCoordinator {
       (participant) => agentsById.get(participant.agentId)?.name ?? participant.agentId
     )
 
-    this.host.startAgentTurn({
+    const started = this.host.startAgentTurn({
       project,
       thread,
       teammates,
@@ -344,6 +360,7 @@ export class DiscussionCoordinator {
       relayId: `discussion:${updated.id}:heartbeat:${updated.heartbeatCount}:${now}`,
       triggerMessageId: updated.anchorMessageId ?? undefined
     })
+    this.turnFallback.trackDiscussion(started, updated.id, target.id)
   }
 
   private pickHeartbeatTarget(

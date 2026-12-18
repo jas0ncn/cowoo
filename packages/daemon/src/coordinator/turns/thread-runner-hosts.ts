@@ -1,5 +1,9 @@
 import type { Agent, Message, Project, Thread, ThreadStatus } from '@cowoo/shared'
 import type { ActiveAgentTurns } from './active-agent-turns.js'
+import type {
+  CowooMcpCallerContext,
+  CowooMcpTurnAction
+} from '../../mcp/cowoo-mcp-tool-executor.js'
 import type { DiscussionCoordinatorHost } from '../discussions/discussion-coordinator.js'
 import type { HandoffCoordinatorHost } from '../handoffs/thread-handoff-coordinator.js'
 import type { PendingInteractionRegistry } from './pending-interaction-registry.js'
@@ -97,6 +101,9 @@ export function buildMcpTurnHooks(turnRunner: ThreadTurnRunner) {
     },
     onAgentPublicMessage: (threadId: string, waitForHuman: boolean) => {
       turnRunner.discussionCoordinator.onAgentPublicMessage(threadId, waitForHuman)
+    },
+    onTurnAction: (caller: CowooMcpCallerContext, action: CowooMcpTurnAction) => {
+      turnRunner.recordTurnAction(caller, action)
     }
   }
 }

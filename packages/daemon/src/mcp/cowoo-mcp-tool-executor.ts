@@ -77,6 +77,8 @@ export interface CowooMcpCallerContext {
   readonly sourceMessageId: string
 }
 
+export type CowooMcpTurnAction = 'send_message' | 'send_to_peer' | 'close_discussion'
+
 export interface CowooMcpToolResult {
   readonly isError?: boolean
   readonly content: ReadonlyArray<{ readonly type: 'text'; readonly text: string }>
@@ -109,6 +111,7 @@ export interface CowooMcpExecutorDeps extends ConnectorMcpDeps, GrowthMcpDeps {
   readonly onDiscussionClosed?: (discussion: ThreadDiscussion) => void
   readonly onDiscussionPeerMessageCommitted?: (threadId: string) => void
   readonly onAgentPublicMessage?: (threadId: string, waitForHuman: boolean) => void
+  readonly onTurnAction?: (caller: CowooMcpCallerContext, action: CowooMcpTurnAction) => void
   readonly onIdentityUpdated?: (agentId: string, scopeSummary: string) => void
   readonly onCreateAgents?: (manager: Agent, definitions: CreateManagedAgentInput[]) => Agent[]
   readonly onSetupThreadWorktree?: (input: {

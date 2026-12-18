@@ -92,6 +92,7 @@ function createHarness(
     readonly project: Project
     readonly thread: Thread
     readonly relayId?: string
+    readonly triggerMessageId?: string
   }> = []
   const busyAgents = overrides?.busyAgents ?? new Set<string>()
   let activeTurnsInThread = overrides?.activeTurnsInThread ?? false
@@ -115,7 +116,8 @@ function createHarness(
           prompt: params.prompt,
           project: params.project,
           thread: params.thread,
-          relayId: params.relayId
+          relayId: params.relayId,
+          triggerMessageId: params.triggerMessageId
         })
         const msg: Message = {
           id: `started-${startedTurns.length}`,
@@ -207,6 +209,179 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
       busy.delete(fixture.bob.id)
       expect(coordinator.drainNextPeerMessage(fixture.thread.id)).toBe(true)
       expect(startedTurns.map((t) => t.agent.id)).toEqual([fixture.carol.id, fixture.bob.id])
+    } finally {
+      fixture.database.close()
+    }
+  })
+
+  it('nudges a discussion-woken agent once when its turn ends without a reply tool', () => {
+    const fixture = setupFixture()
+    try {
+      const { coordinator, startedTurns } = createHarness(fixture)
+      const { discussion } = createOrJoinDiscussion(fixture.database.db, {
+        threadId: fixture.thread.id,
+        initiatorAgentId: fixture.alice.id,
+        topic: 'No action fallback',
+        participantAgentIds: [fixture.bob.id],
+        now: 2000
+      })
+      recordPeerMessage(fixture.database.db, {
+        discussionId: discussion.id,
+        threadId: fixture.thread.id,
+        fromAgentId: fixture.alice.id,
+        toAgentId: fixture.bob.id,
+        content: 'Please reply with your findings.',
+        now: 2100
+      })
+      expect(coordinator.drainNextPeerMessage(fixture.thread.id)).toBe(true)
+      expect(startedTurns).toHaveLength(1)
+      expect(startedTurns[0]!.agent.id).toBe(fixture.bob.id)
+
+      coordinator.onTurnFinished({
+        messageId: 'started-1',
+        threadId: fixture.thread.id,
+        agentId: fixture.bob.id,
+        status: 'done'
+      })
+      expect(startedTurns).toHaveLength(2)
+      expect(startedTurns[1]!.agent.id).toBe(fixture.bob.id)
+      expect(startedTurns[1]!.prompt).toContain('Internal Discussion Completion Check')
+      expect(startedTurns[1]!.relayId).toContain(':noaction:started-1')
+
+      // Finishing the fallback turn without tools must not start another fallback.
+      coordinator.onTurnFinished({
+        messageId: 'started-2',
+        threadId: fixture.thread.id,
+        agentId: fixture.bob.id,
+        status: 'done'
+      })
+      expect(startedTurns).toHaveLength(2)
+    } finally {
+      fixture.database.close()
+    }
+  })
+
+  it('nudges a user-woken turn once when it finishes without a communication tool', () => {
+    const fixture = setupFixture()
+    try {
+      const { coordinator, startedTurns } = createHarness(fixture)
+      const wake = {
+        id: 'user-turn-1',
+        threadId: fixture.thread.id,
+        senderType: 'agent' as const,
+        senderAgentId: fixture.bob.id,
+        targetAgentId: null,
+        content: '',
+        steps: [],
+        status: 'streaming' as const,
+        turnAnchor: true,
+        usage: null,
+        createdAt: 1000,
+        completedAt: null
+      }
+      coordinator.trackUserTurn(wake, 'user-message-1')
+      coordinator.onTurnFinished({
+        messageId: 'user-turn-1',
+        threadId: fixture.thread.id,
+        agentId: fixture.bob.id,
+        status: 'done',
+        communicationTools: new Set(['send_message'])
+      })
+      expect(startedTurns).toHaveLength(0)
+
+      coordinator.trackUserTurn({ ...wake, id: 'user-turn-2' }, 'user-message-2')
+      coordinator.onTurnFinished({
+        messageId: 'user-turn-2',
+        threadId: fixture.thread.id,
+        agentId: fixture.bob.id,
+        status: 'done'
+      })
+      expect(startedTurns).toHaveLength(1)
+      expect(startedTurns[0]!.agent.id).toBe(fixture.bob.id)
+      expect(startedTurns[0]!.prompt).toContain('[Turn Completion Check]')
+      expect(startedTurns[0]!.triggerMessageId).toBe('user-message-2')
+      expect(startedTurns[0]!.relayId).toMatch(/^turn-check:user-turn-2:/)
+    } finally {
+      fixture.database.close()
+    }
+  })
+
+  it('skips the completion nudge for reply tools, failed turns, busy agents, or closed discussions', () => {
+    const fixture = setupFixture()
+    try {
+      const { coordinator, startedTurns, busyAgents } = createHarness(fixture)
+      const { discussion } = createOrJoinDiscussion(fixture.database.db, {
+        threadId: fixture.thread.id,
+        initiatorAgentId: fixture.alice.id,
+        topic: 'Nudge suppression',
+        participantAgentIds: [fixture.bob.id],
+        now: 2000
+      })
+      const sendPeer = (now: number, content: string) =>
+        recordPeerMessage(fixture.database.db, {
+          discussionId: discussion.id,
+          threadId: fixture.thread.id,
+          fromAgentId: fixture.alice.id,
+          toAgentId: fixture.bob.id,
+          content,
+          now
+        })
+
+      sendPeer(2100, 'Reply tool suppress check')
+      expect(coordinator.drainNextPeerMessage(fixture.thread.id)).toBe(true)
+      expect(startedTurns).toHaveLength(1)
+      coordinator.onTurnFinished({
+        messageId: 'started-1',
+        threadId: fixture.thread.id,
+        agentId: fixture.bob.id,
+        status: 'done',
+        communicationTools: new Set(['send_to_peer'])
+      })
+      expect(startedTurns).toHaveLength(1)
+
+      sendPeer(2200, 'Aborted turn check')
+      expect(coordinator.drainNextPeerMessage(fixture.thread.id)).toBe(true)
+      expect(startedTurns).toHaveLength(2)
+      coordinator.onTurnFinished({
+        messageId: 'started-2',
+        threadId: fixture.thread.id,
+        agentId: fixture.bob.id,
+        status: 'aborted'
+      })
+      expect(startedTurns).toHaveLength(2)
+
+      sendPeer(2300, 'Busy agent check')
+      expect(coordinator.drainNextPeerMessage(fixture.thread.id)).toBe(true)
+      expect(startedTurns).toHaveLength(3)
+      busyAgents.add(fixture.bob.id)
+      coordinator.onTurnFinished({
+        messageId: 'started-3',
+        threadId: fixture.thread.id,
+        agentId: fixture.bob.id,
+        status: 'done'
+      })
+      busyAgents.delete(fixture.bob.id)
+      expect(startedTurns).toHaveLength(3)
+
+      sendPeer(2400, 'Closed discussion check')
+      expect(coordinator.drainNextPeerMessage(fixture.thread.id)).toBe(true)
+      expect(startedTurns).toHaveLength(4)
+      closeDiscussionAtomically(fixture.database.db, {
+        discussionId: discussion.id,
+        threadId: fixture.thread.id,
+        turnId: fixture.turnId,
+        agentId: fixture.alice.id,
+        summary: 'Closed before finish',
+        roster: [fixture.alice, fixture.bob, fixture.carol],
+        now: 3000
+      })
+      coordinator.onTurnFinished({
+        messageId: 'started-4',
+        threadId: fixture.thread.id,
+        agentId: fixture.bob.id,
+        status: 'done'
+      })
+      expect(startedTurns).toHaveLength(4)
     } finally {
       fixture.database.close()
     }

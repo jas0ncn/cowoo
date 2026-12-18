@@ -142,6 +142,7 @@ describe('discussion MCP tools', () => {
     const committed = vi.fn()
     const closed = vi.fn()
     const published = vi.fn()
+    const onTurnAction = vi.fn()
     try {
       const deps = {
         db: cowooDb.db,
@@ -151,7 +152,8 @@ describe('discussion MCP tools', () => {
         onDiscussionMessageAdded: added,
         onDiscussionPeerMessageCommitted: committed,
         onDiscussionClosed: closed,
-        onMessagePublished: published
+        onMessagePublished: published,
+        onTurnAction
       }
 
       const startRes = await executeCowooMcpTool(
@@ -236,6 +238,11 @@ describe('discussion MCP tools', () => {
       })
       expect(published.mock.calls[2]?.[0]?.content).toBe('Release plan approved by all.')
       expect(closed).toHaveBeenCalledTimes(1)
+      expect(onTurnAction.mock.calls).toEqual([
+        [aliceCaller, 'send_to_peer'],
+        [aliceCaller, 'send_to_peer'],
+        [bobCaller, 'close_discussion']
+      ])
 
       // Reading after close fails since no active discussion remains.
       const readAfterClose = await executeCowooMcpTool(
@@ -282,12 +289,14 @@ describe('discussion MCP tools', () => {
   it('triggers onAgentPublicMessage only when send_message sets wait_for_human without a handoff', async () => {
     const { cowooDb, memoryStore, repo, taskThread, aliceCaller } = createFixture()
     const onAgentPublicMessage = vi.fn()
+    const onTurnAction = vi.fn()
     try {
       const deps = {
         db: cowooDb.db,
         memoryStore,
         repository: repo,
-        onAgentPublicMessage
+        onAgentPublicMessage,
+        onTurnAction
       }
 
       await executeCowooMcpTool(deps, aliceCaller, DISCUSSION_MCP_TOOL_NAMES.startDiscussion, {
@@ -312,6 +321,10 @@ describe('discussion MCP tools', () => {
       })
       expect(onAgentPublicMessage).toHaveBeenCalledTimes(1)
       expect(onAgentPublicMessage).toHaveBeenCalledWith(taskThread.id, true)
+      expect(onTurnAction).toHaveBeenCalledTimes(3)
+      for (const call of onTurnAction.mock.calls) {
+        expect(call).toEqual([aliceCaller, 'send_message'])
+      }
     } finally {
       cowooDb.close()
     }

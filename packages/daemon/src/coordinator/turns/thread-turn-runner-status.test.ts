@@ -1,4 +1,4 @@
-import { ClaudeSdkAdapter } from '@cowoo/agent-engine'
+import { ClaudeSdkAdapter, type AgentTurnInput } from '@cowoo/agent-engine'
 import type { DaemonWsEvent } from '@cowoo/shared'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -20,6 +20,12 @@ import { ThreadTurnRunner } from './thread-turn-runner.js'
 
 const tempDirs: string[] = []
 
+function markTurnReplied(runner: ThreadTurnRunner, input: AgentTurnInput) {
+  const [threadId, agentId, sourceMessageId] = input.turnKey?.split(':') ?? []
+  if (threadId && agentId && sourceMessageId)
+    runner.recordTurnAction({ threadId, agentId, sourceMessageId }, 'send_message')
+}
+
 afterEach(() => {
   vi.restoreAllMocks()
   while (tempDirs.length > 0) {
@@ -36,7 +42,9 @@ describe('ThreadTurnRunner thread_status_changed routing metadata', () => {
       join(home, 'engine-settings.json'),
       JSON.stringify({ claude: { executableOverride: process.execPath } })
     )
-    vi.spyOn(ClaudeSdkAdapter.prototype, 'runTurn').mockImplementation(async function* () {
+    let runner!: ThreadTurnRunner
+    vi.spyOn(ClaudeSdkAdapter.prototype, 'runTurn').mockImplementation(async function* (input) {
+      markTurnReplied(runner, input)
       yield { type: 'message_delta', text: 'Done' }
     })
 
@@ -46,7 +54,7 @@ describe('ThreadTurnRunner thread_status_changed routing metadata', () => {
     const engineSettingsStore = new EngineSettingsStore(paths)
     const repository = new ProjectRepository(cowooDb.db, paths, memoryStore, engineSettingsStore)
     const events: DaemonWsEvent[] = []
-    const runner = new ThreadTurnRunner({
+    runner = new ThreadTurnRunner({
       db: cowooDb.db,
       paths,
       repository,

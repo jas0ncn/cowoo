@@ -34,8 +34,15 @@ import {
 } from '@cowoo/agent-engine'
 import { TurnMcpCredentials } from '../../mcp/turn-mcp-credentials.js'
 import { ThreadTurnRunner, type ThreadTurnRunnerDeps } from './thread-turn-runner.js'
+import { createOrJoinDiscussion, recordPeerMessage } from '../discussions/discussion-store.js'
 
 const tempDirs: string[] = []
+
+function markTurnReplied(runner: ThreadTurnRunner, input: AgentTurnInput) {
+  const [threadId, agentId, sourceMessageId] = input.turnKey?.split(':') ?? []
+  if (threadId && agentId && sourceMessageId)
+    runner.recordTurnAction({ threadId, agentId, sourceMessageId }, 'send_message')
+}
 
 afterEach(() => {
   while (tempDirs.length > 0) {
@@ -453,6 +460,103 @@ it('delivers a published relay while its sender is still running', async () => {
     await runner.stop()
     sender.mockRestore()
     recipient.mockRestore()
+    db.close()
+  }
+})
+
+it('auto-nudges a user-triggered turn that finishes without using a reply tool', async () => {
+  const { db, repository, project, agentA, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const thread = repository.createThread({ projectId: project.id, title: 'User fallback' })
+  const prompts: string[] = []
+  const adapter = vi
+    .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* (input) {
+      prompts.push(input.prompt)
+      yield { type: 'turn_complete' }
+    })
+  try {
+    const sent = runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentA.id,
+      content: `<mention>@${agentA.name}</mention> please answer me`
+    })
+    expect(sent.userMessage).not.toBeNull()
+    await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(2))
+    expect(prompts[0]).toContain('please answer me')
+    expect(prompts[1]).toContain('[Turn Completion Check]')
+    expect(prompts[1]).toContain('ended without calling `send_message`')
+    await vi.waitFor(() => expect(runner.hasActiveTurnsInThread(thread.id)).toBe(false))
+    expect(adapter).toHaveBeenCalledTimes(2)
+  } finally {
+    await runner.stop()
+    adapter.mockRestore()
+    db.close()
+  }
+})
+
+it('does not auto-nudge forced automation turns that finish without a reply tool', async () => {
+  const { db, repository, project, agentA, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const thread = repository.createThread({ projectId: project.id, title: 'Automation fallback' })
+  const adapter = vi
+    .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* () {
+      yield { type: 'turn_complete' }
+    })
+  try {
+    runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentA.id,
+      content: '[Automation: Daily] run this',
+      forceTargetAgentId: true
+    })
+    await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(runner.hasActiveTurnsInThread(thread.id)).toBe(false))
+    expect(adapter).toHaveBeenCalledTimes(1)
+  } finally {
+    await runner.stop()
+    adapter.mockRestore()
+    db.close()
+  }
+})
+
+it('auto-nudges a discussion-woken agent that finishes without using a reply tool', async () => {
+  const { db, repository, project, agentA, agentB, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const thread = repository.createThread({ projectId: project.id, title: 'Discussion fallback' })
+  const prompts: string[] = []
+  const adapter = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* (input) {
+      prompts.push(input.prompt)
+      yield { type: 'turn_complete' }
+    })
+  try {
+    const { discussion } = createOrJoinDiscussion(db.db, {
+      threadId: thread.id,
+      initiatorAgentId: agentA.id,
+      topic: 'Fallback check',
+      participantAgentIds: [agentB.id],
+      now: 1000
+    })
+    recordPeerMessage(db.db, {
+      discussionId: discussion.id,
+      threadId: thread.id,
+      fromAgentId: agentA.id,
+      toAgentId: agentB.id,
+      content: 'Please reply with your findings.',
+      now: 2000
+    })
+
+    expect(runner.discussionCoordinator.drainNextPeerMessage(thread.id)).toBe(true)
+    await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(2))
+    expect(prompts[0]).toContain('Please reply with your findings.')
+    expect(prompts[1]).toContain('Internal Discussion Completion Check')
+    expect(prompts[1]).toContain('ended without calling `send_to_peer`')
+  } finally {
+    await runner.stop()
+    adapter.mockRestore()
     db.close()
   }
 })
@@ -965,7 +1069,8 @@ it('requires consent before starting a native turn for a thread with a legacy Pi
   const adapter = createEngineAdapters()['pi-rpc']
   const run = vi
     .spyOn(Object.getPrototypeOf(adapter) as typeof adapter, 'runTurn')
-    .mockImplementation(async function* () {
+    .mockImplementation(async function* (input: AgentTurnInput) {
+      markTurnReplied(runner, input)
       yield { type: 'session_init', nativeSessionId: 'new-rpc-handle' }
       yield { type: 'turn_complete' }
     })

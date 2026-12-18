@@ -85,6 +85,7 @@ export function registerMcpRoutes(
     readonly onDiscussionPeerMessageCommitted?: (threadId: string) => void
     readonly onDiscussionClosedCallback?: (threadId: string) => void
     readonly onAgentPublicMessage?: (threadId: string, waitForHuman: boolean) => void
+    readonly onTurnAction?: CowooMcpExecutorDeps['onTurnAction']
     readonly broadcast: (event: DaemonWsEvent) => void
   }
 ): void {
@@ -196,6 +197,7 @@ export function registerMcpRoutes(
         },
         onDiscussionPeerMessageCommitted: deps.onDiscussionPeerMessageCommitted,
         onAgentPublicMessage: deps.onAgentPublicMessage,
+        onTurnAction: deps.onTurnAction,
         onIdentityUpdated: (agentId) => {
           const updatedAgent = repository.getAgentById(agentId)
           if (updatedAgent) {

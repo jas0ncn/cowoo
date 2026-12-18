@@ -22,7 +22,7 @@ import {
 import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import { UserMessageDelivery } from './user-message-delivery.js'
 import { abortActiveTurn, ActiveAgentTurns } from './active-agent-turns.js'
-import { runStreamingAgentTurn } from './agent-turn-executor.js'
+import { runStreamingAgentTurn, type TurnFinishDetail } from './agent-turn-executor.js'
 import { listThreadHandoffs } from '../handoffs/handoff-dispatcher.js'
 import {
   approvePendingHandoff,
@@ -183,6 +183,8 @@ export class ThreadTurnRunner {
     )
   }
 
+  readonly recordTurnAction = this.activeTurns.recordCommunication.bind(this.activeTurns)
+
   private setThreadStatus(threadId: string, status: ThreadStatus): void {
     updateAndBroadcastThreadStatus(this.deps, threadId, status)
   }
@@ -204,7 +206,7 @@ export class ThreadTurnRunner {
     const published = item.published
       ? { triggerMessageId: item.id, appendThreadTitlePrompt: false }
       : publishUserMessage(this.deps, item, item.id)
-    this.startStreamingAgentMessage(
+    const started = this.startStreamingAgentMessage(
       prepareUserTurn(
         this.deps.paths,
         { project, thread, teammates, agent },
@@ -212,6 +214,7 @@ export class ThreadTurnRunner {
         Date.now()
       )
     )
+    if (item.published || item.origin) this.discussionCoordinator.trackUserTurn(started, item.id)
   }
 
   sendUserMessage(
@@ -258,6 +261,8 @@ export class ThreadTurnRunner {
         userMessage.createdAt + 1
       )
     )
+    if (!input.forceTargetAgentId)
+      this.discussionCoordinator.trackUserTurn(agentMessage, userMessage.id)
     return { userMessage, agentMessage, agentMessages: [agentMessage], queuedItems: [] }
   }
 
@@ -357,19 +362,14 @@ export class ThreadTurnRunner {
       params,
       onReady: () => void this.delivery.steerPending(params.thread.id, params.agent.id),
       onRunning: (threadId) => this.setThreadStatus(threadId, 'running'),
-      onFinished: (threadId, agentId, status, steered) =>
-        this.handleTurnFinished(threadId, agentId, status, steered)
+      onFinished: (detail) => this.handleTurnFinished(detail)
     })
 
     this.activeTurns.track(turn, params.agentMessage.id, this.deps.log)
   }
 
-  private handleTurnFinished(
-    threadId: string,
-    agentId: string,
-    status: Message['status'],
-    steered: boolean
-  ): void {
+  private handleTurnFinished(input: TurnFinishDetail): void {
+    const { threadId, agentId, status, steered } = input
     if (this.activeTurns.stopping || (status !== 'done' && !steered)) {
       this.delivery.cancelPending(threadId, agentId)
     }
@@ -387,5 +387,6 @@ export class ThreadTurnRunner {
     }
     this.dispatchPublishedMessages(threadId)
     this.dispatchDiscussionMessages(threadId)
+    this.discussionCoordinator.onTurnFinished(input)
   }
 }

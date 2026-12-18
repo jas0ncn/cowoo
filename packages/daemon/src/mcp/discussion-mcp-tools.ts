@@ -232,6 +232,7 @@ export function executeDiscussionMcpTool(
       invocationId,
       now
     })
+    deps.onTurnAction?.(caller, 'send_to_peer')
 
     if (!result.duplicate) {
       deps.onDiscussionMessageAdded?.(
@@ -305,6 +306,7 @@ export function executeDiscussionMcpTool(
       now,
       invocationId
     })
+    deps.onTurnAction?.(caller, 'close_discussion')
 
     if (!result.alreadyClosed) {
       if (result.noticeMessage) deps.onMessagePublished?.(result.noticeMessage)
