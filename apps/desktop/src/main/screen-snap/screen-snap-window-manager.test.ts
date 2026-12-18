@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import type { BrowserWindow, Display, Rectangle } from 'electron'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createAuxiliaryWindow } from './auxiliary-window.js'
+import type { WindowOnScreen } from './screen-snap-space.js'
 import { ScreenSnapWindowManager } from './screen-snap-window-manager.js'
 
 const { nearestDisplay, matchingDisplay, cursor, register, unregister } = vi.hoisted(() => ({
@@ -48,6 +49,8 @@ class TestWindow extends EventEmitter {
   }
   setOpacity = vi.fn()
   setAlwaysOnTop = vi.fn()
+  setVisibleOnAllWorkspaces = vi.fn()
+  getMediaSourceId = () => 'window:314:0'
   setIgnoreMouseEvents = vi.fn()
   show = vi.fn(() => {
     this.visible = true
@@ -75,11 +78,11 @@ class TestWindow extends EventEmitter {
 const create = vi.mocked(createAuxiliaryWindow)
 const windows = new Map<string, TestWindow>()
 
-function fixtures(canRegister = true) {
+function fixtures(canRegister = true, onScreen?: WindowOnScreen) {
   register.mockReturnValue(canRegister)
   const close = vi.fn(() => manager.hide())
   const interrupted = vi.fn()
-  const manager = new ScreenSnapWindowManager(close, vi.fn(), close, interrupted)
+  const manager = new ScreenSnapWindowManager(close, vi.fn(), close, interrupted, onScreen)
   manager.showPicker(display, point, true, false)
   const overlay = windows.get('screen-snap-overlay')!
   const panel = windows.get('screen-snap-panel')!
@@ -95,6 +98,7 @@ beforeEach(() => {
   windows.clear()
   create.mockImplementation((route) => {
     const win = new TestWindow()
+    if (route === 'screen-snap-overlay') win.getMediaSourceId = () => 'window:469:0'
     windows.set(route, win)
     return { win: win as unknown as BrowserWindow, loaded: Promise.resolve() }
   })
@@ -314,5 +318,139 @@ it('publishes programmatic panel bounds immediately and keeps the padded frame i
   manager.releaseOverlay()
   manager.setPanelHover(false)
   expect(panel.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
+  manager.dispose()
+})
+
+it('rejoins fullscreen Spaces on every reveal without activating the main app', async () => {
+  const onScreen = vi.fn<WindowOnScreen>().mockResolvedValue(true)
+  const { manager, panel, overlay, ready, close } = fixtures(true, onScreen)
+  ready()
+  await vi.waitFor(() => expect(overlay.isVisible()).toBe(true))
+  const options = { visibleOnFullScreen: true, skipTransformProcessType: true }
+  for (const win of [panel, overlay]) {
+    expect(win.setVisibleOnAllWorkspaces).toHaveBeenCalledWith(true, options)
+    expect(win.setVisibleOnAllWorkspaces.mock.invocationCallOrder[0]!).toBeLessThan(
+      win.showInactive.mock.invocationCallOrder[0]!
+    )
+  }
+  expect(onScreen.mock.calls).toEqual([[314], [469]])
+  expect(panel.show).not.toHaveBeenCalled()
+  expect(panel.focus).toHaveBeenCalledOnce()
+  expect(overlay.focus).not.toHaveBeenCalled()
+  manager.lock(
+    display,
+    { appName: 'Notes', mode: 'element', rect: { ...point, width: 180, height: 42 } },
+    point
+  )
+  await vi.waitFor(() => expect(onScreen).toHaveBeenCalledTimes(3))
+  manager.chat()
+  await vi.waitFor(() => expect(onScreen).toHaveBeenCalledTimes(4))
+  expect(panel.focus).toHaveBeenCalledOnce()
+  manager.hide()
+  manager.showPicker(display, point, true, false)
+  await vi.waitFor(() => expect(overlay.isVisible()).toBe(true))
+  expect(panel.setAlwaysOnTop).toHaveBeenCalledTimes(4)
+  expect(panel.setVisibleOnAllWorkspaces).toHaveBeenCalledTimes(4)
+  expect(overlay.setVisibleOnAllWorkspaces).toHaveBeenCalledTimes(2)
+  expect(panel.focus).toHaveBeenCalledTimes(2)
+  expect(close).not.toHaveBeenCalled()
+  manager.dispose()
+})
+
+it('repairs an off-Space panel before focusing it or intercepting any input', async () => {
+  vi.useFakeTimers()
+  const onScreen = vi.fn<WindowOnScreen>().mockResolvedValueOnce(false).mockResolvedValue(true)
+  const { manager, panel, overlay, ready } = fixtures(true, onScreen)
+  ready()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(panel.isVisible()).toBe(true)
+  expect(panel.focus).not.toHaveBeenCalled()
+  expect(overlay.showInactive).not.toHaveBeenCalled()
+  expect(register).not.toHaveBeenCalled()
+  expect(panel.setVisibleOnAllWorkspaces.mock.calls.map(([enabled]) => enabled)).toEqual([
+    true,
+    false,
+    true
+  ])
+  await vi.advanceTimersByTimeAsync(100)
+  expect(onScreen.mock.calls).toEqual([[314], [314], [469]])
+  expect(panel.focus).toHaveBeenCalledOnce()
+  expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false)
+  manager.dispose()
+})
+
+it('replaces a stranded cached panel on the same shortcut and waits for its new renderer', async () => {
+  vi.useFakeTimers()
+  const onScreen = vi.fn<WindowOnScreen>().mockResolvedValue(true)
+  const { manager, panel, overlay, close, ready } = fixtures(true, onScreen)
+  ready()
+  await vi.advanceTimersByTimeAsync(0)
+  manager.hide()
+  onScreen.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
+  manager.showPicker(display, point, true, false)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(panel.isDestroyed()).toBe(true)
+  const replacement = windows.get('screen-snap-panel')!
+  expect(replacement).not.toBe(panel)
+  expect(overlay.isVisible()).toBe(false)
+  expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true)
+  manager.rendererReady(replacement as unknown as BrowserWindow)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(replacement.isFocused()).toBe(true)
+  expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false)
+  expect(close).not.toHaveBeenCalled()
+  manager.dispose()
+})
+
+it('releases Escape and never intercepts input when only the overlay is off Space', async () => {
+  vi.useFakeTimers()
+  const onScreen = vi.fn<WindowOnScreen>(async (id) => id === 314)
+  const { manager, overlay, panel, ready, interrupted } = fixtures(true, onScreen)
+  ready()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(panel.isFocused()).toBe(true)
+  expect(overlay.setIgnoreMouseEvents).not.toHaveBeenCalledWith(false)
+  expect(overlay.isDestroyed()).toBe(true)
+  expect(unregister).toHaveBeenCalledExactlyOnceWith('Escape')
+  expect(interrupted).toHaveBeenCalledOnce()
+  manager.dispose()
+})
+
+it('discards a panel still missing from WindowServer and can open a fresh one', async () => {
+  vi.useFakeTimers()
+  const onScreen = vi.fn<WindowOnScreen>().mockResolvedValue(false)
+  const { manager, panel, overlay, close, ready } = fixtures(true, onScreen)
+  ready()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(close).toHaveBeenCalledOnce()
+  expect(panel.isDestroyed()).toBe(true)
+  expect(panel.focus).not.toHaveBeenCalled()
+  expect(overlay.showInactive).not.toHaveBeenCalled()
+  expect(register).not.toHaveBeenCalled()
+  onScreen.mockResolvedValue(true)
+  manager.showPicker(display, point, true, false)
+  const next = windows.get('screen-snap-panel')!
+  expect(next).not.toBe(panel)
+  manager.rendererReady(next as unknown as BrowserWindow)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(next.isFocused()).toBe(true)
+  expect(overlay.isVisible()).toBe(true)
+  manager.dispose()
+})
+
+it.each(['panel', 'overlay'])('ignores a late %s Space check after dismissal', async (kind) => {
+  const pending = Promise.withResolvers<boolean>()
+  const onScreen = vi.fn<WindowOnScreen>((id) =>
+    id === (kind === 'panel' ? 314 : 469) ? pending.promise : Promise.resolve(true)
+  )
+  const { manager, panel, overlay, ready } = fixtures(true, onScreen)
+  ready()
+  await vi.waitFor(() => expect(onScreen).toHaveBeenCalledWith(kind === 'panel' ? 314 : 469))
+  manager.hide()
+  pending.resolve(true)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(panel.isFocused()).toBe(false)
+  expect(overlay.isVisible()).toBe(false)
+  expect(overlay.setIgnoreMouseEvents).not.toHaveBeenCalledWith(false)
   manager.dispose()
 })

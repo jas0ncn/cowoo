@@ -629,7 +629,15 @@ the nonfocusable overlay consumes the gesture. Display-sized Dock surfaces are s
 so they do not mask the app underneath. The overlay uses the returned candidate
 chain for depth changes. The native overlay frame supplies the origin for input
 and drawing. Capture still uses the display bounds for clipping and scaling.
-The auxiliary windows share native Spaces with the main window and stay below
+On every presentation the panel and overlay rejoin all Spaces, including
+third-party fullscreen Spaces, without changing the app's activation policy.
+They are ordered without activation. The Swift helper checks the process and
+window IDs against WindowServer's on-screen list before the panel takes focus
+or the overlay intercepts input. A verified absence triggers one bounded
+rejoin attempt. If a cached panel is still absent, the same invocation creates
+a fresh one. When the helper is unavailable, Electron visibility remains the
+fallback. Dismissal invalidates pending checks.
+Both windows stay below
 the system menu bar. The overlay is clamped to the display work area. The
 shortcut toggles between an idle desktop and a new picker. Closing any open
 state releases the overlay and cancels active capture without interrupting

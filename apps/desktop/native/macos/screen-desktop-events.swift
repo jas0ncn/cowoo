@@ -90,6 +90,18 @@ struct DesktopLayer {
     }
 }
 
+func windowOnScreen(
+    _ request: Payload,
+    in windows: [Payload]? = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [Payload]
+) throws -> Bool {
+    guard let id = request["windowId"] as? Int, let pid = request["pid"] as? Int,
+          let windows
+    else { throw HelperError.invalidRequest }
+    return windows.contains { item in
+        item[kCGWindowNumber as String] as? Int == id && item[kCGWindowOwnerPID as String] as? Int == pid
+    }
+}
+
 func mainWindowOrder(_ request: Payload) throws -> Payload {
     guard !desktopIsLocked(), let display = rect(request["display"]),
           let main = request["mainWindowId"] as? Int,

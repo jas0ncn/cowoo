@@ -1,5 +1,6 @@
 import { BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
 import { join } from 'node:path'
+import { joinSnapSpaces } from './screen-snap-space.js'
 
 export function createAuxiliaryWindow(
   route: 'screen-snap-overlay' | 'screen-snap-panel' | 'tcc-guide',
@@ -26,7 +27,7 @@ export function createAuxiliaryWindow(
       sandbox: true
     }
   })
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  if (route === 'tcc-guide') joinSnapSpaces(win)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('will-frame-navigate', (event) => event.preventDefault())

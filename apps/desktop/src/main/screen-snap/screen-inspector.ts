@@ -61,6 +61,7 @@ export function canCaptureScreen(permissions: ScreenSnapPermissions) {
 }
 
 export interface ScreenInspectorAdapter {
+  windowOnScreen?(windowId: number): Promise<boolean | undefined>
   windowOrder?(
     command: 'behindAnchor' | 'checkSelfAtCenter',
     display: Display,
@@ -217,6 +218,11 @@ class MacScreenInspector extends FallbackScreenInspector {
 
   clearCache() {
     this.helper.clearCache()
+  }
+
+  readonly windowOnScreen = async (windowId: number) => {
+    const result = await this.helper.request('windowOnScreen', { windowId, pid: process.pid })
+    return ScreenSnapWindowOrderSchema.safeParse(result).data?.onScreen
   }
 
   async windowOrder(

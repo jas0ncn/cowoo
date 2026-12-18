@@ -32,7 +32,8 @@ export function bootstrapScreenSnap(
     () => controller.close(),
     () => controller.syncOverlayBounds(),
     () => controller.close(),
-    () => controller.cancelSelection(true)
+    () => controller.cancelSelection(true),
+    inspector.windowOnScreen
   )
   const link = new ScreenSnapMainLink(
     mainWindow,

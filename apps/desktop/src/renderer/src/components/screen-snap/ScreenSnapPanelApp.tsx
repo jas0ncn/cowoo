@@ -48,7 +48,14 @@ export function ScreenSnapPanelApp() {
   }, [state?.mode])
 
   useLayoutEffect(() => {
-    if (active && !popover) input.current?.focus()
+    if (!active || popover) return
+    input.current?.focus()
+    // A reused panel can mount the field before AppKit makes the window key.
+    const restoreInput = () => {
+      if (document.activeElement === document.body) input.current?.focus({ preventScroll: true })
+    }
+    window.addEventListener('focus', restoreInput)
+    return () => window.removeEventListener('focus', restoreInput)
   }, [active, state?.mode, popover])
 
   useEffect(() => {

@@ -18,6 +18,7 @@ import {
   watchSnapRenderer,
   type SnapWindow
 } from './screen-snap-native-window.js'
+import { presentSnapWindow, type WindowOnScreen } from './screen-snap-space.js'
 import { ScreenSnapScrollToolbar } from './screen-snap-scroll-toolbar.js'
 import { withScreenSnapDeadline } from './screen-snap-deadline.js'
 import {
@@ -61,7 +62,8 @@ export class ScreenSnapWindowManager {
     private readonly onClose: () => void,
     private readonly onOverlayBoundsChanged: () => void,
     private readonly onEscape = onClose,
-    private readonly onOverlayInterrupted = () => {}
+    private readonly onOverlayInterrupted = () => {},
+    private readonly onScreen?: WindowOnScreen
   ) {}
 
   get overlay() {
@@ -117,12 +119,10 @@ export class ScreenSnapWindowManager {
     if (overlay) {
       this.overlayWindow = entry
       win.setIgnoreMouseEvents(true)
-      win.setAlwaysOnTop(true, 'floating')
       win.on('move', this.onOverlayBoundsChanged)
       win.on('resize', this.onOverlayBoundsChanged)
     } else {
       this.panelWindow = entry
-      win.setAlwaysOnTop(true, 'modal-panel')
       win.on('hide', () => {
         if (!win.isVisible()) close()
       })
@@ -144,38 +144,33 @@ export class ScreenSnapWindowManager {
     else this.releaseOverlay()
   }
 
-  revealPanel(
-    display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()),
-    placement?: Rectangle
-  ) {
+  private revealPanel(display: Display, placement: Rectangle): Promise<boolean> {
     const revision = ++this.panelRevision
-    const existing = this.panel
+    const current = () => revision === this.panelRevision
+    const reusedHiddenPanel = this.panel?.isVisible() === false
     const entry = this.prepareWindow('panel')
-    const { workArea } = display
-    const desired = placement ??
-      existing?.getBounds() ??
-      this.anchor ?? {
-        x: workArea.x + (workArea.width - CAPSULE.width) / 2,
-        y: workArea.y + workArea.height * 0.16,
-        ...CAPSULE,
-        height: this.baseHeight
-      }
-    const bounds = computeExpandedPanelBounds(desired, desired, workArea)
+    const bounds = computeExpandedPanelBounds(placement, placement, display.workArea)
     this.anchor = bounds
     this.panelPending = true
     this.panelPresented = withScreenSnapDeadline(entry.ready, WINDOW_READY_MS)
-      .then(() => {
+      .then(async () => {
         const { win } = entry
-        if (revision !== this.panelRevision || win.isDestroyed()) return false
+        if (!current() || win.isDestroyed()) return false
         if (win.isMinimized()) win.restore()
         this.captureSuspended = false
         this.panelOccluded = false
         win.setOpacity(1)
         win.setIgnoreMouseEvents(false)
         this.placePanel(win, bounds)
-        if (!win.isVisible() || !win.isFocused()) win.show()
-        if (!win.isFocused()) win.focus()
-        return win.isVisible()
+        const shown = await presentSnapWindow(win, 'panel', current, this.onScreen)
+        if (!shown && current()) {
+          this.panelWindow = undefined
+          if (!win.isDestroyed()) win.destroy()
+          // Only a cached, previously hidden panel can be replaced on this invocation.
+          if (reusedHiddenPanel) return this.revealPanel(display, placement)
+          this.onClose()
+        }
+        return shown
       })
       .catch(() => {
         if (revision === this.panelRevision) this.onClose()
@@ -184,23 +179,27 @@ export class ScreenSnapWindowManager {
       .finally(() => {
         if (revision === this.panelRevision) this.panelPending = false
       })
+    return this.panelPresented
   }
 
   showOverlay(display: Display) {
     this.releaseOverlay()
     const revision = this.overlayRevision
+    const current = () => revision === this.overlayRevision
     const overlay = this.prepareWindow('overlay')
     const ready = Promise.all([overlay.ready, this.panelPresented])
     void withScreenSnapDeadline(ready, WINDOW_READY_MS)
-      .then(([, presented]) => {
-        if (revision !== this.overlayRevision || overlay.win.isDestroyed()) return
+      .then(async ([, presented]) => {
+        if (!current() || overlay.win.isDestroyed()) return
         if (!presented || !this.panel?.isVisible() || this.captureSuspended || !this.armEscape()) {
           this.interruptOverlay()
           return
         }
         const area = display.workArea
         overlay.win.setBounds(area)
-        overlay.win.showInactive()
+        const shown = await presentSnapWindow(overlay.win, 'overlay', current, this.onScreen)
+        if (!current()) return
+        if (!shown || !this.panel?.isVisible()) return this.interruptOverlay()
         const clipped = clampScreenRect(overlay.win.getBounds(), area)
         if (!clipped) {
           this.interruptOverlay()

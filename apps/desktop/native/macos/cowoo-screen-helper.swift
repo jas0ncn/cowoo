@@ -251,6 +251,8 @@ func handle(_ request: Payload) async throws -> Payload {
         return await ScreenHoverTap.shared.configure(request)
     case "ping":
         return [:]
+    case "windowOnScreen":
+        return ["onScreen": try windowOnScreen(request)]
     case "behindAnchor", "checkSelfAtCenter":
         return try mainWindowOrder(request)
     case "activateBehindApp":
