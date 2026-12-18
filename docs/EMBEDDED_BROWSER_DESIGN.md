@@ -45,7 +45,7 @@ flowchart LR
 
 * **Quick URL Entry**: The right sidebar's home panel includes a URL bar. Entering an address normalizes common inputs automatically (for example, `localhost:3000` becomes `http://localhost:3000`, and a bare domain becomes `https://...`) and opens a new browser tab.
 * **Concurrent Tabs**: Users can open multiple browser tabs alongside **Files** and **Changes** tabs. Only the active tab is displayed at a time, and closing a tab immediately ends its page session.
-* **Keyboard Tab Closing**: Pressing `Cmd+W` (macOS) or `Ctrl+W` (Windows/Linux)—or selecting **Window → Close Tab**—closes the active right-sidebar tab from any focus context, including embedded browser pages and inputs. Closing an active browser tab stops any active Element Picker first and returns keyboard focus to the main window; when the sidebar is collapsed or on Home, the shortcut is a safe no-op and never closes the main window.
+* **Keyboard Tab Closing**. `Cmd+W` (macOS), `Ctrl+W` (Windows/Linux) and **Window → Close Tab** follow the [desktop close order](./PRODUCT_DESIGN.md) even when an embedded page or input has focus. Only the active visible tab can close, and dialogs, Settings and floating drawers take priority. Closing a browser tab stops any active Element Picker and returns keyboard focus to the main window.
 
 ### 3.2 Unified Link Routing
 
