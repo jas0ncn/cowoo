@@ -42,6 +42,22 @@ describe('safe-jsonl-reader and text sanitization', () => {
     expect(zstRecords).toEqual([{ a: 1 }, { b: 2 }])
   })
 
+  it('preserves split UTF-8 records and resumes after oversized or malformed lines', async () => {
+    const dir = makeTempDir('cowoo-jsonl-stream-')
+    const value = 'a'.repeat(65534) + '🌲'
+    const input = Buffer.from(
+      JSON.stringify(value) + '\r\nbad\n"' + 'x'.repeat(16 * 1024 * 1024) + '"\n42'
+    )
+    for (const suffix of ['.jsonl', '.jsonl.zst']) {
+      const path = join(dir, 'records' + suffix)
+      writeFileSync(path, suffix.endsWith('.zst') ? zstdCompressSync(input) : input)
+      expect(await readJsonlRecords(path)).toEqual([value, 42])
+    }
+    const broken = join(dir, 'broken.jsonl.zst')
+    writeFileSync(broken, 'invalid')
+    expect(await readJsonlRecords(broken)).toEqual([])
+  })
+
   it('strips hidden routing wrappers, base64 blobs, and derives clean fallback titles', () => {
     const cleaned = sanitizeSessionText(
       '<USER_REQUEST><botmux_routing>secret</botmux_routing><user_message>Refactor auth lock</user_message></USER_REQUEST>'

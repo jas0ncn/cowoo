@@ -1,4 +1,5 @@
 import { realpathSync } from 'node:fs'
+import { realpath } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
@@ -79,11 +80,11 @@ export class CowooOriginFilter {
   }
 
   /** Layer 1: Workspace path inside ~/.cowoo/ (logical or resolved realpath). */
-  isCowooWorkspacePath(candidatePath: string | null | undefined): boolean {
+  async isCowooWorkspacePath(candidatePath: string | null | undefined): Promise<boolean> {
     if (!candidatePath) return false
     const normalized = normalizeFsPath(candidatePath)
     if (!normalized) return false
-    const resolved = normalizeFsPath(safeRealpath(normalized))
+    const resolved = await realpath(normalized).catch(() => normalized)
     for (const root of this.cowooRoots) {
       if (
         normalized === root ||
@@ -108,9 +109,14 @@ export class CowooOriginFilter {
   }
 
   /** Layer 4: Opening system-context fingerprint detection with revision-keyed cache. */
-  hasCowooPromptFingerprint(cacheKey: string, sampleText: string): boolean {
+  async hasCowooPromptFingerprint(
+    cacheKey: string,
+    readSample: () => Promise<string>
+  ): Promise<boolean> {
     const cached = this.fingerprintCache.get(cacheKey)
     if (cached !== undefined) return cached
+    const sampleText = await readSample()
+    if (!sampleText) return false
     const matched = COWOO_FINGERPRINT_PATTERNS.some((pattern) => pattern.test(sampleText))
     this.fingerprintCache.set(cacheKey, matched)
     if (this.fingerprintCache.size > 4000) {
@@ -120,14 +126,16 @@ export class CowooOriginFilter {
     return matched
   }
 
-  isExcludedByMetadata(params: {
+  async isExcludedByMetadata(params: {
     readonly nativeSessionId: string
     readonly paths?: readonly (string | null | undefined)[]
     readonly originator?: string | null
-  }): boolean {
+  }): Promise<boolean> {
     if (this.isOwnedNativeSessionId(params.nativeSessionId)) return true
     if (this.isCowooOriginator(params.originator)) return true
-    if (params.paths?.some((p) => this.isCowooWorkspacePath(p))) return true
+    for (const path of params.paths ?? []) {
+      if (await this.isCowooWorkspacePath(path)) return true
+    }
     return false
   }
 }

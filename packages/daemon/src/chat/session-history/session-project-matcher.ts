@@ -1,20 +1,24 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { readFile, realpath, stat } from 'node:fs/promises'
+import { dirname, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Project } from '@cowoo/shared'
+
+const MAX_GIT_POINTER_BYTES = 64 * 1024
 
 interface RepoMatchTarget {
   readonly projectId: string
   readonly realPath: string
-  readonly gitCommonDir: string | null
 }
 
-function normalizePath(raw: string): string | null {
+async function normalizePath(raw: string): Promise<string | null> {
   const trimmed = raw.trim()
   if (!trimmed) return null
   let value = trimmed
   if (value.startsWith('file://')) {
     try {
-      value = decodeURIComponent(new URL(value).pathname)
+      const url = new URL(value)
+      if (url.hostname) return null
+      value = fileURLToPath(url)
     } catch {
       return null
     }
@@ -23,7 +27,7 @@ function normalizePath(raw: string): string | null {
   let ancestor = abs
   while (true) {
     try {
-      return resolve(realpathSync(ancestor), relative(ancestor, abs))
+      return resolve(await realpath(ancestor), relative(ancestor, abs))
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
       const parent = dirname(ancestor)
@@ -36,36 +40,28 @@ function normalizePath(raw: string): string | null {
 /**
  * Resolves the canonical Git common directory for a directory or worktree without spawning git.
  */
-export function resolveGitCommonDir(startDir: string): string | null {
-  let current = normalizePath(startDir)
-  if (!current) return null
+async function resolveGitCommonDir(startDir: string): Promise<string | null> {
+  let current = startDir
   for (let depth = 0; depth < 12; depth++) {
     const dotGit = resolve(current, '.git')
-    if (existsSync(dotGit)) {
-      try {
-        const info = statSync(dotGit)
-        if (info.isDirectory()) {
-          return normalizePath(dotGit)
-        }
-        if (info.isFile()) {
-          const content = readFileSync(dotGit, 'utf8')
-          const match = content.match(/^gitdir:\s*(.+)$/m)
-          if (!match?.[1]) return null
-          const rawGitDir = match[1].trim()
-          const gitDir = isAbsolute(rawGitDir) ? rawGitDir : resolve(current, rawGitDir)
-          const commonFile = resolve(gitDir, 'commondir')
-          if (existsSync(commonFile)) {
-            const rel = readFileSync(commonFile, 'utf8').trim()
-            if (rel) {
-              const commonPath = isAbsolute(rel) ? rel : resolve(gitDir, rel)
-              return normalizePath(commonPath)
-            }
-          }
-          return normalizePath(gitDir)
-        }
-      } catch {
+    try {
+      const info = await stat(dotGit)
+      if (info.isDirectory()) return normalizePath(dotGit)
+      if (!info.isFile() || info.size > MAX_GIT_POINTER_BYTES) return null
+      const content = await readFile(dotGit, 'utf8')
+      const match = content.match(/^gitdir:\s*(.+)$/m)
+      if (!match?.[1]) return null
+      const gitDir = resolve(current, match[1].trim())
+      const commonFile = resolve(gitDir, 'commondir')
+      const common = await stat(commonFile).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error
         return null
-      }
+      })
+      if (!common) return normalizePath(gitDir)
+      if (!common.isFile() || common.size > MAX_GIT_POINTER_BYTES) return null
+      return normalizePath(resolve(gitDir, (await readFile(commonFile, 'utf8')).trim()))
+    } catch (error) {
+      if (!['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return null
     }
     const parent = dirname(current)
     if (parent === current) break
@@ -82,41 +78,61 @@ export class SessionProjectMatcher {
   private readonly targets: readonly RepoMatchTarget[]
   private readonly gitDirCache = new Map<string, string | null>()
 
-  constructor(projects: readonly Project[]) {
-    const targets: RepoMatchTarget[] = []
-    for (const project of projects) {
-      for (const repo of project.repos) {
-        const realPath = normalizePath(repo.path)
-        if (!realPath) continue
-        targets.push({
-          projectId: project.id,
-          realPath,
-          gitCommonDir: resolveGitCommonDir(realPath)
-        })
-      }
-    }
-    // Sort deepest paths first so nested projects win over parent-directory projects.
+  private projectsByGitDir?: Map<string, Set<string>>
+  private readonly paths = new Map<string, string | null>()
+
+  private constructor(targets: RepoMatchTarget[]) {
     this.targets = targets.toSorted((a, b) => b.realPath.length - a.realPath.length)
   }
 
-  private getGitCommonDir(dir: string): string | null {
+  static async create(projects: readonly Project[]): Promise<SessionProjectMatcher> {
+    const targets: RepoMatchTarget[] = []
+    for (const project of projects) {
+      for (const repo of project.repos) {
+        const realPath = await normalizePath(repo.path)
+        if (!realPath) continue
+        targets.push({
+          projectId: project.id,
+          realPath
+        })
+      }
+    }
+    return new SessionProjectMatcher(targets)
+  }
+
+  private async getGitCommonDir(dir: string): Promise<string | null> {
     if (this.gitDirCache.has(dir)) {
       return this.gitDirCache.get(dir) ?? null
     }
-    const found = resolveGitCommonDir(dir)
+    const found = await resolveGitCommonDir(dir)
     this.gitDirCache.set(dir, found)
     return found
   }
 
-  matchProject(candidatePaths: readonly (string | null | undefined)[]): {
+  private async indexGitDirs(): Promise<Map<string, Set<string>>> {
+    if (this.projectsByGitDir) return this.projectsByGitDir
+    const index = new Map<string, Set<string>>()
+    for (const target of this.targets) {
+      const dir = await this.getGitCommonDir(target.realPath)
+      if (!dir) continue
+      const projects = index.get(dir) ?? new Set<string>()
+      projects.add(target.projectId)
+      index.set(dir, projects)
+    }
+    this.projectsByGitDir = index
+    return index
+  }
+
+  async matchProject(candidatePaths: readonly (string | null | undefined)[]): Promise<{
     readonly projectId: string | null
     readonly projectIds: readonly string[]
     readonly matchedCwd: string | null
-  } {
+  }> {
     const normalizedCandidates: string[] = []
     for (const raw of candidatePaths) {
       if (!raw) continue
-      const normalized = normalizePath(raw)
+      if (!this.paths.has(raw)) this.paths.set(raw, await normalizePath(raw))
+      const normalized = this.paths.get(raw)
       if (normalized) normalizedCandidates.push(normalized)
     }
     if (normalizedCandidates.length === 0) {
@@ -149,18 +165,12 @@ export class SessionProjectMatcher {
 
     // Pass 2: External Git worktree sharing the same git common dir.
     for (const candidate of normalizedCandidates) {
-      const commonDir = this.getGitCommonDir(candidate)
+      const commonDir = await this.getGitCommonDir(candidate)
       if (!commonDir) continue
-      const matchedIds = [
-        ...new Set(
-          this.targets
-            .filter((target) => target.gitCommonDir === commonDir)
-            .map((target) => target.projectId)
-        )
-      ]
-      if (matchedIds.length > 0) {
-        return { projectId: matchedIds[0] ?? null, projectIds: matchedIds, matchedCwd: candidate }
-      }
+      const matches = (await this.indexGitDirs()).get(commonDir)
+      if (!matches) continue
+      const matchedIds = [...matches]
+      return { projectId: matchedIds[0] ?? null, projectIds: matchedIds, matchedCwd: candidate }
     }
 
     return { projectId: null, projectIds: [], matchedCwd: normalizedCandidates[0] ?? null }

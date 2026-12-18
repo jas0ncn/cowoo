@@ -30,19 +30,19 @@ afterEach(() => {
 })
 
 describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
-  it('excludes sessions whose workspace path falls inside ~/.cowoo (Layer 1)', () => {
+  it('excludes sessions whose workspace path falls inside ~/.cowoo (Layer 1)', async () => {
     const { paths, database } = createTempCowoo()
     const filter = new CowooOriginFilter(database.db, paths)
 
-    expect(filter.isCowooWorkspacePath(join(paths.projectsDir, 'p1', 'workspace'))).toBe(true)
+    expect(await filter.isCowooWorkspacePath(join(paths.projectsDir, 'p1', 'workspace'))).toBe(true)
     const workspaceUrl = pathToFileURL(join(paths.threadsDir, 't1', 'workspace with spaces'))
-    expect(filter.isCowooWorkspacePath(workspaceUrl.href)).toBe(true)
+    expect(await filter.isCowooWorkspacePath(workspaceUrl.href)).toBe(true)
     workspaceUrl.hostname = 'remote.invalid'
-    expect(filter.isCowooWorkspacePath(workspaceUrl.href)).toBe(false)
-    expect(filter.isCowooWorkspacePath(`${paths.rootDir}-sibling`)).toBe(false)
+    expect(await filter.isCowooWorkspacePath(workspaceUrl.href)).toBe(false)
+    expect(await filter.isCowooWorkspacePath(`${paths.rootDir}-sibling`)).toBe(false)
   })
 
-  it('excludes sessions carrying the cowoo protocol originator (Layer 2)', () => {
+  it('excludes sessions carrying the cowoo protocol originator (Layer 2)', async () => {
     const { paths, database } = createTempCowoo()
     const filter = new CowooOriginFilter(database.db, paths)
 
@@ -51,7 +51,7 @@ describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
     expect(filter.isCowooOriginator('codex_cli_rs')).toBe(false)
   })
 
-  it('retains owned native session IDs even after the Cowoo thread is deleted (Layer 3)', () => {
+  it('retains owned native session IDs even after the Cowoo thread is deleted (Layer 3)', async () => {
     const { dir, paths, database, repository } = createTempCowoo()
     const repoDir = join(dir, 'repo-a')
     mkdirSync(repoDir, { recursive: true })
@@ -68,11 +68,11 @@ describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
 
     const filter = new CowooOriginFilter(database.db, paths)
     expect(filter.isOwnedNativeSessionId('native-codex-999')).toBe(true)
-    expect(filter.isExcludedByMetadata({ nativeSessionId: 'native-codex-999' })).toBe(true)
+    expect(await filter.isExcludedByMetadata({ nativeSessionId: 'native-codex-999' })).toBe(true)
     expect(filter.isOwnedNativeSessionId('external-codex-123')).toBe(false)
   })
 
-  it('detects Cowoo system-context fingerprints and caches results (Layer 4)', () => {
+  it('detects Cowoo system-context fingerprints and caches results (Layer 4)', async () => {
     const { paths, database } = createTempCowoo()
     const filter = new CowooOriginFilter(database.db, paths)
 
@@ -80,15 +80,23 @@ describe('CowooOriginFilter (4-layer anti-echo guard)', () => {
       'You are @FE, a teammate in Cowoo project "Shop". Speak in your own name and take responsibility.'
     const normalSample = 'Help me refactor the auth middleware for 401 refresh lock.'
 
-    expect(filter.hasCowooPromptFingerprint('codex:s1:100', cowooSample)).toBe(true)
-    expect(filter.hasCowooPromptFingerprint('codex:s2:100', normalSample)).toBe(false)
+    expect(await filter.hasCowooPromptFingerprint('codex:s1:100', async () => cowooSample)).toBe(
+      true
+    )
+    expect(await filter.hasCowooPromptFingerprint('codex:s2:100', async () => normalSample)).toBe(
+      false
+    )
     expect(
-      filter.hasCowooPromptFingerprint(
+      await filter.hasCowooPromptFingerprint(
         'codex:s3:100',
-        'You are "FE", a teammate in Cowoo project "Shop".'
+        async () => 'You are "FE", a teammate in Cowoo project "Shop".'
       )
     ).toBe(true)
     // Cached result is returned without recomputation for same revision key.
-    expect(filter.hasCowooPromptFingerprint('codex:s1:100', 'unrelated text')).toBe(true)
+    expect(
+      await filter.hasCowooPromptFingerprint('codex:s1:100', async () => {
+        throw new Error('Repeated read')
+      })
+    ).toBe(true)
   })
 })

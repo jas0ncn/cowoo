@@ -135,7 +135,7 @@ export class SessionIndexService implements UnifiedSessionReader {
   private async loadFilteredExternalSummaries(
     forceRefresh = false
   ): Promise<IndexedSessionSummary[]> {
-    const matcher = new SessionProjectMatcher(this.deps.repository.listProjects())
+    const matcher = await SessionProjectMatcher.create(this.deps.repository.listProjects())
     const enabledProviders = this.externalProviders.filter((p) =>
       this.deps.settingsStore.isGroupEnabled(p.group)
     )
@@ -147,7 +147,7 @@ export class SessionIndexService implements UnifiedSessionReader {
     for (const entry of entries) {
       for (const raw of entry.records) {
         if (
-          this.originFilter.isExcludedByMetadata({
+          await this.originFilter.isExcludedByMetadata({
             nativeSessionId: raw.sessionId,
             paths: raw.candidatePaths,
             originator: raw.originator
@@ -155,19 +155,16 @@ export class SessionIndexService implements UnifiedSessionReader {
         ) {
           continue
         }
-        if (raw.transcriptPath) {
-          const sample = await readFilePrefixUtf8(raw.transcriptPath, 4096)
-          if (
-            sample &&
-            this.originFilter.hasCowooPromptFingerprint(
-              `${raw.source}:${raw.sessionId}:${raw.updatedAt}`,
-              sample
-            )
-          ) {
-            continue
-          }
-        }
-        const { projectId, projectIds, matchedCwd } = matcher.matchProject(raw.candidatePaths)
+        const path = raw.transcriptPath
+        if (
+          path &&
+          (await this.originFilter.hasCowooPromptFingerprint(
+            JSON.stringify([raw.source, raw.sessionId, raw.updatedAt, path]),
+            () => readFilePrefixUtf8(path, 4096)
+          ))
+        )
+          continue
+        const { projectId, projectIds, matchedCwd } = await matcher.matchProject(raw.candidatePaths)
         summaries.push({
           matchedProjectIds: projectIds,
           summary: {
@@ -294,15 +291,15 @@ export class SessionIndexService implements UnifiedSessionReader {
     const page = await provider.readTranscript(source, sessionId, options)
     if (!page) return null
     if (
-      this.originFilter.isExcludedByMetadata({
+      await this.originFilter.isExcludedByMetadata({
         nativeSessionId: sessionId,
         paths: page.summary.cwd ? [page.summary.cwd] : []
       })
     ) {
       return null
     }
-    const matcher = new SessionProjectMatcher(this.deps.repository.listProjects())
-    const { projectId, matchedCwd } = matcher.matchProject(
+    const matcher = await SessionProjectMatcher.create(this.deps.repository.listProjects())
+    const { projectId, matchedCwd } = await matcher.matchProject(
       page.summary.cwd ? [page.summary.cwd] : []
     )
     return {
@@ -362,9 +359,9 @@ export class SessionIndexService implements UnifiedSessionReader {
     if (group !== 'cowoo' && !this.deps.settingsStore.isGroupEnabled(group)) return false
     const page = await this.readTranscript(source, sessionId, { limit: 1 })
     if (!page) return false
-    const matcher = new SessionProjectMatcher(this.deps.repository.listProjects())
-    return matcher
-      .matchProject(page.summary.cwd ? [page.summary.cwd] : [])
-      .projectIds.includes(projectId)
+    const matcher = await SessionProjectMatcher.create(this.deps.repository.listProjects())
+    return (
+      await matcher.matchProject(page.summary.cwd ? [page.summary.cwd] : [])
+    ).projectIds.includes(projectId)
   }
 }

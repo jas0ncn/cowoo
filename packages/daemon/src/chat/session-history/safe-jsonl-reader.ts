@@ -1,10 +1,9 @@
 import { createReadStream } from 'node:fs'
-import { open, readFile, stat } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
-import { promisify } from 'node:util'
-import { createZstdDecompress, zstdDecompress } from 'node:zlib'
+import { createZstdDecompress } from 'node:zlib'
 
-const decompress = promisify(zstdDecompress)
+const MAX_RECORD_BYTES = 16 * 1024 * 1024
 
 const MAX_TOOL_OUTPUT_CHARS = 1600
 const MAX_TURN_CONTENT_CHARS = 32_000
@@ -75,28 +74,45 @@ export async function readFilePrefixUtf8(filePath: string, maxBytes = 8192): Pro
  * partial JSON line currently being streamed by the source tool.
  */
 export async function readJsonlRecords(filePath: string): Promise<unknown[]> {
-  let rawText: string
-  try {
-    if (filePath.endsWith('.zst')) {
-      const compressed = await readFile(filePath)
-      rawText = (await decompress(compressed)).toString('utf8')
-    } else {
-      rawText = await readFile(filePath, 'utf8')
+  const records: unknown[] = []
+  async function consume(chunks: AsyncIterable<Buffer>): Promise<void> {
+    let parts: Buffer[] = []
+    let bytes = 0
+    function finishLine(): void {
+      if (bytes && bytes <= MAX_RECORD_BYTES) {
+        const line = (parts.length === 1 ? parts[0]! : Buffer.concat(parts)).toString('utf8').trim()
+        if (line) {
+          try {
+            records.push(JSON.parse(line))
+          } catch {
+            // A live transcript can end with a partial record.
+          }
+        }
+      }
+      parts = []
+      bytes = 0
     }
+    for await (const chunk of chunks) {
+      let start = 0
+      while (start < chunk.length) {
+        const newline = chunk.indexOf(10, start)
+        const end = newline < 0 ? chunk.length : newline
+        bytes += end - start
+        if (bytes <= MAX_RECORD_BYTES) parts.push(chunk.subarray(start, end))
+        else if (parts.length) parts = []
+        if (newline < 0) break
+        finishLine()
+        start = newline + 1
+      }
+    }
+    finishLine()
+  }
+  try {
+    const input = createReadStream(filePath)
+    if (filePath.endsWith('.zst')) await pipeline(input, createZstdDecompress(), consume)
+    else await pipeline(input, consume)
   } catch {
     return []
-  }
-
-  const lines = rawText.split(/\r?\n/)
-  const records: unknown[] = []
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]?.trim()
-    if (!line) continue
-    try {
-      records.push(JSON.parse(line))
-    } catch {
-      // Ignore incomplete trailing line or malformed entry while source is actively writing.
-    }
   }
   return records
 }
