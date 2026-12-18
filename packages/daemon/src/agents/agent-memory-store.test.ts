@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -30,6 +38,46 @@ describe('AgentMemoryStore', () => {
     await store.writeIdentity(agent, 'updated')
     expect(readdirSync(dir)).toEqual(['IDENTITY.md'])
     expect(await store.readIdentity(agent)).toBe('updated')
+  })
+
+  it('rejects linked agent and memory directories and skips linked topics', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-memory-links-'))
+    tempDirs.push(root)
+    const paths = resolveCowooPaths(root)
+    const store = new AgentMemoryStore(paths)
+    const agent = { id: 'a', scope: 'global' as const, projectId: null }
+    const other = { ...agent, id: 'b' }
+    await store.writeTopicMemory(other, 'notes', 'private')
+    const otherDir = join(paths.globalAgentsDir, other.id)
+    const dir = join(paths.globalAgentsDir, agent.id)
+    mkdirSync(dir)
+    const memory = join(dir, 'memory')
+    symlinkSync(join(otherDir, 'memory'), memory, 'junction')
+    await expect(store.readTopicMemory(agent, 'notes')).rejects.toThrow()
+    await expect(store.writeTopicMemory(agent, 'notes', 'changed')).rejects.toThrow()
+    await expect(store.deleteTopicMemory(agent, 'notes')).rejects.toThrow()
+    await expect(store.listTopics(agent)).rejects.toThrow()
+    expect(await store.readTopicMemory(other, 'notes')).toBe('private')
+    symlinkSync(otherDir, join(paths.globalAgentsDir, 'alias'), 'junction')
+    await expect(store.writeIdentity({ ...agent, id: 'alias' }, 'changed')).rejects.toThrow()
+    if (process.platform !== 'win32') {
+      symlinkSync(join(otherDir, 'memory', 'notes.md'), join(otherDir, 'memory', 'link.md'))
+      await expect(store.readTopicMemory(other, 'link')).rejects.toThrow()
+      expect(await store.listTopics(other)).toEqual(['notes'])
+      linkSync(join(otherDir, 'memory', 'notes.md'), join(otherDir, 'IDENTITY.md'))
+      await expect(store.readIdentity(other)).rejects.toThrow()
+    }
+  })
+
+  it('protects the index on case-insensitive filesystems and validates agent ids', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-memory-index-'))
+    tempDirs.push(root)
+    const store = new AgentMemoryStore(resolveCowooPaths(root))
+    const agent = { id: 'a', scope: 'global' as const, projectId: null }
+    await store.writeMemoryIndex(agent, 'index')
+    await expect(store.writeTopicMemory(agent, 'Memory', 'changed')).rejects.toThrow()
+    await expect(store.readIdentity({ ...agent, id: '../b' })).rejects.toThrow()
+    expect(await store.readMemoryIndex(agent)).toBe('index')
   })
 
   it('isolates memory per agent and rejects path traversal topic names', async () => {
