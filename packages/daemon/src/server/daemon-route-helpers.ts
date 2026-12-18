@@ -1,11 +1,19 @@
 import { timingSafeEqual } from 'node:crypto'
 import { diagnosticErrorCode } from '@cowoo/shared'
 import type { Context, Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { routePath } from 'hono/route'
 import type { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import type { DaemonLogWriter } from './daemon-log.js'
+
+declare module 'hono' {
+  interface ContextVariableMap {
+    checkMcpCaller?: (body: unknown) => boolean
+    authorizedMcpBody?: Record<string, unknown>
+  }
+}
 
 export function tokensEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a)
@@ -54,12 +62,11 @@ export function configureDaemonMiddleware(
     }
     const authHeader = c.req.header('authorization')
     const provided = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
-    if (
-      !provided ||
-      (!tokensEqual(provided, token) &&
-        !(await turnMcpCredentials.authorize(provided, c.req.raw, c.req.path)))
-    ) {
-      return c.json({ error: 'Unauthorized' }, 401)
+    if (!provided) return c.json({ error: 'Unauthorized' }, 401)
+    if (!tokensEqual(provided, token)) {
+      const check = turnMcpCredentials.callerCheck(provided, c.req.method, c.req.path)
+      if (!check) return c.json({ error: 'Unauthorized' }, 401)
+      c.set('checkMcpCaller', check)
     }
     await next()
     if (c.res.status >= 500) {
@@ -71,6 +78,17 @@ export function configureDaemonMiddleware(
       })
     }
   })
+
+  app.use('/api/mcp/*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
+  app.use('/api/mcp/*', async (c, next) => {
+    const check = c.get('checkMcpCaller')
+    if (check) {
+      const body = await readJsonBody(c)
+      if (!body.ok || !check(body.data)) return c.json({ error: 'Unauthorized' }, 401)
+      c.set('authorizedMcpBody', body.data)
+    }
+    await next()
+  })
 }
 
 export async function readJsonBody<T = Record<string, unknown>>(
@@ -79,7 +97,7 @@ export async function readJsonBody<T = Record<string, unknown>>(
   { readonly ok: true; readonly data: T } | { readonly ok: false; readonly response: Response }
 > {
   try {
-    const data = (await c.req.json()) as T
+    const data = (c.get('authorizedMcpBody') ?? (await c.req.json())) as T
     return { ok: true, data }
   } catch {
     return { ok: false, response: c.json({ error: 'Invalid JSON request body' }, 400) }

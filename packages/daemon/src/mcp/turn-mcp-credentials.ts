@@ -18,24 +18,22 @@ export class TurnMcpCredentials {
     return token
   }
 
-  async authorize(token: string, request: Request, path: string): Promise<boolean> {
+  callerCheck(token: string, method: string, path: string): ((body: unknown) => boolean) | null {
     const grant = this.grants.get(token)
-    if (!grant || request.method !== 'POST') return false
-    if (!CHAT_ROUTES.has(path) && !(grant.browser && BROWSER_ROUTES.has(path))) return false
+    if (!grant || method !== 'POST') return null
+    if (!CHAT_ROUTES.has(path) && !(grant.browser && BROWSER_ROUTES.has(path))) return null
 
-    try {
-      const body = (await request.clone().json()) as { caller?: Partial<Caller> }
-      const caller = body.caller
+    return (body) => {
+      const caller = (body as { caller?: Partial<Caller> } | null)?.caller
+      // The turn may finish while the request body is still arriving.
       return (
-        this.grants.has(token) &&
+        this.grants.get(token) === grant &&
         !!caller &&
         caller.projectId === grant.caller.projectId &&
         caller.threadId === grant.caller.threadId &&
         caller.agentId === grant.caller.agentId &&
         caller.sourceMessageId === grant.caller.sourceMessageId
       )
-    } catch {
-      return false
     }
   }
 }

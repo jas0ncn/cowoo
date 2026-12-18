@@ -10,7 +10,8 @@ export function attachDaemonWebSocketUpgrade(options: {
   readonly authorizeToken: (provided: string) => boolean
   readonly log?: DaemonLogWriter
 }): void {
-  const wss = new WebSocketServer({ noServer: true })
+  // Desktop clients only subscribe to events. Limit unsolicited inbound data.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
   wss.on('error', (error) => {
     options.log?.({ event: 'websocket_failed', side: 'server', code: diagnosticErrorCode(error) })
   })

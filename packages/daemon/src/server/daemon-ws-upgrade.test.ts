@@ -1,6 +1,8 @@
-import type { WebSocket } from 'ws'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { WebSocket } from 'ws'
 import { expect, it, vi } from 'vitest'
-import { broadcastDaemonEvent } from './daemon-ws-upgrade.js'
+import { attachDaemonWebSocketUpgrade, broadcastDaemonEvent } from './daemon-ws-upgrade.js'
 
 const socket = (bufferedAmount: number) => ({
   OPEN: 1,
@@ -35,4 +37,34 @@ it('isolates a failed socket so the next subscriber still gets the final update'
   broadcastDaemonEvent(new Set([broken, healthy] as unknown as WebSocket[]), event)
   expect(broken.terminate).toHaveBeenCalledOnce()
   expect(healthy.send).toHaveBeenCalledWith(JSON.stringify(event))
+})
+
+it('closes oversized inbound messages on the event subscription socket', async () => {
+  const server = createServer()
+  const host = '127.0.0.1'
+  const clients = new Set<WebSocket>()
+  attachDaemonWebSocketUpgrade({
+    server,
+    host,
+    clients,
+    authorizeToken: (token) => token === 'test'
+  })
+  server.listen(0, host)
+  await once(server, 'listening')
+  try {
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Missing TCP address')
+    const client = new WebSocket(`ws://${host}:${address.port}/ws?token=test`)
+    try {
+      await once(client, 'message')
+      const closed = once(client, 'close')
+      client.send(Buffer.alloc(64 * 1024 + 1))
+      expect((await closed)[0]).toBe(1009)
+    } finally {
+      client.terminate()
+    }
+  } finally {
+    for (const subscriber of clients) subscriber.terminate()
+    server.close()
+  }
 })

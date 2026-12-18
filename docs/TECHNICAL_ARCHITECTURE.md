@@ -258,6 +258,10 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 
 ### 3.3 Built-in Cowoo MCP Server
 
+MCP requests are limited to 8 MiB. The daemon checks the turn token and route before reading the body, then verifies the caller and live grant against the same parsed object passed to the handler. Oversized requests return HTTP 413.
+
+Agent memory directories below the configured data root must be real directories. Identity, index and topic reads require regular files with a single hard link. The storage layer reserves the slug `memory` to avoid aliasing `MEMORY.md` on case-insensitive volumes. MCP reads and writes still accept `memory` as an alias for `index`.
+
 - Exposed by `cowoo-daemon` over authenticated local Streamable HTTP (`/mcp`), paired with a tiny stdio shim for MCP clients that only support stdio transport.
 - Identity is bound via a per-session Bearer token carrying `(projectId, threadId, agentId)`, strictly sandboxing memory operations to the calling agent's own folder.
 - The composer stores each agent's permission override in the nullable `agents.permission_mode` column. Changing engines clears the override. A new turn, including a handoff or a queued turn, resolves the override before launching. With no override, engines supporting Auto use the engine's default switch; the others ask. Full access requires an explicit selection.
@@ -276,6 +280,8 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
     - `create_agent` requires an active coordinator turn in the current project preceded by a user message in the same thread, which excludes the initial familiarization turn. It accepts `name`, `scope_summary`, `identity_md`, optional `engine`, and optional `model`. The same tool accepts `{ agents: [definition, ...] }` to create a team atomically. The batch response contains an `agents` array in request order. An invalid definition, conflicting name, or identity-write failure leaves the roster unchanged. The single-definition form returns one agent. Each definition creates a project-scoped agent with an identity, rejects duplicate names in the project roster, and broadcasts `agent_updated`. With no engine specified it uses the coordinator's engine.
 
 ### 3.4 Live Read-Only External Sessions & Unified Session Context
+
+The JSONL reader streams plain and Zstandard-compressed transcripts. It skips malformed lines and records larger than 16 MiB after decompression, then resumes at the next newline. Parsed records remain in memory for provider-specific extraction. Project matching resolves paths asynchronously and caches them for one scan. Git pointer files larger than 64 KiB are ignored.
 
 - **Zero-Migration Read-Through (`packages/daemon/src/chat/session-history/`)**: Cowoo never copies external transcripts into `cowoo.db`. Read-only providers (`AntigravitySessionProvider`, `CodexSessionProvider`, `CursorSessionProvider`, `ClaudeSessionProvider`) read local SQLite (`node:sqlite` `readOnly: true` + `PRAGMA query_only = ON` + short `busy_timeout`) and JSONL / `.jsonl.zst` (`node:zlib` `zstdDecompressSync`) live alongside `CowooInternalSessionProvider`.
 - **Subagent Sessions**: External session discovery uses provider metadata to exclude recognized Codex child threads, Claude sidechains, Cursor subagents, and nested Antigravity conversations. Codex uses source fields and recorded spawn relationships when present.
@@ -556,7 +562,7 @@ Conversation migration 27 ensures `messages.thread_origin_json` and the `agent_t
 ## 8. Security & Daemon Lifecycle
 
 1. **Loopback Auth**: `cowoo-daemon` binds strictly to `127.0.0.1` on an ephemeral port by default and publishes its 256-bit random Bearer token through an atomic connection-file replacement. The connection file uses mode `0600` on POSIX. Windows startup creates missing data directories with a private ACL for the current user, SYSTEM, and Administrators, and verifies existing data directories and the connection file before opening them. Every HTTP, WebSocket, and MCP call is validated with constant-time token comparison.
-   The daemon disconnects slow WebSocket clients when queued sends would exceed 8 MiB. A single large event can be sent on an empty queue. The desktop reconnects and reloads the active history and thread status.
+   The event-only WebSocket limits inbound messages to 64 KiB. The daemon disconnects slow WebSocket clients when queued sends would exceed 8 MiB. A single large event can be sent on an empty queue. The desktop reconnects and reloads the active history and thread status.
 
 2. **Process Supervision**: Electron Main checks `daemon.json` in the daemon data root for a healthy running daemon before spawning one via `ELECTRON_RUN_AS_NODE=1` using Electron's embedded Node 24+ runtime. Cowoo Dev uses `daemon-dev.json` for the same discovery and startup flow. If an override points to a shared, redirected, or unwritable Windows location, startup stops and asks the user to choose a private data folder.
 
