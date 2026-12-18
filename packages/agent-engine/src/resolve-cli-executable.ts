@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { readdir, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { delimiter, extname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { resolveWindowsNpmShim } from './windows-npm-shim.js'
@@ -75,8 +76,16 @@ export async function resolveCliExecutable(
   if (process.platform === 'win32') {
     if (target.includes(':')) return null
     const found = await resolveWindowsCommand(target, env)
-    if (found || override?.trim() || defaultCommand !== 'codex') return found
-    return resolveWindowsCodex(process.env.LOCALAPPDATA)
+    if (found || override?.trim()) return found
+    if (defaultCommand === 'codex') {
+      return resolveWindowsCodex(process.env.LOCALAPPDATA)
+    }
+
+    if (defaultCommand === 'opencode') {
+      return resolveCliPath(join(homedir(), '.opencode', 'bin', 'opencode.exe'))
+    }
+
+    return null
   }
   try {
     const { stdout } = await execFileAsync('which', [target], {
@@ -86,5 +95,10 @@ export async function resolveCliExecutable(
     const first = stdout.trim().split(/\r?\n/)[0]?.trim()
     if (first) return first
   } catch {}
+
+  if (!override?.trim() && defaultCommand === 'opencode') {
+    return resolveCliPath(join(homedir(), '.opencode', 'bin', 'opencode'))
+  }
+
   return null
 }
