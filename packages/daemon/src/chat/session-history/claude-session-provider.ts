@@ -127,7 +127,7 @@ export class ClaudeSessionProvider implements ExternalSessionProvider {
   readonly group = 'claude' as const
   readonly sources = ['claude'] as const
   private readonly projectsDir: string
-  private readonly pathBySessionId = new Map<string, string>()
+  private pathBySessionId = new Map<string, string>()
 
   constructor(options: ClaudeProviderOptions = {}) {
     this.projectsDir = options.claudeProjectsDir ?? join(homedir(), '.claude', 'projects')
@@ -142,7 +142,6 @@ export class ClaudeSessionProvider implements ExternalSessionProvider {
   }
 
   private async scanSessionFiles(): Promise<Array<{ sessionId: string; filePath: string }>> {
-    if (!existsSync(this.projectsDir)) return []
     const files: Array<{ sessionId: string; filePath: string }> = []
     const projectDirs = await readdir(this.projectsDir, { withFileTypes: true }).catch(() => [])
     for (const dir of projectDirs) {
@@ -155,10 +154,10 @@ export class ClaudeSessionProvider implements ExternalSessionProvider {
         if (entry.name.startsWith('agent-')) continue
         const sessionId = basename(entry.name, '.jsonl')
         const filePath = join(fullDir, entry.name)
-        this.pathBySessionId.set(sessionId, filePath)
         files.push({ sessionId, filePath })
       }
     }
+    this.pathBySessionId = new Map(files.map((file) => [file.sessionId, file.filePath]))
     return files
   }
 

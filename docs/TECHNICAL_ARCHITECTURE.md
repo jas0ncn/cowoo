@@ -281,6 +281,8 @@ Agent memory directories below the configured data root must be real directories
 
 ### 3.4 Live Read-Only External Sessions & Unified Session Context
 
+Each external provider starts its worker on demand. After 60 seconds of inactivity the daemon releases the worker. If pending requests receive no replies for five minutes, it rejects the outstanding requests for that provider and terminates the worker. The next request starts a fresh worker. Concurrent watch requests for one session share initialization. Unsubscribe and shutdown invalidate pending opens.
+
 The JSONL reader streams plain and Zstandard-compressed transcripts. It skips malformed lines and records larger than 16 MiB after decompression, then resumes at the next newline. Each provider consumes records incrementally, retaining the requested page (up to 200 turns), summary metadata and the current turn. External turns retain the first 256 tool and thinking steps and set `truncated` when more steps are present. Project matching resolves paths asynchronously and caches them for one scan. Git pointer files larger than 64 KiB are ignored.
 
 - **Zero-Migration Read-Through (`packages/daemon/src/chat/session-history/`)**: Cowoo never copies external transcripts into `cowoo.db`. Read-only providers (`AntigravitySessionProvider`, `CodexSessionProvider`, `CursorSessionProvider`, `ClaudeSessionProvider`) read local SQLite (`node:sqlite` `readOnly: true` + `PRAGMA query_only = ON` + short `busy_timeout`) and JSONL / `.jsonl.zst` (`node:zlib` `zstdDecompressSync`) live alongside `CowooInternalSessionProvider`.
