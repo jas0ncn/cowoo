@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDefaultEngineCliSettings } from '@cowoo/shared'
 import { expect, it } from 'vitest'
-import { parseOpenCodeModels } from './acp/opencode-models.js'
+import { parseOpenCodeApiModels, parseOpenCodeModels } from './acp/opencode-models.js'
 import { refreshEngineModels } from './engine-registry.js'
 
 it('reads OpenCode v2 plain model IDs and ignores non-model lines', () => {
@@ -16,6 +16,69 @@ it('reads OpenCode v2 plain model IDs and ignores non-model lines', () => {
     { id: 'provider/other', label: 'provider/other' },
     { id: 'magpie/deepseek/deepseek-flash', label: 'magpie/deepseek/deepseek-flash' }
   ])
+})
+
+it('parses OpenCode model API metadata including variants, context and labels', () => {
+  const catalog = parseOpenCodeApiModels(
+    JSON.stringify({
+      data: [
+        {
+          id: 'codex/gpt-6.2-sol',
+          providerID: 'magpie',
+          name: 'GPT-6.2-Sol',
+          limit: { context: 500000 },
+          variants: [
+            { id: 'off' },
+            { id: 'none' },
+            { id: 'low-fast' },
+            { id: 'high' },
+            { id: 'max' }
+          ]
+        },
+        { id: 'deepseek-flash', providerID: 'deepseek', variants: [{ id: 'none' }, { id: 'low' }] }
+      ]
+    })
+  )
+  expect(catalog.models).toEqual([
+    {
+      id: 'magpie/codex/gpt-6.2-sol',
+      label: 'GPT-6.2-Sol',
+      contextWindow: 500000,
+      reasoningLevels: ['none', 'high', 'max']
+    },
+    {
+      id: 'deepseek/deepseek-flash',
+      label: 'deepseek/deepseek-flash',
+      reasoningLevels: ['none', 'low']
+    }
+  ])
+})
+
+it('loads OpenCode model metadata through the API with plain models fallback', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-models-'))
+  const executable = join(directory, 'opencode.cjs')
+  try {
+    await writeFile(
+      executable,
+      `#!/usr/bin/env node
+const assert = require('node:assert/strict')
+assert.deepEqual(process.argv.slice(2), ['api', 'GET', '/api/model'])
+console.log(JSON.stringify({ data: [{ id: 'm', providerID: 'p', variants: [{ id: 'low' }, { id: 'high' }] }] }))
+`
+    )
+    await chmod(executable, 0o755)
+    const catalog = await refreshEngineModels('opencode', {
+      ...createDefaultEngineCliSettings().opencode,
+      executableOverride: executable
+    })
+    expect(catalog).toEqual({
+      engine: 'opencode',
+      defaultModel: null,
+      models: [{ id: 'p/m', label: 'p/m', reasoningLevels: ['low', 'high'] }]
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 })
 
 it('loads OpenCode v2 models with the plain models command', async () => {

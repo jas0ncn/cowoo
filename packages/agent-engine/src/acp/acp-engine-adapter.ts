@@ -24,7 +24,8 @@ import {
   selectAcpPermissionResponse
 } from '../engine-interaction-normalizer.js'
 import { JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
-import { acpModelOption, type AcpSessionOptions } from './acp-session-options.js'
+import type { AcpSessionOptions } from './acp-session-options.js'
+import { configureAcpSession } from './acp-session-config.js'
 import { resolveCliExecutable } from '../resolve-cli-executable.js'
 
 export class AcpEngineAdapter implements AgentEngineAdapter {
@@ -287,35 +288,12 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
         diagnostics.mark('session_ready')
         push({ type: 'session_init', nativeSessionId: sessionId })
 
-        let model = opened?.models?.currentModelId ?? acpModelOption(opened)?.currentValue
-        if (input.model && input.engine === 'cursor') {
-          model ??= input.model
-        } else if (input.model) {
-          const option = input.engine === 'deepseek_harness' ? acpModelOption(opened) : undefined
-          if (option) {
-            if (option.currentValue !== input.model) {
-              const result = await client.request<AcpSessionOptions>(
-                'session/set_config_option',
-                { sessionId, configId: option.id, value: input.model },
-                input.signal
-              )
-              if (acpModelOption(result)?.currentValue !== input.model)
-                throw new Error('DeepSeek Harness did not confirm the selected model.')
-            }
-            model = input.model
-          } else {
-            try {
-              await client.request(
-                'session/set_model',
-                { sessionId, modelId: input.model },
-                input.signal
-              )
-              model = input.model
-            } catch (error) {
-              if (input.engine === 'deepseek_harness') throw error
-            }
-          }
-        }
+        const { model } = await configureAcpSession(client, sessionId, opened, {
+          engine: input.engine,
+          model: input.model,
+          effort: input.effort,
+          signal: input.signal
+        })
         if (typeof model === 'string' && model) push({ type: 'turn_model', model })
         else if (input.model) push({ type: 'turn_model', model: null })
 

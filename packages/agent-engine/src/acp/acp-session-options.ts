@@ -21,3 +21,9 @@ export function acpModelOption(session?: AcpSessionOptions) {
     (option) => option.category === 'model' || option.id === 'model'
   )
 }
+
+export function acpThoughtLevelOption(session?: AcpSessionOptions) {
+  return session?.configOptions?.find(
+    (option) => option.category === 'thought_level' || option.id === 'effort'
+  )
+}

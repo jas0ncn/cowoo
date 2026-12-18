@@ -229,6 +229,50 @@ it.each([true, false])(
   }
 )
 
+const sessionConfig = (selectedModel: string, effort: string) => ({
+  configOptions: [
+    { id: 'model', category: 'model', currentValue: selectedModel },
+    {
+      id: 'effort',
+      category: 'thought_level',
+      currentValue: effort,
+      options: [{ value: 'none' }, { value: 'low' }, { value: 'high' }, { value: 'default' }]
+    }
+  ]
+})
+
+it('applies OpenCode model and thought level through session config options', async () => {
+  const model = 'deepseek/deepseek-flash'
+  request.mockReset().mockImplementation(async (method, params) => {
+    if (method === 'session/new')
+      return { sessionId: 's', ...sessionConfig('magpie/codex/gpt-6.2-sol', 'default') }
+    if (method === 'session/set_config_option') {
+      const input = params as { configId: string; value: string }
+      return input.configId === 'model'
+        ? sessionConfig(input.value, 'default')
+        : sessionConfig(model, input.value)
+    }
+    return {}
+  })
+  const events = await Array.fromAsync(
+    new AcpEngineAdapter().runTurn({
+      engine: 'opencode',
+      cwd: process.cwd(),
+      prompt: 'Review',
+      systemContext: '',
+      model,
+      effort: 'high',
+      signal: new AbortController().signal
+    })
+  )
+  expect(events.at(-1)?.type).toBe('turn_complete')
+  expect(request.mock.calls.slice(2).map(([method, params]) => [method, params])).toEqual([
+    ['session/set_config_option', { sessionId: 's', configId: 'model', value: model }],
+    ['session/set_config_option', { sessionId: 's', configId: 'effort', value: 'high' }],
+    ['session/prompt', expect.any(Object)]
+  ])
+})
+
 it.each(['unsupported', 'busy', 'fork', 'invalid-fork'] as const)(
   'preserves the original ACP session during %s recovery',
   async (scenario) => {

@@ -21,8 +21,11 @@ const assistant = (text, stopReason) => send({ type: 'message_end', message: { r
 for (const chunk of ['diagnostic only']) process.stderr.write(chunk);
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   const command = JSON.parse(line);
-  if (command.type === 'get_state') response(command, { sessionId: 'test-session', sessionFile: file, model: { provider: 'first', id: 'same/path' } });
-  if (command.type === 'get_available_models') response(command, {models: [{ provider: 'first', id: 'same/path' }, { provider: 'second', id: 'same/path' }]});
+  if (command.type === 'get_state') response(command, { sessionId: 'test-session', sessionFile: file, thinkingLevel: 'high', model: { provider: 'first', id: 'same/path' } });
+  if (command.type === 'get_available_models') response(command, {models: [
+    { provider: 'first', id: 'same/path', name: 'First', reasoning: true, contextWindow: 100000, thinkingLevelMap: { off: null, minimal: null, low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: null } },
+    { provider: 'second', id: 'same/path' }
+  ]});
   if (command.type === 'get_available_thinking_levels') response(command, { levels: ['low'] });
   if (command.type === 'set_model' || command.type === 'set_thinking_level' || command.type === 'abort') response(command, {});
   if (command.type === 'extension_ui_response') {
@@ -162,6 +165,12 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
     })
     expect(catalog.defaultModel).toBe('first/same/path')
     expect(catalog.models.map(({ id }) => id)).toEqual(['first/same/path', 'second/same/path'])
+    expect(catalog.models[0]).toMatchObject({
+      contextWindow: 100000,
+      reasoningLevels: ['low', 'medium', 'high', 'xhigh'],
+      defaultReasoning: 'high'
+    })
+    expect(catalog.models[1]?.reasoningLevels).toBeUndefined()
 
     const events = await Array.fromAsync(
       new PiRpcAdapter().runTurn({ ...input, model: 'second/same/path', effort: 'high' })

@@ -181,6 +181,9 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
       allowDangerouslySkipPermissions: input.permissionMode === 'full-access',
       ...(Object.keys(extraArgsRecord).length > 0 ? { extraArgs: extraArgsRecord } : {}),
       ...(input.model ? { model: input.model } : {}),
+      ...(['low', 'medium', 'high', 'xhigh', 'max'].includes(input.effort ?? '')
+        ? { effort: input.effort as Options['effort'] }
+        : {}),
       ...(input.resumeHandle?.nativeSessionId
         ? {
             resume: input.resumeHandle.nativeSessionId,

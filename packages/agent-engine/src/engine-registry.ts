@@ -54,12 +54,23 @@ interface AgentEngine {
 
 let piCatalog: EngineModelCatalog = { engine: 'pi', defaultModel: null, models: [] }
 
+function simpleEffortResolver(
+  model: string | null,
+  preferences: readonly (TurnReasoning | null | undefined)[]
+): { model: string | null; effort?: string } {
+  const match = preferences.find(
+    (preference) => preference?.effort && (model === null || preference.model === model)
+  )
+  return match ? { model: match.model, effort: match.effort } : { model }
+}
+
 const capabilities: Partial<
   Record<EngineKind, Pick<AgentEngine, 'models' | 'resolveReasoning' | 'latestVersion'>>
 > = {
   claude: {
     latestVersion: npmRelease('@anthropic-ai/claude-code'),
-    models: { load: loadClaudeModelCatalog, refresh: refreshClaudeModels }
+    models: { load: loadClaudeModelCatalog, refresh: refreshClaudeModels },
+    resolveReasoning: simpleEffortResolver
   },
   cursor: { latestVersion: cursorRelease, models: { refresh: refreshCursorModels } },
   deepseek_harness: { models: { refresh: refreshDeepSeekHarnessModels } },
@@ -74,7 +85,8 @@ const capabilities: Partial<
   },
   opencode: {
     latestVersion: opencodeRelease,
-    models: { refresh: refreshOpenCodeModels }
+    models: { refresh: refreshOpenCodeModels },
+    resolveReasoning: simpleEffortResolver
   },
   pi: {
     latestVersion: npmRelease('@earendil-works/pi-coding-agent'),

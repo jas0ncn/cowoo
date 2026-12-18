@@ -1,6 +1,7 @@
 import { createDefaultEngineCliSettings } from '@cowoo/shared'
 import { describe, expect, it } from 'vitest'
 import { agentEngine, refreshEngineModels } from './engine-registry.js'
+import { resolveTurnModel } from './turn-reasoning.js'
 import { createEngineAdapters } from './transport-registry.js'
 
 const engines = [
@@ -33,6 +34,18 @@ describe('agent engine registry', () => {
           refreshEngineModels(engine, settings[engine] ?? settings.acp_custom)
         ).rejects.toThrow('Model discovery is not supported for this engine.')
       }
+    }
+  )
+
+  it.each(['claude', 'opencode'] as const)(
+    'resolves the selected reasoning effort for %s turns',
+    (engine) => {
+      expect(
+        resolveTurnModel(engine, 'provider/model', {
+          model: 'provider/model',
+          effort: 'high'
+        })
+      ).toEqual({ model: 'provider/model', effort: 'high' })
     }
   )
 })
