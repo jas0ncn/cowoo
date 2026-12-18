@@ -195,6 +195,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   configureDaemonMiddleware(app, token, turnMcpCredentials, options.log)
   setupCliPolicyAndContext(app, {
     db: database.db,
+    paths,
     sessionContextService,
     requestLocalApproval: (params) => turnRunner.requestLocalApproval(params)
   })

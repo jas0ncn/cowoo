@@ -10,13 +10,16 @@ import {
 } from '../auth/agent-route-policy.js'
 import type { TurnCallerContext, TurnGrant } from '../auth/turn-credentials.js'
 import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
+import { inspectGlobalCliInstall, installGlobalCliSymlink } from '../cli/cli-path-installer.js'
 import { isHiddenThread } from '../connectors/connector-native-group-visibility.js'
 import type { LocalApprovalRequest } from '../coordinator/turns/pending-interaction-registry.js'
 import { isDirectThread, isProjectManager } from '../mcp/cowoo-mcp-caller.js'
+import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { hasThreadAttachments } from '../workspace/thread-attachments.js'
 
 export interface CliContextRouteDeps {
   readonly db: DatabaseSync
+  readonly paths?: CowooPaths
   readonly sessionContextService?: SessionContextService
   readonly requestLocalApproval?: (
     params: LocalApprovalRequest
@@ -191,5 +194,25 @@ export function registerCliContextRoutes(app: Hono, deps: CliContextRouteDeps): 
       trustTier: principal.grant.origin?.senderTrustTier ?? null,
       capabilities: listPermittedCapabilities(ctx)
     })
+  })
+
+  app.get('/api/settings/cli', async (c) => {
+    if (!deps.paths) {
+      return c.json({ error: 'Daemon paths unavailable.' }, 500)
+    }
+
+    return c.json(await inspectGlobalCliInstall(deps.paths))
+  })
+
+  app.post('/api/settings/cli/install', async (c) => {
+    if (!deps.paths) {
+      return c.json({ error: 'Daemon paths unavailable.' }, 500)
+    }
+
+    try {
+      return c.json(await installGlobalCliSymlink(deps.paths))
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 409)
+    }
   })
 }

@@ -1,6 +1,6 @@
 # Cowoo CLI & Isomorphic First-Class REST Architecture Design
 
-> **Status**: Proposed (Docs-First Design Baseline on `feat/cowoo-cli`)
+> **Status**: Implemented (Phases 1–3 complete on `feat/cowoo-cli`; Desktop UI button for `/api/settings/cli/install` can be wired in a follow-up PR)
 > **Target Stage**: Phase 1 — Agent-Turn Token Reduction & First-Class REST Convergence
 > **Base Commit**: `main` (`2cd5bbc4`)
 
