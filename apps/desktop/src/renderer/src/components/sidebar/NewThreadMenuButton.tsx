@@ -4,6 +4,7 @@ import { Popover as PopoverPrimitive } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { PopoverDismiss } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 
@@ -101,6 +102,7 @@ export function NewThreadMenuButton({
           onMouseLeave={scheduleClose}
           className="z-50 min-w-[196px] w-max max-w-[260px] rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl outline-none animate-in fade-in-0 zoom-in-95"
         >
+          <PopoverDismiss />
           <div
             role="menu"
             aria-label={t('sidebar.newThread', 'New Thread')}

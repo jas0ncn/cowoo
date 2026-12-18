@@ -107,17 +107,11 @@ export function ProjectLeadSetup({
         'w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto',
         configuring ? 'max-w-md' : 'max-w-xl p-0'
       )}
-      showClose={!saving}
+      dismissible={!saving}
       onOpenAutoFocus={(event) => {
         if (!welcomeTitle.current) return
         event.preventDefault()
         welcomeTitle.current.focus({ preventScroll: true })
-      }}
-      onEscapeKeyDown={(event) => {
-        if (saving) event.preventDefault()
-      }}
-      onInteractOutside={(event) => {
-        if (saving) event.preventDefault()
       }}
     >
       <form

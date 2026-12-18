@@ -1,3 +1,4 @@
+import { canDismissOnEscape } from '@/components/ui/dialog-dismissal'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
@@ -72,7 +73,8 @@ export function useArtifactsDrawerDismissal(
       close()
     }
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      if (canDismissOnEscape(event)) {
+        event.preventDefault()
         close()
         trigger.current?.focus()
       }

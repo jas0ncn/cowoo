@@ -1,3 +1,4 @@
+import { canDismissOnEscape } from '@/components/ui/dialog-dismissal'
 import type { DocumentAppearance } from '@/app-shell/use-document-theme'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -41,11 +42,7 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === 'Escape' &&
-        !event.defaultPrevented &&
-        !useUiShellStore.getState().welcomeOpen
-      ) {
+      if (canDismissOnEscape(event) && !useUiShellStore.getState().welcomeOpen) {
         closeSettings()
       }
     }

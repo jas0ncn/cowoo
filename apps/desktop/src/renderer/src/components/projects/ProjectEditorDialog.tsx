@@ -140,13 +140,7 @@ function ProjectEditorBody({
 
   return (
     <DialogContent
-      showClose={!submitting}
-      onEscapeKeyDown={(event) => {
-        if (submitting) event.preventDefault()
-      }}
-      onInteractOutside={(event) => {
-        if (submitting) event.preventDefault()
-      }}
+      dismissible={!submitting}
       className={cn(
         'w-[calc(100%-2rem)] max-h-[calc(100%-2rem)] overflow-y-auto',
         isEdit ? 'max-w-lg' : 'max-w-xl p-6'

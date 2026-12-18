@@ -29,8 +29,12 @@ export function DialogContent({
   className,
   children,
   showClose = true,
+  dismissible = true,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { showClose?: boolean }) {
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+  showClose?: boolean
+  dismissible?: boolean
+}) {
   const { t } = useTranslation()
   return (
     <DialogPrimitive.Portal>
@@ -42,11 +46,24 @@ export function DialogContent({
           className
         )}
         {...props}
+        onEscapeKeyDown={dismissible ? props.onEscapeKeyDown : (event) => event.preventDefault()}
+        onInteractOutside={
+          dismissible ? props.onInteractOutside : (event) => event.preventDefault()
+        }
       >
         <BrowserOcclusionGuard />
         {children}
-        {showClose && (
-          <DialogPrimitive.Close className="absolute top-4 right-4 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {dismissible && (
+          <DialogPrimitive.Close
+            data-slot="dialog-dismiss"
+            hidden={!showClose}
+            onClick={(event) => event.stopPropagation()}
+            className={
+              showClose
+                ? 'absolute top-4 right-4 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                : 'hidden'
+            }
+          >
             <X className="size-4" />
             <span className="sr-only">{t('common.close', 'Close')}</span>
           </DialogPrimitive.Close>

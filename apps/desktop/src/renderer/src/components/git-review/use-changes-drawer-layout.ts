@@ -1,3 +1,4 @@
+import { canDismissOnEscape } from '@/components/ui/dialog-dismissal'
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react'
 
 export const FLOATING_CHANGES_ID = 'floating-git-changes'
@@ -96,7 +97,8 @@ export function useChangesDrawerLayout({
       onOpenChange(false)
     }
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (canDismissOnEscape(event)) {
+        event.preventDefault()
         onOpenChange(false)
         const target = opener.current
         if (target?.getClientRects().length) target.focus()

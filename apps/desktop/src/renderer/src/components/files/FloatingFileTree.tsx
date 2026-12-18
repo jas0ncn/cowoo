@@ -1,3 +1,4 @@
+import { canDismissOnEscape } from '@/components/ui/dialog-dismissal'
 import { FolderTree, Pin, PinOff } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -58,10 +59,10 @@ export function FloatingFileTree({
     }
     const escape = (event: KeyboardEvent) => {
       if (
-        event.key === 'Escape' &&
-        !event.defaultPrevented &&
+        canDismissOnEscape(event) &&
         !document.querySelector(`[data-slot="${FILE_TREE_CONTEXT_MENU_SLOT}"]`)
       ) {
+        event.preventDefault()
         onOpenChange(false)
         const returnTarget = opener.current
         if (returnTarget?.getClientRects().length) returnTarget.focus()

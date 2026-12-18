@@ -1,3 +1,4 @@
+import { canDismissOnEscape } from '@/components/ui/dialog-dismissal'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { ScreenSnapFocus } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
@@ -119,7 +120,7 @@ export function ScreenSnapPanelApp() {
 
   function keyboard(event: KeyboardEvent<HTMLElement>) {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === 'Escape') {
+    if (canDismissOnEscape(event)) {
       event.preventDefault()
       if (popover) setPopover(null)
       else void api?.cancel()

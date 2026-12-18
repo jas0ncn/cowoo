@@ -7,6 +7,18 @@ export const Popover = PopoverPrimitive.Root
 export const PopoverAnchor = PopoverPrimitive.Anchor
 export const PopoverTrigger = PopoverPrimitive.Trigger
 
+// Popovers also have role="dialog". Route the shortcut through their own Radix context.
+export function PopoverDismiss() {
+  return (
+    <PopoverPrimitive.Close
+      data-slot="dialog-dismiss"
+      hidden
+      tabIndex={-1}
+      onClick={(event) => event.stopPropagation()}
+    />
+  )
+}
+
 export function PopoverContent({
   className,
   align = 'end',
@@ -29,6 +41,7 @@ export function PopoverContent({
         {...props}
       >
         <BrowserOcclusionGuard />
+        <PopoverDismiss />
         {children}
       </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
