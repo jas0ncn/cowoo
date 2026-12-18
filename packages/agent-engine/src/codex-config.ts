@@ -2,17 +2,33 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
-  defaultAgentPermission,
+  configuredEngineExecutable,
   type AgentPermissionMode,
-  type EngineCliSettings,
-  type EngineKind
+  type EngineCliSettings
 } from '@cowoo/shared'
 import { splitCliArgs } from './cli-arg-parser.js'
+import { buildCodexLaunchArgs } from './codex/codex-launch-args.js'
+import { JsonRpcStdioClient } from './jsonrpc-stdio-client.js'
+import { resolveCliExecutable } from './resolve-cli-executable.js'
 
 interface CodexPolicy {
+  model?: string
   approvalPolicy?: string
   sandboxMode?: string
   approvalsReviewer?: string
+}
+
+export interface CodexConfigDefaults {
+  readonly model: string | null
+  readonly permissionMode: AgentPermissionMode | null
+}
+
+export interface ReadCodexConfigOptions {
+  readonly executablePath?: string | null
+  readonly cwd?: string | null
+  readonly homeDir?: string
+  readonly signal?: AbortSignal
+  readonly timeoutMs?: number
 }
 
 function parseTomlScalar(raw: string): string | undefined {
@@ -23,7 +39,7 @@ function parseTomlScalar(raw: string): string | undefined {
   return value || undefined
 }
 
-function parseCodexPolicyToml(text: string): {
+function parseCodexConfigToml(text: string): {
   base: CodexPolicy
   profiles: Map<string, CodexPolicy>
 } {
@@ -42,6 +58,7 @@ function parseCodexPolicyToml(text: string): {
     if (!entry) continue
     const key = entry[1]!
     if (
+      key !== 'model' &&
       key !== 'approval_policy' &&
       key !== 'sandbox_mode' &&
       key !== 'approvals_reviewer' &&
@@ -64,7 +81,8 @@ function parseCodexPolicyToml(text: string): {
       }
     }
     if (!target) continue
-    if (key === 'approval_policy') target.approvalPolicy = value
+    if (key === 'model') target.model = value
+    else if (key === 'approval_policy') target.approvalPolicy = value
     else if (key === 'sandbox_mode') target.sandboxMode = value
     else target.approvalsReviewer = value
   }
@@ -84,7 +102,8 @@ function parseCodexCliPolicy(extraArgs: string): {
     const key = entry.slice(0, separator).trim()
     const value = parseTomlScalar(entry.slice(separator + 1))
     if (!value) return
-    if (key === 'approval_policy') policy.approvalPolicy = value
+    if (key === 'model') policy.model = value
+    else if (key === 'approval_policy') policy.approvalPolicy = value
     else if (key === 'sandbox_mode') policy.sandboxMode = value
     else if (key === 'approvals_reviewer' || key === 'approvalsReviewer')
       policy.approvalsReviewer = value
@@ -106,6 +125,10 @@ function parseCodexCliPolicy(extraArgs: string): {
     } else if (flag === '--profile' || flag === '-p') {
       const parsed = nextValue(index, token)
       profile = parsed.value
+      index = parsed.next
+    } else if (flag === '--model' || flag === '-m') {
+      const parsed = nextValue(index, token)
+      if (parsed.value) policy.model = parsed.value
       index = parsed.next
     } else if (flag === '--sandbox' || flag === '-s') {
       const parsed = nextValue(index, token)
@@ -135,15 +158,15 @@ function codexPolicyToPermission(policy: CodexPolicy): AgentPermissionMode | nul
   return null
 }
 
-function readCodexNativeDefault(
+export function readCodexFileConfig(
   settings: EngineCliSettings,
   homeDir: string
-): AgentPermissionMode | null {
+): CodexConfigDefaults {
   const dir = settings.env['CODEX_HOME'] ?? process.env['CODEX_HOME'] ?? join(homeDir, '.codex')
   const file = join(dir, 'config.toml')
   let config: { base: CodexPolicy; profiles: Map<string, CodexPolicy> } | undefined
   try {
-    if (existsSync(file)) config = parseCodexPolicyToml(readFileSync(file, 'utf8'))
+    if (existsSync(file)) config = parseCodexConfigToml(readFileSync(file, 'utf8'))
   } catch {
     config = undefined
   }
@@ -153,86 +176,67 @@ function readCodexNativeDefault(
     ...(cli.profile ? config?.profiles.get(cli.profile) : undefined),
     ...cli.policy
   }
-  return codexPolicyToPermission(policy)
+  return {
+    model: policy.model ?? null,
+    permissionMode: codexPolicyToPermission(policy)
+  }
 }
 
-function claudeModeToPermission(mode: string | undefined): AgentPermissionMode | null {
-  if (!mode) return null
-  if (mode === 'bypassPermissions' || mode === 'bypass') return 'full-access'
-  if (mode === 'acceptEdits' || mode === 'accept-edits') return 'accept-edits'
-  if (mode === 'auto') return 'auto'
-  if (mode === 'default' || mode === 'plan' || mode === 'dontAsk') return 'ask'
-  return null
+export function parseCodexConfigRead(config: Record<string, unknown>): CodexConfigDefaults {
+  const model = typeof config['model'] === 'string' ? config['model'].trim() : ''
+  const approvalPolicy = config['approval_policy']
+  const reviewer = config['approvals_reviewer']
+  return {
+    model: model || null,
+    permissionMode: codexPolicyToPermission({
+      ...(typeof approvalPolicy === 'string' ? { approvalPolicy } : {}),
+      ...(typeof config['sandbox_mode'] === 'string'
+        ? { sandboxMode: config['sandbox_mode'] }
+        : {}),
+      ...(typeof reviewer === 'string' ? { approvalsReviewer: reviewer } : {})
+    })
+  }
 }
 
-function readClaudeNativeDefault(
+export async function readCodexConfigViaAppServer(
   settings: EngineCliSettings,
-  homeDir: string
-): AgentPermissionMode | null {
-  const dir =
-    settings.env['CLAUDE_CONFIG_DIR'] ??
-    process.env['CLAUDE_CONFIG_DIR'] ??
-    join(homeDir, '.claude')
-  let configuredMode: string | undefined
+  options: ReadCodexConfigOptions = {}
+): Promise<CodexConfigDefaults> {
+  const executable =
+    options.executablePath === null
+      ? null
+      : options.executablePath ||
+        (await resolveCliExecutable(
+          'codex',
+          configuredEngineExecutable(settings),
+          settings.env
+        ).catch(() => null))
+  if (!executable) throw new Error('Codex executable not found.')
+  const client = new JsonRpcStdioClient(
+    executable,
+    buildCodexLaunchArgs({ extraArgs: splitCliArgs(settings.extraArgs) }),
+    { cwd: options.cwd ?? options.homeDir ?? homedir(), env: settings.env }
+  )
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? 10_000)
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   try {
-    const file = join(dir, 'settings.json')
-    if (existsSync(file)) {
-      const parsed = JSON.parse(readFileSync(file, 'utf8')) as {
-        permissions?: { defaultMode?: unknown }
-        defaultMode?: unknown
-      }
-      const mode = parsed.permissions?.defaultMode ?? parsed.defaultMode
-      if (typeof mode === 'string') configuredMode = mode
-    }
-  } catch {
-    configuredMode = undefined
-  }
-  const tokens = splitCliArgs(settings.extraArgs)
-  let cliMode: string | undefined
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]!
-    if (token === '--dangerously-skip-permissions') return 'full-access'
-    const equals = token.indexOf('=')
-    const flag = equals > 0 ? token.slice(0, equals) : token
-    if (flag !== '--permission-mode') continue
-    cliMode = equals > 0 ? token.slice(equals + 1) : tokens[index + 1]
-    if (equals < 0) index += 1
-  }
-  return claudeModeToPermission(cliMode ?? configuredMode)
-}
-
-function readGenericNativeDefault(settings: EngineCliSettings): AgentPermissionMode | null {
-  const tokens = splitCliArgs(settings.extraArgs)
-  if (
-    tokens.some(
-      (token) =>
-        token === '--dangerously-skip-permissions' ||
-        token === '--dangerously-bypass-approvals-and-sandbox' ||
-        token === '--yolo'
+    await client.request(
+      'initialize',
+      {
+        clientInfo: { name: 'cowoo', title: 'Cowoo', version: '0.0.1' },
+        capabilities: { experimentalApi: true }
+      },
+      signal
     )
-  ) {
-    return 'full-access'
+    client.notify('initialized')
+    const response = await client.request<{ config?: Record<string, unknown> }>(
+      'config/read',
+      { includeLayers: false, ...(options.cwd ? { cwd: options.cwd } : {}) },
+      signal
+    )
+    if (!response?.config) throw new Error('Codex did not return config/read config.')
+    return parseCodexConfigRead(response.config)
+  } finally {
+    client.close()
   }
-  if (tokens.includes('--full-auto')) return 'auto'
-  return null
-}
-
-export function readEngineNativeDefaultPermission(
-  engine: EngineKind,
-  settings: EngineCliSettings,
-  homeDir = homedir()
-): AgentPermissionMode | null {
-  if (engine === 'codex') return readCodexNativeDefault(settings, homeDir)
-  if (engine === 'claude') return readClaudeNativeDefault(settings, homeDir)
-  return readGenericNativeDefault(settings)
-}
-
-export function resolveEngineDefaultPermission(
-  engine: EngineKind,
-  settings?: EngineCliSettings,
-  homeDir = homedir()
-): AgentPermissionMode {
-  if (!settings) return defaultAgentPermission(engine, true)
-  const native = readEngineNativeDefaultPermission(engine, settings, homeDir)
-  return defaultAgentPermission(engine, settings.autoApprove, native)
 }

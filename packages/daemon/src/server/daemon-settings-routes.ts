@@ -19,7 +19,6 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import {
   checkEngineUpdates,
   probeInstalledEngines,
-  resolveEngineDefaultPermission,
   UnsupportedReasoningError
 } from '@cowoo/agent-engine'
 import type { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
@@ -38,6 +37,7 @@ import { inspectRepoPaths } from '../workspace/workspace-provisioner.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { registerEngineAuthenticationRoutes } from './engine-authentication-routes.js'
 import { registerEngineModelRoutes } from './engine-models-routes.js'
+import { resolveProbeDefaults } from './engine-probe-defaults.js'
 
 function sameEngineSource(first: EngineCliSettings, second: EngineCliSettings): boolean {
   return (
@@ -86,13 +86,12 @@ export function registerProjectAndSettingsRoutes(
           )
         }
         if (probes === pending) await engineSettingsStore.reorder(activeOrder(list))
+        const defaults = await resolveProbeDefaults(list, engineSettingsStore)
         return ordered(list).map((probe) => ({
           ...probe,
           installable: engineInstaller?.supports(probe.engine) ?? false,
-          defaultPermissionMode: resolveEngineDefaultPermission(
-            probe.engine,
-            engineSettingsStore.get(probe.engine)
-          ),
+          defaultModel: defaults.get(probe.engine)?.model ?? null,
+          defaultPermissionMode: defaults.get(probe.engine)?.permissionMode,
           ...engineAuthenticationCapabilities(probe, settings[probe.engine]!)
         }))
       })

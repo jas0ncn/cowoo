@@ -3,10 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDefaultEngineCliSettings, type EngineCliSettings } from '@cowoo/shared'
 import { afterEach, describe, expect, it } from 'vitest'
+import { parseCodexConfigRead } from './codex-config.js'
 import {
+  readEngineConfig,
   readEngineNativeDefaultPermission,
-  resolveEngineDefaultPermission
-} from './engine-default-permission.js'
+  resolveEngineDefaultPermission,
+  resolveEngineDefaults
+} from './engine-config.js'
 
 const tempDirs: string[] = []
 
@@ -107,5 +110,55 @@ describe('engine default permission sync', () => {
       resolveEngineDefaultPermission('codex', settingsFor('codex', { autoApprove: false }), home)
     ).toBe('ask')
     expect(resolveEngineDefaultPermission('codex', undefined, home)).toBe('auto')
+  })
+
+  it('reads model and permission mode together from engine config', async () => {
+    const home = makeHome()
+    const codexDir = join(home, '.codex')
+    mkdirSync(codexDir)
+    writeFileSync(
+      join(codexDir, 'config.toml'),
+      'model = "gpt-6.1-terra"\nsandbox_mode = "workspace-write"\n'
+    )
+    const codexSettings = settingsFor('codex', { extraArgs: '--profile fast' })
+    expect(
+      await readEngineConfig('codex', codexSettings, { executablePath: null, homeDir: home })
+    ).toEqual({ model: 'gpt-6.1-terra', permissionMode: 'auto' })
+    expect(
+      await resolveEngineDefaults('codex', codexSettings, {
+        executablePath: null,
+        homeDir: home
+      })
+    ).toEqual({ model: 'gpt-6.1-terra', permissionMode: 'auto' })
+
+    const claudeDir = join(home, '.claude')
+    mkdirSync(claudeDir)
+    writeFileSync(
+      join(claudeDir, 'settings.json'),
+      JSON.stringify({ model: 'opus', permissions: { defaultMode: 'acceptEdits' } })
+    )
+    expect(await readEngineConfig('claude', settingsFor('claude'), { homeDir: home })).toEqual({
+      model: 'opus',
+      permissionMode: 'accept-edits'
+    })
+  })
+
+  it('parses Codex app-server config/read effective values', () => {
+    expect(
+      parseCodexConfigRead({
+        model: 'gpt-6.1-terra',
+        approval_policy: 'never',
+        approvals_reviewer: 'user',
+        sandbox_mode: 'danger-full-access'
+      })
+    ).toEqual({ model: 'gpt-6.1-terra', permissionMode: 'full-access' })
+    expect(
+      parseCodexConfigRead({
+        model: 'gpt-6.1-terra',
+        approval_policy: 'on-request',
+        approvals_reviewer: 'auto_review',
+        sandbox_mode: 'workspace-write'
+      })
+    ).toEqual({ model: 'gpt-6.1-terra', permissionMode: 'auto' })
   })
 })

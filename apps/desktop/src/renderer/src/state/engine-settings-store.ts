@@ -11,6 +11,21 @@ import {
 import { create } from 'zustand'
 import { daemonFetch } from '@/lib/daemon-client'
 
+function withProbeDefaults(
+  catalogs: Partial<Record<EngineKind, EngineModelCatalog>>,
+  engines: readonly EngineProbeStatus[]
+): Partial<Record<EngineKind, EngineModelCatalog>> {
+  const result = { ...catalogs }
+  for (const probe of engines) {
+    if (!probe.defaultModel) continue
+    const catalog = result[probe.engine]
+    result[probe.engine] = catalog
+      ? { ...catalog, defaultModel: probe.defaultModel }
+      : { engine: probe.engine, defaultModel: probe.defaultModel, models: [] }
+  }
+  return result
+}
+
 interface EngineSettingsState {
   engines: EngineProbeStatus[]
   engineSettings: AllEngineCliSettings
@@ -39,7 +54,10 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
 
   setRefreshedCatalog(catalog) {
     set((state) => ({
-      modelCatalogs: { ...state.modelCatalogs, [catalog.engine]: catalog }
+      modelCatalogs: withProbeDefaults(
+        { ...state.modelCatalogs, [catalog.engine]: catalog },
+        state.engines
+      )
     }))
   },
 
@@ -57,7 +75,7 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
     set({
       engines: engineSettingsRes.engines,
       engineSettings: engineSettingsRes.settings,
-      modelCatalogs: modelsRes.catalogs
+      modelCatalogs: withProbeDefaults(modelsRes.catalogs, engineSettingsRes.engines)
     })
   },
 
@@ -65,7 +83,7 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
     const modelsRes = await daemonFetch<{
       catalogs: Partial<Record<EngineKind, EngineModelCatalog>>
     }>(daemon, '/api/models')
-    set({ modelCatalogs: modelsRes.catalogs })
+    set((state) => ({ modelCatalogs: withProbeDefaults(modelsRes.catalogs, state.engines) }))
   },
 
   async createCustomEngine(daemon, input) {
@@ -96,7 +114,7 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
       const modelsRes = await daemonFetch<{
         catalogs: Partial<Record<EngineKind, EngineModelCatalog>>
       }>(daemon, '/api/models')
-      set({ modelCatalogs: modelsRes.catalogs })
+      set({ modelCatalogs: withProbeDefaults(modelsRes.catalogs, res.engines) })
     }
   },
 
@@ -126,7 +144,7 @@ export const useEngineSettingsStore = create<EngineSettingsState>((set) => ({
       set({
         engineSettings: res.settings,
         engines: res.engines,
-        modelCatalogs: modelsRes.catalogs
+        modelCatalogs: withProbeDefaults(modelsRes.catalogs, res.engines)
       })
     } finally {
       set({ refreshing: false })

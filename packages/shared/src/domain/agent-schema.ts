@@ -268,6 +268,7 @@ export const EngineProbeStatusSchema = z.object({
   version: z.string().nullable(),
   compatibilityIssue: EngineCompatibilityIssueSchema.optional(),
   supportsModelDiscovery: z.boolean().optional(),
+  defaultModel: z.string().min(1).nullable().optional(),
   defaultPermissionMode: AgentPermissionModeSchema.optional(),
   supportsSignIn: z.boolean().optional(),
   signInMode: EngineSignInModeSchema.optional(),

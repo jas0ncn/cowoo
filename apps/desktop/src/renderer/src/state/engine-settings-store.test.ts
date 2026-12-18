@@ -14,7 +14,7 @@ const catalog = {
 }
 
 beforeEach(() => {
-  useEngineSettingsStore.setState({ modelCatalogs: {} })
+  useEngineSettingsStore.setState({ engines: [], modelCatalogs: {} })
   fetchDaemon.mockReset()
 })
 
@@ -38,6 +38,30 @@ it('refreshes a single engine catalog through the daemon and stores the result',
     expect.objectContaining({ method: 'POST' })
   )
   expect(useEngineSettingsStore.getState().modelCatalogs.opencode).toEqual(catalog)
+})
+
+it('uses engine probe default models when a catalog has no default', async () => {
+  fetchDaemon.mockImplementation(async (_daemon, path: string) =>
+    path === '/api/models'
+      ? { catalogs: { opencode: { ...catalog, defaultModel: null } } }
+      : {
+          settings: {},
+          engines: [
+            {
+              engine: 'opencode',
+              transport: 'acp',
+              available: true,
+              executablePath: '/bin/opencode',
+              version: '2.0.0',
+              defaultModel: 'provider/engine-default'
+            }
+          ]
+        }
+  )
+  await useEngineSettingsStore.getState().loadFromDaemon(daemon)
+  expect(useEngineSettingsStore.getState().modelCatalogs.opencode?.defaultModel).toBe(
+    'provider/engine-default'
+  )
 })
 
 it('syncs model catalogs without reloading engine settings', async () => {
