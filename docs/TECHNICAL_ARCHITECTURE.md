@@ -637,7 +637,12 @@ or the overlay intercepts input. A verified absence triggers one bounded
 rejoin attempt. If a cached panel is still absent, the same invocation creates
 a fresh one. When the helper is unavailable, Electron visibility remains the
 fallback. Dismissal invalidates pending checks.
-Both windows stay below
+
+Electron Main subscribes to `NSWorkspaceActiveSpaceDidChangeNotification`
+through `systemPreferences`. It closes an initial picker or locked selection
+on a Space change, cancelling pending captures, scrolling and the input tap.
+Repicking returns to the existing chat without requesting focus. An ordinary
+app switch does not trigger this listener. Both windows stay below
 the system menu bar. The overlay is clamped to the display work area. The
 shortcut toggles between an idle desktop and a new picker. Closing any open
 state releases the overlay and cancels active capture without interrupting

@@ -219,6 +219,13 @@ a text question without selecting anything.
 Cowoo windows show a prompt to select from another app. Clicking or dragging
 over Cowoo leaves the question capsule focused.
 
+Switching macOS Spaces during selection closes the capsule and discards the
+selection, including any unfinished region or scrolling capture. The next
+shortcut opens a fresh picker in the active Space. Switching apps within the
+same Space keeps the selection. An existing floating conversation stays open.
+When selecting a new attachment from that conversation, switching Spaces
+cancels just the selection and preserves the prior attachment and draft.
+
 With Accessibility enabled, moving the pointer keeps hover controls visible
 in the underlying app. The picker prioritizes buttons, links, input fields and
 independent images. For text and decoration it prefers the closest meaningful

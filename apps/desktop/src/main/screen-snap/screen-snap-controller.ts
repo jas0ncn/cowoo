@@ -323,7 +323,7 @@ export class ScreenSnapController {
       this.windows.showOverlay(this.display.current)
   }
 
-  enterChat(preserveStage = false) {
+  enterChat({ preserveStage = false, focus = true } = {}) {
     this.fullscreenOrigin = undefined
     this.releaseSelection()
     if (!preserveStage) this.stagedImage.set()
@@ -333,7 +333,7 @@ export class ScreenSnapController {
       submitting: null,
       ...(!preserveStage && { stage: null, selection: null })
     })
-    this.windows.chat()
+    this.windows.chat(focus)
   }
 
   private releaseSelection() {
@@ -346,7 +346,7 @@ export class ScreenSnapController {
       if (this.state.overlayBounds) this.update({ overlayBounds: null })
       return
     }
-    if (this.state.mode === 'repicking') return this.enterChat(true)
+    if (this.state.mode === 'repicking') return this.enterChat({ preserveStage: true })
     this.releaseSelection()
     this.update(clearedScreenSnapSelection)
     const { current, cursor } = this.display

@@ -144,7 +144,7 @@ export class ScreenSnapWindowManager {
     else this.releaseOverlay()
   }
 
-  private revealPanel(display: Display, placement: Rectangle): Promise<boolean> {
+  private revealPanel(display: Display, placement: Rectangle, focus = true): Promise<boolean> {
     const revision = ++this.panelRevision
     const current = () => revision === this.panelRevision
     const reusedHiddenPanel = this.panel?.isVisible() === false
@@ -162,12 +162,12 @@ export class ScreenSnapWindowManager {
         win.setOpacity(1)
         win.setIgnoreMouseEvents(false)
         this.placePanel(win, bounds)
-        const shown = await presentSnapWindow(win, 'panel', current, this.onScreen)
+        const shown = await presentSnapWindow(win, 'panel', current, this.onScreen, focus)
         if (!shown && current()) {
           this.panelWindow = undefined
           if (!win.isDestroyed()) win.destroy()
           // Only a cached, previously hidden panel can be replaced on this invocation.
-          if (reusedHiddenPanel) return this.revealPanel(display, placement)
+          if (reusedHiddenPanel) return this.revealPanel(display, placement, focus)
           this.onClose()
         }
         return shown
@@ -312,7 +312,7 @@ export class ScreenSnapWindowManager {
     else this.onOverlayBoundsChanged()
   }
 
-  chat() {
+  chat(focus = true) {
     this.releaseOverlay()
     const prior = this.panel?.getBounds()
     const display = prior
@@ -325,7 +325,7 @@ export class ScreenSnapWindowManager {
     }
     this.selection = undefined
     this.baseHeight = CHAT.height
-    this.revealPanel(display, computeExpandedPanelBounds(anchor, CHAT, area))
+    this.revealPanel(display, computeExpandedPanelBounds(anchor, CHAT, area), focus)
   }
 
   fitContent(height: number) {

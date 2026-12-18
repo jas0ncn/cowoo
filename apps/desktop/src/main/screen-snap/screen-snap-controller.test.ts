@@ -1,14 +1,20 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Display } from 'electron'
+import { systemPreferences, type Display } from 'electron'
 import {
   screenToOverlay,
   type ScreenSnapCandidate,
   type ScreenSnapPermissions
 } from '@cowoo/shared'
 
-vi.mock('electron', () => ({}))
+vi.mock('electron', () => ({
+  systemPreferences: {
+    subscribeWorkspaceNotification: vi.fn(() => 73),
+    unsubscribeWorkspaceNotification: vi.fn()
+  }
+}))
 
 import { ScreenSnapController } from './screen-snap-controller.js'
+import { watchSnapSpaces } from './screen-snap-space.js'
 import type { ScreenInspectorAdapter } from './screen-inspector.js'
 import type { ScreenSnapWindows } from './screen-snap-native-window.js'
 
@@ -457,6 +463,120 @@ it('times out submission even when the panel never reports completion', async ()
 
 const dragStart = { x: 100, y: 100 }
 const dragBox = { x: 100, y: 100, width: 100, height: 80 }
+
+function watchSpaces(controller: ScreenSnapController) {
+  const subscribe = vi.mocked(systemPreferences.subscribeWorkspaceNotification)
+  subscribe.mockClear()
+  const stop = watchSnapSpaces(controller, 'darwin')
+  const [name, notify] = subscribe.mock.calls[0]!
+  expect(subscribe).toHaveBeenCalledOnce()
+  expect(name).toBe('NSWorkspaceActiveSpaceDidChangeNotification')
+  return { stop, change: () => notify(name!, {}, '') }
+}
+
+it.each(['picking', 'locked', 'drawing', 'adjusting', 'scrolling', 'submitting'])(
+  'clears %s on a Space change and never restores it on return',
+  async (phase) => {
+    const { controller, inspector, windows } = setup()
+    const { change, stop } = watchSpaces(controller)
+    try {
+      await controller.pick(false, phase === 'drawing')
+      if (phase === 'locked' || phase === 'submitting') await controller.lock({})
+      if (phase === 'adjusting' || phase === 'scrolling')
+        await controller.setMarqueeRect(dragBox, dragStart)
+      if (phase === 'scrolling') await controller.startScrollCapture()
+      const stage = controller.getState().stage
+      const request = phase === 'submitting' ? controller.beginSubmit() : null
+      change()
+      expect(controller.getState()).toMatchObject({
+        mode: 'idle',
+        stage: null,
+        selection: null,
+        marqueeState: null,
+        overlayBounds: null
+      })
+      if (stage) expect(controller.getCapture(stage.id)).toBeNull()
+      if (phase === 'scrolling') expect(inspector.scroll!.cancel).toHaveBeenCalledOnce()
+      if (request) {
+        expect(controller.acceptSession(request)).toBe(true)
+        await controller.finishSubmit(request, true)
+      }
+      expect(await controller.hover(dragStart)).toBeNull()
+      change()
+      expect(windows.hide).toHaveBeenCalledOnce()
+      expect(windows.destroyOverlay).toHaveBeenCalledOnce()
+      expect(controller.getState().mode).toBe('idle')
+      await controller.toggle()
+      expect(controller.getState()).toMatchObject({ mode: 'picking', selection: null })
+    } finally {
+      stop()
+      expect(systemPreferences.unsubscribeWorkspaceNotification).toHaveBeenCalledWith(73)
+      controller.dispose()
+    }
+  }
+)
+
+it('keeps the active conversation and returns from a repick without taking focus on the new Space', async () => {
+  const { controller, windows, inspector } = setup()
+  const { change, stop } = watchSpaces(controller)
+  try {
+    controller.enterChat()
+    await controller.pick()
+    await controller.lock({})
+    const chat = controller.getState()
+    controller.setDraftPresent(true)
+    change()
+    expect(controller.getState()).toBe(chat)
+    await controller.pick(true, true)
+    await controller.setMarqueeRect(dragBox, dragStart)
+    await controller.startScrollCapture()
+    change()
+    expect(inspector.scroll!.cancel).toHaveBeenCalledOnce()
+    expect(windows.hide).not.toHaveBeenCalled()
+    expect(windows.chat).toHaveBeenLastCalledWith(false)
+    expect(controller.getState()).toMatchObject({
+      mode: 'chatting',
+      stage: chat.stage,
+      overlayBounds: null,
+      marqueeState: null
+    })
+    expect(controller.getCapture(chat.stage!.id)).not.toBeNull()
+    expect(controller.hasDraft()).toBe(true)
+  } finally {
+    stop()
+    controller.dispose()
+  }
+})
+
+it('ignores an old hit test that completes after a Space change and a new shortcut', async () => {
+  const { controller, windows, inspector } = setup()
+  const { change, stop } = watchSpaces(controller)
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof inspector.hitTest>>>()
+  try {
+    await controller.pick()
+    vi.mocked(inspector.hitTest).mockReturnValueOnce(pending.promise)
+    const locking = controller.lock({})
+    expect(controller.getState().busy).toBe(true)
+    change()
+    await controller.toggle()
+    pending.resolve({ candidates: [candidate], blockedSelf: false })
+    await locking
+    expect(windows.lock).not.toHaveBeenCalled()
+    expect(controller.getState()).toMatchObject({ mode: 'picking', busy: false, stage: null })
+  } finally {
+    stop()
+    controller.dispose()
+  }
+})
+
+it('does not subscribe to macOS notifications on other platforms', () => {
+  const subscribe = vi.mocked(systemPreferences.subscribeWorkspaceNotification)
+  subscribe.mockClear()
+  const { controller } = setup()
+  watchSnapSpaces(controller, 'win32')()
+  expect(subscribe).not.toHaveBeenCalled()
+  controller.dispose()
+})
 
 it.each([
   'picking',

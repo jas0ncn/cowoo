@@ -17,6 +17,7 @@ import {
 import { ScreenSnapWindowManager } from './screen-snap-window-manager.js'
 import { QuickAskActivityTracker } from './quick-ask-activity-tracker.js'
 import { screenSnapWindowIdentity } from './screen-snap-window-identity.js'
+import { watchSnapSpaces } from './screen-snap-space.js'
 
 export function bootstrapScreenSnap(
   mainWindow: () => BrowserWindow | null,
@@ -156,6 +157,7 @@ export function bootstrapScreenSnap(
     }
   })
   void app.whenReady().then(() => {
+    app.once('before-quit', watchSnapSpaces(controller))
     shortcut.apply(settings)
     powerMonitor.on('lock-screen', closeOnLock)
   })

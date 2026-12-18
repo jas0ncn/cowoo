@@ -357,6 +357,26 @@ it('rejoins fullscreen Spaces on every reveal without activating the main app', 
   manager.dispose()
 })
 
+it('restores chat passively when a Space switch interrupts a pending repick', async () => {
+  const pending = Promise.withResolvers<boolean>()
+  const onScreen = vi
+    .fn<WindowOnScreen>()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue(true)
+  const { manager, panel, overlay, ready } = fixtures(true, onScreen)
+  ready()
+  await vi.waitFor(() => expect(onScreen).toHaveBeenCalledOnce())
+  manager.destroyOverlay()
+  manager.chat(false)
+  pending.resolve(true)
+  await vi.waitFor(() => expect(panel.getBounds().height).toBe(456))
+  expect(panel.isVisible()).toBe(true)
+  expect(panel.focus).not.toHaveBeenCalled()
+  expect(overlay.isDestroyed()).toBe(true)
+  expect(register).not.toHaveBeenCalled()
+  manager.dispose()
+})
+
 it('repairs an off-Space panel before focusing it or intercepting any input', async () => {
   vi.useFakeTimers()
   const onScreen = vi.fn<WindowOnScreen>().mockResolvedValueOnce(false).mockResolvedValue(true)
