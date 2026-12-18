@@ -47,7 +47,13 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
 
   return (
     <div>
-      <div className="flex min-w-0 items-center gap-2">
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-2',
+          // The activity dock scrolls its own list, so keep the agent header pinned while its trace scrolls.
+          !scrollable && 'sticky top-0 z-10 bg-card'
+        )}
+      >
         {identity}
         <Header
           {...(expandable && {
