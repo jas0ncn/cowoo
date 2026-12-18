@@ -12,12 +12,9 @@ import {
   createUserMessage,
   insertMessageRow
 } from '../chat/messages/thread-message-store.js'
+import { AGENT_ROUTE_POLICIES } from '../auth/agent-route-policies.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
-import {
-  CONNECTOR_MUTATING_MCP_TOOLS,
-  CONNECTOR_READONLY_MCP_TOOLS,
-  executeConnectorMcpTool
-} from './connector-mcp-tools.js'
+import { executeConnectorMcpTool } from './connector-mcp-tools.js'
 import { ALWAYS_AUTO_APPROVE_COWOO_TOOLS, buildCowooMcpStdioSpec } from './cowoo-mcp-launcher.js'
 
 const tempDirs: string[] = []
@@ -27,10 +24,8 @@ afterEach(() => {
 })
 
 describe('connector-mcp-tools security gates', () => {
-  it('places only read-only connector tools in autoApproveTools and excludes all 5 mutating tools', () => {
-    for (const tool of CONNECTOR_READONLY_MCP_TOOLS) {
-      expect(ALWAYS_AUTO_APPROVE_COWOO_TOOLS).toContain(tool)
-    }
+  it('exposes only the constant 2-tool MCP bridge and enforces connector gates via route policies', () => {
+    expect(ALWAYS_AUTO_APPROVE_COWOO_TOOLS).toEqual(['send_message', 'cowoo'])
 
     const spec = buildCowooMcpStdioSpec({
       url: 'http://127.0.0.1:4321',
@@ -41,13 +36,28 @@ describe('connector-mcp-tools security gates', () => {
       sourceMessageId: 'm1'
     })
 
-    for (const readonlyTool of CONNECTOR_READONLY_MCP_TOOLS) {
-      expect(spec.autoApproveTools).toContain(readonlyTool)
-      expect(spec.alwaysAutoApproveTools).toContain(readonlyTool)
+    expect(spec.autoApproveTools).toEqual(['send_message', 'cowoo'])
+    expect(spec.alwaysAutoApproveTools).toEqual(['send_message', 'cowoo'])
+
+    const readRoutes = ['GET /api/connectors', 'GET /api/connectors/:provider/setup-guide']
+    for (const route of readRoutes) {
+      expect(AGENT_ROUTE_POLICIES[route]?.effect).toBe('read')
     }
-    for (const mutatingTool of CONNECTOR_MUTATING_MCP_TOOLS) {
-      expect(spec.autoApproveTools).not.toContain(mutatingTool)
-      expect(spec.alwaysAutoApproveTools).not.toContain(mutatingTool)
+
+    const mutatingRoutes = [
+      'POST /api/connectors/:provider/auth-sessions',
+      'POST /api/connectors/:provider/pairing',
+      'POST /api/connectors/:provider/projects/:projectId/connect',
+      'POST /api/connectors/:provider/threads/:threadId/connect',
+      'PATCH /api/connectors/bindings/:bindingId',
+      'DELETE /api/connectors/bindings/:bindingId'
+    ]
+    for (const route of mutatingRoutes) {
+      const policy = AGENT_ROUTE_POLICIES[route]
+      expect(policy?.effect).toBe('mutate')
+      expect(policy?.approval).toBe('always')
+      expect(policy?.disallowCollaborator).toBe(true)
+      expect(policy?.requireHumanTriggered).toBe(true)
     }
   })
 
