@@ -6,6 +6,19 @@ struct HoverTapAreas {
     var work: [CGRect] = []
     var passthrough: [CGRect] = []
 
+    enum Route { case pick, leave, pass }
+    private(set) var lastPick: CGPoint? = nil
+
+    mutating func route(_ point: CGPoint) -> Route {
+        if picks(point) {
+            lastPick = point
+            return .pick
+        }
+        guard lastPick != nil else { return .pass }
+        lastPick = nil
+        return .leave
+    }
+
     func picks(_ point: CGPoint) -> Bool {
         work.contains { $0.contains(point) } && !passthrough.contains { $0.contains(point) }
     }
@@ -34,7 +47,10 @@ final class ScreenHoverTap: @unchecked Sendable {
         else { stop(); return ["active": false] }
         if token != watch { stop() }
         token = watch
-        areas = HoverTapAreas(work: Array(work.prefix(16)), passthrough: Array(exceptions.prefix(4)))
+        areas.work = Array(work.prefix(16))
+        areas.passthrough = Array(exceptions.prefix(4))
+        // A growing panel can cover a stationary pointer without a mouseMoved event.
+        if let last = areas.lastPick { _ = routesToOverlay(last) }
         expires = axNow() + 0.85
         if port != nil || drag != nil { return ["active": true] }
         let types: [CGEventType] = [.mouseMoved, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .scrollWheel]
@@ -74,6 +90,7 @@ final class ScreenHoverTap: @unchecked Sendable {
         if let drag { NSEvent.removeMonitor(drag) }
         drag = nil
         start = nil
+        areas = HoverTapAreas()
         token = 0
         expires = 0
     }
@@ -127,6 +144,15 @@ final class ScreenHoverTap: @unchecked Sendable {
         else { disable() }
     }
 
+    // Quartz event locations and Electron window bounds share global top-left coordinates.
+    private func routesToOverlay(_ point: CGPoint) -> Bool {
+        let route = areas.route(point)
+        if route == .pick { return true }
+        trailingPoint = nil
+        if route == .leave { emit("tapLeave", point: point) }
+        return false
+    }
+
     private func receive(_ type: CGEventType, _ event: CGEvent) -> Bool {
         guard port != nil else { return false }
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput || axNow() >= expires {
@@ -135,12 +161,12 @@ final class ScreenHoverTap: @unchecked Sendable {
         }
         let point = event.location
         if type == .mouseMoved {
-            if areas.picks(point) { hover(point) }
-            else { trailingPoint = nil }
+            if routesToOverlay(point) { hover(point) }
             return false
         }
         if type == .leftMouseDown || type == .scrollWheel {
-            guard areas.picks(point) else { return false }
+            if type == .leftMouseDown { start = nil }
+            guard routesToOverlay(point) else { return false }
             trailingPoint = nil
             if type == .scrollWheel {
                 emit("tapPointer", point: point, phase: "scroll", delta: event.getIntegerValueField(.scrollWheelEventDeltaAxis1))

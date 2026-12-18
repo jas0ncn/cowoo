@@ -12,9 +12,13 @@ import {
   type ScreenSnapRect,
   type ScreenSnapScrollPreview
 } from '@cowoo/shared'
-import { usableWindow, watchSnapRenderer, type SnapWindow } from './screen-snap-native-window.js'
+import {
+  createSnapWindow,
+  usableWindow,
+  watchSnapRenderer,
+  type SnapWindow
+} from './screen-snap-native-window.js'
 import { ScreenSnapScrollToolbar } from './screen-snap-scroll-toolbar.js'
-import { createAuxiliaryWindow } from './auxiliary-window.js'
 import { withScreenSnapDeadline } from './screen-snap-deadline.js'
 import {
   clampScreenRect,
@@ -31,6 +35,7 @@ const CHAT = { width: 396 + 2 * PADDING, height: 416 + 2 * PADDING }
 const WINDOW_READY_MS = 4000
 
 export class ScreenSnapWindowManager {
+  onPanelBoundsChanged?: () => void
   onOverlayPicking?: (active: boolean) => void
   private overlayWindow?: SnapWindow
   private panelWindow?: SnapWindow
@@ -76,6 +81,13 @@ export class ScreenSnapWindowManager {
     return this.panelPending || Boolean(this.panel?.isVisible() && !this.panel.isMinimized())
   }
 
+  getPanelBounds() {
+    const panel = this.panel
+    return panel?.isVisible() && !this.captureSuspended && !this.panelOccluded
+      ? panel.getBounds()
+      : null
+  }
+
   getOverlayBounds() {
     return this.overlay?.getBounds() ?? null
   }
@@ -84,19 +96,8 @@ export class ScreenSnapWindowManager {
     const existing = kind === 'overlay' ? this.overlayWindow : this.panelWindow
     if (existing && !existing.win.isDestroyed()) return existing
     const overlay = kind === 'overlay'
-    const { win, loaded } = createAuxiliaryWindow(
-      overlay ? 'screen-snap-overlay' : 'screen-snap-panel',
-      {
-        focusable: !overlay,
-        movable: !overlay
-      }
-    )
-    const renderer = Promise.withResolvers<void>()
-    const entry: SnapWindow = {
-      win,
-      ready: Promise.all([loaded, renderer.promise]).then(() => {}),
-      rendererReady: renderer.resolve
-    }
+    const entry = createSnapWindow(overlay)
+    const { win } = entry
     const current = () => (overlay ? this.overlayWindow : this.panelWindow) === entry
     const close = () => {
       if (!current() || this.hiding) return
@@ -171,7 +172,7 @@ export class ScreenSnapWindowManager {
         this.panelOccluded = false
         win.setOpacity(1)
         win.setIgnoreMouseEvents(false)
-        win.setBounds(bounds)
+        this.placePanel(win, bounds)
         if (!win.isVisible() || !win.isFocused()) win.show()
         if (!win.isFocused()) win.focus()
         return win.isVisible()
@@ -206,6 +207,7 @@ export class ScreenSnapWindowManager {
           return
         }
         if (!sameScreenRect(clipped, overlay.win.getBounds())) overlay.win.setBounds(clipped)
+        this.panel.setIgnoreMouseEvents(false)
         overlay.win.setIgnoreMouseEvents(false)
         this.onOverlayBoundsChanged()
         this.onOverlayPicking?.(true)
@@ -226,9 +228,15 @@ export class ScreenSnapWindowManager {
     return this.escapeRegistered
   }
 
+  private placePanel(win: BrowserWindow, bounds: Rectangle) {
+    win.setBounds(bounds)
+    this.onPanelBoundsChanged?.()
+  }
+
   setPanelHover(hover: boolean) {
+    const ignore = !hover && !this.escapeRegistered
     if (!this.captureSuspended && !this.panelOccluded)
-      this.panel?.setIgnoreMouseEvents(!hover, { forward: !hover })
+      this.panel?.setIgnoreMouseEvents(ignore, { forward: ignore })
   }
 
   setScrollMode(active: boolean) {
@@ -238,11 +246,10 @@ export class ScreenSnapWindowManager {
   sendScrollPreview(preview: ScreenSnapScrollPreview) {
     const overlay = this.overlay
     if (!overlay || !this.toolbar.active) return
-    const panel = this.panel
-    const visible = panel && panel.isVisible() && !this.panelOccluded
+    const panel = this.getPanelBounds()
     overlay.webContents.send('cowoo:screen-snap-scroll-preview', {
       ...preview,
-      panel: visible ? screenToOverlay(panel.getBounds(), overlay.getBounds()) : undefined
+      panel: panel ? screenToOverlay(panel, overlay.getBounds()) : undefined
     })
   }
 
@@ -260,7 +267,7 @@ export class ScreenSnapWindowManager {
     panel.setIgnoreMouseEvents(!clear)
     if (!clear) return
     this.anchor = clear
-    panel.setBounds(clear)
+    this.placePanel(panel, clear)
   }
 
   destroyOverlay() {
@@ -335,7 +342,7 @@ export class ScreenSnapWindowManager {
       selection && cursor && this.display?.id === currentDisplay.id
         ? computeLockedPanelBounds(selection.rect, cursor, size, area)
         : computeExpandedPanelBounds(this.anchor ?? current, size, area)
-    if (!sameScreenRect(current, bounds)) panel.setBounds(bounds)
+    if (!sameScreenRect(current, bounds)) this.placePanel(panel, bounds)
   }
 
   async hideForCapture() {

@@ -79,6 +79,7 @@ export function createWebScreenSnapShim(): {
         }),
       onState: states.on,
       onDisplay: noListener,
+      onHoverClear: noListener,
       onDepth: depths.on,
       onLanguage: noListener,
       onFocusThread: navigation.onFocusThread,

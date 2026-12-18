@@ -49,6 +49,7 @@ export interface ScreenSnapBridge {
   onState(listener: (state: ScreenSnapSessionState) => void): () => void
   onScrollPreview(listener: (preview: ScreenSnapScrollPreview) => void): () => void
   onDisplay(listener: () => void): () => void
+  onHoverClear(listener: () => void): () => void
   stepDepth(delta: number): Promise<void>
   setDraftPresent(present: boolean): Promise<void>
   panelHover(hover: boolean): Promise<void>

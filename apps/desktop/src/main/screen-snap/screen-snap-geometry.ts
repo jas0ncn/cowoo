@@ -4,6 +4,15 @@ import type { ScreenSnapRect } from '@cowoo/shared'
 const MARGIN = 16
 const GAP = 12
 
+export function containsScreenPoint(rect: Rectangle, point: Point) {
+  return (
+    point.x >= rect.x &&
+    point.x < rect.x + rect.width &&
+    point.y >= rect.y &&
+    point.y < rect.y + rect.height
+  )
+}
+
 export function computeExpandedPanelBounds(anchor: Point, size: Size, area: Rectangle): Rectangle {
   const width = Math.round(Math.min(size.width, area.width - 2 * MARGIN))
   const height = Math.round(Math.min(size.height, area.height - 2 * MARGIN))

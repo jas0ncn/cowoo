@@ -51,8 +51,10 @@ export function useScreenSnapHover({
         hit(point)
     }
     const off = api?.onDisplay(reset)
+    const offClear = api?.onHoverClear(reset)
     return () => {
       off?.()
+      offClear?.()
       reset()
     }
   }, [api, enabled, bounds?.x, bounds?.y, bounds?.width, bounds?.height, startX, startY])

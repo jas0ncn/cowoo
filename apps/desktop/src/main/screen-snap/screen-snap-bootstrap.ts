@@ -56,7 +56,8 @@ export function bootstrapScreenSnap(
   )
   const desktopClick = new ScreenSnapDesktopClick(inspector, controller)
   const guide = new TccPermissionGuide(() => inspector.checkPermissions())
-  const tap = new ScreenSnapHoverTap(windows, () => guide.window)
+  const tap = new ScreenSnapHoverTap(windows, () => guide.window, controller.clearHover)
+  windows.onPanelBoundsChanged = () => tap.refreshBounds?.()
   windows.onOverlayPicking = (active) => tap.present(active, controller.getState())
 
   const activity = new QuickAskActivityTracker((recentSessions) =>

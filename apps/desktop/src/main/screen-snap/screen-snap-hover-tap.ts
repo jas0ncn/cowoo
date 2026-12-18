@@ -1,5 +1,6 @@
 import { screen, type BrowserWindow } from 'electron'
 import type { ScreenSnapSessionState } from '@cowoo/shared'
+import { containsScreenPoint } from './screen-snap-geometry.js'
 import { MacScreenHelperClient } from './mac-screen-helper-client.js'
 import type { ScreenSnapWindowManager } from './screen-snap-window-manager.js'
 
@@ -14,11 +15,13 @@ export class ScreenSnapHoverTap {
   private picking = false
   private failed = false
   private generation = 0
+  refreshBounds?: () => void
   private end?: () => void
 
   constructor(
     private readonly windows: Pick<ScreenSnapWindowManager, 'overlay' | 'panel'>,
     private readonly guide: () => BrowserWindow | null | undefined,
+    private readonly clearHover: () => void,
     private readonly create: () => Client = () => new MacScreenHelperClient()
   ) {}
 
@@ -90,13 +93,13 @@ export class ScreenSnapHoverTap {
         !visible(panel)
       )
         return failed()
+      if (dirty) {
+        dirty = false
+        return void refresh()
+      }
       if (!armed && !dragging) {
         overlay.setIgnoreMouseEvents(true)
         armed = true
-      }
-      if (dirty) {
-        dirty = false
-        void refresh()
       }
     }
     client.onTapEvent = (data) => {
@@ -110,6 +113,22 @@ export class ScreenSnapHoverTap {
         !Number.isFinite(data.y)
       )
         return
+      if (data.event === 'tapLeave') return this.clearHover()
+      // Geometry may have changed since the native tap queued this event.
+      const global = { x: data.x, y: data.y }
+      const guide = this.guide()
+      if (
+        !dragging &&
+        !(origin && data.phase === 'drag') &&
+        (containsScreenPoint(panel.getBounds(), global) ||
+          (visible(guide) && containsScreenPoint(guide.getBounds(), global)))
+      ) {
+        if (origin && data.phase === 'up') {
+          origin = undefined
+          overlay.webContents.send('cowoo:screen-snap-display')
+        }
+        return this.clearHover()
+      }
       const box = overlay.getBounds()
       const point = { x: Math.round(data.x - box.x), y: Math.round(data.y - box.y) }
       if (!origin && (point.x < 0 || point.y < 0 || point.x >= box.width || point.y >= box.height))
@@ -143,11 +162,13 @@ export class ScreenSnapHoverTap {
     const reposition = () => {
       void refresh()
     }
+    this.refreshBounds = reposition
     panel.on('move', reposition)
     panel.on('resize', reposition)
     this.end = () => {
       ++this.generation
       this.end = undefined
+      this.refreshBounds = undefined
       clearInterval(interval)
       if (!panel.isDestroyed()) {
         panel.removeListener('move', reposition)

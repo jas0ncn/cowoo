@@ -77,6 +77,7 @@ function setup(
   const getOverlayBounds = vi.fn(() => bounds)
   const windows: ScreenSnapWindows = {
     getOverlayBounds,
+    getPanelBounds: vi.fn(() => null),
     hasOpenPanel: vi.fn(() => true),
     showPicker: vi.fn(() => {
       controller.syncOverlayBounds()
@@ -798,4 +799,70 @@ it('discards pending hover results when reopening the picker at the same point',
   } finally {
     controller.dispose()
   }
+})
+
+it('keeps a locked selection when the panel covers a preview or receives a click', async () => {
+  vi.useFakeTimers()
+  const { controller, windows, inspector } = setup({ ...display.bounds, y: 37 })
+  const point = { x: 100, y: 63 }
+  await controller.pick()
+  await controller.lock({ point })
+  const { stage, selection } = controller.getState()
+  expect(stage).toBeTruthy()
+  const sample = await controller.hover(point)
+  expect(sample).toBeTruthy()
+  vi.mocked(inspector.hitTest).mockClear()
+  vi.mocked(windows.getPanelBounds).mockReturnValue({ ...cursor, width: 380, height: 144 })
+  await vi.advanceTimersByTimeAsync(150)
+  expect(
+    vi
+      .mocked(windows.send)
+      .mock.calls.filter(([channel]) => channel === 'cowoo:screen-snap-hover-clear')
+  ).toHaveLength(1)
+  expect(await controller.hover({ ...point, x: 99 })).toBeNull()
+  await controller.lock({ point, sample: sample!.id })
+  await controller.lock({ point: { ...point, x: 99 } })
+  expect(inspector.hitTest).not.toHaveBeenCalled()
+  expect(controller.getState()).toMatchObject({ mode: 'locked', stage, selection, busy: false })
+  expect(windows.hide).not.toHaveBeenCalled()
+  vi.mocked(windows.getPanelBounds).mockReturnValue(null)
+  expect(await controller.hover(point)).toBeTruthy()
+  controller.dispose()
+})
+
+it.each(['enter', 'leave'] as const)(
+  'discards a late hit on panel %s without restoring a stale preview',
+  async (action) => {
+    const { controller, windows, inspector } = setup()
+    await controller.pick()
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof inspector.hitTest>>>()
+    vi.mocked(inspector.hitTest).mockReturnValueOnce(pending.promise)
+    const hover = controller.hover({ x: 100, y: 100 })
+    if (action === 'enter')
+      vi.mocked(windows.getPanelBounds).mockReturnValue({ ...cursor, width: 500, height: 108 })
+    else controller.clearHover()
+    pending.resolve({ candidates: [candidate], blockedSelf: true })
+    expect(await hover).toBeNull()
+    expect(windows.send).toHaveBeenCalledWith('cowoo:screen-snap-hover-clear', undefined)
+    expect(controller.getState().pointerOverSelf).toBeFalsy()
+    controller.dispose()
+  }
+)
+
+it('rejects stale panel points and drag origins even when the live cursor is outside', async () => {
+  const { controller, windows, inspector } = setup()
+  await controller.pick(true)
+  vi.mocked(windows.getPanelBounds).mockReturnValue({
+    ...cursor,
+    x: cursor.x + 1,
+    width: 380,
+    height: 144
+  })
+  const point = { x: 101, y: 100 }
+  expect(await controller.hover(point)).toBeNull()
+  await controller.lock({ point })
+  await controller.setMarqueeRect({ ...point, width: 20, height: 30 }, point)
+  expect(inspector.hitTest).not.toHaveBeenCalled()
+  expect(controller.getState().mode).toBe('repicking')
+  controller.dispose()
 })

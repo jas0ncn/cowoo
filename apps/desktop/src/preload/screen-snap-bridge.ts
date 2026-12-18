@@ -22,6 +22,7 @@ export const screenSnapBridge: ScreenSnapBridge = {
   onState: (listener) => on('screen-snap-state', listener),
   onScrollPreview: (listener) => on('screen-snap-scroll-preview', listener),
   onDisplay: (listener) => on('screen-snap-display', listener),
+  onHoverClear: (listener) => on('screen-snap-hover-clear', listener),
   stepDepth: (delta) => invoke('screen-snap-step-depth', delta),
   setDraftPresent: (present) => invoke('screen-snap-draft-present', present),
   panelHover: (hover) => invoke('screen-snap-panel-hover', hover),

@@ -37,12 +37,14 @@ function fixture(available = true) {
     dispose: vi.fn(),
     onTapEvent: undefined as ((data: Record<string, unknown>) => void) | undefined
   }
+  const clearHover = vi.fn()
   const tap = new ScreenSnapHoverTap(
     { overlay: overlay as unknown as BrowserWindow, panel: panel as unknown as BrowserWindow },
     () => guide as unknown as BrowserWindow,
+    clearHover,
     () => client
   )
-  return { tap, client, panel, overlay, guide }
+  return { tap, client, panel, overlay, guide, clearHover }
 }
 
 beforeEach(() => vi.useFakeTimers())
@@ -128,3 +130,45 @@ it('never makes a window transparent when the tap cannot be created', async () =
   expect(overlay.setIgnoreMouseEvents).not.toHaveBeenCalledWith(true)
   expect(client.dispose).toHaveBeenCalledOnce()
 })
+
+it.each(['picking', 'locked', 'repicking'] as const)(
+  'protects the live panel in %s even before the helper catches up',
+  async (mode) => {
+    const { tap, client, panel, overlay, clearHover } = fixture()
+    panel.getBounds.mockReturnValue({ x: -600, y: 37, width: 380, height: 108 })
+    tap.present(true, { ...active, mode })
+    await vi.advanceTimersByTimeAsync(0)
+    const point = { watch: 1, x: -500, y: 165 }
+    const emit = client.onTapEvent!
+    emit({ ...point, event: 'tapHover' })
+    expect(overlay.webContents.sendInputEvent).toHaveBeenCalledOnce()
+    emit({ ...point, event: 'tapLeave', watch: 0 })
+    expect(clearHover).not.toHaveBeenCalled()
+    emit({ ...point, event: 'tapLeave' })
+    expect(clearHover).toHaveBeenCalledOnce()
+    const pending = Promise.withResolvers<unknown>()
+    client.request.mockReturnValueOnce(pending.promise)
+    panel.getBounds.mockReturnValue({ ...panel.getBounds(), height: 144 })
+    panel.emit('resize')
+    expect(client.request.mock.calls.at(-1)![1]).toMatchObject({
+      passthroughRects: [panel.getBounds(), expect.anything()]
+    })
+    emit({ ...point, event: 'tapHover' })
+    for (const phase of ['down', 'up', 'scroll'])
+      emit({ ...point, event: 'tapPointer', phase, deltaY: 1 })
+    expect(overlay.webContents.sendInputEvent).toHaveBeenCalledOnce()
+    expect(overlay.webContents.send).not.toHaveBeenCalled()
+    panel.getBounds.mockReturnValue({ ...panel.getBounds(), x: -850 })
+    panel.emit('move')
+    emit({ ...point, event: 'tapHover', x: -850, y: 37 })
+    expect(overlay.webContents.sendInputEvent).toHaveBeenCalledOnce()
+    pending.resolve({ active: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.request.mock.calls.at(-1)![1]).toMatchObject({
+      passthroughRects: [panel.getBounds(), expect.anything()]
+    })
+    emit({ ...point, event: 'tapHover', x: -470 })
+    expect(overlay.webContents.sendInputEvent).toHaveBeenCalledTimes(2)
+    tap.present(false, active)
+  }
+)

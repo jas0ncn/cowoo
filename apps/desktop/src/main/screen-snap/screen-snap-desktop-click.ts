@@ -1,16 +1,8 @@
-import { screen, type BrowserWindow, type Point, type Rectangle } from 'electron'
+import { screen, type BrowserWindow, type Point } from 'electron'
 import type { ScreenInspectorAdapter } from './screen-inspector.js'
 import type { ScreenSnapController } from './screen-snap-controller.js'
 import { withScreenSnapDeadline } from './screen-snap-deadline.js'
-
-function contains(rect: Rectangle, point: Point) {
-  return (
-    point.x >= rect.x &&
-    point.x < rect.x + rect.width &&
-    point.y >= rect.y &&
-    point.y < rect.y + rect.height
-  )
-}
+import { containsScreenPoint } from './screen-snap-geometry.js'
 
 export class ScreenSnapDesktopClick {
   private panel?: BrowserWindow
@@ -60,7 +52,7 @@ export class ScreenSnapDesktopClick {
       panel &&
       !panel.isDestroyed() &&
       panel.isVisible() &&
-      !contains(panel.getBounds(), point)
+      !containsScreenPoint(panel.getBounds(), point)
     )
   }
 
@@ -70,7 +62,7 @@ export class ScreenSnapDesktopClick {
     const revision = this.revision
     const point = screen.getCursorScreenPoint()
     const display = screen.getDisplayNearestPoint(point)
-    if (!contains(display.workArea, point) || !this.canDismiss(revision, point)) return
+    if (!containsScreenPoint(display.workArea, point) || !this.canDismiss(revision, point)) return
     this.timer = setTimeout(async () => {
       if (!this.canDismiss(revision, point) || this.panel?.isFocused()) return
       const hit = await withScreenSnapDeadline(

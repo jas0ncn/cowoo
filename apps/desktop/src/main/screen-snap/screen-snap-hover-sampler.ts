@@ -1,5 +1,13 @@
-import { overlayToScreen, type ScreenSnapCandidate, type ScreenSnapRect } from '@cowoo/shared'
-import type { Display, Point } from 'electron'
+import {
+  overlayToScreen,
+  type ScreenSnapCandidate,
+  type ScreenSnapLock,
+  type ScreenSnapRect
+} from '@cowoo/shared'
+import type { Point } from 'electron'
+import type { ScreenSnapDisplayTracker } from './screen-snap-display-tracker.js'
+import type { ScreenSnapWindows } from './screen-snap-native-window.js'
+import { containsScreenPoint } from './screen-snap-geometry.js'
 import type { ScreenInspectorAdapter } from './screen-inspector.js'
 import { withScreenSnapDeadline } from './screen-snap-deadline.js'
 
@@ -11,14 +19,49 @@ export class ScreenSnapHoverSampler {
   private defaultDepth = 0
   private last = 0
 
-  constructor(private readonly inspector: ScreenInspectorAdapter) {}
+  private previewActive = false
 
-  clear() {
+  constructor(
+    private readonly inspector: ScreenInspectorAdapter,
+    private readonly windows: ScreenSnapWindows,
+    private readonly display: ScreenSnapDisplayTracker,
+    private readonly clearSelf: () => void
+  ) {}
+
+  leave() {
+    this.reset()
+    this.clearSelf()
+    this.windows.send('cowoo:screen-snap-hover-clear', undefined)
+  }
+
+  private covered(...points: Point[]) {
+    const panel = this.windows.getPanelBounds()
+    if (!panel || !points.some((point) => containsScreenPoint(panel, point))) return false
+    this.leave()
+    return true
+  }
+
+  checkPointer() {
+    if (this.previewActive) this.covered(this.display.cursor)
+  }
+
+  blocksSelection(request: ScreenSnapLock, bounds: ScreenSnapRect, cursor: Point) {
+    if (request.region)
+      return !!request.start && this.covered(overlayToScreen(request.start, bounds))
+    return this.covered(cursor, request.point ? overlayToScreen(request.point, bounds) : cursor)
+  }
+
+  private reset() {
+    this.previewActive = false
     this.last = 0
     ++this.revision
     ++this.sampleId
     this.pending = undefined
     this.candidates = []
+  }
+
+  clear() {
+    this.reset()
     this.inspector.clearCache?.()
   }
 
@@ -30,25 +73,16 @@ export class ScreenSnapHoverSampler {
     return this.candidates.some((candidate) => candidate.pid === pid)
   }
 
-  async sample(
-    point: Point,
-    cursor: Point,
-    bounds: ScreenSnapRect,
-    display: Display,
-    windowOnly: boolean
-  ) {
+  async sample(point: Point, bounds: ScreenSnapRect, windowOnly: boolean) {
+    const { current: display, cursor } = this.display
+    const absolute = overlayToScreen(point, bounds)
+    if (!display || this.covered(cursor, absolute)) return null
     const revision = this.revision
     const now = Date.now()
     if (this.pending === revision || now - this.last < 20) return null
-    const absolute = overlayToScreen(point, bounds)
     if (Math.hypot(cursor.x - absolute.x, cursor.y - absolute.y) > 60) return null
-    if (
-      cursor.x < bounds.x ||
-      cursor.y < bounds.y ||
-      cursor.x >= bounds.x + bounds.width ||
-      cursor.y >= bounds.y + bounds.height
-    )
-      return null
+    if (!containsScreenPoint(bounds, cursor)) return null
+    this.previewActive = true
     this.last = now
     this.pending = revision
     try {
@@ -58,7 +92,7 @@ export class ScreenSnapHoverSampler {
         this.inspector.hitTest(cursor, display, windowOnly),
         2200
       )
-      if (revision !== this.revision) return null
+      if (revision !== this.revision || this.covered(cursor, this.display.cursor)) return null
       this.candidates = hit.candidates
       this.defaultDepth = hit.defaultIndex ?? 0
       return { ...hit, id: ++this.sampleId, bounds }

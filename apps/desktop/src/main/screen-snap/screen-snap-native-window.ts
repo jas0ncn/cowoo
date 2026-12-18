@@ -1,10 +1,27 @@
 import type { BrowserWindow } from 'electron'
+import { createAuxiliaryWindow } from './auxiliary-window.js'
 import type { ScreenSnapWindowManager } from './screen-snap-window-manager.js'
 
 export type SnapWindow = {
   win: BrowserWindow
   ready: Promise<void>
   rendererReady(): void
+}
+
+export function createSnapWindow(overlay: boolean): SnapWindow {
+  const { win, loaded } = createAuxiliaryWindow(
+    overlay ? 'screen-snap-overlay' : 'screen-snap-panel',
+    {
+      focusable: !overlay,
+      movable: !overlay
+    }
+  )
+  const renderer = Promise.withResolvers<void>()
+  return {
+    win,
+    ready: Promise.all([loaded, renderer.promise]).then(() => {}),
+    rendererReady: renderer.resolve
+  }
 }
 
 export function usableWindow(entry?: SnapWindow) {
@@ -26,6 +43,7 @@ export function watchSnapRenderer(win: BrowserWindow, discard: () => void) {
 
 export type ScreenSnapWindows = Pick<
   ScreenSnapWindowManager,
+  | 'getPanelBounds'
   | 'getOverlayBounds'
   | 'hasOpenPanel'
   | 'showPicker'

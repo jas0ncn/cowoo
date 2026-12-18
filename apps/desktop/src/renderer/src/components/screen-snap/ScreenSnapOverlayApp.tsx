@@ -61,6 +61,8 @@ export function ScreenSnapOverlayApp() {
     return api?.onDisplay(reset)
   }, [api, picking, bounds?.x, bounds?.y, bounds?.width, bounds?.height])
 
+  useEffect(() => api?.onHoverClear(() => setCursor(null)), [api])
+
   function move(event: PointerEvent<HTMLElement>) {
     if (!api || !drawing || state?.busy || state?.submitting) return
     const point = windowPoint(event)

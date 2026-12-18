@@ -293,3 +293,26 @@ it('sends previews only to the scrolling overlay and accounts for the panel posi
     manager.dispose()
   }
 })
+
+it('publishes programmatic panel bounds immediately and keeps the padded frame interactive while picking', async () => {
+  const { manager, panel, overlay, ready } = fixtures()
+  ready()
+  await vi.waitFor(() => expect(overlay.isVisible()).toBe(true))
+  const changed = vi.fn(() => manager.getPanelBounds())
+  manager.onPanelBoundsChanged = changed
+  manager.lock(
+    display,
+    { appName: 'Preview', mode: 'element', rect: { x: 180, y: 130, width: 200, height: 50 } },
+    point
+  )
+  await vi.waitFor(() => expect(changed).toHaveReturnedWith(panel.getBounds()))
+  expect(panel.getBounds().height).toBe(144)
+  manager.fitContent(310)
+  expect(changed).toHaveLastReturnedWith({ ...panel.getBounds(), height: 310 })
+  manager.setPanelHover(false)
+  expect(panel.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false, { forward: false })
+  manager.releaseOverlay()
+  manager.setPanelHover(false)
+  expect(panel.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
+  manager.dispose()
+})

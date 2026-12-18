@@ -636,6 +636,12 @@ state releases the overlay and cancels active capture without interrupting
 daemon turns. The panel must be visible and a global Escape shortcut registered
 before the overlay can take input.
 
+The native event tap excludes the full panel frame, including transparent
+margins, using global screen coordinates. Moving or resizing the panel refreshes
+the exclusion. Entering it clears queued previews and invalidates in-flight
+hit tests. Main rechecks the live frame before forwarding input and after
+asynchronous sampling, including when the native tap is unavailable.
+
 The locked overlay stays interactive beneath the panel. It tracks hover and
 display changes independently of the staged attachment. Only a new successful
 capture replaces that attachment. Main tracks whether the composer has text.

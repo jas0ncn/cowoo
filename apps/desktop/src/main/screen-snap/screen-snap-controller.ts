@@ -54,7 +54,9 @@ export class ScreenSnapController {
   ) {
     this.state = initialScreenSnapState(inspector.checkPermissions())
     this.display = new ScreenSnapDisplayTracker(screen)
-    this.sampler = new ScreenSnapHoverSampler(inspector)
+    this.sampler = new ScreenSnapHoverSampler(inspector, windows, this.display, () => {
+      if (this.state.pointerOverSelf) this.update({ pointerOverSelf: false })
+    })
     this.resolver = new ScreenSnapSelectionResolver(
       inspector,
       this.sampler,
@@ -102,8 +104,11 @@ export class ScreenSnapController {
     return this.state.permissions.accessibility || canCaptureScreen(this.state.permissions)
   }
 
+  clearHover = () => this.sampler.leave()
+
   syncOverlayBounds() {
     if (!this.isPicking() || !this.canPick()) return null
+    this.sampler.checkPointer()
     const bounds = this.windows.getOverlayBounds()
     if (!sameScreenRect(bounds, this.state.overlayBounds)) {
       const sample = bounds && this.state.mode !== 'locked' && !this.state.marqueeState
@@ -170,17 +175,11 @@ export class ScreenSnapController {
   }
 
   async hover(point: Point) {
-    if (!this.display.current || !this.isPicking() || this.state.busy || this.marquee) return null
+    if (this.state.busy || this.marquee) return null
     const bounds = this.syncOverlayBounds()
     if (!bounds) return null
     const revision = this.generation
-    const hit = await this.sampler.sample(
-      point,
-      this.display.cursor,
-      bounds,
-      this.display.current,
-      Boolean(this.state.marqueeState)
-    )
+    const hit = await this.sampler.sample(point, bounds, Boolean(this.state.marqueeState))
     if (revision !== this.generation || !hit) return null
     if (hit.blockedSelf !== this.state.pointerOverSelf)
       this.update({ pointerOverSelf: hit.blockedSelf })
@@ -193,6 +192,7 @@ export class ScreenSnapController {
     const bounds = this.syncOverlayBounds()
     if (!bounds) return
     const cursor = this.display.cursor
+    if (!this.marquee && this.sampler.blocksSelection(request, bounds, cursor)) return
     const revision = ++this.generation
     const isCurrent = () => this.generation === revision
     this.update({ busy: true, issue: null })
