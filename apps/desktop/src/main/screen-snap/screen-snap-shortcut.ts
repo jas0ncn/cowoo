@@ -26,7 +26,7 @@ export class ScreenSnapShortcut {
     }
   }
 
-  apply(settings: ScreenSnapSettings, onConflictClick?: () => void) {
+  apply(settings: ScreenSnapSettings) {
     this.release()
     if (!settings.enabled || this.recording || process.platform !== 'darwin') return
     const failure = this.reserve(settings.shortcut)
@@ -36,9 +36,11 @@ export class ScreenSnapShortcut {
       return
     }
     this.status = failure
+  }
+
+  notifyConflict(settings: ScreenSnapSettings, onConflictClick: () => void) {
     if (
-      failure === 'conflict' &&
-      onConflictClick &&
+      this.status === 'conflict' &&
       !this.warned.has(settings.shortcut) &&
       Notification.isSupported()
     ) {

@@ -154,7 +154,7 @@ export function bootstrapScreenSnap(
     }
   })
   void app.whenReady().then(() => {
-    shortcut.apply(settings, link.openShortcutSettings)
+    shortcut.apply(settings)
     powerMonitor.on('lock-screen', closeOnLock)
   })
   function closeOnLock() {
@@ -175,5 +175,10 @@ export function bootstrapScreenSnap(
     win.webContents.on('did-start-loading', stopRecording)
     win.once('closed', stopRecording)
   }
-  return { ...settingsApi, attachMainWindow }
+  // Register at app readiness, but wait for the main renderer's saved locale to notify.
+  return {
+    ...settingsApi,
+    attachMainWindow,
+    notifyShortcutConflict: () => shortcut.notifyConflict(settings, link.openShortcutSettings)
+  }
 }

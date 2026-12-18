@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_SCREEN_SNAP_SHORTCUT, ScreenSnapSettingsSchema } from '@cowoo/shared'
 import { recordedAccelerator } from '../../shared/screen-snap-accelerator.js'
+import { setMainUiLanguage } from '../i18n/main-i18n.js'
+import chinese from '../../shared/i18n/locales/zh-CN.json'
 import { ScreenSnapShortcut } from './screen-snap-shortcut.js'
 
 const callbacks = vi.hoisted(() => new Map<string, () => void>())
-const notice = vi.hoisted(() => ({ show: vi.fn(), once: vi.fn() }))
+const notice = vi.hoisted(() => ({ created: vi.fn(), show: vi.fn(), once: vi.fn() }))
 vi.mock('electron', () => ({
-  app: { getName: () => 'Cowoo' },
+  app: { getName: () => 'Cowoo', getLocale: () => 'zh-CN' },
   Notification: class {
+    constructor(options: unknown) {
+      notice.created(options)
+    }
     static isSupported = () => true
     show = notice.show
     once = notice.once
@@ -118,12 +123,20 @@ it('allows changing a saved shortcut taken by another app while disabled', () =>
   expect([...callbacks.keys()]).toEqual([custom.shortcut])
 })
 
-it('opens settings only on a click and warns once per conflicting shortcut', () => {
+it('registers immediately but notifies once in the initialized UI language and navigates on click', async () => {
   callbacks.set(settings.shortcut, vi.fn())
   const navigate = vi.fn()
   const shortcut = new ScreenSnapShortcut(vi.fn())
-  shortcut.apply(settings, navigate)
-  shortcut.apply(settings, navigate)
+  shortcut.apply(settings)
+  expect(shortcut.getStatus()).toBe('conflict')
+  expect(notice.created).not.toHaveBeenCalled()
+  await setMainUiLanguage('system')
+  shortcut.notifyConflict(settings, navigate)
+  shortcut.notifyConflict(settings, navigate)
+  expect(notice.created).toHaveBeenCalledExactlyOnceWith({
+    title: 'Cowoo',
+    body: chinese.screenSnap.conflict
+  })
   expect(notice.show).toHaveBeenCalledOnce()
   expect(navigate).not.toHaveBeenCalled()
   expect(notice.once).toHaveBeenCalledExactlyOnceWith('click', navigate)

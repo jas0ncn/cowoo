@@ -606,7 +606,8 @@ The introduction and shortcut conflict notification target the `screenSnap`
 section. Preload buffers navigation until React subscribes. A pending capability
 check preserves the shortcut highlight request, while an unsupported platform
 falls back to Appearance and clears it. Only the active settings page polls
-for permission changes.
+for permission changes. Main registers the shortcut at startup and waits for
+the main renderer to apply its UI language before notifying about conflicts.
 
 Main persists `introSeen` and `everUsed` in `userData/screen-snap-settings.json`.
 A saved target or dismissed accessibility banner implies prior use in legacy

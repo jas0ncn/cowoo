@@ -83,7 +83,7 @@ const usageStatistics = new UsageStatistics(
 )
 
 let mainWindow: BrowserWindow | null = null
-const { attachMainWindow: attachSnapMainWindow } = bootstrapScreenSnap(
+const { attachMainWindow: attachSnapMainWindow, notifyShortcutConflict } = bootstrapScreenSnap(
   () => mainWindow,
   () => mainWindow ?? createMainWindow()
 )
@@ -286,12 +286,13 @@ ipcMain.handle(
   }
 )
 
-ipcMain.handle('cowoo:set-language', async (_event, rawLanguage: unknown) => {
+ipcMain.handle('cowoo:set-language', async (event, rawLanguage: unknown) => {
   const parsed = UiLanguageSchema.safeParse(rawLanguage)
   if (!parsed.success) {
     return 'en'
   }
   const activeLocale = await setMainUiLanguage(parsed.data)
+  if (event.sender === mainWindow?.webContents) notifyShortcutConflict()
   applyAppMenu()
   broadcastToDesktopWindows('cowoo:language-changed', activeLocale)
   return activeLocale
