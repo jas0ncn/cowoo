@@ -19,7 +19,13 @@ export function registerAutomationRoutes(
   const { store, scheduler, broadcast } = deps
 
   app.get('/api/automations', (c) => {
-    const projectId = c.req.query('projectId') || undefined
+    const principal = c.get('principal')
+    const allProjects = c.req.query('allProjects') === 'true'
+    const projectId =
+      c.req.query('projectId') ||
+      (principal?.kind === 'agent_turn' && !allProjects
+        ? principal.grant.caller.projectId
+        : undefined)
     const agentId = c.req.query('agentId') || undefined
     return c.json({ automations: store.list(projectId, agentId) })
   })
@@ -27,7 +33,12 @@ export function registerAutomationRoutes(
   app.post('/api/automations', async (c) => {
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
-    const parsed = CreateAutomationInputSchema.safeParse(body.data)
+    const principal = c.get('principal')
+    const parsed = CreateAutomationInputSchema.safeParse(
+      principal?.kind === 'agent_turn'
+        ? { ...body.data, projectId: principal.grant.caller.projectId }
+        : body.data
+    )
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
       const automation = store.create(parsed.data)
@@ -39,12 +50,20 @@ export function registerAutomationRoutes(
   })
 
   app.patch('/api/automations/:automationId', async (c) => {
+    const automationId = c.req.param('automationId')
+    const principal = c.get('principal')
+    if (principal?.kind === 'agent_turn') {
+      const existing = store.get(automationId)
+      if (!existing || existing.projectId !== principal.grant.caller.projectId) {
+        return c.json({ error: 'Automation not found' }, 404)
+      }
+    }
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
     const parsed = UpdateAutomationInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      const automation = store.update(c.req.param('automationId'), parsed.data)
+      const automation = store.update(automationId, parsed.data)
       if (!automation) return c.json({ error: 'Automation not found' }, 404)
       broadcast({ kind: 'automation_updated', automation })
       return c.json({ automation })
@@ -55,6 +74,13 @@ export function registerAutomationRoutes(
 
   app.delete('/api/automations/:automationId', (c) => {
     const automationId = c.req.param('automationId')
+    const principal = c.get('principal')
+    if (principal?.kind === 'agent_turn') {
+      const existing = store.get(automationId)
+      if (!existing || existing.projectId !== principal.grant.caller.projectId) {
+        return c.json({ error: 'Automation not found' }, 404)
+      }
+    }
     if (!store.delete(automationId)) {
       return c.json({ error: 'Automation not found' }, 404)
     }
@@ -63,8 +89,16 @@ export function registerAutomationRoutes(
   })
 
   app.post('/api/automations/:automationId/run', (c) => {
+    const automationId = c.req.param('automationId')
+    const principal = c.get('principal')
+    if (principal?.kind === 'agent_turn') {
+      const existing = store.get(automationId)
+      if (!existing || existing.projectId !== principal.grant.caller.projectId) {
+        return c.json({ error: 'Automation not found' }, 404)
+      }
+    }
     try {
-      const result = scheduler.runNow(c.req.param('automationId'))
+      const result = scheduler.runNow(automationId)
       return c.json(result, 202)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

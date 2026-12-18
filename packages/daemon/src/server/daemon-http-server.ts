@@ -39,6 +39,7 @@ import type { DaemonLogWriter } from './daemon-log.js'
 import { describeOperationalEvent } from './daemon-operational-events.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
+import { registerAgentRestRoutes } from './daemon-agent-capability-routes.js'
 import { registerMcpRoutes } from './daemon-mcp-routes.js'
 import {
   generateDaemonToken,
@@ -276,22 +277,20 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     liveWatcher: sessionLiveWatcher,
     settingsStore: externalSessionSettingsStore
   })
-  registerMcpRoutes(app, {
+  const agentRestDeps = {
     ...buildMcpTurnHooks(turnRunner),
-    db: database.db,
-    paths,
-    repository,
-    memoryStore,
+    ...sharedRuntimeDeps,
     ...growth.mcpDeps,
     automationStore,
     connectorManager,
-    requestLocalApproval: (params) => turnRunner.requestLocalApproval(params),
+    requestLocalApproval: (params: Parameters<typeof turnRunner.requestLocalApproval>[0]) =>
+      turnRunner.requestLocalApproval(params),
     browserStore,
     browserBridge,
-    sessionContextService,
-    log: options.log,
-    broadcast
-  })
+    sessionContextService
+  }
+  registerAgentRestRoutes(app, agentRestDeps)
+  registerMcpRoutes(app, agentRestDeps)
 
   const server = serve({
     fetch: app.fetch,

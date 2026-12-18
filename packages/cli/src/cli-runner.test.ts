@@ -1,0 +1,154 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { CLI_EXIT_CODES, CliAuthError, resolveDaemonConnection, runCowooCli } from './index.js'
+
+const tempDirs: string[] = []
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+})
+
+const mockHelpFetch: typeof fetch = async () =>
+  new Response(JSON.stringify({ capabilities: ['status.health', 'thread.send'] }), {
+    status: 200
+  })
+
+describe('@cowoo/cli', () => {
+  it('enforces the no-fallback rule when COWOO_TURN_TOKEN is set', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cowoo-cli-home-'))
+    tempDirs.push(home)
+    writeFileSync(
+      join(home, 'daemon.json'),
+      JSON.stringify({
+        pid: process.pid,
+        host: '127.0.0.1',
+        port: 4321,
+        token: 'master-secret-token-1234',
+        startedAt: Date.now(),
+        appVersion: '0.0.1'
+      })
+    )
+
+    // Without COWOO_DAEMON_URL, must throw instead of falling back to daemon.json.
+    expect(() =>
+      resolveDaemonConnection({
+        COWOO_HOME: home,
+        COWOO_TURN_TOKEN: 'turn-secret'
+      })
+    ).toThrow(CliAuthError)
+
+    // With COWOO_DAEMON_URL, uses agent_turn mode and never reads master-secret.
+    expect(
+      resolveDaemonConnection({
+        COWOO_HOME: home,
+        COWOO_TURN_TOKEN: 'turn-secret',
+        COWOO_DAEMON_URL: 'http://127.0.0.1:9999/'
+      })
+    ).toEqual({
+      baseUrl: 'http://127.0.0.1:9999',
+      token: 'turn-secret',
+      mode: 'agent_turn'
+    })
+
+    // Without COWOO_TURN_TOKEN, resolves master daemon.json.
+    expect(resolveDaemonConnection({ COWOO_HOME: home })).toEqual({
+      baseUrl: 'http://127.0.0.1:4321',
+      token: 'master-secret-token-1234',
+      mode: 'master'
+    })
+  })
+
+  it('filters --help dynamically using /api/cli/context capabilities', async () => {
+    let stdout = ''
+    let stderr = ''
+
+    const code = await runCowooCli(
+      ['--help'],
+      {
+        stdout: (text) => {
+          stdout += text
+        },
+        stderr: (text) => {
+          stderr += text
+        }
+      },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 't', mode: 'agent_turn' },
+        fetchImpl: mockHelpFetch
+      }
+    )
+
+    expect(code).toBe(CLI_EXIT_CODES.ok)
+    expect(stderr).toBe('')
+    expect(stdout).toContain('status')
+    expect(stdout).toContain('thread')
+    expect(stdout).not.toContain('browser')
+    expect(stdout).not.toContain('work')
+  })
+
+  it('sends stdin Markdown and Idempotency-Key for thread send, and maps 403/network errors to exit codes', async () => {
+    const captured: Array<{ url: string; method?: string; headers: Headers; body?: string }> = []
+    const mockFetch: typeof fetch = async (input, init) => {
+      captured.push({
+        url: String(input),
+        method: init?.method,
+        headers: new Headers(init?.headers),
+        body: typeof init?.body === 'string' ? init.body : undefined
+      })
+      return new Response(JSON.stringify({ message_id: 'msg-1' }), { status: 200 })
+    }
+
+    let stdout = ''
+    const code = await runCowooCli(
+      ['thread', 'send', '--stdin', '--idempotency-key', 'idem-42', '--json'],
+      {
+        stdin: 'Hello **world**\nline 2',
+        stdout: (text) => {
+          stdout += text
+        },
+        stderr: () => {}
+      },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: mockFetch
+      }
+    )
+
+    expect(code).toBe(CLI_EXIT_CODES.ok)
+    expect(JSON.parse(stdout)).toEqual({ message_id: 'msg-1' })
+    expect(captured[0]?.url).toBe('http://127.0.0.1:1234/api/threads/current/publications')
+    expect(captured[0]?.method).toBe('POST')
+    expect(captured[0]?.headers.get('authorization')).toBe('Bearer turn-tok')
+    expect(captured[0]?.headers.get('idempotency-key')).toBe('idem-42')
+    expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual({ text: 'Hello **world**\nline 2' })
+
+    const deniedCode = await runCowooCli(
+      ['work', 'project'],
+      { stdout: () => {}, stderr: () => {} },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: async () => new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 })
+      }
+    )
+    expect(deniedCode).toBe(CLI_EXIT_CODES.unauthorized)
+
+    const downCode = await runCowooCli(
+      ['status'],
+      { stdout: () => {}, stderr: () => {} },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: async () => {
+          throw new TypeError('fetch failed')
+        }
+      }
+    )
+    expect(downCode).toBe(CLI_EXIT_CODES.unreachable)
+  })
+})

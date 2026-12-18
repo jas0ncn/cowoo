@@ -291,6 +291,20 @@ export function registerWorkspaceRoutes(
     }
   })
 
+  app.delete('/api/agents/:agentId/memory/topics/:topic', async (c) => {
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
+    if (!agent) return c.json({ error: 'Agent not found' }, 404)
+    try {
+      const deleted = await mutateAssets(() =>
+        memoryStore.deleteTopicMemory(agent, c.req.param('topic'))
+      )
+      if (!deleted) return c.json({ error: 'Memory topic not found' }, 404)
+      return c.json({ ok: true })
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+    }
+  })
+
   app.post('/api/projects/:projectId/agents/:agentId/direct-thread', (c) => {
     const thread = repository.getOrCreateDirectThread(
       c.req.param('projectId'),
