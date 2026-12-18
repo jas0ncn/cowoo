@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   buildAgentPairKey,
-  HANDOFF_RATE_LIMIT_WINDOWS,
   type DiscussionDeliveryStatus,
   type DiscussionMessage,
   type ThreadDiscussion
@@ -15,7 +14,13 @@ import {
   type DiscussionMessageRow
 } from './discussion-store.js'
 
-export const MAX_DISCUSSION_P2P_MESSAGES = 30
+export const MAX_DISCUSSION_P2P_MESSAGES = 100
+
+export const DISCUSSION_RATE_LIMIT_WINDOWS = [
+  { label: '1m', windowMs: 60_000, maxConsecutive: 10 },
+  { label: '10m', windowMs: 10 * 60_000, maxConsecutive: 20 },
+  { label: '1h', windowMs: 60 * 60_000, maxConsecutive: 60 }
+] as const
 
 export function evaluateDiscussionPeerGuard(
   db: DatabaseSync,
@@ -54,7 +59,7 @@ export function evaluateDiscussionPeerGuard(
     .get(input.threadId) as { last_user_at: number | null } | undefined
   const baselineMs = lastHumanRow?.last_user_at ?? 0
 
-  for (const rule of HANDOFF_RATE_LIMIT_WINDOWS) {
+  for (const rule of DISCUSSION_RATE_LIMIT_WINDOWS) {
     const windowFloorMs = Math.max(baselineMs, nowMs - rule.windowMs)
     const handoffCount = db
       .prepare(

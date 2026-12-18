@@ -211,7 +211,7 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
     }
   })
 
-  it('triggers sliding-window pair guard and 30-message cap, and resumes via approveDiscussion', () => {
+  it('triggers sliding-window pair guard and 100-message cap, and resumes via approveDiscussion', () => {
     const fixture = setupFixture()
     try {
       const { coordinator, startedTurns } = createHarness(fixture)
@@ -223,7 +223,7 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
         now: 10_000
       })
 
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 10; i++) {
         const stepNow = 10_000 + i * 100
         const res = recordPeerMessage(fixture.database.db, {
           discussionId: discussion.id,
@@ -237,13 +237,13 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
         expect(coordinator.drainNextPeerMessage(fixture.thread.id, stepNow + 10)).toBe(true)
       }
 
-      // 5th message within 1m for (Alice, Bob) trips sliding-window guard.
+      // 11th message within 1m for (Alice, Bob) trips sliding-window guard.
       const tripped = recordPeerMessage(fixture.database.db, {
         discussionId: discussion.id,
         threadId: fixture.thread.id,
         fromAgentId: fixture.alice.id,
         toAgentId: fixture.bob.id,
-        content: 'msg-5-blocked',
+        content: 'msg-11-blocked',
         now: 11_000
       })
       expect(tripped.guarded).toBe(true)
@@ -254,9 +254,9 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
       // Human approval resumes delivery.
       const resumed = coordinator.approveDiscussion(discussion.id)
       expect(resumed?.status).toBe('open')
-      expect(startedTurns).toHaveLength(5)
+      expect(startedTurns).toHaveLength(11)
 
-      // Also verify 30-message per-discussion cap using a fresh discussion and Carol.
+      // Also verify 100-message per-discussion cap using a fresh discussion and Carol.
       closeDiscussionAtomically(fixture.database.db, {
         discussionId: discussion.id,
         threadId: fixture.thread.id,
@@ -275,7 +275,7 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
         now: 20_000
       }).discussion
 
-      // Insert 30 queued messages without dispatching (to avoid pair window firing first)
+      // Insert 100 queued messages without dispatching (to avoid pair window firing first)
       for (let i = 0; i < MAX_DISCUSSION_P2P_MESSAGES; i++) {
         const res = recordPeerMessage(fixture.database.db, {
           discussionId: second.id,
@@ -293,7 +293,7 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
         threadId: fixture.thread.id,
         fromAgentId: fixture.alice.id,
         toAgentId: fixture.bob.id,
-        content: 'cap-31',
+        content: 'cap-101',
         now: 25_000
       })
       expect(overCap.guarded).toBe(true)
