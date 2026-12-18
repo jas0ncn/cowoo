@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS thread_discussions (
   heartbeat_count INTEGER NOT NULL DEFAULT 0,
   waiting_for_human INTEGER NOT NULL DEFAULT 0,
   guard_reason TEXT,
+  guard_approved_at INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   closed_at INTEGER
@@ -79,6 +80,21 @@ CREATE INDEX IF NOT EXISTS idx_discussion_messages_pending_delivery
       db.exec('ALTER TABLE messages ADD COLUMN discussion_notice_json TEXT')
     }
     db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (47, ?)').run(
+      Date.now()
+    )
+  })
+
+  withTransaction(db, () => {
+    if (
+      !db
+        .prepare(
+          "SELECT 1 FROM pragma_table_info('thread_discussions') WHERE name = 'guard_approved_at'"
+        )
+        .get()
+    ) {
+      db.exec('ALTER TABLE thread_discussions ADD COLUMN guard_approved_at INTEGER')
+    }
+    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (49, ?)').run(
       Date.now()
     )
   })

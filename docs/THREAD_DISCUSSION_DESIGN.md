@@ -87,8 +87,8 @@ To prevent an unfinished discussion from stalling silently when an agent crashes
 ## 5. Safety Guardrails & User Controls
 
 * **Anti-Loop Rate Guardrails**:
-  * Internal `send_to_peer` exchanges share Cowoo's consecutive pair sliding-window guard (`1m <= 4`, `10m <= 8`, `1h <= 16` per unordered agent pair since the last human message) plus a per-discussion P2P message cap (**30** messages).
-  * When a guardrail triggers, P2P delivery pauses (`paused_guard`) and the Discussion Card surfaces inline controls allowing the user to **Approve & Continue** or **Request Summary**.
+  * Internal `send_to_peer` exchanges are guarded per unordered agent pair by `1m <= 10`, `10m <= 20`, and `1h <= 60` combined peer-message and public-handoff exchanges since the last human message or guard approval, plus a per-discussion P2P message cap (**100** messages per approval cycle).
+  * When a guardrail triggers, P2P delivery pauses (`paused_guard`) and the Discussion Card surfaces inline controls allowing the user to **Approve & Continue** or **Request Summary**. Approval starts a fresh guard cycle so subsequent messages do not require approving one by one.
 * **User Intervention at Any Time**:
   * **Peek**: Expand or collapse the live read-only peer feed while the discussion is active.
   * **Interject**: Send a normal message in the thread composer (resetting wait/heartbeat counters).
@@ -100,7 +100,7 @@ To prevent an unfinished discussion from stalling silently when an agent crashes
 ## 6. Timeline Presentation
 
 * **Active Discussion Card**:
-  * Displays the discussion topic, status indicator (discussing / waiting for you / paused by guard), elapsed duration, internal message count, and a row of live `AgentAvatar` characters for all participants reflecting each agent's real-time state (`thinking`, `working`, `waiting`, or `idle`) alongside the latest brief activity line.
+  * Displays the discussion topic, status indicator (working / waiting for you / paused by guard), elapsed duration, internal message count, and a row of live `AgentAvatar` characters for all participants reflecting each agent's real-time state (`thinking`, `working`, `waiting`, or `idle`) alongside the latest brief activity line.
   * Provides an expandable read-only peek drawer and quick actions (Peek, Request Summary, Stop).
 * **Closed Discussion Card**:
   * Collapses into a compact completion bar showing the topic, stacked participant avatars, total duration, and internal exchange count, paired immediately below with the single public summary message delivered by the closing representative.

@@ -259,10 +259,11 @@ export function approvePausedDiscussion(
       `UPDATE thread_discussions
        SET status = 'open',
            guard_reason = NULL,
+           guard_approved_at = ?,
            heartbeat_count = 0,
            updated_at = ?
        WHERE id = ?`
-    ).run(now, discussionId)
+    ).run(now, now, discussionId)
 
     return getDiscussionById(db, discussionId)
   })

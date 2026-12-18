@@ -61,6 +61,12 @@ describe('migrateThreadDiscussions', () => {
         )
         .get() as { name: string } | undefined
       expect(noticeCol?.name).toBe('discussion_notice_json')
+      const approvedCol = database.db
+        .prepare(
+          "SELECT name FROM pragma_table_info('thread_discussions') WHERE name = 'guard_approved_at'"
+        )
+        .get() as { name: string } | undefined
+      expect(approvedCol?.name).toBe('guard_approved_at')
 
       migrateThreadDiscussions(database.db)
       migrateThreadDiscussions(database.db)

@@ -8,6 +8,7 @@ import { ProjectRepository } from '../../db/project-repository.js'
 import { resolveCowooPaths } from '../../paths/cowoo-paths.js'
 import { DiscussionCoordinator } from './discussion-coordinator.js'
 import {
+  approvePausedDiscussion,
   closeDiscussionAtomically,
   createOrJoinDiscussion,
   getActiveDiscussion,
@@ -298,6 +299,32 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
       })
       expect(overCap.guarded).toBe(true)
       expect(overCap.guardReason).toContain(
+        `${MAX_DISCUSSION_P2P_MESSAGES}/${MAX_DISCUSSION_P2P_MESSAGES}`
+      )
+
+      // Human approval starts a fresh message budget instead of re-approving every message.
+      expect(approvePausedDiscussion(fixture.database.db, second.id, 30_000)?.status).toBe('open')
+      for (let i = 0; i < MAX_DISCUSSION_P2P_MESSAGES; i++) {
+        const allowed = recordPeerMessage(fixture.database.db, {
+          discussionId: second.id,
+          threadId: fixture.thread.id,
+          fromAgentId: fixture.alice.id,
+          toAgentId: i % 2 === 0 ? fixture.bob.id : fixture.carol.id,
+          content: `next-${i}`,
+          now: 30_001 + i
+        })
+        expect(allowed.guarded).toBe(false)
+      }
+      const blockedAgain = recordPeerMessage(fixture.database.db, {
+        discussionId: second.id,
+        threadId: fixture.thread.id,
+        fromAgentId: fixture.alice.id,
+        toAgentId: fixture.bob.id,
+        content: 'next-over-cap',
+        now: 31_000
+      })
+      expect(blockedAgain.guarded).toBe(true)
+      expect(blockedAgain.guardReason).toContain(
         `${MAX_DISCUSSION_P2P_MESSAGES}/${MAX_DISCUSSION_P2P_MESSAGES}`
       )
     } finally {

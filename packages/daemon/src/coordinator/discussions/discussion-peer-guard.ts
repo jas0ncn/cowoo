@@ -34,12 +34,17 @@ export function evaluateDiscussionPeerGuard(
   }
 ): { readonly allowed: boolean; readonly reason?: string } {
   const maxMessages = input.maxMessages ?? MAX_DISCUSSION_P2P_MESSAGES
+  const approvedRow = db
+    .prepare('SELECT guard_approved_at FROM thread_discussions WHERE id = ?')
+    .get(input.discussionId) as { guard_approved_at: number | null } | undefined
+  const approvedAt = approvedRow?.guard_approved_at ?? null
   const totalRow = db
     .prepare(
       `SELECT COUNT(*) AS count FROM discussion_messages
-       WHERE discussion_id = ? AND delivery_status <> 'cancelled'`
+       WHERE discussion_id = ? AND delivery_status <> 'cancelled'
+         AND (? IS NULL OR created_at > ?)`
     )
-    .get(input.discussionId) as { count: number }
+    .get(input.discussionId, approvedAt, approvedAt) as { count: number }
 
   if (totalRow.count >= maxMessages) {
     return {
@@ -57,7 +62,7 @@ export function evaluateDiscussionPeerGuard(
        WHERE thread_id = ? AND sender_type = 'user'`
     )
     .get(input.threadId) as { last_user_at: number | null } | undefined
-  const baselineMs = lastHumanRow?.last_user_at ?? 0
+  const baselineMs = Math.max(lastHumanRow?.last_user_at ?? 0, approvedAt ?? 0)
 
   for (const rule of DISCUSSION_RATE_LIMIT_WINDOWS) {
     const windowFloorMs = Math.max(baselineMs, nowMs - rule.windowMs)
