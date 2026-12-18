@@ -37,7 +37,7 @@ describe('agent engine registry', () => {
     }
   )
 
-  it.each(['claude', 'opencode'] as const)(
+  it.each(['claude', 'opencode', 'antigravity', 'cursor', 'deepseek_harness'] as const)(
     'resolves the selected reasoning effort for %s turns',
     (engine) => {
       expect(

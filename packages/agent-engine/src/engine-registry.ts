@@ -72,8 +72,15 @@ const capabilities: Partial<
     models: { load: loadClaudeModelCatalog, refresh: refreshClaudeModels },
     resolveReasoning: simpleEffortResolver
   },
-  cursor: { latestVersion: cursorRelease, models: { refresh: refreshCursorModels } },
-  deepseek_harness: { models: { refresh: refreshDeepSeekHarnessModels } },
+  cursor: {
+    latestVersion: cursorRelease,
+    models: { refresh: refreshCursorModels },
+    resolveReasoning: simpleEffortResolver
+  },
+  deepseek_harness: {
+    models: { refresh: refreshDeepSeekHarnessModels },
+    resolveReasoning: simpleEffortResolver
+  },
   codex: {
     latestVersion: npmRelease('@openai/codex'),
     models: { load: loadCodexModelCatalog, refresh: refreshCodexModels },
@@ -81,7 +88,8 @@ const capabilities: Partial<
   },
   antigravity: {
     latestVersion: antigravityRelease,
-    models: { load: loadAgyCatalog, refresh: refreshAntigravityModels }
+    models: { load: loadAgyCatalog, refresh: refreshAntigravityModels },
+    resolveReasoning: simpleEffortResolver
   },
   opencode: {
     latestVersion: opencodeRelease,

@@ -1,11 +1,57 @@
 import { execFile } from 'node:child_process'
+import { homedir } from 'node:os'
 import { promisify, stripVTControlCharacters } from 'node:util'
-import type { EngineCliSettings, EngineModelCatalog, EngineModelOption } from '@cowoo/shared'
+import {
+  enginePreset,
+  type EngineCliSettings,
+  type EngineModelCatalog,
+  type EngineModelOption
+} from '@cowoo/shared'
+import { z } from 'zod'
 import { splitCliArgs } from '../cli-arg-parser.js'
-import { engineExecutableCommand } from '../engine-executable-command.js'
+import { engineExecutableCommand, engineProcessEnvironment } from '../engine-executable-command.js'
+import { JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
 import { dedupeModels } from '../model-options.js'
+import {
+  acpEffortLevels,
+  acpThoughtLevelOptionFrom,
+  type AcpConfigOption
+} from './acp-session-options.js'
 
 const execFileAsync = promisify(execFile)
+
+const CursorChoiceSchema = z.object({
+  value: z.string().min(1),
+  name: z.string().optional(),
+  description: z.string().optional()
+})
+
+const CursorConfigOptionSchema = z.object({
+  id: z.string().min(1),
+  category: z.string().optional(),
+  type: z.string().optional(),
+  currentValue: z.string().optional(),
+  options: z
+    .array(
+      z.union([
+        CursorChoiceSchema,
+        z.object({ group: z.string(), options: z.array(CursorChoiceSchema) })
+      ])
+    )
+    .optional()
+})
+
+const CursorAvailableModelsSchema = z.object({
+  models: z
+    .array(
+      z.object({
+        value: z.string().min(1),
+        name: z.string().optional(),
+        configOptions: z.array(CursorConfigOptionSchema).nullish()
+      })
+    )
+    .min(1)
+})
 
 function parseCursorModels(stdout: string): EngineModelCatalog {
   const lines = stripVTControlCharacters(stdout)
@@ -37,10 +83,76 @@ function parseCursorModels(stdout: string): EngineModelCatalog {
   }
 }
 
+async function readCursorAcpCatalog(
+  executable: string,
+  settings: EngineCliSettings
+): Promise<EngineModelCatalog> {
+  const env = Object.fromEntries(
+    Object.entries(engineProcessEnvironment(settings.env)).flatMap(([key, value]) =>
+      value === undefined ? [] : [[key, value] as const]
+    )
+  )
+  const client = new JsonRpcStdioClient(
+    executable,
+    [...enginePreset('cursor').args, ...splitCliArgs(settings.extraArgs)],
+    { cwd: homedir(), env }
+  )
+  const signal = AbortSignal.timeout(15_000)
+  try {
+    await client.request(
+      'initialize',
+      {
+        protocolVersion: 1,
+        clientInfo: { name: 'cowoo', version: '0.0.1' },
+        clientCapabilities: { _meta: { parameterizedModelPicker: true } }
+      },
+      signal
+    )
+    let raw: unknown
+    for (const method of ['_cursor/list_available_models', 'cursor/list_available_models']) {
+      try {
+        raw = await client.request(method, {}, signal)
+        break
+      } catch {
+        raw = undefined
+      }
+    }
+    const parsed = CursorAvailableModelsSchema.parse(raw)
+    const models: EngineModelOption[] = parsed.models.map((model) => {
+      const thought = acpThoughtLevelOptionFrom(
+        model.configOptions as AcpConfigOption[] | undefined
+      )
+      const levels = acpEffortLevels(thought)
+      const defaultEffort =
+        thought?.currentValue && levels.includes(thought.currentValue)
+          ? thought.currentValue
+          : undefined
+      return {
+        id: model.value,
+        label: model.name?.trim() || model.value,
+        ...(levels.length > 0
+          ? {
+              reasoningLevels: levels,
+              ...(defaultEffort ? { defaultReasoning: defaultEffort } : {})
+            }
+          : {})
+      }
+    })
+    return { engine: 'cursor', defaultModel: null, models: dedupeModels(models) }
+  } finally {
+    client.close()
+  }
+}
+
 export async function refreshCursorModels(
   executable: string,
   settings: EngineCliSettings
 ): Promise<EngineModelCatalog> {
+  try {
+    return await readCursorAcpCatalog(executable, settings)
+  } catch {
+    // Older Cursor CLIs do not expose the session-free ACP model extension.
+  }
   const { command, args } = engineExecutableCommand(executable, [
     ...splitCliArgs(settings.extraArgs),
     'models'

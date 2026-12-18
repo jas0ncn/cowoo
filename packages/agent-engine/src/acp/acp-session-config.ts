@@ -62,7 +62,7 @@ export async function configureAcpSession(
             `${engineDisplayName(input.engine)} did not confirm thinking level ${input.effort}.`
           )
       }
-    } else if (input.engine === 'opencode') {
+    } else {
       throw new Error(
         `${engineDisplayName(input.engine)} does not support thinking level ${input.effort} for this model.`
       )

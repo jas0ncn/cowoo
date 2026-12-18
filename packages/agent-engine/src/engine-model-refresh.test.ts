@@ -111,6 +111,118 @@ console.log('provider/model\\nprovider/other')
   }
 })
 
+it('loads Antigravity models with each model thought levels through ACP', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-models-'))
+  const executable = join(directory, 'agy.cjs')
+  try {
+    await writeFile(
+      executable,
+      `#!/usr/bin/env node
+const readline = require('node:readline')
+let selected = 'model-a'
+const config = () => ({
+  configOptions: [
+    { id: 'model', category: 'model', currentValue: selected, options: [
+      { value: 'model-a', name: 'Model A' }, { value: 'model-b', name: 'Model B' }
+    ] },
+    { id: 'thought_level', category: 'thought_level', currentValue: 'high', options:
+      selected === 'model-a'
+        ? [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }]
+        : [{ value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }, { value: 'high', name: 'High' }]
+    }
+  ]
+})
+readline.createInterface({ input: process.stdin }).on('line', line => {
+  const request = JSON.parse(line)
+  if (!request.id) return
+  let result = {}
+  if (request.method === 'initialize') result = { agentCapabilities: { sessionCapabilities: { close: {} } } }
+  if (request.method === 'session/new') result = { sessionId: 's', ...config() }
+  if (request.method === 'session/set_config_option') { selected = request.params.value; result = config() }
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }) + '\\n')
+})
+`
+    )
+    await chmod(executable, 0o755)
+    const catalog = await refreshEngineModels('antigravity', {
+      ...createDefaultEngineCliSettings().antigravity,
+      executableOverride: executable
+    })
+    expect(catalog).toEqual({
+      engine: 'antigravity',
+      defaultModel: 'model-a',
+      models: [
+        {
+          id: 'model-a',
+          label: 'Model A',
+          reasoningLevels: ['low', 'high'],
+          defaultReasoning: 'high'
+        },
+        {
+          id: 'model-b',
+          label: 'Model B',
+          reasoningLevels: ['low', 'medium', 'high']
+        }
+      ]
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+it('loads Cursor model-level effort options from the session-free ACP extension', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-models-'))
+  const executable = join(directory, 'cursor.cjs')
+  try {
+    await writeFile(
+      executable,
+      `#!/usr/bin/env node
+const readline = require('node:readline')
+readline.createInterface({ input: process.stdin }).on('line', line => {
+  const request = JSON.parse(line)
+  if (!request.id) return
+  if (request.method === 'initialize') {
+    if (request.params.clientCapabilities?._meta?.parameterizedModelPicker !== true) process.exit(2)
+    return process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: {} }) + '\\n')
+  }
+  const result = { models: [
+    { value: 'gpt-5.4', name: 'GPT-5.4', configOptions: [
+      { id: 'effort', category: 'thought_level', currentValue: 'medium', options: [
+        { value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }, { value: 'high', name: 'High' }
+      ] },
+      { id: 'fast', category: 'mode', currentValue: 'false', options: [
+        { value: 'false', name: 'Off' }, { value: 'true', name: 'On' }
+      ] }
+    ] },
+    { value: 'auto', name: 'Auto' }
+  ] }
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }) + '\\n')
+})
+`
+    )
+    await chmod(executable, 0o755)
+    const catalog = await refreshEngineModels('cursor', {
+      ...createDefaultEngineCliSettings().cursor,
+      executableOverride: executable
+    })
+    expect(catalog).toEqual({
+      engine: 'cursor',
+      defaultModel: null,
+      models: [
+        {
+          id: 'gpt-5.4',
+          label: 'GPT-5.4',
+          reasoningLevels: ['low', 'medium', 'high'],
+          defaultReasoning: 'medium'
+        },
+        { id: 'auto', label: 'Auto' }
+      ]
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 it('loads the Cursor CLI model list and preserves the current model and parameterized IDs', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'cowoo-models-'))
   const executable = join(directory, 'cursor.cjs')
@@ -189,6 +301,64 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
       models: [{ id: model, label: 'DeepSeek Flash', description: undefined }]
     })
     expect(await readFile(log, 'utf8')).toBe('initialize\nsession/new\nsession/close\n')
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+it('loads DeepSeek Harness per-model thought levels through ACP', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-models-'))
+  const executable = join(directory, 'dsh.cjs')
+  try {
+    await writeFile(
+      executable,
+      `#!/usr/bin/env node
+const { mkdtempSync, writeFileSync } = require('node:fs')
+const readline = require('node:readline')
+const args = process.argv.slice(2)
+writeFileSync(args.at(-1), '[]')
+let selected = 'model-a'
+const config = () => ({
+  configOptions: [
+    { id: 'model', category: 'model', currentValue: selected, options: [
+      { group: 'g', options: [{ value: 'model-a', name: 'Model A' }, { value: 'model-b', name: 'Model B' }] }
+    ] },
+    { id: 'thought_level', category: 'thought_level', currentValue: 'medium', options:
+      selected === 'model-a'
+        ? [{ value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }]
+        : [{ value: 'high', name: 'High' }]
+    }
+  ]
+})
+readline.createInterface({ input: process.stdin }).on('line', line => {
+  const request = JSON.parse(line)
+  if (!request.id) return
+  let result = {}
+  if (request.method === 'initialize') result = { agentCapabilities: { sessionCapabilities: { close: {} } } }
+  if (request.method === 'session/new') result = { sessionId: 's', ...config() }
+  if (request.method === 'session/set_config_option') { selected = request.params.value; result = config() }
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }) + '\\n')
+})
+`
+    )
+    await chmod(executable, 0o755)
+    const catalog = await refreshEngineModels('deepseek_harness', {
+      ...createDefaultEngineCliSettings().deepseek_harness,
+      executableOverride: executable
+    })
+    expect(catalog).toEqual({
+      engine: 'deepseek_harness',
+      defaultModel: 'model-a',
+      models: [
+        {
+          id: 'model-a',
+          label: 'Model A',
+          reasoningLevels: ['low', 'medium'],
+          defaultReasoning: 'medium'
+        },
+        { id: 'model-b', label: 'Model B', reasoningLevels: ['high'] }
+      ]
+    })
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
