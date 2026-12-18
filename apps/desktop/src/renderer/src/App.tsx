@@ -4,7 +4,7 @@ import { isScreenSnapGuideSupported } from '@/components/welcome/screen-snap-gui
 import { WelcomeGuide } from '@/components/welcome/WelcomeGuide'
 import { Activity, lazy, Suspense, useEffect, useState } from 'react'
 import { DaemonSyncBridge } from '@/app-shell/DaemonSyncBridge'
-import { closeActiveWorkspaceToolTab } from '@/app-shell/close-workspace-tool-tab'
+import { closeWorkspaceLayer } from '@/app-shell/close-workspace-tool-tab'
 import { useDesktopMenuEvents } from '@/app-shell/use-desktop-menu-events'
 import { useDocumentTheme } from '@/app-shell/use-document-theme'
 import { FileManagerErrorToast } from '@/components/files/FileManagerErrorToast'
@@ -50,7 +50,7 @@ export function App() {
   useDesktopMenuEvents({
     onOpenSettings: openSettings,
     onToggleSidebar: toggleSidebar,
-    onCloseActiveTab: closeActiveWorkspaceToolTab
+    onCloseActiveTab: closeWorkspaceLayer
   })
 
   return (

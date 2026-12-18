@@ -17,14 +17,14 @@ let useWorkspaceStore: typeof import('@/state/workspace-store').useWorkspaceStor
 let mod: typeof import('./close-workspace-tool-tab')
 const closeBrowserTab = vi.fn()
 
+function fileTab(path: string, threadId = 'thread-a') {
+  return { kind: 'file', projectId: 'project', threadId, path, pinned: true } as const
+}
+
 beforeEach(async () => {
-  const storage = new Map<string, string>()
-  const localStorageMock = {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => storage.set(key, value),
-    removeItem: (key: string) => storage.delete(key)
-  }
+  const localStorageMock = { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() }
   vi.stubGlobal('localStorage', localStorageMock)
+  vi.stubGlobal('document', { querySelectorAll: () => [], querySelector: () => null })
   vi.stubGlobal('window', {
     localStorage: localStorageMock,
     cowooDesktop: { platform: 'darwin', browser: { closeTab: closeBrowserTab } },
@@ -54,67 +54,43 @@ beforeEach(async () => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('closeActiveWorkspaceToolTab', () => {
+describe('closeWorkspaceLayer', () => {
   it('closes the active tab, selects adjacent tabs, and returns to home on the last tab', () => {
     const ui = useUiShellStore.getState()
-    const file1 = {
-      kind: 'file',
-      projectId: 'project',
-      threadId: 'thread-a',
-      path: 'a.ts',
-      pinned: true
-    } as const
-    const file2 = {
-      kind: 'file',
-      projectId: 'project',
-      threadId: 'thread-a',
-      path: 'b.ts',
-      pinned: true
-    } as const
-    const file3 = {
-      kind: 'file',
-      projectId: 'project',
-      threadId: 'thread-a',
-      path: 'c.ts',
-      pinned: true
-    } as const
+    const file1 = fileTab('a.ts')
+    const file2 = fileTab('b.ts')
+    const file3 = fileTab('c.ts')
     ui.openTool(file1)
     ui.openTool(file2)
     ui.openTool(file3)
     ui.selectToolTab(toolTabId(file2))
 
     // Middle tab closes -> selects right neighbor (file3).
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(true)
+    expect(mod.closeWorkspaceLayer()).toBe(true)
     expect(useUiShellStore.getState().sessions[scopeA]?.activeToolTab).toBe(toolTabId(file3))
 
     // Rightmost tab closes -> selects left neighbor (file1).
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(true)
+    expect(mod.closeWorkspaceLayer()).toBe(true)
     expect(useUiShellStore.getState().sessions[scopeA]?.activeToolTab).toBe(toolTabId(file1))
 
     // Last tab closes -> returns to home while permanent right sidebar stays open.
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(true)
+    expect(mod.closeWorkspaceLayer()).toBe(true)
     expect(useUiShellStore.getState().sessions[scopeA]?.activeToolTab).toBe('home')
     expect(useUiShellStore.getState().rightSidebarOpen).toBe(true)
 
     // Subsequent press on Home is a safe no-op (D1 Option A).
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(false)
+    expect(mod.closeWorkspaceLayer()).toBe(false)
   })
 
   it('auto-collapses a temporarily revealed right sidebar after closing its last temporary tab', () => {
     const ui = useUiShellStore.getState()
     ui.toggleRightSidebar()
-    const file = {
-      kind: 'file',
-      projectId: 'project',
-      threadId: 'thread-a',
-      path: 'temp.ts'
-    } as const
-    ui.openTool(file)
+    ui.openTool(fileTab('temp.ts'))
     expect(isRightSidebarVisible(false, useUiShellStore.getState().sessions[scopeA])).toBe(true)
 
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(true)
+    expect(mod.closeWorkspaceLayer()).toBe(true)
     expect(isRightSidebarVisible(false, useUiShellStore.getState().sessions[scopeA])).toBe(false)
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(false)
+    expect(mod.closeWorkspaceLayer()).toBe(false)
   })
 
   it('acts as a safe no-op when right sidebar is collapsed even if hidden tabs exist', () => {
@@ -123,53 +99,31 @@ describe('closeActiveWorkspaceToolTab', () => {
     ui.toggleRightSidebar()
     expect(isRightSidebarVisible(false, useUiShellStore.getState().sessions[scopeA])).toBe(false)
 
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(false)
+    expect(mod.closeWorkspaceLayer()).toBe(false)
     expect(useUiShellStore.getState().sessions[scopeA]?.toolTabs).toHaveLength(1)
     expect(closeBrowserTab).not.toHaveBeenCalled()
   })
 
   it('isolates closing strictly to the active thread scope', () => {
     const ui = useUiShellStore.getState()
-    const tabA = {
-      kind: 'file',
-      projectId: 'project',
-      threadId: 'thread-a',
-      path: 'a.ts',
-      pinned: true
-    } as const
-    const tabB = {
-      kind: 'file',
-      projectId: 'project',
-      threadId: 'thread-b',
-      path: 'b.ts',
-      pinned: true
-    } as const
-    ui.openTool(tabA, scopeA)
+    ui.openTool(fileTab('a.ts'), scopeA)
     context.key = scopeB
-    ui.openTool(tabB, scopeB)
+    ui.openTool(fileTab('b.ts', 'thread-b'), scopeB)
 
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(true)
+    expect(mod.closeWorkspaceLayer()).toBe(true)
     expect(useUiShellStore.getState().sessions[scopeB]?.toolTabs).toHaveLength(0)
     expect(useUiShellStore.getState().sessions[scopeA]?.toolTabs).toHaveLength(1)
   })
 
   it('guards dirty file and agent tabs with confirm and drops IPC queued during confirm', () => {
     const ui = useUiShellStore.getState()
-    const file = {
-      kind: 'file',
-      projectId: 'project',
-      threadId: 'thread-a',
-      path: 'dirty.ts'
-    } as const
+    const file = fileTab('dirty.ts')
     ui.openTool(file)
     ui.updateFileTab(toolTabId(file), { dirty: true }, scopeA)
 
     const cancelConfirm = vi.fn(() => false)
     expect(
-      mod.closeActiveWorkspaceToolTab(
-        { triggeredAt: 100 },
-        { confirm: cancelConfirm, now: () => 250 }
-      )
+      mod.closeWorkspaceLayer({ triggeredAt: 100 }, { confirm: cancelConfirm, now: () => 250 })
     ).toBe(false)
     expect(cancelConfirm).toHaveBeenCalledWith('files.discard')
     expect(useUiShellStore.getState().sessions[scopeA]?.toolTabs).toHaveLength(1)
@@ -177,19 +131,17 @@ describe('closeActiveWorkspaceToolTab', () => {
     // Queued shortcut dispatched while confirm was open (triggeredAt <= 250) is dropped.
     const nextConfirm = vi.fn(() => true)
     expect(
-      mod.closeActiveWorkspaceToolTab(
-        { triggeredAt: 200 },
-        { confirm: nextConfirm, now: () => 300 }
-      )
+      mod.closeWorkspaceLayer({ triggeredAt: 200 }, { confirm: nextConfirm, now: () => 300 })
     ).toBe(false)
     expect(nextConfirm).not.toHaveBeenCalled()
+    ui.openSettings()
+    expect(mod.closeWorkspaceLayer({ triggeredAt: 250 })).toBe(false)
+    expect(useUiShellStore.getState().settingsOpen).toBe(true)
+    ui.closeSettings()
 
     // A fresh shortcut after confirm finished (triggeredAt > 250) proceeds and closes the tab.
     expect(
-      mod.closeActiveWorkspaceToolTab(
-        { triggeredAt: 260 },
-        { confirm: nextConfirm, now: () => 350 }
-      )
+      mod.closeWorkspaceLayer({ triggeredAt: 260 }, { confirm: nextConfirm, now: () => 350 })
     ).toBe(true)
     expect(useUiShellStore.getState().sessions[scopeA]?.toolTabs).toHaveLength(0)
 
@@ -199,10 +151,7 @@ describe('closeActiveWorkspaceToolTab', () => {
     ui.setAgentTabDirty(toolTabId(agent), scopeA, true)
     const agentConfirm = vi.fn(() => true)
     expect(
-      mod.closeActiveWorkspaceToolTab(
-        { triggeredAt: 400 },
-        { confirm: agentConfirm, now: () => 450 }
-      )
+      mod.closeWorkspaceLayer({ triggeredAt: 400 }, { confirm: agentConfirm, now: () => 450 })
     ).toBe(true)
     expect(agentConfirm).toHaveBeenCalledWith('agent.discardOnClose')
     expect(useUiShellStore.getState().sessions[scopeA]?.toolTabs).toHaveLength(0)
@@ -214,26 +163,69 @@ describe('closeActiveWorkspaceToolTab', () => {
     ui.openTool(agent, scopeA)
     ui.setAgentTabBusy(toolTabId(agent), scopeA, true)
 
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(false)
+    expect(mod.closeWorkspaceLayer()).toBe(false)
     expect(useUiShellStore.getState().sessions[scopeA]?.toolTabs).toHaveLength(1)
   })
 
-  it('suppresses shortcut while overlays or modal dialogs are active', () => {
+  it.each(['files', 'artifacts', 'changes'] as const)(
+    'dismisses only the dialog, settings, floating %s drawer and browser tab in order',
+    (drawer) => {
+      const ui = useUiShellStore.getState()
+      const session = () => useUiShellStore.getState().sessions[scopeA]
+      ui.openBrowserTab('https://example.com')
+      ui.setSidebarDrawer(drawer)
+      ui.openSettings()
+      const click = vi.fn()
+      const dialogs = [
+        {
+          checkVisibility: () => true,
+          getAttribute: () => 'open',
+          querySelector: () => ({ click })
+        }
+      ]
+      vi.stubGlobal('document', {
+        querySelectorAll: () => dialogs,
+        querySelector: (selector: string) =>
+          selector.includes('[data-open="true"][data-pinned="false"]') ? {} : null
+      })
+      mod.closeWorkspaceLayer()
+      expect(click).toHaveBeenCalledOnce()
+      expect(useUiShellStore.getState().settingsOpen).toBe(true)
+      dialogs.pop()
+      mod.closeWorkspaceLayer()
+      expect(useUiShellStore.getState().settingsOpen).toBe(false)
+      expect(session()?.drawer).toBe(drawer)
+      mod.closeWorkspaceLayer()
+      expect(session()?.drawer).toBeNull()
+      expect(closeBrowserTab).not.toHaveBeenCalled()
+      mod.closeWorkspaceLayer()
+      expect(closeBrowserTab).toHaveBeenCalledOnce()
+      expect(mod.closeWorkspaceLayer()).toBe(false)
+    }
+  )
+
+  it('keeps a docked drawer open when closing the tab', () => {
     const ui = useUiShellStore.getState()
-    const file = {
-      kind: 'file',
-      projectId: 'project',
-      threadId: 'thread-a',
-      path: 'doc.md'
-    } as const
-    ui.openTool(file)
+    ui.openTool(fileTab('readme.md'))
+    ui.setSidebarDrawer('changes')
+    expect(mod.closeWorkspaceLayer()).toBe(true)
+    expect(useUiShellStore.getState().sessions[scopeA]).toMatchObject({
+      drawer: 'changes',
+      activeToolTab: 'home'
+    })
+    expect(mod.closeWorkspaceLayer()).toBe(false)
+  })
+
+  it('protects tabs during startup and while store-driven dialogs are mounting', () => {
+    const ui = useUiShellStore.getState()
+    ui.openTool(fileTab('doc.md'))
 
     useWorkspaceStore.setState({ bootstrapped: false })
-    expect(mod.closeActiveWorkspaceToolTab()).toBe(false)
+    expect(mod.closeWorkspaceLayer()).toBe(false)
     useWorkspaceStore.setState({ bootstrapped: true })
 
+    const initial = useUiShellStore.getState()
     const blockingPatches = [
-      { settingsOpen: true },
       { welcomeOpen: true },
       { projectEditor: { mode: 'create' } as const },
       { projectConnectorId: 'proj-1' },
@@ -244,28 +236,12 @@ describe('closeActiveWorkspaceToolTab', () => {
 
     for (const patch of blockingPatches) {
       useUiShellStore.setState(patch)
-      expect(mod.closeActiveWorkspaceToolTab()).toBe(false)
-      useUiShellStore.setState({
-        settingsOpen: false,
-        welcomeOpen: false,
-        projectEditor: null,
-        projectConnectorId: null,
-        agentCreationProjectId: null,
-        agentConnector: null,
-        domainMapProjectId: null
-      })
+      expect(mod.closeWorkspaceLayer()).toBe(false)
+      useUiShellStore.setState(initial)
     }
 
-    const dialogDoc = {
-      querySelector: vi.fn((selector: string) =>
-        selector.includes('[role="dialog"]') ? ({} as Element) : null
-      )
-    }
-    expect(mod.closeActiveWorkspaceToolTab(undefined, { doc: dialogDoc })).toBe(false)
     expect(useUiShellStore.getState().sessions[scopeA]?.toolTabs).toHaveLength(1)
-
-    const emptyDoc = { querySelector: vi.fn(() => null) }
-    expect(mod.closeActiveWorkspaceToolTab(undefined, { doc: emptyDoc })).toBe(true)
+    expect(mod.closeWorkspaceLayer()).toBe(true)
     expect(useUiShellStore.getState().sessions[scopeA]?.toolTabs).toHaveLength(0)
   })
 })

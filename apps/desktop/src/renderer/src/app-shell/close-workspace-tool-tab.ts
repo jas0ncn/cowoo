@@ -1,5 +1,6 @@
+import { requestTopDialogClose } from '@/components/ui/dialog-dismissal'
 import { rendererI18n } from '@/i18n/renderer-i18n'
-import { EMPTY_TABS, isRightSidebarVisible } from '@/state/right-sidebar-session'
+import { EMPTY_TABS, isRightSidebarVisible, sidebarDrawer } from '@/state/right-sidebar-session'
 import { currentSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore, type UiShellState } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -28,24 +29,16 @@ export function formatCloseTabShortcut(platform?: string): '⌘W' | 'Ctrl+W' {
   return typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac') ? '⌘W' : 'Ctrl+W'
 }
 
-export function isWorkspaceOverlayBlockingClose(
-  shell: UiShellState,
-  bootstrapped: boolean,
-  doc: Pick<Document, 'querySelector'> | null = typeof document !== 'undefined' ? document : null
-): boolean {
-  if (!bootstrapped) return true
-  if (
-    shell.settingsOpen ||
+// Keep lower layers protected while a store-driven dialog is mounting.
+function hasPendingDialog(shell: UiShellState): boolean {
+  return (
     shell.welcomeOpen ||
     shell.projectEditor !== null ||
     shell.projectConnectorId !== null ||
     shell.agentCreationProjectId !== null ||
     shell.agentConnector !== null ||
     shell.domainMapProjectId !== null
-  ) {
-    return true
-  }
-  return Boolean(doc?.querySelector('[role="dialog"], [role="alertdialog"]'))
+  )
 }
 
 export function closeWorkspaceToolTab(
@@ -75,26 +68,36 @@ export function closeWorkspaceToolTab(
   return true
 }
 
-export function closeActiveWorkspaceToolTab(
+export function closeWorkspaceLayer(
   payload?: CloseActiveTabPayload,
   options?: {
     readonly confirm?: (message: string) => boolean
     readonly now?: () => number
-    readonly doc?: Pick<Document, 'querySelector'> | null
   }
 ): boolean {
   if (payload?.triggeredAt !== undefined && payload.triggeredAt <= lastConfirmCompletedAt) {
     return false
   }
+  if (requestTopDialogClose()) return true
   const shell = useUiShellStore.getState()
-  const bootstrapped = useWorkspaceStore.getState().bootstrapped
-  if (isWorkspaceOverlayBlockingClose(shell, bootstrapped, options?.doc)) return false
+  if (shell.settingsOpen) {
+    shell.closeSettings()
+    return true
+  }
+  if (!useWorkspaceStore.getState().bootstrapped || hasPendingDialog(shell)) return false
 
   const scope = currentSidebarKey()
   const session = shell.sessions[scope] ?? EMPTY_TABS
-  if (!isRightSidebarVisible(shell.rightSidebarOpen, session) || session.activeToolTab === 'home') {
-    return false
+  if (!isRightSidebarVisible(shell.rightSidebarOpen, session)) return false
+  // The effective pin can differ from the saved preference when the sidebar is narrow.
+  if (
+    sidebarDrawer(session) &&
+    document.querySelector('#workspace-right-sidebar nav[data-open="true"][data-pinned="false"]')
+  ) {
+    shell.setSidebarDrawer(null)
+    return true
   }
+  if (session.activeToolTab === 'home') return false
 
   const activeTab = session.toolTabs.find((tab) => toolTabId(tab) === session.activeToolTab)
   if (!activeTab) return false
