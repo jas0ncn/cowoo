@@ -45,7 +45,7 @@ When inside an active task thread turn, agents have four discussion tools alongs
    * Opening a discussion does not automatically wake listed teammates; work begins when messages are sent via `send_to_peer`.
 2. **`send_to_peer({ to_agent, message })`**:
    * Sends an asynchronous peer-to-peer message to another active teammate in the same project. Self-directed or unknown targets are rejected.
-   * Automatically adds both sender and recipient to the discussion roster if not already present, immediately returns delivery confirmation without blocking the sender's turn, and queues the recipient's turn if the recipient is busy.
+   * Automatically adds both sender and recipient to the discussion roster if not already present, immediately returns delivery confirmation without blocking the sender's turn, and attempts native steering into the recipient's active turn when it is steerable; rejected or incompatible deliveries wait for the recipient's next turn.
    * Internal P2P messages never appear as top-level public messages in the thread timeline.
 3. **`read_discussion({ before?, limit? })`**:
    * Reads recent internal P2P messages and current live working teammates for the active (non-closed) discussion.

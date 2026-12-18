@@ -464,6 +464,189 @@ it('delivers a published relay while its sender is still running', async () => {
   }
 })
 
+it('steers an agent-to-agent mention into the busy recipient turn when accepted', async () => {
+  const { db, repository, project, agentA, agentB, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const thread = repository.createThread({ projectId: project.id, title: 'Agent handoff steering' })
+  const sender = vi.spyOn(ClaudeSdkAdapter.prototype, 'runTurn').mockImplementation(waitForStop)
+  const recipient = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(waitForStop)
+  const steer = vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue('accepted')
+  try {
+    const b = runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentB.id,
+      content: `<mention>@${agentB.name}</mention> Start work`
+    }).agentMessage!
+    const a = runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentA.id,
+      content: `<mention>@${agentA.name}</mention> Ask BE`
+    }).agentMessage!
+    await vi.waitFor(() =>
+      expect(runner.getActiveTurn(thread.id, agentB.id, b.id)?.engineStarted).toBe(true)
+    )
+    await vi.waitFor(() =>
+      expect(runner.getActiveTurn(thread.id, agentA.id, a.id)?.engineStarted).toBe(true)
+    )
+
+    const published = await executeCowooMcpTool(
+      {
+        db: db.db,
+        memoryStore: deps.memoryStore,
+        onPublicDeliveriesCommitted: (id) => runner.dispatchPublishedMessages(id)
+      },
+      {
+        projectId: project.id,
+        threadId: thread.id,
+        agentId: agentA.id,
+        sourceMessageId: a.id
+      },
+      'send_message',
+      { text: `<mention>@${agentB.name}</mention> Please include dark mode.` },
+      'agent-steer-handoff-1'
+    )
+    expect(published.isError).not.toBe(true)
+    await vi.waitFor(() => expect(steer).toHaveBeenCalledOnce())
+    const [turnKey, prompt, , images] = steer.mock.calls[0]!
+    expect(turnKey).toBe(`${thread.id}:${agentB.id}:${b.id}`)
+    expect(prompt).toContain(`Incoming teammate message from ${agentA.name}`)
+    expect(prompt).toContain('Please include dark mode.')
+    expect(images).toBeUndefined()
+    await vi.waitFor(() =>
+      expect(runner.listThreadHandoffs(thread.id)).toMatchObject([
+        {
+          status: 'dispatched',
+          content: `<mention>@${agentB.name}</mention> Please include dark mode.`
+        }
+      ])
+    )
+    expect(recipient).toHaveBeenCalledOnce()
+  } finally {
+    await runner.stop()
+    sender.mockRestore()
+    recipient.mockRestore()
+    steer.mockRestore()
+    db.close()
+  }
+})
+
+it('steers a send_to_peer message into the busy recipient turn when accepted', async () => {
+  const { db, repository, project, agentA, agentB, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const thread = repository.createThread({ projectId: project.id, title: 'Peer steering' })
+  const recipient = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(waitForStop)
+  const steer = vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue('accepted')
+  try {
+    const b = runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentB.id,
+      content: `<mention>@${agentB.name}</mention> Start work`
+    }).agentMessage!
+    await vi.waitFor(() =>
+      expect(runner.getActiveTurn(thread.id, agentB.id, b.id)?.engineStarted).toBe(true)
+    )
+
+    const { discussion } = createOrJoinDiscussion(db.db, {
+      threadId: thread.id,
+      initiatorAgentId: agentA.id,
+      topic: 'Steer peers',
+      participantAgentIds: [agentB.id],
+      now: 1000
+    })
+    const peer = recordPeerMessage(db.db, {
+      discussionId: discussion.id,
+      threadId: thread.id,
+      fromAgentId: agentA.id,
+      toAgentId: agentB.id,
+      content: 'Please adjust the spacing.',
+      now: 2000
+    })
+    runner.dispatchDiscussionMessages(thread.id)
+    await vi.waitFor(() => expect(steer).toHaveBeenCalledOnce())
+    const [turnKey, prompt] = steer.mock.calls[0]!
+    expect(turnKey).toBe(`${thread.id}:${agentB.id}:${b.id}`)
+    expect(prompt).toContain(`Incoming internal discussion message from ${agentA.name}`)
+    expect(prompt).toContain('Please adjust the spacing.')
+    expect(
+      db.db
+        .prepare('SELECT delivery_status, dispatched_at FROM discussion_messages WHERE id = ?')
+        .get(peer.message.id)
+    ).toMatchObject({ delivery_status: 'dispatched', dispatched_at: expect.any(Number) })
+    expect(recipient).toHaveBeenCalledOnce()
+  } finally {
+    await runner.stop()
+    recipient.mockRestore()
+    steer.mockRestore()
+    db.close()
+  }
+})
+
+it('keeps a rejected agent-to-agent steer queued for a normal turn', async () => {
+  const { db, repository, project, agentA, agentB, deps } = setupHarness()
+  const runner = new ThreadTurnRunner(deps)
+  const thread = repository.createThread({ projectId: project.id, title: 'Rejected agent steer' })
+  const prompts: string[] = []
+  const sender = vi.spyOn(ClaudeSdkAdapter.prototype, 'runTurn').mockImplementation(waitForStop)
+  const recipient = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* (input) {
+      prompts.push(input.prompt)
+      yield { type: 'message_delta', text: 'Working' }
+      if (!input.signal.aborted)
+        await new Promise<void>((resolve) =>
+          input.signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+    })
+  const steer = vi.spyOn(CodexAppServerAdapter.prototype, 'steerTurn').mockResolvedValue('rejected')
+  try {
+    const b = runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentB.id,
+      content: `<mention>@${agentB.name}</mention> Start work`
+    }).agentMessage!
+    await vi.waitFor(() =>
+      expect(runner.getActiveTurn(thread.id, agentB.id, b.id)?.engineStarted).toBe(true)
+    )
+    const a = runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentA.id,
+      content: `<mention>@${agentA.name}</mention> Ask BE`
+    }).agentMessage!
+    await vi.waitFor(() =>
+      expect(runner.getActiveTurn(thread.id, agentA.id, a.id)?.engineStarted).toBe(true)
+    )
+    await executeCowooMcpTool(
+      {
+        db: db.db,
+        memoryStore: deps.memoryStore,
+        onPublicDeliveriesCommitted: (id) => runner.dispatchPublishedMessages(id)
+      },
+      { projectId: project.id, threadId: thread.id, agentId: agentA.id, sourceMessageId: a.id },
+      'send_message',
+      { text: `<mention>@${agentB.name}</mention> Try steering` },
+      'agent-steer-rejected-1'
+    )
+    await vi.waitFor(() => expect(steer).toHaveBeenCalledOnce())
+    await vi.waitFor(() =>
+      expect(runner.listThreadHandoffs(thread.id)).toMatchObject([{ status: 'queued' }])
+    )
+    expect(recipient).toHaveBeenCalledOnce()
+    runner.abortTurn(thread.id, b.id)
+    await vi.waitFor(() => expect(recipient).toHaveBeenCalledTimes(2))
+    expect(prompts[1]).toContain('Try steering')
+  } finally {
+    await runner.stop()
+    sender.mockRestore()
+    recipient.mockRestore()
+    steer.mockRestore()
+    db.close()
+  }
+})
+
 it('auto-nudges a user-triggered turn that finishes without using a reply tool', async () => {
   const { db, repository, project, agentA, deps } = setupHarness()
   const runner = new ThreadTurnRunner(deps)

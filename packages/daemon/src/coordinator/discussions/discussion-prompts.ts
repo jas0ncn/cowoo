@@ -20,6 +20,20 @@ export function buildPeerTurnPrompt(input: {
   ].join('\n')
 }
 
+export function buildPeerSteerPrompt(input: {
+  readonly topic: string
+  readonly participantNames: readonly string[]
+  readonly fromName: string
+  readonly content: string
+}): string {
+  return [
+    `Incoming internal discussion message from ${input.fromName} (topic: "${input.topic}"; participants: ${input.participantNames.join(', ')}).`,
+    'Apply corrections and additional context to the relevant task without a separate acknowledgment. Continue the discussion via send_to_peer; use send_message only for user-facing updates, and call close_discussion when the final summary is ready. Continue any outstanding work unless the new message replaces it.',
+    '',
+    input.content
+  ].join('\n')
+}
+
 export function buildHeartbeatPrompt(input: {
   readonly topic: string
   readonly participantNames: readonly string[]

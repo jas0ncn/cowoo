@@ -2,18 +2,27 @@ import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import type { TransportKind } from '@cowoo/shared'
 import { cleanOrphanThreadAttachments } from '../../chat/messages/thread-attachment-orphans.js'
 import type { ActiveAgentTurns } from './active-agent-turns.js'
+import { PendingAgentMessageSteering } from './pending-agent-message-steering.js'
 import { steerQueuedTurn, settleUserDelivery } from './steer-queued-turn.js'
 import type { ThreadTurnQueue, InternalQueuedTurn } from './thread-turn-queue.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 
 export class UserMessageDelivery {
+  private readonly agentMessageSteering: PendingAgentMessageSteering
+
   constructor(
     private readonly deps: ThreadTurnRunnerDeps,
     private readonly activeTurns: ActiveAgentTurns,
     private readonly turnQueue: ThreadTurnQueue,
     private readonly adapters: Record<TransportKind, AgentEngineAdapter>,
     private readonly startQueuedTurn: (item: InternalQueuedTurn) => void
-  ) {}
+  ) {
+    this.agentMessageSteering = new PendingAgentMessageSteering(deps, activeTurns, adapters)
+  }
+
+  steerPendingAgentMessages(threadId: string, agentId?: string): Promise<void> {
+    return this.agentMessageSteering.steerPending(threadId, agentId)
+  }
 
   removeQueuedTurn(threadId: string, queueId: string): boolean {
     if (this.turnQueue.get(threadId, queueId)?.published || this.activeTurns.isSteering(queueId))
@@ -45,15 +54,16 @@ export class UserMessageDelivery {
       !active.steering
     ) {
       const item = this.turnQueue.list(threadId).find((entry) => entry.targetAgentId === agentId)
-      if (!item?.published) return
+      if (!item?.published) break
       try {
         await this.deliverQueuedTurn(threadId, item.id)
       } catch {
         // Preparation failed before delivery. Keep the item for normal dispatch.
-        return
+        break
       }
-      if (this.turnQueue.get(threadId, item.id)) return
+      if (this.turnQueue.get(threadId, item.id)) break
     }
+    await this.agentMessageSteering.steerPending(threadId, agentId)
   }
 
   private deliverQueuedTurn(threadId: string, queueId: string) {

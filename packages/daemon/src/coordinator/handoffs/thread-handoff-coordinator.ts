@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Agent, DaemonWsEvent, HandoffEvent, Message, Project, Thread } from '@cowoo/shared'
 import type { ProjectRepository } from '../../db/project-repository.js'
-import { buildHandoffPrompt } from './handoff-prompt.js'
+import { buildHandoffDeliveryPrompt } from './handoff-prompt.js'
 import type { DaemonLogWriter } from '../../server/daemon-log.js'
 import { dequeueNextHandoff, getHandoffById, setHandoffStatus } from './handoff-dispatcher.js'
 
@@ -65,7 +65,7 @@ export function approvePendingHandoff(
           thread,
           teammates,
           agent: toAgent,
-          prompt: deliveryPrompt(host.db, fromAgent?.name ?? 'Teammate', dispatched),
+          prompt: buildHandoffDeliveryPrompt(host.db, fromAgent?.name ?? 'Teammate', dispatched),
           createdAt: now + 1,
           relayId: dispatched.id,
           triggerMessageId: dispatched.sourceMessageId
@@ -88,14 +88,6 @@ export function cancelPendingHandoff(
     host.setThreadStatus(cancelled.threadId, 'idle')
   }
   return cancelled
-}
-
-function deliveryPrompt(db: DatabaseSync, name: string, handoff: HandoffEvent): string {
-  const source = db
-    .prepare('SELECT turn_id FROM messages WHERE id = ?')
-    .get(handoff.sourceMessageId) as { turn_id: string | null } | undefined
-  if (!source?.turn_id) return buildHandoffPrompt(name, handoff)
-  return `Message from ${name} (message ID: ${handoff.sourceMessageId}):\n\n${handoff.content}`
 }
 
 function settleIdleThreadStatus(host: HandoffCoordinatorHost, threadId: string): void {
@@ -153,7 +145,7 @@ export function drainNextThreadHandoff(host: HandoffCoordinatorHost, threadId: s
     thread,
     teammates,
     agent: toAgent,
-    prompt: deliveryPrompt(host.db, fromAgent?.name ?? 'Teammate', decision.handoff),
+    prompt: buildHandoffDeliveryPrompt(host.db, fromAgent?.name ?? 'Teammate', decision.handoff),
     createdAt: Date.now(),
     relayId: decision.handoff.id,
     triggerMessageId: decision.handoff.sourceMessageId

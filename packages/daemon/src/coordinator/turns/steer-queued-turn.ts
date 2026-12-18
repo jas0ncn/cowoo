@@ -1,5 +1,9 @@
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
-import type { AgentEngineAdapter, SteerTurnResult } from '@cowoo/agent-engine'
+import type {
+  AgentEngineAdapter,
+  AgentTurnImageAttachment,
+  SteerTurnResult
+} from '@cowoo/agent-engine'
 import type { TransportKind } from '@cowoo/shared'
 import { resolveThreadAgent } from '@cowoo/shared'
 import {
@@ -13,6 +17,40 @@ import { prepareUserTurn } from './prepare-user-turn.js'
 import { buildThreadTurnPrompt, enrichTurnInputWithSessionContext } from './thread-turn-input.js'
 import type { InternalQueuedTurn, ThreadTurnQueue } from './thread-turn-queue.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
+
+export async function steerActiveTurn(
+  deps: ThreadTurnRunnerDeps,
+  adapter: AgentEngineAdapter,
+  active: ActiveTurnRecord,
+  input: {
+    readonly prompt: string
+    readonly guidance?: string
+    readonly images?: readonly AgentTurnImageAttachment[]
+  }
+): Promise<SteerTurnResult> {
+  const turnInput = active.input
+  if (!adapter.steerTurn || !turnInput?.turnKey) return 'rejected'
+  const thread = deps.repository.getThreadById(active.threadId)
+  const project = thread && deps.repository.getProjectById(thread.projectId)
+  if (!thread || !project) return 'rejected'
+  const teammates = deps.repository.listProjectAgents(project.id)
+  const agent = teammates.find(({ id }) => id === active.agentId)
+  if (!agent || agent.transport !== active.transport || agent.engine !== turnInput.engine)
+    return 'rejected'
+  const effectiveAgent = resolveThreadAgent(agent, thread)
+  if (currentAgentPermission(deps, effectiveAgent) !== turnInput.permissionMode) return 'rejected'
+  if (active.controller.signal.aborted || active.snapshot.status !== 'streaming') return 'rejected'
+  try {
+    return await adapter.steerTurn(
+      turnInput.turnKey,
+      (input.guidance ?? '') + input.prompt,
+      turnInput.cwd,
+      input.images
+    )
+  } catch {
+    return 'uncertain'
+  }
+}
 
 export function settleUserDelivery(
   deps: ThreadTurnRunnerDeps,
@@ -70,16 +108,11 @@ async function deliverNativeSteer(
   })
   if (active.controller.signal.aborted || active.snapshot.status !== 'streaming') return 'rejected'
   const guidance = `Incoming user message (reply_to: ${item.id}). Apply corrections and additional context to the relevant task without a separate acknowledgment. Answer independent requests or progress questions separately with send_message using this reply_to ID. Continue any outstanding work unless the user cancels or replaces it.\n\n`
-  try {
-    return await adapter.steerTurn(
-      input.turnKey,
-      guidance + enriched.prompt,
-      input.cwd,
-      params.images
-    )
-  } catch {
-    return 'uncertain'
-  }
+  return steerActiveTurn(deps, adapter, active, {
+    prompt: enriched.prompt,
+    guidance,
+    images: params.images
+  })
 }
 
 export async function steerQueuedTurn(context: {

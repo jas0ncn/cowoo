@@ -297,6 +297,7 @@ export class ThreadTurnRunner {
     while (drainNextThreadHandoff(this.hosts.handoffHost, threadId)) {
       // Each successful drain advances one delivery.
     }
+    void this.delivery.steerPendingAgentMessages(threadId)
   }
 
   dispatchDiscussionMessages(threadId: string): void {
@@ -305,6 +306,7 @@ export class ThreadTurnRunner {
     while (this.discussionCoordinator.drainNextPeerMessage(threadId)) {
       // Each successful drain dispatches one peer message.
     }
+    void this.delivery.steerPendingAgentMessages(threadId)
     this.discussionCoordinator.scheduleHeartbeatIfStalled(threadId)
   }
 
