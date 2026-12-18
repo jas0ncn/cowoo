@@ -225,9 +225,10 @@ independent images. For text and decoration it prefers the closest meaningful
 block. It can detect a canvas or a chat pane even when other parts of the
 window expose accessible controls.
 
-Change the global shortcut in Settings → Appearance → Screen Snap & Ask. Click
+Change the global shortcut in Settings → Integrations → Screen Snap & Ask. Click
 the current shortcut, then press a modifier and a key. Escape cancels recording.
-A shortcut conflict leaves the previous binding active. Reset restores
+The introduction and startup conflict notification open this page and highlight
+the shortcut row. A shortcut conflict leaves the previous binding active. Reset restores
 Option–Space.
 
 Sending opens a floating view of an existing agent direct chat or active project
@@ -266,7 +267,7 @@ and a full preview. The toolbar shows live progress, a pause hint, and capture
 limits. Escape cancels selection even when the window has lost focus. A capture
 started from a conversation returns to that conversation with the attachment.
 
-Settings → Appearance → Screen Snap & Ask offers the enable switch, shortcut
+Settings → Integrations → Screen Snap & Ask offers the enable switch, shortcut
 recorder, default agent, and macOS permission status. The floating permission
 guide opens System Settings and lets users drag the actual Cowoo app bundle
 or reveal it in Finder. Screen Recording alone supports windows and drawn

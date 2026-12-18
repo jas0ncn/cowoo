@@ -10,12 +10,14 @@ import {
   Info,
   Palette,
   Plug,
+  ScanLine,
   Shield,
   Sparkles,
   Sprout,
   UserCheck
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/class-names'
@@ -25,6 +27,7 @@ import type { SettingsSectionId } from '@/state/ui-shell-store'
 
 interface SettingsSidebarProps {
   readonly activeSection: SettingsSectionId
+  readonly showScreenSnap: boolean
   onSelectSection(section: SettingsSectionId): void
   onBack(): void
 }
@@ -37,7 +40,17 @@ interface NavItem {
   readonly statusDot?: boolean
 }
 
-export function SettingsSidebar({ activeSection, onSelectSection, onBack }: SettingsSidebarProps) {
+export function SettingsSidebar({
+  activeSection,
+  showScreenSnap,
+  onSelectSection,
+  onBack
+}: SettingsSidebarProps) {
+  const selected = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    selected.current?.scrollIntoView({ block: 'nearest' })
+  }, [activeSection, showScreenSnap])
+
   const sidebar = useSidebarResize()
   const { t } = useTranslation()
   const installedCount = useEngineSettingsStore(
@@ -111,6 +124,7 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
     return (
       <button
         key={id}
+        ref={activeSection === id ? selected : undefined}
         aria-current={activeSection === id ? 'page' : undefined}
         type="button"
         onClick={() => onSelectSection(id)}
@@ -172,6 +186,12 @@ export function SettingsSidebar({ activeSection, onSelectSection, onBack }: Sett
           <SectionLabel>{t('settings.integrationsGroup', 'Integrations')}</SectionLabel>
         </div>
         {integrationItems.map(renderNavButton)}
+        {showScreenSnap &&
+          renderNavButton({
+            id: 'screenSnap',
+            label: t('screenSnap.title'),
+            icon: ScanLine
+          })}
 
         <div className="h-3" />
         {renderNavButton(privacyItem)}

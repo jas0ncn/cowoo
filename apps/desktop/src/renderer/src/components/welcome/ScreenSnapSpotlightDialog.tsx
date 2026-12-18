@@ -10,7 +10,7 @@ import { formatScreenSnapShortcut } from '../screen-snap/screen-snap-shortcut-la
 import { useScreenSnapSettings } from '../screen-snap/use-screen-snap-settings'
 import { ScreenSnapGuideScene } from './ScreenSnapGuideScene'
 import { ShortcutInlineText } from './ShortcutInlineText'
-import { getScreenSnapPermissionReadiness } from './screen-snap-guide-support'
+import { getScreenSnapPermissionReadiness, isWebDesktopShim } from './screen-snap-guide-support'
 import { useScreenSnapIntroGate } from './use-screen-snap-intro-gate'
 
 export function ScreenSnapSpotlightDialog() {
@@ -94,16 +94,18 @@ function SpotlightBody({
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-6 pt-5 pb-5">
-        <Button
-          variant="ghost"
-          className="-ml-3 text-muted-foreground"
-          onClick={() => {
-            dismiss()
-            useUiShellStore.getState().openSettings('appearance', 'screenSnapShortcut')
-          }}
-        >
-          {t('screenSnapIntro.customizeShortcut')}
-        </Button>
+        {!isWebDesktopShim() && (
+          <Button
+            variant="ghost"
+            className="-ml-3 text-muted-foreground"
+            onClick={() => {
+              dismiss()
+              useUiShellStore.getState().openSettings('screenSnap')
+            }}
+          >
+            {t('screenSnapIntro.customizeShortcut')}
+          </Button>
+        )}
         <div className="ml-auto flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={dismiss}>
             {t('screenSnapIntro.ctaGotIt')}

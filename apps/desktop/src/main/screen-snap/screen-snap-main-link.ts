@@ -37,6 +37,14 @@ export class ScreenSnapMainLink {
   ) {}
 
   readonly openMainAndCloseMini = (target: ScreenSnapFocus) => {
+    this.revealMain((win) => win.webContents.send('cowoo:focus-thread', target))
+  }
+
+  readonly openShortcutSettings = () => {
+    this.revealMain((win) => win.webContents.send('cowoo:open-settings', 'screenSnap'))
+  }
+
+  private revealMain(navigate: (win: BrowserWindow) => void) {
     const win = this.ensureMainWindow()
     this.session().close()
     const publish = () => {
@@ -44,7 +52,7 @@ export class ScreenSnapMainLink {
       if (win.isMinimized()) win.restore()
       win.show()
       win.focus()
-      win.webContents.send('cowoo:focus-thread', target)
+      navigate(win)
     }
     if (win.webContents.isLoadingMainFrame()) win.webContents.once('did-finish-load', publish)
     else publish()

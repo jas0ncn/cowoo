@@ -4,7 +4,14 @@ import { recordedAccelerator } from '../../shared/screen-snap-accelerator.js'
 import { ScreenSnapShortcut } from './screen-snap-shortcut.js'
 
 const callbacks = vi.hoisted(() => new Map<string, () => void>())
+const notice = vi.hoisted(() => ({ show: vi.fn(), once: vi.fn() }))
 vi.mock('electron', () => ({
+  app: { getName: () => 'Cowoo' },
+  Notification: class {
+    static isSupported = () => true
+    show = notice.show
+    once = notice.once
+  },
   globalShortcut: {
     register(key: string, action: () => void) {
       if (callbacks.has(key)) return false
@@ -109,4 +116,17 @@ it('allows changing a saved shortcut taken by another app while disabled', () =>
   expect(shortcut.getStatus()).toBe('registered')
   shortcut.save(settings, custom, persist)
   expect([...callbacks.keys()]).toEqual([custom.shortcut])
+})
+
+it('opens settings only on a click and warns once per conflicting shortcut', () => {
+  callbacks.set(settings.shortcut, vi.fn())
+  const navigate = vi.fn()
+  const shortcut = new ScreenSnapShortcut(vi.fn())
+  shortcut.apply(settings, navigate)
+  shortcut.apply(settings, navigate)
+  expect(notice.show).toHaveBeenCalledOnce()
+  expect(navigate).not.toHaveBeenCalled()
+  expect(notice.once).toHaveBeenCalledExactlyOnceWith('click', navigate)
+  notice.once.mock.calls[0]![1]()
+  expect(navigate).toHaveBeenCalledOnce()
 })

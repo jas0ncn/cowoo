@@ -31,8 +31,11 @@ import type {
   UsageEvent,
   UsageSettings
 } from '@cowoo/shared'
+import { navigationListener } from './navigation-listener.js'
 import { screenSnapBridge, tccGuideBridge } from './screen-snap-bridge.js'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+
+const subscribeSettings = navigationListener<unknown>('open-settings')
 
 export type LocalFileInspection =
   | {
@@ -171,12 +174,8 @@ const bridge: CowooDesktopBridge = {
   openFileInDefaultApp: (request) => ipcRenderer.invoke('cowoo:open-file-in-default-app', request),
   openInFileManager: (request) => ipcRenderer.invoke('cowoo:open-in-file-manager', request),
   openHtmlInBrowser: (request) => ipcRenderer.invoke('cowoo:open-html-in-browser', request),
-  onOpenSettings: (listener) => {
-    const wrapped = (_event: Electron.IpcRendererEvent, section?: unknown) =>
-      listener(typeof section === 'string' ? section : undefined)
-    ipcRenderer.on('cowoo:open-settings', wrapped)
-    return () => ipcRenderer.off('cowoo:open-settings', wrapped)
-  },
+  onOpenSettings: (listener) =>
+    subscribeSettings((section) => listener(typeof section === 'string' ? section : undefined)),
   onToggleSidebar: (listener) => {
     const wrapped = () => listener()
     ipcRenderer.on('cowoo:toggle-sidebar', wrapped)

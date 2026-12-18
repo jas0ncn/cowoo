@@ -182,3 +182,15 @@ it('verifies an unfocused fullscreen main window against the currently visible S
   expect(await link.isMainFullscreenActiveSpace(display)).toBe(true)
   expect(win.blur).not.toHaveBeenCalled()
 })
+
+it('restores the main window and opens the dedicated settings page after loading', () => {
+  const { win, link } = setup()
+  win.isMinimized.mockReturnValue(true)
+  win.webContents.isLoadingMainFrame.mockReturnValue(true)
+  link.openShortcutSettings()
+  expect(win.webContents.send).not.toHaveBeenCalled()
+  win.webContents.emit('did-finish-load')
+  expect(win.restore).toHaveBeenCalledBefore(win.show)
+  expect(win.focus).toHaveBeenCalledBefore(win.webContents.send)
+  expect(win.webContents.send).toHaveBeenCalledExactlyOnceWith('cowoo:open-settings', 'screenSnap')
+})

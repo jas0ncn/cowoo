@@ -1,3 +1,4 @@
+import { navigationListener } from './navigation-listener.js'
 import { ipcRenderer } from 'electron'
 import type { ScreenSnapBridge, ScreenSnapFocus, TccGuideBridge } from '@cowoo/shared'
 
@@ -10,25 +11,6 @@ function on<T>(channel: string, listener: (value: T) => void) {
   const wrapped = (_event: Electron.IpcRendererEvent, value: T) => listener(value)
   ipcRenderer.on(name, wrapped)
   return () => ipcRenderer.off(name, wrapped)
-}
-
-// A recreated main window may finish loading before React has mounted its bridge.
-function navigationListener(channel: string) {
-  let pending: ScreenSnapFocus | undefined
-  const listeners = new Set<(target: ScreenSnapFocus) => void>()
-  on<ScreenSnapFocus>(channel, (target) => {
-    if (!listeners.size) pending = target
-    else for (const listener of listeners) listener(target)
-  })
-  return (listener: (target: ScreenSnapFocus) => void) => {
-    listeners.add(listener)
-    if (pending) {
-      const target = pending
-      pending = undefined
-      listener(target)
-    }
-    return () => listeners.delete(listener)
-  }
 }
 
 export const screenSnapBridge: ScreenSnapBridge = {
@@ -71,8 +53,8 @@ export const screenSnapBridge: ScreenSnapBridge = {
   getWorkspaceContext: () => invoke('screen-snap-get-workspace-context'),
   openInMainWindow: (target) => invoke('screen-snap-open-main', target),
   syncMainSession: (target) => invoke('screen-snap-sync-main-session', target),
-  onSyncThreadSilent: navigationListener('sync-thread-silent'),
-  onFocusThread: navigationListener('focus-thread'),
+  onSyncThreadSilent: navigationListener<ScreenSnapFocus>('sync-thread-silent'),
+  onFocusThread: navigationListener<ScreenSnapFocus>('focus-thread'),
   markThreadRead: (read) => invoke('screen-snap-mark-thread-read', read),
   onThreadRead: (listener) => on('thread-read-synced', listener)
 }

@@ -26,7 +26,7 @@ export class ScreenSnapShortcut {
     }
   }
 
-  apply(settings: ScreenSnapSettings, notify = false) {
+  apply(settings: ScreenSnapSettings, onConflictClick?: () => void) {
     this.release()
     if (!settings.enabled || this.recording || process.platform !== 'darwin') return
     const failure = this.reserve(settings.shortcut)
@@ -38,18 +38,20 @@ export class ScreenSnapShortcut {
     this.status = failure
     if (
       failure === 'conflict' &&
-      notify &&
+      onConflictClick &&
       !this.warned.has(settings.shortcut) &&
       Notification.isSupported()
     ) {
       this.warned.add(settings.shortcut)
-      new Notification({
+      const notification = new Notification({
         title: app.getName(),
         body: translateMain(
           'screenSnap.conflict',
           'This shortcut is in use. Choose another shortcut in Settings.'
         )
-      }).show()
+      })
+      notification.once('click', onConflictClick)
+      notification.show()
     }
   }
 

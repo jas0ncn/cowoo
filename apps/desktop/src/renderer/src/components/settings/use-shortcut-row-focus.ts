@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { useUiShellStore } from '@/state/ui-shell-store'
 
-export function useShortcutRowFocus(ready: boolean) {
+export function useShortcutRowFocus() {
   const row = useRef<HTMLDivElement>(null)
   const requested = useUiShellStore((s) => s.settingsFocusTarget === 'screenSnapShortcut')
-  const open = useUiShellStore((s) => s.settingsOpen)
+  const open = useUiShellStore((s) => s.settingsOpen && !s.welcomeOpen)
 
   useEffect(() => {
-    if (!open || !requested || !ready) return
+    if (!open || !requested) return
     const frame = requestAnimationFrame(() => {
       if (!row.current) return
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -16,7 +16,7 @@ export function useShortcutRowFocus(ready: boolean) {
       useUiShellStore.getState().clearSettingsFocusTarget()
     })
     return () => cancelAnimationFrame(frame)
-  }, [open, requested, ready])
+  }, [open, requested])
 
   useEffect(() => {
     const element = row.current

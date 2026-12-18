@@ -347,7 +347,8 @@ void app.whenReady().then(async () => {
     })
   }
 
-  createMainWindow()
+  // A shortcut conflict notification can open Settings while the daemon starts.
+  if (!mainWindow) createMainWindow()
   updater.start()
   stayAwake.attachPowerMonitor(powerMonitor, () => broadcastToDesktopWindows('cowoo:system-resume'))
 

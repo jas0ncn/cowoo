@@ -600,6 +600,14 @@ and uses a still frame for reduced motion. The renderer identifies the Web
 Mode shim by `getDaemonWebSocketUrl`, even on a Mac. Only development builds
 allow the explicit `?screenSnapGuide` preview in Web Mode.
 
+Settings lists Screen Snap & Ask under Integrations only when the native
+macOS bridge reports `platformSupported`, even if capture permissions are off.
+The introduction and shortcut conflict notification target the `screenSnap`
+section. Preload buffers navigation until React subscribes. A pending capability
+check preserves the shortcut highlight request, while an unsupported platform
+falls back to Appearance and clears it. Only the active settings page polls
+for permission changes.
+
 Main persists `introSeen` and `everUsed` in `userData/screen-snap-settings.json`.
 A saved target or dismissed accessibility banner implies prior use in legacy
 files without either flag. The renderer mirrors positive flags in local storage.

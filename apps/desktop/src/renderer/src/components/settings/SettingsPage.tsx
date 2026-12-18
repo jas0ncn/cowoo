@@ -1,5 +1,9 @@
 import type { DocumentAppearance } from '@/app-shell/use-document-theme'
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useScreenSnapSettings } from '../screen-snap/use-screen-snap-settings'
+import { hasNativeScreenSnap, resolveSettingsNavigation } from './screen-snap-settings-navigation'
+import { ScreenSnapSettingsSection } from './ScreenSnapSettingsSection'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { ArchivedProjectsSection } from './ArchivedProjectsSection'
 import { ArchivedAgentsSettingsSection } from './ArchivedAgentsSettingsSection'
@@ -21,8 +25,19 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
   const closeSettings = useUiShellStore((s) => s.closeSettings)
   const language = useUiShellStore((s) => s.language)
   const setLanguage = useUiShellStore((s) => s.setLanguage)
-  const activeSection = useUiShellStore((s) => s.settingsSection)
+  const { t } = useTranslation()
+  const requested = useUiShellStore((s) => s.settingsSection)
   const setActiveSection = useUiShellStore((s) => s.selectSettingsSection)
+
+  const native = hasNativeScreenSnap()
+  const [snap, setSnap] = useScreenSnapSettings(
+    native && (requested === 'screenSnap' ? 'live' : 'once')
+  )
+  const { activeSection, showScreenSnap } = resolveSettingsNavigation(requested, native, snap)
+
+  useEffect(() => {
+    if (activeSection !== requested) setActiveSection(activeSection)
+  }, [activeSection, requested, setActiveSection])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -42,6 +57,7 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
     <div className="flex h-full w-full text-foreground">
       <SettingsSidebar
         activeSection={activeSection}
+        showScreenSnap={showScreenSnap}
         onSelectSection={setActiveSection}
         onBack={closeSettings}
       />
@@ -82,6 +98,14 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
               <BrowserSettingsSection />
             ) : activeSection === 'connectors' ? (
               <ConnectorsSettingsSection />
+            ) : activeSection === 'screenSnap' ? (
+              snap ? (
+                <ScreenSnapSettingsSection value={snap} onChange={setSnap} />
+              ) : (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t('common.loading')}
+                </p>
+              )
             ) : (
               <AboutSettingsSection />
             )}

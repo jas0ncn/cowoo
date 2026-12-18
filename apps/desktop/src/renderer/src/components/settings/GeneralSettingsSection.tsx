@@ -17,7 +17,6 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { SettingsGroup, SettingsRow, SettingsSection } from './SettingsGroup'
-import { QuickAskSettingsGroup } from './QuickAskSettingsGroup'
 import { StayAwakeSettingsGroup } from './StayAwakeSettingsGroup'
 import { ThemeModePicker } from './ThemeModePicker'
 import { TypographySettings } from './TypographySettings'
@@ -132,7 +131,6 @@ export function GeneralSettingsSection({
           />
         </SettingsGroup>
       )}
-      <QuickAskSettingsGroup />
     </SettingsSection>
   )
 }

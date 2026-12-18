@@ -154,7 +154,7 @@ export function bootstrapScreenSnap(
     }
   })
   void app.whenReady().then(() => {
-    shortcut.apply(settings, true)
+    shortcut.apply(settings, link.openShortcutSettings)
     powerMonitor.on('lock-screen', closeOnLock)
   })
   function closeOnLock() {

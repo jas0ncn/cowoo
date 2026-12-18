@@ -21,6 +21,7 @@ export type SettingsSectionId =
   | 'archivedAgents'
   | 'browser'
   | 'connectors'
+  | 'screenSnap'
   | 'about'
 
 export type ProjectEditorTarget =
@@ -57,7 +58,7 @@ export interface UiShellState extends SidebarTabsState {
   toggleSidebar(): void
   settingsFocusTarget: SettingsFocusTarget | null
   clearSettingsFocusTarget(): void
-  openSettings(section?: SettingsSectionId, focusTarget?: SettingsFocusTarget | null): void
+  openSettings(section?: SettingsSectionId): void
   closeSettings(): void
   setLanguage(next: UiLanguage): Promise<void>
   openCreateProject(): void
@@ -110,8 +111,12 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   settingsFocusTarget: null,
   clearSettingsFocusTarget: () => set({ settingsFocusTarget: null }),
-  openSettings: (settingsSection = 'appearance', settingsFocusTarget = null) =>
-    set({ settingsOpen: true, settingsSection, settingsFocusTarget }),
+  openSettings: (settingsSection = 'appearance') =>
+    set({
+      settingsOpen: true,
+      settingsSection,
+      settingsFocusTarget: settingsSection === 'screenSnap' ? 'screenSnapShortcut' : null
+    }),
   closeSettings: () => set({ settingsOpen: false, settingsFocusTarget: null }),
   async setLanguage(next) {
     set({ language: next })
