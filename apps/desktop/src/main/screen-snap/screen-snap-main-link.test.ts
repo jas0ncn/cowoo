@@ -97,6 +97,19 @@ it('synchronizes a live main window without restoring, focusing or recreating it
     expect(action).not.toHaveBeenCalled()
 })
 
+it('keeps chat on a passive Space return until the same-display main window takes focus', () => {
+  const { win, session } = setup()
+  win.isFocused.mockReturnValue(false)
+  win.isVisible.mockReturnValue(false)
+  win.emit('hide')
+  win.isVisible.mockReturnValue(true)
+  win.emit('show')
+  expect(session.close).not.toHaveBeenCalled()
+  win.isFocused.mockReturnValue(true)
+  win.emit('focus')
+  expect(session.close).toHaveBeenCalledOnce()
+})
+
 it.each(['focus', 'show'])('only yields to %s on the same display', (event) => {
   const { win, session } = setup()
   win.getBounds.mockReturnValue({ x: 2 })

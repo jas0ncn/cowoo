@@ -68,7 +68,9 @@ export class ScreenSnapMainLink {
       if (Date.now() < this.suppressMainFocusCloseUntil || this.mainWindow() !== win) return
       const panel = this.panel()
       if (!panel || panel.isDestroyed() || this.session().getState().mode !== 'chatting') return
-      if (onDisplay(win, screen.getDisplayMatching(panel.getBounds()))) this.session().close()
+      // Returning to a Space can emit 'show' for an unfocused window behind another app.
+      if (onDisplay(win, screen.getDisplayMatching(panel.getBounds())) && win.isFocused())
+        this.session().close()
     }
     win.on('focus', activated)
     win.on('show', activated)

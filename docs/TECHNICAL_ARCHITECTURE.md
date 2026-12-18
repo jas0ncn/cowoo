@@ -660,7 +660,8 @@ the originating display and active Space again before handing off. Explicit
 handoff closes the panel before restoring and focusing the main window. Silent
 sync sends only an IPC event to an existing main window. Both navigation paths
 request the latest timeline position and leave read tracking gated by focus.
-Main-window activation dismisses a chatting panel only on the same display.
+The main window must have focus on the same display to dismiss a chatting panel.
+Returning to a Space can emit `show` while another app still has focus.
 
 The native helper starts with a direct AX hit and builds a per-window spatial
 index in the background. It batches geometry and role reads, queries visible
