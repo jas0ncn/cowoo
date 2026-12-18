@@ -85,4 +85,10 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
       Date.now()
     )
   })
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 50').get()) return
+    db.exec(`CREATE INDEX idx_messages_visible_transcript ON messages(thread_id, created_at)
+      WHERE turn_anchor = 0 AND status = 'done' AND sender_type IN ('user', 'agent')`)
+    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (50, ?)').run(Date.now())
+  })
 }

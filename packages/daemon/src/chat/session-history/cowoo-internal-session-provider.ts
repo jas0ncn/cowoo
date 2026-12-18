@@ -1,15 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import {
   formatSessionRefKey,
-  type Message,
   type SessionSummary,
   type SessionTranscriptPage,
   type SessionTurn
 } from '@cowoo/shared'
-import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
+import { TranscriptWindow } from './transcript-window.js'
 import { deriveSessionTitle, sanitizeSessionText } from './safe-jsonl-reader.js'
 import {
-  paginateTurns,
   searchTurnsInMemory,
   type ReadTranscriptOptions,
   type SessionSearchHit
@@ -29,15 +27,22 @@ interface ThreadMetaRow {
   last_content: string | null
 }
 
-function messageToTurn(message: Message, index: number): SessionTurn | null {
+interface TranscriptRow {
+  content: string
+  sender_type: string
+  created_at: number
+  completed_at: number | null
+}
+
+function messageToTurn(message: TranscriptRow, index: number): SessionTurn | null {
   const { text, truncated } = sanitizeSessionText(message.content)
   if (!text) return null
 
   return {
     index,
-    role: message.senderType === 'user' ? 'user' : 'assistant',
+    role: message.sender_type === 'user' ? 'user' : 'assistant',
     content: text,
-    timestamp: message.createdAt,
+    timestamp: message.created_at,
     steps: [],
     truncated
   }
@@ -69,7 +74,7 @@ export class CowooInternalSessionProvider {
          WHERE t.hidden = 0
          ORDER BY t.updated_at DESC`
       )
-      .all() as unknown as ThreadMetaRow[]
+      .iterate() as unknown as Iterable<ThreadMetaRow>
 
     const results: SessionSummary[] = []
     for (const row of rows) {
@@ -117,20 +122,21 @@ export class CowooInternalSessionProvider {
     if (!threadRow) return null
 
     const messageRows = this.db
-      .prepare(`SELECT * FROM messages WHERE thread_id = ? AND turn_anchor = 0 AND status = 'done'
+      .prepare(`SELECT content, sender_type, created_at, completed_at FROM messages WHERE thread_id = ? AND turn_anchor = 0 AND status = 'done'
         AND sender_type IN ('user', 'agent') ORDER BY created_at, rowid`)
-      .all(threadId) as unknown as MessageRow[]
-    const turns: SessionTurn[] = []
+      .iterate(threadId) as unknown as Iterable<TranscriptRow>
+    const turns = new TranscriptWindow(options)
     let firstUserText: string | null = null
+    let lastTimestamp = threadRow.updated_at
+    let rowCount = 0
     for (const row of messageRows) {
-      const msg = rowToMessage(row)
-      if (!firstUserText && msg.senderType === 'user') firstUserText = msg.content
-      const turn = messageToTurn(msg, turns.length)
+      rowCount++
+      lastTimestamp = row.completed_at ?? row.created_at
+      if (!firstUserText && row.sender_type === 'user') firstUserText = row.content
+      const turn = messageToTurn(row, turns.length)
       if (turn) turns.push(turn)
     }
-    const page = paginateTurns(turns, options)
-    const lastTimestamp =
-      messageRows.at(-1)?.completed_at ?? messageRows.at(-1)?.created_at ?? threadRow.updated_at
+    const page = turns.page()
     const title = deriveSessionTitle(threadRow.title, firstUserText, threadRow.updated_at)
     return {
       summary: {
@@ -139,7 +145,7 @@ export class CowooInternalSessionProvider {
         sessionId: threadRow.id,
         sessionKey: formatSessionRefKey({ source: 'cowoo', sessionId: threadRow.id }),
         title,
-        preview: turns.at(-1)?.content.slice(0, 180) ?? '',
+        preview: turns.last?.content.slice(0, 180) ?? '',
         cwd: null,
         projectId: threadRow.project_id,
         updatedAt: Math.max(threadRow.updated_at, lastTimestamp),
@@ -154,7 +160,7 @@ export class CowooInternalSessionProvider {
       hasMoreOlder: page.hasMoreOlder,
       oldestTurnIndex: page.oldestTurnIndex,
       artifacts: [],
-      revision: `${threadRow.updated_at}:${messageRows.length}`
+      revision: `${threadRow.updated_at}:${rowCount}`
     }
   }
 

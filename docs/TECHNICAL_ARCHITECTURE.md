@@ -386,6 +386,8 @@ Local threads revalidate the stored canonical subdirectory before mounting it fo
 
 ## 5. SQLite Persistence Schema (`node:sqlite`)
 
+Migration 50 adds the partial index `idx_messages_visible_transcript(thread_id, created_at)` for completed user and agent messages with `turn_anchor = 0`. Internal transcript reads iterate only text, sender and timestamps in creation and rowid order. A circular buffer retains the requested page while counting sanitized turns, since empty messages do not consume a turn index.
+
 Uses `DatabaseSync` with `PRAGMA journal_mode = WAL` and `PRAGMA foreign_keys = ON`. The core schema consists of the domain tables plus `project_global_agents` and `schema_migrations`:
 
 ```sql
