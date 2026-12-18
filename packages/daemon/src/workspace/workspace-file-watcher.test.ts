@@ -110,3 +110,15 @@ it('reports deletion with a null revision', async () => {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it('does not reopen a directory after shutdown races with target resolution', async () => {
+  const watcher = new WorkspaceFileWatcher(() => {})
+  const pending = watcher.subscribe({
+    projectId: 'p',
+    threadId: null,
+    logicalPath: 'file',
+    targetPath: join(tmpdir(), 'file')
+  })
+  watcher.closeAll()
+  expect(await pending).toBeNull()
+})

@@ -36,6 +36,7 @@ export interface WorkspaceFileWatchInput {
  * `fs.watch`; the last subscriber for a directory releases it.
  */
 export class WorkspaceFileWatcher {
+  private generation = 0
   private readonly records = new Map<string, WatchRecord>()
   private readonly directories = new Map<string, DirectoryEntry>()
   private readonly revisions = new Map<string, string | null>()
@@ -43,8 +44,9 @@ export class WorkspaceFileWatcher {
   constructor(private readonly broadcast: (event: DaemonWsEvent) => void) {}
 
   async subscribe(input: WorkspaceFileWatchInput): Promise<string | null> {
+    const generation = this.generation
     const target = await resolveWatchTarget(input.targetPath)
-    if (!target) return null
+    if (!target || generation !== this.generation) return null
 
     const entry = this.ensureDirectory(target.parentDir)
     if (!entry) return null
@@ -60,13 +62,15 @@ export class WorkspaceFileWatcher {
       logicalPath: input.logicalPath
     }
     this.records.set(watchId, record)
-    if (!this.revisions.has(target.canonicalPath)) {
-      this.revisions.set(target.canonicalPath, await computeRevision(target.canonicalPath))
-    }
-
     const ids = entry.children.get(target.fileName) ?? new Set<string>()
     ids.add(watchId)
     entry.children.set(target.fileName, ids)
+    if (!this.revisions.has(target.canonicalPath)) {
+      const revision = await computeRevision(target.canonicalPath)
+      if (!this.records.has(watchId)) return null
+      if (!this.revisions.has(target.canonicalPath))
+        this.revisions.set(target.canonicalPath, revision)
+    }
     return watchId
   }
 
@@ -79,17 +83,18 @@ export class WorkspaceFileWatcher {
     if (entry) {
       const ids = entry.children.get(record.fileName)
       ids?.delete(watchId)
-      if (ids && ids.size === 0) entry.children.delete(record.fileName)
+      if (ids && ids.size === 0) {
+        entry.children.delete(record.fileName)
+        clearTimeout(entry.timers.get(record.fileName))
+        entry.timers.delete(record.fileName)
+        this.revisions.delete(record.canonicalPath)
+      }
       if (entry.children.size === 0) this.closeDirectory(record.parentDir)
     }
-
-    const stillReferenced = [...this.records.values()].some(
-      (item) => item.canonicalPath === record.canonicalPath
-    )
-    if (!stillReferenced) this.revisions.delete(record.canonicalPath)
   }
 
   closeAll(): void {
+    this.generation++
     for (const dir of this.directories.keys()) this.closeDirectory(dir)
     this.records.clear()
     this.revisions.clear()
@@ -102,8 +107,7 @@ export class WorkspaceFileWatcher {
     let watcher: FSWatcher
     try {
       watcher = watch(parentDir, (_eventType, filename) => {
-        const entry = this.directories.get(parentDir)
-        if (!entry) return
+        if (this.directories.get(parentDir) !== entry) return
         const names = filename ? [String(filename)] : [...entry.children.keys()]
         for (const name of names) {
           if (!entry.children.has(name)) continue
@@ -114,7 +118,9 @@ export class WorkspaceFileWatcher {
       return null
     }
     const entry: DirectoryEntry = { watcher, children: new Map(), timers: new Map() }
-    watcher.on('error', () => this.closeDirectory(parentDir))
+    watcher.on('error', () => {
+      if (this.directories.get(parentDir) === entry) this.closeDirectory(parentDir)
+    })
     this.directories.set(parentDir, entry)
     return entry
   }
@@ -143,12 +149,14 @@ export class WorkspaceFileWatcher {
 
     const canonicalPath = records[0]!.canonicalPath
     const revision = await computeRevision(canonicalPath)
+    if (this.directories.get(parentDir) !== entry || entry.children.get(fileName) !== ids) return
     if (revision === (this.revisions.get(canonicalPath) ?? null)) return
     this.revisions.set(canonicalPath, revision)
 
     const deleted = revision === null
     const seen = new Set<string>()
     for (const record of records) {
+      if (!ids.has(record.watchId)) continue
       const key = JSON.stringify([record.projectId, record.threadId, record.logicalPath])
       if (seen.has(key)) continue
       seen.add(key)
@@ -166,6 +174,10 @@ export class WorkspaceFileWatcher {
   private closeDirectory(parentDir: string): void {
     const entry = this.directories.get(parentDir)
     if (!entry) return
+    for (const [name, ids] of entry.children) {
+      for (const id of ids) this.records.delete(id)
+      this.revisions.delete(join(parentDir, name))
+    }
     for (const timer of entry.timers.values()) clearTimeout(timer)
     entry.timers.clear()
     try {
