@@ -1692,7 +1692,7 @@
     "deleted": "{{actor}} นำออก · {{time}}"
   },
   "discussion": {
-    "statusOpen": "กำลังหารือ",
+    "statusOpen": "กำลังทำงาน",
     "statusWaiting": "รอการตอบกลับจากคุณ",
     "statusPaused": "หยุดชั่วคราว",
     "messageCount": "{{count}} ข้อความ",

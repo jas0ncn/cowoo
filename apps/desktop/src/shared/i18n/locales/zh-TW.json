@@ -1692,7 +1692,7 @@
     "deleted": "{{actor}} 移除 · {{time}}"
   },
   "discussion": {
-    "statusOpen": "研討中",
+    "statusOpen": "工作中",
     "statusWaiting": "等你回覆",
     "statusPaused": "已暫停",
     "messageCount": "{{count}} 則對話",

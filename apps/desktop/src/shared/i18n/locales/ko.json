@@ -1692,7 +1692,7 @@
     "deleted": "{{actor}} 삭제 · {{time}}"
   },
   "discussion": {
-    "statusOpen": "토론 중",
+    "statusOpen": "작업 중",
     "statusWaiting": "답변 대기",
     "statusPaused": "일시 중지됨",
     "messageCount": "{{count}}개 메시지",

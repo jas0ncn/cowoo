@@ -1692,7 +1692,7 @@
     "deleted": "{{actor}} が削除 · {{time}}"
   },
   "discussion": {
-    "statusOpen": "議論中",
+    "statusOpen": "作業中",
     "statusWaiting": "返信待ち",
     "statusPaused": "一時停止",
     "messageCount": "{{count}} 件",

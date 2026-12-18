@@ -1720,7 +1720,7 @@
     "deleted": "{{actor}} · удаление · {{time}}"
   },
   "discussion": {
-    "statusOpen": "Обсуждение",
+    "statusOpen": "Работает",
     "statusWaiting": "Ждёт вашего ответа",
     "statusPaused": "Приостановлено",
     "messageCount": "{{count}} сообщ.",

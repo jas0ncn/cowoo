@@ -1692,7 +1692,7 @@
     "deleted": "{{actor}} removed · {{time}}"
   },
   "discussion": {
-    "statusOpen": "Discussing",
+    "statusOpen": "Working",
     "statusWaiting": "Waiting for you",
     "statusPaused": "Paused",
     "messageCount": "{{count}} msgs",

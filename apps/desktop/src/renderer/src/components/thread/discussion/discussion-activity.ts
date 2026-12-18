@@ -35,7 +35,7 @@ export function statusMeta(
     }
   }
   return {
-    label: t('discussion.statusOpen', 'Discussing'),
+    label: t('discussion.statusOpen', 'Working'),
     badgeClass: 'bg-brand-soft text-brand-text'
   }
 }

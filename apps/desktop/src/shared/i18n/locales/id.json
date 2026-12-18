@@ -1692,7 +1692,7 @@
     "deleted": "{{actor}} menghapus · {{time}}"
   },
   "discussion": {
-    "statusOpen": "Berdiskusi",
+    "statusOpen": "Bekerja",
     "statusWaiting": "Menunggu balasan Anda",
     "statusPaused": "Dijeda",
     "messageCount": "{{count}} pesan",

@@ -1706,7 +1706,7 @@
     "deleted": "{{actor}} eliminó · {{time}}"
   },
   "discussion": {
-    "statusOpen": "Debatiendo",
+    "statusOpen": "Trabajando",
     "statusWaiting": "Esperando tu respuesta",
     "statusPaused": "Pausado",
     "messageCount": "{{count}} msgs",
