@@ -41,7 +41,6 @@ import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
 import { ensureCowooCliLauncher } from '../cli/cowoo-cli-launcher.js'
 import { registerAgentRestRoutes } from './daemon-agent-capability-routes.js'
-import { registerMcpRoutes } from './daemon-mcp-routes.js'
 import {
   generateDaemonToken,
   removeDaemonRuntimeFileIfOwned,
@@ -244,6 +243,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   registerWorkspaceRoutes(app, {
     artifactService,
     db: database.db,
+    paths,
     repository,
     memoryStore,
     growthStore: growth.growthStore,
@@ -291,7 +291,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     sessionContextService
   }
   registerAgentRestRoutes(app, agentRestDeps)
-  registerMcpRoutes(app, agentRestDeps)
 
   const server = serve({
     fetch: app.fetch,

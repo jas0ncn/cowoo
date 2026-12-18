@@ -91,11 +91,11 @@ export function buildAgentPolicyEvalContext(
 
 /**
  * Enforces default-deny routing and 7-dimensional policy checks for `agent_turn` principals
- * across all `/api/*` endpoints (excluding legacy `/api/mcp/*` and public `/api/media/*`).
+ * across all `/api/*` endpoints (excluding public `/api/media/*`).
  */
 export function registerAgentRoutePolicyMiddleware(app: Hono, deps: CliContextRouteDeps): void {
   app.use('/api/*', async (c, next) => {
-    if (c.req.path.startsWith('/api/mcp/') || /^\/api\/media\/[a-f0-9]{64}$/.test(c.req.path)) {
+    if (/^\/api\/media\/[a-f0-9]{64}$/.test(c.req.path)) {
       return next()
     }
     const principal = c.get('principal')

@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { diagnosticErrorCode } from '@cowoo/shared'
 import type { Context, Hono } from 'hono'
-import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { routePath } from 'hono/route'
@@ -11,8 +10,6 @@ import type { DaemonLogWriter } from './daemon-log.js'
 declare module 'hono' {
   interface ContextVariableMap {
     principal?: DaemonPrincipal
-    checkMcpCaller?: (body: unknown) => boolean
-    authorizedMcpBody?: Record<string, unknown>
   }
 }
 
@@ -70,11 +67,6 @@ export function configureDaemonMiddleware(
       const grant = turnCredentials.resolve(provided)
       if (!grant) return c.json({ error: 'Unauthorized' }, 401)
       c.set('principal', { kind: 'agent_turn', grant })
-      if (c.req.path.startsWith('/api/mcp/')) {
-        const check = turnCredentials.callerCheck(provided, c.req.method, c.req.path)
-        if (!check) return c.json({ error: 'Unauthorized' }, 401)
-        c.set('checkMcpCaller', check)
-      }
     }
     await next()
     if (c.res.status >= 500) {
@@ -86,17 +78,6 @@ export function configureDaemonMiddleware(
       })
     }
   })
-
-  app.use('/api/mcp/*', bodyLimit({ maxSize: 8 * 1024 * 1024 }))
-  app.use('/api/mcp/*', async (c, next) => {
-    const check = c.get('checkMcpCaller')
-    if (check) {
-      const body = await readJsonBody(c)
-      if (!body.ok || !check(body.data)) return c.json({ error: 'Unauthorized' }, 401)
-      c.set('authorizedMcpBody', body.data)
-    }
-    await next()
-  })
 }
 
 export async function readJsonBody<T = Record<string, unknown>>(
@@ -105,7 +86,7 @@ export async function readJsonBody<T = Record<string, unknown>>(
   { readonly ok: true; readonly data: T } | { readonly ok: false; readonly response: Response }
 > {
   try {
-    const data = (c.get('authorizedMcpBody') ?? (await c.req.json())) as T
+    const data = (await c.req.json()) as T
     return { ok: true, data }
   } catch {
     return { ok: false, response: c.json({ error: 'Invalid JSON request body' }, 400) }

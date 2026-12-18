@@ -173,26 +173,18 @@ it('starts Lead familiarization only after confirmation and only once for a proj
     .mockImplementation(async function* (input) {
       const env = input.mcpServers?.find((server) => server.name === 'cowoo')?.env
       if (!env) throw new Error('Cowoo MCP server missing')
-      const response = await fetch(`${env.COWOO_DAEMON_URL}/api/mcp/call`, {
+      const response = await fetch(`${env.COWOO_DAEMON_URL}/api/threads/current/publications`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${env.COWOO_DAEMON_TOKEN}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'lead-familiarization'
         },
-        body: JSON.stringify({
-          caller: {
-            projectId: env.COWOO_PROJECT_ID,
-            threadId: env.COWOO_THREAD_ID,
-            agentId: env.COWOO_AGENT_ID,
-            sourceMessageId: env.COWOO_MESSAGE_ID
-          },
-          name: 'send_message',
-          arguments: { text: 'I found the project README.' },
-          invocationId: 'lead-familiarization'
-        })
+        body: JSON.stringify({ text: 'I found the project README.' })
       })
+      expect(response.status).toBe(200)
       expect(await response.json()).toMatchObject({
-        content: [{ text: expect.stringContaining('message_id') }]
+        message_id: expect.any(String)
       })
       yield { type: 'message_delta', text: 'Unpublished native final.' }
     })

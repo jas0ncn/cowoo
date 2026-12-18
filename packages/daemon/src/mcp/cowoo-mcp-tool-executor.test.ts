@@ -1,13 +1,12 @@
 import { readdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Hono } from 'hono'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createManagedAgents } from '../agents/project-agent-store.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
-import { registerMcpRoutes } from '../server/daemon-mcp-routes.js'
 import { COWOO_MCP_TOOL_NAMES } from './cowoo-mcp-contract.js'
 import {
   executeCowooMcpTool,
@@ -285,23 +284,28 @@ describe('Cowoo MCP tool executor', () => {
     const { cowooDb, paths, repo, memoryStore, project, builtin, feCaller, builtinCaller } =
       createFixture()
     try {
-      const app = new Hono()
       const events: unknown[] = []
-      registerMcpRoutes(app, {
+      const deps = {
         db: cowooDb.db,
         paths,
         repository: repo,
         memoryStore,
-        broadcast: (event) => events.push(event)
-      })
-      const request = (path: string, body: unknown) =>
-        app
-          .request(`/api/mcp/${path}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-          })
-          .then((response) => response.json())
+        onCreateAgents: (
+          manager: Parameters<typeof createManagedAgents>[4],
+          definitions: Parameters<typeof createManagedAgents>[5]
+        ) => {
+          const created = createManagedAgents(
+            cowooDb.db,
+            paths,
+            memoryStore,
+            project.id,
+            manager,
+            definitions
+          )
+          for (const agent of created) events.push({ kind: 'agent_updated', agent })
+          return created
+        }
+      }
       const thread = repo.getOrCreateDirectThread(project.id, builtin.id)!
       const onboarding = { ...builtinCaller, threadId: thread.id, sourceMessageId: 'onboarding' }
       const caller = { ...onboarding, sourceMessageId: 'manager-turn' }
@@ -311,15 +315,14 @@ describe('Cowoo MCP tool executor', () => {
         identity_md: '# Release QA\nVerify releases.'
       }
       const create = (context: CowooMcpCallerContext, overrides = {}) =>
-        request('call', {
-          caller: context,
-          name: COWOO_MCP_TOOL_NAMES.createAgent,
-          arguments: { ...args, ...overrides }
+        executeCowooMcpTool(deps, context, COWOO_MCP_TOOL_NAMES.createAgent, {
+          ...args,
+          ...overrides
         })
-      expect((await request('tools', { caller })).tools).toContainEqual(
+      expect(listCowooMcpToolsForCaller(cowooDb.db, caller)).toContainEqual(
         expect.objectContaining({ name: 'create_agent' })
       )
-      expect((await request('tools', { caller: feCaller })).tools).not.toContainEqual(
+      expect(listCowooMcpToolsForCaller(cowooDb.db, feCaller)).not.toContainEqual(
         expect.objectContaining({ name: 'create_agent' })
       )
       expect((await create(feCaller)).isError).toBe(true)
@@ -351,7 +354,7 @@ describe('Cowoo MCP tool executor', () => {
       expect(await memoryStore.readIdentity(agent)).toBe(args.identity_md)
       expect(events).toEqual([{ kind: 'agent_updated', agent }])
       const batch = (agents: unknown[]) =>
-        request('call', { caller, name: 'create_agent', arguments: { agents } })
+        executeCowooMcpTool(deps, caller, 'create_agent', { agents })
       const definitions = [
         { ...args, name: 'Docs' },
         { ...args, name: 'Reviewer', engine: 'codex', model: 'custom' }
