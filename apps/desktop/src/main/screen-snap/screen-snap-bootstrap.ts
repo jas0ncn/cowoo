@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, powerMonitor, screen, type BrowserWindow } from 'electron'
+import { app, autoUpdater, powerMonitor, screen, type BrowserWindow } from 'electron'
 import type { ScreenSnapSettings, ScreenSnapTarget, TccPermissionKind } from '@cowoo/shared'
 import { ScreenSnapMainLink } from './screen-snap-main-link.js'
 import { ScreenSnapDesktopClick } from './screen-snap-desktop-click.js'
@@ -164,12 +164,15 @@ export function bootstrapScreenSnap(
   function closeOnLock() {
     controller.close()
   }
-  app.on('before-quit', () => {
+  const cleanupForQuit = () => {
     powerMonitor.removeListener('lock-screen', closeOnLock)
     shortcut.dispose()
     guide.close(false)
     controller.dispose()
-  })
+  }
+  app.on('before-quit', cleanupForQuit)
+  // quitAndInstall closes windows before before-quit; destroy close-prevented snap windows first.
+  autoUpdater.on('before-quit-for-update', cleanupForQuit)
   const stopRecording = () => shortcut.record(false, settings)
   function attachMainWindow(win: BrowserWindow) {
     link.attachMainWindowCoexistence(win)
