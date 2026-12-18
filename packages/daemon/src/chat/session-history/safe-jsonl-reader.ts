@@ -5,6 +5,7 @@ import { createZstdDecompress } from 'node:zlib'
 
 const MAX_RECORD_BYTES = 16 * 1024 * 1024
 
+export const MAX_TRANSCRIPT_STEPS = 256
 const MAX_TOOL_OUTPUT_CHARS = 1600
 const MAX_TURN_CONTENT_CHARS = 32_000
 const BASE64_DATA_URI_RE = /data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]{200,}/gi
@@ -73,8 +74,11 @@ export async function readFilePrefixUtf8(filePath: string, maxBytes = 8192): Pro
  * Reads a UTF-8 JSONL (or zstd-compressed .jsonl.zst) file safely, ignoring any trailing
  * partial JSON line currently being streamed by the source tool.
  */
-export async function readJsonlRecords(filePath: string): Promise<unknown[]> {
-  const records: unknown[] = []
+export async function scanJsonlRecords(
+  filePath: string,
+  visit: (record: unknown) => void
+): Promise<boolean> {
+  let visitorFailed = false
   async function consume(chunks: AsyncIterable<Buffer>): Promise<void> {
     let parts: Buffer[] = []
     let bytes = 0
@@ -82,10 +86,16 @@ export async function readJsonlRecords(filePath: string): Promise<unknown[]> {
       if (bytes && bytes <= MAX_RECORD_BYTES) {
         const line = (parts.length === 1 ? parts[0]! : Buffer.concat(parts)).toString('utf8').trim()
         if (line) {
+          let record: unknown
           try {
-            records.push(JSON.parse(line))
+            record = JSON.parse(line)
           } catch {
             // A live transcript can end with a partial record.
+          }
+          if (record !== undefined) {
+            visitorFailed = true
+            visit(record)
+            visitorFailed = false
           }
         }
       }
@@ -111,10 +121,18 @@ export async function readJsonlRecords(filePath: string): Promise<unknown[]> {
     const input = createReadStream(filePath)
     if (filePath.endsWith('.zst')) await pipeline(input, createZstdDecompress(), consume)
     else await pipeline(input, consume)
-  } catch {
-    return []
+  } catch (error) {
+    if (visitorFailed) throw error
+    return false
   }
-  return records
+  return true
+}
+
+// A V8 substring can otherwise keep a multi-megabyte parent string alive.
+function detachText(text: string, originalLength: number): string {
+  return originalLength > 65536 && text.length < originalLength
+    ? Buffer.from(text, 'utf16le').toString('utf16le')
+    : text
 }
 
 export function sanitizeSessionText(raw: string): {
@@ -135,17 +153,17 @@ export function sanitizeSessionText(raw: string): {
   cleaned = cleaned.replace(/\n{3,}/g, '\n\n').trim()
   if (cleaned.length > MAX_TURN_CONTENT_CHARS) {
     return {
-      text: `${cleaned.slice(0, MAX_TURN_CONTENT_CHARS)}\n\n[truncated]`,
+      text: `${detachText(cleaned.slice(0, MAX_TURN_CONTENT_CHARS), raw.length)}\n\n[truncated]`,
       truncated: true
     }
   }
-  return { text: cleaned, truncated: false }
+  return { text: detachText(cleaned, raw.length), truncated: false }
 }
 
 export function truncateToolSummary(raw: string, maxChars = MAX_TOOL_OUTPUT_CHARS): string {
   const cleaned = raw.replace(BASE64_DATA_URI_RE, '[binary]').replace(/\s+/g, ' ').trim()
-  if (cleaned.length <= maxChars) return cleaned
-  return `${cleaned.slice(0, maxChars - 1)}…`
+  if (cleaned.length <= maxChars) return detachText(cleaned, raw.length)
+  return `${detachText(cleaned.slice(0, maxChars - 1), raw.length)}…`
 }
 
 export function deriveSessionTitle(

@@ -1,3 +1,4 @@
+import { TranscriptWindow } from './transcript-window.js'
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -14,14 +15,8 @@ import {
   parseAntigravityWorkspaceUris
 } from './antigravity-transcript-parser.js'
 import { sqliteTableColumns, sqliteTableExists, withReadonlySqlite } from './readonly-sqlite.js'
+import { deriveSessionTitle, getFileRevision, sanitizeSessionText } from './safe-jsonl-reader.js'
 import {
-  deriveSessionTitle,
-  getFileRevision,
-  readJsonlRecords,
-  sanitizeSessionText
-} from './safe-jsonl-reader.js'
-import {
-  paginateTurns,
   searchTurnsInMemory,
   type ExternalProviderProbeResult,
   type ExternalSessionProvider,
@@ -229,19 +224,19 @@ export class AntigravitySessionProvider implements ExternalSessionProvider {
         : null
     if (!filePath && !meta) return null
 
-    const records = filePath ? await readJsonlRecords(filePath) : []
-    const turns = extractAntigravityTurns(records, options?.includeToolOutput ?? false)
-    const page = paginateTurns(turns, options)
+    const turns = filePath
+      ? await extractAntigravityTurns(filePath, options)
+      : new TranscriptWindow(options)
+    const page = turns.page()
     const artifacts = await listBrainArtifacts(join(root.rootDir, 'brain', sessionId))
     const updatedAt =
       parseAntigravityTimestampMs(meta?.['last_modified_time']) ||
-      turns.at(-1)?.timestamp ||
+      turns.last?.timestamp ||
       Date.now()
     const revision =
       (filePath ? await getFileRevision(filePath) : null) ?? `${updatedAt}:${turns.length}`
     const firstUser =
-      turns.find((t) => t.role === 'user')?.content ??
-      (typeof meta?.['preview'] === 'string' ? meta['preview'] : '')
+      turns.firstUser ?? (typeof meta?.['preview'] === 'string' ? meta['preview'] : '')
     const uris = parseAntigravityWorkspaceUris(meta?.['workspace_uris'])
 
     return {
@@ -255,11 +250,11 @@ export class AntigravitySessionProvider implements ExternalSessionProvider {
           firstUser,
           updatedAt
         ),
-        preview: turns.at(-1)?.content.slice(0, 180) ?? '',
+        preview: turns.last?.content.slice(0, 180) ?? '',
         cwd: uris[0] ?? null,
         projectId: null,
         updatedAt,
-        createdAt: turns[0]?.timestamp ?? updatedAt,
+        createdAt: turns.firstTimestamp ?? updatedAt,
         turnCount: turns.length,
         hasArtifacts: artifacts.length > 0,
         available: true,

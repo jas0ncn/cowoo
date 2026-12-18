@@ -6,9 +6,15 @@ import { zstdCompressSync } from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AntigravitySessionProvider } from './antigravity-session-provider.js'
 import { ClaudeSessionProvider } from './claude-session-provider.js'
+import { extractCodexTurns } from './codex-rollout-parser.js'
 import { CodexSessionProvider } from './codex-session-provider.js'
 import { CursorSessionProvider } from './cursor-session-provider.js'
-import { deriveSessionTitle, readJsonlRecords, sanitizeSessionText } from './safe-jsonl-reader.js'
+import { deriveSessionTitle, scanJsonlRecords, sanitizeSessionText } from './safe-jsonl-reader.js'
+
+async function readJsonlRecords(path: string) {
+  const records: unknown[] = []
+  return (await scanJsonlRecords(path, (record) => records.push(record))) ? records : []
+}
 
 const tempDirs: string[] = []
 
@@ -56,6 +62,41 @@ describe('safe-jsonl-reader and text sanitization', () => {
     const broken = join(dir, 'broken.jsonl.zst')
     writeFileSync(broken, 'invalid')
     expect(await readJsonlRecords(broken)).toEqual([])
+  })
+
+  it('keeps absolute indices and summary metadata when a large transcript wraps the page buffer', async () => {
+    const projects = makeTempDir('cowoo-window-')
+    mkdirSync(join(projects, 'bucket'))
+    const file = join(projects, 'bucket', 'large.jsonl')
+    writeFileSync(
+      file,
+      Array.from({ length: 5000 }, (_, i) =>
+        JSON.stringify({
+          type: i === 0 ? 'user' : 'assistant',
+          message: { content: 'Turn ' + i }
+        })
+      ).join('\n')
+    )
+    const provider = new ClaudeSessionProvider({ claudeProjectsDir: projects })
+    const page = await provider.readTranscript('claude', 'large', { limit: 3, beforeTurn: 401 })
+    expect(page?.turns.map((t) => t.index)).toEqual([398, 399, 400])
+    expect(page).toMatchObject({
+      totalTurns: 5000,
+      hasMoreOlder: true,
+      summary: { title: 'Turn 0', preview: 'Turn 4999' }
+    })
+  })
+
+  it('bounds pending tool calls and marks the affected turn truncated', async () => {
+    const path = join(makeTempDir('cowoo-steps-'), 'calls.jsonl')
+    const call = JSON.stringify({
+      type: 'response_item',
+      payload: { type: 'function_call', name: 'tool' }
+    })
+    writeFileSync(path, (call + '\n').repeat(10000))
+    const turns = await extractCodexTurns(path)
+    expect(turns.last?.steps).toHaveLength(256)
+    expect(turns.last?.truncated).toBe(true)
   })
 
   it('strips hidden routing wrappers, base64 blobs, and derives clean fallback titles', () => {

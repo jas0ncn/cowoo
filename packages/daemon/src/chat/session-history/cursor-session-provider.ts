@@ -13,14 +13,8 @@ import {
   readCursorDiskKvTurns
 } from './cursor-transcript-parser.js'
 import { sqliteTableColumns, sqliteTableExists, withReadonlySqlite } from './readonly-sqlite.js'
+import { deriveSessionTitle, getFileRevision, sanitizeSessionText } from './safe-jsonl-reader.js'
 import {
-  deriveSessionTitle,
-  getFileRevision,
-  readJsonlRecords,
-  sanitizeSessionText
-} from './safe-jsonl-reader.js'
-import {
-  paginateTurns,
   searchTurnsInMemory,
   type ExternalProviderProbeResult,
   type ExternalSessionProvider,
@@ -227,14 +221,11 @@ export class CursorSessionProvider implements ExternalSessionProvider {
     const folderPath = workspaceId ? (workspaceMap.get(workspaceId) ?? null) : null
     const jsonlPath = this.findTranscriptJsonl(sessionId, folderPath)
     const turns = jsonlPath
-      ? extractCursorJsonlTurns(
-          await readJsonlRecords(jsonlPath),
-          options?.includeToolOutput ?? false
-        )
-      : readCursorDiskKvTurns(this.stateDbPath, sessionId)
+      ? await extractCursorJsonlTurns(jsonlPath, options)
+      : readCursorDiskKvTurns(this.stateDbPath, sessionId, options)
 
     if (turns.length === 0 && !header) return null
-    const page = paginateTurns(turns, options)
+    const page = turns.page()
     let explicitTitle = ''
     if (typeof header?.['value'] === 'string') {
       try {
@@ -250,7 +241,7 @@ export class CursorSessionProvider implements ExternalSessionProvider {
       (jsonlPath ? await getFileRevision(jsonlPath) : null) ??
       (await getFileRevision(this.stateDbPath)) ??
       `${updatedAt}:${turns.length}`
-    const firstUser = turns.find((t) => t.role === 'user')?.content ?? ''
+    const firstUser = turns.firstUser ?? ''
 
     return {
       summary: {
@@ -259,7 +250,7 @@ export class CursorSessionProvider implements ExternalSessionProvider {
         sessionId,
         sessionKey: formatSessionRefKey({ source: 'cursor', sessionId }),
         title: deriveSessionTitle(explicitTitle, firstUser, updatedAt),
-        preview: turns.at(-1)?.content.slice(0, 180) ?? '',
+        preview: turns.last?.content.slice(0, 180) ?? '',
         cwd: folderPath,
         projectId: null,
         updatedAt,

@@ -1,5 +1,12 @@
-import type { SessionTurn, SessionTurnStep } from '@cowoo/shared'
-import { sanitizeSessionText, truncateToolSummary } from './safe-jsonl-reader.js'
+import type { ReadTranscriptOptions } from './session-provider-contract.js'
+import { TranscriptWindow } from './transcript-window.js'
+import type { SessionTurnStep } from '@cowoo/shared'
+import {
+  MAX_TRANSCRIPT_STEPS,
+  scanJsonlRecords,
+  sanitizeSessionText,
+  truncateToolSummary
+} from './safe-jsonl-reader.js'
 
 export function parseAntigravityTimestampMs(raw: unknown): number {
   if (typeof raw === 'number' && Number.isFinite(raw)) {
@@ -33,13 +40,17 @@ export function parseAntigravityWorkspaceUris(raw: unknown): string[] {
     .filter(Boolean)
 }
 
-export function extractAntigravityTurns(
-  records: readonly unknown[],
-  includeToolOutput: boolean
-): SessionTurn[] {
-  const turns: SessionTurn[] = []
+export async function extractAntigravityTurns(filePath: string, options?: ReadTranscriptOptions) {
+  const includeToolOutput = options?.includeToolOutput ?? false
+  const turns = new TranscriptWindow(options)
+  let omittedSteps = false
   let pendingSteps: SessionTurnStep[] = []
   let pendingTimestamp: number | null = null
+
+  function appendStep(step: SessionTurnStep) {
+    if (pendingSteps.length >= MAX_TRANSCRIPT_STEPS) omittedSteps = true
+    else pendingSteps.push(step)
+  }
 
   const flushPendingAsAssistant = (content: string, timestamp: number | null) => {
     const { text, truncated } = sanitizeSessionText(content)
@@ -50,14 +61,15 @@ export function extractAntigravityTurns(
       content: text,
       timestamp: timestamp ?? pendingTimestamp,
       steps: pendingSteps,
-      truncated
+      truncated: truncated || omittedSteps
     })
+    omittedSteps = false
     pendingSteps = []
     pendingTimestamp = null
   }
 
-  for (const raw of records) {
-    if (!raw || typeof raw !== 'object') continue
+  const complete = await scanJsonlRecords(filePath, (raw) => {
+    if (!raw || typeof raw !== 'object') return
     const rec = raw as Record<string, unknown>
     const type = String(rec['type'] ?? '').toUpperCase()
     const ts = parseAntigravityTimestampMs(rec['created_at']) || null
@@ -76,12 +88,12 @@ export function extractAntigravityTurns(
           truncated
         })
       }
-      continue
+      return
     }
 
     if (type === 'PLANNER_RESPONSE') {
       if (typeof rec['thinking'] === 'string' && rec['thinking'].trim()) {
-        pendingSteps.push({
+        appendStep({
           kind: 'thinking',
           name: 'Thinking',
           summary: truncateToolSummary(rec['thinking'], 220)
@@ -93,7 +105,7 @@ export function extractAntigravityTurns(
           const c = call as Record<string, unknown>
           const name = String(c['name'] ?? 'tool')
           const args = c['args'] ? truncateToolSummary(JSON.stringify(c['args']), 200) : ''
-          pendingSteps.push({ kind: 'tool', name, summary: args, status: 'ok' })
+          appendStep({ kind: 'tool', name, summary: args, status: 'ok' })
         }
       }
       const responseText =
@@ -107,7 +119,7 @@ export function extractAntigravityTurns(
       } else if (ts) {
         pendingTimestamp = ts
       }
-      continue
+      return
     }
 
     if (type.includes('TOOL') || type.includes('COMMAND') || type.includes('RESULT')) {
@@ -123,10 +135,11 @@ export function extractAntigravityTurns(
         .includes('ERR')
         ? 'error'
         : 'ok'
-      pendingSteps.push({ kind: 'tool', name, summary: output, status })
+      appendStep({ kind: 'tool', name, summary: output, status })
       if (ts && !pendingTimestamp) pendingTimestamp = ts
     }
-  }
+  })
+  if (!complete) return new TranscriptWindow(options)
 
   if (pendingSteps.length > 0) {
     flushPendingAsAssistant('', pendingTimestamp)

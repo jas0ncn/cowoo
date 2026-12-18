@@ -9,13 +9,12 @@ import {
 import { extractCodexTurns, parseCodexTimestampMs } from './codex-rollout-parser.js'
 import { sqliteTableColumns, sqliteTableExists, withReadonlySqlite } from './readonly-sqlite.js'
 import {
+  scanJsonlRecords,
   deriveSessionTitle,
   getFileRevision,
-  readJsonlRecords,
   sanitizeSessionText
 } from './safe-jsonl-reader.js'
 import {
-  paginateTurns,
   searchTurnsInMemory,
   type ExternalProviderProbeResult,
   type ExternalSessionProvider,
@@ -142,13 +141,13 @@ export class CodexSessionProvider implements ExternalSessionProvider {
 
     const indexPath = join(this.codexHomeDir, 'session_index.jsonl')
     if (!existsSync(indexPath)) return []
-    const records = await readJsonlRecords(indexPath)
+
     const fallback: RawExternalSessionRecord[] = []
-    for (const raw of records) {
-      if (!raw || typeof raw !== 'object') continue
+    const complete = await scanJsonlRecords(indexPath, (raw) => {
+      if (!raw || typeof raw !== 'object') return
       const rec = raw as Record<string, unknown>
       const sessionId = String(rec['id'] ?? '').trim()
-      if (!sessionId) continue
+      if (!sessionId) return
       const updatedAt = parseCodexTimestampMs(rec['updated_at'])
       const name = typeof rec['thread_name'] === 'string' ? rec['thread_name'] : ''
       fallback.push({
@@ -164,8 +163,8 @@ export class CodexSessionProvider implements ExternalSessionProvider {
         hasArtifacts: false,
         transcriptPath: null
       })
-    }
-    return fallback
+    })
+    return complete ? fallback : []
   }
 
   private lookupThreadRow(sessionId: string) {
@@ -210,12 +209,11 @@ export class CodexSessionProvider implements ExternalSessionProvider {
   ): Promise<SessionTranscriptPage | null> {
     const meta = this.lookupThreadRow(sessionId)
     if (!meta || !meta.rolloutPath) return null
-    const records = await readJsonlRecords(meta.rolloutPath)
-    const turns = extractCodexTurns(records, options?.includeToolOutput ?? false)
-    const page = paginateTurns(turns, options)
+    const turns = await extractCodexTurns(meta.rolloutPath, options)
+    const page = turns.page()
     const revision =
       (await getFileRevision(meta.rolloutPath)) ?? `${meta.updatedAt}:${turns.length}`
-    const firstUser = turns.find((t) => t.role === 'user')?.content ?? ''
+    const firstUser = turns.firstUser ?? ''
     return {
       summary: {
         source: 'codex',
@@ -223,11 +221,11 @@ export class CodexSessionProvider implements ExternalSessionProvider {
         sessionId,
         sessionKey: formatSessionRefKey({ source: 'codex', sessionId }),
         title: deriveSessionTitle(meta.title, firstUser, meta.updatedAt),
-        preview: turns.at(-1)?.content.slice(0, 180) ?? '',
+        preview: turns.last?.content.slice(0, 180) ?? '',
         cwd: meta.cwd,
         projectId: null,
-        updatedAt: meta.updatedAt || turns.at(-1)?.timestamp || Date.now(),
-        createdAt: meta.createdAt || turns[0]?.timestamp || Date.now(),
+        updatedAt: meta.updatedAt || turns.last?.timestamp || Date.now(),
+        createdAt: meta.createdAt || turns.firstTimestamp || Date.now(),
         turnCount: turns.length,
         hasArtifacts: false,
         available: true,

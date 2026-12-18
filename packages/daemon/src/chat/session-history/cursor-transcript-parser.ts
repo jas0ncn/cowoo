@@ -1,6 +1,13 @@
-import type { SessionTurn, SessionTurnStep } from '@cowoo/shared'
+import type { ReadTranscriptOptions } from './session-provider-contract.js'
+import { TranscriptWindow } from './transcript-window.js'
+import type { SessionTurnStep } from '@cowoo/shared'
 import { sqliteTableExists, withReadonlySqlite } from './readonly-sqlite.js'
-import { sanitizeSessionText, truncateToolSummary } from './safe-jsonl-reader.js'
+import {
+  MAX_TRANSCRIPT_STEPS,
+  scanJsonlRecords,
+  sanitizeSessionText,
+  truncateToolSummary
+} from './safe-jsonl-reader.js'
 
 export function decodeCursorFolderUri(uri: string): string | null {
   if (!uri) return null
@@ -30,6 +37,8 @@ function extractCursorContent(
     const type = String(block['type'] ?? '')
     if (type === 'text' && typeof block['text'] === 'string') {
       parts.push(block['text'])
+    } else if (steps.length > MAX_TRANSCRIPT_STEPS) {
+      continue
     } else if (type === 'thinking' && typeof block['thinking'] === 'string') {
       steps.push({
         kind: 'thinking',
@@ -52,36 +61,48 @@ function extractCursorContent(
   return { text: parts.join('\n'), steps }
 }
 
-export function extractCursorJsonlTurns(
-  records: readonly unknown[],
-  includeToolOutput: boolean
-): SessionTurn[] {
-  const turns: SessionTurn[] = []
-  for (const raw of records) {
-    if (!raw || typeof raw !== 'object') continue
+export async function extractCursorJsonlTurns(filePath: string, options?: ReadTranscriptOptions) {
+  const includeToolOutput = options?.includeToolOutput ?? false
+  const turns = new TranscriptWindow(options)
+  const complete = await scanJsonlRecords(filePath, (raw) => {
+    if (!raw || typeof raw !== 'object') return
     const rec = raw as Record<string, unknown>
     const role = rec['role'] === 'user' ? 'user' : rec['role'] === 'assistant' ? 'assistant' : null
-    if (!role) continue
+    if (!role) return
     const msg =
       rec['message'] && typeof rec['message'] === 'object'
         ? (rec['message'] as Record<string, unknown>)
         : rec
     const { text: rawText, steps } = extractCursorContent(msg['content'], includeToolOutput)
     const { text, truncated } = sanitizeSessionText(rawText)
-    if (!text && steps.length === 0) continue
+    if (!text && steps.length === 0) return
+    const omittedSteps = steps.length > MAX_TRANSCRIPT_STEPS
+    if (omittedSteps) steps.length = MAX_TRANSCRIPT_STEPS
     const ts = typeof rec['timestamp'] === 'number' ? rec['timestamp'] : null
-    turns.push({ index: turns.length, role, content: text, timestamp: ts, steps, truncated })
-  }
+    turns.push({
+      index: turns.length,
+      role,
+      content: text,
+      timestamp: ts,
+      steps,
+      truncated: truncated || omittedSteps
+    })
+  })
+  if (!complete) return new TranscriptWindow(options)
   return turns
 }
 
-export function readCursorDiskKvTurns(stateDbPath: string, composerId: string): SessionTurn[] {
+export function readCursorDiskKvTurns(
+  stateDbPath: string,
+  composerId: string,
+  options?: ReadTranscriptOptions
+): TranscriptWindow {
   const turns = withReadonlySqlite(stateDbPath, (db) => {
-    if (!sqliteTableExists(db, 'cursorDiskKV')) return []
+    if (!sqliteTableExists(db, 'cursorDiskKV')) return new TranscriptWindow(options)
     const composerRow = db
       .prepare('SELECT value FROM cursorDiskKV WHERE key = ?')
       .get(`composerData:${composerId}`) as { value?: string | Uint8Array } | undefined
-    if (!composerRow?.value) return []
+    if (!composerRow?.value) return new TranscriptWindow(options)
     const rawStr =
       typeof composerRow.value === 'string'
         ? composerRow.value
@@ -90,12 +111,12 @@ export function readCursorDiskKvTurns(stateDbPath: string, composerId: string): 
     try {
       parsed = JSON.parse(rawStr) as Record<string, unknown>
     } catch {
-      return []
+      return new TranscriptWindow(options)
     }
     const headers = Array.isArray(parsed['fullConversationHeadersOnly'])
       ? (parsed['fullConversationHeadersOnly'] as Array<Record<string, unknown>>)
       : []
-    const result: SessionTurn[] = []
+    const result = new TranscriptWindow(options)
     const stmt = db.prepare('SELECT value FROM cursorDiskKV WHERE key = ?')
     for (const h of headers) {
       const bubbleId = typeof h['bubbleId'] === 'string' ? h['bubbleId'] : ''
@@ -130,5 +151,5 @@ export function readCursorDiskKvTurns(stateDbPath: string, composerId: string): 
     }
     return result
   })
-  return turns ?? []
+  return turns ?? new TranscriptWindow(options)
 }

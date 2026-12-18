@@ -1,5 +1,12 @@
-import type { SessionTurn, SessionTurnStep } from '@cowoo/shared'
-import { sanitizeSessionText, truncateToolSummary } from './safe-jsonl-reader.js'
+import type { ReadTranscriptOptions } from './session-provider-contract.js'
+import { TranscriptWindow } from './transcript-window.js'
+import type { SessionTurnStep } from '@cowoo/shared'
+import {
+  MAX_TRANSCRIPT_STEPS,
+  scanJsonlRecords,
+  sanitizeSessionText,
+  truncateToolSummary
+} from './safe-jsonl-reader.js'
 
 export function parseCodexTimestampMs(raw: unknown): number {
   if (typeof raw === 'number' && Number.isFinite(raw)) {
@@ -30,13 +37,17 @@ function extractMessageContentText(content: unknown): string {
   return parts.join('\n')
 }
 
-export function extractCodexTurns(
-  records: readonly unknown[],
-  includeToolOutput: boolean
-): SessionTurn[] {
-  const turns: SessionTurn[] = []
+export async function extractCodexTurns(filePath: string, options?: ReadTranscriptOptions) {
+  const includeToolOutput = options?.includeToolOutput ?? false
+  const turns = new TranscriptWindow(options)
+  let omittedSteps = false
   let pendingSteps: SessionTurnStep[] = []
   let pendingTs: number | null = null
+
+  function appendStep(step: SessionTurnStep) {
+    if (pendingSteps.length >= MAX_TRANSCRIPT_STEPS) omittedSteps = true
+    else pendingSteps.push(step)
+  }
 
   const flushAssistant = (textRaw: string, ts: number | null) => {
     const { text, truncated } = sanitizeSessionText(textRaw)
@@ -47,14 +58,15 @@ export function extractCodexTurns(
       content: text,
       timestamp: ts ?? pendingTs,
       steps: pendingSteps,
-      truncated
+      truncated: truncated || omittedSteps
     })
+    omittedSteps = false
     pendingSteps = []
     pendingTs = null
   }
 
-  for (const raw of records) {
-    if (!raw || typeof raw !== 'object') continue
+  const complete = await scanJsonlRecords(filePath, (raw) => {
+    if (!raw || typeof raw !== 'object') return
     const rec = raw as Record<string, unknown>
     const ts = parseCodexTimestampMs(rec['timestamp']) || null
     const recType = String(rec['type'] ?? '')
@@ -87,26 +99,26 @@ export function extractCodexTurns(
           typeof payload['arguments'] === 'string'
             ? truncateToolSummary(payload['arguments'], 200)
             : ''
-        pendingSteps.push({ kind: 'tool', name, summary: args, status: 'ok' })
+        appendStep({ kind: 'tool', name, summary: args, status: 'ok' })
         if (ts && !pendingTs) pendingTs = ts
       } else if (pType === 'function_call_output' && includeToolOutput) {
         const out =
           typeof payload['output'] === 'string' ? truncateToolSummary(payload['output']) : ''
-        if (out && pendingSteps.length > 0) {
+        if (!omittedSteps && out && pendingSteps.length > 0) {
           const last = pendingSteps.at(-1)!
           pendingSteps[pendingSteps.length - 1] = { ...last, summary: out }
         }
       } else if (pType === 'reasoning') {
         const summary = extractMessageContentText(payload['summary'])
         if (summary) {
-          pendingSteps.push({
+          appendStep({
             kind: 'thinking',
             name: 'Reasoning',
             summary: truncateToolSummary(summary, 220)
           })
         }
       }
-      continue
+      return
     }
 
     if (recType === 'event_msg' && rec['payload'] && typeof rec['payload'] === 'object') {
@@ -114,7 +126,7 @@ export function extractCodexTurns(
       const pType = String(payload['type'] ?? '')
       if (pType === 'user_message' && typeof payload['message'] === 'string') {
         const { text, truncated } = sanitizeSessionText(payload['message'])
-        if (text && turns.at(-1)?.content !== text) {
+        if (text && turns.last?.content !== text) {
           turns.push({
             index: turns.length,
             role: 'user',
@@ -126,12 +138,13 @@ export function extractCodexTurns(
         }
       } else if (pType === 'agent_message' && typeof payload['message'] === 'string') {
         const cleaned = sanitizeSessionText(payload['message']).text
-        if (cleaned && turns.at(-1)?.content !== cleaned) {
+        if (cleaned && turns.last?.content !== cleaned) {
           flushAssistant(payload['message'], ts)
         }
       }
     }
-  }
+  })
+  if (!complete) return new TranscriptWindow(options)
 
   if (pendingSteps.length > 0) {
     flushAssistant('', pendingTs)

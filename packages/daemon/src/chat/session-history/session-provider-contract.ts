@@ -73,32 +73,6 @@ export interface UnifiedSessionReader {
   ): Promise<SessionSearchHit[]>
 }
 
-export function paginateTurns<T extends { readonly index: number }>(
-  turns: readonly T[],
-  options?: ReadTranscriptOptions
-): {
-  readonly slice: T[]
-  readonly totalTurns: number
-  readonly hasMoreOlder: boolean
-  readonly oldestTurnIndex: number | null
-} {
-  const totalTurns = turns.length
-  const limit = Math.max(1, Math.min(options?.limit ?? 30, 200))
-  const beforeTurn = options?.beforeTurn
-  const eligible =
-    typeof beforeTurn === 'number' && Number.isFinite(beforeTurn)
-      ? turns.filter((turn) => turn.index < beforeTurn)
-      : turns
-  const start = Math.max(0, eligible.length - limit)
-  const slice = eligible.slice(start)
-  return {
-    slice,
-    totalTurns,
-    hasMoreOlder: start > 0,
-    oldestTurnIndex: slice[0]?.index ?? null
-  }
-}
-
 export function searchTurnsInMemory(
   turns: readonly {
     readonly index: number

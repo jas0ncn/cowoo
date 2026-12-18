@@ -1,3 +1,4 @@
+import { TranscriptWindow } from './transcript-window.js'
 import { existsSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -6,19 +7,18 @@ import {
   formatSessionRefKey,
   type ExternalSessionSourceKind,
   type SessionTranscriptPage,
-  type SessionTurn,
   type SessionTurnStep
 } from '@cowoo/shared'
 import {
   deriveSessionTitle,
   getFileRevision,
   readFilePrefixUtf8,
-  readJsonlRecords,
+  MAX_TRANSCRIPT_STEPS,
+  scanJsonlRecords,
   sanitizeSessionText,
   truncateToolSummary
 } from './safe-jsonl-reader.js'
 import {
-  paginateTurns,
   searchTurnsInMemory,
   type ExternalProviderProbeResult,
   type ExternalSessionProvider,
@@ -54,6 +54,8 @@ function extractClaudeMessage(
     const type = String(block['type'] ?? '')
     if (type === 'text' && typeof block['text'] === 'string') {
       parts.push(block['text'])
+    } else if (steps.length > MAX_TRANSCRIPT_STEPS) {
+      continue
     } else if (type === 'thinking' && typeof block['thinking'] === 'string') {
       steps.push({
         kind: 'thinking',
@@ -80,47 +82,44 @@ function extractClaudeMessage(
   return { text: parts.join('\n'), steps }
 }
 
-function extractClaudeTurns(
-  records: readonly unknown[],
-  includeToolOutput: boolean
-): {
-  readonly turns: SessionTurn[]
-  readonly cwd: string | null
-  readonly title: string
-} {
-  const turns: SessionTurn[] = []
+async function extractClaudeTurns(filePath: string, options?: ReadTranscriptOptions) {
+  const includeToolOutput = options?.includeToolOutput ?? false
+  const turns = new TranscriptWindow(options)
   let cwd: string | null = null
   let title = ''
 
-  for (const raw of records) {
-    if (!raw || typeof raw !== 'object') continue
+  const complete = await scanJsonlRecords(filePath, (raw) => {
+    if (!raw || typeof raw !== 'object') return
     const rec = raw as Record<string, unknown>
-    if (rec['isSidechain'] === true) continue
+    if (rec['isSidechain'] === true) return
     if (!cwd && typeof rec['cwd'] === 'string' && rec['cwd'].trim()) {
       cwd = rec['cwd'].trim()
     }
     if (rec['type'] === 'summary' && typeof rec['summary'] === 'string' && rec['summary'].trim()) {
       title = rec['summary'].trim()
-      continue
+      return
     }
     const role = rec['type'] === 'user' ? 'user' : rec['type'] === 'assistant' ? 'assistant' : null
-    if (!role) continue
+    if (!role) return
     const messageObj =
       rec['message'] && typeof rec['message'] === 'object'
         ? (rec['message'] as Record<string, unknown>)
         : rec
     const { text: rawText, steps } = extractClaudeMessage(messageObj['content'], includeToolOutput)
     const { text, truncated } = sanitizeSessionText(rawText)
-    if (!text && steps.length === 0) continue
+    if (!text && steps.length === 0) return
+    const omittedSteps = steps.length > MAX_TRANSCRIPT_STEPS
+    if (omittedSteps) steps.length = MAX_TRANSCRIPT_STEPS
     turns.push({
       index: turns.length,
       role,
       content: text,
       timestamp: parseTimestamp(rec['timestamp']),
       steps,
-      truncated
+      truncated: truncated || omittedSteps
     })
-  }
+  })
+  if (!complete) return { turns: new TranscriptWindow(options), cwd: null, title: '' }
   return { turns, cwd, title }
 }
 
@@ -244,14 +243,13 @@ export class ClaudeSessionProvider implements ExternalSessionProvider {
     const filePath = await this.resolveFilePath(sessionId)
     if (!filePath) return null
     const info = await stat(filePath).catch(() => null)
-    const records = await readJsonlRecords(filePath)
-    const { turns, cwd, title } = extractClaudeTurns(records, options?.includeToolOutput ?? false)
+    const { turns, cwd, title } = await extractClaudeTurns(filePath, options)
     if (turns.length === 0) return null
-    const page = paginateTurns(turns, options)
-    const updatedAt = Math.trunc(info?.mtimeMs ?? turns.at(-1)?.timestamp ?? Date.now())
-    const createdAt = Math.trunc(info?.birthtimeMs ?? turns[0]?.timestamp ?? updatedAt)
+    const page = turns.page()
+    const updatedAt = Math.trunc(info?.mtimeMs ?? turns.last?.timestamp ?? Date.now())
+    const createdAt = Math.trunc(info?.birthtimeMs ?? turns.firstTimestamp ?? updatedAt)
     const revision = (await getFileRevision(filePath)) ?? `${updatedAt}:${turns.length}`
-    const firstUser = turns.find((t) => t.role === 'user')?.content ?? ''
+    const firstUser = turns.firstUser ?? ''
 
     return {
       summary: {
@@ -260,7 +258,7 @@ export class ClaudeSessionProvider implements ExternalSessionProvider {
         sessionId,
         sessionKey: formatSessionRefKey({ source: 'claude', sessionId }),
         title: deriveSessionTitle(title, firstUser, updatedAt),
-        preview: turns.at(-1)?.content.slice(0, 180) ?? '',
+        preview: turns.last?.content.slice(0, 180) ?? '',
         cwd,
         projectId: null,
         updatedAt,
