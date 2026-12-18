@@ -24,7 +24,7 @@ import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { projectFamiliarizationPrompt } from '../agents/project-manager.js'
-import { readJsonBody } from './daemon-route-helpers.js'
+import { readJsonBody, resolveAgentIdParam, resolveProjectIdParam } from './daemon-route-helpers.js'
 import { listProjectSubdirectories } from '../workspace/thread-local-workspace.js'
 import { scanProjectContent } from '../workspace/workspace-provisioner.js'
 
@@ -128,7 +128,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.get('/api/projects/:projectId/agents', (c) => {
-    return c.json({ agents: repository.listProjectAgents(c.req.param('projectId'), true) })
+    return c.json({ agents: repository.listProjectAgents(resolveProjectIdParam(c), true) })
   })
 
   app.put('/api/projects/:projectId/agents/order', async (c) => {
@@ -222,7 +222,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.get('/api/agents/:agentId/memory', async (c) => {
-    const agent = repository.getAgentById(c.req.param('agentId'))
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent) {
       return c.json({ error: 'Agent not found' }, 404)
     }
@@ -235,7 +235,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.put('/api/agents/:agentId/memory', async (c) => {
-    const agent = repository.getAgentById(c.req.param('agentId'))
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent) {
       return c.json({ error: 'Agent not found' }, 404)
     }
@@ -266,7 +266,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.get('/api/agents/:agentId/memory/topics/:topic', async (c) => {
-    const agent = repository.getAgentById(c.req.param('agentId'))
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent) return c.json({ error: 'Agent not found' }, 404)
     const topic = c.req.param('topic')
     const content = await memoryStore.readTopicMemory(agent, topic)
@@ -275,7 +275,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.put('/api/agents/:agentId/memory/topics/:topic', async (c) => {
-    const agent = repository.getAgentById(c.req.param('agentId'))
+    const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent) return c.json({ error: 'Agent not found' }, 404)
     const body = await readJsonBody(c)
     if (!body.ok) return body.response

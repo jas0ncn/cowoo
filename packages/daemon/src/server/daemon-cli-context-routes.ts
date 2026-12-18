@@ -1,0 +1,195 @@
+import type { DatabaseSync } from 'node:sqlite'
+import type { Hono } from 'hono'
+import {
+  evaluateAgentRouteAccess,
+  listAllCapabilities,
+  listPermittedCapabilities,
+  matchAgentRoutePolicy,
+  validateRouteParamsScope,
+  type AgentPolicyEvalContext
+} from '../auth/agent-route-policy.js'
+import type { TurnCallerContext, TurnGrant } from '../auth/turn-credentials.js'
+import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
+import { isHiddenThread } from '../connectors/connector-native-group-visibility.js'
+import type { LocalApprovalRequest } from '../coordinator/turns/pending-interaction-registry.js'
+import { isDirectThread, isProjectManager } from '../mcp/cowoo-mcp-caller.js'
+import { hasThreadAttachments } from '../workspace/thread-attachments.js'
+
+export interface CliContextRouteDeps {
+  readonly db: DatabaseSync
+  readonly sessionContextService?: SessionContextService
+  readonly requestLocalApproval?: (
+    params: LocalApprovalRequest
+  ) => Promise<'allow_once' | 'allow_always' | 'deny'>
+}
+
+function hasRemoteUserOrigin(db: DatabaseSync, caller: TurnCallerContext): boolean {
+  const row = db
+    .prepare(
+      `SELECT origin_json FROM messages
+       WHERE thread_id = ? AND sender_type = 'user'
+         AND created_at <= COALESCE((SELECT created_at FROM messages WHERE id = ?), 9223372036854775807)
+       ORDER BY created_at DESC, rowid DESC
+       LIMIT 1`
+    )
+    .get(caller.threadId, caller.sourceMessageId) as { origin_json: string | null } | undefined
+  return row?.origin_json != null
+}
+
+function isTurnAnchorStreaming(db: DatabaseSync, caller: TurnCallerContext): boolean {
+  return Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM messages
+         WHERE id = ? AND thread_id = ? AND sender_agent_id = ?
+           AND turn_anchor = 1 AND status = 'streaming'`
+      )
+      .get(caller.sourceMessageId, caller.threadId, caller.agentId)
+  )
+}
+
+function isHumanTriggeredStreamingTurn(db: DatabaseSync, caller: TurnCallerContext): boolean {
+  return Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM messages m JOIN threads t ON t.id = m.thread_id
+         WHERE t.project_id = ? AND t.id = ? AND m.id = ?
+           AND m.sender_type = 'agent' AND m.sender_agent_id = ? AND m.status = 'streaming'
+           AND EXISTS (
+             SELECT 1 FROM messages u WHERE u.thread_id = m.thread_id
+               AND u.sender_type = 'user' AND u.created_at <= m.created_at
+           )`
+      )
+      .get(caller.projectId, caller.threadId, caller.sourceMessageId, caller.agentId)
+  )
+}
+
+export function buildAgentPolicyEvalContext(
+  deps: CliContextRouteDeps,
+  grant: TurnGrant
+): AgentPolicyEvalContext {
+  const { db, sessionContextService } = deps
+  const { caller } = grant
+  return {
+    caller,
+    permissionMode: grant.permissionMode,
+    browserEnabled: grant.browser,
+    isManager: isProjectManager(db, caller),
+    isDirect: isDirectThread(db, caller.threadId),
+    isHidden: isHiddenThread(db, caller.threadId),
+    isCollaborator: grant.origin?.senderTrustTier === 'collaborator',
+    isRemoteOrigin: Boolean(grant.origin) || hasRemoteUserOrigin(db, caller),
+    isActiveTurn: isTurnAnchorStreaming(db, caller),
+    isHumanTriggered: isHumanTriggeredStreamingTurn(db, caller),
+    nativeGroupBotId: grant.origin?.nativeGroupBotId,
+    hasAttachments: hasThreadAttachments(db, caller.threadId),
+    hasAuthorizedSessions: Boolean(
+      sessionContextService?.hasAuthorizedSessionsForThread(caller.threadId)
+    )
+  }
+}
+
+/**
+ * Enforces default-deny routing and 7-dimensional policy checks for `agent_turn` principals
+ * across all `/api/*` endpoints (excluding legacy `/api/mcp/*` and public `/api/media/*`).
+ */
+export function registerAgentRoutePolicyMiddleware(app: Hono, deps: CliContextRouteDeps): void {
+  app.use('/api/*', async (c, next) => {
+    if (c.req.path.startsWith('/api/mcp/') || /^\/api\/media\/[a-f0-9]{64}$/.test(c.req.path)) {
+      return next()
+    }
+    const principal = c.get('principal')
+    if (principal?.kind !== 'agent_turn') {
+      return next()
+    }
+
+    const matched = matchAgentRoutePolicy(c.req.method, c.req.path)
+    if (!matched) {
+      return c.json({ error: 'This endpoint is not permitted for an agent turn.' }, 403)
+    }
+
+    const scopeCheck = validateRouteParamsScope(
+      matched.policy,
+      principal.grant.caller,
+      matched.params
+    )
+    if (!scopeCheck.ok) {
+      return c.json({ error: scopeCheck.error }, 403)
+    }
+
+    const evalCtx = buildAgentPolicyEvalContext(deps, principal.grant)
+    const access = evaluateAgentRouteAccess(matched.policy, evalCtx)
+    if (!access.allowed) {
+      return c.json({ error: access.error }, 403)
+    }
+
+    if (
+      matched.policy.approval === 'in_ask_mode' &&
+      evalCtx.permissionMode === 'ask' &&
+      deps.requestLocalApproval
+    ) {
+      const decision = await deps.requestLocalApproval({
+        threadId: evalCtx.caller.threadId,
+        messageId: evalCtx.caller.sourceMessageId,
+        agentId: evalCtx.caller.agentId,
+        title: `Allow ${matched.policy.capabilityId}`,
+        action: matched.policy.capabilityId,
+        detail: `${c.req.method} ${c.req.path}`
+      })
+      if (decision === 'deny') {
+        return c.json({ error: 'Action denied by user.' }, 403)
+      }
+    }
+
+    return next()
+  })
+}
+
+export function registerHiddenThreadGuard(app: Hono, db: DatabaseSync): void {
+  app.use('/api/threads/:threadId/*', async (c, next) => {
+    const threadIdParam = c.req.param('threadId')
+    const principal = c.get('principal')
+    const resolvedThreadId =
+      principal?.kind === 'agent_turn' && threadIdParam === 'current'
+        ? principal.grant.caller.threadId
+        : threadIdParam
+    if (isHiddenThread(db, resolvedThreadId)) {
+      if (
+        principal?.kind !== 'agent_turn' ||
+        principal.grant.caller.threadId !== resolvedThreadId
+      ) {
+        return c.json({ error: 'Thread not found' }, 404)
+      }
+    }
+    return next()
+  })
+}
+
+export function setupCliPolicyAndContext(app: Hono, deps: CliContextRouteDeps): void {
+  registerAgentRoutePolicyMiddleware(app, deps)
+  registerCliContextRoutes(app, deps)
+}
+
+export function registerCliContextRoutes(app: Hono, deps: CliContextRouteDeps): void {
+  app.get('/api/cli/context', (c) => {
+    const principal = c.get('principal')
+    if (principal?.kind !== 'agent_turn') {
+      return c.json({
+        principal: 'master',
+        capabilities: listAllCapabilities()
+      })
+    }
+    const ctx = buildAgentPolicyEvalContext(deps, principal.grant)
+    return c.json({
+      principal: 'agent_turn',
+      caller: ctx.caller,
+      isManager: ctx.isManager,
+      isDirect: ctx.isDirect,
+      isHidden: ctx.isHidden,
+      permissionMode: ctx.permissionMode,
+      browserEnabled: ctx.browserEnabled,
+      trustTier: principal.grant.origin?.senderTrustTier ?? null,
+      capabilities: listPermittedCapabilities(ctx)
+    })
+  })
+}

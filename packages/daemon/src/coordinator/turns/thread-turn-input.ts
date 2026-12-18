@@ -269,6 +269,9 @@ export async function buildThreadTurnInput(
     )
   }
 
+  const effectiveAgent = resolveThreadAgent(agent, thread)
+  const permissionMode = collaborator ? 'ask' : currentAgentPermission(deps, effectiveAgent)
+
   const caller = {
     projectId: project.id,
     threadId: thread.id,
@@ -281,10 +284,11 @@ export async function buildThreadTurnInput(
   if (agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
     if (!deps.turnMcpCredentials)
       throw new Error('This turn requires scoped Cowoo MCP credentials.')
-    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal)
+    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, {
+      permissionMode,
+      origin: params.origin
+    })
   }
-
-  const effectiveAgent = resolveThreadAgent(agent, thread)
 
   return {
     turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
@@ -313,7 +317,7 @@ export async function buildThreadTurnInput(
     executableOverride: configuredEngineExecutable(engineCli),
     extraArgs,
     env: extraEnv,
-    permissionMode: collaborator ? 'ask' : currentAgentPermission(deps, effectiveAgent),
+    permissionMode,
     mcpServers: buildCowooMcpStdioSpecs({
       url: deps.getDaemonUrl(),
       bearerToken,

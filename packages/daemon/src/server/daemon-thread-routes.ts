@@ -33,7 +33,7 @@ import {
   removeThreadWorktrees
 } from '../workspace/thread-worktree-manager.js'
 import type { DaemonLogWriter } from './daemon-log.js'
-import { readJsonBody } from './daemon-route-helpers.js'
+import { readJsonBody, resolveProjectIdParam } from './daemon-route-helpers.js'
 import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-routes.js'
 import { registerThreadLifecycleRoutes } from './daemon-thread-lifecycle-routes.js'
 import { registerThreadSummaryRoutes } from './daemon-thread-summary-routes.js'
@@ -59,7 +59,7 @@ export function registerThreadRoutes(
 
   app.get('/api/projects/:projectId/threads', (c) => {
     turnRunner.reconcileStaleRunningThreads?.()
-    return c.json({ threads: repository.listProjectThreads(c.req.param('projectId')) })
+    return c.json({ threads: repository.listProjectThreads(resolveProjectIdParam(c)) })
   })
 
   app.post('/api/projects/:projectId/threads', async (c) => {

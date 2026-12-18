@@ -38,6 +38,7 @@ import { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 import { describeOperationalEvent } from './daemon-operational-events.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
+import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
 import { registerMcpRoutes } from './daemon-mcp-routes.js'
 import {
   generateDaemonToken,
@@ -61,6 +62,7 @@ export interface DaemonServerOptions {
   readonly cowooHome?: string
   readonly port?: number
   readonly token?: string
+  readonly turnCredentials?: TurnMcpCredentials
   readonly log?: DaemonLogWriter
 }
 
@@ -140,7 +142,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   })
   engineQuotaService.start()
 
-  const turnMcpCredentials = new TurnMcpCredentials()
+  const turnMcpCredentials = options.turnCredentials ?? new TurnMcpCredentials()
   const sharedRuntimeDeps = {
     db: database.db,
     paths,
@@ -190,10 +192,13 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
 
   const app = new Hono()
   configureDaemonMiddleware(app, token, turnMcpCredentials, options.log)
-
-  app.get('/health', (c) => {
-    return c.json({ status: 'ok', version: '0.0.1', pid: process.pid })
+  setupCliPolicyAndContext(app, {
+    db: database.db,
+    sessionContextService,
+    requestLocalApproval: (params) => turnRunner.requestLocalApproval(params)
   })
+
+  app.get('/health', (c) => c.json({ status: 'ok', version: '0.0.1', pid: process.pid }))
 
   registerProjectLifecycleRoutes(
     app,
@@ -248,12 +253,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
         ({ engine, available }) => available && engineSettingsStore.get(engine).enabled
       )?.engine ?? 'claude'
   })
-  app.use('/api/threads/:threadId/*', async (c, next) => {
-    if (isHiddenThread(database.db, c.req.param('threadId'))) {
-      return c.json({ error: 'Thread not found' }, 404)
-    }
-    await next()
-  })
+  registerHiddenThreadGuard(app, database.db)
   registerArtifactRoutes(app, repository, artifactService)
   registerDiscussionRoutes(app, { db: database.db, repository, turnRunner })
   registerThreadRoutes(app, {
