@@ -2,69 +2,25 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import {
-  MemoryDraftSchema,
-  MemorySubjectSchema,
-  MemoryPatchSchema,
-  MemoryTargetSchema,
-  MemoryEvidenceSchema,
   MemoryRecordSchema,
   MemoryRevisionSchema,
   MemoryExplanationSchema,
   type MemorySubject,
   type MemoryRecord,
-  type MemoryReceipt,
-  type MemoryAction
+  type MemoryReceipt
 } from '@cowoo/shared'
 import { withTransaction } from '../db/row-mappers.js'
 import { containsCredential } from '../woo/profile-file-access.js'
-import {
-  MemoryError,
-  MemoryReaderStore,
-  localOwner,
-  validProject,
-  validAgent
-} from './memory-reader.js'
+import { MemoryError, MemoryReaderStore, validProject, validAgent } from './memory-reader.js'
 import { checkSuppression, digest, subjectHash, suppress } from './memory-suppression.js'
 
-// Internal commands include trusted provenance. Never parse a client body as a store command.
-const proof = z.array(MemoryEvidenceSchema).max(20).default([])
-const edit = MemoryRevisionSchema.omit({ operationId: true })
-const command = z.discriminatedUnion('action', [
-  z.strictObject({
-    action: z.literal('create'),
-    draft: MemoryDraftSchema,
-    source: z.enum(['explicit', 'inferred', 'manual', 'distilled']),
-    candidate: z.boolean().default(false),
-    evidence: proof
-  }),
-  edit.extend({
-    action: z.literal('update'),
-    patch: MemoryPatchSchema.optional(),
-    evidence: proof
-  }),
-  edit.extend({ action: z.enum(['grant', 'revoke']), target: MemoryTargetSchema }),
-  edit.extend({ action: z.enum(['archive', 'restore', 'confirm', 'dismiss', 'forget']) })
-])
-export type MemoryCommand = z.input<typeof command>
-export type MemoryWriter =
-  | { role: 'desktop'; subject: MemorySubject }
-  | { role: 'agent'; agentId: string; projectId: string }
-  | { role: 'woo' }
-  | { role: 'patrol' }
+import { authorize, command, type MemoryCommand, type MemoryWriter } from './memory-command.js'
+export type { MemoryCommand, MemoryWriter } from './memory-command.js'
 export type MemoryWriteOptions = {
   importKey?: string
   // B and E can couple growth/profile changes to this write. A retry skips the callback.
   atomic?: (db: DatabaseSync, receipt: Readonly<MemoryReceipt>) => undefined
 }
-function authorize(actor: MemoryWriter, action: MemoryAction): MemorySubject {
-  if (actor.role === 'desktop') return MemorySubjectSchema.parse(actor.subject)
-  if (action === 'grant' || action === 'revoke') throw new MemoryError('forbidden')
-  if (actor.role === 'woo') return localOwner
-  if (actor.role === 'patrol' && (action === 'create' || action === 'update')) return localOwner
-  if (actor.role === 'agent') return { ownerType: 'agent', ownerId: actor.agentId }
-  throw new MemoryError('forbidden')
-}
-
 export class MemoryStore extends MemoryReaderStore {
   constructor(
     db: DatabaseSync,
@@ -111,6 +67,37 @@ export class MemoryStore extends MemoryReaderStore {
     input: MemoryCommand,
     options: MemoryWriteOptions = {}
   ): MemoryReceipt {
+    return this.transaction((write) => write(actor, operationId, input, options))
+  }
+
+  // Keep dependent scrubs, imports and grant mutations in the same commit.
+  transaction<T>(run: (write: MemoryStore['apply']) => T): T {
+    let changed = false
+    let open = true
+    const result = withTransaction(this.db, () => {
+      try {
+        const value = run((actor, op, input, options = {}) => {
+          if (!open) throw new MemoryError('invalid')
+          return this.write(actor, op, input, options, () => {
+            changed = true
+          })
+        })
+        if (value instanceof Promise) throw new MemoryError('invalid')
+        return value
+      } finally {
+        open = false
+      }
+    })
+    if (changed && this.changed) queueMicrotask(() => this.changed?.({ kind: 'memories_changed' }))
+    return result
+  }
+  private write(
+    actor: MemoryWriter,
+    operationId: string,
+    input: MemoryCommand,
+    options: MemoryWriteOptions,
+    changed: () => void
+  ): MemoryReceipt {
     const cmd = command.parse(input)
     const subject = authorize(actor, cmd.action)
     const who = digest(
@@ -120,85 +107,81 @@ export class MemoryStore extends MemoryReaderStore {
     )
     const op = digest(MemoryRevisionSchema.shape.operationId.parse(operationId))
     const hash = digest(cmd, options.importKey)
-    let changed = false
-    const result = withTransaction(this.db, (): MemoryReceipt => {
-      const at = this.now()
-      if (
-        actor.role === 'agent' &&
-        (!validProject(this.db, actor.projectId) ||
-          !validAgent(this.db, actor.agentId, actor.projectId))
-      )
-        throw new MemoryError('forbidden')
-      const prior = this.db
-        .prepare('SELECT * FROM memory_events WHERE actor_hash=? AND operation_hash=?')
-        .get(who, op)
-      if (prior) {
-        if (prior.request_hash !== hash) throw new MemoryError('conflict')
-        return JSON.parse(String(prior.result))
-      }
-      if (
-        options.importKey !== undefined &&
-        (actor.role !== 'desktop' ||
-          cmd.action !== 'create' ||
-          !options.importKey ||
-          this.imported(subject, options.importKey))
-      )
-        throw new MemoryError('conflict')
-      const item = this.prepareChange(subject, cmd, actor, at)
-      const { id, revision } = item
-      const data = JSON.stringify(MemoryRecordSchema.parse(item))
-      if (
-        item.key &&
-        this.db
-          .prepare(
-            "SELECT 1 FROM memories WHERE owner_type=? AND owner_id=? AND project_id IS ? AND entry_key=? AND status!='forgotten' AND id!=?"
-          )
-          .get(item.ownerType, item.ownerId, item.projectId ?? null, item.key, id)
-      )
-        throw new MemoryError('conflict')
-      if (cmd.action === 'create')
-        this.db.prepare('INSERT INTO memories(id,data) VALUES(?,?)').run(id, data)
-      else if (
-        !this.db
-          .prepare('UPDATE memories SET data=? WHERE id=? AND revision=?')
-          .run(data, id, cmd.revision).changes
-      )
-        throw new MemoryError('conflict')
-      if ('evidence' in cmd) {
-        const insert = this.db.prepare(
-          'INSERT INTO memory_evidence VALUES(?,?,?) ON CONFLICT(memory_id,message_id) DO NOTHING'
-        )
-        for (const e of cmd.evidence) insert.run(id, e.messageId, JSON.stringify(e))
-      }
-      if (options.importKey)
-        this.db
-          .prepare('INSERT INTO memory_imports VALUES(?,?,?)')
-          .run(digest(subjectHash(subject), options.importKey), id, at)
-      const receipt: MemoryReceipt = {
-        id,
-        revision,
-        status:
-          item.status === 'candidate' ? 'pending' : cmd.action === 'create' ? 'recorded' : 'updated'
-      }
+    const at = this.now()
+    if (
+      actor.role === 'agent' &&
+      (!validProject(this.db, actor.projectId) ||
+        !validAgent(this.db, actor.agentId, actor.projectId))
+    )
+      throw new MemoryError('forbidden')
+    const prior = this.db
+      .prepare('SELECT * FROM memory_events WHERE actor_hash=? AND operation_hash=?')
+      .get(who, op)
+    if (prior) {
+      if (prior.request_hash !== hash) throw new MemoryError('conflict')
+      return JSON.parse(String(prior.result))
+    }
+    if (
+      options.importKey !== undefined &&
+      (actor.role !== 'desktop' ||
+        cmd.action !== 'create' ||
+        !options.importKey ||
+        this.imported(subject, options.importKey))
+    )
+      throw new MemoryError('conflict')
+    const item = this.prepareChange(subject, cmd, actor, at, !!options.importKey)
+    const { id, revision } = item
+    const data = JSON.stringify(MemoryRecordSchema.parse(item))
+    if (
+      item.key &&
       this.db
         .prepare(
-          'INSERT INTO memory_events(memory_id,revision,actor_hash,operation_hash,request_hash,action,at,result) VALUES(?,?,?,?,?,?,?,?)'
+          "SELECT 1 FROM memories WHERE owner_type=? AND owner_id=? AND project_id IS ? AND entry_key=? AND status!='forgotten' AND id!=?"
         )
-        .run(id, revision, who, op, hash, cmd.action, at, JSON.stringify(receipt))
-      if (options.atomic?.(this.db, Object.freeze(receipt)) !== undefined)
-        throw new MemoryError('invalid')
-      changed = true
-      return receipt
-    })
-    if (changed && this.changed) queueMicrotask(() => this.changed?.({ kind: 'memories_changed' }))
-    return result
+        .get(item.ownerType, item.ownerId, item.projectId ?? null, item.key, id)
+    )
+      throw new MemoryError('conflict')
+    if (cmd.action === 'create')
+      this.db.prepare('INSERT INTO memories(id,data) VALUES(?,?)').run(id, data)
+    else if (
+      !this.db
+        .prepare('UPDATE memories SET data=? WHERE id=? AND revision=?')
+        .run(data, id, cmd.revision).changes
+    )
+      throw new MemoryError('conflict')
+    if ('evidence' in cmd) {
+      const insert = this.db.prepare(
+        'INSERT INTO memory_evidence VALUES(?,?,?) ON CONFLICT(memory_id,message_id) DO NOTHING'
+      )
+      for (const e of cmd.evidence) insert.run(id, e.messageId, JSON.stringify(e))
+    }
+    if (options.importKey)
+      this.db
+        .prepare('INSERT INTO memory_imports VALUES(?,?,?)')
+        .run(digest(subjectHash(subject), options.importKey), id, at)
+    const receipt: MemoryReceipt = {
+      id,
+      revision,
+      status:
+        item.status === 'candidate' ? 'pending' : cmd.action === 'create' ? 'recorded' : 'updated'
+    }
+    this.db
+      .prepare(
+        'INSERT INTO memory_events(memory_id,revision,actor_hash,operation_hash,request_hash,action,at,result) VALUES(?,?,?,?,?,?,?,?)'
+      )
+      .run(id, revision, who, op, hash, cmd.action, at, JSON.stringify(receipt))
+    if (options.atomic?.(this.db, Object.freeze(receipt)) !== undefined)
+      throw new MemoryError('invalid')
+    changed()
+    return receipt
   }
 
   private prepareChange(
     subject: MemorySubject,
     cmd: z.output<typeof command>,
     actor: MemoryWriter,
-    at: number
+    at: number,
+    importing: boolean
   ): MemoryRecord {
     let item: MemoryRecord
     if (cmd.action === 'create') {
@@ -213,7 +196,8 @@ export class MemoryStore extends MemoryReaderStore {
         updatedAt: at
       }
       if (item.source === 'inferred' && !cmd.candidate) throw new MemoryError('forbidden')
-      if (cmd.candidate && (!item.key || !cmd.evidence.length)) throw new MemoryError('invalid')
+      if (cmd.candidate && (!item.key || (!cmd.evidence.length && !importing)))
+        throw new MemoryError('invalid')
       if (actor.role === 'agent' && item.projectId !== actor.projectId)
         throw new MemoryError('forbidden')
       if (actor.role === 'patrol' && (!cmd.candidate || cmd.source !== 'inferred'))
@@ -269,6 +253,11 @@ export class MemoryStore extends MemoryReaderStore {
               cmd.patch.content !== item.content
             )
               suppress(this.db, { ...item, key: undefined }, at)
+            if (cmd.replacementKey) {
+              if (actor.role !== 'woo' && actor.role !== 'desktop')
+                throw new MemoryError('forbidden')
+              item.key = cmd.replacementKey
+            }
             Object.assign(item, cmd.patch)
           }
           break
@@ -338,7 +327,9 @@ export class MemoryStore extends MemoryReaderStore {
           this.db,
           item,
           cmd.evidence,
-          actor.role === 'desktop' && item.source === 'manual'
+          actor.role === 'desktop' &&
+            !importing &&
+            (item.source === 'manual' || (item.ownerType === 'user' && cmd.action === 'update'))
         )
     }
     return item
