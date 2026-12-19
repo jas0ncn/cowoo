@@ -20,7 +20,7 @@ export function registerWooActionRoutes(app: Hono, deps: WooMcpRoutesDeps) {
     const parsed = discovery.safeParse(body.data)
     if (!parsed.success) return c.json({ error: 'Unexpected arguments.' }, 400)
     const { name: requested, brief } = parsed.data
-    const available = woo.listScopedTools(auth.caller) ?? woo.addReporterTool(auth.caller, [])
+    const available = woo.available(auth.caller)
     const tools = requested ? available.filter((tool) => tool.name === requested) : available
     return c.json({
       tools: brief ? tools.map(({ name, description }) => ({ name, description })) : tools
@@ -34,12 +34,6 @@ export function registerWooActionRoutes(app: Hono, deps: WooMcpRoutesDeps) {
     const parsed = action.safeParse(body.data)
     if (!parsed.success) return c.json({ error: 'Invalid Woo action.' }, 400)
     const { name, arguments: args } = parsed.data
-    const tools = woo.listScopedTools(auth.caller) ?? woo.addReporterTool(auth.caller, [])
-    if (!tools.some((tool) => tool.name === name))
-      return c.json({
-        isError: true,
-        content: [{ type: 'text', text: 'Action unavailable for this turn.' }]
-      })
     const result = await woo.call(auth.caller, name, args ?? {})
     if (!result) return c.json({ error: 'Unknown Woo action.' }, 400)
     return c.json(result)

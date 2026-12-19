@@ -29,6 +29,9 @@ function setup(tier: 'owner' | 'collaborator') {
     `INSERT INTO messages (id, thread_id, sender_type, sender_agent_id, content, status, created_at)
      VALUES ('turn', ?, 'agent', ?, '', 'streaming', ?)`
   ).run(WOO_THREAD_ID, WOO_AGENT_ID, now)
+  db.exec(
+    "INSERT INTO woo_turns (id,request_message_id,response_message_id,state) VALUES ('run','owner-msg','turn','running')"
+  )
   const profile = new UserProfileStore(db)
   const caller = {
     projectId: WOO_STORAGE_PROJECT_ID,
@@ -114,4 +117,21 @@ describe('Woo profile learning over /api/woo/actions', () => {
       })
     ).toHaveProperty('error')
   })
+})
+
+it('hides and rejects preference changes during internal reports and patrols', async () => {
+  const { post, db } = setup('owner')
+  db.exec(
+    "UPDATE messages SET turn_anchor=1 WHERE id='turn'; UPDATE woo_turns SET source_message_id='owner-msg'"
+  )
+  for (const query of ['SELECT 1', 'DELETE FROM woo_turns']) {
+    db.exec(query)
+    expect(await post('/api/woo/actions/list', {})).toEqual({ tools: [] })
+    expect(
+      await post('/api/woo/actions/call', {
+        name: 'woo_forget_preference',
+        arguments: { preferenceId: 'p' }
+      })
+    ).toMatchObject({ isError: true })
+  }
 })

@@ -309,7 +309,9 @@ export async function buildThreadTurnInput(
 
   const effectiveAgent = resolveThreadAgent(agent, thread)
   const permissionMode =
-    collaborator || privateInquiry ? 'ask' : currentAgentPermission(deps, effectiveAgent)
+    collaborator || privateInquiry || (woo && params.wooInternalReport)
+      ? 'ask'
+      : currentAgentPermission(deps, effectiveAgent)
 
   const caller = {
     projectId: project.id,

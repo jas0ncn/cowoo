@@ -1,3 +1,4 @@
+import { canUseWooAction, wooRole } from '../woo/woo-access.js'
 import { WOO_PUBLISH_UPDATE, publishWooUpdate } from '../woo/woo-session-mcp.js'
 import type { WooSessionService } from '../woo/woo-session.js'
 import {
@@ -99,11 +100,24 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
     return reporter ? [...tools, REPORT_TO_WOO_TOOL] : tools
   }
 
+  function available(caller: CowooMcpCallerContext) {
+    if (deps.getActiveTurnOrigin?.(caller)?.senderTrustTier === 'collaborator') return []
+    const role = wooRole(db, caller)
+    const tools = listScopedTools(caller) ?? addReporterTool(caller, [])
+    return tools.filter((tool) => canUseWooAction(role, tool.name))
+  }
+
   async function call(
     caller: CowooMcpCallerContext,
     name: string,
     args: unknown
   ): Promise<CowooMcpToolResult | undefined> {
+    if (!available(caller).some((tool) => tool.name === name)) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: 'Action unavailable for this turn.' }]
+      }
+    }
     if (isWooScope(caller)) {
       if (wooAuthorized(caller)) {
         if (name === WOO_PUBLISH_UPDATE.name && deps.wooSession) {
@@ -157,8 +171,7 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
   }
 
   return {
-    listScopedTools,
-    addReporterTool,
+    available,
     call,
     isIsolated: (caller: CowooMcpCallerContext) =>
       isWooScope(caller) || privateInquiries.isPrivateThread(caller.threadId)
