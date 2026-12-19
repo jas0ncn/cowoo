@@ -1,0 +1,140 @@
+import { z } from 'zod'
+import { containsCredential } from '../woo/profile-file-access.js'
+import { MEMORY_INDEX_KEY, TOPIC_SLUG_PATTERN, type MemoryAgent } from './agent-memory-keys.js'
+import type { AgentMemoryStore, AgentMemoryWriteOptions } from './agent-memory-store.js'
+
+export const AGENT_MEMORY_MARKDOWN_VERSION = 1
+export const AGENT_MEMORY_MARKDOWN_MAX_FILES = 200
+export const AGENT_MEMORY_MARKDOWN_MAX_BYTES = 1_000_000
+
+export const AgentMemoryMarkdownFileSchema = z.strictObject({
+  key: z.string().min(1).max(64),
+  content: z.string().max(1_000_000)
+})
+
+export const AgentMemoryMarkdownBundleSchema = z.strictObject({
+  version: z.literal(AGENT_MEMORY_MARKDOWN_VERSION),
+  files: z.array(AgentMemoryMarkdownFileSchema).max(AGENT_MEMORY_MARKDOWN_MAX_FILES)
+})
+
+export type AgentMemoryMarkdownBundle = z.infer<typeof AgentMemoryMarkdownBundleSchema>
+export type AgentMemoryMarkdownFile = z.infer<typeof AgentMemoryMarkdownFileSchema>
+
+export interface AgentMemoryMarkdownExportOptions {
+  readonly maxFiles?: number
+  readonly maxBytes?: number
+}
+
+export interface AgentMemoryMarkdownImportOptions extends AgentMemoryWriteOptions {
+  readonly replace?: boolean
+}
+
+export interface AgentMemoryMarkdownImportResult {
+  readonly written: number
+  readonly removed: number
+}
+
+function assertValidKey(key: string): void {
+  if (key === MEMORY_INDEX_KEY) return
+  if (!TOPIC_SLUG_PATTERN.test(key)) {
+    throw new Error(`Invalid agent memory file key: ${key}`)
+  }
+}
+
+export function parseAgentMemoryMarkdownBundle(input: unknown): AgentMemoryMarkdownBundle {
+  const bundle = AgentMemoryMarkdownBundleSchema.parse(input)
+  const seen = new Set<string>()
+  let totalBytes = 0
+  for (const file of bundle.files) {
+    assertValidKey(file.key)
+    if (seen.has(file.key)) throw new Error(`Duplicate agent memory file key: ${file.key}`)
+    seen.add(file.key)
+    if (containsCredential(file.key) || containsCredential(file.content)) {
+      throw new Error('Agent memory import contains credentials')
+    }
+    totalBytes += Buffer.byteLength(file.content, 'utf8')
+    if (totalBytes > AGENT_MEMORY_MARKDOWN_MAX_BYTES) {
+      throw new Error('Agent memory import exceeds the Markdown size limit')
+    }
+  }
+  return bundle
+}
+
+export async function exportAgentMemoryMarkdown(
+  store: Pick<AgentMemoryStore, 'readMemoryIndexSnapshot' | 'listTopics' | 'readTopicMemory'>,
+  agent: MemoryAgent,
+  options?: AgentMemoryMarkdownExportOptions
+): Promise<AgentMemoryMarkdownBundle> {
+  const maxFiles = Math.max(
+    1,
+    Math.min(options?.maxFiles ?? AGENT_MEMORY_MARKDOWN_MAX_FILES, AGENT_MEMORY_MARKDOWN_MAX_FILES)
+  )
+  const maxBytes = Math.max(
+    1,
+    Math.min(options?.maxBytes ?? AGENT_MEMORY_MARKDOWN_MAX_BYTES, AGENT_MEMORY_MARKDOWN_MAX_BYTES)
+  )
+  const files: AgentMemoryMarkdownFile[] = []
+  let totalBytes = 0
+  const add = (key: string, content: string): void => {
+    if (files.length >= maxFiles) {
+      throw new Error('Agent memory export exceeds the Markdown file limit')
+    }
+    totalBytes += Buffer.byteLength(content, 'utf8')
+    if (totalBytes > maxBytes) {
+      throw new Error('Agent memory export exceeds the Markdown size limit')
+    }
+    files.push({ key, content })
+  }
+  const index = await store.readMemoryIndexSnapshot(agent)
+  if (index !== null) add(MEMORY_INDEX_KEY, index)
+  for (const topic of await store.listTopics(agent)) {
+    const content = await store.readTopicMemory(agent, topic)
+    if (content !== null) add(topic, content)
+  }
+  return { version: AGENT_MEMORY_MARKDOWN_VERSION, files }
+}
+
+export async function importAgentMemoryMarkdown(
+  store: Pick<
+    AgentMemoryStore,
+    | 'readMemoryIndexSnapshot'
+    | 'listTopics'
+    | 'writeMemoryIndex'
+    | 'writeTopicMemory'
+    | 'deleteMemoryIndex'
+    | 'deleteTopicMemory'
+  >,
+  agent: MemoryAgent,
+  input: unknown,
+  options: AgentMemoryMarkdownImportOptions = {}
+): Promise<AgentMemoryMarkdownImportResult> {
+  const bundle = parseAgentMemoryMarkdownBundle(input)
+  const topicsBefore = options.replace ? await store.listTopics(agent) : []
+  const hasIndexBefore = options.replace
+    ? (await store.readMemoryIndexSnapshot(agent)) !== null
+    : false
+  const providedKeys = new Set(bundle.files.map((file) => file.key))
+  const writeOptions: AgentMemoryWriteOptions = {
+    ...(options.source !== undefined && { source: options.source })
+  }
+  let written = 0
+  for (const file of bundle.files) {
+    if (file.key === MEMORY_INDEX_KEY) {
+      await store.writeMemoryIndex(agent, file.content, writeOptions)
+    } else {
+      await store.writeTopicMemory(agent, file.key, file.content, writeOptions)
+    }
+    written++
+  }
+  let removed = 0
+  if (options.replace) {
+    for (const topic of topicsBefore) {
+      if (providedKeys.has(topic)) continue
+      if (await store.deleteTopicMemory(agent, topic)) removed++
+    }
+    if (hasIndexBefore && !providedKeys.has(MEMORY_INDEX_KEY)) {
+      if (await store.deleteMemoryIndex(agent)) removed++
+    }
+  }
+  return { written, removed }
+}
