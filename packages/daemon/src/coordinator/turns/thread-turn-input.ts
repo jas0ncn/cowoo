@@ -258,7 +258,7 @@ export async function buildThreadTurnInput(
       ? attachmentDir
       : undefined
 
-  const { ownerSession, userProfileSection } = await readTurnProfile(deps.paths, origin, chief)
+  const { ownerSession, userProfileSection } = await readTurnProfile(deps.db, origin, chief)
   const systemContext = chief
     ? await buildChiefSystemContext(deps.memoryStore, {
         ownerSession,

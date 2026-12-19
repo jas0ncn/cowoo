@@ -52,7 +52,7 @@ describe('Chief settings routes', () => {
         permissionMode: 'ask',
         reasoning: null,
         projectDirectory: join(homedir(), 'Cowoo'),
-        dailyReviewEnabled: false,
+        dailyReviewEnabled: true,
         dailyReviewTime: '09:00'
       }
     })
@@ -66,7 +66,7 @@ describe('Chief settings routes', () => {
       ...previous,
       engine: 'claude',
       projectDirectory: join(root, 'projects'),
-      dailyReviewEnabled: true,
+      dailyReviewEnabled: false,
       dailyReviewTime: '13:40'
     }
     const response = await write(updated)

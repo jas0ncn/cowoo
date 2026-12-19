@@ -1,3 +1,4 @@
+import { migrateWooPreferences } from '../db/migrate-woo-preferences.js'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,8 +16,10 @@ function setup() {
   const root = mkdtempSync(join(tmpdir(), 'cowoo-learn-'))
   roots.push(root)
   const paths = resolveCowooPaths(root)
-  const profile = new UserProfileStore(paths)
   const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at INTEGER)')
+  migrateWooPreferences(db)
+  const profile = new UserProfileStore(db)
   db.exec(
     `CREATE TABLE messages (id TEXT PRIMARY KEY, thread_id TEXT, sender_type TEXT, created_at INTEGER, origin_json TEXT)`
   )
@@ -81,7 +84,7 @@ describe('profile learning tools (production path)', () => {
     expect(body(await learn(s, ['new'])).status).toBe('recorded')
   })
 
-  it('treats manual USER.md edits as deletion or correction', async () => {
+  it('treats manual shared profile edits as deletion or correction', async () => {
     const s = setup()
     s.add('m1', 't1', 'user', 100)
     const out = body(await learn(s, ['m1']))

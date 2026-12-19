@@ -26,7 +26,7 @@ const def = (name: string, description: string, schema: z.ZodType): CowooMcpTool
 export const PROFILE_LEARNING_TOOLS: readonly CowooMcpToolDefinition[] = [
   def(
     'chief_learn_preference',
-    'Record a long-term owner preference with the owner messages that support it. Use only for explicit or repeated cross-scene preferences; one-off requests stay in the task. Sensitive items stay private and never enter USER.md.',
+    'Record a long-term owner preference with the owner messages that support it. Use only for explicit or repeated cross-scene preferences; one-off requests stay in the task. Sensitive items stay private and never enter shared notes.',
     Learn
   ),
   def(

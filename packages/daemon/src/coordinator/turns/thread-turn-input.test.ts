@@ -1395,7 +1395,7 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
       nativeGroupBotId: bot.id
     } as const
     saveAgentSessionHandle(db.db, ownerId, agent, 'owner-only')
-    await new UserProfileStore(deps.paths).write({ kind: 'owner' }, '- Lead with conclusions.')
+    await new UserProfileStore(deps.db).write({ kind: 'owner' }, '- Lead with conclusions.')
 
     const input = await buildThreadTurnInput(
       { ...deps, turnMcpCredentials: credentials },

@@ -1,11 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { join } from 'node:path'
-import { chiefPrivateDir, type CowooPaths } from '../paths/cowoo-paths.js'
+import type { CowooPaths } from '../paths/cowoo-paths.js'
 import {
   assertProfileAccess,
-  atomicWriteText,
   containsCredential,
-  readTextFile,
   withFileLock,
   type ProfileActor
 } from './profile-file-access.js'
@@ -34,7 +31,7 @@ export type PreferenceStatus = 'active' | 'forgotten'
 export interface PreferenceEntry {
   readonly id: string
   readonly text: string // emptied once forgotten
-  readonly target: 'user_md' | 'private'
+  readonly target: 'shared' | 'private'
   readonly status: PreferenceStatus
   readonly evidenceRefs: readonly string[]
   readonly createdAt: string
@@ -89,13 +86,13 @@ const textKey = (text: string): string => text.trim().toLowerCase().replace(/\s+
 
 // Chief-private, auditable record of why each preference exists. Never logged with body text.
 export class ProfileLearningLedger {
-  private readonly file: string
+  private readonly lockKey: string
 
   constructor(
     paths: CowooPaths,
     private readonly profile: UserProfileStore
   ) {
-    this.file = join(chiefPrivateDir(paths), 'profile-ledger.json')
+    this.lockKey = paths.dbFile + ':profile-ledger'
   }
 
   async list(actor: ProfileActor): Promise<readonly PreferenceEntry[]> {
@@ -112,7 +109,7 @@ export class ProfileLearningLedger {
   async learn(actor: ProfileActor, candidate: PreferenceCandidate): Promise<LearnOutcome> {
     assertProfileAccess(actor, 'private')
     if (actor.kind !== 'chief' && actor.kind !== 'owner') throw new Error('unreachable')
-    return withFileLock(this.file, async () => {
+    return withFileLock(this.lockKey, async () => {
       const state = await this.reconcileLocked(await this.load())
       const text = candidate.text.trim()
       // Other agents, web pages and external group members cannot impersonate the user.
@@ -166,7 +163,7 @@ export class ProfileLearningLedger {
         pending = pending.filter((item) => item.key !== key)
       }
 
-      const target = candidate.sensitive ? 'private' : 'user_md'
+      const target = candidate.sensitive ? 'private' : 'shared'
       const entry: PreferenceEntry = {
         id: randomUUID(),
         text,
@@ -176,11 +173,11 @@ export class ProfileLearningLedger {
         createdAt: new Date().toISOString()
       }
       const profile =
-        target === 'user_md'
+        target === 'shared'
           ? await this.profile.update(actor, (current) => appendLine(current, text))
           : undefined
       if (profile && profile.status !== 'saved') {
-        // Keep the learned fact auditable but do not make an invalid USER.md effective.
+        // Keep the learned fact auditable but do not make an invalid shared notes effective.
         await this.save({
           ...state,
           pending,
@@ -196,7 +193,7 @@ export class ProfileLearningLedger {
   /** User correction: replaces an entry; the old evidence can no longer regenerate the old text. */
   async correct(actor: ProfileActor, id: string, newText: string): Promise<CorrectOutcome> {
     assertProfileAccess(actor, 'private')
-    return withFileLock(this.file, async () => {
+    return withFileLock(this.lockKey, async () => {
       const state = await this.reconcileLocked(await this.load())
       const old = state.entries.find((entry) => entry.id === id && entry.status === 'active')
       if (!old) return { status: 'not_found' }
@@ -210,7 +207,7 @@ export class ProfileLearningLedger {
         correctedAt: now,
         supersedes: old.id
       }
-      if (old.target === 'user_md') {
+      if (old.target === 'shared') {
         const profile = await this.profile.update(actor, (current) =>
           replaceLine(current, old.text, newText.trim())
         )
@@ -228,14 +225,14 @@ export class ProfileLearningLedger {
     })
   }
 
-  /** Forget: removes the line from USER.md, clears the private text, keeps only evidence hashes. */
+  /** Forget: removes the line from shared notes, clears the private text, keeps only evidence hashes. */
   async forget(actor: ProfileActor, id: string): Promise<boolean> {
     assertProfileAccess(actor, 'private')
-    return withFileLock(this.file, async () => {
+    return withFileLock(this.lockKey, async () => {
       const state = await this.load()
       const old = state.entries.find((entry) => entry.id === id)
       if (!old) return false
-      if (old.target === 'user_md' && old.status === 'active') {
+      if (old.target === 'shared' && old.status === 'active') {
         await this.profile.update(actor, (current) => replaceLine(current, old.text, null))
       }
       const tombstone: PreferenceEntry = {
@@ -261,10 +258,10 @@ export class ProfileLearningLedger {
     })
   }
 
-  /** Owner hand-edits of USER.md: a removed or rewritten line counts as a deletion of that preference. */
+  /** Owner hand-edits of shared notes: a removed or rewritten line counts as a deletion of that preference. */
   async reconcile(actor: ProfileActor): Promise<number> {
     assertProfileAccess(actor, 'private')
-    return withFileLock(this.file, async () => {
+    return withFileLock(this.lockKey, async () => {
       const before = await this.load()
       const after = await this.reconcileLocked(before)
       return after === before ? 0 : after.entries.filter((e, i) => e !== before.entries[i]).length
@@ -274,13 +271,13 @@ export class ProfileLearningLedger {
   private async reconcileLocked(state: LedgerState): Promise<LedgerState> {
     const snapshot = await this.profile.readEffective({ kind: 'chief' })
     if (!snapshot) {
-      if (!state.entries.some((e) => e.status === 'active' && e.target === 'user_md')) return state
+      if (!state.entries.some((e) => e.status === 'active' && e.target === 'shared')) return state
     }
     const present = new Set(
       (snapshot?.content ?? '').split('\n').map((line) => line.replace(/^\s*[-*]\s+/, '').trim())
     )
     const gone = state.entries.filter(
-      (e) => e.status === 'active' && e.target === 'user_md' && !present.has(e.text)
+      (e) => e.status === 'active' && e.target === 'shared' && !present.has(e.text)
     )
     if (gone.length === 0) return state
     const ids = new Set(gone.map((e) => e.id))
@@ -317,15 +314,24 @@ export class ProfileLearningLedger {
   }
 
   private async load(): Promise<LedgerState> {
-    const raw = await readTextFile(this.file)
+    const raw = this.profile.db
+      .prepare('SELECT ledger_json FROM woo_preferences WHERE id=1')
+      .get()?.ledger_json
     if (!raw) return EMPTY
-    const parsed = { ...EMPTY, ...(JSON.parse(raw) as Partial<LedgerState>) }
+    const parsed = {
+      ...EMPTY,
+      ...(JSON.parse(String(raw), (key, value) =>
+        key === 'target' && value === 'user_md' ? 'shared' : value
+      ) as Partial<LedgerState>)
+    }
     // Drop pre-release pending records that lack per-message items.
     return { ...parsed, pending: parsed.pending.filter((p) => Array.isArray(p.items)) }
   }
 
   private async save(state: LedgerState): Promise<void> {
-    await atomicWriteText(this.file, JSON.stringify(state, null, 2))
+    this.profile.db
+      .prepare('UPDATE woo_preferences SET ledger_json=? WHERE id=1')
+      .run(JSON.stringify(state))
   }
 }
 

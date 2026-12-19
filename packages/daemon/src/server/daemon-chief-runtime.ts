@@ -6,6 +6,8 @@ import { ChiefAgentFiles } from '../chief/chief-agent-files.js'
 import { FollowUpsStore } from '../chief/follow-ups-store.js'
 import { FollowUpService } from '../chief/follow-ups/follow-up-service.js'
 import { ProfileLearningLedger } from '../chief/profile-learning-ledger.js'
+import { importOwnerProfile } from '../chief/import-owner-profile.js'
+import { registerWooPreferences } from './daemon-woo-preferences.js'
 import { UserProfileStore } from '../chief/user-profile-store.js'
 import { registerChiefFileRoutes } from './daemon-chief-file-routes.js'
 import { registerChiefSettingsRoutes } from './daemon-chief-settings-routes.js'
@@ -37,7 +39,7 @@ interface DaemonChiefRuntimeDeps {
   readonly getConnectorManager: () => ConnectorManager | null
 }
 
-export function createDaemonChiefRuntime({
+export async function createDaemonChiefRuntime({
   db,
   paths,
   repository,
@@ -63,7 +65,8 @@ export function createDaemonChiefRuntime({
     chiefSettingsStore.get()
   )
   const followUpsStore = new FollowUpsStore(paths)
-  const userProfileStore = new UserProfileStore(paths)
+  await importOwnerProfile(db, paths)
+  const userProfileStore = new UserProfileStore(db)
   const profileLedger = new ProfileLearningLedger(paths, userProfileStore)
   const followUpService = new FollowUpService({
     db,
@@ -148,6 +151,7 @@ export function createDaemonChiefRuntime({
       onPublicDeliveriesCommitted
     },
     registerRoutes(app: Hono): void {
+      registerWooPreferences(app, db)
       registerChiefSettingsRoutes(
         app,
         chiefSettingsStore,

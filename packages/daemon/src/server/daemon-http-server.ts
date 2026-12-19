@@ -159,7 +159,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     onTurnFinished: (threadId, messageId, status): void =>
       chief.privateInquiries.turnFinished(threadId, messageId, status)
   })
-  const chief = createDaemonChiefRuntime({
+  const chief = await createDaemonChiefRuntime({
     ...sharedRuntimeDeps,
     chiefSettingsStore: await ChiefSettingsStore.open(paths),
     runner: turnRunner,

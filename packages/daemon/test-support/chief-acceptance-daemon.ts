@@ -10,7 +10,7 @@ import { startDaemonServer, type RunningDaemon } from '../src/server/daemon-http
 import { fakeAcceptanceFeishu } from './chief-acceptance-fixtures.js'
 
 const chiefMessagesPath = '/api/chief/messages'
-const profilePath = '/api/chief/files/user-md'
+const profilePath = '/api/chief/files/shared-notes'
 
 async function withRunningDaemon(
   run: (harness: ReturnType<typeof ownerRoutes>, home: string) => Promise<void>

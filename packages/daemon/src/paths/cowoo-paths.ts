@@ -64,7 +64,7 @@ export function threadAttachmentsDir(paths: CowooPaths, threadId: string): strin
   return join(paths.threadsDir, threadId, 'attachments')
 }
 
-// Shared owner profile (USER.md); never inside user Git repositories.
+// Read-only source for the one-time owner profile import.
 export function userProfileDir(paths: CowooPaths): string {
   return join(paths.rootDir, 'user')
 }
