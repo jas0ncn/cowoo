@@ -82,7 +82,7 @@ export function resolveOwnerEvidence(
     const tier = row?.origin_json
       ? (JSON.parse(row.origin_json) as { senderTrustTier?: string }).senderTrustTier
       : undefined
-    const owner = row?.sender_type === 'user' && tier !== 'collaborator'
+    const owner = row?.sender_type === 'user' && (row.origin_json === null || tier === 'owner')
     return {
       messageRef: messageId,
       author: owner ? ('user' as const) : ('external' as const),

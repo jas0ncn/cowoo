@@ -94,7 +94,12 @@ export class MemoryReaderStore {
           : "(own AND m.status='active')"
       filters.push(`(${own} OR (m.status='active' AND EXISTS(
  SELECT 1 FROM memory_grants g WHERE g.memory_id=m.id AND g.target IN ('',?)
- ) AND (m.owner_type='user' OR EXISTS(SELECT 1 FROM agents a WHERE a.id=m.owner_id AND a.archived_at IS NULL))))`)
+ ) AND (m.owner_type='user' OR EXISTS(
+   SELECT 1 FROM agents a WHERE a.id=m.owner_id AND a.archived_at IS NULL AND
+   (a.project_id IS m.project_id OR (a.project_id IS NULL AND EXISTS(
+     SELECT 1 FROM project_global_agents link WHERE link.agent_id=a.id AND link.project_id=m.project_id
+   )))
+ ))))`)
       args.push(project ?? null)
     }
     if (q.projectId !== undefined) {
