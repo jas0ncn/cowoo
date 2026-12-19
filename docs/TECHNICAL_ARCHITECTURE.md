@@ -851,3 +851,7 @@ and resume retry retain it. The agent prompt receives an XML-escaped
 - Authenticated `GET/PUT /api/woo/preferences` reads and updates the private owner profile with revision checks. The local account name is only an editable suggestion before the first save. Each owner turn for Woo receives the current preferences as JSON reference data. Project agents and collaborator turns receive none of these fields.
 - Shared notes use `/api/woo/files/shared-notes` and the existing owner-session profile section. Ordinary agents can only read them in owner sessions. Collaborators receive nothing. Review starts at 40 lines and the hard cap is 60 lines or 4,000 Unicode code points. Over-limit owner edits become drafts and leave the last valid notes active.
 - `ProfileLearningLedger` records message references, correction time and forget tombstones; forgotten or superseded evidence is kept as hashes only and cannot regenerate the preference.
+
+### Woo scheduled items (migration 56)
+
+Private reminders, follow-ups and briefing subscriptions share a SQLite lifecycle in `woo_plans`. Each row has a stable ID, revision, occurrence anchor, time zone and optional validated project, task, agent and dispatch links. Creation is idempotent per source request and operation key. Changes and the corresponding `woo_plan_events` entry commit together. Terminal items reject stale writes. `woo_notifications` records delivered occurrences. No legacy follow-up file is imported.

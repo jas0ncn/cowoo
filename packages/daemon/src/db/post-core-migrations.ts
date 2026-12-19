@@ -1,3 +1,4 @@
+import { migrateWooPlans } from './migrate-woo-plans.js'
 import { migrateWooNames } from './migrate-woo-names.js'
 import { migrateWooPreferences } from './migrate-woo-preferences.js'
 import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
@@ -116,4 +117,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePrivateInquiries(db)
   migrateWooPreferences(db)
   migrateWooNames(db)
+  migrateWooPlans(db)
 }
