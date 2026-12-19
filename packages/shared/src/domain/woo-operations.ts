@@ -23,6 +23,34 @@ function operation<Name extends string>(
 
 export const WOO_OPERATIONS = [
   operation(
+    'woo_work_overview',
+    'work overview',
+    'work/overview',
+    'read',
+    'Summarize active task threads across projects by status and update time.'
+  ),
+  operation(
+    'woo_match_agents',
+    'agent match',
+    'agents/match',
+    'read',
+    'Find active project members by name and declared responsibilities.'
+  ),
+  operation(
+    'woo_list_dispatches',
+    'woo dispatches',
+    'dispatches/list',
+    'read',
+    'Find Woo dispatches by request, project, thread, agent or handoff status.'
+  ),
+  operation(
+    'woo_cancel_dispatch',
+    'woo cancel',
+    'dispatches/cancel',
+    'mutate',
+    'Cancel one queued or confirmation-pending Woo handoff by publication message ID.'
+  ),
+  operation(
     'woo_search_work',
     'work search',
     'work/search',

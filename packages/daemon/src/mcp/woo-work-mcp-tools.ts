@@ -1,5 +1,10 @@
+import { overviewWooWork, matchWooAgents } from '../woo/woo-work-queries.js'
 import { randomUUID } from 'node:crypto'
 import {
+  WooWorkOverviewSchema,
+  WooAgentMatchSchema,
+  WooDispatchListSchema,
+  WooDispatchCancelSchema,
   CreateManagedAgentInputSchema,
   parseSessionRefKey,
   parseThreadLink,
@@ -14,6 +19,7 @@ import {
   searchWooWork
 } from '../woo/woo-work.js'
 import { getWooWorkUpperBound, readWooWorkChanges } from '../woo/woo-work-changes.js'
+import { listWooDispatches, cancelWooDispatch } from '../woo/woo-dispatch-control.js'
 import {
   dispatchWooWork,
   getWooDispatchForReply,
@@ -48,6 +54,10 @@ const limit = z.number().int().min(1).max(30).default(10)
 const sequence = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
 
 const inputs = {
+  woo_work_overview: WooWorkOverviewSchema,
+  woo_match_agents: WooAgentMatchSchema,
+  woo_list_dispatches: WooDispatchListSchema,
+  woo_cancel_dispatch: WooDispatchCancelSchema,
   woo_search_work: z.strictObject({
     query: z.string().max(240).default(''),
     projectId: id.optional(),
@@ -122,6 +132,14 @@ const inputs = {
 }
 
 const descriptions: Record<keyof typeof inputs, string> = {
+  woo_work_overview:
+    'Count visible task threads across active projects and list the most recently updated. A paused guard is a relay pause, not a business blocker.',
+  woo_match_agents:
+    'Rank active project members by name and declared scope keywords. Verify the recipient in the destination project before dispatch.',
+  woo_list_dispatches:
+    'Find recent Woo publications and their handoff status, group delivery and replies. Follow nextOffset for more.',
+  woo_cancel_dispatch:
+    'Cancel only the specified unstarted Woo handoff on owner request. Published messages and group deliveries are not retracted.',
   woo_search_work:
     'Find candidate Cowoo projects and public task threads by name or evidence. Inspect a candidate before acting.',
   woo_read_thread:
@@ -161,6 +179,12 @@ export function createWooWorkMcpTools(deps: WooWorkMcpDeps) {
   const { db } = deps
   async function execute(caller: CowooMcpCallerContext, name: string, args: unknown) {
     switch (name) {
+      case 'woo_work_overview':
+        return overviewWooWork(db, inputs.woo_work_overview.parse(args))
+      case 'woo_match_agents':
+        return matchWooAgents(db, inputs.woo_match_agents.parse(args))
+      case 'woo_list_dispatches':
+        return listWooDispatches(db, inputs.woo_list_dispatches.parse(args))
       case 'woo_search_work':
         return searchWooWork(db, inputs.woo_search_work.parse(args))
       case 'woo_read_thread': {
@@ -205,6 +229,9 @@ export function createWooWorkMcpTools(deps: WooWorkMcpDeps) {
       isActive: () => deps.isActive(caller) && !getWooWorkReplacement(db, turn.id)
     }
     switch (name) {
+      case 'woo_cancel_dispatch':
+        if (!context.isActive()) throw new Error('This request is no longer active.')
+        return cancelWooDispatch(deps, inputs.woo_cancel_dispatch.parse(args).messageId)
       case 'woo_retry_group_sync':
         return retryWooGroupDispatch(
           deps,

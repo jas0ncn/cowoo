@@ -31,12 +31,13 @@ interface WorkThreadRow {
   repos_json: string
 }
 
-const workThreads = `FROM threads t JOIN projects p ON p.id = t.project_id
+export const workThreads = `FROM threads t JOIN projects p ON p.id = t.project_id
   WHERE p.id <> $storage AND t.hidden = 0
   AND NOT EXISTS (SELECT 1 FROM connector_native_sessions n WHERE n.thread_id = t.id)`
 const threadFields = `t.*, p.name AS project_name, p.archived_at AS project_archived_at,
   p.manager_agent_id, p.repos_json`
-const activeWork = "p.archived_at IS NULL AND t.archived_at IS NULL AND t.status <> 'archived'"
+export const activeWork =
+  "p.archived_at IS NULL AND t.archived_at IS NULL AND t.status <> 'archived'"
 const visibleMessage = `m.turn_anchor = 0 AND m.status = 'done'
   AND (m.sender_type = 'user' OR (m.sender_type = 'agent' AND trim(m.content) <> ''))`
 

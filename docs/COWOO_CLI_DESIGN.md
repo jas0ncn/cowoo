@@ -284,6 +284,9 @@ Use the active turn's CLI environment. These commands require a scoped turn and 
 
 ```sh
 cowoo woo list --brief
+cowoo work overview --status running --limit 10
+cowoo agent match --project "<project-id>" --query "release testing"
+cowoo woo dispatches --status queued --limit 10
 cowoo woo list work search
 cowoo work search --query Release --limit 5
 cowoo woo list work evidence
@@ -291,6 +294,10 @@ printf '%s' '{"link":"<returned-thread-link>"}' | cowoo work evidence --stdin
 ```
 
 The sandbox equivalent is `{"args":["work","search","--query","Release","--limit","5"]}` on the existing `cowoo` MCP tool. For complex arguments use `--stdin` and pass a serialized JSON object in `stdin`. Inspect the destination with `cowoo woo inspect`, then use `cowoo woo dispatch` with the revision and a stable operation key. Check `cowoo woo receipt` before retrying. Provision missing resources with `cowoo project create`, `cowoo agent ensure-team` and `cowoo woo create-thread`.
+
+Use `nextOffset` as `--offset` on the next page of overview, match or dispatches. Pages reflect live state. Overview counts active task threads across the entire filter. Use `--since` with Unix milliseconds to select recently updated threads. Agent matching uses names and declared scopes. Inspect the target before dispatch even when only one candidate matches.
+
+On explicit owner request, locate the original dispatch with `cowoo woo dispatches` (filter by `--request`, `--project`, `--thread`, `--agent` or `--status`). Clarify ambiguous targets. Use `cowoo woo cancel --message "<dispatch-message-id>"` for a single queued or confirmation-pending handoff. Check the receipt for prior group delivery. Cancellation leaves published messages intact and does not interrupt active turns.
 
 Private recipients use `cowoo woo source` and `cowoo woo reply`. Internal reports can notify the owner through `cowoo woo notify`. Project managers use `cowoo woo report`. The daemon derives visibility from the active turn. Never retry a denied action with operator credentials.
 

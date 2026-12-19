@@ -319,6 +319,18 @@ it('prevents a late result from dispatching work after the owner redirects the s
             expect(
               await toolResult(input, 'woo_inspect_destination', { link, agentId: manager.id })
             ).toMatchObject({ isError: true })
+            const priorWork = await tool<{ dispatches: { messageId: string }[] }>(
+              input,
+              'woo_list_dispatches',
+              {}
+            )
+            expect(priorWork.dispatches.length).toBeGreaterThan(0)
+            expect(
+              await toolResult(input, 'woo_cancel_dispatch', {
+                messageId: priorWork.dispatches[0]!.messageId
+              })
+            ).toMatchObject({ isError: true })
+            expect(await toolResult(input, 'woo_match_agents', {})).toMatchObject({ isError: true })
             expect(priorRevision).toBeTruthy()
             const attempt = await toolResult(input, 'woo_dispatch_work', {
               link,

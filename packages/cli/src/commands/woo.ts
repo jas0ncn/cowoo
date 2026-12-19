@@ -25,6 +25,8 @@ async function argumentsObject(ctx: CliCommandContext): Promise<Record<string, u
   return value as Record<string, unknown>
 }
 
+const flag = (description: string) => ({ type: 'string' as const, description })
+
 export const WOO_COMMANDS: readonly CliCommandSpec[] = [
   {
     domain: 'woo',
@@ -48,24 +50,53 @@ export const WOO_COMMANDS: readonly CliCommandSpec[] = [
   },
   ...WOO_OPERATIONS.map<CliCommandSpec>(
     ({ domain, verb, capabilityId, summary, command, path, method, name }) => {
-      const search = name === 'woo_search_work'
+      const search = name === 'woo_search_work' || name === 'woo_match_agents'
+      const overview = name === 'woo_work_overview'
+      const dispatches = name === 'woo_list_dispatches'
+      const cancel = name === 'woo_cancel_dispatch'
+      const page = overview || dispatches || name === 'woo_match_agents'
+      const flags: Record<string, { type: 'string'; description: string }> = {}
+
+      if (search) {
+        flags.query = flag('Search text or role keywords.')
+      }
+
+      if (page || search) {
+        flags.project = flag('Filter by project ID.')
+        flags.limit = flag('Page size, from 1 to 30.')
+      }
+
+      if (page) {
+        flags.offset = flag('Continue from nextOffset.')
+      }
+
+      if (overview) {
+        flags.status = flag('idle, running or paused_guard.')
+        flags.since = flag('Inclusive update time in Unix milliseconds.')
+      }
+
+      if (dispatches) {
+        flags.status = flag('queued, pending_confirm, dispatched or cancelled.')
+        flags.request = flag('Original Woo request ID.')
+        flags.thread = flag('Task thread ID.')
+        flags.agent = flag('Recipient agent ID.')
+      }
+
+      if (cancel) {
+        flags.message = flag('Woo dispatch message ID.')
+      }
+
+      const options = Object.keys(flags)
+        .map((key) => ` [--${key} <value>]`)
+        .join('')
       return {
         domain,
         verb,
         capabilityId,
         summary,
+        flags,
         usage:
-          'cowoo ' +
-          command +
-          (method === 'GET'
-            ? ''
-            : (search ? ' [--query <text>] [--limit <n>]' : '') + ' [--stdin | --file <path>]'),
-        ...(search && {
-          flags: {
-            query: { type: 'string', description: 'Project, thread or message text.' },
-            limit: { type: 'string', description: 'Maximum results.' }
-          }
-        }),
+          'cowoo ' + command + options + (method === 'GET' ? '' : ' [--stdin | --file <path>]'),
         buildRequest: async (ctx) => {
           const body = await argumentsObject(ctx)
           if (method === 'GET') {
@@ -76,21 +107,30 @@ export const WOO_COMMANDS: readonly CliCommandSpec[] = [
             return { method, path }
           }
 
-          if (search && ctx.flags['query'] !== undefined) {
-            body.query = ctx.flags['query']
+          for (const key of ['query', 'status', 'limit', 'offset', 'since']) {
+            const value = ctx.flags[key]
+            if (value !== undefined) {
+              if (['limit', 'offset', 'since'].includes(key)) {
+                if (!/^\d+$/.test(String(value))) {
+                  throw new CliUsageError(`Expected a nonnegative integer for --${key}.`)
+                }
+
+                body[key] = Number(value)
+              } else {
+                body[key] = value
+              }
+            }
           }
 
-          if (search && ctx.flags['limit'] !== undefined) {
-            body.limit = Number(ctx.flags['limit'])
-          }
-
-          for (const [flag, key] of [
+          for (const [option, key] of [
+            ['message', 'messageId'],
+            ['request', 'requestId'],
             ['project', 'projectId'],
             ['thread', 'threadId'],
             ['agent', 'agentId']
           ] as const) {
-            if (ctx.flags[flag] !== undefined) {
-              body[key] = ctx.flags[flag]
+            if (ctx.flags[option] !== undefined) {
+              body[key] = ctx.flags[option]
             }
           }
 

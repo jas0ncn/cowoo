@@ -366,6 +366,44 @@ describe('Woo work MCP tools', () => {
     expect(denied.stderr).toContain('Action unavailable')
     const viaFlags = await cli(['work', 'search', '--query', 'Release', '--limit', '5'])
     expect(viaFlags.stdout).toEqual(search.stdout)
+    const overview = await cli(['work', 'overview', '--limit', '1'])
+    expect(JSON.parse(overview.stdout)).toMatchObject({
+      totals: { projects: 2, threads: 2 },
+      nextOffset: 1
+    })
+    db.prepare("UPDATE agents SET scope_summary='Release automation' WHERE id=?").run(executor.id)
+    const matches = await cli([
+      'agent',
+      'match',
+      '--query',
+      'release automation',
+      '--project',
+      ref.projectId
+    ])
+    expect(JSON.parse(matches.stdout)).toMatchObject({
+      agents: [{ agentId: executor.id, matchedTerms: ['release', 'automation'] }]
+    })
+    expect(JSON.parse((await cli(['woo', 'dispatches'])).stdout)).toEqual({
+      dispatches: [],
+      nextOffset: null
+    })
+    expect(
+      (await post('/api/woo/dispatches/cancel', otherToken, { messageId: 'unknown' })).status
+    ).toBe(403)
+    const dispatched = await cli(
+      ['woo', 'dispatch', '--stdin'],
+      JSON.stringify({
+        link: formatThreadLink(ref.projectId, ref.threadId),
+        revision: getWooDispatchTarget(db, ref)!.revision,
+        text: 'Check release',
+        operationKey: 'check'
+      })
+    )
+    const { messageId } = JSON.parse(dispatched.stdout)
+    const pending = await cli(['woo', 'dispatches', '--status', 'queued', '--thread', ref.threadId])
+    expect(JSON.parse(pending.stdout)).toMatchObject({ dispatches: [{ messageId }] })
+    const cancelled = await cli(['woo', 'cancel', '--message', messageId])
+    expect(JSON.parse(cancelled.stdout)).toMatchObject({ handoffStatus: 'cancelled' })
     const wooCall = { caller, query: 'Release' }
     expect((await post('/api/woo/work/search', otherToken, wooCall)).status).toBe(400)
     const rejected = await post('/api/woo/work/search', otherToken, {})
@@ -382,6 +420,85 @@ describe('Woo work MCP tools', () => {
     expect(JSON.parse((await cli(['woo', 'list', 'work', 'search'])).stdout)).toEqual({ tools: [] })
     const expired = await post('/api/woo/actions/list', wooToken, {})
     expect(await expired.json()).toEqual({ tools: [] })
+  })
+
+  it('filters activity and ranks only available project members without accessing private memory', async () => {
+    const { db, ref, secondary, caller, tools, executor, alpha, beta } = fixture()
+    const read = async (name: string, args: object) =>
+      JSON.parse((await tools.call(caller, name, args)).content[0]!.text)
+    db.prepare("UPDATE threads SET status='paused_guard',updated_at=100 WHERE id=?").run(
+      ref.threadId
+    )
+    expect(await read('woo_work_overview', { status: 'paused_guard', since: 100 })).toMatchObject({
+      totals: { projects: 1, threads: 1, pausedGuard: 1 },
+      threads: [{ threadId: ref.threadId }]
+    })
+    expect(await read('woo_work_overview', { status: 'paused_guard', since: 101 })).toMatchObject({
+      threads: []
+    })
+    db.prepare('UPDATE threads SET hidden=1 WHERE id=?').run(secondary.id)
+    expect(await read('woo_work_overview', {})).toMatchObject({ totals: { threads: 1 } })
+    db.prepare("UPDATE agents SET scope_summary='deploy' WHERE id IN (?,?)").run(
+      alpha.manager.id,
+      beta.manager.id
+    )
+    db.prepare("UPDATE agents SET scope_summary='deploy testing' WHERE id=?").run(executor.id)
+    expect(await read('woo_match_agents', { query: 'deploy testing', limit: 1 })).toMatchObject({
+      agents: [{ agentId: executor.id }],
+      nextOffset: 1
+    })
+    db.prepare('UPDATE agents SET archived_at=1 WHERE id=?').run(executor.id)
+    db.prepare('UPDATE projects SET archived_at=1 WHERE id=?').run(beta.project.id)
+    expect(await read('woo_match_agents', { query: 'deploy' })).toMatchObject({
+      agents: [{ agentId: alpha.manager.id, manager: true }]
+    })
+  })
+
+  it('cancels only the requested unstarted dispatch and leaves its siblings intact', async () => {
+    const { db, ref, caller, tools, link, onHandoffUpdated } = fixture()
+    const read = async (name: string, args: object) =>
+      JSON.parse((await tools.call(caller, name, args)).content[0]!.text)
+    const send = (key: string) =>
+      read('woo_dispatch_work', {
+        link,
+        revision: getWooDispatchTarget(db, ref)!.revision,
+        text: 'Review release ' + key,
+        operationKey: key
+      })
+    const first = await send('one')
+    const second = await send('two')
+    const third = await send('three')
+    db.prepare(`UPDATE woo_work_operations SET result_json=json_set(result_json,'$.group',json('{"status":"failed","route":{}}'))
+      WHERE kind='dispatch' AND json_extract(result_json,'$.messageId')=?`).run(first.messageId)
+    const cancel = (messageId: string) => read('woo_cancel_dispatch', { messageId })
+    expect(await read('woo_list_dispatches', { ...ref, status: 'queued', limit: 2 })).toMatchObject(
+      { nextOffset: 2 }
+    )
+    expect(await read('woo_list_dispatches', { requestId: 'unknown' })).toMatchObject({
+      dispatches: []
+    })
+    onHandoffUpdated.mockClear()
+    expect(await cancel(first.messageId)).toMatchObject({ handoffStatus: 'cancelled' })
+    expect(await cancel(first.messageId)).toMatchObject({ handoffStatus: 'cancelled' })
+    expect(await read('woo_retry_group_sync', { messageId: first.messageId })).toMatchObject({
+      groupSync: 'blocked'
+    })
+    expect(onHandoffUpdated).toHaveBeenCalledTimes(1)
+    setHandoffStatus(db, second.handoffId, 'pending_confirm')
+    expect(await cancel(second.messageId)).toMatchObject({ handoffStatus: 'cancelled' })
+    setHandoffStatus(db, third.handoffId, 'dispatched')
+    expect(
+      await tools.call(caller, 'woo_cancel_dispatch', { messageId: third.messageId })
+    ).toMatchObject({ isError: true })
+    expect(
+      await tools.call(caller, 'woo_cancel_dispatch', { messageId: caller.sourceMessageId })
+    ).toMatchObject({ isError: true })
+    expect(
+      await read('woo_list_dispatches', { agentId: third.agentId, status: 'dispatched' })
+    ).toMatchObject({
+      dispatches: [{ messageId: third.messageId, preview: expect.stringContaining('three') }],
+      nextOffset: null
+    })
   })
 
   it('resumes the original recipient session through the existing relay runner', async () => {

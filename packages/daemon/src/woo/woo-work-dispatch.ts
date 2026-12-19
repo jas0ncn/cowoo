@@ -52,7 +52,7 @@ interface GroupDelivery {
   externalMessageId?: string
 }
 
-interface DispatchRecord {
+export interface DispatchRecord {
   requestId: string
   projectId: string
   threadId: string
@@ -200,7 +200,7 @@ export async function dispatchWooWork(
     : dispatchReceipt(db, publication.record)
 }
 
-function dispatchReceipt(db: DatabaseSync, record: DispatchRecord) {
+export function dispatchReceipt(db: DatabaseSync, record: DispatchRecord) {
   const { projectId, threadId, handoffId, messageId, agentId } = record
   const handoff = getHandoffById(db, handoffId)
   const replies = db
@@ -229,7 +229,7 @@ function dispatchReceipt(db: DatabaseSync, record: DispatchRecord) {
   }
 }
 
-function findDispatch(db: DatabaseSync, messageId: string): DispatchRecord | null {
+export function findDispatch(db: DatabaseSync, messageId: string): DispatchRecord | null {
   const row = db
     .prepare(`SELECT result_json AS result FROM woo_work_operations
     WHERE kind = 'dispatch' AND json_extract(result_json, '$.messageId') = ?`)

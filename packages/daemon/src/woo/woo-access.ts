@@ -40,6 +40,10 @@ export function wooRole(db: DatabaseSync, caller: TurnCallerContext): WooRole | 
 const work: WooRole[] = ['owner', 'report', 'patrol']
 const owner: WooRole[] = ['owner']
 const audiences: Record<WooOperationName, readonly WooRole[]> = {
+  woo_work_overview: work,
+  woo_match_agents: owner,
+  woo_list_dispatches: work,
+  woo_cancel_dispatch: owner,
   woo_search_work: work,
   woo_read_thread: work,
   woo_inspect_destination: owner,
