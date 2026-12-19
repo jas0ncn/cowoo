@@ -11,7 +11,7 @@ import { parseSidebarScope, useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { toolTabId } from '@/state/workspace-tool-tabs'
-import { useSidebarResize } from './use-sidebar-resize'
+import { MIN_RIGHT_WIDTH, useSidebarResize } from './use-sidebar-resize'
 import { WorkspaceSidebarDrawers } from './WorkspaceSidebarDrawers'
 import { WorkspaceToolsHome } from './WorkspaceToolsHome'
 import { WorkspaceToolTabItem } from './WorkspaceToolTabItem'
@@ -38,10 +38,9 @@ export function WorkspaceRightSidebar() {
       s.projectEditor !== null ||
       s.agentCreationProjectId !== null
   )
-  const { width, isResizing, startResize, resize } = useSidebarResize('right')
+  const { width: widthPercent, isResizing, startResize, resize } = useSidebarResize('right')
   const current = tabs.find((tab) => toolTabId(tab) === active)
   const agentTabActive = current?.kind === 'agent'
-  const panelWidth = width
   const drawer = sidebarDrawer(session)
   const fileTreeOpen = open && Boolean(projectId) && drawer === 'files' && !agentTabActive
   const changesOpen = open && hasGit && Boolean(threadId) && drawer === 'changes' && !agentTabActive
@@ -62,7 +61,7 @@ export function WorkspaceRightSidebar() {
       id="workspace-right-sidebar"
       inert={!open}
       aria-hidden={!open}
-      style={{ width: open ? panelWidth : 0, minWidth: open ? 280 : 0 }}
+      style={{ width: open ? `${widthPercent}vw` : 0, minWidth: open ? MIN_RIGHT_WIDTH : 0 }}
       data-resizing={isResizing}
       data-open={open}
       className="relative min-w-0 opacity-0 data-[open=false]:overflow-clip transition-[width,opacity] duration-200 ease-out data-[resizing=true]:transition-none data-[open=true]:opacity-100 motion-reduce:transition-none"
@@ -161,8 +160,9 @@ export function WorkspaceRightSidebar() {
           tabIndex={0}
           aria-label={t('sidebar.resizeRight')}
           aria-orientation="vertical"
-          aria-valuemin={280}
-          aria-valuenow={width}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(widthPercent)}
           onMouseDown={startResize}
           onKeyDown={(event) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
