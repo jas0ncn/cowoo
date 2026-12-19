@@ -1,20 +1,44 @@
-import { CliUsageError, type CliCommandSpec } from '../cli-types.js'
-import { requireStr } from './command-arg-helpers.js'
+import { WOO_OPERATIONS } from '@cowoo/shared'
+import { CliUsageError, type CliCommandSpec, type CliCommandContext } from '../cli-types.js'
+
+async function argumentsObject(ctx: CliCommandContext): Promise<Record<string, unknown>> {
+  if (ctx.positionals.length || (ctx.flags['stdin'] && ctx.flags['file'])) {
+    throw new CliUsageError('Pass a JSON object using --stdin or --file.')
+  }
+
+  const text = await ctx.readBodyText()
+  if (text === undefined) {
+    return {}
+  }
+
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw new CliUsageError('Expected JSON arguments.')
+  }
+
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new CliUsageError('Expected a JSON object.')
+  }
+
+  return value as Record<string, unknown>
+}
 
 export const WOO_COMMANDS: readonly CliCommandSpec[] = [
   {
     domain: 'woo',
     verb: 'list',
     capabilityId: 'woo.list',
-    summary:
-      'Discover actions for this turn. Use --brief for names and descriptions or a name for its input schema.',
-    usage: 'cowoo woo list [<name> | --brief]',
+    summary: 'Discover commands for this turn or inspect a single input schema.',
+    usage: 'cowoo woo list [<domain> <verb> | --brief]',
     flags: { brief: { type: 'boolean', description: 'Omit input schemas.' } },
     buildRequest: ({ flags, positionals }) => {
-      const [name] = positionals
-      if (positionals.length > 1 || (name && flags['brief'])) {
-        throw new CliUsageError('Provide one action name or --brief.')
+      const name = positionals.join(' ')
+      if (positionals.length > 2 || (name && flags['brief'])) {
+        throw new CliUsageError('Provide one command or --brief.')
       }
+
       return {
         method: 'POST',
         path: '/api/woo/actions/list',
@@ -22,31 +46,57 @@ export const WOO_COMMANDS: readonly CliCommandSpec[] = [
       }
     }
   },
-  {
-    domain: 'woo',
-    verb: 'call',
-    capabilityId: 'woo.call',
-    summary:
-      'Run a listed action. Pass its arguments as one JSON object on stdin without a wrapper.',
-    usage: 'cowoo woo call <name> [--stdin]',
-    buildRequest: async (ctx) => {
-      const name = requireStr(ctx.positionals[0], '<name>')
-      if (ctx.positionals.length !== 1) {
-        throw new CliUsageError('Pass arguments with --stdin.')
-      }
-      const text = await ctx.readBodyText()
-      let args: unknown = {}
-      try {
-        if (text) {
-          args = JSON.parse(text)
+  ...WOO_OPERATIONS.map<CliCommandSpec>(
+    ({ domain, verb, capabilityId, summary, command, path, method, name }) => {
+      const search = name === 'woo_search_work'
+      return {
+        domain,
+        verb,
+        capabilityId,
+        summary,
+        usage:
+          'cowoo ' +
+          command +
+          (method === 'GET'
+            ? ''
+            : (search ? ' [--query <text>] [--limit <n>]' : '') + ' [--stdin | --file <path>]'),
+        ...(search && {
+          flags: {
+            query: { type: 'string', description: 'Project, thread or message text.' },
+            limit: { type: 'string', description: 'Maximum results.' }
+          }
+        }),
+        buildRequest: async (ctx) => {
+          const body = await argumentsObject(ctx)
+          if (method === 'GET') {
+            if (ctx.flags['stdin'] || ctx.flags['file']) {
+              throw new CliUsageError('This command takes no input.')
+            }
+
+            return { method, path }
+          }
+
+          if (search && ctx.flags['query'] !== undefined) {
+            body.query = ctx.flags['query']
+          }
+
+          if (search && ctx.flags['limit'] !== undefined) {
+            body.limit = Number(ctx.flags['limit'])
+          }
+
+          for (const [flag, key] of [
+            ['project', 'projectId'],
+            ['thread', 'threadId'],
+            ['agent', 'agentId']
+          ] as const) {
+            if (ctx.flags[flag] !== undefined) {
+              body[key] = ctx.flags[flag]
+            }
+          }
+
+          return { method, path, body }
         }
-      } catch {
-        throw new CliUsageError('Expected JSON arguments.')
       }
-      if (!args || typeof args !== 'object' || Array.isArray(args)) {
-        throw new CliUsageError('Expected a JSON object.')
-      }
-      return { method: 'POST', path: '/api/woo/actions/call', body: { name, arguments: args } }
     }
-  }
+  )
 ]

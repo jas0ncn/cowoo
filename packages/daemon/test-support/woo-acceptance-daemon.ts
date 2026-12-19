@@ -1,6 +1,6 @@
 import { handleBridgeToolCall } from '../src/mcp/cowoo-mcp-bridge-tools.js'
 import type { AgentTurnInput } from '@cowoo/agent-engine'
-import { CreateProjectResultSchema, MessageSchema } from '@cowoo/shared'
+import { CreateProjectResultSchema, MessageSchema, WOO_OPERATIONS } from '@cowoo/shared'
 import { expect, vi } from 'vitest'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -45,7 +45,7 @@ async function withRunningDaemon(
     } finally {
       vi.restoreAllMocks()
       vi.unstubAllEnvs()
-      await rm(home, { recursive: true, force: true })
+      await rm(home, { recursive: true, force: true, maxRetries: 4 })
     }
   }
 }
@@ -116,12 +116,17 @@ async function toolResult(
   args: unknown = {}
 ): Promise<CowooMcpToolResult> {
   const { origin, token, caller } = turnCredentials(input)
+  const op = WOO_OPERATIONS.find((entry) => entry.name === name)
+  if (!op && name !== 'send_message') throw new Error('Missing CLI command for ' + name)
   const params =
     name === 'send_message'
       ? { name, args }
       : {
           name: 'cowoo',
-          args: { args: ['woo', 'call', name, '--stdin', '--json'], stdin: JSON.stringify(args) }
+          args: {
+            args: [op!.domain, op!.verb, ...(op!.method === 'GET' ? [] : ['--stdin']), '--json'],
+            stdin: JSON.stringify(args)
+          }
         }
   const result = await handleBridgeToolCall({
     baseUrl: origin!,
@@ -131,9 +136,7 @@ async function toolResult(
   })
   const content = result.content[0]
   if (!content || content.type !== 'text') throw new Error('Expected text')
-  if (result.isError || name === 'send_message')
-    return { isError: result.isError, content: [content] }
-  return JSON.parse(content.text) as CowooMcpToolResult
+  return { isError: result.isError, content: [content] }
 }
 
 async function tool<T = unknown>(

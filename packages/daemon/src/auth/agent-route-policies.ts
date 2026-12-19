@@ -1,3 +1,4 @@
+import { WOO_OPERATIONS } from '@cowoo/shared'
 import { AGENT_INTEGRATION_ROUTE_POLICIES } from './agent-integration-route-policies.js'
 import type { AgentRoutePolicy } from './agent-route-policy-types.js'
 
@@ -13,15 +14,20 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
     scope: 'none',
     effect: 'read',
     disallowCollaborator: true,
-    visibleWhen: (ctx) => Boolean(ctx.isWooSession || ctx.isManager)
+    wooAction: 'list'
   },
-  'POST /api/woo/actions/call': {
-    capabilityId: 'woo.call',
-    scope: 'none',
-    effect: 'mutate',
-    disallowCollaborator: true,
-    visibleWhen: (ctx) => Boolean(ctx.isWooSession || ctx.isManager)
-  },
+  ...Object.fromEntries(
+    WOO_OPERATIONS.map(({ name, method, path, capabilityId, effect }) => [
+      method + ' ' + path,
+      {
+        capabilityId,
+        scope: 'none',
+        effect,
+        wooAction: name,
+        disallowCollaborator: true
+      } satisfies AgentRoutePolicy
+    ])
+  ),
   'GET /api/projects': { capabilityId: 'project.list', scope: 'none', effect: 'read' },
   'GET /api/projects/:projectId/subdirectories': {
     capabilityId: 'project.subdirs',

@@ -284,14 +284,15 @@ Use the active turn's CLI environment. These commands require a scoped turn and 
 
 ```sh
 cowoo woo list --brief
-cowoo woo list woo_search_work
-printf '%s' '{"query":"Release","limit":5}' | cowoo woo call woo_search_work --stdin
-cowoo woo list woo_read_thread
+cowoo woo list work search
+cowoo work search --query Release --limit 5
+cowoo woo list work evidence
+printf '%s' '{"link":"<returned-thread-link>"}' | cowoo work evidence --stdin
 ```
 
-Use the returned thread link for the read. In a sandbox the equivalent search uses the `cowoo` MCP tool with `{"args":["woo","call","woo_search_work","--stdin"],"stdin":"{\"query\":\"Release\",\"limit\":5}"}`. Check the exit code and returned receipt. Inspect a destination before authorized dispatch and verify delivery before retrying.
+The sandbox equivalent is `{"args":["work","search","--query","Release","--limit","5"]}` on the existing `cowoo` MCP tool. For complex arguments use `--stdin` and pass a serialized JSON object in `stdin`. Inspect the destination with `cowoo woo inspect`, then use `cowoo woo dispatch` with the revision and a stable operation key. Check `cowoo woo receipt` before retrying. Provision missing resources with `cowoo project create`, `cowoo agent ensure-team` and `cowoo woo create-thread`.
 
-Private recipients use the same CLI for `read_source_thread` and `reply_to_woo`. Internal reports can notify the owner through `publish_woo_update`. Project managers use `report_to_woo`. The daemon derives visibility from the active turn. Never retry a denied action with operator credentials.
+Private recipients use `cowoo woo source` and `cowoo woo reply`. Internal reports can notify the owner through `cowoo woo notify`. Project managers use `cowoo woo report`. The daemon derives visibility from the active turn. Never retry a denied action with operator credentials.
 
 ### 6.2 Auto-Approval & Engine Matrix
 

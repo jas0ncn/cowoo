@@ -57,7 +57,7 @@ describe('Woo main session', () => {
       }
       expect((await request('/api/woo/actions/list', { caller })).status).toBe(403)
       expect(
-        (await request('/api/woo/actions/call', { caller, name: 'woo_search_work' })).status
+        (await request('/api/woo/work/search', { caller, name: 'woo_search_work' })).status
       ).toBe(403)
     })
   })
@@ -144,6 +144,13 @@ describe('Woo main session', () => {
         expect((await scoped('/api/woo/messages')).status).toBe(403)
         expect((await scoped('/api/projects')).status).toBe(403)
         expect((await scoped('/api/woo/actions/list', {})).status).toBe(200)
+        const ctx = await (await scoped('/api/cli/context')).json()
+        expect(ctx.wooRole).toBe('owner')
+        expect(ctx.capabilities).toContain('woo.dispatch')
+        expect(ctx.capabilities).not.toContain('woo.notify')
+        expect((await scoped('/api/woo/work/search', { query: '' })).status).toBe(200)
+        expect((await scoped('/api/woo/notifications', { text: 'forged' })).status).toBe(403)
+        expect((await scoped('/api/woo/actions/call', {})).status).toBe(403)
         expect(
           (
             await scoped('/api/woo/actions/list', {

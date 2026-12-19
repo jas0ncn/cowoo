@@ -284,11 +284,13 @@ it('prevents a late result from dispatching work after the owner redirects the s
     const rejected: string[] = []
     const failures: unknown[] = []
 
+    let priorRevision = ''
     const dispatchArgs = async (input: AgentTurnInput, goal: string, operationKey: string) => {
       const destination = await tool<{ revision: string }>(input, 'woo_inspect_destination', {
         link,
         agentId: manager.id
       })
+      if (goal === oldGoal) priorRevision = destination.revision
       return { link, agentId: manager.id, revision: destination.revision, text: goal, operationKey }
     }
 
@@ -314,14 +316,20 @@ it('prevents a late result from dispatching work after the owner redirects the s
           }
         } else if (input.prompt.includes('Internal asynchronous work report')) {
           if (input.prompt.includes(oldResult)) {
-            const attempt = await toolResult(
-              input,
-              'woo_dispatch_work',
-              await dispatchArgs(input, obsoleteDispatch, 'late-result-new-operation')
-            )
+            expect(
+              await toolResult(input, 'woo_inspect_destination', { link, agentId: manager.id })
+            ).toMatchObject({ isError: true })
+            expect(priorRevision).toBeTruthy()
+            const attempt = await toolResult(input, 'woo_dispatch_work', {
+              link,
+              agentId: manager.id,
+              revision: priorRevision,
+              text: obsoleteDispatch,
+              operationKey: 'late-result-new-operation'
+            })
             expect(attempt).toMatchObject({
               isError: true,
-              content: [{ text: expect.stringContaining('active Woo user request') }]
+              content: [{ text: expect.stringContaining('Action unavailable for this turn') }]
             })
             expect(
               await toolResult(input, 'send_message', { text: obsoleteDispatch })

@@ -1,3 +1,4 @@
+import type { WooOperationName } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TurnCallerContext } from '../auth/turn-credentials.js'
 import { WOO_THREAD_ID, WOO_AGENT_ID } from '@cowoo/shared'
@@ -38,7 +39,7 @@ export function wooRole(db: DatabaseSync, caller: TurnCallerContext): WooRole | 
 
 const work: WooRole[] = ['owner', 'report', 'patrol']
 const owner: WooRole[] = ['owner']
-const audiences: Record<string, readonly WooRole[]> = {
+const audiences: Record<WooOperationName, readonly WooRole[]> = {
   woo_search_work: work,
   woo_read_thread: work,
   woo_inspect_destination: owner,
@@ -69,5 +70,7 @@ const audiences: Record<string, readonly WooRole[]> = {
 }
 
 export function canUseWooAction(role: WooRole | undefined, action: string): boolean {
-  return Boolean(role && Object.hasOwn(audiences, action) && audiences[action]?.includes(role))
+  return Boolean(
+    role && Object.hasOwn(audiences, action) && audiences[action as WooOperationName].includes(role)
+  )
 }

@@ -112,7 +112,7 @@ export function createPrivateInquiryMcpTools(service: PrivateInquiryService) {
             )
             if (input.sourceThreadIds.length > 0 && open.length === input.sourceThreadIds.length) {
               throw new Error(
-                'These threads have a local-only audience. Ask the executor there with woo_dispatch_work instead of a private inquiry.'
+                'These threads have a local-only audience. Ask the executor there with cowoo woo dispatch instead of a private inquiry.'
               )
             }
             const exchange = service.ask({

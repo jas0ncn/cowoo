@@ -241,13 +241,12 @@ describe('PrivateInquiryStore', () => {
       })
 
     const tools = await post('/api/woo/actions/list', {})
-    const publication = await post('/api/woo/actions/call', {
-      name: 'send_message',
-      arguments: { text: 'Private details' }
+    const publication = await post('/api/woo/dispatches', {
+      text: 'Private details'
     })
 
     expect(await tools.json()).toEqual({ tools: [] })
-    expect(await publication.json()).toMatchObject({ isError: true })
+    expect(publication.status).toBe(403)
     expect(store.readRecord(exchange.coordinationId, 'woo').entries).toHaveLength(1)
   })
 

@@ -6,7 +6,7 @@ import { keepBothFollowUps } from '../follow-ups-store.js'
 
 const UpdateInput = z.strictObject({
   content: z.string().max(60_000).describe('Full new FOLLOW_UPS.md content.'),
-  expectedVersion: z.string().min(1).describe('Version from woo_read_follow_ups.')
+  expectedVersion: z.string().min(1).describe('Version from cowoo woo follow-ups.')
 })
 
 export const FOLLOW_UP_TOOLS: readonly CowooMcpToolDefinition[] = [

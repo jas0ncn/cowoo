@@ -333,7 +333,7 @@ describe('Woo work MCP tools', () => {
       let stdout = ''
       let stderr = ''
       const code = await runCowooCli(
-        ['woo', ...args],
+        args,
         {
           stdin,
           stdout: (chunk) => {
@@ -350,38 +350,36 @@ describe('Woo work MCP tools', () => {
       )
       return { code, stdout, stderr }
     }
-    const brief = await cli(['list', '--brief'])
+    const brief = await cli(['woo', 'list', '--brief'])
     expect(brief.code).toBe(0)
     expect(brief.stdout).toContain('woo_search_work')
     expect(brief.stdout).not.toContain('inputSchema')
-    const detail = await cli(['list', 'woo_search_work'])
+    const detail = await cli(['woo', 'list', 'work', 'search'])
     expect(JSON.parse(detail.stdout)).toMatchObject({
       tools: [{ name: 'woo_search_work', inputSchema: expect.any(Object) }]
     })
-    const search = await cli(
-      ['call', 'woo_search_work', '--stdin'],
-      '{"query":"Release","limit":5}'
-    )
+    const search = await cli(['work', 'search', '--stdin'], '{"query":"Release","limit":5}')
     expect(search.code).toBe(0)
     expect(search.stdout).toContain('threads')
-    const denied = await cli(['call', 'reply_to_woo'])
+    const denied = await cli(['woo', 'reply'])
     expect(denied.code).not.toBe(0)
     expect(denied.stderr).toContain('Action unavailable')
-    const wooCall = { caller, name: 'woo_search_work', arguments: { query: 'Release' } }
-    expect((await post('/api/woo/actions/call', otherToken, wooCall)).status).toBe(400)
-    const rejected = await post('/api/woo/actions/call', otherToken, { name: wooCall.name })
-    expect(await rejected.json()).toMatchObject({ isError: true })
+    const viaFlags = await cli(['work', 'search', '--query', 'Release', '--limit', '5'])
+    expect(viaFlags.stdout).toEqual(search.stdout)
+    const wooCall = { caller, query: 'Release' }
+    expect((await post('/api/woo/work/search', otherToken, wooCall)).status).toBe(400)
+    const rejected = await post('/api/woo/work/search', otherToken, {})
+    expect(rejected.status).toBe(403)
     const found = await post('/api/woo/actions/list', wooToken, {})
     expect(await found.json()).toMatchObject({
       tools: expect.arrayContaining([expect.objectContaining({ name: 'woo_search_work' })])
     })
-    const allowed = await post('/api/woo/actions/call', wooToken, {
-      name: wooCall.name,
-      arguments: wooCall.arguments
+    const allowed = await post('/api/woo/work/search', wooToken, {
+      query: 'Release'
     })
-    expect(await allowed.json()).not.toHaveProperty('isError')
+    expect(await allowed.json()).toHaveProperty('threads')
     isActive.mockReturnValue(false)
-    expect(JSON.parse((await cli(['list', 'woo_search_work'])).stdout)).toEqual({ tools: [] })
+    expect(JSON.parse((await cli(['woo', 'list', 'work', 'search'])).stdout)).toEqual({ tools: [] })
     const expired = await post('/api/woo/actions/list', wooToken, {})
     expect(await expired.json()).toEqual({ tools: [] })
   })

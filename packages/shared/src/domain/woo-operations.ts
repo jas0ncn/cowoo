@@ -1,0 +1,219 @@
+// Stable wire vocabulary for the CLI, scoped help and explicit daemon routes.
+function operation<Name extends string>(
+  name: Name,
+  command: string,
+  path: string,
+  effect: 'read' | 'mutate',
+  summary: string,
+  method: 'GET' | 'POST' = 'POST'
+) {
+  const [domain, verb] = command.split(' ')
+  return {
+    name,
+    domain: domain!,
+    verb: verb!,
+    command,
+    path: '/api/woo/' + path,
+    method,
+    effect,
+    summary,
+    capabilityId: 'woo.' + verb
+  }
+}
+
+export const WOO_OPERATIONS = [
+  operation(
+    'woo_search_work',
+    'work search',
+    'work/search',
+    'read',
+    'Find projects and threads across the workspace.'
+  ),
+  operation(
+    'woo_read_thread',
+    'work evidence',
+    'work/evidence',
+    'read',
+    'Read thread evidence by Cowoo link.'
+  ),
+  operation(
+    'woo_work_upper_bound',
+    'work watermark',
+    'work/watermark',
+    'read',
+    'Freeze the last available change sequence.',
+    'GET'
+  ),
+  operation(
+    'woo_read_work_changes',
+    'work changes',
+    'work/changes',
+    'read',
+    'Read changes in a bounded sequence range.'
+  ),
+  operation(
+    'woo_inspect_destination',
+    'woo inspect',
+    'destinations/inspect',
+    'read',
+    'Verify a recipient and audience before dispatch.'
+  ),
+  operation(
+    'woo_dispatch_work',
+    'woo dispatch',
+    'dispatches',
+    'mutate',
+    'Queue work against a verified destination revision.'
+  ),
+  operation(
+    'woo_read_dispatch_receipt',
+    'woo receipt',
+    'dispatches/receipt',
+    'read',
+    'Check delivery and replies by message ID.'
+  ),
+  operation(
+    'woo_retry_group_sync',
+    'woo retry-sync',
+    'dispatches/retry-sync',
+    'mutate',
+    'Retry synchronization of the original group message.'
+  ),
+  operation(
+    'woo_create_work_project',
+    'project create',
+    'projects',
+    'mutate',
+    'Create a managed project under the configured root.'
+  ),
+  operation(
+    'woo_create_work_thread',
+    'woo create-thread',
+    'threads',
+    'mutate',
+    'Create a task thread in an authorized project.'
+  ),
+  operation(
+    'woo_ensure_work_team',
+    'agent ensure-team',
+    'teams',
+    'mutate',
+    'Reuse or create project roles.'
+  ),
+  operation(
+    'woo_ask_private',
+    'woo inquire',
+    'inquiries',
+    'mutate',
+    'Request a private fact check.'
+  ),
+  operation(
+    'woo_read_private_record',
+    'woo inquiry-record',
+    'inquiries/record',
+    'read',
+    'Read a private coordination record.'
+  ),
+  operation(
+    'woo_mark_confidential',
+    'woo confidential',
+    'inquiries/confidential',
+    'mutate',
+    'Stop sharing the current matter.'
+  ),
+  operation(
+    'woo_cancel_private',
+    'woo cancel-inquiry',
+    'inquiries/cancel',
+    'mutate',
+    'Cancel a private coordination.'
+  ),
+  operation(
+    'woo_retry_private',
+    'woo retry-inquiry',
+    'inquiries/retry',
+    'mutate',
+    'Retry a failed private exchange.'
+  ),
+  operation(
+    'read_source_thread',
+    'woo source',
+    'inquiries/source',
+    'read',
+    'Read an allowed source thread.'
+  ),
+  operation(
+    'reply_to_woo',
+    'woo reply',
+    'inquiries/replies',
+    'mutate',
+    'Answer a private inquiry.'
+  ),
+  operation(
+    'woo_list_preferences',
+    'woo preferences',
+    'learned-preferences',
+    'read',
+    'List learned preferences.',
+    'GET'
+  ),
+  operation(
+    'woo_learn_preference',
+    'woo learn',
+    'learned-preferences',
+    'mutate',
+    'Record a preference supported by owner evidence.'
+  ),
+  operation(
+    'woo_explain_preference',
+    'woo explain',
+    'learned-preferences/evidence',
+    'read',
+    'Show evidence for a preference.'
+  ),
+  operation(
+    'woo_correct_preference',
+    'woo correct',
+    'learned-preferences/corrections',
+    'mutate',
+    'Correct a learned preference.'
+  ),
+  operation(
+    'woo_forget_preference',
+    'woo forget',
+    'learned-preferences/removals',
+    'mutate',
+    'Forget a learned preference.'
+  ),
+  operation(
+    'woo_read_follow_ups',
+    'woo follow-ups',
+    'follow-ups',
+    'read',
+    'Read follow-ups and their version.',
+    'GET'
+  ),
+  operation(
+    'woo_update_follow_ups',
+    'woo update-follow-ups',
+    'follow-ups',
+    'mutate',
+    'Update follow-ups using the expected version.'
+  ),
+  operation(
+    'publish_woo_update',
+    'woo notify',
+    'notifications',
+    'mutate',
+    'Notify the owner of an important internal update.'
+  ),
+  operation(
+    'report_to_woo',
+    'woo report',
+    'reports',
+    'mutate',
+    'Report a project development to Woo.'
+  )
+] as const
+
+export type WooOperationName = (typeof WOO_OPERATIONS)[number]['name']

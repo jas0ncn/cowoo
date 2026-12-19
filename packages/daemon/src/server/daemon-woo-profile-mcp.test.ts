@@ -71,26 +71,22 @@ describe('Woo profile learning over /api/woo/actions', () => {
     expect(tools.map((t: { name: string }) => t.name)).toEqual(
       expect.arrayContaining(['woo_learn_preference', 'woo_forget_preference'])
     )
-    const call = async (name: string, args: unknown) => {
-      const result = await post('/api/woo/actions/call', { name, arguments: args })
-      return { result, data: result.isError ? null : JSON.parse(result.content[0].text) }
-    }
-    const learned = await call('woo_learn_preference', {
+    const learned = await post('/api/woo/learned-preferences', {
       text: 'Lead with conclusions',
       strength: 'explicit',
       oneOff: false,
       sensitive: false,
       messageIds: ['owner-msg']
     })
-    expect(learned.data.status).toBe('recorded')
+    expect(learned.status).toBe('recorded')
     expect((await profile.readEffective({ kind: 'woo' }))?.content).toContain(
       'Lead with conclusions'
     )
-    const id = learned.data.entry.id
-    expect((await call('woo_explain_preference', { preferenceId: id })).data.evidenceRefs).toEqual([
-      'owner-msg'
-    ])
-    await call('woo_forget_preference', { preferenceId: id })
+    const id = learned.entry.id
+    expect(
+      (await post('/api/woo/learned-preferences/evidence', { preferenceId: id })).evidenceRefs
+    ).toEqual(['owner-msg'])
+    await post('/api/woo/learned-preferences/removals', { preferenceId: id })
     expect((await profile.readEffective({ kind: 'woo' }))?.content ?? '').not.toContain(
       'conclusions'
     )
@@ -99,17 +95,14 @@ describe('Woo profile learning over /api/woo/actions', () => {
   it('rejects collaborator-origin Woo turns and forged callers', async () => {
     const { post } = setup('collaborator')
     expect(await post('/api/woo/actions/list', {})).toEqual({ tools: [] })
-    const denied = await post('/api/woo/actions/call', {
-      name: 'woo_learn_preference',
-      arguments: {
-        text: 'x',
-        strength: 'explicit',
-        oneOff: false,
-        sensitive: false,
-        messageIds: ['owner-msg']
-      }
+    const denied = await post('/api/woo/learned-preferences', {
+      text: 'x',
+      strength: 'explicit',
+      oneOff: false,
+      sensitive: false,
+      messageIds: ['owner-msg']
     })
-    expect(denied.isError).toBe(true)
+    expect(denied).toHaveProperty('error')
     const forged = setup('owner')
     expect(
       await forged.post('/api/woo/actions/list', {
@@ -128,10 +121,7 @@ it('hides and rejects preference changes during internal reports and patrols', a
     db.exec(query)
     expect(await post('/api/woo/actions/list', {})).toEqual({ tools: [] })
     expect(
-      await post('/api/woo/actions/call', {
-        name: 'woo_forget_preference',
-        arguments: { preferenceId: 'p' }
-      })
-    ).toMatchObject({ isError: true })
+      await post('/api/woo/learned-preferences/removals', { preferenceId: 'p' })
+    ).toHaveProperty('error')
   }
 })

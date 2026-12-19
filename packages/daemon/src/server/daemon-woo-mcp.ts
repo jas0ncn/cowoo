@@ -112,12 +112,7 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
     name: string,
     args: unknown
   ): Promise<CowooMcpToolResult | undefined> {
-    if (!available(caller).some((tool) => tool.name === name)) {
-      return {
-        isError: true,
-        content: [{ type: 'text', text: 'Action unavailable for this turn.' }]
-      }
-    }
+    if (!available(caller).some((tool) => tool.name === name)) return undefined
     if (isWooScope(caller)) {
       if (wooAuthorized(caller)) {
         if (name === WOO_PUBLISH_UPDATE.name && deps.wooSession) {

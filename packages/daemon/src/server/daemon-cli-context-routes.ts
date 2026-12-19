@@ -1,3 +1,4 @@
+import { wooRole } from '../woo/woo-access.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
 import {
@@ -75,15 +76,18 @@ export function buildAgentPolicyEvalContext(
 ): AgentPolicyEvalContext {
   const { db, sessionContextService } = deps
   const { caller } = grant
+  const isolated =
+    isWooScope(caller) || new PrivateInquiryStore(db).isPrivateThread(caller.threadId)
+  const isManager = isProjectManager(db, caller)
   return {
     caller,
     permissionMode: grant.permissionMode,
     browserEnabled: grant.browser,
-    isManager: isProjectManager(db, caller),
+    isManager,
     isDirect: isDirectThread(db, caller.threadId),
     isHidden: isHiddenThread(db, caller.threadId),
-    isWooSession:
-      isWooScope(caller) || new PrivateInquiryStore(db).isPrivateThread(caller.threadId),
+    isWooSession: isolated,
+    wooRole: isolated ? wooRole(db, caller) : isManager ? 'manager' : undefined,
     isCollaborator: grant.origin?.senderTrustTier === 'collaborator',
     isRemoteOrigin: Boolean(grant.origin) || hasRemoteUserOrigin(db, caller),
     isActiveTurn: isTurnAnchorStreaming(db, caller),
@@ -191,6 +195,7 @@ export function registerCliContextRoutes(app: Hono, deps: CliContextRouteDeps): 
       principal: 'agent_turn',
       caller: ctx.caller,
       isManager: ctx.isManager,
+      wooRole: ctx.wooRole,
       isDirect: ctx.isDirect,
       isHidden: ctx.isHidden,
       permissionMode: ctx.permissionMode,

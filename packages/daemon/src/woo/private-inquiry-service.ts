@@ -31,9 +31,9 @@ function recipientPrompt(
     `[Private internal question from Woo — coordination ${exchange.coordinationId}]`,
     'Woo needs a fact-check. Answer only from what you can verify. This conversation is private: do not publish to any task thread, do not mention this question elsewhere, and do not create threads or handoffs.',
     sources.length
-      ? `You may read these project threads (read-only) with cowoo woo call read_source_thread --stdin: ${sources.join(', ')}.`
+      ? `You may read these project threads (read-only) with cowoo woo source --stdin: ${sources.join(', ')}.`
       : 'No source threads were provided.',
-    'Finish by calling cowoo woo call reply_to_woo --stdin exactly once with your answer. Plain output is not delivered.',
+    'Finish by calling cowoo woo reply --stdin exactly once with your answer. Plain output is not delivered.',
     '',
     'Question:',
     question

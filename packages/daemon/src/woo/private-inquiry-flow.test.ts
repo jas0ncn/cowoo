@@ -238,7 +238,7 @@ describe('private inquiry flow', () => {
     }
     const local = tools.wooCall(caller, 'woo_ask_private', args)
     expect(local.isError).toBe(true)
-    expect(local.content[0]!.text).toMatch(/woo_dispatch_work/)
+    expect(local.content[0]!.text).toContain('cowoo woo dispatch')
     db.exec(`INSERT INTO connector_bots (id, provider, scope, external_app_id, secret_ciphertext, created_at, updated_at)
       VALUES ('b', 'feishu', 'global', 'app', 'x', 1, 1)`)
     db.prepare(`INSERT INTO connector_channel_bindings
@@ -341,35 +341,12 @@ describe('private inquiry flow', () => {
       'read_source_thread',
       'reply_to_woo'
     ])
-    const publish = await (
-      await post('/api/woo/actions/call', recipient, {
-        name: 'send_message',
-        arguments: { text: 'leak' }
-      })
-    ).json()
-    expect(publish).toMatchObject({ isError: true })
-    const outside = await (
-      await post('/api/woo/actions/call', recipient, {
-        name: 'read_source_thread',
-        arguments: { threadId: exchange.threadId }
-      })
-    ).json()
-    expect(outside).toMatchObject({ isError: true })
-    const allowed = await (
-      await post('/api/woo/actions/call', recipient, {
-        name: 'read_source_thread',
-        arguments: { threadId: publicThread.id }
-      })
-    ).json()
-    expect(allowed).toMatchObject({ isError: true }) // not whitelisted in this ask
-    // The same tools do not exist for a regular thread.
+    expect((await post('/api/woo/dispatches', recipient, { text: 'leak' })).status).toBe(403)
+    for (const threadId of [exchange.threadId, publicThread.id]) {
+      const denied = await post('/api/woo/inquiries/source', recipient, { threadId })
+      expect(await denied.json()).toHaveProperty('error')
+    }
     const regular = { ...recipient, threadId: publicThread.id }
-    const regularCall = await (
-      await post('/api/woo/actions/call', regular, {
-        name: 'reply_to_woo',
-        arguments: { text: 'x' }
-      })
-    ).json()
-    expect(JSON.stringify(regularCall)).not.toContain('delivered')
+    expect((await post('/api/woo/inquiries/replies', regular, { text: 'x' })).status).toBe(403)
   })
 })
