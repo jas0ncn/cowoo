@@ -1,3 +1,5 @@
+import { PlanStore } from '../woo/planner/plan-store.js'
+import { ReminderService } from '../woo/planner/reminder-service.js'
 import { WOO_AGENT_ID, WOO_THREAD_ID } from '@cowoo/shared'
 import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-routes.js'
 import { WooSessionService } from '../woo/woo-session.js'
@@ -64,6 +66,8 @@ export async function createDaemonWooRuntime({
   const wooSession = new WooSessionService(db, paths, runner, broadcast, () =>
     wooSettingsStore.get()
   )
+  const plans = new PlanStore(db)
+  const reminders = new ReminderService(plans, broadcast)
   const followUpsStore = new FollowUpsStore(paths)
   await importOwnerProfile(db, paths)
   const userProfileStore = new UserProfileStore(db)
@@ -179,11 +183,13 @@ export async function createDaemonWooRuntime({
     start() {
       wooSession.recover()
       privateInquiries.recover()
+      reminders.start()
       followUpService.start()
     },
     deliver: () => wooDirectDelivery.deliver(),
     stopDelivery: () => wooDirectDelivery.stop(),
     stop() {
+      reminders.stop()
       followUpService.stop()
       wooSession.dispose()
     }

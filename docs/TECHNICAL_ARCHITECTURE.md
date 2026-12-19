@@ -855,3 +855,5 @@ and resume retry retain it. The agent prompt receives an XML-escaped
 ### Woo scheduled items (migration 56)
 
 Private reminders, follow-ups and briefing subscriptions share a SQLite lifecycle in `woo_plans`. Each row has a stable ID, revision, occurrence anchor, time zone and optional validated project, task, agent and dispatch links. Creation is idempotent per source request and operation key. Changes and the corresponding `woo_plan_events` entry commit together. Terminal items reject stale writes. `woo_notifications` records delivered occurrences. No legacy follow-up file is imported.
+
+Reminder timers run independently of model availability and daily review. A transaction stores each visible Woo message, delivery receipt and schedule advance. Catch-up coalesces overdue repetitions. Recurrences keep the original local calendar anchor, clamp short months and shift nonexistent DST times forward.
