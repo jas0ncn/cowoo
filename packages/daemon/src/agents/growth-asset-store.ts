@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Agent, AgentAssetRevision } from '@cowoo/shared'
 import { agentRootDir, type CowooPaths } from '../paths/cowoo-paths.js'
-import { AgentMemoryStore } from './agent-memory-store.js'
+import { AgentMemoryStore, type AgentMemoryWriteSource } from './agent-memory-store.js'
+import { MEMORY_INDEX_KEY, memoryTopicKeyFromAssetKey } from './agent-memory-keys.js'
 import { AgentSkillStore } from './agent-skill-store.js'
 import { ProjectDomainMapStore } from './project-domain-map-store.js'
 
@@ -17,6 +18,10 @@ export interface AgentGrowthStoreOptions {
   readonly domainMapStore?: ProjectDomainMapStore
   readonly skillStore?: AgentSkillStore
   readonly resolveAgent?: (agentId: string, projectId: string | null) => GrowthAgent
+}
+
+export interface GrowthAssetWriteOptions {
+  readonly source?: AgentMemoryWriteSource
 }
 
 function ignoreMissing(error: unknown): null {
@@ -35,7 +40,7 @@ export class GrowthAssetStore {
     private readonly paths: CowooPaths,
     options?: AgentGrowthStoreOptions
   ) {
-    this.memoryStore = options?.memoryStore ?? new AgentMemoryStore(paths)
+    this.memoryStore = options?.memoryStore ?? new AgentMemoryStore(paths, { db })
     this.domainMapStore = options?.domainMapStore ?? new ProjectDomainMapStore(paths)
     this.skillStore = options?.skillStore ?? new AgentSkillStore(paths)
     this.customResolveAgent = options?.resolveAgent
@@ -58,6 +63,24 @@ export class GrowthAssetStore {
       // Minimal test databases may run only the growth migration without core tables.
     }
     return { id: agentId, scope: projectId ? 'project' : 'global', projectId }
+  }
+
+  private memoryKeyForRevision(
+    revision: Pick<AgentAssetRevision, 'assetKind' | 'assetKey'>
+  ): string {
+    return revision.assetKind === 'memory_index'
+      ? MEMORY_INDEX_KEY
+      : memoryTopicKeyFromAssetKey(revision.assetKey)
+  }
+
+  async isMemoryAssetForgotten(
+    revision: Pick<AgentAssetRevision, 'assetKind' | 'assetKey' | 'agentId' | 'projectId'>
+  ): Promise<boolean> {
+    if (revision.assetKind !== 'memory_index' && revision.assetKind !== 'memory_topic') {
+      return false
+    }
+    const agent = this.resolveAgent(revision.agentId, revision.projectId)
+    return this.memoryStore.isMemoryKeyForgotten(agent, this.memoryKeyForRevision(revision))
   }
 
   async requireUnchangedAsset(
@@ -98,22 +121,29 @@ export class GrowthAssetStore {
       case 'memory_index':
         return this.memoryStore.readMemoryIndexSnapshot(agent)
       case 'memory_topic':
-        return this.memoryStore.readTopicMemory(agent, revision.assetKey)
+        return this.memoryStore.readTopicMemory(agent, this.memoryKeyForRevision(revision))
       case 'skill':
         return (await this.skillStore.readSkill(agent, revision.assetKey))?.content ?? null
     }
   }
 
-  async writeAssetRevision(revision: AgentAssetRevision): Promise<void> {
+  async writeAssetRevision(
+    revision: AgentAssetRevision,
+    options?: GrowthAssetWriteOptions
+  ): Promise<void> {
     if (revision.beforeContent !== revision.afterContent) {
-      await this.writeAssetContent(revision, revision.afterContent)
+      await this.writeAssetContent(revision, revision.afterContent, options)
     }
     if (revision.afterScopeSummary != null) {
       this.writeScopeSummary(revision.agentId, revision.afterScopeSummary)
     }
   }
 
-  async writeAssetContent(revision: AgentAssetRevision, content: string | null): Promise<void> {
+  async writeAssetContent(
+    revision: AgentAssetRevision,
+    content: string | null,
+    options?: GrowthAssetWriteOptions
+  ): Promise<void> {
     if (revision.assetKind === 'domain_map') {
       if (!revision.projectId)
         throw new Error(`Domain map revision ${revision.id} missing projectId`)
@@ -123,22 +153,24 @@ export class GrowthAssetStore {
     }
     const agent = this.resolveAgent(revision.agentId, revision.projectId)
     if (content === null) {
-      const dir = agentRootDir(this.paths, agent.scope, agent.id, agent.projectId)
       if (revision.assetKind === 'identity') {
+        const dir = agentRootDir(this.paths, agent.scope, agent.id, agent.projectId)
         await unlink(join(dir, 'IDENTITY.md')).catch(ignoreMissing)
       } else if (revision.assetKind === 'memory_index') {
-        await unlink(join(dir, 'memory', 'MEMORY.md')).catch(ignoreMissing)
+        await this.memoryStore.deleteMemoryIndex(agent)
       } else if (revision.assetKind === 'memory_topic') {
-        await this.memoryStore.deleteTopicMemory(agent, revision.assetKey)
+        await this.memoryStore.deleteTopicMemory(agent, this.memoryKeyForRevision(revision))
       } else {
         await this.skillStore.deleteSkill(agent, revision.assetKey)
       }
     } else if (revision.assetKind === 'identity') {
       await this.memoryStore.writeIdentity(agent, content)
     } else if (revision.assetKind === 'memory_index') {
-      await this.memoryStore.writeMemoryIndex(agent, content)
+      await this.memoryStore.writeMemoryIndex(agent, content, { source: options?.source })
     } else if (revision.assetKind === 'memory_topic') {
-      await this.memoryStore.writeTopicMemory(agent, revision.assetKey, content)
+      await this.memoryStore.writeTopicMemory(agent, this.memoryKeyForRevision(revision), content, {
+        source: options?.source
+      })
     } else {
       await this.skillStore.writeSkill(agent, revision.assetKey, content)
     }

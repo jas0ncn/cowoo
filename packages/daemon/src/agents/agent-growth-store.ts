@@ -2,6 +2,10 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { GrowthAssetStore, type AgentGrowthStoreOptions } from './growth-asset-store.js'
 import {
+  scrubForgottenMemoryGrowthRevisions,
+  type ForgottenMemoryAssetKind
+} from './agent-growth-forgetting.js'
+import {
   GrowthEventStore,
   type RecordGrowthEventInput,
   type RecordAssetRevisionInput
@@ -85,6 +89,18 @@ export class AgentGrowthStore extends GrowthEventStore {
     return this.withAssetMutation(() => this.applyPendingAssetChanges(input))
   }
 
+  async invalidateForgottenMemoryAsset(
+    agentId: string,
+    assetKind: ForgottenMemoryAssetKind,
+    assetKey: string
+  ): Promise<void> {
+    await this.withAssetMutation(async () => {
+      withTransaction(this.db, () => {
+        scrubForgottenMemoryGrowthRevisions(this.db, agentId, assetKind, assetKey)
+      })
+    })
+  }
+
   private async applyPendingAssetChanges(
     input: RecordGrowthEventInput,
     finish?: (pending: AgentGrowthEvent) => void
@@ -100,11 +116,12 @@ export class AgentGrowthStore extends GrowthEventStore {
     const pending = this.insertGrowthEvent(input, true)
     const revisions = this.listRevisionsForEvent(pending.id)
     const attempted: AgentAssetRevision[] = []
+    const source = input.kind === 'distilled' || input.kind === 'memory_gc' ? 'distilled' : 'manual'
     try {
       for (const revision of revisions) {
         await this.assets.requireUnchangedAsset(revision)
         attempted.push(revision)
-        await this.assets.writeAssetRevision(revision)
+        await this.assets.writeAssetRevision(revision, { source })
       }
       if (finish) {
         withTransaction(this.db, () => {
@@ -152,6 +169,7 @@ export class AgentGrowthStore extends GrowthEventStore {
     const errors: unknown[] = []
     for (const revision of revisions.toReversed()) {
       try {
+        if (await this.assets.isMemoryAssetForgotten(revision)) continue
         const current = await this.assets.readCurrentAssetContent(revision)
         if (current === revision.afterContent && current !== revision.beforeContent) {
           await this.assets.writeAssetContent(revision, revision.beforeContent)
@@ -197,8 +215,20 @@ export class AgentGrowthStore extends GrowthEventStore {
     if (revisions.length === 0) throw new Error('Growth event has no available revisions')
     const conflicts: RevertGrowthEventConflict[] = []
     const restore = new Map<string, RecordAssetRevisionInput>()
+    let hasForgottenConflict = false
     for (const revision of revisions) {
       const { agentId, projectId, assetKind, assetKey } = revision
+      if (await this.assets.isMemoryAssetForgotten(revision)) {
+        hasForgottenConflict = true
+        conflicts.push({
+          revisionId: revision.id,
+          assetKind,
+          assetKey,
+          expectedContent: revision.afterContent,
+          currentContent: null
+        })
+        continue
+      }
       const key = JSON.stringify([assetKind, assetKey, agentId, projectId])
       const existing = restore.get(key)
       const currentContent = existing
@@ -240,7 +270,7 @@ export class AgentGrowthStore extends GrowthEventStore {
       })
     }
 
-    if (conflicts.length > 0 && !options?.force) {
+    if (conflicts.length > 0 && (!options?.force || hasForgottenConflict)) {
       return { status: 'conflict', event, conflicts }
     }
 
