@@ -31,9 +31,9 @@ function recipientPrompt(
     `[Private internal question from Chief — coordination ${exchange.coordinationId}]`,
     'Chief needs a fact-check. Answer only from what you can verify. This conversation is private: do not publish to any task thread, do not mention this question elsewhere, and do not create threads or handoffs.',
     sources.length
-      ? `You may read these project threads (read-only) with read_source_thread: ${sources.join(', ')}.`
+      ? `You may read these project threads (read-only) with cowoo chief call read_source_thread --stdin: ${sources.join(', ')}.`
       : 'No source threads were provided.',
-    'Finish by calling reply_to_chief exactly once with your answer. Plain output is not delivered.',
+    'Finish by calling cowoo chief call reply_to_chief --stdin exactly once with your answer. Plain output is not delivered.',
     '',
     'Question:',
     question
