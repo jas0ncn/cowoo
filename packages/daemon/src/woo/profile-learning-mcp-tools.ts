@@ -12,7 +12,12 @@ const Learn = z.strictObject({
   sensitive: z
     .boolean()
     .describe('True for identity, privacy, authorization or external commitments.'),
-  messageIds: z.array(id).min(1).max(10).describe('Owner message ids that show this preference.')
+  messageIds: z
+    .array(id)
+    .min(1)
+    .max(10)
+    .optional()
+    .describe('Omit to cite the current owner request. Supply IDs for earlier owner messages.')
 })
 const Explain = z.strictObject({ preferenceId: id })
 const Correct = z.strictObject({ preferenceId: id, text: z.string().trim().min(1).max(200) })
@@ -92,14 +97,26 @@ export async function callProfileLearningTool(
   db: DatabaseSync,
   ledger: ProfileLearningLedger,
   name: string,
-  args: unknown
+  args: unknown,
+  responseMessageId?: string
 ): Promise<CowooMcpToolResult | undefined> {
   const woo = { kind: 'woo' } as const
   switch (name) {
     case 'woo_learn_preference': {
       const input = Learn.safeParse(args)
       if (!input.success) return text('Invalid preference.', true)
-      const { messageIds, ...rest } = input.data
+      const { messageIds: supplied, ...rest } = input.data
+      let messageIds = supplied
+      if (!messageIds && responseMessageId) {
+        const turn = db
+          .prepare(
+            `SELECT request_message_id FROM woo_turns
+           WHERE response_message_id = ? AND state = 'running' AND source_message_id IS NULL`
+          )
+          .get(responseMessageId)
+        if (typeof turn?.request_message_id === 'string') messageIds = [turn.request_message_id]
+      }
+      if (!messageIds) return text('Missing owner evidence.', true)
       return text(
         await ledger.learn(woo, { ...rest, evidence: resolveOwnerEvidence(db, messageIds) })
       )

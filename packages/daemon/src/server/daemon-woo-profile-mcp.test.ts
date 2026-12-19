@@ -75,8 +75,7 @@ describe('Woo profile learning over /api/woo/actions', () => {
       text: 'Lead with conclusions',
       strength: 'explicit',
       oneOff: false,
-      sensitive: false,
-      messageIds: ['owner-msg']
+      sensitive: false
     })
     expect(learned.status).toBe('recorded')
     expect((await profile.readEffective({ kind: 'woo' }))?.content).toContain(
@@ -90,6 +89,18 @@ describe('Woo profile learning over /api/woo/actions', () => {
     expect((await profile.readEffective({ kind: 'woo' }))?.content ?? '').not.toContain(
       'conclusions'
     )
+  })
+
+  it('does not replace invalid historical evidence with the current request', async () => {
+    const { post } = setup('owner')
+    const learned = await post('/api/woo/learned-preferences', {
+      text: 'Lead with conclusions',
+      strength: 'explicit',
+      oneOff: false,
+      sensitive: false,
+      messageIds: ['turn']
+    })
+    expect(learned.reason).toBe('no_user_evidence')
   })
 
   it('rejects collaborator-origin Woo turns and forged callers', async () => {

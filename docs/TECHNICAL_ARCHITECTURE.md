@@ -845,6 +845,7 @@ and resume retry retain it. The agent prompt receives an XML-escaped
 
 ### Woo preferences and shared notes (`packages/daemon/src/woo/`)
 
+- For `cowoo woo learn`, omitted `messageIds` refer only to the authenticated running owner turn's request. Explicit evidence is validated independently and never falls back to the current request.
 - Migration 54 creates the singleton SQLite row in `woo_preferences`. On startup the daemon imports legacy `USER.md`, its fallback and draft, and the learning ledger once. Original files remain available for rollback. Follow-ups stay in the Woo-private directory.
 - Authenticated `GET/PUT /api/woo/preferences` reads and updates the private owner profile with revision checks. The local account name is only an editable suggestion before the first save. Each owner turn for Woo receives the current preferences as JSON reference data. Project agents and collaborator turns receive none of these fields.
 - Shared notes use `/api/woo/files/shared-notes` and the existing owner-session profile section. Ordinary agents can only read them in owner sessions. Collaborators receive nothing. Review starts at 40 lines and the hard cap is 60 lines or 4,000 Unicode code points. Over-limit owner edits become drafts and leave the last valid notes active.

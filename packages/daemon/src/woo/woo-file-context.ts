@@ -61,7 +61,7 @@ async function wooFileContext(
   const sections: string[] = internal
     ? []
     : [
-        'Profile learning: record durable owner preferences only with `cowoo woo learn --stdin`, citing the owner messages that state them. Use `cowoo woo explain --stdin` to show sources, `cowoo woo correct --stdin` or `cowoo woo forget --stdin` when the owner corrects or deletes one. Do not edit owner preferences directly to learn, and never restore a deleted preference.'
+        'Profile learning: record durable owner preferences only with `cowoo woo learn --stdin`, omitting messageIds to cite the current owner request or supplying verified owner message IDs for earlier evidence. Use `cowoo woo explain --stdin` to show sources, `cowoo woo correct --stdin` or `cowoo woo forget --stdin` when the owner corrects or deletes one. Do not edit owner preferences directly to learn, and never restore a deleted preference.'
       ]
   if (identity.trim()) {
     sections.push(

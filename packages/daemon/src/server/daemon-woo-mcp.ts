@@ -126,7 +126,13 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
         }
         const learned =
           deps.profileLedger &&
-          (await callProfileLearningTool(db, deps.profileLedger, name, args ?? {}))
+          (await callProfileLearningTool(
+            db,
+            deps.profileLedger,
+            name,
+            args ?? {},
+            caller.sourceMessageId
+          ))
         if (learned) return learned
         if (inquiryTools?.isWooTool(name)) {
           return inquiryTools.wooCall(caller, name, args)
