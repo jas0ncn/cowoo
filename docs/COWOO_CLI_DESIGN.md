@@ -267,7 +267,7 @@ Following Cowoo's concrete domain naming rules (no generic `utils.ts` or `helper
 
 ### 6.1 Strictly Constant 2-Tool MCP Surface
 
-`cowoo-mcp-stdio-shim.ts` exposes **exactly two MCP tools** (plus `reply_to_chief` / `read_source_thread` only inside isolated Chief private inquiry turns until Chief routes converge onto REST):
+`cowoo-mcp-stdio-shim.ts` exposes **exactly two MCP tools**:
 
 1. **`send_message`** (dedicated hot-path tool):
    - Arguments: `{ text, reply_to?, thread_id?, wait_for_human? }`
@@ -277,6 +277,21 @@ Following Cowoo's concrete domain naming rules (no generic `utils.ts` or `helper
    - Arguments: `{ args: string[], stdin?: string }`
    - Executes `runCowooCli(args, { stdin }, connection)` directly inside the MCP shim process against the Daemon REST API.
    - When `args` invokes `browser screenshot`, requests `?format=mcp` so the MCP tool returns `{ type: 'image', data, mimeType }` natively, while Shell CLI saves and prints a PNG file path.
+
+#### Woo and private inquiries
+
+Use the active turn's CLI environment. These commands require a scoped turn and cannot be run as the desktop operator. Woo answers ordinary questions directly. To check project progress, discover actions and retrieve evidence before summarizing:
+
+```sh
+cowoo chief list --brief
+cowoo chief list chief_search_work
+printf '%s' '{"query":"Release","limit":5}' | cowoo chief call chief_search_work --stdin
+cowoo chief list chief_read_thread
+```
+
+Use the returned thread link for the read. In a sandbox the equivalent search uses the `cowoo` MCP tool with `{"args":["chief","call","chief_search_work","--stdin"],"stdin":"{\"query\":\"Release\",\"limit\":5}"}`. Check the exit code and returned receipt. Inspect a destination before authorized dispatch and verify delivery before retrying.
+
+Private recipients use the same CLI for `read_source_thread` and `reply_to_chief`. Internal reports can notify the owner through `publish_chief_update`. Project managers use `report_to_chief`. The daemon derives visibility from the active turn. Never retry a denied action with operator credentials.
 
 ### 6.2 Auto-Approval & Engine Matrix
 
