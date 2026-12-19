@@ -4,6 +4,10 @@ import { createChiefMcpHandlers, type ChiefMcpRoutesDeps } from './daemon-chief-
 import { requireAgentTurnCaller } from './daemon-agent-rest-helpers.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 
+const discovery = z.strictObject({
+  name: z.string().min(1).max(200).optional(),
+  brief: z.boolean().optional()
+})
 const action = z.strictObject({ name: z.string().min(1), arguments: z.unknown().optional() })
 
 export function registerChiefActionRoutes(app: Hono, deps: ChiefMcpRoutesDeps) {
@@ -13,10 +17,13 @@ export function registerChiefActionRoutes(app: Hono, deps: ChiefMcpRoutesDeps) {
     if (!auth.ok) return auth.response
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
-    if (!z.strictObject({}).safeParse(body.data).success)
-      return c.json({ error: 'Unexpected arguments.' }, 400)
+    const parsed = discovery.safeParse(body.data)
+    if (!parsed.success) return c.json({ error: 'Unexpected arguments.' }, 400)
+    const { name: requested, brief } = parsed.data
+    const available = chief.listScopedTools(auth.caller) ?? chief.addReporterTool(auth.caller, [])
+    const tools = requested ? available.filter((tool) => tool.name === requested) : available
     return c.json({
-      tools: chief.listScopedTools(auth.caller) ?? chief.addReporterTool(auth.caller, [])
+      tools: brief ? tools.map(({ name, description }) => ({ name, description })) : tools
     })
   })
   app.post('/api/chief/actions/call', async (c) => {
