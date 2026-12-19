@@ -18,7 +18,8 @@ const closed = (item: WooPlan) => ['completed', 'cancelled'].includes(item.statu
 export class PlanStore {
   constructor(
     readonly db: DatabaseSync,
-    readonly now = () => Date.now()
+    readonly now = () => Date.now(),
+    private onChanged?: () => void
   ) {}
   get(id: string) {
     const row = this.db.prepare('SELECT data FROM woo_plans WHERE id=?').get(id)
@@ -121,12 +122,22 @@ export class PlanStore {
     this.db
       .prepare('INSERT INTO woo_plan_events VALUES(?,?,?,?,?)')
       .run(item.id, item.revision, item.updatedAt, action, detail)
+    if (this.onChanged) queueMicrotask(this.onChanged)
   }
   change(id: string, revision: number, action: string, apply: (item: WooPlan) => string) {
     return withTransaction(this.db, () => {
       const item = this.get(id)
       if (item.revision !== revision) throw new Error('Revision conflict. Reload before retrying.')
-      if (closed(item)) throw new Error('Item already closed.')
+      const repeatAlert =
+        action === 'snooze' &&
+        item.kind === 'reminder' &&
+        item.status === 'completed' &&
+        this.db
+          .prepare(
+            "SELECT 1 FROM woo_plan_events WHERE plan_id=? AND revision=? AND action='delivered'"
+          )
+          .get(item.id, item.revision)
+      if (closed(item) && !repeatAlert) throw new Error('Item already closed.')
       const detail = apply(item)
       item.updatedAt = this.now()
       item.revision++
@@ -157,6 +168,9 @@ export class PlanStore {
       if (action === 'snooze') {
         if (!until || until <= this.now() || item.status === 'paused')
           throw new Error('Snooze requires a future time and active item.')
+        if (item.status === 'completed') item.status = 'active'
+        if (item.kind !== 'follow_up' && item.dueAt !== null && until <= item.dueAt)
+          throw new Error('Choose a time after the scheduled alert.')
         item.snoozedUntil = until
       } else {
         if (action === 'resume' && item.status !== 'paused')

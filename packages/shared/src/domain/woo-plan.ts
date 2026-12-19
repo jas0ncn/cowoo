@@ -103,3 +103,19 @@ export const WooPlanVerbs = [
   'snooze'
 ] as const
 export type WooPlanVerb = (typeof WooPlanVerbs)[number]
+export const WooPlanSnapshotSchema = z.object({
+  items: z.array(WooPlanSchema),
+  closed: z.array(WooPlanSchema),
+  unread: z.array(z.string()),
+  cards: z.array(
+    z.object({ messageId: z.string(), planId: z.string(), delivered: z.boolean().optional() })
+  ),
+  nextOffset: z.number().nullable()
+})
+export type WooPlanSnapshot = z.infer<typeof WooPlanSnapshotSchema>
+export const WooPlanHistorySchema = z.object({
+  events: z.array(
+    z.object({ action: z.string(), at: time, revision: z.number(), detail: z.string() })
+  )
+})
+export type WooPlanHistory = z.infer<typeof WooPlanHistorySchema>

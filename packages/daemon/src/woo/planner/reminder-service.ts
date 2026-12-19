@@ -79,10 +79,15 @@ export class ReminderService {
       const due = input.dueAt!
       const early = now < due
       const at = Number(row.wake_at)
-      const stamp = new Date(due).toLocaleString(undefined, {
+      const stamp = new Intl.DateTimeFormat('sv-SE', {
         timeZone: input.timeZone,
-        timeZoneName: 'short'
-      })
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZoneName: 'shortOffset'
+      }).format(due)
       const text = ['🔔 ' + input.title, stamp, input.description].filter(Boolean).join('\n\n')
       const messages: Message[] = []
       this.store.change(input.id, input.revision, early ? 'advance' : 'delivered', (item) => {

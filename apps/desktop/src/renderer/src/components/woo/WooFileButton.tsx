@@ -14,7 +14,7 @@ import {
 import { DaemonRequestError, daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
-type WooFile = 'shared-notes' | 'follow-ups' | 'identity' | 'memory'
+type WooFile = 'shared-notes' | 'identity' | 'memory'
 
 interface FileSnapshot {
   content: string | null
@@ -29,7 +29,6 @@ export function WooFileButton({ file }: { file: WooFile }) {
   const path = `/api/woo/files/${file}`
   const titles = {
     'shared-notes': t('woo.userProfile', 'Shared preferences'),
-    'follow-ups': t('woo.followUps', 'Follow-ups · FOLLOW_UPS.md'),
     identity: t('woo.identity', 'Woo identity · IDENTITY.md'),
     memory: t('woo.privateMemory', 'Private memory · MEMORY.md')
   }
@@ -174,7 +173,6 @@ export function WooFileButtons({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <WooFileButton file="shared-notes" />
-      <WooFileButton file="follow-ups" />
       {!compact && (
         <>
           <WooFileButton file="identity" />

@@ -62,7 +62,6 @@ export interface PatrolReviewer {
 export interface FollowUpPatrolDeps {
   readonly storage: FollowUpStateStorage
   readonly settings: () => Promise<PatrolSettings>
-  /** Current FOLLOW_UPS.md content from the file service (C04); '' when absent. */
   readonly readFollowUps: () => Promise<FollowUpItem[]>
   /** Current database sequence upper bound; frozen at the start of a check. */
   readonly upperBound: () => number

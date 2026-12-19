@@ -26,7 +26,7 @@ export interface FollowUpRunRecord {
   readonly error?: string
 }
 
-/** Only checkpoints and dedupe keys. Open items live solely in FOLLOW_UPS.md. */
+/** Only checkpoints and dedupe keys. Open items live in SQLite. */
 export interface FollowUpState {
   readonly version: 1
   readonly enabledAt: number

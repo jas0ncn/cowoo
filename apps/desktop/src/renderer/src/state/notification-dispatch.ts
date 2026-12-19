@@ -1,4 +1,10 @@
-import type { Agent, DaemonWsEvent, NotificationType, Thread } from '@cowoo/shared'
+import {
+  WOO_THREAD_ID,
+  type Agent,
+  type DaemonWsEvent,
+  type NotificationType,
+  type Thread
+} from '@cowoo/shared'
 import type { TFunction } from 'i18next'
 import { useAutomationsStore } from './automations-store'
 import { useWorkspaceStore } from './workspace-store'
@@ -59,7 +65,12 @@ export function buildNotificationCandidate(
   switch (event.kind) {
     case 'message_updated': {
       const message = event.message
-      if (message.senderType !== 'agent' || message.turnId) return null
+      if (
+        message.senderType !== 'agent' ||
+        message.turnId ||
+        (message.threadId === WOO_THREAD_ID && message.turnAnchor)
+      )
+        return null
       if (message.status !== 'done' && message.status !== 'error') return null
       if (message.status === 'done' && !message.completedAt) return null
 
@@ -78,7 +89,10 @@ export function buildNotificationCandidate(
         projectId: location?.projectId ?? null,
         threadId: message.threadId,
         automationId: null,
-        title: threadTitle(message.threadId, t),
+        title:
+          message.threadId === WOO_THREAD_ID
+            ? t('woo.name', 'Woo')
+            : threadTitle(message.threadId, t),
         body: detail,
         coalesceThreadId: failed ? null : message.threadId
       }

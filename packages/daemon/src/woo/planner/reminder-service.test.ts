@@ -49,3 +49,45 @@ it('coalesces missed runs, sends early and due reminders once and preserves the 
     database.close()
   }
 })
+
+it('snoozes a delivered one-off without reactivating cancelled or manually closed alerts', () => {
+  const database = new CowooDatabase(':memory:')
+  try {
+    let now = 100
+    const store = new PlanStore(database.db, () => now)
+    const item = store.create(
+      WooPlanCreate.parse({ kind: 'reminder', operationKey: 'test', title: 'Meeting', dueAt: 100 }),
+      'owner',
+      null
+    )
+    const service = new ReminderService(store, vi.fn())
+    service.tick()
+    store.transition({ id: item.id, revision: 2, action: 'snooze', until: 200 })
+    service.tick()
+    expect(store.get(item.id).status).toBe('active')
+    now = 200
+    service.tick()
+    expect(store.get(item.id).status).toBe('completed')
+    expect(database.db.prepare('SELECT * FROM woo_notifications').all()).toHaveLength(2)
+  } finally {
+    database.close()
+  }
+})
+
+it.each(['cancel', 'complete'] as const)('rejects snoozing after manual %s', (action) => {
+  const database = new CowooDatabase(':memory:')
+  try {
+    const store = new PlanStore(database.db, () => 100)
+    const item = store.create(
+      WooPlanCreate.parse({ kind: 'reminder', operationKey: 'test', title: 'Meeting', dueAt: 150 }),
+      'owner',
+      null
+    )
+    store.transition({ id: item.id, revision: item.revision, action })
+    expect(() =>
+      store.transition({ id: item.id, revision: item.revision + 1, action: 'snooze', until: 200 })
+    ).toThrow('already closed')
+  } finally {
+    database.close()
+  }
+})

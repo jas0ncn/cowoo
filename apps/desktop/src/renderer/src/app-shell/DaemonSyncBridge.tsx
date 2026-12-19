@@ -1,3 +1,5 @@
+import { collectPublishedTurns } from './published-turns'
+import { refreshWooPlans, refreshPlansForEvents } from '@/components/woo/planner/plan-client'
 import { applyArtifactUpdate } from '@/state/thread-artifacts-store'
 import { WOO_THREAD_ID, type DaemonWsEvent } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
@@ -52,6 +54,7 @@ export function DaemonSyncBridge() {
   useEffect(() => {
     if (!daemon) return
     void useConnectorsStore.getState().hydrate(daemon)
+    void refreshWooPlans()
     void hydrateGrowthEvents(daemon)
   }, [daemon])
 
@@ -96,15 +99,8 @@ export function DaemonSyncBridge() {
     (events: readonly DaemonWsEvent[]) => {
       applyDaemonEventsBatch(events)
       dispatchNotifications(events)
-      const publishedTurnIds = new Set<string>()
-      for (const event of events) {
-        if (
-          (event.kind === 'message_created' || event.kind === 'message_updated') &&
-          event.message.turnId
-        ) {
-          publishedTurnIds.add(event.message.turnId)
-        }
-      }
+      refreshPlansForEvents(events)
+      const publishedTurnIds = collectPublishedTurns(events)
       for (const event of events) {
         if (event.kind === 'usage_event') {
           window.cowooDesktop?.recordUsage(event.event)

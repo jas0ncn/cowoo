@@ -67,7 +67,8 @@ export async function createDaemonWooRuntime({
   const wooSession = new WooSessionService(db, paths, runner, broadcast, () =>
     wooSettingsStore.get()
   )
-  const plans = new PlanStore(db)
+  const refreshPlans = () => broadcast({ kind: 'woo_plans_changed' })
+  const plans = new PlanStore(db, Date.now, refreshPlans)
   const briefings = new BriefingService(plans, wooSession, broadcast)
   const reminders = new ReminderService(plans, broadcast)
   await importOwnerProfile(db, paths)
@@ -178,6 +179,7 @@ export async function createDaemonWooRuntime({
       )
       registerWooSessionRoutes(app, db, wooSession, runner, privateInquiries)
       registerPlanRoutes(app, plans, () => {
+        refreshPlans()
         briefings.reschedule()
         reminders.reschedule()
         followUpService.reschedule()

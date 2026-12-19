@@ -136,3 +136,18 @@
     filter: none;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .woo-attention[data-visible] .woo-star::before {
+    animation: woo-alert 2.8s ease-in-out infinite;
+  }
+}
+@keyframes woo-alert {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  48% {
+    filter: brightness(1.18) drop-shadow(0 0 3px rgb(255 187 34 / 75%));
+  }
+}

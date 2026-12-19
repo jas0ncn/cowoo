@@ -1,3 +1,5 @@
+import { MessagePlans, useDeliveredReminder } from '@/components/woo/planner/MessagePlans'
+import { WOO_THREAD_ID } from '@cowoo/shared'
 import { MessageArtifactCards } from './MessageArtifactCards'
 import { WOO_AGENT_ID, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
@@ -42,6 +44,7 @@ export const MessageItem = memo(function MessageItem({
     (s) => s.handoffsByThread[message.threadId] ?? EMPTY_HANDOFFS
   )
   const activity = useTurnActivity(message)
+  const reminder = useDeliveredReminder(message.threadId === WOO_THREAD_ID ? message.id : null)
   const { userMarkdown, renderReply } = useThreadMessageMarkdown(
     projectId,
     message,
@@ -144,7 +147,7 @@ export const MessageItem = memo(function MessageItem({
             <PendingMentionDelivery key={handoff.id} id={handoff.id} threadId={message.threadId} />
           ))}
 
-        {(failed || (message.content && !message.turnAnchor)) && (
+        {(failed || (message.content && !message.turnAnchor && !reminder)) && (
           <div
             className={cn(
               'w-fit min-w-0 max-w-full rounded-xl px-4 py-3',
@@ -179,6 +182,9 @@ export const MessageItem = memo(function MessageItem({
               </>
             )}
           </div>
+        )}
+        {message.threadId === WOO_THREAD_ID && message.status === 'done' && (
+          <MessagePlans messageId={message.id} reminder={reminder} content={message.content} />
         )}
         {!working && message.senderType === 'agent' && (
           <MessageArtifactCards threadId={message.threadId} messageId={message.id} />

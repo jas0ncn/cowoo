@@ -1,3 +1,6 @@
+import { PlanPanel } from './planner/PlanPanel'
+import { usePlans } from './planner/plan-client'
+import { CalendarCheck2 } from 'lucide-react'
 import { WOO_THREAD_ID, type WooSettings } from '@cowoo/shared'
 import { BookOpen, PanelLeft, PanelRight, Settings2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -26,7 +29,10 @@ export function WooWorkspace() {
   const settingsOpen = useUiShellStore((s) => s.settingsOpen)
   const sidebarOpen = useUiShellStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiShellStore((s) => s.setSidebarOpen)
-  const [rightOpen, setRightOpen] = useState(false)
+  const [panel, setPanel] = useState<'plans' | 'files' | null>(null)
+  const rightOpen = panel === 'files'
+  const count = usePlans((s) => s.items.length)
+  const unread = usePlans((s) => s.unread.length)
   const empty = useThreadMessagesStore((s) => s.messagesByThread[WOO_THREAD_ID]?.length === 0)
   const [runtime, setRuntime] = useState<WooSettings>()
   const welcomeOpen = useUiShellStore((s) => s.welcomeOpen)
@@ -87,12 +93,32 @@ export function WooWorkspace() {
           </div>
           <div className="titlebar-no-drag flex items-center gap-2">
             <Button
+              variant={panel === 'plans' ? 'secondary' : 'ghost'}
+              size="sm"
+              aria-label={t('woo.followUps', 'Follow-ups')}
+              aria-expanded={panel === 'plans'}
+              aria-controls="woo-plans-sidebar"
+              onClick={() => setPanel(panel === 'plans' ? null : 'plans')}
+            >
+              <CalendarCheck2 />
+              <span className="hidden @sm:inline">{t('woo.followUps', 'Follow-ups')}</span>
+              {unread > 0 ? (
+                <span className="size-1.5 rounded-full bg-amber-400" />
+              ) : (
+                count > 0 && (
+                  <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums">
+                    {count}
+                  </span>
+                )
+              )}
+            </Button>
+            <Button
               variant="ghost"
               size="sm"
               aria-controls="woo-files-sidebar"
               aria-expanded={rightOpen}
               aria-label={t('woo.memory', 'Identity and memory')}
-              onClick={() => setRightOpen(!rightOpen)}
+              onClick={() => setPanel(rightOpen ? null : 'files')}
             >
               {rightOpen ? <PanelRight /> : <BookOpen />}
               <span className="hidden @sm:inline">{t('woo.memory', 'Identity and memory')}</span>
@@ -144,27 +170,37 @@ export function WooWorkspace() {
           {welcome && <div className="mb-auto h-10 shrink-0" />}
         </div>
       </main>
-      {rightOpen && (
+      {panel && (
         <aside
-          id="woo-files-sidebar"
-          className="flex w-64 shrink-0 flex-col border-l border-border bg-background"
+          id={rightOpen ? 'woo-files-sidebar' : 'woo-plans-sidebar'}
+          className="flex w-[min(320px,43vw)] shrink-0 flex-col border-l border-border bg-background max-[960px]:absolute max-[960px]:inset-y-0 max-[960px]:right-0 max-[960px]:z-20 max-[960px]:w-[min(320px,100%)] max-[960px]:shadow-xl"
         >
           <header className="titlebar-drag flex shrink-0 items-center justify-between border-b border-border px-3">
-            <span className="text-sm font-medium">{t('woo.memory', 'Identity and memory')}</span>
+            <span className="text-sm font-medium">
+              {rightOpen
+                ? t('woo.memory', 'Identity and memory')
+                : t('woo.followUps', 'Follow-ups')}
+            </span>
             <Button
               className="titlebar-no-drag"
               variant="ghost"
               size="icon-sm"
               aria-label={t('sidebar.collapseRight', 'Collapse Right Sidebar')}
-              onClick={() => setRightOpen(false)}
+              onClick={() => setPanel(null)}
             >
               <PanelRight />
             </Button>
           </header>
-          <div className="p-3">
-            <WooFileButtons />
-          </div>
-          <WooPrivateInquiries />
+          {rightOpen ? (
+            <>
+              <div className="p-3">
+                <WooFileButtons />
+              </div>
+              <WooPrivateInquiries />
+            </>
+          ) : (
+            <PlanPanel />
+          )}
         </aside>
       )}
     </>
