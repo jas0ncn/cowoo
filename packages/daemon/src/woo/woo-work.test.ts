@@ -1,3 +1,4 @@
+import { PlanStore } from './planner/plan-store.js'
 import { runCowooCli } from '@cowoo/cli'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { chmod, mkdir, readdir, realpath, stat, writeFile } from 'node:fs/promises'
@@ -318,7 +319,12 @@ describe('Woo work MCP tools', () => {
     const app = new Hono()
     const credentials = new TurnMcpCredentials()
     configureDaemonMiddleware(app, 'daemon-test-token', credentials)
-    registerWooActionRoutes(app, { db, wooTools: tools, canUseTurnConversation: isActive })
+    registerWooActionRoutes(app, {
+      db,
+      planner: { store: new PlanStore(db), changed: vi.fn() },
+      wooTools: tools,
+      canUseTurnConversation: isActive
+    })
     const controller = new AbortController()
     const wooToken = credentials.issue(caller, false, controller.signal)
     const otherCaller = { ...ref, agentId: executor.id, sourceMessageId: 'regular-turn' }
@@ -350,6 +356,15 @@ describe('Woo work MCP tools', () => {
       )
       return { code, stdout, stderr }
     }
+    const scheduled = await cli(
+      ['reminder', 'create', '--stdin'],
+      JSON.stringify({ title: 'Demo', dueAt: 9000, operationKey: 'demo' })
+    )
+    expect(scheduled.code).toBe(0)
+    const reminder = JSON.parse(scheduled.stdout)
+    expect((await cli(['reminder', 'pause', reminder.id, '--revision', '1'])).code).toBe(0)
+    expect((await cli(['reminder', 'cancel', reminder.id, '--revision', '1'])).code).not.toBe(0)
+    expect((await post('/api/woo/plans/reminder/list', otherToken, {})).status).toBe(403)
     const brief = await cli(['woo', 'list', '--brief'])
     expect(brief.code).toBe(0)
     expect(brief.stdout).toContain('woo_search_work')

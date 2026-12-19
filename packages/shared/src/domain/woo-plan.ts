@@ -72,3 +72,34 @@ export type WooPlan = z.infer<typeof WooPlanSchema>
 export type WooPlanInput = z.infer<typeof WooPlanCreate>
 export type WooPlanEdit = z.infer<typeof WooPlanPatch>
 export type WooPlanTransition = z.infer<typeof WooPlanCommand>
+
+export const WooPlanList = z.strictObject({
+  status: WooPlanStatus.optional(),
+  offset: z.number().int().nonnegative().default(0),
+  limit: z.number().int().min(1).max(50).default(20)
+})
+export const WooPlanInputs = {
+  list: WooPlanList,
+  get: WooPlanRef,
+  history: WooPlanRef,
+  create: WooPlanCreate.omit({ kind: true }),
+  update: WooPlanPatch,
+  pause: WooPlanRevision,
+  resume: WooPlanRevision,
+  cancel: WooPlanRevision,
+  complete: WooPlanRevision,
+  snooze: WooPlanRevision.extend({ until: time })
+}
+export const WooPlanVerbs = [
+  'list',
+  'get',
+  'history',
+  'create',
+  'update',
+  'pause',
+  'resume',
+  'cancel',
+  'complete',
+  'snooze'
+] as const
+export type WooPlanVerb = (typeof WooPlanVerbs)[number]

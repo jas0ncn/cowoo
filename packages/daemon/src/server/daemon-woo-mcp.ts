@@ -1,3 +1,6 @@
+import { WOO_PLAN_OPERATIONS } from '@cowoo/shared'
+import { planTools, runPlanAction } from '../woo/planner/plan-actions.js'
+import type { PlanStore } from '../woo/planner/plan-store.js'
 import { canUseWooAction, wooRole } from '../woo/woo-access.js'
 import { WOO_PUBLISH_UPDATE, publishWooUpdate } from '../woo/woo-session-mcp.js'
 import type { WooSessionService } from '../woo/woo-session.js'
@@ -28,6 +31,7 @@ import type { CowooMcpCallerContext, CowooMcpExecutorDeps } from '../mcp/cowoo-m
 
 export interface WooMcpRoutesDeps {
   readonly db: DatabaseSync
+  readonly planner?: { store: PlanStore; changed: () => void }
   readonly wooSession?: WooSessionService
   readonly privateInquiries?: PrivateInquiryService
   readonly followUps?: {
@@ -74,6 +78,7 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
       const tools = !wooAuthorized(caller)
         ? []
         : [
+            ...(deps.planner ? planTools : []),
             ...(deps.wooTools?.list() ?? []),
             ...(inquiryTools?.wooList() ?? []),
             ...(deps.followUps ? FOLLOW_UP_TOOLS : []),
@@ -117,6 +122,27 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
       if (wooAuthorized(caller)) {
         if (name === WOO_PUBLISH_UPDATE.name && deps.wooSession) {
           return publishWooUpdate(deps.wooSession, caller, args)
+        }
+        const op = WOO_PLAN_OPERATIONS.find((entry) => entry.name === name)
+        if (op && deps.planner) {
+          const row = db
+            .prepare(
+              "SELECT request_message_id AS id FROM woo_turns WHERE response_message_id=? AND state='running' AND source_message_id IS NULL"
+            )
+            .get(caller.sourceMessageId)
+          if (typeof row?.id !== 'string') return undefined
+          try {
+            const result = runPlanAction(deps.planner.store, op.kind, op.action, args, row.id)
+            if (op.effect === 'mutate') deps.planner.changed()
+            return { content: [{ type: 'text', text: JSON.stringify(result) }] }
+          } catch (error) {
+            return {
+              isError: true,
+              content: [
+                { type: 'text', text: error instanceof Error ? error.message : String(error) }
+              ]
+            }
+          }
         }
         const followUp =
           deps.followUps && (await callFollowUpTool(deps.followUps.store, name, args ?? {}))

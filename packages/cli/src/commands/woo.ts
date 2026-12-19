@@ -50,12 +50,28 @@ export const WOO_COMMANDS: readonly CliCommandSpec[] = [
   },
   ...WOO_OPERATIONS.map<CliCommandSpec>(
     ({ domain, verb, capabilityId, summary, command, path, method, name }) => {
+      const plan = name.startsWith('plan_')
+      const takesId = plan && !['create', 'list'].includes(verb)
       const search = name === 'woo_search_work' || name === 'woo_match_agents'
       const overview = name === 'woo_work_overview'
       const dispatches = name === 'woo_list_dispatches'
       const cancel = name === 'woo_cancel_dispatch'
       const page = overview || dispatches || name === 'woo_match_agents'
       const flags: Record<string, { type: 'string'; description: string }> = {}
+
+      if (takesId && !['get', 'history'].includes(verb)) {
+        flags.revision = flag('Current item revision.')
+      }
+
+      if (plan && verb === 'snooze') {
+        flags.until = flag('Future Unix time in milliseconds.')
+      }
+
+      if (plan && verb === 'list') {
+        flags.status = flag('Filter by lifecycle status.')
+        flags.offset = flag('Continue at this offset.')
+        flags.limit = flag('Maximum items, from 1 to 50.')
+      }
 
       if (search) {
         flags.query = flag('Search text or role keywords.')
@@ -96,9 +112,23 @@ export const WOO_COMMANDS: readonly CliCommandSpec[] = [
         summary,
         flags,
         usage:
-          'cowoo ' + command + options + (method === 'GET' ? '' : ' [--stdin | --file <path>]'),
+          'cowoo ' +
+          command +
+          (takesId ? ' [<id>]' : '') +
+          options +
+          (method === 'GET' ? '' : ' [--stdin | --file <path>]'),
         buildRequest: async (ctx) => {
-          const body = await argumentsObject(ctx)
+          const body = await argumentsObject(
+            takesId ? { ...ctx, positionals: ctx.positionals.slice(1) } : ctx
+          )
+          if (takesId && ctx.positionals[0]) {
+            if (body.id && body.id !== ctx.positionals[0]) {
+              throw new CliUsageError('Conflicting item IDs.')
+            }
+
+            body.id = ctx.positionals[0]
+          }
+
           if (method === 'GET') {
             if (ctx.flags['stdin'] || ctx.flags['file']) {
               throw new CliUsageError('This command takes no input.')
@@ -107,10 +137,10 @@ export const WOO_COMMANDS: readonly CliCommandSpec[] = [
             return { method, path }
           }
 
-          for (const key of ['query', 'status', 'limit', 'offset', 'since']) {
+          for (const key of ['query', 'status', 'limit', 'offset', 'since', 'until', 'revision']) {
             const value = ctx.flags[key]
             if (value !== undefined) {
-              if (['limit', 'offset', 'since'].includes(key)) {
+              if (['limit', 'offset', 'since', 'until', 'revision'].includes(key)) {
                 if (!/^\d+$/.test(String(value))) {
                   throw new CliUsageError(`Expected a nonnegative integer for --${key}.`)
                 }

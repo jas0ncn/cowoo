@@ -34,3 +34,24 @@ it('keeps one identity and an atomic history across retries, edits and cancellat
     database.close()
   }
 })
+
+it('binds commands to the requested item kind and revision', async () => {
+  const { runPlanAction } = await import('./plan-actions.js')
+  const db = new CowooDatabase(':memory:')
+  try {
+    const store = new PlanStore(db.db, () => 100)
+    const action = (verb: import('@cowoo/shared').WooPlanVerb, args: object) =>
+      runPlanAction(store, 'reminder', verb, args, 'request')
+    action('create', { title: 'Review', dueAt: 500, operationKey: 'a' })
+    const item = store.list()[0]!
+    expect(() =>
+      runPlanAction(store, 'follow_up', 'cancel', { id: item.id, revision: 1 }, 'request')
+    ).toThrow()
+    expect(action('snooze', { id: item.id, revision: 1, until: 900 })).toMatchObject({
+      snoozedUntil: 900
+    })
+    expect(() => action('cancel', { id: item.id, revision: 1 })).toThrow()
+  } finally {
+    db.close()
+  }
+})

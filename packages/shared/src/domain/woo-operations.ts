@@ -1,3 +1,4 @@
+import { WooPlanVerbs } from './woo-plan.js'
 // Stable wire vocabulary for the CLI, scoped help and explicit daemon routes.
 function operation<Name extends string>(
   name: Name,
@@ -17,11 +18,34 @@ function operation<Name extends string>(
     method,
     effect,
     summary,
-    capabilityId: 'woo.' + verb
+    capabilityId: name.startsWith('plan_') ? 'woo.' + domain + '.' + verb : 'woo.' + verb
   }
 }
 
+export const WOO_PLAN_OPERATIONS = (['follow_up', 'reminder'] as const).flatMap((kind) =>
+  WooPlanVerbs.map((verb) => {
+    const domain = kind.replace('_', '-')
+    const read = ['list', 'get', 'history'].includes(verb)
+    return {
+      ...operation(
+        `plan_${kind}_${verb}` as const,
+        domain + ' ' + verb,
+        'plans/' + domain + '/' + verb,
+        read ? 'read' : 'mutate',
+        `${verb} Woo ${domain} items.` +
+          (read
+            ? ''
+            : verb === 'create'
+              ? ' Reuse operationKey on retry. Times are Unix milliseconds.'
+              : ' Provide the current revision.')
+      ),
+      kind,
+      action: verb
+    }
+  })
+)
 export const WOO_OPERATIONS = [
+  ...WOO_PLAN_OPERATIONS,
   operation(
     'woo_work_overview',
     'work overview',

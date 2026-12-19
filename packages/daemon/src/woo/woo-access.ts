@@ -1,7 +1,7 @@
 import type { WooOperationName } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TurnCallerContext } from '../auth/turn-credentials.js'
-import { WOO_THREAD_ID, WOO_AGENT_ID } from '@cowoo/shared'
+import { WOO_PLAN_OPERATIONS, WOO_THREAD_ID, WOO_AGENT_ID } from '@cowoo/shared'
 import { WOO_STORAGE_PROJECT_ID, isWooScope } from './woo-identity.js'
 import { PrivateInquiryStore } from './private-inquiry-store.js'
 import { isProjectManager } from '../mcp/cowoo-mcp-caller.js'
@@ -39,7 +39,7 @@ export function wooRole(db: DatabaseSync, caller: TurnCallerContext): WooRole | 
 
 const work: WooRole[] = ['owner', 'report', 'patrol']
 const owner: WooRole[] = ['owner']
-const audiences: Record<WooOperationName, readonly WooRole[]> = {
+const audiences: Record<Exclude<WooOperationName, `plan_${string}`>, readonly WooRole[]> = {
   woo_work_overview: work,
   woo_match_agents: owner,
   woo_list_dispatches: work,
@@ -74,7 +74,11 @@ const audiences: Record<WooOperationName, readonly WooRole[]> = {
 }
 
 export function canUseWooAction(role: WooRole | undefined, action: string): boolean {
+  if (action.startsWith('plan_'))
+    return role === 'owner' && WOO_PLAN_OPERATIONS.some((op) => op.name === action)
   return Boolean(
-    role && Object.hasOwn(audiences, action) && audiences[action as WooOperationName].includes(role)
+    role &&
+    Object.hasOwn(audiences, action) &&
+    audiences[action as keyof typeof audiences].includes(role)
   )
 }

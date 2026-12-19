@@ -142,6 +142,13 @@ export async function createDaemonWooRuntime({
       }
     } satisfies NonNullable<ConnectorManagerDeps['wooDirect']>,
     mcp: {
+      planner: {
+        store: plans,
+        changed: () => {
+          reminders.reschedule()
+          followUpService.reschedule()
+        }
+      },
       profileLedger,
       wooSession,
       privateInquiries,

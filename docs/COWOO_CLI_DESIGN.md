@@ -367,3 +367,7 @@ Replace verbose per-tool MCP instructions in `packages/daemon/src/coordinator/tu
 - **Trust-Tier & `ask` Approval Parity**: `collaborator` gets `403` on mutating endpoints; `ask` mode triggers `requestLocalApproval` server-side for mutating endpoints except `POST /api/threads/:threadId/publications`.
 - **Domain Parity**: Idempotency via `Idempotency-Key`, atomic `cowoo discussion close`, `withAssetMutation` + `recordHotPathAssetRevision` on memory/growth writes, attachment 32 KB / 16 KB byte caps, and remote-origin block on sensitive connector mutations.
 - **CLI & MCP Parity**: Same `args` / `stdin` executed via CLI binary and via MCP `cowoo({ args, stdin })` produce identical HTTP requests, exit codes, and outputs.
+
+### Private schedules
+
+In an active owner Woo turn use `cowoo reminder create --stdin` with `{"title":"Review release","operationKey":"release","dueAt":1893492000000,"timeZone":"UTC"}`. Use `cowoo follow-up create --stdin` for progress tracking. Both domains support list, get, history, update, pause, resume, cancel, complete and snooze. Example: `cowoo reminder snooze <id> --revision 1 --until 1893495600000`. Updates accept a partial `changes` object. Inspect schemas with `cowoo woo list reminder create`. Each action uses its own POST route under `/api/woo/plans/<domain>/<verb>`.
