@@ -43,7 +43,8 @@ export function createStreamingAgentMessage(
   threadId: string,
   agentId: string,
   createdAt: number = Date.now(),
-  discussionId?: string
+  discussionId?: string,
+  replyToMessageId?: string
 ): Message {
   return {
     id: randomUUID(),
@@ -51,6 +52,7 @@ export function createStreamingAgentMessage(
     senderType: 'agent',
     turnAnchor: true,
     ...(discussionId && { discussionId }),
+    ...(replyToMessageId && { replyToMessageId }),
     senderAgentId: agentId,
     targetAgentId: null,
     content: '',

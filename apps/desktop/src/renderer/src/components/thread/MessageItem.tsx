@@ -12,12 +12,8 @@ import { PendingMentionDelivery } from './PublishedMention'
 import { EMPTY_HANDOFFS, useThreadHandoffsStore } from '@/state/thread-handoffs-store'
 import { SessionResumeRetry } from './SessionResumeRetry'
 import { MessageTurnStatus } from './MessageTurnStatus'
-import { MessageScreenContextChip } from './MessageScreenContextChip'
-import { MessageUserAttachments } from './MessageUserAttachments'
-import { MarkdownCommentChips } from './MarkdownCommentChips'
 import { MessageReplyLink } from './MessageReplyLink'
-import { MessageQuoteCard } from './MessageQuoteCard'
-import { MessageDiffRefCards } from './MessageDiffRefCards'
+import { UserMessageBubble } from './UserMessageBubble'
 import { useThreadMessageMarkdown } from './use-thread-message-markdown'
 
 interface MessageItemProps {
@@ -54,41 +50,13 @@ export const MessageItem = memo(function MessageItem({
 
   if (userMarkdown) {
     return (
-      <div data-message-id={message.id} className="flex flex-col items-end gap-2 pt-2 pb-2.5">
-        <MessageUserAttachments projectId={projectId} message={message} />
-        <div className="chat-content flex min-w-0 max-w-[82%] flex-col gap-2 rounded-2xl bg-brand-soft py-3 px-4 text-sm leading-relaxed text-foreground empty:hidden">
-          {message.screenContext && <MessageScreenContextChip message={message} />}
-          {message.steerStatus && (
-            <span className="text-xs text-muted-foreground" role="status">
-              {t(
-                message.steerStatus === 'pending'
-                  ? 'workspace.steerPending'
-                  : message.steerStatus === 'cancelled'
-                    ? 'workspace.steerCancelled'
-                    : 'workspace.steerUncertain'
-              )}
-            </span>
-          )}
-          {message.quote && <MessageQuoteCard threadId={message.threadId} quote={message.quote} />}
-          <MessageDiffRefCards
-            projectId={projectId}
-            threadId={message.threadId}
-            refs={message.diffReferences ?? []}
-          />
-          <MarkdownCommentChips
-            comments={userMarkdown.comments}
-            workspace={{ projectId, threadId: message.threadId }}
-          />
-          {userMarkdown.text && (
-            <div
-              data-quote-source={message.id}
-              className="prose-cowoo message-markdown select-text overflow-x-auto break-words"
-            >
-              {renderReply(userMarkdown.text)}
-            </div>
-          )}
-        </div>
-      </div>
+      <UserMessageBubble
+        projectId={projectId}
+        message={message}
+        userMarkdown={userMarkdown}
+        renderReply={renderReply}
+        agentsById={agentsById}
+      />
     )
   }
 

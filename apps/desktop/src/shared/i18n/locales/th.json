@@ -358,6 +358,7 @@
     "steerCancelled": "ยกเลิกการส่งแล้ว",
     "steerUncertain": "เอนจินยังไม่ยืนยันว่าได้รับข้อความ โปรดตรวจสอบว่ามีคำตอบหรือไม่ก่อนส่งอีกครั้ง",
     "steer": "ชี้นำ",
+    "agentReactingWorking": "{{names}} กำลังดำเนินการ",
     "copyCode": "คัดลอกโค้ด",
     "copyCodeFailed": "ไม่สามารถคัดลอกโค้ดได้",
     "expandCodeBlock": "ขยาย",

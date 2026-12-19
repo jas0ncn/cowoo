@@ -21,9 +21,19 @@ export interface ActiveTurnRecord {
   input?: AgentTurnInput
   steering?: { queueId: string; done: Promise<void> }
   readonly communicationTools: Set<TurnCommunicationTool>
+  readonly steeredMessageIds: Set<string>
   readonly controller: AbortController
   snapshot: Message
   steered: boolean
+}
+
+export function recordSteeredMessage(active: ActiveTurnRecord, messageId: string): Message {
+  active.steeredMessageIds.add(messageId)
+  active.snapshot = {
+    ...active.snapshot,
+    steeredMessageIds: [...active.steeredMessageIds]
+  }
+  return active.snapshot
 }
 
 export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {

@@ -45,7 +45,13 @@ export function prepareResumeRetry(
     throw new Error('This engine does not support session forks.')
   if (isBusy(agent.id)) throw new Error('This agent already has an active turn.')
   const agentMessage = {
-    ...createStreamingAgentMessage(threadId, agent.id, row.created_at),
+    ...createStreamingAgentMessage(
+      threadId,
+      agent.id,
+      row.created_at,
+      undefined,
+      retry.triggerMessageId
+    ),
     id: messageId
   }
   const claimed = deps.db

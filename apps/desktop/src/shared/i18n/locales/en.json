@@ -358,6 +358,7 @@
     "steerCancelled": "Delivery cancelled",
     "steerUncertain": "The engine did not confirm delivery. Check whether it responded before sending again.",
     "steer": "Steer",
+    "agentReactingWorking": "{{names}} working on this",
     "expandQuote": "Show full quote",
     "collapseQuote": "Show less",
     "replyYou": "You",

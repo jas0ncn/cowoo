@@ -358,6 +358,7 @@
     "steerCancelled": "投递已取消",
     "steerUncertain": "引擎未确认收到消息。请先确认是否已有回复，再决定是否重发。",
     "steer": "引导",
+    "agentReactingWorking": "{{names}} 正在处理",
     "expandQuote": "展开全文",
     "collapseQuote": "收起",
     "replyYou": "你",

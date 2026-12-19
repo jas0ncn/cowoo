@@ -80,6 +80,7 @@ export async function runStreamingAgentTurn(context: {
       transport: agent.transport,
       engineStarted: false,
       communicationTools: new Set(),
+      steeredMessageIds: new Set(),
       controller: abortController,
       snapshot: message,
       steered: false
@@ -240,7 +241,9 @@ export async function runStreamingAgentTurn(context: {
         )
       }
       message = applyLiveTurnEvent(message, event)
-      record.snapshot = message
+      record.snapshot = record.steeredMessageIds.size
+        ? { ...message, steeredMessageIds: [...record.steeredMessageIds] }
+        : message
     }
     if (abortController.signal.aborted) {
       message.status = 'aborted'

@@ -132,8 +132,16 @@ const MessageQuoteSchema = z.object({
 })
 export type MessageQuote = z.infer<typeof MessageQuoteSchema>
 
+export const MessageReactionSchema = z.object({
+  emoji: z.string().min(1),
+  actorType: z.enum(['agent', 'user']),
+  actorId: z.string().min(1)
+})
+export type MessageReaction = z.infer<typeof MessageReactionSchema>
+
 export const MessageSchema = z.object({
   steerStatus: z.enum(['pending', 'uncertain', 'cancelled']).optional(),
+  steeredMessageIds: z.array(z.string().min(1)).optional(),
   replyToMessageId: z.string().min(1).optional(),
   quote: MessageQuoteSchema.optional(),
   id: z.string().min(1),

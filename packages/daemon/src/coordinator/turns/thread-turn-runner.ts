@@ -325,7 +325,8 @@ export class ThreadTurnRunner {
       request.thread.id,
       request.agent.id,
       request.createdAt,
-      discussionIdFromRelayId(request.relayId)
+      discussionIdFromRelayId(request.relayId),
+      request.triggerMessageId
     )
     insertMessageRow(this.deps.db, agentMessage, request.relayId, this.daemonInstanceId)
     this.deps.broadcast({ kind: 'message_created', message: agentMessage })

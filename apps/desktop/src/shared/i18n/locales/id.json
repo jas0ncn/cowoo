@@ -358,6 +358,7 @@
     "steerCancelled": "Pengiriman dibatalkan",
     "steerUncertain": "Mesin belum mengonfirmasi penerimaan pesan. Periksa apakah sudah ada balasan sebelum mengirim ulang.",
     "steer": "Arahkan",
+    "agentReactingWorking": "{{names}} sedang mengerjakan ini",
     "copyCode": "Salin kode",
     "copyCodeFailed": "Tidak dapat menyalin kode",
     "expandCodeBlock": "Perluas",

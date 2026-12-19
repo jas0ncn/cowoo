@@ -12,14 +12,15 @@ export function MessageUserAttachments({
   const attachments = (message.attachments ?? []).filter(
     (item) => item.id !== message.screenContext?.attachmentId
   )
+  if (attachments.length === 0) return null
   return (
-    <>
+    <div className="flex min-w-0 max-w-[82%] flex-col items-end gap-2">
       <MessageAttachmentGallery threadId={message.threadId} attachments={attachments} />
       <MessageFileAttachments
         projectId={projectId}
         threadId={message.threadId}
         attachments={attachments}
       />
-    </>
+    </div>
   )
 }

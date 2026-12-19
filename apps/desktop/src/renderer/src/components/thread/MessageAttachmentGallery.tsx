@@ -132,7 +132,7 @@ export const MessageAttachmentGallery = memo(function MessageAttachmentGallery({
   const images = attachments.filter(isImageAttachment)
   if (images.length === 0) return null
   return (
-    <div className="flex w-[82%] flex-wrap justify-end gap-2">
+    <div className="flex max-w-full flex-wrap justify-end gap-2">
       {images.map((attachment) => (
         <div
           key={attachment.id}

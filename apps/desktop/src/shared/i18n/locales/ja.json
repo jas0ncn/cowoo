@@ -358,6 +358,7 @@
     "steerCancelled": "送信をキャンセルしました",
     "steerUncertain": "エンジンから受信確認がありません。再送する前に応答があったか確認してください。",
     "steer": "ガイド",
+    "agentReactingWorking": "{{names}} が処理中",
     "copyCode": "コードをコピー",
     "copyCodeFailed": "コードをコピーできませんでした",
     "expandCodeBlock": "展開",

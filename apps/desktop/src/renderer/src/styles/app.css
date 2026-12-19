@@ -405,6 +405,54 @@ pre code {
       opacity: 0;
     }
   }
+  .user-reaction-pill[data-state='entering'] {
+    transform-origin: right center;
+    animation: reaction-pop-in 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .user-reaction-pill[data-state='exiting'] {
+    transform-origin: right center;
+    animation: reaction-pop-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+  .user-reaction-pill[data-state='entering'] .user-reaction-emoji {
+    display: inline-block;
+    animation: reaction-emoji-peek 420ms ease-out 120ms both;
+  }
+  @keyframes reaction-pop-in {
+    0% {
+      opacity: 0;
+      transform: translateX(8px) scale(0.5);
+    }
+    65% {
+      opacity: 1;
+      transform: translateX(-1px) scale(1.08);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+  }
+  @keyframes reaction-pop-out {
+    0% {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(6px) scale(0.6);
+    }
+  }
+  @keyframes reaction-emoji-peek {
+    0%,
+    100% {
+      transform: rotate(0deg) scale(1);
+    }
+    35% {
+      transform: rotate(-10deg) scale(1.16);
+    }
+    70% {
+      transform: rotate(7deg) scale(1.06);
+    }
+  }
   :is(main, .prose-cowoo) details::details-content {
     interpolate-size: allow-keywords;
     overflow: clip;

@@ -12,7 +12,7 @@ import {
 } from '../../agents/agent-engine-preferences.js'
 import { publishUserMessage } from '../../chat/messages/record-user-message.js'
 import { hasUserMessagesInThread } from '../../chat/threads/thread-title.js'
-import type { ActiveTurnRecord } from './active-agent-turns.js'
+import { recordSteeredMessage, type ActiveTurnRecord } from './active-agent-turns.js'
 import { prepareUserTurn } from './prepare-user-turn.js'
 import { buildThreadTurnPrompt, enrichTurnInputWithSessionContext } from './thread-turn-input.js'
 import type { InternalQueuedTurn, ThreadTurnQueue } from './thread-turn-queue.js'
@@ -156,6 +156,10 @@ export async function steerQueuedTurn(context: {
         if (item.published)
           settleUserDelivery(deps, queueId, delivery === 'accepted' ? null : 'uncertain')
         else publishUserMessage(deps, item, queueId)
+        if (delivery === 'accepted') {
+          const snapshot = recordSteeredMessage(active, queueId)
+          deps.broadcast({ kind: 'message_updated', message: snapshot })
+        }
       }
       return { steered: delivery === 'accepted' }
     }

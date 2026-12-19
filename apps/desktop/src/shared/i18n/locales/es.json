@@ -367,6 +367,7 @@
     "steerCancelled": "Entrega cancelada",
     "steerUncertain": "El motor no confirmó la entrega. Comprueba si respondió antes de volver a enviarlo.",
     "steer": "Guiar",
+    "agentReactingWorking": "{{names}} trabajando en esto",
     "copyCode": "Copiar código",
     "copyCodeFailed": "No se pudo copiar el código",
     "expandCodeBlock": "Expandir",
