@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { computeNextCronRun } from '../../automations/cron-schedule.js'
 import { parseFollowUps, type FollowUpItem } from './follow-up-document.js'
 import {
@@ -14,7 +15,7 @@ const RETRY_BASE_MS = 5 * 60_000
 const RETRY_MAX_MS = 60 * 60_000
 const MAX_OPEN_REPORTS_PER_PROJECT = 10
 const REPORT_DEDUPE_MS = 7 * 24 * 3_600_000
-const MAX_CHANGE_PAGES = 500
+const BATCH_SIZE = 120
 /** First check looks back over this many change records only; older history is not scanned. */
 const FIRST_RUN_LOOKBACK = 1000
 /** Reports from leads wake at most one run per interval so agents cannot wake Chief in a loop. */
@@ -42,6 +43,7 @@ export interface WorkChangeReader {
 }
 
 export interface PatrolReviewInput {
+  readonly notificationId: string
   readonly range: FollowUpRange
   readonly now: number
   readonly markdown: string
@@ -125,7 +127,7 @@ export class FollowUpPatrol {
 
   private async computeWakeAt(settings: PatrolSettings, state: FollowUpState): Promise<number> {
     const times = [computeNextCronRun(settings.schedule, state.checkedAt ?? state.enabledAt)]
-    if (state.failure) times.push(state.failure.nextRetryAt)
+    if (state.failure) return state.failure.nextRetryAt
     if (
       Object.values(state.reports).some(
         (r) => !r.handledAt && this.deps.isReportCurrent?.(r) !== false
@@ -180,12 +182,12 @@ export class FollowUpPatrol {
   private async run(): Promise<FollowUpRunRecord | null> {
     const settings = await this.deps.settings()
     if (!settings.enabled) return null
-    let state = await this.load()
+    const state = await this.load()
     const now = this.deps.now()
     if (state.failure && state.failure.nextRetryAt > now) return null
 
     const markdown = await this.deps.readFollowUps()
-    const due = parseFollowUps(markdown).filter(
+    let due = parseFollowUps(markdown).filter(
       (i) =>
         i.dueAt !== null &&
         i.dueAt <= now &&
@@ -193,7 +195,7 @@ export class FollowUpPatrol {
         !state.handledDue[i.dueKey] &&
         (state.replyDeadlines[i.id] ?? 0) <= now
     )
-    const pendingReports = Object.values(state.reports).filter(
+    let pendingReports = Object.values(state.reports).filter(
       (r) => !r.handledAt && this.deps.isReportCurrent?.(r) !== false
     )
     const reportsReady =
@@ -208,21 +210,36 @@ export class FollowUpPatrol {
       state.checkedAt === null
         ? Math.max(state.checkedThrough, through - FIRST_RUN_LOOKBACK)
         : state.checkedThrough
-    const range: FollowUpRange = state.pending ?? { after, through }
-    state = { ...state, pending: range }
-    await this.deps.storage.save(state)
+    const pending = state.pending ?? { after, through }
+    // A sequence identifies at most one change. Keep the high-water mark frozen across batches.
+    const range = {
+      after: pending.after,
+      through: Math.min(pending.through, pending.after + BATCH_SIZE)
+    }
+    const batch = state.batch ?? {
+      notificationId: randomUUID(),
+      dueKeys: due.map((item) => item.dueKey!),
+      reportIds: pendingReports.map((report) => report.id)
+    }
+    due = due.filter((item) => batch.dueKeys.includes(item.dueKey!))
+    pendingReports = pendingReports.filter((report) => batch.reportIds.includes(report.id))
+    await this.deps.storage.save({ ...state, pending, batch })
 
     try {
       const changes: WorkChange[] = []
       let cursor = range.after
-      let done = cursor >= range.through
-      for (let page = 0; !done && page < MAX_CHANGE_PAGES; page++) {
+      while (cursor < range.through) {
         const result = await this.deps.changes.readPage({ after: cursor, through: range.through })
         changes.push(...result.changes)
+        if (
+          result.nextAfter <= cursor ||
+          result.nextAfter > range.through ||
+          changes.length > BATCH_SIZE
+        ) {
+          throw new Error('Invalid work change page')
+        }
         cursor = result.nextAfter
-        done = result.done
       }
-      if (!done) throw new Error('Change pagination did not finish')
 
       const actionKeys: string[] = []
       let record: FollowUpRunRecord
@@ -236,6 +253,7 @@ export class FollowUpPatrol {
         }
       } else {
         const { summary } = await this.deps.reviewer.review({
+          notificationId: batch.notificationId,
           range,
           now,
           markdown,
@@ -276,7 +294,11 @@ export class FollowUpPatrol {
         ...latest,
         checkedThrough: range.through,
         checkedAt: now,
-        pending: null,
+        batch: undefined,
+        pending:
+          range.through < pending.through
+            ? { after: range.through, through: pending.through }
+            : null,
         failure: null,
         handledDue,
         reports,

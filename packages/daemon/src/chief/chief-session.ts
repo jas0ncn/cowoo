@@ -48,7 +48,7 @@ export interface InternalChiefRunResult {
 export class ChiefSessionService {
   private readonly internalRuns = new Map<
     string,
-    { resolve: (result: InternalChiefRunResult) => void; updatePublished: boolean }
+    { resolve: (result: InternalChiefRunResult) => void; notificationId: string }
   >()
 
   constructor(
@@ -165,7 +165,8 @@ export class ChiefSessionService {
    */
   runInternal(
     prompt: string,
-    onStarted: (messageId: string) => void
+    onStarted: (messageId: string) => void,
+    notificationId: string
   ): Promise<InternalChiefRunResult> {
     const settings = this.getSettings()
     if (!settings.engine) return Promise.reject(new Error('Select an engine in Chief settings.'))
@@ -190,7 +191,7 @@ export class ChiefSessionService {
           chiefInternalReport: true,
           createdAt: Date.now()
         })
-        this.internalRuns.set(message.id, { resolve, updatePublished: false })
+        this.internalRuns.set(message.id, { resolve, notificationId })
         onStarted(message.id)
       } catch (error) {
         reject(error)
@@ -226,8 +227,14 @@ export class ChiefSessionService {
   }
 
   private publishInternalUpdate(responseMessageId: string, content: string): string {
-    const message = storeChiefPatrolUpdate(this.db, content)
-    this.internalRuns.get(responseMessageId)!.updatePublished = true
+    const id = this.internalRuns.get(responseMessageId)!.notificationId
+    if (
+      this.db
+        .prepare('SELECT 1 FROM messages WHERE id = ? AND thread_id = ?')
+        .get(id, CHIEF_THREAD_ID)
+    )
+      return id
+    const message = storeChiefPatrolUpdate(this.db, content, id)
     this.broadcast({ kind: 'message_created', message })
     this.broadcast({ kind: 'message_updated', message })
     return message.id
@@ -239,7 +246,6 @@ export class ChiefSessionService {
       if (!this.runner.canUseTurnConversation(CHIEF_THREAD_ID, CHIEF_AGENT_ID, responseMessageId)) {
         throw new Error('This patrol is no longer active.')
       }
-      if (internal.updatePublished) throw new Error('This patrol already published its update.')
       return this.publishInternalUpdate(responseMessageId, content)
     }
     const update = storeChiefReportUpdate(this.db, responseMessageId, content)

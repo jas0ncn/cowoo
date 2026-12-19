@@ -95,10 +95,10 @@ export function recordChiefOwnerRequest(
   return message
 }
 
-export function storeChiefPatrolUpdate(db: DatabaseSync, content: string): Message {
+export function storeChiefPatrolUpdate(db: DatabaseSync, content: string, id: string): Message {
   const now = Date.now()
   const message: Message = {
-    id: randomUUID(),
+    id,
     threadId: CHIEF_THREAD_ID,
     senderType: 'agent',
     senderAgentId: CHIEF_AGENT_ID,

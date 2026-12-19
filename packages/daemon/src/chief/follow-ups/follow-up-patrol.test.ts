@@ -176,3 +176,31 @@ describe('frozen sequence range', () => {
     expect((await t.patrol.tick())?.range).toEqual({ after: 5, through: 9 })
   })
 })
+
+it('pauses localized follow-ups before scheduling their due times', () => {
+  for (const label of ['\u6682\u505c', '\u5df2\u6682\u505c\uff1a', 'Paused']) {
+    expect(parseFollowUps('## X\n- ' + label + '\n- Next: 2026-03-02 11:00')[0]?.dueKey).toBeNull()
+  }
+})
+
+it('checkpoints bounded batches and reuses a notification ID only on retry', async () => {
+  const t = setup({ changes: () => [{ ref: 'a', projectId: 'p' }] })
+  const ids: string[] = []
+  const deps = (t.patrol as unknown as { deps: { reviewer: PatrolReviewer } }).deps
+  deps.reviewer.review = async (input) => {
+    ids.push(input.notificationId)
+    if (ids.length === 2) throw new Error('interrupted after publishing')
+    return { summary: 'checked' }
+  }
+  await t.patrol.tick()
+  t.seq.n = 241
+  t.clock.t = local(2026, 3, 3, 9, 1)
+  expect((await t.patrol.tick())?.range).toEqual({ after: 0, through: 120 })
+  expect((await t.patrol.tick())?.outcome).toBe('failed')
+  expect((await t.patrol.status()).checkedThrough).toBe(120)
+  t.clock.t += 6 * 60_000
+  expect((await t.patrol.tick())?.range).toEqual({ after: 120, through: 240 })
+  expect((await t.patrol.tick())?.range).toEqual({ after: 240, through: 241 })
+  expect(ids[1]).toBe(ids[2])
+  expect(new Set(ids).size).toBe(3)
+})

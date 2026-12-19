@@ -17,7 +17,7 @@ export interface FollowUpItem {
 }
 
 const NEXT_LABEL = /^\s*[-*]?\s*(?:next(?: step)?|due|review|下一步|复核)\s*[:：]/i
-const PAUSE_LABEL = /^\s*[-*]?\s*(?:paused|暂停|已暂停)\b/i
+const PAUSE_LABEL = /^\s*[-*]?\s*(?:paused\b|(?:已)?暂停(?=\s|[:：]|$))/i
 const CANCEL_LABEL = /^\s*[-*]?\s*(?:cancel(?:l)?ed|已取消|取消)\s*[:：]?/i
 const DATE_TIME = /(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?\s?(Z|[+-]\d{2}:?\d{2})?/g
 const DEFAULT_HOUR = 9
