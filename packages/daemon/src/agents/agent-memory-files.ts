@@ -14,7 +14,9 @@ import {
 export class UnsafeAgentMemoryError extends Error {}
 
 export function ignoreMissing(error: unknown): null {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+    throw error
+  }
   return null
 }
 
@@ -43,8 +45,12 @@ export async function resolveSafeAgentMemoryDir(
   const dir = join(resolveAgentMemoryRoot(paths, agent), memory ? 'memory' : '')
   for (const path of cowooPathChain(paths.rootDir, dir)) {
     const info = await lstat(path).catch(ignoreMissing)
-    if (!info) break
-    if (!info.isDirectory()) throw new UnsafeAgentMemoryError('Unsafe agent directory')
+    if (!info) {
+      break
+    }
+    if (!info.isDirectory()) {
+      throw new UnsafeAgentMemoryError('Unsafe agent directory')
+    }
   }
   return dir
 }
@@ -58,21 +64,33 @@ export function initializeIdentityFile(
   const dir = resolveAgentMemoryRoot(paths, agent)
   for (const path of cowooPathChain(paths.rootDir, dir)) {
     const info = lstatSync(path, { throwIfNoEntry: false })
-    if (!info) break
-    if (!info.isDirectory()) throw new UnsafeAgentMemoryError('Unsafe agent directory')
+    if (!info) {
+      break
+    }
+    if (!info.isDirectory()) {
+      throw new UnsafeAgentMemoryError('Unsafe agent directory')
+    }
   }
+
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'IDENTITY.md'), content, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
 }
 
 export async function readSafeAgentMemoryFile(file: string): Promise<string | null> {
   const info = await lstat(file).catch(ignoreMissing)
-  if (!info) return null
-  if (!info.isFile() || info.nlink !== 1)
+  if (!info) {
+    return null
+  }
+  if (!info.isFile() || info.nlink !== 1) {
     throw new UnsafeAgentMemoryError('Unsafe agent memory file')
+  }
+
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
   const handle = await open(file, flags).catch(ignoreMissing)
-  if (!handle) return null
+  if (!handle) {
+    return null
+  }
+
   try {
     const opened = await handle.stat()
     if (
@@ -91,8 +109,9 @@ export async function readSafeAgentMemoryFile(file: string): Promise<string | nu
 
 export async function writeSafeAgentMemoryFile(file: string, content: string): Promise<void> {
   const dir = dirname(file)
-  await mkdir(dir, { recursive: true })
   const temporary = join(dir, `.memory-${randomUUID()}.tmp`)
+  await mkdir(dir, { recursive: true })
+
   try {
     await writeFile(temporary, content, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
     await rename(temporary, file)
@@ -117,7 +136,8 @@ async function safeTopicFile(
   topic: string
 ): Promise<string> {
   const normalized = normalizeTopicKey(topic)
-  return join(await resolveSafeAgentMemoryDir(paths, agent, true), `${normalized}.md`)
+  const dir = await resolveSafeAgentMemoryDir(paths, agent, true)
+  return join(dir, `${normalized}.md`)
 }
 
 export async function readLegacyMemoryIndexSnapshot(
@@ -151,7 +171,8 @@ export async function readLegacyTopicMemory(
   agent: MemoryAgent,
   topic: string
 ): Promise<string | null> {
-  return readSafeAgentMemoryFile(await safeTopicFile(paths, agent, topic))
+  const file = await safeTopicFile(paths, agent, topic)
+  return readSafeAgentMemoryFile(file)
 }
 
 export async function writeLegacyTopicMemory(
@@ -160,7 +181,8 @@ export async function writeLegacyTopicMemory(
   topic: string,
   content: string
 ): Promise<void> {
-  await writeSafeAgentMemoryFile(await safeTopicFile(paths, agent, topic), content)
+  const file = await safeTopicFile(paths, agent, topic)
+  await writeSafeAgentMemoryFile(file, content)
 }
 
 export async function deleteLegacyTopicMemory(
@@ -168,14 +190,14 @@ export async function deleteLegacyTopicMemory(
   agent: MemoryAgent,
   topic: string
 ): Promise<boolean> {
-  const result = await unlink(await safeTopicFile(paths, agent, topic)).catch(ignoreMissing)
+  const file = await safeTopicFile(paths, agent, topic)
+  const result = await unlink(file).catch(ignoreMissing)
   return result !== null
 }
 
 export async function listLegacyTopics(paths: CowooPaths, agent: MemoryAgent): Promise<string[]> {
-  const names = await readdir(await resolveSafeAgentMemoryDir(paths, agent, true), {
-    withFileTypes: true
-  }).catch(ignoreMissing)
+  const dir = await resolveSafeAgentMemoryDir(paths, agent, true)
+  const names = await readdir(dir, { withFileTypes: true }).catch(ignoreMissing)
   return (names ?? [])
     .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
     .map((entry) => entry.name.slice(0, -3))

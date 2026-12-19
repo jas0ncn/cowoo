@@ -26,10 +26,14 @@ const tempDirs: string[] = []
 const openDbs: CowooDatabase[] = []
 
 afterEach(() => {
-  while (openDbs.length > 0) openDbs.pop()?.close()
+  while (openDbs.length > 0) {
+    openDbs.pop()?.close()
+  }
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
-    if (dir) rmSync(dir, { recursive: true, force: true })
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true })
+    }
   }
 })
 

@@ -7,7 +7,6 @@ import { AgentMemoryStore, type AgentMemoryWriteSource } from './agent-memory-st
 import { MEMORY_INDEX_KEY, memoryTopicKeyFromAssetKey } from './agent-memory-keys.js'
 import { AgentSkillStore } from './agent-skill-store.js'
 import { ProjectDomainMapStore } from './project-domain-map-store.js'
-
 import type { RecordAssetRevisionInput } from './growth-event-store.js'
 import type { DbRow } from './growth-sql.js'
 
@@ -25,7 +24,9 @@ export interface GrowthAssetWriteOptions {
 }
 
 function ignoreMissing(error: unknown): null {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+    throw error
+  }
   return null
 }
 
@@ -47,7 +48,10 @@ export class GrowthAssetStore {
   }
 
   private resolveAgent(agentId: string, projectId: string | null): GrowthAgent {
-    if (this.customResolveAgent) return this.customResolveAgent(agentId, projectId)
+    if (this.customResolveAgent) {
+      return this.customResolveAgent(agentId, projectId)
+    }
+
     try {
       const row = this.db
         .prepare('SELECT id, scope, project_id FROM agents WHERE id = ?')
@@ -62,15 +66,17 @@ export class GrowthAssetStore {
     } catch {
       // Minimal test databases may run only the growth migration without core tables.
     }
+
     return { id: agentId, scope: projectId ? 'project' : 'global', projectId }
   }
 
   private memoryKeyForRevision(
     revision: Pick<AgentAssetRevision, 'assetKind' | 'assetKey'>
   ): string {
-    return revision.assetKind === 'memory_index'
-      ? MEMORY_INDEX_KEY
-      : memoryTopicKeyFromAssetKey(revision.assetKey)
+    if (revision.assetKind === 'memory_index') {
+      return MEMORY_INDEX_KEY
+    }
+    return memoryTopicKeyFromAssetKey(revision.assetKey)
   }
 
   async isMemoryAssetForgotten(
@@ -79,6 +85,7 @@ export class GrowthAssetStore {
     if (revision.assetKind !== 'memory_index' && revision.assetKind !== 'memory_topic') {
       return false
     }
+
     const agent = this.resolveAgent(revision.agentId, revision.projectId)
     return this.memoryStore.isMemoryKeyForgotten(agent, this.memoryKeyForRevision(revision))
   }
@@ -87,6 +94,7 @@ export class GrowthAssetStore {
     revision: RecordAssetRevisionInput & { agentId: string; projectId: string | null }
   ): Promise<void> {
     const content = await this.readCurrentAssetContent(revision)
+
     if (
       content !== revision.beforeContent ||
       (revision.beforeScopeSummary != null &&
@@ -111,10 +119,14 @@ export class GrowthAssetStore {
     revision: Pick<AgentAssetRevision, 'assetKind' | 'assetKey' | 'agentId' | 'projectId'>
   ): Promise<string | null> {
     if (revision.assetKind === 'domain_map') {
-      if (!revision.projectId) throw new Error('Domain map revision missing projectId')
+      if (!revision.projectId) {
+        throw new Error('Domain map revision missing projectId')
+      }
       return this.domainMapStore.readSnapshot(revision.projectId)
     }
+
     const agent = this.resolveAgent(revision.agentId, revision.projectId)
+
     switch (revision.assetKind) {
       case 'identity':
         return this.memoryStore.readIdentitySnapshot(agent)
@@ -134,6 +146,7 @@ export class GrowthAssetStore {
     if (revision.beforeContent !== revision.afterContent) {
       await this.writeAssetContent(revision, revision.afterContent, options)
     }
+
     if (revision.afterScopeSummary != null) {
       this.writeScopeSummary(revision.agentId, revision.afterScopeSummary)
     }
@@ -145,13 +158,20 @@ export class GrowthAssetStore {
     options?: GrowthAssetWriteOptions
   ): Promise<void> {
     if (revision.assetKind === 'domain_map') {
-      if (!revision.projectId)
+      if (!revision.projectId) {
         throw new Error(`Domain map revision ${revision.id} missing projectId`)
-      if (content === null) await this.domainMapStore.delete(revision.projectId)
-      else await this.domainMapStore.write(revision.projectId, content)
+      }
+      if (content === null) {
+        await this.domainMapStore.delete(revision.projectId)
+      } else {
+        await this.domainMapStore.write(revision.projectId, content)
+      }
       return
     }
+
     const agent = this.resolveAgent(revision.agentId, revision.projectId)
+    const writeOptions = options?.source !== undefined ? { source: options.source } : undefined
+
     if (content === null) {
       if (revision.assetKind === 'identity') {
         const dir = agentRootDir(this.paths, agent.scope, agent.id, agent.projectId)
@@ -163,14 +183,20 @@ export class GrowthAssetStore {
       } else {
         await this.skillStore.deleteSkill(agent, revision.assetKey)
       }
-    } else if (revision.assetKind === 'identity') {
+      return
+    }
+
+    if (revision.assetKind === 'identity') {
       await this.memoryStore.writeIdentity(agent, content)
     } else if (revision.assetKind === 'memory_index') {
-      await this.memoryStore.writeMemoryIndex(agent, content, { source: options?.source })
+      await this.memoryStore.writeMemoryIndex(agent, content, writeOptions)
     } else if (revision.assetKind === 'memory_topic') {
-      await this.memoryStore.writeTopicMemory(agent, this.memoryKeyForRevision(revision), content, {
-        source: options?.source
-      })
+      await this.memoryStore.writeTopicMemory(
+        agent,
+        this.memoryKeyForRevision(revision),
+        content,
+        writeOptions
+      )
     } else {
       await this.skillStore.writeSkill(agent, revision.assetKey, content)
     }

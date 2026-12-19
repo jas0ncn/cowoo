@@ -117,12 +117,14 @@ export class AgentGrowthStore extends GrowthEventStore {
     const revisions = this.listRevisionsForEvent(pending.id)
     const attempted: AgentAssetRevision[] = []
     const source = input.kind === 'distilled' || input.kind === 'memory_gc' ? 'distilled' : 'manual'
+
     try {
       for (const revision of revisions) {
         await this.assets.requireUnchangedAsset(revision)
         attempted.push(revision)
         await this.assets.writeAssetRevision(revision, { source })
       }
+
       if (finish) {
         withTransaction(this.db, () => {
           finish(pending)
@@ -133,6 +135,7 @@ export class AgentGrowthStore extends GrowthEventStore {
           .prepare('UPDATE agent_growth_events SET apply_owner_pid = NULL WHERE id = ?')
           .run(pending.id)
       }
+
       return pending
     } catch (error) {
       try {
@@ -142,6 +145,7 @@ export class AgentGrowthStore extends GrowthEventStore {
           cause: rollbackError
         })
       }
+
       throw error
     }
   }
@@ -156,8 +160,12 @@ export class AgentGrowthStore extends GrowthEventStore {
       'UPDATE agent_growth_events SET apply_owner_pid = ? WHERE id = ? AND apply_owner_pid = ?'
     )
     for (const { id, apply_owner_pid: owner } of pending) {
-      if (!processHasExited(owner)) continue
-      if (claim.run(process.pid, id, owner).changes === 0) continue
+      if (!processHasExited(owner)) {
+        continue
+      }
+      if (claim.run(process.pid, id, owner).changes === 0) {
+        continue
+      }
       await this.rollbackAssetChanges(id, this.listRevisionsForEvent(id))
     }
   }
@@ -167,13 +175,18 @@ export class AgentGrowthStore extends GrowthEventStore {
     revisions: readonly AgentAssetRevision[]
   ): Promise<void> {
     const errors: unknown[] = []
+
     for (const revision of revisions.toReversed()) {
       try {
-        if (await this.assets.isMemoryAssetForgotten(revision)) continue
+        if (await this.assets.isMemoryAssetForgotten(revision)) {
+          continue
+        }
+
         const current = await this.assets.readCurrentAssetContent(revision)
         if (current === revision.afterContent && current !== revision.beforeContent) {
           await this.assets.writeAssetContent(revision, revision.beforeContent)
         }
+
         if (
           revision.afterScopeSummary != null &&
           revision.beforeScopeSummary != null &&
@@ -185,7 +198,11 @@ export class AgentGrowthStore extends GrowthEventStore {
         errors.push(error)
       }
     }
-    if (errors.length > 0) throw new AggregateError(errors, 'Could not restore all pending assets')
+
+    if (errors.length > 0) {
+      throw new AggregateError(errors, 'Could not restore all pending assets')
+    }
+
     withTransaction(this.db, () => this.deletePendingEvent(eventId))
   }
 
@@ -208,11 +225,18 @@ export class AgentGrowthStore extends GrowthEventStore {
     options?: RevertGrowthEventInput
   ): Promise<RevertGrowthEventResult> {
     const event = this.getGrowthEvent(eventId)
-    if (!event) throw new Error(`Growth event not found: ${eventId}`)
-    if (event.revertedAt !== null) return { status: 'already_reverted', event }
+    if (!event) {
+      throw new Error(`Growth event not found: ${eventId}`)
+    }
+    if (event.revertedAt !== null) {
+      return { status: 'already_reverted', event }
+    }
 
     const revisions = this.listRevisionsForEvent(eventId).toReversed()
-    if (revisions.length === 0) throw new Error('Growth event has no available revisions')
+    if (revisions.length === 0) {
+      throw new Error('Growth event has no available revisions')
+    }
+
     const conflicts: RevertGrowthEventConflict[] = []
     const restore = new Map<string, RecordAssetRevisionInput>()
     let hasForgottenConflict = false
@@ -229,6 +253,7 @@ export class AgentGrowthStore extends GrowthEventStore {
         })
         continue
       }
+
       const key = JSON.stringify([assetKind, assetKey, agentId, projectId])
       const existing = restore.get(key)
       const currentContent = existing

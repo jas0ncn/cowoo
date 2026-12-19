@@ -91,18 +91,29 @@ function classifyFailure(
   defaultReason: 'read_error' | 'write_error'
 ): { outcome: 'rejected' | 'failed'; reason: AgentMemoryImportFailure['reason'] } {
   if (error instanceof UnsafeAgentMemoryError) {
-    if (error.message.includes('changed')) return { outcome: 'failed', reason: 'file_changed' }
+    if (error.message.includes('changed')) {
+      return { outcome: 'failed', reason: 'file_changed' }
+    }
     return { outcome: 'rejected', reason: 'unsafe_file' }
   }
+
   if (error instanceof MemoryError) {
-    if (error.status === 'invalid') return { outcome: 'rejected', reason: 'invalid' }
-    if (error.status === 'conflict') return { outcome: 'rejected', reason: 'conflict' }
-    if (error.status === 'forbidden') return { outcome: 'rejected', reason: 'forbidden' }
+    if (error.status === 'invalid') {
+      return { outcome: 'rejected', reason: 'invalid' }
+    }
+    if (error.status === 'conflict') {
+      return { outcome: 'rejected', reason: 'conflict' }
+    }
+    if (error.status === 'forbidden') {
+      return { outcome: 'rejected', reason: 'forbidden' }
+    }
     return { outcome: 'rejected', reason: 'not_found' }
   }
+
   if ((error as { name?: string } | undefined)?.name === 'ZodError') {
     return { outcome: 'rejected', reason: 'invalid' }
   }
+
   return { outcome: 'failed', reason: defaultReason }
 }
 
@@ -118,6 +129,7 @@ function listImportAgents(db: DatabaseSync): MemoryAgent[] {
     scope: MemoryAgent['scope']
     project_id: string | null
   }>
+
   return rows.map((row) => ({
     id: row.id,
     scope: row.scope,
@@ -134,7 +146,6 @@ export class AgentMemoryImporter {
 
   async run(): Promise<AgentMemoryImportReport> {
     const agents = listImportAgents(this.options.db)
-    this.options.log?.({ event: 'agent_memory_import_started', agents: agents.length })
     const failures: AgentMemoryImportFailure[] = []
     let imported = 0
     let skipped = 0
@@ -142,14 +153,20 @@ export class AgentMemoryImporter {
     let rejected = 0
     let failed = 0
 
+    this.options.log?.({ event: 'agent_memory_import_started', agents: agents.length })
+
     const reject = (
       agent: MemoryAgent,
       source: string,
       outcome: 'rejected' | 'failed',
       reason: AgentMemoryImportFailure['reason']
     ): void => {
-      if (outcome === 'rejected') rejected++
-      else failed++
+      if (outcome === 'rejected') {
+        rejected++
+      } else {
+        failed++
+      }
+
       failures.push({ agentId: agent.id, source, outcome, reason })
       this.options.log?.({
         event: 'agent_memory_import_source_failed',
@@ -161,7 +178,10 @@ export class AgentMemoryImporter {
     }
 
     for (const agent of agents) {
-      if (agent.id === WOO_AGENT_ID) continue
+      if (agent.id === WOO_AGENT_ID) {
+        continue
+      }
+
       const subject: MemorySubject = { ownerType: 'agent', ownerId: agent.id }
       const actor: MemoryWriter = { role: 'desktop', subject }
       let memoryDir: string
@@ -176,11 +196,14 @@ export class AgentMemoryImporter {
         )
         continue
       }
+
       let entries: Dirent[]
       try {
         entries = await readdir(memoryDir, { withFileTypes: true })
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          continue
+        }
         reject(agent, 'memory', 'failed', 'read_error')
         continue
       }
@@ -194,12 +217,14 @@ export class AgentMemoryImporter {
           skipped++
           return
         }
+
         try {
           const content = await readSafeAgentMemoryFile(file)
           if (content === null) {
             missing++
             return
           }
+
           pending.push({
             source,
             importKey,
@@ -211,11 +236,12 @@ export class AgentMemoryImporter {
           })
         } catch (error) {
           if (error instanceof UnsafeAgentMemoryError) {
+            const changed = error.message.includes('changed')
             reject(
               agent,
               source,
-              error.message.includes('changed') ? 'failed' : 'rejected',
-              error.message.includes('changed') ? 'file_changed' : 'unsafe_file'
+              changed ? 'failed' : 'rejected',
+              changed ? 'file_changed' : 'unsafe_file'
             )
           } else {
             reject(agent, source, 'failed', 'read_error')
@@ -234,6 +260,7 @@ export class AgentMemoryImporter {
         .map((entry) => entry.name.slice(0, -3))
         .filter((topic) => TOPIC_SLUG_PATTERN.test(topic))
         .toSorted()
+
       for (const topic of topicNames) {
         await collect(topic, join(memoryDir, `${topic}.md`), false)
       }
@@ -275,6 +302,7 @@ export class AgentMemoryImporter {
       failed,
       failures
     }
+
     this.options.log?.({
       event: 'agent_memory_import_finished',
       agentsConsidered: report.agentsConsidered,
@@ -284,6 +312,7 @@ export class AgentMemoryImporter {
       rejected: report.rejected,
       failed: report.failed
     })
+
     return report
   }
 }

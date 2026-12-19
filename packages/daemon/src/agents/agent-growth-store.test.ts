@@ -51,7 +51,9 @@ afterEach(() => {
   }
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
-    if (dir) rmSync(dir, { recursive: true, force: true })
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true })
+    }
   }
 })
 
