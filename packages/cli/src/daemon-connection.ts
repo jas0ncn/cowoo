@@ -15,7 +15,11 @@ const RUNTIME_CANDIDATES = ['daemon.json', 'daemon-dev.json'] as const
  */
 export function resolveDaemonConnection(env: NodeJS.ProcessEnv = process.env): CliConnection {
   const turnToken = env['COWOO_TURN_TOKEN']?.trim()
-  if (turnToken) {
+  if (turnToken !== undefined) {
+    if (!turnToken) {
+      throw new CliAuthError('Empty Cowoo turn credentials.')
+    }
+
     const baseUrl = env['COWOO_DAEMON_URL']?.trim().replace(/\/+$/, '')
     if (!baseUrl) {
       throw new CliAuthError(

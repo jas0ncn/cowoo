@@ -563,3 +563,31 @@ describe('@cowoo/cli', () => {
     )
   })
 })
+
+it('never falls back to operator capabilities for empty or rejected turn credentials', async () => {
+  expect(() =>
+    resolveDaemonConnection({
+      COWOO_TURN_TOKEN: ' ',
+      COWOO_DAEMON_URL: 'http://localhost',
+      COWOO_DAEMON_TOKEN: 'operator'
+    })
+  ).toThrow(CliAuthError)
+  for (const args of [['--help'], ['project', '--help']]) {
+    let output = ''
+    const code = await runCowooCli(
+      args,
+      {
+        stdout: (s) => {
+          output += s
+        },
+        stderr: () => {}
+      },
+      {
+        connection: { baseUrl: 'http://localhost', token: 'expired', mode: 'agent_turn' },
+        fetchImpl: async () => new Response(null, { status: 403 })
+      }
+    )
+    expect(code).toBe(CLI_EXIT_CODES.unauthorized)
+    expect(output).toBe('')
+  }
+})
