@@ -22,30 +22,38 @@ function operation<Name extends string>(
   }
 }
 
-export const WOO_PLAN_OPERATIONS = (['follow_up', 'reminder'] as const).flatMap((kind) =>
-  WooPlanVerbs.map((verb) => {
-    const domain = kind.replace('_', '-')
-    const read = ['list', 'get', 'history'].includes(verb)
-    return {
-      ...operation(
-        `plan_${kind}_${verb}` as const,
-        domain + ' ' + verb,
-        'plans/' + domain + '/' + verb,
-        read ? 'read' : 'mutate',
-        `${verb} Woo ${domain} items.` +
-          (read
-            ? ''
-            : verb === 'create'
-              ? ' Reuse operationKey on retry. Times are Unix milliseconds.'
-              : ' Provide the current revision.')
-      ),
-      kind,
-      action: verb
-    }
-  })
+export const WOO_PLAN_OPERATIONS = (['follow_up', 'reminder', 'briefing'] as const).flatMap(
+  (kind) =>
+    WooPlanVerbs.map((verb) => {
+      const domain = kind.replace('_', '-')
+      const read = ['list', 'get', 'history'].includes(verb)
+      return {
+        ...operation(
+          `plan_${kind}_${verb}` as const,
+          domain + ' ' + verb,
+          'plans/' + domain + '/' + verb,
+          read ? 'read' : 'mutate',
+          `${verb} Woo ${domain} items.` +
+            (read
+              ? ''
+              : verb === 'create'
+                ? ' Reuse operationKey on retry. Times are Unix milliseconds.'
+                : ' Provide the current revision.')
+        ),
+        kind,
+        action: verb
+      }
+    })
 )
 export const WOO_OPERATIONS = [
   ...WOO_PLAN_OPERATIONS,
+  operation(
+    'plan_preview',
+    'briefing preview',
+    'plans/briefing/preview',
+    'read',
+    'Preview the live briefing evidence without sending or changing the schedule.'
+  ),
   operation(
     'woo_work_overview',
     'work overview',

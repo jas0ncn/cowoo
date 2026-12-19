@@ -6,7 +6,8 @@ import { WOO_STORAGE_PROJECT_ID, isWooScope } from './woo-identity.js'
 import { PrivateInquiryStore } from './private-inquiry-store.js'
 import { isProjectManager } from '../mcp/cowoo-mcp-caller.js'
 
-export type WooRole = 'owner' | 'report' | 'patrol' | 'recipient' | 'manager'
+export const briefingTurns = new WeakMap<DatabaseSync, string>()
+export type WooRole = 'briefing' | 'owner' | 'report' | 'patrol' | 'recipient' | 'manager'
 
 export function wooRole(db: DatabaseSync, caller: TurnCallerContext): WooRole | undefined {
   if (isWooScope(caller)) {
@@ -23,6 +24,7 @@ export function wooRole(db: DatabaseSync, caller: TurnCallerContext): WooRole | 
       WHERE m.id = ? AND m.thread_id=? AND m.sender_agent_id=? AND m.sender_type='agent' AND m.status='streaming'`)
       .get(caller.sourceMessageId, caller.threadId, caller.agentId)
     if (!row) return
+    if (briefingTurns.get(db) === caller.sourceMessageId) return 'briefing'
     if (!row.state) return row.turn_anchor ? 'patrol' : undefined
     if (row.state !== 'running') return
     if (row.source_message_id) return 'report'
@@ -79,7 +81,10 @@ const audiences: Record<Exclude<WooOperationName, `plan_${string}`>, readonly Wo
 
 export function canUseWooAction(role: WooRole | undefined, action: string): boolean {
   if (action.startsWith('plan_'))
-    return role === 'owner' && WOO_PLAN_OPERATIONS.some((op) => op.name === action)
+    return (
+      role === 'owner' &&
+      (action === 'plan_preview' || WOO_PLAN_OPERATIONS.some((op) => op.name === action))
+    )
   return Boolean(
     role &&
     Object.hasOwn(audiences, action) &&

@@ -1,4 +1,5 @@
 import { WooPlanRevision, WooPlanCreate, WOO_OPERATIONS } from '@cowoo/shared'
+import { briefingPreview } from './briefing-service.js'
 import { z } from 'zod'
 import type { PlanStore } from './plan-store.js'
 import type { FollowUpPatrol } from '../follow-ups/follow-up-patrol.js'
@@ -20,6 +21,7 @@ const observe = z.strictObject({
   title: z.string().trim().min(1).max(160)
 })
 const inputs = {
+  plan_preview: WooPlanRevision.pick({ id: true }),
   woo_track_progress: progress,
   woo_check_progress: WooPlanRevision,
   woo_observe: observe,
@@ -47,6 +49,11 @@ export async function runPatrolAction(
   args: unknown
 ) {
   const now = store.now()
+  if (name === 'plan_preview') {
+    const item = store.get(inputs.plan_preview.parse(args).id)
+    if (item.kind !== 'briefing') throw new Error('Expected briefing.')
+    return briefingPreview(store, item)
+  }
   if (name === 'woo_patrol_status') return patrol.status()
   if (name === 'woo_patrol_history') return patrol.history()
   if (name === 'woo_patrol_run') return patrol.requestCheck()

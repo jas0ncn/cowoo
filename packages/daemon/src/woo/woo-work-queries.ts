@@ -30,9 +30,12 @@ export function overviewWooWork(db: DatabaseSync, input: WooWorkOverview) {
     t.title, t.status, t.updated_at AS updatedAt, p.manager_agent_id AS managerAgentId
     ${filter} ORDER BY t.updated_at DESC, t.id LIMIT $limit OFFSET $offset`)
     .all({ ...params, limit: limit + 1, offset })
-  const threads = rows
-    .slice(0, limit)
-    .map((row) => ({ ...row, link: formatThreadLink(String(row.projectId), String(row.threadId)) }))
+  const threads = rows.slice(0, limit).map((row) => ({
+    ...row,
+    projectId: String(row.projectId),
+    threadId: String(row.threadId),
+    link: formatThreadLink(String(row.projectId), String(row.threadId))
+  }))
   return { totals, threads, nextOffset: rows.length > limit ? offset + limit : null }
 }
 

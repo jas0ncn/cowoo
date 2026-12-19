@@ -857,3 +857,5 @@ Open items live in SQLite. `follow-up-state.json` in `<root>/woo/` stores only c
 Private reminders, follow-ups and briefing subscriptions share a SQLite lifecycle in `woo_plans`. Each row has a stable ID, revision, occurrence anchor, time zone and optional validated project, task, agent and dispatch links. Creation is idempotent per source request and operation key. Changes and the corresponding `woo_plan_events` entry commit together. Terminal items reject stale writes. `woo_notifications` records delivered occurrences. No legacy follow-up file is imported.
 
 Reminder timers run independently of model availability and daily review. A transaction stores each visible Woo message, delivery receipt and schedule advance. Catch-up coalesces overdue repetitions. Recurrences keep the original local calendar anchor, clamp short months and shift nonexistent DST times forward.
+
+Scheduled briefings use a private internal turn with a bounded snapshot of visible task evidence and no Woo mutation grants. Subscription edits invalidate pending output. Two retries precede a deterministic fallback. Delivery and calendar advancement share the same transaction as reminders.

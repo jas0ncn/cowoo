@@ -59,7 +59,7 @@ export const WOO_COMMANDS: readonly CliCommandSpec[] = [
       const page = overview || dispatches || name === 'woo_match_agents'
       const flags: Record<string, { type: 'string'; description: string }> = {}
 
-      if (takesId && !['get', 'history'].includes(verb)) {
+      if (takesId && !['get', 'history', 'preview'].includes(verb)) {
         flags.revision = flag('Current item revision.')
       }
 

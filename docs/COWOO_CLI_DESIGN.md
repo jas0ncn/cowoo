@@ -371,3 +371,5 @@ Replace verbose per-tool MCP instructions in `packages/daemon/src/coordinator/tu
 ### Private schedules
 
 In an active owner Woo turn use `cowoo reminder create --stdin` with `{"title":"Review release","operationKey":"release","dueAt":1893492000000,"timeZone":"UTC"}`. Use `cowoo follow-up create --stdin` for progress tracking. Both domains support list, get, history, update, pause, resume, cancel, complete and snooze. Example: `cowoo reminder snooze <id> --revision 1 --until 1893495600000`. Updates accept a partial `changes` object. Inspect schemas with `cowoo woo list reminder create`. Each action uses its own POST route under `/api/woo/plans/<domain>/<verb>`.
+
+Briefings are opt-in. Use `cowoo briefing create --stdin` with the same time fields, an optional projectId and a description specifying audience-private focus. `cowoo briefing preview <id>` returns the live evidence snapshot without sending anything. `cowoo patrol status`, `patrol history` and `patrol run` inspect or request incremental review. Patrol-only `follow-up inquire` accepts an item ID and revision, never arbitrary text or recipients.

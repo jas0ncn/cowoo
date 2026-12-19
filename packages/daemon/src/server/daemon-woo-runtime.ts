@@ -1,5 +1,6 @@
 import { registerPlanRoutes } from './daemon-woo-plan-routes.js'
 import { PlanStore } from '../woo/planner/plan-store.js'
+import { BriefingService } from '../woo/planner/briefing-service.js'
 import { ReminderService } from '../woo/planner/reminder-service.js'
 import { WOO_AGENT_ID, WOO_THREAD_ID } from '@cowoo/shared'
 import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-routes.js'
@@ -67,6 +68,7 @@ export async function createDaemonWooRuntime({
     wooSettingsStore.get()
   )
   const plans = new PlanStore(db)
+  const briefings = new BriefingService(plans, wooSession, broadcast)
   const reminders = new ReminderService(plans, broadcast)
   await importOwnerProfile(db, paths)
   const userProfileStore = new UserProfileStore(db)
@@ -144,6 +146,7 @@ export async function createDaemonWooRuntime({
       planner: {
         store: plans,
         changed: () => {
+          briefings.reschedule()
           reminders.reschedule()
           followUpService.reschedule()
         }
@@ -175,6 +178,7 @@ export async function createDaemonWooRuntime({
       )
       registerWooSessionRoutes(app, db, wooSession, runner, privateInquiries)
       registerPlanRoutes(app, plans, () => {
+        briefings.reschedule()
         reminders.reschedule()
         followUpService.reschedule()
       })
@@ -186,12 +190,14 @@ export async function createDaemonWooRuntime({
     start() {
       wooSession.recover()
       privateInquiries.recover()
+      briefings.start()
       reminders.start()
       followUpService.start()
     },
     deliver: () => wooDirectDelivery.deliver(),
     stopDelivery: () => wooDirectDelivery.stop(),
     stop() {
+      briefings.stop()
       reminders.stop()
       followUpService.stop()
       wooSession.dispose()
