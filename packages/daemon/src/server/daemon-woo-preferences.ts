@@ -1,13 +1,13 @@
 import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import { UpdateWooPreferencesSchema } from '@cowoo/shared'
-import { readWooPreferences } from '../chief/woo-preferences.js'
-import { containsCredential } from '../chief/profile-file-access.js'
+import { readWooPreferences } from '../woo/woo-preferences.js'
+import { containsCredential } from '../woo/profile-file-access.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 
 export function registerWooPreferences(app: Hono, db: DatabaseSync) {
-  app.get('/api/chief/preferences', (c) => c.json(readWooPreferences(db)))
-  app.put('/api/chief/preferences', async (c) => {
+  app.get('/api/woo/preferences', (c) => c.json(readWooPreferences(db)))
+  app.put('/api/woo/preferences', async (c) => {
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
     const parsed = UpdateWooPreferencesSchema.safeParse(body.data)

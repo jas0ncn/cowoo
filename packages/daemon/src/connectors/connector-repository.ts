@@ -1,8 +1,8 @@
 import type { NativeApprovalRecord } from './connector-native-group-approvals.js'
 import { ConnectorNativeGroupAccessStore } from './connector-native-group-access-store.js'
 import {
-  isVerifiedChiefBotAccount,
-  type ChiefDirectOwner,
+  isVerifiedWooBotAccount,
+  type WooDirectOwner,
   type ConnectorProviderId,
   type ConnectorProviderOverview,
   type ConnectorProviderSettings
@@ -65,7 +65,7 @@ export class ConnectorRepository {
     this.bots.updateBotState(...a)
   deleteBot = (id: string) => this.bots.deleteBot(id)
 
-  canSelectChiefDirectOwner(provider: ConnectorProviderId, owner: ChiefDirectOwner): boolean {
+  canSelectWooDirectOwner(provider: ConnectorProviderId, owner: WooDirectOwner): boolean {
     const bot = this.getGlobalBot(provider)
     if (!bot?.enabled || bot.id !== owner.botId || bot.externalAppId !== owner.appId) return false
     const { enabled, allowlist } = this.ensureProvider(provider)
@@ -75,7 +75,7 @@ export class ConnectorRepository {
         (entry) =>
           entry.id === owner.id &&
           entry.idType === owner.idType &&
-          isVerifiedChiefBotAccount(entry, bot.externalAppId)
+          isVerifiedWooBotAccount(entry, bot.externalAppId)
       )
     )
   }

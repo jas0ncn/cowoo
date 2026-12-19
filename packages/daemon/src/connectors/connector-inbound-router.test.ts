@@ -10,9 +10,9 @@ import {
 } from '@cowoo/connector'
 import { FeishuApiError } from '@cowoo/connector'
 import {
-  CHIEF_AGENT_ID,
-  CHIEF_THREAD_ID,
-  type ChiefDirectOwner,
+  WOO_AGENT_ID,
+  WOO_THREAD_ID,
+  type WooDirectOwner,
   type PendingAskUserInteraction
 } from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -25,14 +25,14 @@ import {
   insertMessageRow,
   listThreadMessagesFromDb
 } from '../chat/messages/thread-message-store.js'
-import { ChiefSessionService } from '../chief/chief-session.js'
+import { WooSessionService } from '../woo/woo-session.js'
 import { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { resolveThreadAttachmentPath } from '../workspace/thread-attachments.js'
 import { ConnectorInboundRouter } from './connector-inbound-router.js'
 import { ConnectorRepository } from './connector-repository.js'
-import { ConnectorChiefDirect, type ChiefDirectBridge } from './connector-chief-direct.js'
+import { ConnectorWooDirect, type WooDirectBridge } from './connector-woo-direct.js'
 
 const tempDirs: string[] = []
 
@@ -46,7 +46,7 @@ const getBotCredentials = async (bot: { externalAppId: string }) => ({
   domain: 'feishu' as const
 })
 
-function setupHarness(initialNow = 1_700_000_000_000, enableChiefDirect = false) {
+function setupHarness(initialNow = 1_700_000_000_000, enableWooDirect = false) {
   const dir = mkdtempSync(join(tmpdir(), 'cowoo-inbound-'))
   tempDirs.push(dir)
   const repoPath = join(dir, 'repo')
@@ -91,7 +91,7 @@ function setupHarness(initialNow = 1_700_000_000_000, enableChiefDirect = false)
     agentId: null,
     defaultProjectId: null,
     externalAppId: 'cli_default',
-    botName: 'Cowoo Chief',
+    botName: 'Woo',
     botOpenId: 'ou_bot_default',
     domain: 'feishu',
     secretCiphertext: 'v1:x',
@@ -161,10 +161,10 @@ function setupHarness(initialNow = 1_700_000_000_000, enableChiefDirect = false)
     downloadResource
   } as unknown as ConnectorProviderAdapter
 
-  let chiefOwner: ChiefDirectOwner | null = null
-  const submitChiefMessage = vi.fn<ChiefDirectBridge['submitMessage']>()
-  const chiefDirect = enableChiefDirect
-    ? new ConnectorChiefDirect(
+  let wooOwner: WooDirectOwner | null = null
+  const submitWooMessage = vi.fn<WooDirectBridge['submitMessage']>()
+  const wooDirect = enableWooDirect
+    ? new ConnectorWooDirect(
         {
           db: database.db,
           paths,
@@ -172,11 +172,11 @@ function setupHarness(initialNow = 1_700_000_000_000, enableChiefDirect = false)
           getAdapter: () => mockAdapter,
           getBotCredentials
         },
-        { getOwner: () => chiefOwner, submitMessage: submitChiefMessage }
+        { getOwner: () => wooOwner, submitMessage: submitWooMessage }
       )
     : undefined
   const router = new ConnectorInboundRouter({
-    chiefDirect,
+    wooDirect,
     db: database.db,
     getActiveTurnOrigin: () => ({
       provider: 'feishu',
@@ -240,11 +240,11 @@ function setupHarness(initialNow = 1_700_000_000_000, enableChiefDirect = false)
     defaultBot,
     otherProjectBot,
     router,
-    chiefDirect,
-    setChiefOwner: (owner: ChiefDirectOwner | null) => {
-      chiefOwner = owner
+    wooDirect,
+    setWooOwner: (owner: WooDirectOwner | null) => {
+      wooOwner = owner
     },
-    submitChiefMessage,
+    submitWooMessage,
     mockSendCard,
     resolveMessageContent,
     downloadResource,
@@ -315,7 +315,7 @@ describe('connector-inbound-router', () => {
     expect(h.sendUserMessage).not.toHaveBeenCalled()
     expect(h.sentCards).toHaveLength(0)
 
-    // 6-digit pairing code DM to Chief Bot adds union_id to allowlist.
+    // 6-digit pairing code DM to Woo Bot adds union_id to allowlist.
     await h.router.handleInboundMessage(
       h.baseMsg({
         messageId: 'om_pair_1',
@@ -334,7 +334,7 @@ describe('connector-inbound-router', () => {
     )
     expect(h.repository.listProjectThreads(h.project.id)).toEqual(threadsBefore)
     expect(h.sendUserMessage).not.toHaveBeenCalled()
-    expect(h.sentCards.at(-1)?.cardJson).toContain('Cowoo Chief Bot')
+    expect(h.sentCards.at(-1)?.cardJson).toContain('Woo Bot')
     expect(h.sentCards.at(-1)?.cardJson).toContain('[Cowoo] alpha')
     expect(h.sentCards.at(-1)?.cardJson).toContain('Agent Bot')
 
@@ -361,7 +361,7 @@ describe('connector-inbound-router', () => {
     h.database.close()
   })
 
-  it('routes new Chief topics to the Lead despite a name collision and continues the explicitly addressed agent', async () => {
+  it('routes new Woo topics to the Lead despite a name collision and continues the explicitly addressed agent', async () => {
     const h = setupHarness()
     h.connectorRepo.upsertAllowlistEntry('feishu', {
       id: 'on_owner',
@@ -371,7 +371,7 @@ describe('connector-inbound-router', () => {
     h.repository.createAgent({
       scope: 'project',
       projectId: h.project.id,
-      name: 'Cowoo Chief',
+      name: 'Woo',
       engine: 'claude',
       model: null,
       config: {}
@@ -395,13 +395,13 @@ describe('connector-inbound-router', () => {
       creatingBotId: h.defaultBot.id,
       warning: null
     })
-    const chief = { openId: h.defaultBot.botOpenId, name: 'Cowoo Chief', key: '@_user_1' }
+    const woo = { openId: h.defaultBot.botOpenId, name: 'Woo', key: '@_user_1' }
     await h.router.handleInboundMessage(
       h.baseMsg({
         messageId: 'om_topic',
         threadId: 'omt_topic',
-        text: '@Cowoo Chief start',
-        mentions: [chief]
+        text: '@Woo start',
+        mentions: [woo]
       })
     )
     const thread = h.connectorRepo.getThreadLinkByExternalKey(
@@ -435,8 +435,8 @@ describe('connector-inbound-router', () => {
     await h.router.handleInboundMessage(
       h.baseMsg({
         threadId: 'omt_topic',
-        text: '@Cowoo Chief continue',
-        mentions: [chief]
+        text: '@Woo continue',
+        mentions: [woo]
       })
     )
     expect(h.sendUserMessage).toHaveBeenLastCalledWith(
@@ -473,8 +473,8 @@ describe('connector-inbound-router', () => {
       warning: null
     })
     const message = {
-      text: '@Cowoo Chief continue',
-      mentions: [{ openId: h.defaultBot.botOpenId, name: 'Cowoo Chief', key: '@_user_1' }]
+      text: '@Woo continue',
+      mentions: [{ openId: h.defaultBot.botOpenId, name: 'Woo', key: '@_user_1' }]
     }
     await h.router.handleInboundMessage(h.baseMsg(message))
     expect(h.sendUserMessage).toHaveBeenLastCalledWith(
@@ -1018,7 +1018,7 @@ describe('native Feishu groups', () => {
     const groupMessage = createUserMessage(preview.thread_id, preview.agent_id, 'Native group')
     insertMessageRow(db, groupMessage)
     expect(
-      db.prepare('SELECT 1 FROM chief_work_changes WHERE thread_id = ?').get(preview.thread_id)
+      db.prepare('SELECT 1 FROM woo_work_changes WHERE thread_id = ?').get(preview.thread_id)
     ).toBeUndefined()
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   })
@@ -1071,7 +1071,7 @@ describe('native Feishu groups', () => {
   })
 })
 
-function setupChiefDirectHarness() {
+function setupWooDirectHarness() {
   const h = setupHarness(undefined, true)
   const owner = {
     botId: h.defaultBot.id,
@@ -1090,13 +1090,13 @@ function setupChiefDirectHarness() {
     h.connectorRepo.upsertAllowlistEntry('feishu', {
       ...owner,
       source: 'qr_scan',
-      verifiedChiefAppId: owner.appId
+      verifiedWooAppId: owner.appId
     })
   const persistTurn = (origin?: Parameters<typeof createUserMessage>[7], internal = false) => {
     const db = h.database.db
     const request = createUserMessage(
-      CHIEF_THREAD_ID,
-      CHIEF_AGENT_ID,
+      WOO_THREAD_ID,
+      WOO_AGENT_ID,
       'Check the release',
       Date.now(),
       [],
@@ -1105,7 +1105,7 @@ function setupChiefDirectHarness() {
       origin
     )
     const response = {
-      ...createStreamingAgentMessage(CHIEF_THREAD_ID, CHIEF_AGENT_ID),
+      ...createStreamingAgentMessage(WOO_THREAD_ID, WOO_AGENT_ID),
       status: 'done' as const,
       turnAnchor: internal,
       replyToMessageId: request.id,
@@ -1113,7 +1113,7 @@ function setupChiefDirectHarness() {
     }
     insertMessageRow(db, request)
     insertMessageRow(db, response)
-    db.prepare(`INSERT INTO chief_turns
+    db.prepare(`INSERT INTO woo_turns
       (id, request_message_id, response_message_id, source_message_id, state)
       VALUES (?, ?, ?, ?, 'finished')`).run(
       response.id,
@@ -1123,12 +1123,12 @@ function setupChiefDirectHarness() {
     )
     return { request, response }
   }
-  return { ...h, owner, dm, verify, persistTurn, chiefDirect: h.chiefDirect! }
+  return { ...h, owner, dm, verify, persistTurn, wooDirect: h.wooDirect! }
 }
 
-describe('Chief Bot private Feishu connector', () => {
-  it('submits Feishu text, files, and quotes to the same persisted Chief session used by Desktop', async () => {
-    const h = setupChiefDirectHarness()
+describe('Woo Bot private Feishu connector', () => {
+  it('submits Feishu text, files, and quotes to the same persisted Woo session used by Desktop', async () => {
+    const h = setupWooDirectHarness()
     const db = h.database.db
     const broadcast = vi.fn()
     const runner = new ThreadTurnRunner({
@@ -1142,23 +1142,23 @@ describe('Chief Bot private Feishu connector', () => {
       turnMcpCredentials: new TurnMcpCredentials()
     })
     vi.spyOn(runner, 'hasActiveTurnsInThread').mockReturnValue(true)
-    const chief = new ChiefSessionService(db, h.paths, runner, broadcast, () => ({
+    const woo = new WooSessionService(db, h.paths, runner, broadcast, () => ({
       engine: 'claude',
       model: null,
       permissionMode: 'ask',
       reasoning: null
     }))
-    h.submitChiefMessage.mockImplementation(({ origin, replyToMessageId, ...input }) => {
-      chief.send(input, origin, replyToMessageId)
+    h.submitWooMessage.mockImplementation(({ origin, replyToMessageId, ...input }) => {
+      woo.send(input, origin, replyToMessageId)
     })
     h.verify()
-    h.setChiefOwner(h.owner)
+    h.setWooOwner(h.owner)
     h.downloadResource.mockResolvedValue({
       bytes: Buffer.from('Release notes'),
       fileName: 'release.txt',
       mimeType: 'text/plain'
     })
-    const desktop = chief.send({ content: 'Review the release' })!
+    const desktop = woo.send({ content: 'Review the release' })!
     const first = h.dm({
       attachments: [{ kind: 'file', fileKey: 'file_release', fileName: 'release.txt' }]
     })
@@ -1174,11 +1174,11 @@ describe('Chief Bot private Feishu connector', () => {
     const [, original, followup] = messages
     expect(original!.origin).toMatchObject({
       externalMessageId: first.messageId,
-      chiefDirectOwner: h.owner
+      wooDirectOwner: h.owner
     })
     expect(
       readFileSync(
-        resolveThreadAttachmentPath(h.paths, CHIEF_THREAD_ID, original!.attachments![0]!.id),
+        resolveThreadAttachmentPath(h.paths, WOO_THREAD_ID, original!.attachments![0]!.id),
         'utf8'
       )
     ).toBe('Release notes')
@@ -1186,26 +1186,26 @@ describe('Chief Bot private Feishu connector', () => {
       replyToMessageId: original!.id,
       quote: { scope: 'message', sourceMessageId: original!.id }
     })
-    expect(
-      db.prepare("SELECT COUNT(*) AS n FROM chief_turns WHERE state = 'queued'").get()?.n
-    ).toBe(3)
+    expect(db.prepare("SELECT COUNT(*) AS n FROM woo_turns WHERE state = 'queued'").get()?.n).toBe(
+      3
+    )
   })
 
   it('requires a verified, explicitly selected owner and handles pairing before submitting messages', async () => {
-    const h = setupChiefDirectHarness()
+    const h = setupWooDirectHarness()
     h.verify()
     await h.router.handleInboundMessage(h.dm())
     expect(h.sentCards.at(-1)?.cardJson).toContain('verify your account')
-    expect(h.submitChiefMessage).not.toHaveBeenCalled()
+    expect(h.submitWooMessage).not.toHaveBeenCalled()
 
-    h.setChiefOwner(h.owner)
+    h.setWooOwner(h.owner)
     h.connectorRepo.upsertAllowlistEntry('feishu', { ...h.owner, source: 'manual' })
     await h.router.handleInboundMessage(h.dm())
-    expect(h.submitChiefMessage).not.toHaveBeenCalled()
+    expect(h.submitWooMessage).not.toHaveBeenCalled()
 
     await h.router.handleInboundMessage(h.dm({ text: '654321' }))
     expect(h.connectorRepo.ensureProvider('feishu').allowlist[0]?.source).toBe('pairing_code')
-    expect(h.submitChiefMessage).not.toHaveBeenCalled()
+    expect(h.submitWooMessage).not.toHaveBeenCalled()
 
     h.connectorRepo.upsertAllowlistEntry('feishu', {
       id: 'on_other',
@@ -1214,18 +1214,18 @@ describe('Chief Bot private Feishu connector', () => {
     })
     await h.router.handleInboundMessage(h.dm({ senderUnionId: 'on_other' }))
     await h.router.handleInboundMessage(h.dm({ senderType: 'unknown' }))
-    h.setChiefOwner({ ...h.owner, appId: 'cli_replaced' })
+    h.setWooOwner({ ...h.owner, appId: 'cli_replaced' })
     await h.router.handleInboundMessage(h.dm())
-    expect(h.submitChiefMessage).not.toHaveBeenCalled()
+    expect(h.submitWooMessage).not.toHaveBeenCalled()
     expect(h.sendUserMessage).not.toHaveBeenCalled()
 
-    h.setChiefOwner(h.owner)
+    h.setWooOwner(h.owner)
     const message = h.dm()
     await Promise.all([
       h.router.handleInboundMessage(message),
       h.router.handleInboundMessage(message)
     ])
-    expect(h.submitChiefMessage).toHaveBeenCalledExactlyOnceWith({
+    expect(h.submitWooMessage).toHaveBeenCalledExactlyOnceWith({
       content: message.text,
       attachments: [],
       replyToMessageId: undefined,
@@ -1234,55 +1234,55 @@ describe('Chief Bot private Feishu connector', () => {
         senderTrustTier: 'owner',
         externalChatId: message.chatId,
         externalMessageId: message.messageId,
-        chiefDirectOwner: h.owner
+        wooDirectOwner: h.owner
       }
     })
     await h.router.handleInboundMessage(h.dm({ text: '/allow-session' }))
     expect(h.sentCards.at(-1)?.cardJson).toContain('Use Cowoo Desktop')
-    expect(h.submitChiefMessage).toHaveBeenCalledTimes(1)
+    expect(h.submitWooMessage).toHaveBeenCalledTimes(1)
   })
 
   it('echoes the linked reply once and resolves quotes to the stored Cowoo message', async () => {
-    const h = setupChiefDirectHarness()
+    const h = setupWooDirectHarness()
     h.verify()
-    h.setChiefOwner(h.owner)
+    h.setWooOwner(h.owner)
     const remoteRequest = h.dm()
     await h.router.handleInboundMessage(remoteRequest)
-    const origin = h.submitChiefMessage.mock.calls[0]![0].origin
+    const origin = h.submitWooMessage.mock.calls[0]![0].origin
     const { request, response } = h.persistTurn(origin)
     const internal = h.persistTurn(origin, true)
     const desktop = h.persistTurn()
     const otherRemoteRequest = h.dm()
     await h.router.handleInboundMessage(otherRemoteRequest)
-    const otherRemote = h.persistTurn(h.submitChiefMessage.mock.calls[1]![0].origin)
+    const otherRemote = h.persistTurn(h.submitWooMessage.mock.calls[1]![0].origin)
 
-    expect(await h.chiefDirect.reply(internal.request.id, internal.response.id)).toBe(false)
-    expect(await h.chiefDirect.reply(desktop.request.id, desktop.response.id)).toBe(false)
-    expect(await h.chiefDirect.reply(otherRemote.request.id, response.id)).toBe(false)
-    expect(await h.chiefDirect.reply(request.id, otherRemote.response.id)).toBe(false)
+    expect(await h.wooDirect.reply(internal.request.id, internal.response.id)).toBe(false)
+    expect(await h.wooDirect.reply(desktop.request.id, desktop.response.id)).toBe(false)
+    expect(await h.wooDirect.reply(otherRemote.request.id, response.id)).toBe(false)
+    expect(await h.wooDirect.reply(request.id, otherRemote.response.id)).toBe(false)
     expect(h.mockSendCard).not.toHaveBeenCalled()
 
     const setResponseAnchor = h.database.db.prepare(
       'UPDATE messages SET turn_anchor = ? WHERE id = ?'
     )
     setResponseAnchor.run(1, response.id)
-    expect(await h.chiefDirect.reply(request.id, response.id)).toBe(false)
+    expect(await h.wooDirect.reply(request.id, response.id)).toBe(false)
     setResponseAnchor.run(0, response.id)
 
     expect(
       await Promise.all([
-        h.chiefDirect.reply(request.id, response.id),
-        h.chiefDirect.reply(request.id, response.id)
+        h.wooDirect.reply(request.id, response.id),
+        h.wooDirect.reply(request.id, response.id)
       ])
     ).toEqual([true, true])
-    expect(await h.chiefDirect.reply(request.id, response.id)).toBe(true)
-    expect(await h.chiefDirect.reply(otherRemote.request.id, response.id)).toBe(false)
+    expect(await h.wooDirect.reply(request.id, response.id)).toBe(true)
+    expect(await h.wooDirect.reply(otherRemote.request.id, response.id)).toBe(false)
     expect(h.mockSendCard).toHaveBeenCalledTimes(1)
     expect(
       h.database.db
         .prepare(`SELECT external_message_id, cowoo_message_id
         FROM connector_outbound_messages WHERE thread_id = ?`)
-        .all(CHIEF_THREAD_ID)
+        .all(WOO_THREAD_ID)
     ).toEqual([{ external_message_id: 'om_out_1', cowoo_message_id: response.id }])
     expect(h.mockSendCard.mock.calls[0]?.[1]).toMatchObject({
       receiveId: remoteRequest.chatId,
@@ -1292,9 +1292,9 @@ describe('Chief Bot private Feishu connector', () => {
 
     h.connectorRepo.pruneOldRecords(Date.now() + 31 * 86_400_000)
     await h.router.handleInboundMessage(h.dm({ messageId: 'om_out_1' }))
-    expect(h.submitChiefMessage).toHaveBeenCalledTimes(2)
+    expect(h.submitWooMessage).toHaveBeenCalledTimes(2)
     await h.router.handleInboundMessage(h.dm({ parentId: 'om_out_1', text: 'What changed?' }))
-    expect(h.submitChiefMessage).toHaveBeenLastCalledWith(
+    expect(h.submitWooMessage).toHaveBeenLastCalledWith(
       expect.objectContaining({
         replyToMessageId: response.id,
         quote: {
@@ -1306,7 +1306,7 @@ describe('Chief Bot private Feishu connector', () => {
     )
     expect(h.resolveMessageContent).not.toHaveBeenCalled()
     await h.router.handleInboundMessage(h.dm({ parentId: remoteRequest.messageId }))
-    expect(h.submitChiefMessage).toHaveBeenLastCalledWith(
+    expect(h.submitWooMessage).toHaveBeenLastCalledWith(
       expect.objectContaining({
         replyToMessageId: request.id,
         quote: {
@@ -1318,13 +1318,13 @@ describe('Chief Bot private Feishu connector', () => {
     )
     await h.router.handleInboundMessage(h.dm({ chatId: 'oc_unrelated_dm', parentId: 'om_out_1' }))
     expect(h.sentCards.at(-1)?.cardJson).toContain('could not identify')
-    expect(h.submitChiefMessage).toHaveBeenCalledTimes(4)
+    expect(h.submitWooMessage).toHaveBeenCalledTimes(4)
   })
 
   it('asks for context when the parent is unknown and accepts a Feishu quote from the same chat', async () => {
-    const h = setupChiefDirectHarness()
+    const h = setupWooDirectHarness()
     h.verify()
-    h.setChiefOwner(h.owner)
+    h.setWooOwner(h.owner)
     h.resolveMessageContent.mockResolvedValueOnce(null).mockResolvedValueOnce({
       messageId: 'om_parent',
       messageType: 'text',
@@ -1333,11 +1333,11 @@ describe('Chief Bot private Feishu connector', () => {
       attachments: []
     })
     await h.router.handleInboundMessage(h.dm({ parentId: 'om_parent' }))
-    expect(h.submitChiefMessage).not.toHaveBeenCalled()
+    expect(h.submitWooMessage).not.toHaveBeenCalled()
     expect(h.sentCards.at(-1)?.cardJson).toContain('could not identify')
 
     await h.router.handleInboundMessage(h.dm({ parentId: 'om_parent' }))
-    expect(h.submitChiefMessage).toHaveBeenCalledExactlyOnceWith(
+    expect(h.submitWooMessage).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         content: expect.stringContaining('> Previous release')
       })
@@ -1345,23 +1345,23 @@ describe('Chief Bot private Feishu connector', () => {
   })
 
   it('keeps a failed remote reply retryable and sends context if Feishu confirms the parent was recalled', async () => {
-    const h = setupChiefDirectHarness()
+    const h = setupWooDirectHarness()
     h.verify()
-    h.setChiefOwner(h.owner)
+    h.setWooOwner(h.owner)
     await h.router.handleInboundMessage(h.dm())
-    const { request, response } = h.persistTurn(h.submitChiefMessage.mock.calls[0]![0].origin)
+    const { request, response } = h.persistTurn(h.submitWooMessage.mock.calls[0]![0].origin)
 
     h.mockSendCard.mockRejectedValueOnce(new Error('Network unavailable'))
-    expect(await h.chiefDirect.reply(request.id, response.id)).toBe(false)
+    expect(await h.wooDirect.reply(request.id, response.id)).toBe(false)
     expect(h.mockSendCard).toHaveBeenCalledTimes(1)
 
     h.connectorRepo.removeAllowlistEntry('feishu', h.owner.id)
-    expect(await h.chiefDirect.reply(request.id, response.id)).toBe(false)
+    expect(await h.wooDirect.reply(request.id, response.id)).toBe(false)
     expect(h.mockSendCard).toHaveBeenCalledTimes(1)
     h.verify()
 
     h.mockSendCard.mockRejectedValueOnce(new FeishuApiError('Message recalled', { code: 230011 }))
-    expect(await h.chiefDirect.reply(request.id, response.id)).toBe(true)
+    expect(await h.wooDirect.reply(request.id, response.id)).toBe(true)
     expect(h.mockSendCard).toHaveBeenCalledTimes(3)
     expect(h.mockSendCard.mock.calls[2]?.[1].replyToMessageId).toBeUndefined()
     expect(h.mockSendCard.mock.calls.every(([, card]) => card.idempotencyKey === response.id)).toBe(
@@ -1371,10 +1371,10 @@ describe('Chief Bot private Feishu connector', () => {
     expect(h.sentCards.at(-1)?.cardJson).toContain('Release checked.')
   })
 
-  it('preserves project group and dedicated Agent Bot routing when Chief DMs are enabled', async () => {
-    const h = setupChiefDirectHarness()
+  it('preserves project group and dedicated Agent Bot routing when Woo DMs are enabled', async () => {
+    const h = setupWooDirectHarness()
     h.verify()
-    h.setChiefOwner(h.owner)
+    h.setWooOwner(h.owner)
     h.connectorRepo.createBinding({
       provider: 'feishu',
       scope: 'project',
@@ -1394,6 +1394,6 @@ describe('Chief Bot private Feishu connector', () => {
     expect(h.sendUserMessage).toHaveBeenLastCalledWith(
       expect.objectContaining({ targetAgentId: h.otherProjectBot.agentId })
     )
-    expect(h.submitChiefMessage).not.toHaveBeenCalled()
+    expect(h.submitWooMessage).not.toHaveBeenCalled()
   })
 })

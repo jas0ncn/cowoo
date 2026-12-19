@@ -8,11 +8,11 @@ import type {
 
 export type ConnectorBotLinkTarget = Pick<ConnectorBotSummary, 'domain' | 'botOpenId'>
 
-export function resolveFeishuChiefMentionName(
-  chief: ConnectorBotSummary | null | undefined,
+export function resolveFeishuWooMentionName(
+  woo: ConnectorBotSummary | null | undefined,
   fallback: string
 ): string {
-  return (chief?.status === 'connected' && chief.botName.trim()) || fallback
+  return (woo?.status === 'connected' && woo.botName.trim()) || fallback
 }
 
 function feishuAppLinkHost(domain: ConnectorRegion | undefined): string {

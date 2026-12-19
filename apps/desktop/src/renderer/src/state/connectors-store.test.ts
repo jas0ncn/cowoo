@@ -13,12 +13,12 @@ it('retains a new bot identity pushed before the connector HTTP snapshot arrives
     enabled: true,
     settings: {},
     defaultBot: {
-      id: 'chief-bot',
+      id: 'woo-bot',
       provider: 'feishu',
       scope: 'global',
       agentId: null,
       defaultProjectId: null,
-      externalAppId: 'cli_chief',
+      externalAppId: 'cli_woo',
       botName: 'Previous Feishu name',
       domain: 'feishu',
       hasSecret: true,
@@ -50,13 +50,13 @@ it('retains a new bot identity pushed before the connector HTTP snapshot arrives
 
   state.applyOverview({
     ...initial,
-    defaultBot: { ...initial.defaultBot!, botName: 'Renamed Feishu bot', botOpenId: 'ou_chief' }
+    defaultBot: { ...initial.defaultBot!, botName: 'Renamed Feishu bot', botOpenId: 'ou_woo' }
   })
   pending.resolve({ providers: [initial] })
   await hydrating
 
   expect(useConnectorsStore.getState().providers.feishu?.defaultBot).toMatchObject({
     botName: 'Renamed Feishu bot',
-    botOpenId: 'ou_chief'
+    botOpenId: 'ou_woo'
   })
 })

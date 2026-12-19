@@ -1,4 +1,4 @@
-import { resolveFeishuChiefMentionName } from '@/lib/connector-links'
+import { resolveFeishuWooMentionName } from '@/lib/connector-links'
 import { FeishuConnectorPreferences } from './FeishuConnectorPreferences'
 import type { ConnectorProviderOverview } from '@cowoo/shared'
 import { useEffect, useRef, useState } from 'react'
@@ -19,7 +19,7 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 import { SettingsGroup } from '../SettingsGroup'
 import { ConnectorAllowlistCard } from './ConnectorAllowlistCard'
 import { ConnectorQrPanel } from './ConnectorQrPanel'
-import { FeishuChiefBotRow } from './FeishuChiefBotRow'
+import { FeishuWooBotRow } from './FeishuWooBotRow'
 import { FeishuPostScanGuide } from './FeishuPostScanGuide'
 import { FeishuAgentBotsList } from './FeishuAgentBotsList'
 import { FeishuProjectGroupsCard } from './FeishuProjectGroupsCard'
@@ -118,11 +118,11 @@ export function FeishuConnectorPanel({
     <>
       {showGuide && (
         <FeishuPostScanGuide
-          chiefConnected={bot?.status === 'connected'}
+          wooConnected={bot?.status === 'connected'}
           qrActive={qrActive}
           qrBusy={busy}
           onStartQr={() => void startQr(bot?.externalAppId)}
-          chiefBotName={resolveFeishuChiefMentionName(bot, t('connectors.chiefBot', 'Chief Bot'))}
+          wooBotName={resolveFeishuWooMentionName(bot, t('connectors.wooBot', 'Woo Bot'))}
           agentDirectoryReady={!directory.loading && !directory.error}
           onDismiss={onDismissGuide}
           onAddAgent={() => setPickerOpen(true)}
@@ -139,7 +139,7 @@ export function FeishuConnectorPanel({
         />
       )}
       <SettingsGroup title={t('connectors.allFeishuBots', 'All Bots')}>
-        <FeishuChiefBotRow
+        <FeishuWooBotRow
           bot={bot}
           hasActiveQr={qrActive}
           busy={busy}

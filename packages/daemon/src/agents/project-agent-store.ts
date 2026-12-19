@@ -1,6 +1,6 @@
 import {
   agentPermissionModes,
-  CHIEF_AGENT_ID,
+  WOO_AGENT_ID,
   type Agent,
   type CreateManagedAgentInput,
   type UpdateAgentInput,
@@ -25,7 +25,7 @@ export function listAllAgents(db: DatabaseSync, includeArchived: boolean): Agent
   const rows = db
     .prepare(`SELECT * FROM agents WHERE id != ? ${filter}
         ORDER BY CASE WHEN scope = 'global' THEN 0 ELSE 1 END, created_at, id`)
-    .all(CHIEF_AGENT_ID) as unknown as AgentRow[]
+    .all(WOO_AGENT_ID) as unknown as AgentRow[]
   return rows.map(rowToAgent)
 }
 

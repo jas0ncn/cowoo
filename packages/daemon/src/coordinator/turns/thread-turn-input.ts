@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  CHIEF_THREAD_ID,
+  WOO_THREAD_ID,
   configuredEngineExecutable,
   engineDisplayName,
   type Agent,
@@ -25,7 +25,7 @@ import {
   type AgentTurnImageAttachment,
   type AgentTurnInput
 } from '@cowoo/agent-engine'
-import { chiefPrivateDir, threadAttachmentsDir, threadNotesDir } from '../../paths/cowoo-paths.js'
+import { wooPrivateDir, threadAttachmentsDir, threadNotesDir } from '../../paths/cowoo-paths.js'
 import { collectThreadGitChangedPaths } from '../../workspace/thread-git-review.js'
 import { fileWorkspace } from '../../workspace/thread-workspace.js'
 import {
@@ -35,11 +35,8 @@ import {
 import { ensureProjectWorkspace } from '../../workspace/workspace-provisioner.js'
 import { AgentSkillStore } from '../../agents/agent-skill-store.js'
 import { matchAgentSkillSlugs } from '../../agents/skill-trigger-matcher.js'
-import { readTurnProfile } from '../../chief/user-profile-injection.js'
-import {
-  buildChiefSystemContext,
-  buildPrivateInquiryContext
-} from '../../chief/chief-file-context.js'
+import { readTurnProfile } from '../../woo/user-profile-injection.js'
+import { buildWooSystemContext, buildPrivateInquiryContext } from '../../woo/woo-file-context.js'
 import { appendTurnSystemNotes, buildAgentSystemContext } from './agent-system-context.js'
 import type {
   ResolvedFileAttachment,
@@ -55,7 +52,7 @@ export interface ThreadTurnRequest {
   readonly thread: Thread
   readonly teammates: readonly Agent[]
   readonly agent: Agent
-  readonly chiefInternalReport?: boolean
+  readonly wooInternalReport?: boolean
   readonly forkSession?: boolean
   readonly prompt: string
   readonly origin?: MessageOrigin
@@ -220,15 +217,15 @@ export async function buildThreadTurnInput(
   )
     throw new Error('The Feishu group turn does not match its session.')
   const engineCli = deps.engineSettingsStore?.get(agent.engine)
-  const chief = thread.id === CHIEF_THREAD_ID
+  const woo = thread.id === WOO_THREAD_ID
   const privateInquiry = deps.isPrivateInquiryThread?.(thread.id) === true
-  const { root: cwd, mounts } = chief
-    ? { root: join(chiefPrivateDir(deps.paths), 'workspace'), mounts: [] }
+  const { root: cwd, mounts } = woo
+    ? { root: join(wooPrivateDir(deps.paths), 'workspace'), mounts: [] }
     : privateInquiry
       ? { root: join(threadNotesDir(deps.paths, thread.id), 'inquiry-workspace'), mounts: [] }
       : await fileWorkspace(deps.paths, project, thread)
   let inheritedInstructions
-  if (chief || privateInquiry || thread.workspaceMode === 'worktree') {
+  if (woo || privateInquiry || thread.workspaceMode === 'worktree') {
     await mkdir(cwd, { recursive: true })
   } else if (thread.localWorkspaceSubpath && project.repos[0] && mounts[0]) {
     ensureLocalThreadWorkspace(deps.paths, thread.id, mounts[0].path, mounts[0].name)
@@ -241,7 +238,7 @@ export async function buildThreadTurnInput(
   }
 
   const skillStore = deps.skillStore ?? new AgentSkillStore(deps.paths)
-  const agentSkills = chief || privateInquiry ? [] : await skillStore.listSkills(agent)
+  const agentSkills = woo || privateInquiry ? [] : await skillStore.listSkills(agent)
 
   const collaborator = params.origin?.senderTrustTier === 'collaborator'
   const turnPrompt = await buildThreadTurnPrompt(deps, params, agentSkills)
@@ -258,11 +255,11 @@ export async function buildThreadTurnInput(
       ? attachmentDir
       : undefined
 
-  const { ownerSession, userProfileSection } = await readTurnProfile(deps.db, origin, chief)
-  const systemContext = chief
-    ? await buildChiefSystemContext(deps.memoryStore, {
+  const { ownerSession, userProfileSection } = await readTurnProfile(deps.db, origin, woo)
+  const systemContext = woo
+    ? await buildWooSystemContext(deps.memoryStore, {
         ownerSession,
-        internalReport: params.chiefInternalReport,
+        internalReport: params.wooInternalReport,
         userProfileSection
       })
     : privateInquiry
@@ -320,7 +317,7 @@ export async function buildThreadTurnInput(
     agentId: agent.id,
     sourceMessageId: params.agentMessage.id
   }
-  const isolated = chief || privateInquiry
+  const isolated = woo || privateInquiry
   const browserMcpEnabled =
     !isolated && !collaborator && (deps.browserStore?.getSettings().agentMcpEnabled ?? true)
   let bearerToken = deps.daemonToken
@@ -365,7 +362,7 @@ export async function buildThreadTurnInput(
     }),
     forkSession: forkAt ? true : params.forkSession,
     forkAt: forkAt?.tid,
-    ...(chief
+    ...(woo
       ? resolveTurnModel(agent.engine, agent.model, params.reasoning, agent.reasoning)
       : currentAgentTurnModel(deps, effectiveAgent, params.reasoning)),
     executableOverride: configuredEngineExecutable(engineCli),

@@ -1,4 +1,4 @@
-import { WooOnboarding } from '@/components/chief/onboarding/WooOnboarding'
+import { WooOnboarding } from '@/components/woo/onboarding/WooOnboarding'
 import { AgentConnectorDialog } from '@/components/agents/AgentConnectorDialog'
 import { ScreenSnapSpotlightDialog } from '@/components/welcome/ScreenSnapSpotlightDialog'
 import { isScreenSnapGuideSupported } from '@/components/welcome/screen-snap-guide-support'

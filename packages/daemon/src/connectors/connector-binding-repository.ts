@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
-  CHIEF_THREAD_ID,
+  WOO_THREAD_ID,
   type ConnectorBindingWarning,
   type ConnectorChannelScope,
   type ConnectorChannelStatus,
@@ -303,6 +303,6 @@ export class ConnectorBindingRepository {
       .run(now - 7 * 86_400_000)
     this.db
       .prepare('DELETE FROM connector_outbound_messages WHERE created_at < ? AND thread_id != ?')
-      .run(now - 30 * 86_400_000, CHIEF_THREAD_ID)
+      .run(now - 30 * 86_400_000, WOO_THREAD_ID)
   }
 }

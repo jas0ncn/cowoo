@@ -20,7 +20,7 @@ On `main`, Cowoo injects tool schemas and descriptions into every agent turn via
 - Conditional tools: `SESSION_CONTEXT_COWOO_MCP_TOOLS` (2), `THREAD_ATTACHMENT_MCP_TOOLS` (3), `CREATE_AGENT_COWOO_MCP_TOOL` (1), `NATIVE_GROUP_HISTORY_MCP_TOOLS` (3)
 - `cowoo_browser` (`BROWSER_MCP_TOOL_NAMES`, 7 tools)
 
-Every tool definition carries verbose JSON Schemas and prose descriptions (~6,000–12,000+ prompt tokens per turn), and future capabilities (such as Chief Agent workflows) continue expanding this surface linearly. Simultaneously, `cowoo-daemon` maintains two parallel HTTP surfaces—Desktop REST routes (`/api/*`) and turn-scoped MCP RPC routes (`/api/mcp/*`)—which have begun to drift in lock discipline, audit hooks, and payload naming (`camelCase` vs `snake_case`).
+Every tool definition carries verbose JSON Schemas and prose descriptions (~6,000–12,000+ prompt tokens per turn), and future capabilities (such as Woo Agent workflows) continue expanding this surface linearly. Simultaneously, `cowoo-daemon` maintains two parallel HTTP surfaces—Desktop REST routes (`/api/*`) and turn-scoped MCP RPC routes (`/api/mcp/*`)—which have begun to drift in lock discipline, audit hooks, and payload naming (`camelCase` vs `snake_case`).
 
 ### 1.2 Design Goals
 
@@ -115,7 +115,7 @@ export type DaemonPrincipal =
      - `agent_turn` whose `principal.caller.threadId === threadId` is allowed onto the native-group allowlisted thread routes (`/publications`, `/attachments/*`, `/channel-history/*`), and receives `403` on routes in the native-group blocklist (`/worktrees`, `/discussions/*`, `PATCH /api/threads/:threadId`, `/session-context/*`, `/work`).
 4. **Trust-Tier & Permission Enforcement in Daemon**:
    - **`collaborator` trust tier**: `origin?.senderTrustTier === 'collaborator'` receives `403 Forbidden` on all mutating identity, memory, domain-map, skill, automation, connector, and browser routes (matching `collaboratorBlockedTools`).
-   - **`privateInquiry` isolation**: Private inquiry turns only access their scoped inquiry routes (`reply_to_chief`, `read_source_thread` equivalents) and are denied general workspace/browser/connector mutations.
+   - **`privateInquiry` isolation**: Private inquiry turns only access their scoped inquiry routes (`reply_to_woo`, `read_source_thread` equivalents) and are denied general workspace/browser/connector mutations.
    - **`ask` permission mode**: Mutating `agent_turn` REST endpoints (excluding mandatory `POST /api/threads/:threadId/publications` and read-only endpoints) invoke `requestLocalApproval(...)` server-side when `principal.permissionMode === 'ask'` (or when the action always requires local approval, such as connector pairing/channel creation or unpermitted browser navigation). Desktop surfaces the standard approval card uniformly regardless of whether the agent used Shell CLI or the `cowoo` MCP bridge.
    - **Remote-origin & active-turn guards**: Sensitive connector routes (`auth-sessions`, `pairing`, `connect`, `bindings`) and `agent_turn` agent/thread creation verify an active human-triggered streaming turn (`turn_anchor = 1`, `status = 'streaming'`) and block remote origins where applicable.
 5. **Standard HTTP Idempotency (`Idempotency-Key`)**:
@@ -219,7 +219,7 @@ Every capability below is categorized against `main` as:
 
 ### 4.2 Forward Extensibility
 
-Adding future capabilities (for example, Chief Agent workflows or new project subsystems) requires:
+Adding future capabilities (for example, Woo Agent workflows or new project subsystems) requires:
 1. Defining the Zod input/output schema in `packages/shared`,
 2. Adding the first-class REST endpoint in `packages/daemon/src/server/`, and
 3. Registering a subcommand spec in `packages/cli/src/commands/`.
@@ -283,15 +283,15 @@ Following Cowoo's concrete domain naming rules (no generic `utils.ts` or `helper
 Use the active turn's CLI environment. These commands require a scoped turn and cannot be run as the desktop operator. Woo answers ordinary questions directly. To check project progress, discover actions and retrieve evidence before summarizing:
 
 ```sh
-cowoo chief list --brief
-cowoo chief list chief_search_work
-printf '%s' '{"query":"Release","limit":5}' | cowoo chief call chief_search_work --stdin
-cowoo chief list chief_read_thread
+cowoo woo list --brief
+cowoo woo list woo_search_work
+printf '%s' '{"query":"Release","limit":5}' | cowoo woo call woo_search_work --stdin
+cowoo woo list woo_read_thread
 ```
 
-Use the returned thread link for the read. In a sandbox the equivalent search uses the `cowoo` MCP tool with `{"args":["chief","call","chief_search_work","--stdin"],"stdin":"{\"query\":\"Release\",\"limit\":5}"}`. Check the exit code and returned receipt. Inspect a destination before authorized dispatch and verify delivery before retrying.
+Use the returned thread link for the read. In a sandbox the equivalent search uses the `cowoo` MCP tool with `{"args":["woo","call","woo_search_work","--stdin"],"stdin":"{\"query\":\"Release\",\"limit\":5}"}`. Check the exit code and returned receipt. Inspect a destination before authorized dispatch and verify delivery before retrying.
 
-Private recipients use the same CLI for `read_source_thread` and `reply_to_chief`. Internal reports can notify the owner through `publish_chief_update`. Project managers use `report_to_chief`. The daemon derives visibility from the active turn. Never retry a denied action with operator credentials.
+Private recipients use the same CLI for `read_source_thread` and `reply_to_woo`. Internal reports can notify the owner through `publish_woo_update`. Project managers use `report_to_woo`. The daemon derives visibility from the active turn. Never retry a denied action with operator credentials.
 
 ### 6.2 Auto-Approval & Engine Matrix
 

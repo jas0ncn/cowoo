@@ -222,8 +222,8 @@ export async function runCowooCli(
       return CLI_EXIT_CODES.error
     }
 
-    // Chief actions can return a tool-level failure inside a successful HTTP response.
-    if (spec.capabilityId === 'chief.call' && text && JSON.parse(text)?.isError === true) {
+    // Woo actions can return a tool-level failure inside a successful HTTP response.
+    if (spec.capabilityId === 'woo.call' && text && JSON.parse(text)?.isError === true) {
       io.stderr(`${text}\n`)
       return CLI_EXIT_CODES.error
     }

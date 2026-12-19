@@ -4,7 +4,7 @@ import {
   buildConnectorBindingUrl,
   buildConnectorBotChatUrl,
   resolveConnectorBindingDomain,
-  resolveFeishuChiefMentionName
+  resolveFeishuWooMentionName
 } from './connector-links'
 
 function makeBot(overrides: Partial<ConnectorBotSummary> = {}): ConnectorBotSummary {
@@ -84,14 +84,12 @@ describe('connector-links', () => {
     ).toBeNull()
   })
 
-  it('uses a connected Chief Bot display name and otherwise keeps the localized role', () => {
-    const role = 'Localized Chief Bot'
-    expect(resolveFeishuChiefMentionName(makeBot({ botName: ' Cowoo Bot ' }), role)).toBe(
-      'Cowoo Bot'
-    )
-    expect(resolveFeishuChiefMentionName(makeBot({ botName: '  ' }), role)).toBe(role)
-    expect(resolveFeishuChiefMentionName(makeBot({ status: 'error' }), role)).toBe(role)
-    expect(resolveFeishuChiefMentionName(null, role)).toBe(role)
+  it('uses a connected Woo Bot display name and otherwise keeps the localized role', () => {
+    const role = 'Localized Woo Bot'
+    expect(resolveFeishuWooMentionName(makeBot({ botName: ' Cowoo Bot ' }), role)).toBe('Cowoo Bot')
+    expect(resolveFeishuWooMentionName(makeBot({ botName: '  ' }), role)).toBe(role)
+    expect(resolveFeishuWooMentionName(makeBot({ status: 'error' }), role)).toBe(role)
+    expect(resolveFeishuWooMentionName(null, role)).toBe(role)
   })
 
   it('builds 1:1 bot AppLink only when botOpenId is present', () => {

@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID, isThreadArchived, type Thread } from '@cowoo/shared'
+import { WOO_THREAD_ID, isThreadArchived, type Thread } from '@cowoo/shared'
 import type { StateCreator } from 'zustand'
 import { composerDraftKey, writeComposerDraft } from './composer-drafts'
 import { daemonFetch } from '@/lib/daemon-client'
@@ -17,7 +17,7 @@ type ThreadActions = Pick<
   | 'toggleProjectArchivedList'
   | 'expandProjectArchivedList'
   | 'selectThread'
-  | 'openChief'
+  | 'openWoo'
   | 'openDirectChat'
   | 'ensureDirectThread'
   | 'createThread'
@@ -54,10 +54,10 @@ export const createThreadActions: StateCreator<WorkspaceState, [], [], ThreadAct
     })
   },
 
-  openChief() {
+  openWoo() {
     useUiShellStore.getState().setWorkspaceView('chat')
     useExternalSessionsStore.getState().closeExternalSession(get().daemon)
-    set({ activeProjectId: null, activeThreadId: CHIEF_THREAD_ID, pendingDirectAgentId: null })
+    set({ activeProjectId: null, activeThreadId: WOO_THREAD_ID, pendingDirectAgentId: null })
   },
 
   openDirectChat(projectId, agentId) {

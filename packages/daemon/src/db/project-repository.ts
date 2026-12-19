@@ -1,4 +1,4 @@
-import { CHIEF_STORAGE_PROJECT_ID } from '../chief/chief-identity.js'
+import { WOO_STORAGE_PROJECT_ID } from '../woo/woo-identity.js'
 import {
   insertAgent,
   listAllAgents,
@@ -25,7 +25,7 @@ import { openingRequestForTitle } from '../chat/threads/thread-title.js'
 import { insertThreadRow } from '../chat/threads/thread-create-store.js'
 import { branchThreadFromMessage } from '../chat/threads/thread-branch.js'
 import type { DatabaseSync } from 'node:sqlite'
-import { AVATAR_COLOR_KEYS, CHIEF_AGENT_ID, PROJECT_MANAGER_NAME } from '@cowoo/shared'
+import { AVATAR_COLOR_KEYS, WOO_AGENT_ID, PROJECT_MANAGER_NAME } from '@cowoo/shared'
 import type {
   Agent,
   CreateAgentInput,
@@ -79,12 +79,12 @@ export class ProjectRepository {
   listProjects(archived = false): Project[] {
     const condition = archived ? 'IS NOT NULL' : 'IS NULL'
     const sql = `SELECT * FROM projects WHERE id != ? AND archived_at ${condition} ORDER BY updated_at DESC`
-    const rows = this.db.prepare(sql).all(CHIEF_STORAGE_PROJECT_ID) as unknown as ProjectRow[]
+    const rows = this.db.prepare(sql).all(WOO_STORAGE_PROJECT_ID) as unknown as ProjectRow[]
     return rows.map(rowToProject)
   }
 
   getProjectById(projectId: string): Project | null {
-    if (projectId === CHIEF_STORAGE_PROJECT_ID) return null
+    if (projectId === WOO_STORAGE_PROJECT_ID) return null
     const row = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as
       | ProjectRow
       | undefined
@@ -204,7 +204,7 @@ export class ProjectRepository {
   }
 
   getAgentById(agentId: string): Agent | null {
-    if (agentId === CHIEF_AGENT_ID) return null
+    if (agentId === WOO_AGENT_ID) return null
     const row = this.db.prepare('SELECT * FROM agents WHERE id = ?').get(agentId) as
       | AgentRow
       | undefined

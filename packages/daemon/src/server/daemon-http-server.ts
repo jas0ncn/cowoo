@@ -19,8 +19,8 @@ import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import { createGrowthServices } from '../agents/create-growth-services.js'
 import { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { buildMcpTurnHooks } from '../coordinator/turns/thread-runner-hosts.js'
-import { resolveCowooPaths, type CowooPaths } from '../paths/cowoo-paths.js'
-import { ChiefSettingsStore } from '../settings/chief-settings-store.js'
+import { prepareDaemonPaths, type CowooPaths } from '../paths/migrate-woo-files.js'
+import { WooSettingsStore } from '../settings/woo-settings-store.js'
 import { BrowserStore } from '../settings/browser-store.js'
 import { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { ExternalSessionSettingsStore } from '../settings/external-session-settings-store.js'
@@ -35,8 +35,8 @@ import type { DaemonLogWriter } from './daemon-log.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
 import { ensureCowooCliLauncher } from '../cli/cowoo-cli-launcher.js'
-import { createDaemonChiefRuntime } from './daemon-chief-runtime.js'
-import { registerChiefActionRoutes } from './daemon-chief-action-routes.js'
+import { createDaemonWooRuntime } from './daemon-woo-runtime.js'
+import { registerWooActionRoutes } from './daemon-woo-action-routes.js'
 import { registerAgentRestRoutes } from './daemon-agent-capability-routes.js'
 import {
   generateDaemonToken,
@@ -79,7 +79,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const host = '127.0.0.1'
   const token = options.token ?? generateDaemonToken()
   const daemonInstanceId = randomUUID()
-  const paths = resolveCowooPaths(options.cowooHome)
+  const paths = await prepareDaemonPaths(options.cowooHome)
   const database = new CowooDatabase(paths.dbFile)
   const memoryStore = new AgentMemoryStore(paths)
   const engineSettingsStore = new EngineSettingsStore(paths)
@@ -100,7 +100,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     clients,
     log: options.log,
     getConnectorManager: () => connectorManager,
-    isChiefInternalResponse: (messageId): boolean => chief.session.isInternalResponse(messageId)
+    isWooInternalResponse: (messageId): boolean => woo.session.isInternalResponse(messageId)
   })
 
   const artifactService = new ThreadArtifactService(database.db, paths, broadcast)
@@ -154,14 +154,14 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     daemonToken: token,
     daemonInstanceId,
     turnMcpCredentials,
-    onChiefTurnFinished: (messageId): void => chief.onChiefTurnFinished(messageId),
-    isPrivateInquiryThread: (threadId): boolean => chief.isPrivateInquiryThread(threadId),
+    onWooTurnFinished: (messageId): void => woo.onWooTurnFinished(messageId),
+    isPrivateInquiryThread: (threadId): boolean => woo.isPrivateInquiryThread(threadId),
     onTurnFinished: (threadId, messageId, status): void =>
-      chief.privateInquiries.turnFinished(threadId, messageId, status)
+      woo.privateInquiries.turnFinished(threadId, messageId, status)
   })
-  const chief = await createDaemonChiefRuntime({
+  const woo = await createDaemonWooRuntime({
     ...sharedRuntimeDeps,
-    chiefSettingsStore: await ChiefSettingsStore.open(paths),
+    wooSettingsStore: await WooSettingsStore.open(paths),
     runner: turnRunner,
     getConnectorManager: () => connectorManager
   })
@@ -181,7 +181,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     repository,
     turnRunner,
     broadcast,
-    chiefDirect: chief.connector
+    wooDirect: woo.connector
   })
 
   const app = new Hono()
@@ -219,7 +219,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     hasActiveClients: () => clients.size > 0,
     log: options.log
   })
-  chief.registerRoutes(app)
+  woo.registerRoutes(app)
   registerBrowserRoutes(app, browserStore, browserBridge)
   connectors.registerRoutes(app)
   registerAutomationRoutes(app, {
@@ -290,7 +290,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   })
   const agentRestDeps = {
     ...buildMcpTurnHooks(turnRunner),
-    ...chief.mcp,
+    ...woo.mcp,
     ...sharedRuntimeDeps,
     ...growth.mcpDeps,
     automationStore,
@@ -300,7 +300,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     browserBridge,
     sessionContextService
   }
-  registerChiefActionRoutes(app, agentRestDeps)
+  registerWooActionRoutes(app, agentRestDeps)
   registerAgentRestRoutes(app, agentRestDeps)
 
   const server = serve({
@@ -334,13 +334,13 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     appVersion: process.env['COWOO_DAEMON_APP_VERSION'] || 'unknown'
   })
   void ensureCowooCliLauncher(paths).catch(() => {})
-  chief.recoverDispatches()
+  woo.recoverDispatches()
   turnRunner.resumeConversation()
-  chief.start()
+  woo.start()
   automationScheduler.start()
 
   connectorManager.start()
-  chief.deliver()
+  woo.deliver()
 
   return {
     host,
@@ -349,9 +349,9 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     paths,
     broadcast,
     async close(): Promise<void> {
-      const repliesStopped = chief.stopDelivery()
+      const repliesStopped = woo.stopDelivery()
       connectorManager?.dispose()
-      chief.stop()
+      woo.stop()
       engineQuotaService.stop()
       modelCatalogSync.service.stop()
       const enginesStopped = Promise.all([engineOperations.stop(), engineAuthentication.stop()])

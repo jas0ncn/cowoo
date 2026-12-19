@@ -14,7 +14,7 @@ import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
 import { hasUserMessagesInThread } from '../../chat/threads/thread-title.js'
 import { AgentMemoryStore } from '../../agents/agent-memory-store.js'
-import { UserProfileStore } from '../../chief/user-profile-store.js'
+import { UserProfileStore } from '../../woo/user-profile-store.js'
 import { resolveCowooPaths, threadWorkspaceDir } from '../../paths/cowoo-paths.js'
 import {
   createStreamingAgentMessage,

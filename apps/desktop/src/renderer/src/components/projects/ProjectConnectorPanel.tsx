@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { hasReadyFeishuBot } from '@/lib/thread-connector-state'
-import { buildConnectorBindingUrl, resolveFeishuChiefMentionName } from '@/lib/connector-links'
+import { buildConnectorBindingUrl, resolveFeishuWooMentionName } from '@/lib/connector-links'
 import {
   connectProjectConnectorChannel,
   disconnectConnectorBinding,
@@ -42,10 +42,7 @@ export function ProjectConnectorPanel({
   const rule = !inline && (
     <p className="rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
       {t('connectors.topicRule', {
-        bot: resolveFeishuChiefMentionName(
-          feishu?.defaultBot,
-          t('connectors.chiefBot', 'Chief Bot')
-        ),
+        bot: resolveFeishuWooMentionName(feishu?.defaultBot, t('connectors.wooBot', 'Woo Bot')),
         lead: leadName ?? workspaceLead ?? t('connectors.projectLead', 'Lead'),
         defaultValue: '1 Feishu topic = 1 Cowoo Thread. @{{bot}} routes to {{lead}}.'
       })}
@@ -157,7 +154,7 @@ export function ProjectConnectorPanel({
     return (
       <div className="space-y-2 text-xs text-muted-foreground">
         {rule}
-        <span>{t('connectors.createChiefFirst', 'Create Chief Bot in Settings first.')}</span>
+        <span>{t('connectors.createWooFirst', 'Create Woo Bot in Settings first.')}</span>
         <Button
           type="button"
           size="xs"

@@ -13,7 +13,7 @@ const topic = ConnectorChannelBindingSchema.parse({
   groupName: 'Project Topics',
   chatMode: 'thread',
   status: 'active',
-  creatingBotId: 'chief-bot',
+  creatingBotId: 'woo-bot',
   warning: null,
   createdAt: 1,
   updatedAt: 1

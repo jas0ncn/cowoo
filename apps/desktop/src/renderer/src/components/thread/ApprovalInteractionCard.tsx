@@ -1,5 +1,5 @@
 import {
-  CHIEF_AGENT_ID,
+  WOO_AGENT_ID,
   type Agent,
   type ApprovalOption,
   type InteractionResponseInput,
@@ -41,7 +41,7 @@ export function ApprovalInteractionCard({
   onRespond
 }: ApprovalInteractionCardProps) {
   const { t } = useTranslation()
-  const [showDetail, setShowDetail] = useState(interaction.agentId === CHIEF_AGENT_ID)
+  const [showDetail, setShowDetail] = useState(interaction.agentId === WOO_AGENT_ID)
   const startsPiSession = interaction.action === 'start_pi_rpc_session'
   const detailText = startsPiSession
     ? t('interaction.piSessionDetail')

@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID, ThreadStatusSummariesResponseSchema } from '@cowoo/shared'
+import { WOO_THREAD_ID, ThreadStatusSummariesResponseSchema } from '@cowoo/shared'
 import { Hono } from 'hono'
 import {
   existsSync,
@@ -55,7 +55,7 @@ describe('GET /api/threads/status-summary', () => {
       })
       expect(okRes.status).toBe(200)
       expect(ThreadStatusSummariesResponseSchema.parse(await okRes.json())).toEqual({
-        summaries: [expect.objectContaining({ threadId: CHIEF_THREAD_ID, status: 'idle' })],
+        summaries: [expect.objectContaining({ threadId: WOO_THREAD_ID, status: 'idle' })],
         pendingInteractions: []
       })
     } finally {
@@ -63,7 +63,7 @@ describe('GET /api/threads/status-summary', () => {
     }
   })
 
-  it('returns Chief, task and direct summaries with pending interactions filtered to active threads', async () => {
+  it('returns Woo, task and direct summaries with pending interactions filtered to active threads', async () => {
     const home = mkdtempSync(join(tmpdir(), 'cowoo-status-summary-route-'))
     tempDirs.push(home)
     const paths = resolveCowooPaths(home)
@@ -121,7 +121,7 @@ describe('GET /api/threads/status-summary', () => {
       expect(res.status).toBe(200)
       const payload = ThreadStatusSummariesResponseSchema.parse(await res.json())
       expect(payload.summaries.map((s) => s.threadId).toSorted()).toEqual(
-        [CHIEF_THREAD_ID, created.thread.id, taskThread.id].toSorted()
+        [WOO_THREAD_ID, created.thread.id, taskThread.id].toSorted()
       )
       expect(payload.pendingInteractions).toHaveLength(1)
       expect(payload.pendingInteractions[0]).toMatchObject({

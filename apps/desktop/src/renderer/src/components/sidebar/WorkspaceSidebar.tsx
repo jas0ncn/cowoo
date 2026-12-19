@@ -6,7 +6,7 @@ import { cn } from '@/lib/class-names'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { ChiefSidebarItem } from '@/components/chief/ChiefSidebarItem'
+import { WooSidebarItem } from '@/components/woo/WooSidebarItem'
 import { SidebarExternalSessionSection } from './SidebarExternalSessionSection'
 import { SidebarFooter } from './SidebarFooter'
 import { SidebarHeader } from './SidebarHeader'
@@ -55,7 +55,7 @@ export function WorkspaceSidebar({ open }: WorkspaceSidebarProps) {
         <SidebarHeader onCollapse={() => setSidebarOpen(false)} />
 
         <div className="shrink-0 space-y-2 px-2 pt-2 pb-1.5">
-          <ChiefSidebarItem />
+          <WooSidebarItem />
           <div
             role="tablist"
             aria-label={t('sidebar.projects', 'Projects')}

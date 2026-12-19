@@ -1,0 +1,191 @@
+import { WOO_AGENT_ID, WOO_THREAD_ID } from '@cowoo/shared'
+import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-routes.js'
+import { WooSessionService } from '../woo/woo-session.js'
+import { registerWooSessionRoutes } from './daemon-woo-session-routes.js'
+import { WooAgentFiles } from '../woo/woo-agent-files.js'
+import { FollowUpsStore } from '../woo/follow-ups-store.js'
+import { FollowUpService } from '../woo/follow-ups/follow-up-service.js'
+import { ProfileLearningLedger } from '../woo/profile-learning-ledger.js'
+import { importOwnerProfile } from '../woo/import-owner-profile.js'
+import { registerWooPreferences } from './daemon-woo-preferences.js'
+import { UserProfileStore } from '../woo/user-profile-store.js'
+import { registerWooFileRoutes } from './daemon-woo-file-routes.js'
+import { registerWooSettingsRoutes } from './daemon-woo-settings-routes.js'
+import { recoverWooWorkDispatches } from '../woo/woo-work-dispatch.js'
+import { PrivateInquiryService } from '../woo/private-inquiry-service.js'
+import { PrivateInquiryStore } from '../woo/private-inquiry-store.js'
+import { createWooWorkMcpTools } from '../mcp/woo-work-mcp-tools.js'
+import { DaemonWooDirectDelivery } from './daemon-woo-direct-delivery.js'
+import type { DaemonWsEvent } from '@cowoo/shared'
+import type { Hono } from 'hono'
+import type { DatabaseSync } from 'node:sqlite'
+import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import type { ConnectorManager, ConnectorManagerDeps } from '../connectors/connector-manager.js'
+import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
+import type { ProjectRepository } from '../db/project-repository.js'
+import type { CowooPaths } from '../paths/cowoo-paths.js'
+import type { WooSettingsStore } from '../settings/woo-settings-store.js'
+import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
+
+interface DaemonWooRuntimeDeps {
+  readonly db: DatabaseSync
+  readonly paths: CowooPaths
+  readonly repository: ProjectRepository
+  readonly memoryStore: AgentMemoryStore
+  readonly runner: ThreadTurnRunner
+  readonly wooSettingsStore: WooSettingsStore
+  readonly engineSettingsStore: EngineSettingsStore
+  readonly broadcast: (event: DaemonWsEvent) => void
+  readonly getConnectorManager: () => ConnectorManager | null
+}
+
+export async function createDaemonWooRuntime({
+  db,
+  paths,
+  repository,
+  memoryStore,
+  runner,
+  wooSettingsStore,
+  engineSettingsStore,
+  broadcast,
+  getConnectorManager
+}: DaemonWooRuntimeDeps) {
+  const wooDirectDelivery = new DaemonWooDirectDelivery(db, getConnectorManager)
+  const privateInquiryStore = new PrivateInquiryStore(db)
+  const privateInquiries = new PrivateInquiryService({
+    db,
+    repository,
+    runner,
+    broadcast,
+    enqueueWooReply: (threadId, replyId, requestId) =>
+      wooSession.enqueuePrivateReply(threadId, replyId, requestId)
+  })
+
+  const wooSession = new WooSessionService(db, paths, runner, broadcast, () =>
+    wooSettingsStore.get()
+  )
+  const followUpsStore = new FollowUpsStore(paths)
+  await importOwnerProfile(db, paths)
+  const userProfileStore = new UserProfileStore(db)
+  const profileLedger = new ProfileLearningLedger(paths, userProfileStore)
+  const followUpService = new FollowUpService({
+    db,
+    paths,
+    settings: wooSettingsStore,
+    followUps: followUpsStore,
+    runner: wooSession
+  })
+
+  const onPublicDeliveriesCommitted = (threadId: string) => {
+    setImmediate(() => runner.dispatchPublishedMessages(threadId))
+  }
+  const wooWorkTools = createWooWorkMcpTools({
+    db,
+    paths,
+    repository,
+    memoryStore,
+    getProjectDirectory: () => wooSettingsStore.get().projectDirectory,
+    isActive: (caller) =>
+      runner.canUseTurnConversation(caller.threadId, caller.agentId, caller.sourceMessageId),
+    registerReportSource: (requestId, threadId, agentId) =>
+      wooSession.registerReportSource(requestId, threadId, agentId),
+    prepareGroup: (route) => {
+      const manager = getConnectorManager()
+      if (!manager) throw new Error('The group connector is unavailable.')
+      return manager.prepareWooGroup(route)
+    },
+    async approveGroup(turnId, route, markdown) {
+      const turn = runner.getActiveTurn(WOO_THREAD_ID, WOO_AGENT_ID, turnId)
+      if (!turn) return false
+      return (
+        (await runner.requestLocalApproval({
+          threadId: WOO_THREAD_ID,
+          messageId: turnId,
+          agentId: WOO_AGENT_ID,
+          signal: turn.controller.signal,
+          title: 'Confirm an internal audience and the exact public message',
+          action: `Publish Woo message to ${route.name} (${route.chatId}) once`,
+          detail: `${route.name} (${route.chatId})${route.rootMessageId ? ` / ${route.rootMessageId}` : ''}\n\n${markdown}`,
+          options: [
+            { id: 'allow_once', label: 'Confirm audience and send once', kind: 'allow_once' },
+            { id: 'deny', label: 'Deny', kind: 'deny' }
+          ]
+        })) === 'allow_once'
+      )
+    },
+    enqueueReport: (report, agentId) => wooSession.enqueueReport(report, agentId),
+    onMessagePublished: (message) => broadcast({ kind: 'message_created', message }),
+    onHandoffUpdated: (handoff) => broadcast({ kind: 'handoff_updated', handoff }),
+    onPublicDeliveriesCommitted,
+    onProjectCreated: (project) => broadcast({ kind: 'project_created', project }),
+    onThreadCreated: (thread) => broadcast({ kind: 'thread_updated', thread }),
+    onAgentCreated: (agent) => broadcast({ kind: 'agent_updated', agent })
+  })
+
+  return {
+    session: wooSession,
+    privateInquiries,
+    isPrivateInquiryThread: (threadId: string) => privateInquiryStore.isPrivateThread(threadId),
+    onWooTurnFinished(messageId: string) {
+      wooSession.turnFinished(messageId)
+      wooDirectDelivery.deliver(messageId)
+    },
+    connector: {
+      getOwner: (provider) =>
+        provider === 'feishu' ? (wooSettingsStore.get().feishuOwner ?? null) : null,
+      submitMessage: ({ origin, replyToMessageId, ...input }) => {
+        wooSession.send(input, origin, replyToMessageId)
+      }
+    } satisfies NonNullable<ConnectorManagerDeps['wooDirect']>,
+    mcp: {
+      profileLedger,
+      wooSession,
+      privateInquiries,
+      followUps: {
+        store: followUpsStore,
+        patrol: followUpService.patrol,
+        changed: () => followUpService.reschedule()
+      },
+      wooTools: wooWorkTools,
+      onProjectPublication: wooWorkTools.onProjectPublication,
+      onPublicDeliveriesCommitted
+    },
+    registerRoutes(app: Hono): void {
+      registerWooPreferences(app, db)
+      registerWooSettingsRoutes(
+        app,
+        wooSettingsStore,
+        engineSettingsStore,
+        () => {
+          wooSession.drain()
+          followUpService.reschedule()
+        },
+        (owner) =>
+          getConnectorManager()?.connectorRepo.canSelectWooDirectOwner('feishu', owner) ?? false
+      )
+      registerWooSessionRoutes(app, db, wooSession, runner, privateInquiries)
+      app.get('/api/woo/patrol', async (c) => c.json(await followUpService.patrol.status()))
+      registerThreadAttachmentRoutes(app, { paths, db, repository, turnRunner: runner }, true)
+      registerWooFileRoutes(
+        app,
+        userProfileStore,
+        followUpsStore,
+        new WooAgentFiles(memoryStore),
+        () => followUpService.reschedule(),
+        profileLedger
+      )
+    },
+    recoverDispatches: () => recoverWooWorkDispatches(db),
+    start() {
+      wooSession.recover()
+      privateInquiries.recover()
+      followUpService.start()
+    },
+    deliver: () => wooDirectDelivery.deliver(),
+    stopDelivery: () => wooDirectDelivery.stop(),
+    stop() {
+      followUpService.stop()
+      wooSession.dispose()
+    }
+  }
+}

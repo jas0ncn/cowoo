@@ -6,8 +6,8 @@ import { useUiShellStore } from '@/state/ui-shell-store'
 
 export function FeishuPostScanGuide({
   agentDirectoryReady,
-  chiefBotName,
-  chiefConnected,
+  wooBotName,
+  wooConnected,
   qrActive,
   qrBusy,
   onStartQr,
@@ -16,8 +16,8 @@ export function FeishuPostScanGuide({
   onDismiss
 }: {
   readonly agentDirectoryReady: boolean
-  readonly chiefBotName: string
-  readonly chiefConnected: boolean
+  readonly wooBotName: string
+  readonly wooConnected: boolean
   readonly qrActive: boolean
   readonly qrBusy: boolean
   onStartQr(): void
@@ -26,22 +26,22 @@ export function FeishuPostScanGuide({
   onDismiss(): void
 }) {
   const { t } = useTranslation()
-  const title = chiefConnected
-    ? t('connectors.chiefConnected', 'Chief Bot connected')
+  const title = wooConnected
+    ? t('connectors.wooConnected', 'Woo Bot connected')
     : qrActive
-      ? t('connectors.guideChiefScanning', 'Scanning QR for Chief Bot…')
-      : t('connectors.guideCreateChief', 'Create Chief Bot')
+      ? t('connectors.guideWooScanning', 'Scanning QR for Woo Bot…')
+      : t('connectors.guideCreateWoo', 'Create Woo Bot')
   const steps = [
     {
       title: t('connectors.guideTopicTitle', 'Project Topic Group'),
       description: t('connectors.guideTopic', {
-        bot: chiefBotName,
+        bot: wooBotName,
         lead: t('connectors.projectLead', 'Lead'),
         defaultValue: '1 topic = 1 Thread, @{{bot}} → {{lead}}'
       }),
       action: t('connectors.guideTopicAction', 'Pick project'),
       onClick: onCreateTopic,
-      disabled: !chiefConnected,
+      disabled: !wooConnected,
       add: false
     },
     {
@@ -63,7 +63,7 @@ export function FeishuPostScanGuide({
       ),
       action: t('connectors.guideStandaloneAction', 'Back to workspace'),
       onClick: () => useUiShellStore.getState().closeSettings(),
-      disabled: !chiefConnected,
+      disabled: !wooConnected,
       add: false
     }
   ]
@@ -80,33 +80,31 @@ export function FeishuPostScanGuide({
             aria-hidden="true"
             className={cn(
               'grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold',
-              chiefConnected
+              wooConnected
                 ? 'bg-status-ready/15 text-status-ready'
                 : 'bg-brand-soft text-brand-text'
             )}
           >
-            {chiefConnected ? <Check className="size-3" /> : '1'}
+            {wooConnected ? <Check className="size-3" /> : '1'}
           </span>
           <h3 className="text-sm font-semibold">{title}</h3>
-          {chiefConnected ? (
-            <span className="min-w-0 break-words text-xs text-muted-foreground">
-              @{chiefBotName}
-            </span>
+          {wooConnected ? (
+            <span className="min-w-0 break-words text-xs text-muted-foreground">@{wooBotName}</span>
           ) : !qrActive ? (
             <span className="text-xs text-muted-foreground">
-              · {t('connectors.guideChiefRole', 'System entry point, direct chat unavailable')}
+              · {t('connectors.guideWooRole', 'System entry point, direct chat unavailable')}
             </span>
           ) : null}
         </div>
         <div className="ml-auto flex items-center gap-1">
-          {!chiefConnected && !qrActive && (
+          {!wooConnected && !qrActive && (
             <Button variant="link" size="xs" disabled={qrBusy} onClick={onStartQr}>
               {t('connectors.guideScanAction', 'Scan QR')}
               <ArrowRight className="size-3" aria-hidden="true" />
             </Button>
           )}
           <Button variant="ghost" size="xs" onClick={onDismiss}>
-            {chiefConnected
+            {wooConnected
               ? t('connectors.notNow', 'Dismiss')
               : t('connectors.guideCollapse', 'Hide')}
           </Button>
@@ -117,22 +115,20 @@ export function FeishuPostScanGuide({
         <div
           className={cn(
             'flex flex-wrap items-center gap-2 text-xs',
-            !chiefConnected && 'text-muted-foreground'
+            !wooConnected && 'text-muted-foreground'
           )}
         >
           <span
             aria-hidden="true"
             className={cn(
               'grid size-5 shrink-0 place-items-center rounded-full font-semibold',
-              chiefConnected ? 'bg-brand-soft text-brand-text' : 'bg-muted'
+              wooConnected ? 'bg-brand-soft text-brand-text' : 'bg-muted'
             )}
           >
             2
           </span>
           <h3 className="font-semibold">{t('connectors.guideUseOnDemand', 'Use on demand')}</h3>
-          {!chiefConnected && (
-            <span>· {t('connectors.guideUnlock', 'Available after step 1')}</span>
-          )}
+          {!wooConnected && <span>· {t('connectors.guideUnlock', 'Available after step 1')}</span>}
         </div>
         <ul className="grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {steps.map(({ title: optionTitle, description, action, onClick, disabled, add }) => (
@@ -142,10 +138,7 @@ export function FeishuPostScanGuide({
             >
               <div>
                 <h4
-                  className={cn(
-                    'text-xs font-semibold',
-                    !chiefConnected && 'text-muted-foreground'
-                  )}
+                  className={cn('text-xs font-semibold', !wooConnected && 'text-muted-foreground')}
                 >
                   {optionTitle}
                 </h4>

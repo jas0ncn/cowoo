@@ -127,14 +127,14 @@ export function evaluateAgentRouteAccess(
   policy: AgentRoutePolicy,
   ctx: AgentPolicyEvalContext
 ): { readonly allowed: true } | { readonly allowed: false; readonly error: string } {
-  const chiefAction = policy.capabilityId === 'chief.list' || policy.capabilityId === 'chief.call'
+  const wooAction = policy.capabilityId === 'woo.list' || policy.capabilityId === 'woo.call'
   if (
-    ctx.isChiefSession &&
-    !chiefAction &&
+    ctx.isWooSession &&
+    !wooAction &&
     policy.capabilityId !== 'cli.context' &&
     policy.capabilityId !== 'status.health'
   ) {
-    return { allowed: false, error: 'This operation is unavailable in an isolated Chief turn.' }
+    return { allowed: false, error: 'This operation is unavailable in an isolated Woo turn.' }
   }
   if (policy.disallowHidden && ctx.isHidden) {
     return { allowed: false, error: 'This operation is unavailable in a Feishu group turn.' }

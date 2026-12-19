@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { CowooDatabase } from './cowoo-database.js'
 
 describe('CowooDatabase', () => {
-  it('upgrades Chief preview migration numbers without recreating the reserved session', () => {
-    const root = mkdtempSync(join(tmpdir(), 'cowoo-chief-upgrade-'))
+  it('upgrades Woo preview migration numbers without recreating the reserved session', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-woo-upgrade-'))
     const path = join(root, 'preview.db')
     try {
       const preview = new CowooDatabase(path)

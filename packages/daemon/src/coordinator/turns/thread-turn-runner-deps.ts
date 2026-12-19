@@ -48,7 +48,7 @@ export interface ThreadTurnRunnerDeps {
   readonly engineQuotaService?: EngineQuotaService
   readonly browserStore?: BrowserStore
   readonly sessionContextService?: SessionContextService
-  readonly onChiefTurnFinished?: (messageId: string) => void
+  readonly onWooTurnFinished?: (messageId: string) => void
   /** Private inquiry sessions run read-only: approvals are denied, nothing is distilled. */
   readonly isPrivateInquiryThread?: (threadId: string) => boolean
   readonly onTurnFinished?: (threadId: string, messageId: string, status: Message['status']) => void

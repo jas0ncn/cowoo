@@ -43,7 +43,7 @@ export interface WorkspaceState {
   toggleProjectThreadList(projectId: string): void
   toggleProjectArchivedList(projectId: string): void
   expandProjectArchivedList(projectId: string): void
-  openChief(): void
+  openWoo(): void
   selectThread(projectId: string, threadId: string): void
   createProject(input: CreateProjectInput): Promise<CreateProjectResult>
   updateProject(projectId: string, input: UpdateProjectInput): Promise<Project | null>

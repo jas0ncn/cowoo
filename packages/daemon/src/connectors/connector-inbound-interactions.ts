@@ -53,7 +53,7 @@ export async function tryHandleInboundPairingCode(deps: {
       id,
       idType: msg.senderUnionId ? 'union_id' : 'open_id',
       source: 'pairing_code',
-      verifiedChiefAppId: receivingBot.externalAppId
+      verifiedWooAppId: receivingBot.externalAppId
     })
     broadcast({
       kind: 'connector_updated',

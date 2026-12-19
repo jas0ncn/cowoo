@@ -29,13 +29,13 @@ export const ConnectorAllowlistEntrySchema = z.object({
   idType: z.enum(['union_id', 'open_id']),
   displayName: z.string().max(120).optional(),
   source: z.enum(['qr_scan', 'pairing_code', 'manual']),
-  verifiedChiefAppId: z.string().min(1).optional(),
+  verifiedWooAppId: z.string().min(1).optional(),
   addedAt: z.number().int()
 })
 export type ConnectorAllowlistEntry = z.infer<typeof ConnectorAllowlistEntrySchema>
 
-export function isVerifiedChiefBotAccount(entry: ConnectorAllowlistEntry, appId: string): boolean {
-  return entry.source !== 'manual' && entry.verifiedChiefAppId === appId
+export function isVerifiedWooBotAccount(entry: ConnectorAllowlistEntry, appId: string): boolean {
+  return entry.source !== 'manual' && entry.verifiedWooAppId === appId
 }
 
 export const NativeGroupAccessPolicySchema = z.enum(['owner_only', 'approve_per_request'])
@@ -209,15 +209,15 @@ export const ConnectorPairingSessionSchema = z.object({
 })
 export type ConnectorPairingSession = z.infer<typeof ConnectorPairingSessionSchema>
 
-export const ChiefDirectOwnerSchema = z.object({
+export const WooDirectOwnerSchema = z.object({
   botId: z.string().min(1),
   appId: z.string().min(1),
   idType: z.enum(['open_id', 'union_id']),
   id: z.string().min(1)
 })
-export type ChiefDirectOwner = z.infer<typeof ChiefDirectOwnerSchema>
+export type WooDirectOwner = z.infer<typeof WooDirectOwnerSchema>
 
-export function sameChiefDirectOwner(left: ChiefDirectOwner, right: ChiefDirectOwner): boolean {
+export function sameWooDirectOwner(left: WooDirectOwner, right: WooDirectOwner): boolean {
   return (
     left.botId === right.botId &&
     left.appId === right.appId &&
@@ -234,6 +234,6 @@ export const MessageOriginSchema = z.object({
   collaboratorKey: z.string().length(64).optional(),
   senderDisplayName: z.string().max(120).optional(),
   nativeGroupBotId: z.string().min(1).optional(),
-  chiefDirectOwner: ChiefDirectOwnerSchema.optional()
+  wooDirectOwner: WooDirectOwnerSchema.optional()
 })
 export type MessageOrigin = z.infer<typeof MessageOriginSchema>

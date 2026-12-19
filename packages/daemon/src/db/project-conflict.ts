@@ -1,4 +1,4 @@
-import { CHIEF_STORAGE_PROJECT_ID } from '../chief/chief-identity.js'
+import { WOO_STORAGE_PROJECT_ID } from '../woo/woo-identity.js'
 import type { Project } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { rowToProject, type ProjectRow } from './row-mappers.js'
@@ -14,7 +14,7 @@ export function assertUniqueProject(db: DatabaseSync, project: Project): void {
   const name = project.name.toLowerCase()
   const rows = db
     .prepare('SELECT * FROM projects WHERE id != ?')
-    .all(CHIEF_STORAGE_PROJECT_ID) as unknown as ProjectRow[]
+    .all(WOO_STORAGE_PROJECT_ID) as unknown as ProjectRow[]
   const duplicate = rows.some((row) => {
     if (row.name.toLowerCase() !== name) return false
     const existingPaths = new Set(rowToProject(row).repos.map(({ path }) => path))

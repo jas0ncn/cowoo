@@ -1,5 +1,5 @@
-import { prepareChiefGroup } from './connector-chief-group.js'
-import type { ChiefGroupRoute } from '../chief/chief-group-route.js'
+import { prepareWooGroup } from './connector-woo-group.js'
+import type { WooGroupRoute } from '../woo/woo-group-route.js'
 import {
   ConnectorNativeGroupService,
   removeNativeGroupAttachments
@@ -48,12 +48,12 @@ import {
 import { ConnectorSecretStore } from './connector-secret-store.js'
 import { ConnectorBotIdentityRefresh } from './connector-bot-identity-refresh.js'
 import { ConnectorStreamPool } from './connector-stream-pool.js'
-import { ConnectorChiefDirect, type ChiefDirectBridge } from './connector-chief-direct.js'
+import { ConnectorWooDirect, type WooDirectBridge } from './connector-woo-direct.js'
 
 const HYGIENE_INTERVAL_MS = 24 * 60 * 60_000
 
 export interface ConnectorManagerDeps {
-  readonly chiefDirect?: ChiefDirectBridge
+  readonly wooDirect?: WooDirectBridge
   readonly db: DatabaseSync
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
@@ -73,8 +73,8 @@ export class ConnectorManager {
   private readonly channels: ConnectorChannelService
   private readonly botIdentityRefresh: ConnectorBotIdentityRefresh
   private readonly streamPool: ConnectorStreamPool
-  readonly prepareChiefGroup: (route: ChiefGroupRoute) => ReturnType<typeof prepareChiefGroup>
-  private readonly chiefDirect?: ConnectorChiefDirect
+  readonly prepareWooGroup: (route: WooGroupRoute) => ReturnType<typeof prepareWooGroup>
+  private readonly wooDirect?: ConnectorWooDirect
   private readonly providers = new Map<ConnectorProviderId, ConnectorProviderAdapter>()
   private hygieneTimer: ReturnType<typeof setInterval> | null = null
 
@@ -100,12 +100,12 @@ export class ConnectorManager {
       getAdapter: (p: ConnectorProviderId) => this.providers.get(p) ?? null,
       getBotCredentials: (bot: ConnectorBotRecord) => this.decryptBotCredentials(bot)
     }
-    this.prepareChiefGroup = (route) => prepareChiefGroup(transport, route)
+    this.prepareWooGroup = (route) => prepareWooGroup(transport, route)
     const messageDeps = { ...deps, ...transport }
-    if (deps.chiefDirect) this.chiefDirect = new ConnectorChiefDirect(messageDeps, deps.chiefDirect)
+    if (deps.wooDirect) this.wooDirect = new ConnectorWooDirect(messageDeps, deps.wooDirect)
     this.inboundRouter = new ConnectorInboundRouter({
       ...messageDeps,
-      chiefDirect: this.chiefDirect,
+      wooDirect: this.wooDirect,
       getActiveTurnOrigin: (interaction) =>
         deps.turnRunner.getActiveTurn(
           interaction.threadId,
@@ -160,8 +160,8 @@ export class ConnectorManager {
     })
   }
 
-  replyToChiefDirectMessage = (requestMessageId: string, responseMessageId: string) =>
-    this.chiefDirect?.reply(requestMessageId, responseMessageId) ?? Promise.resolve(false)
+  replyToWooDirectMessage = (requestMessageId: string, responseMessageId: string) =>
+    this.wooDirect?.reply(requestMessageId, responseMessageId) ?? Promise.resolve(false)
 
   start(): void {
     this.connectorRepo.pruneOldRecords()

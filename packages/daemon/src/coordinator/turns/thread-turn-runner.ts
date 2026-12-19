@@ -8,7 +8,7 @@ import {
 export type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import { prepareResumeRetry } from './session-resume-retry.js'
 import {
-  CHIEF_THREAD_ID,
+  WOO_THREAD_ID,
   isThreadArchived,
   type HandoffEvent,
   type InteractionResponseInput,
@@ -364,9 +364,9 @@ export class ThreadTurnRunner {
 
   private handleTurnFinished(input: TurnFinishDetail): void {
     const { threadId, agentId, status, steered } = input
-    if (threadId === CHIEF_THREAD_ID) {
+    if (threadId === WOO_THREAD_ID) {
       this.setThreadStatus(threadId, 'idle')
-      if (!this.activeTurns.stopping) this.deps.onChiefTurnFinished?.(input.messageId)
+      if (!this.activeTurns.stopping) this.deps.onWooTurnFinished?.(input.messageId)
       return
     }
     if (this.activeTurns.stopping || (status !== 'done' && !steered)) {

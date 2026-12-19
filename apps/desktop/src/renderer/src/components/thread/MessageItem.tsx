@@ -1,11 +1,11 @@
 import { MessageArtifactCards } from './MessageArtifactCards'
-import { CHIEF_AGENT_ID, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
+import { WOO_AGENT_ID, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
 import { cn } from '@/lib/class-names'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar, agentToneClass } from '@/components/avatar/AgentAvatar'
 import { PopoverAnchor } from '@/components/ui/popover'
-import { ChiefAvatar } from '@/components/chief/ChiefAvatar'
+import { WooAvatar } from '@/components/woo/WooAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
 import { LiveTurnSummary } from './TurnActivitySummary'
 import { useTurnActivity } from './use-turn-activity'
@@ -64,9 +64,9 @@ export const MessageItem = memo(function MessageItem({
   const failed = message.status === 'error'
   const working = activity !== 'idle'
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
-  const chiefSender = !sender && message.senderAgentId === CHIEF_AGENT_ID
+  const wooSender = !sender && message.senderAgentId === WOO_AGENT_ID
   const agentName =
-    sender?.name ?? (chiefSender ? t('chief.name', 'Woo') : t('agent.genericName', 'Agent'))
+    sender?.name ?? (wooSender ? t('woo.name', 'Woo') : t('agent.genericName', 'Agent'))
   const identity = sender ? (
     <AgentContactPopover agent={sender} threadId={message.threadId}>
       <button
@@ -87,7 +87,7 @@ export const MessageItem = memo(function MessageItem({
     </AgentContactPopover>
   ) : (
     <span className="relative inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground">
-      {chiefSender && <ChiefAvatar activity={activity} className="message-sender-avatar size-8" />}
+      {wooSender && <WooAvatar activity={activity} className="message-sender-avatar size-8" />}
       {agentName}
     </span>
   )

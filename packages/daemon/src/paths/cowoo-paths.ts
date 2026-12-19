@@ -69,7 +69,7 @@ export function userProfileDir(paths: CowooPaths): string {
   return join(paths.rootDir, 'user')
 }
 
-// Chief-private files (FOLLOW_UPS.md, profile learning ledger). Wiring point for Chief identity.
-export function chiefPrivateDir(paths: CowooPaths): string {
-  return join(paths.rootDir, 'chief')
+// Woo-private files (FOLLOW_UPS.md, profile learning ledger). Wiring point for Woo identity.
+export function wooPrivateDir(paths: CowooPaths): string {
+  return join(paths.rootDir, 'woo')
 }

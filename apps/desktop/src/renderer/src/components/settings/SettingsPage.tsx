@@ -8,7 +8,7 @@ import { ScreenSnapSettingsSection } from './ScreenSnapSettingsSection'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { ArchivedProjectsSection } from './ArchivedProjectsSection'
 import { ArchivedAgentsSettingsSection } from './ArchivedAgentsSettingsSection'
-import { ChiefSettingsSection } from '@/components/chief/ChiefSettingsSection'
+import { WooSettingsSection } from '@/components/woo/WooSettingsSection'
 import { AboutSettingsSection } from './AboutSettingsSection'
 import { AgentAccountsSettingsSection } from './AgentAccountsSettingsSection'
 import { BrowserSettingsSection } from './BrowserSettingsSection'
@@ -78,8 +78,8 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
               <NotificationsSettingsSection />
             ) : activeSection === 'privacy' ? (
               <PrivacySettingsSection />
-            ) : activeSection === 'chief' ? (
-              <ChiefSettingsSection />
+            ) : activeSection === 'woo' ? (
+              <WooSettingsSection />
             ) : activeSection === 'engines' ? (
               <EnginesSettingsSection />
             ) : activeSection === 'agentAccounts' ? (

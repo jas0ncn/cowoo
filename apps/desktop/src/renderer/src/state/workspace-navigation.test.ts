@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID, type Project } from '@cowoo/shared'
+import { WOO_THREAD_ID, type Project } from '@cowoo/shared'
 import { expect, it, vi } from 'vitest'
 import type { WorkspaceState } from './workspace-state'
 import {
@@ -52,7 +52,7 @@ it.each([null, 'a2', 'archived', 'deleted'])(
       expect(state.loadProjectChildren).toHaveBeenCalledExactlyOnceWith('b')
       expect(state).toMatchObject({
         activeProjectId: null,
-        activeThreadId: CHIEF_THREAD_ID,
+        activeThreadId: WOO_THREAD_ID,
         pendingDirectAgentId: null
       })
       state.bootstrapped = true
@@ -76,7 +76,7 @@ it.each([null, 'invalid'])('opens Woo on an empty workspace with navigation %s',
       (patch) => Object.assign(state, patch),
       () => state
     )
-    expect(state.activeThreadId).toBe(CHIEF_THREAD_ID)
+    expect(state.activeThreadId).toBe(WOO_THREAD_ID)
     expect(state.expandedProjectIds.size).toBe(0)
   } finally {
     vi.unstubAllGlobals()

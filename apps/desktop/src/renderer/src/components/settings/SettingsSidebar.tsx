@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef } from 'react'
-import { ChiefAvatar } from '@/components/chief/ChiefAvatar'
+import { WooAvatar } from '@/components/woo/WooAvatar'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/class-names'
@@ -71,7 +71,7 @@ export function SettingsSidebar({
   ]
 
   const workspaceItems: readonly NavItem[] = [
-    { id: 'chief', label: t('chief.settingsTitle', 'Woo'), icon: Compass, avatar: true },
+    { id: 'woo', label: t('woo.settingsTitle', 'Woo'), icon: Compass, avatar: true },
     {
       id: 'engines',
       label: t('settings.agentsClisNav', 'Agent Engines'),
@@ -141,7 +141,7 @@ export function SettingsSidebar({
       >
         <span className="inline-flex min-w-0 items-center gap-2.5">
           <span className="grid size-5 shrink-0 place-items-center">
-            {avatar ? <ChiefAvatar still className="size-5" /> : <Icon className="size-4" />}
+            {avatar ? <WooAvatar still className="size-5" /> : <Icon className="size-4" />}
           </span>
           <span className="truncate">{label}</span>
         </span>

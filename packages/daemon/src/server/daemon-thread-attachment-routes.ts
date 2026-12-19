@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID, isThreadArchived } from '@cowoo/shared'
+import { WOO_THREAD_ID, isThreadArchived } from '@cowoo/shared'
 import type { Context, Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import { rm } from 'node:fs/promises'
@@ -48,11 +48,11 @@ export function registerThreadAttachmentRoutes(
     readonly repository: ProjectRepository
     readonly turnRunner: ThreadTurnRunner
   },
-  chief = false
+  woo = false
 ): void {
   const { paths, db, repository, turnRunner } = deps
-  const base = chief ? '/api/chief/attachments' : '/api/threads/:threadId/attachments'
-  const getThreadId = (c: Context) => (chief ? CHIEF_THREAD_ID : c.req.param('threadId')!)
+  const base = woo ? '/api/woo/attachments' : '/api/threads/:threadId/attachments'
+  const getThreadId = (c: Context) => (woo ? WOO_THREAD_ID : c.req.param('threadId')!)
 
   app.post(base, async (c) => {
     const threadId = getThreadId(c)

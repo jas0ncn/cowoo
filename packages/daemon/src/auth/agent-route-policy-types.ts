@@ -12,7 +12,7 @@ export interface AgentPolicyEvalContext {
   readonly isManager: boolean
   readonly isDirect: boolean
   readonly isHidden: boolean
-  readonly isChiefSession?: boolean
+  readonly isWooSession?: boolean
   readonly isCollaborator: boolean
   readonly isRemoteOrigin: boolean
   readonly isActiveTurn: boolean

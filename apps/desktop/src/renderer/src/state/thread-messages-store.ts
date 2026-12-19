@@ -1,5 +1,5 @@
 import {
-  CHIEF_THREAD_ID,
+  WOO_THREAD_ID,
   type DaemonRuntimeInfo,
   type DaemonWsEvent,
   type Message,
@@ -152,7 +152,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
       errorByThread: { ...state.errorByThread, [threadId]: null }
     }))
 
-    const chief = threadId === CHIEF_THREAD_ID
+    const woo = threadId === WOO_THREAD_ID
     try {
       const res = await daemonFetch<{
         userMessage: Message | null
@@ -163,14 +163,14 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
         method: 'POST',
         signal,
         body: JSON.stringify({
-          targetAgentId: chief ? undefined : targetAgentId,
-          targetAgentIds: !chief && targetAgentIds?.length ? targetAgentIds : undefined,
-          reasoningByAgentId: chief ? undefined : reasoningByAgentId,
-          diffReferences: !chief && diffReferences?.length ? diffReferences : undefined,
+          targetAgentId: woo ? undefined : targetAgentId,
+          targetAgentIds: !woo && targetAgentIds?.length ? targetAgentIds : undefined,
+          reasoningByAgentId: woo ? undefined : reasoningByAgentId,
+          diffReferences: !woo && diffReferences?.length ? diffReferences : undefined,
           content,
           ...(attachments && attachments.length > 0 ? { attachments } : {}),
           quote,
-          screenContext: chief ? undefined : screenContext
+          screenContext: woo ? undefined : screenContext
         })
       })
 

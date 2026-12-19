@@ -1,7 +1,7 @@
-import { prependChiefHistory } from '../../chief/chief-history.js'
+import { prependWooHistory } from '../../woo/woo-history.js'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import {
-  CHIEF_THREAD_ID,
+  WOO_THREAD_ID,
   applyLiveTurnEvent,
   resolveThreadAgent,
   usageDuration,
@@ -58,7 +58,7 @@ export async function runStreamingAgentTurn(context: {
   const { deps, adapters, activeTurns, interactionRegistry, params, onRunning, onFinished } =
     context
   const { thread, agent } = params
-  const chief = thread.id === CHIEF_THREAD_ID
+  const woo = thread.id === WOO_THREAD_ID
   let message: Message = { ...params.agentMessage, steps: [...params.agentMessage.steps] }
   const abortController = new AbortController()
   let reusableId: string | undefined
@@ -136,15 +136,15 @@ export async function runStreamingAgentTurn(context: {
     }
 
     const enrichedInput =
-      !chief && deps.sessionContextService && !params.origin?.nativeGroupBotId
+      !woo && deps.sessionContextService && !params.origin?.nativeGroupBotId
         ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
         : baseInput
     const turnInput =
       !enrichedInput.resumeHandle && !params.origin?.nativeGroupBotId
         ? {
             ...enrichedInput,
-            prompt: chief
-              ? prependChiefHistory(
+            prompt: woo
+              ? prependWooHistory(
                   deps.db,
                   message.id,
                   params.triggerMessageId,
@@ -353,7 +353,7 @@ export async function runStreamingAgentTurn(context: {
         ).map(rowToMessage)
         await deps.artifactService?.onTurnFinish(artifactTurn, publicMessages).catch(() => {})
       }
-      if (!chief && !deps.isPrivateInquiryThread?.(thread.id))
+      if (!woo && !deps.isPrivateInquiryThread?.(thread.id))
         recordPostTurnDistillation(deps, params, message)
       const firstPublication = deps.db
         .prepare('SELECT min(created_at) AS time FROM messages WHERE turn_id = ? AND thread_id = ?')

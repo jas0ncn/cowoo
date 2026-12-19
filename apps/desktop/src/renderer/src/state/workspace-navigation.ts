@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID, type Project } from '@cowoo/shared'
+import { WOO_THREAD_ID, type Project } from '@cowoo/shared'
 import type { WorkspaceState } from './workspace-state'
 
 const STORAGE_KEY = 'cowoo.workspace.navigation'
@@ -97,7 +97,7 @@ export async function restoreWorkspaceState(
   set({
     projects,
     activeProjectId: null,
-    activeThreadId: CHIEF_THREAD_ID,
+    activeThreadId: WOO_THREAD_ID,
     pendingDirectAgentId: null,
     expandedProjectIds,
     expandedThreadListProjectIds: new Set(

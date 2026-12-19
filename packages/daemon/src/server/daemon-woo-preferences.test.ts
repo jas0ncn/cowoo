@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 import { expect, it } from 'vitest'
 import { CowooDatabase } from '../db/cowoo-database.js'
-import { readTurnProfile } from '../chief/user-profile-injection.js'
-import { readWooPreferences } from '../chief/woo-preferences.js'
+import { readTurnProfile } from '../woo/user-profile-injection.js'
+import { readWooPreferences } from '../woo/woo-preferences.js'
 import { registerWooPreferences } from './daemon-woo-preferences.js'
 
 it('keeps confirmed preferences private to Woo owner turns and rejects stale or unsafe edits', async () => {
@@ -10,7 +10,7 @@ it('keeps confirmed preferences private to Woo owner turns and rejects stale or 
   try {
     const app = new Hono()
     registerWooPreferences(app, db)
-    const path = '/api/chief/preferences'
+    const path = '/api/woo/preferences'
     const { preferences } = readWooPreferences(db)
     expect((await readTurnProfile(db, undefined, true)).userProfileSection).toBeNull()
     const put = (revision: number, about: string) =>

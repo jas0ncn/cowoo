@@ -1,8 +1,9 @@
+import { migrateWooNames } from './migrate-woo-names.js'
 import { migrateWooPreferences } from './migrate-woo-preferences.js'
 import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
 import { migrateThreadDiscussions } from './migrate-thread-discussions.js'
-import { migrateChiefWork } from './migrate-chief-work.js'
-import { migrateChiefSession } from './migrate-chief-session.js'
+import { migrateWooWork } from './migrate-woo-work.js'
+import { migrateWooSession } from './migrate-woo-session.js'
 import { migratePrivateInquiries } from './migrate-private-inquiries.js'
 import { withTransaction } from './row-mappers.js'
 import { migrateAgentGrowth } from './migrate-agent-growth.js'
@@ -58,10 +59,14 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateAgentGrowth(db)
   migrateMessageQuotes(db)
   migrateConnectorNativeGroups(db)
-  // Preview Chief builds used v44–46 before streaming ownership, artifacts and discussions.
+  // Preview Woo builds used v44–46 before streaming ownership, artifacts and discussions.
   withTransaction(db, () => {
     if (
-      db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chief_turns'").get() &&
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name IN ('chief_turns','woo_turns')"
+        )
+        .get() &&
       !db.prepare('SELECT 1 FROM schema_migrations WHERE version = 51').get()
     ) {
       db.exec('UPDATE schema_migrations SET version = version + 7 WHERE version BETWEEN 44 AND 46')
@@ -106,8 +111,9 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
       WHERE turn_anchor = 0 AND status = 'done' AND sender_type IN ('user', 'agent')`)
     db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (50, ?)').run(Date.now())
   })
-  migrateChiefSession(db)
-  migrateChiefWork(db)
+  migrateWooSession(db)
+  migrateWooWork(db)
   migratePrivateInquiries(db)
   migrateWooPreferences(db)
+  migrateWooNames(db)
 }

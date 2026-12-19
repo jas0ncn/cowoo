@@ -95,16 +95,14 @@ export class ConnectorBotRepository {
     const { allowlist } = this.ensureProvider(provider)
     const idx = allowlist.findIndex((item) => item.id === entry.id)
     const previous = allowlist[idx]
-    const verifiedChiefAppId =
-      entry.source === 'manual'
-        ? undefined
-        : (entry.verifiedChiefAppId ?? previous?.verifiedChiefAppId)
+    const verifiedWooAppId =
+      entry.source === 'manual' ? undefined : (entry.verifiedWooAppId ?? previous?.verifiedWooAppId)
     const nextEntry: ConnectorAllowlistEntry = {
       id: entry.id,
       idType: entry.idType,
       ...(entry.displayName ? { displayName: entry.displayName } : {}),
       source: entry.source,
-      verifiedChiefAppId,
+      verifiedWooAppId,
       addedAt: entry.addedAt ?? Date.now()
     }
     const next = [...allowlist]
@@ -136,13 +134,13 @@ export class ConnectorBotRepository {
     const openEntry = next[idx]!
     const unionEntry = next[unionIdx]
     if (unionEntry) {
-      const chiefAppId = this.getGlobalBot(provider)?.externalAppId
+      const wooAppId = this.getGlobalBot(provider)?.externalAppId
       if (
-        chiefAppId &&
-        openEntry.verifiedChiefAppId === chiefAppId &&
-        unionEntry.verifiedChiefAppId !== chiefAppId
+        wooAppId &&
+        openEntry.verifiedWooAppId === wooAppId &&
+        unionEntry.verifiedWooAppId !== wooAppId
       ) {
-        next[unionIdx] = { ...unionEntry, source: openEntry.source, verifiedChiefAppId: chiefAppId }
+        next[unionIdx] = { ...unionEntry, source: openEntry.source, verifiedWooAppId: wooAppId }
       }
       next.splice(idx, 1)
     } else {

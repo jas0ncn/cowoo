@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID } from '../domain/chief-schema.js'
+import { WOO_THREAD_ID } from '../domain/woo-schema.js'
 import type { Message } from '../domain/message-schema.js'
 import { createTurnActivity, recordTurnTool } from '../domain/turn-activity.js'
 import type { UnifiedAgentEvent } from './unified-agent-event.js'
@@ -28,7 +28,7 @@ export function applyLiveTurnEvent(message: Message, event: UnifiedAgentEvent): 
     })
     .toReversed()
 
-  const visibleText = message.threadId === CHIEF_THREAD_ID && !message.turnAnchor
+  const visibleText = message.threadId === WOO_THREAD_ID && !message.turnAnchor
   return {
     ...updated,
     activity,

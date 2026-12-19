@@ -8,7 +8,7 @@ import type {
   ConnectorRepository
 } from './connector-repository.js'
 
-export function formatChiefDirectMessageGuide(
+export function formatWooDirectMessageGuide(
   bindings: readonly ConnectorChannelBindingRecord[]
 ): string {
   const channels = bindings.toSorted(
@@ -20,24 +20,24 @@ export function formatChiefDirectMessageGuide(
       )
     : 'Create a topic group in Cowoo Settings or Project settings.'
   return [
-    '**Cowoo Chief Bot**',
-    'Direct chat is reserved for the future Chief Agent.',
-    '- Start a topic and @Chief Bot in a Project Topic Group to create a Thread routed to the project Lead.',
+    '**Woo Bot**',
+    'Direct chat is reserved for the future Woo Agent.',
+    '- Start a topic and @Woo Bot in a Project Topic Group to create a Thread routed to the project Lead.',
     '- DM a dedicated Agent Bot to chat 1:1 with that agent.',
     '',
     summary
   ].join('\n')
 }
 
-export interface ChiefTopicTarget {
+export interface WooTopicTarget {
   readonly agent: Agent
   readonly promptGuidance?: string
 }
 
-export function resolveChiefTopicTarget(
+export function resolveWooTopicTarget(
   project: Project,
   projectAgents: readonly Agent[]
-): ChiefTopicTarget | null {
+): WooTopicTarget | null {
   const agent =
     projectAgents.find((candidate) => candidate.id === project.managerAgentId) ?? projectAgents[0]
   return agent ? { agent } : null
@@ -63,15 +63,15 @@ export function resolveGroupContinuation(input: {
   binding: ConnectorChannelBindingRecord | null
   threadId: string
   lastAddressedAgentId?: string | null
-}): ChiefTopicTarget | null {
+}): WooTopicTarget | null {
   const { db, project, projectAgents, binding, threadId, lastAddressedAgentId } = input
   const recentId =
     binding?.scope === 'thread' ? resolveLastThreadAgentId(db, threadId) : lastAddressedAgentId
   const agent = projectAgents.find((candidate) => candidate.id === recentId)
-  return agent ? { agent } : resolveChiefTopicTarget(project, projectAgents)
+  return agent ? { agent } : resolveWooTopicTarget(project, projectAgents)
 }
 
-export function appendChiefGuidance(
+export function appendWooGuidance(
   hints: Map<string, string>,
   agentId: string,
   guidance?: string
@@ -98,7 +98,7 @@ export function resolveDirectMessageRoute(deps: {
   if (bot.scope === 'global' || !bot.agentId) {
     return {
       ok: false,
-      notice: formatChiefDirectMessageGuide(connectorRepo.listBindings(provider))
+      notice: formatWooDirectMessageGuide(connectorRepo.listBindings(provider))
     }
   }
   const agent = repository.getAgentById(bot.agentId)

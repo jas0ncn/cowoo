@@ -40,7 +40,7 @@ import type {
 } from './connector-repository.js'
 
 import { ConnectorNativeGroupRouter } from './connector-native-group-router.js'
-import type { ConnectorChiefDirect } from './connector-chief-direct.js'
+import type { ConnectorWooDirect } from './connector-woo-direct.js'
 import { nativeGroupThreadKey } from './connector-native-group-repository.js'
 
 function nativeAnchor(msg: NormalizedInboundMessage): string {
@@ -52,7 +52,7 @@ const STALE_MESSAGE_CUTOFF_MS = 5 * 60_000
 export type { AskUserCursor }
 
 export interface ConnectorInboundRouterDeps {
-  readonly chiefDirect?: ConnectorChiefDirect
+  readonly wooDirect?: ConnectorWooDirect
   readonly getActiveTurnOrigin?: (interaction: {
     readonly threadId: string
     readonly agentId: string
@@ -206,22 +206,22 @@ export class ConnectorInboundRouter {
       }))
     if (paired) return
 
-    const chiefDirect =
-      msg.chatType === 'p2p' && receivingBot.scope === 'global' ? this.deps.chiefDirect : undefined
-    const chiefOwner = chiefDirect?.matchSender(receivingBot, msg)
+    const wooDirect =
+      msg.chatType === 'p2p' && receivingBot.scope === 'global' ? this.deps.wooDirect : undefined
+    const wooOwner = wooDirect?.matchSender(receivingBot, msg)
     const providerState = authorizeInboundSender({
       connectorRepo: repo,
       broadcast: this.deps.broadcast,
       msg,
-      preserveOpenId: chiefOwner?.idType === 'open_id'
+      preserveOpenId: wooOwner?.idType === 'open_id'
     })
     if (!providerState && !native) {
-      await chiefDirect?.guide(receivingBot, msg)
+      await wooDirect?.guide(receivingBot, msg)
       return
     }
-    if (chiefDirect && !chiefOwner) {
+    if (wooDirect && !wooOwner) {
       if (!(await this.handleOwnerDmCommand(receivingBot, msg))) {
-        await chiefDirect.guide(receivingBot, msg)
+        await wooDirect.guide(receivingBot, msg)
       }
       return
     }

@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID, type DaemonRuntimeInfo } from '@cowoo/shared'
+import { WOO_THREAD_ID, type DaemonRuntimeInfo } from '@cowoo/shared'
 
 export class DaemonRequestError extends Error {
   constructor(
@@ -39,7 +39,7 @@ export async function daemonFetch<T>(
 }
 
 export function conversationApiPath(threadId: string): string {
-  return threadId === CHIEF_THREAD_ID ? '/api/chief' : `/api/threads/${threadId}`
+  return threadId === WOO_THREAD_ID ? '/api/woo' : `/api/threads/${threadId}`
 }
 
 export * from './connector-api'

@@ -29,8 +29,8 @@ export function buildChannelWarning(
   return {
     code: botCapReached ? 'bot_limit_reached' : 'bots_skipped',
     message: botCapReached
-      ? 'Group reached the 15-bot limit. Remaining agents will reply via the Chief Bot.'
-      : 'Some agent bots could not be invited and will reply via the Chief Bot.',
+      ? 'Group reached the 15-bot limit. Remaining agents will reply via the Woo Bot.'
+      : 'Some agent bots could not be invited and will reply via the Woo Bot.',
     skippedAgentNames
   }
 }

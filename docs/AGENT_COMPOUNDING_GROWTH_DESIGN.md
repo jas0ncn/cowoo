@@ -22,7 +22,7 @@ This document defines the product logic and user experience for **Agent Compound
 
 ### 1.2 Explicit Non-Goals (Deferred to Phase 2 / Phase 3)
 
-1. **Global User Profile & Top-Level Global Concierge (`@Chief`)**: Deferred to Phase 2.
+1. **Global User Profile & Top-Level Global Concierge (`@Woo`)**: Deferred to Phase 2.
 2. **Automation → Agent Routines Consolidation & Quiet Markers**: Deferred to Phase 2 (growth event history and revision snapshots are designed so Routine-produced memories can plug into the same pipeline later).
 3. **Team Retro & Re-org Proposals (`@Lead` workload and boundary diagnostics)**: Deferred to Phase 3 (will reuse `DOMAIN_MAP.md` anchors and revision snapshots for boundary updates).
 4. **Vector Databases / Opaque Embeddings**: Strictly out of scope. All knowledge remains human-readable, locally stored, and directly inspectable as structured notes and Markdown.

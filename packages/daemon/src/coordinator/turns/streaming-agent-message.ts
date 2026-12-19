@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID, type Message } from '@cowoo/shared'
+import { WOO_THREAD_ID, type Message } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   createStreamingAgentMessage,
@@ -20,8 +20,8 @@ export function recordTurnMessage(
     discussionIdFromRelayId(request.relayId),
     request.triggerMessageId
   )
-  if (request.thread.id === CHIEF_THREAD_ID) {
-    agentMessage.turnAnchor = Boolean(request.chiefInternalReport)
+  if (request.thread.id === WOO_THREAD_ID) {
+    agentMessage.turnAnchor = Boolean(request.wooInternalReport)
   }
   if (onPersist) {
     withTransaction(db, () => {

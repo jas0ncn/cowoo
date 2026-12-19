@@ -1,5 +1,5 @@
 import {
-  CHIEF_THREAD_ID,
+  WOO_THREAD_ID,
   THREAD_COMPLETION_CAP,
   type ThreadStatus,
   type ThreadStatusSummary
@@ -53,7 +53,7 @@ export function listThreadStatusSummaries(
            )
          )) OR t.id = ?`
     )
-    .all(CHIEF_THREAD_ID) as unknown as ActiveThreadRow[]
+    .all(WOO_THREAD_ID) as unknown as ActiveThreadRow[]
 
   if (threads.length === 0) return []
 
@@ -88,7 +88,7 @@ export function listThreadStatusSummaries(
   return threads.map((row) => {
     const completions = completionsStmt.all(
       row.thread_id,
-      CHIEF_THREAD_ID,
+      WOO_THREAD_ID,
       since,
       limit
     ) as unknown as CompletionRow[]

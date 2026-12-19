@@ -9,12 +9,7 @@ import type { ConnectorBotRecord } from './connector-repository.js'
 export async function dispatchDirectMessage(
   deps: Pick<
     ConnectorInboundRouterDeps,
-    | 'chiefDirect'
-    | 'repository'
-    | 'connectorRepo'
-    | 'broadcast'
-    | 'getAdapter'
-    | 'getBotCredentials'
+    'wooDirect' | 'repository' | 'connectorRepo' | 'broadcast' | 'getAdapter' | 'getBotCredentials'
   > & {
     readonly bot: ConnectorBotRecord
     readonly batch: InboundDispatchBatch
@@ -24,23 +19,23 @@ export async function dispatchDirectMessage(
 ): Promise<void> {
   const { bot, batch, connectorRepo, broadcast, repository } = deps
   const msg = batch.primaryMessage
-  const chiefDirect = bot.scope === 'global' ? deps.chiefDirect : undefined
-  const chiefOwner = chiefDirect?.matchSender(bot, msg)
+  const wooDirect = bot.scope === 'global' ? deps.wooDirect : undefined
+  const wooOwner = wooDirect?.matchSender(bot, msg)
   if (
     !authorizeInboundSender({
       connectorRepo,
       broadcast,
       msg,
-      preserveOpenId: chiefOwner?.idType === 'open_id'
+      preserveOpenId: wooOwner?.idType === 'open_id'
     })
   )
     return
   if (await deps.handleOwnerDmCommand()) return
 
-  if (chiefDirect) {
+  if (wooDirect) {
     const slash = parseConnectorSlashCommand(msg.text)
     if (
-      chiefOwner &&
+      wooOwner &&
       (slash?.command === 'allow' ||
         slash?.command === 'allow-session' ||
         slash?.command === 'deny' ||
@@ -50,10 +45,10 @@ export async function dispatchDirectMessage(
         deps,
         bot,
         msg,
-        'Use Cowoo Desktop to respond to Chief approvals and questions.'
+        'Use Cowoo Desktop to respond to Woo approvals and questions.'
       )
     } else {
-      await chiefDirect.receive(bot, batch)
+      await wooDirect.receive(bot, batch)
     }
     return
   }

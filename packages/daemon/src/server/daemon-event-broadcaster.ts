@@ -1,4 +1,4 @@
-import { diagnosticErrorCode, CHIEF_THREAD_ID, type DaemonWsEvent } from '@cowoo/shared'
+import { diagnosticErrorCode, WOO_THREAD_ID, type DaemonWsEvent } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { WebSocket } from 'ws'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
@@ -15,13 +15,13 @@ export function createDaemonEventBroadcaster({
   clients,
   log,
   getConnectorManager,
-  isChiefInternalResponse
+  isWooInternalResponse
 }: {
   readonly db: DatabaseSync
   readonly clients: Set<WebSocket>
   readonly log?: DaemonLogWriter
   readonly getConnectorManager: () => ConnectorManager | null
-  readonly isChiefInternalResponse: (messageId: string) => boolean
+  readonly isWooInternalResponse: (messageId: string) => boolean
 }) {
   const hiddenThreadIds = new Map<string, true>()
 
@@ -31,11 +31,11 @@ export function createDaemonEventBroadcaster({
       if (diagnostic) log(diagnostic)
     }
     const threadId = threadIdForConnectorEvent(event)
-    if (threadId === CHIEF_THREAD_ID) {
+    if (threadId === WOO_THREAD_ID) {
       if (event.kind === 'message_created' || event.kind === 'message_updated') {
         if (event.message.turnAnchor) return
       }
-      if (event.kind === 'agent_event' && isChiefInternalResponse(event.messageId)) return
+      if (event.kind === 'agent_event' && isWooInternalResponse(event.messageId)) return
       broadcastDaemonEvent(clients, event)
       return
     }
