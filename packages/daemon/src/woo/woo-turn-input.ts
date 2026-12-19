@@ -57,6 +57,7 @@ export function prepareWooTurn(
     teammates: [context.agent],
     prompt,
     wooInternalReport: Boolean(report),
+    ...(report ? { memoryTask: 'report' as const } : {}),
     origin: report ? undefined : request.origin,
     triggerMessageId: request.id,
     createdAt: Math.max(Date.now(), request.createdAt + 1),

@@ -108,7 +108,8 @@ export class BriefingService {
             JSON.stringify(data)
           ].join('\n\n'),
           (id) => briefingTurns.set(this.store.db, id),
-          randomUUID()
+          randomUUID(),
+          'briefing'
         )
         if (result.status !== 'done' || !result.text.trim()) throw new Error('No briefing result.')
         text = result.text.trim().slice(0, 16000)

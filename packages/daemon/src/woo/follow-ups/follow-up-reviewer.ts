@@ -8,7 +8,8 @@ export interface PatrolTurnRunner {
   runInternal(
     prompt: string,
     onStarted: (messageId: string) => void,
-    notificationId: string
+    notificationId: string,
+    memoryTask?: 'patrol' | 'briefing'
   ): Promise<InternalWooRunResult>
 }
 

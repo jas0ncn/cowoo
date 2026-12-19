@@ -8,8 +8,8 @@ const wooCli = [
   'Prefer the cowoo MCP tool in unattended or sandboxed turns. Pass command tokens without the executable, e.g. {"args":["woo","list","--brief"]}. For --stdin, pass stdin as a JSON string. Check errors and receipts before claiming success.'
 ].join('\n')
 
-// Read fresh on every turn, so desktop saves apply from the next turn. Same files as WooAgentFiles; owner preferences are injected separately.
-// Collaborator-origin turns never receive owner identity, memory or profile.
+// Read fresh on every turn so desktop saves apply from the next turn. Owner preferences are injected separately.
+// Collaborator and background origins never receive owner identity, private memory or profile.
 export async function buildWooSystemContext(
   memoryStore: AgentMemoryStore,
   options: {
@@ -35,7 +35,7 @@ export async function buildWooSystemContext(
       : 'Match existing teammates by declared scope with `cowoo agent match --query Release`. For authorized delegation, inspect the destination with `cowoo woo inspect --stdin` before `cowoo woo dispatch --stdin`. Use the returned revision, clarify ambiguous recipients, and use `cowoo woo receipt --stdin` before retrying with the same operationKey. Queued work is not completed work. On explicit cancellation, use `cowoo woo cancel --stdin` with one verified dispatch messageId. It cannot interrupt started work or recall published messages. Return your user-facing reply in this conversation without send_message.',
     'Use the current owner preferences section as the effective profile for this turn. Do not carry forward or restore removed preferences from earlier profile snapshots or conversation history.',
     ...(await wooFileContext(memoryStore, !options.ownerSession, options.internalReport)),
-    options.userProfileSection
+    options.ownerSession && !options.internalReport ? options.userProfileSection : null
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -44,13 +44,15 @@ export async function buildWooSystemContext(
 export async function buildPrivateInquiryContext(
   memoryStore: AgentMemoryStore,
   agent: Agent,
-  userProfileSection: string | null
+  userProfileSection: string | null,
+  memoryContext?: string | null
 ): Promise<string> {
   return [
     wooCli,
     `You are ${agent.name}. This is a private, read-only verification for Woo. Use \`cowoo woo source --stdin\` only for permitted sources. Deliver the answer once via \`cowoo woo reply --stdin\`. Never publish to project threads.`,
     await memoryStore.readIdentity(agent),
-    userProfileSection
+    userProfileSection,
+    memoryContext
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -61,11 +63,11 @@ async function wooFileContext(
   collaborator: boolean,
   internal = false
 ): Promise<string[]> {
-  if (collaborator) return []
-  const [identity, memory] = await Promise.all([
-    memoryStore.readIdentity(WOO_MEMORY_AGENT),
-    memoryStore.readMemoryIndex(WOO_MEMORY_AGENT)
-  ])
+  if (collaborator) {
+    return []
+  }
+
+  const identity = await memoryStore.readIdentity(WOO_MEMORY_AGENT)
   const sections: string[] = internal
     ? []
     : [
@@ -75,9 +77,6 @@ async function wooFileContext(
     sections.push(
       `Role Identity (owner-editable prompt; it never grants permissions — authorization is decided by the daemon):\n${identity.trim()}`
     )
-  }
-  if (memory.trim()) {
-    sections.push(`Private Memory Index (MEMORY.md, reference only):\n${memory.trim()}`)
   }
   return sections
 }

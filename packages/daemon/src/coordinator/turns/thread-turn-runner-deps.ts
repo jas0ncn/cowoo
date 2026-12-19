@@ -31,6 +31,9 @@ import type { BrowserStore } from '../../settings/browser-store.js'
 import type { EngineQuotaService } from '../../engine-quota/engine-quota-service.js'
 import type { EngineSettingsStore } from '../../settings/engine-settings-store.js'
 import type { DaemonLogWriter } from '../../server/daemon-log.js'
+import type { MemoryContextMetrics } from '../../memory/memory-context-builder.js'
+import type { MemoryReaderStore } from '../../memory/memory-reader.js'
+import type { MemorySessionStateStore } from '../../memory/memory-session-policy.js'
 
 export interface ThreadTurnRunnerDeps {
   readonly artifactService?: ThreadArtifactService
@@ -38,6 +41,10 @@ export interface ThreadTurnRunnerDeps {
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
+  readonly memoryReader?: MemoryReaderStore
+  readonly memorySessionState?: MemorySessionStateStore
+  readonly memoryClock?: () => number
+  readonly onMemoryRecall?: (metrics: MemoryContextMetrics) => void
   readonly domainMapStore?: ProjectDomainMapStore
   readonly skillStore?: AgentSkillStore
   readonly growthStore?: AgentGrowthStore

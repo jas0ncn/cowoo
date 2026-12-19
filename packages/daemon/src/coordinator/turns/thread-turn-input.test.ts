@@ -1182,7 +1182,8 @@ it('forks each agent at its own turn and resumes only the branch session thereaf
   const runner = new ThreadTurnRunner(deps)
   const run = vi
     .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
-    .mockImplementation(async function* () {
+    .mockImplementation(async function* (input) {
+      markTurnReplied(runner, input)
       yield { type: 'session_init', nativeSessionId: 'branch-session' }
       yield { type: 'turn_complete', nativeTurnId: 'new-turn' }
     })
