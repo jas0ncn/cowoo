@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { CowooDatabase } from '../db/cowoo-database.js'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,7 +21,7 @@ it('round-trips versions, returns 409 conflicts and 422 drafts', async () => {
   const app = new Hono()
   registerChiefFileRoutes(
     app,
-    new UserProfileStore(paths),
+    new UserProfileStore(new CowooDatabase(':memory:').db),
     new FollowUpsStore(paths),
     new ChiefAgentFiles(new AgentMemoryStore(paths))
   )
@@ -31,7 +32,7 @@ it('round-trips versions, returns 409 conflicts and 422 drafts', async () => {
       headers: { 'content-type': 'application/json' }
     })
 
-  for (const file of ['user-md', 'follow-ups', 'identity', 'memory']) {
+  for (const file of ['shared-notes', 'follow-ups', 'identity', 'memory']) {
     const first = await (await app.request(`/api/chief/files/${file}`)).json()
     expect(first).toMatchObject({ content: '', version: 'absent' })
     const saved = await put(file, { content: '- a', expectedVersion: first.version })
@@ -46,10 +47,10 @@ it('round-trips versions, returns 409 conflicts and 422 drafts', async () => {
     })
   }
   const big = Array.from({ length: 61 }, () => '- x').join('\n')
-  const cur = await (await app.request('/api/chief/files/user-md')).json()
-  const draft = await put('user-md', { content: big, expectedVersion: cur.version })
+  const cur = await (await app.request('/api/chief/files/shared-notes')).json()
+  const draft = await put('shared-notes', { content: big, expectedVersion: cur.version })
   expect(draft.status).toBe(422)
-  expect((await (await app.request('/api/chief/files/user-md')).json()).draft).toBe(big)
+  expect((await (await app.request('/api/chief/files/shared-notes')).json()).draft).toBe(big)
   // Desktop saves land in the files the turn runner reads.
   const store = new AgentMemoryStore(paths)
   expect(await store.readIdentity(CHIEF_MEMORY_AGENT)).toBe('- a')

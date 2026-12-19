@@ -29,7 +29,7 @@ function setup(tier: 'owner' | 'collaborator') {
     `INSERT INTO messages (id, thread_id, sender_type, sender_agent_id, content, status, created_at)
      VALUES ('turn', ?, 'agent', ?, '', 'streaming', ?)`
   ).run(CHIEF_THREAD_ID, CHIEF_AGENT_ID, now)
-  const profile = new UserProfileStore(paths)
+  const profile = new UserProfileStore(db)
   const caller = {
     projectId: CHIEF_STORAGE_PROJECT_ID,
     threadId: CHIEF_THREAD_ID,

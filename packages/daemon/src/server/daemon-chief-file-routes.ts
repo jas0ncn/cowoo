@@ -25,10 +25,10 @@ export function registerChiefFileRoutes(
   onFollowUpsSaved?: () => void,
   ledger?: ProfileLearningLedger
 ): void {
-  app.get('/api/chief/files/user-md', async (c) => {
+  app.get('/api/chief/files/shared-notes', async (c) => {
     const view = await profile.readForEdit(OWNER)
     return c.json({
-      file: 'user-md',
+      file: 'shared-notes',
       content: view.content,
       version: view.version,
       measure: measureUserProfile(view.content),
@@ -37,7 +37,7 @@ export function registerChiefFileRoutes(
     })
   })
 
-  app.put('/api/chief/files/user-md', async (c) => {
+  app.put('/api/chief/files/shared-notes', async (c) => {
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
     const parsed = WriteBodySchema.safeParse(body.data)
@@ -50,18 +50,18 @@ export function registerChiefFileRoutes(
     switch (result.status) {
       case 'saved':
         return c.json({
-          file: 'user-md',
+          file: 'shared-notes',
           status: 'saved',
           version: result.version,
           measure: result.measure
         })
       case 'draft': // over the hard limit: stored as a draft, last valid version stays effective
-        return c.json({ file: 'user-md', status: 'draft', measure: result.measure }, 422)
+        return c.json({ file: 'shared-notes', status: 'draft', measure: result.measure }, 422)
       case 'conflict': {
         const view = await profile.readForEdit(OWNER)
         return c.json(
           {
-            file: 'user-md',
+            file: 'shared-notes',
             status: 'conflict',
             currentVersion: result.currentVersion,
             current: view.content
@@ -70,7 +70,7 @@ export function registerChiefFileRoutes(
         )
       }
       case 'rejected':
-        return c.json({ file: 'user-md', status: 'rejected', reason: result.reason }, 400)
+        return c.json({ file: 'shared-notes', status: 'rejected', reason: result.reason }, 400)
       default:
         return c.json({ error: 'Unexpected result' }, 500)
     }

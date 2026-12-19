@@ -24,7 +24,7 @@ export class ChiefSettingsStore {
       permissionMode: 'ask',
       reasoning: null,
       projectDirectory: join(homedir(), 'Cowoo'),
-      dailyReviewEnabled: false,
+      dailyReviewEnabled: true,
       dailyReviewTime: '09:00'
     }
     const content = await readFile(filePath, 'utf8').catch((error: NodeJS.ErrnoException) => {

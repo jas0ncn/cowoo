@@ -1,8 +1,10 @@
+import { CowooDatabase } from '../db/cowoo-database.js'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resolveCowooPaths, userProfileDir } from '../paths/cowoo-paths.js'
+import { importOwnerProfile } from './import-owner-profile.js'
 import { FollowUpsStore } from './follow-ups-store.js'
 import { ProfileAccessError, type ProfileActor } from './profile-file-access.js'
 import { ProfileLearningLedger, type PreferenceCandidate } from './profile-learning-ledger.js'
@@ -19,7 +21,7 @@ function setup() {
   const root = mkdtempSync(join(tmpdir(), 'cowoo-profile-'))
   roots.push(root)
   const paths = resolveCowooPaths(root)
-  const profile = new UserProfileStore(paths)
+  const profile = new UserProfileStore(new CowooDatabase(':memory:').db)
   return {
     paths,
     profile,
@@ -29,7 +31,7 @@ function setup() {
 }
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `- line ${i}`).join('\n')
 
-describe('USER.md limits', () => {
+describe('Shared profile limits', () => {
   it('measures 40/60/61 lines and the 4000 code point cap', () => {
     expect(measureUserProfile(lines(39)).needsCompaction).toBe(false)
     expect(measureUserProfile(lines(40)).needsCompaction).toBe(true)
@@ -54,9 +56,16 @@ describe('USER.md limits', () => {
 
   it('falls back to last valid when USER.md was hand-edited over the limit', async () => {
     const { paths, profile } = setup()
-    await profile.write(owner, '- good')
+    mkdirSync(userProfileDir(paths), { recursive: true })
+    writeFileSync(join(userProfileDir(paths), '.USER.last-valid.md'), '- good')
     writeFileSync(join(userProfileDir(paths), 'USER.md'), lines(70))
+    await importOwnerProfile(profile.db, paths)
     expect((await profile.readEffective(chief))?.content).toBe('- good')
+    expect(await profile.readDraft(owner)).toBe(lines(70))
+    await profile.write(owner, '- new')
+    await importOwnerProfile(profile.db, paths)
+    expect((await profile.readEffective(chief))?.content).toBe('- new')
+    expect(await profile.readDraft(owner)).toBeNull()
   })
 
   it('detects version conflicts and rejects credentials', async () => {
@@ -159,7 +168,7 @@ describe('profile learning ledger', () => {
     expect((await ledger.learn(chief, inferredCandidate('c', 's2'))).status).toBe('recorded')
   })
 
-  it('keeps sensitive items private, out of USER.md', async () => {
+  it('keeps sensitive items private, out of shared notes', async () => {
     const { ledger, profile } = setup()
     const out = await ledger.learn(chief, cand({ text: 'Health detail', sensitive: true }))
     expect(out).toMatchObject({ status: 'recorded', entry: { target: 'private' } })
@@ -214,7 +223,7 @@ const datedUser = (ref: string, scene: string, at = Date.now()) => ({
 describe('ledger boundaries', () => {
   const base = { text: 'Short', strength: 'explicit' as const, oneOff: false, sensitive: false }
 
-  it('does not report a correction that USER.md could not accept', async () => {
+  it('does not report a correction that exceeds the shared profile limit', async () => {
     const { ledger, profile } = setup()
     const out = await ledger.learn(chief, { ...base, evidence: [datedUser('m1', 's1')] })
     if (out.status !== 'recorded') throw new Error('expected recorded')
