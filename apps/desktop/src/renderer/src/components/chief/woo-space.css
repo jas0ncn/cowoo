@@ -6,14 +6,12 @@
   .woo-entry .woo-avatar {
     transition:
       scale 300ms cubic-bezier(0.2, 1.8, 0.3, 1),
-      rotate 280ms,
-      filter 280ms;
+      rotate 280ms;
   }
 
   .woo-entry:is(:hover, :focus-visible) .woo-avatar {
     scale: 1.14;
     rotate: -7deg;
-    filter: drop-shadow(0 4px 5px color-mix(in srgb, var(--primary) 26%, transparent));
   }
 
   .woo-entry:is(:hover, :focus-visible) .woo-avatar[data-visible][data-activity='idle'] .woo-star {
