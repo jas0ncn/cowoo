@@ -1,3 +1,5 @@
+import { wooEngineDefaults } from './onboarding/woo-models'
+import { WooModelTiers } from './onboarding/WooEnginePicker'
 import { agentPermissionModes, defaultAgentPermission, type ChiefSettings } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 import { AgentRuntimeFields } from '@/components/agents/AgentRuntimeFields'
@@ -41,7 +43,7 @@ export function ChiefRuntimeSettings({
           selectedEngine={engine ?? undefined}
           selectEngine={(next) => {
             if (next !== engine) {
-              onChange({ engine: next, model: null, reasoning: null })
+              onChange(wooEngineDefaults(next))
             }
           }}
           options={unavailable ? [{ engine }, ...options] : options}
@@ -60,6 +62,7 @@ export function ChiefRuntimeSettings({
           }}
           explicitPermission
         />
+        <WooModelTiers compact settings={settings} onChange={onChange} />
         {defaultPermission && (
           <p className="text-xs text-muted-foreground">
             {t('permissions.engineDefault', {

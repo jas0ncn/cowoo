@@ -1,3 +1,4 @@
+import { WooOnboarding } from '@/components/chief/onboarding/WooOnboarding'
 import { AgentConnectorDialog } from '@/components/agents/AgentConnectorDialog'
 import { ScreenSnapSpotlightDialog } from '@/components/welcome/ScreenSnapSpotlightDialog'
 import { isScreenSnapGuideSupported } from '@/components/welcome/screen-snap-guide-support'
@@ -62,9 +63,11 @@ export function App() {
       <ThreadArchiveToast />
       <GrowthOverlays />
       <div className="h-screen w-screen overflow-hidden bg-sidebar">
-        <Activity mode={settingsOpen ? 'hidden' : 'visible'}>
-          <WorkspacePage />
-        </Activity>
+        <WooOnboarding>
+          <Activity mode={settingsOpen ? 'hidden' : 'visible'}>
+            <WorkspacePage />
+          </Activity>
+        </WooOnboarding>
         {settingsVisited && (
           <Activity mode={settingsOpen ? 'visible' : 'hidden'}>
             <Suspense fallback={null}>

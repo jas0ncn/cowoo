@@ -1,4 +1,4 @@
-import { CHIEF_THREAD_ID, type Agent } from '@cowoo/shared'
+import type { Agent } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import {
@@ -48,14 +48,6 @@ export function EmptyThreadPlaceholder({
     const end = current.length
     const { nextText } = insertAgentMention(current, agentName, { start: end, end })
     writeComposerDraft(key, nextText)
-  }
-
-  if (threadId === CHIEF_THREAD_ID) {
-    return (
-      <p className="py-20 text-center text-sm text-muted-foreground">
-        {t('chief.emptyConversation', 'What would you like Chief to help with?')}
-      </p>
-    )
   }
 
   return (

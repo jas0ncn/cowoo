@@ -60,7 +60,7 @@ export function ChiefFeishuSettings({
         label={label}
         description={
           accounts.length
-            ? t('chief.feishuOwnerDescription', 'Allow this account to message Chief in Feishu.')
+            ? t('chief.feishuOwnerDescription', 'Allow this account to message Woo in Feishu.')
             : t(
                 'chief.feishuOwnerVerify',
                 'Verify your account with the current Chief Bot in Connectors.'

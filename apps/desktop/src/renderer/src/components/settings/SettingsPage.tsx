@@ -43,7 +43,7 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (canDismissOnEscape(event) && !useUiShellStore.getState().welcomeOpen) {
+      if (canDismissOnEscape(event) && !useUiShellStore.getState().welcomeTour) {
         closeSettings()
       }
     }

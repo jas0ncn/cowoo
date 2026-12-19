@@ -71,7 +71,7 @@ export function SettingsSidebar({
   ]
 
   const workspaceItems: readonly NavItem[] = [
-    { id: 'chief', label: t('chief.settingsTitle', 'Chief Agent'), icon: Compass, avatar: true },
+    { id: 'chief', label: t('chief.settingsTitle', 'Woo'), icon: Compass, avatar: true },
     {
       id: 'engines',
       label: t('settings.agentsClisNav', 'Agent Engines'),
@@ -140,7 +140,9 @@ export function SettingsSidebar({
         )}
       >
         <span className="inline-flex min-w-0 items-center gap-2.5">
-          {avatar ? <ChiefAvatar className="size-4" /> : <Icon className="size-4 shrink-0" />}
+          <span className="grid size-5 shrink-0 place-items-center">
+            {avatar ? <ChiefAvatar still className="size-5" /> : <Icon className="size-4" />}
+          </span>
           <span className="truncate">{label}</span>
         </span>
         {badge ? (

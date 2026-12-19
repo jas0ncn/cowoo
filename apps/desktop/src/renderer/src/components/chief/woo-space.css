@@ -1,0 +1,86 @@
+.woo-entry:is([aria-current='page'], :hover, :focus-visible) {
+  color: var(--brand-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .woo-entry .woo-avatar {
+    transition:
+      scale 300ms cubic-bezier(0.2, 1.8, 0.3, 1),
+      rotate 280ms,
+      filter 280ms;
+  }
+
+  .woo-entry:is(:hover, :focus-visible) .woo-avatar {
+    scale: 1.14;
+    rotate: -7deg;
+    filter: drop-shadow(0 4px 5px color-mix(in srgb, var(--primary) 26%, transparent));
+  }
+
+  .woo-entry:is(:hover, :focus-visible) .woo-avatar[data-visible][data-activity='idle'] .woo-star {
+    animation: woo-spin 0.7s ease-in-out;
+  }
+}
+
+.woo-space {
+  background-image: radial-gradient(
+    ellipse 80% 18rem at 50% 110%,
+    color-mix(in srgb, var(--primary) 8%, transparent),
+    transparent
+  );
+}
+
+.woo-space:has(.woo-orbit) {
+  background-image: radial-gradient(
+    ellipse 36rem 24rem at 50% 40%,
+    color-mix(in srgb, var(--primary) 8%, transparent),
+    transparent
+  );
+}
+
+.woo-orbit {
+  width: min(19rem, 76cqw);
+  height: 8rem;
+}
+
+.woo-orbit::before,
+.woo-orbit::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 19% 0 9%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--primary) 13%, transparent);
+  rotate: -10deg;
+  background:
+    radial-gradient(circle at 4% 30%, var(--primary) 2px, transparent 3px),
+    radial-gradient(circle at 94% 74%, var(--primary) 3px, transparent 4px);
+  opacity: 0.67;
+}
+
+.woo-orbit::after {
+  inset: 13% 13% 6%;
+  rotate: 18deg;
+  opacity: 0.4;
+}
+
+.woo-orbit .woo-avatar {
+  z-index: 1;
+  filter: drop-shadow(0 8px 9px color-mix(in srgb, var(--primary) 18%, transparent));
+}
+
+.woo-composer {
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(
+        120deg,
+        color-mix(in srgb, var(--primary) 30%, var(--border)),
+        var(--border) 50%,
+        color-mix(in srgb, var(--primary) 22%, var(--border))
+      )
+      border-box;
+  box-shadow: 0 10px 32px -14px color-mix(in srgb, var(--primary) 23%, transparent);
+}
+
+.woo-composer:focus-within {
+  border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+}
