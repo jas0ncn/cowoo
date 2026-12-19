@@ -7,8 +7,7 @@ import {
 } from '@cowoo/shared'
 import { memo, type CSSProperties } from 'react'
 import { cn } from '@/lib/class-names'
-import { observeAvatar } from './avatar-motion'
-import './agent-avatar.css'
+import { JellyAvatar, type JellyActivity } from './JellyAvatar'
 
 const AVATAR_TONES = {
   sky: 'text-[oklch(0.5_0.16_247)] dark:text-[oklch(0.78_0.14_247)]',
@@ -50,7 +49,7 @@ interface AgentAvatarProps {
   agent: AvatarAgent
   size?: keyof typeof sizes
   className?: string
-  activity?: 'idle' | 'thinking' | 'working' | 'waiting'
+  activity?: JellyActivity
   preview?: AvatarAppearance
 }
 
@@ -82,51 +81,12 @@ export const AgentAvatar = memo(function AgentAvatar({
   } as CSSProperties
 
   return (
-    <span
-      key={activity}
-      ref={preview ? undefined : observeAvatar}
-      data-slot="agent-avatar"
-      data-shape={shape}
-      data-activity={activity}
-      aria-hidden="true"
-      className={cn(
-        'agent-avatar relative inline-block shrink-0 select-none',
-        sizes[size],
-        AVATAR_TONES[AVATAR_COLOR_KEYS[tone]!],
-        className
-      )}
+    <JellyAvatar
+      shape={shape}
+      activity={activity}
+      still={Boolean(preview)}
+      className={cn(sizes[size], AVATAR_TONES[AVATAR_COLOR_KEYS[tone]!], className)}
       style={style}
-      onClick={
-        preview
-          ? undefined
-          : (event) => {
-              if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-
-              event.currentTarget.firstElementChild?.animate(
-                [1, 0.82, 1.13, 0.94, 1.03, 1].map((y) => ({
-                  transform: `scale(${1 / Math.sqrt(y)},${y})`,
-                  easing: 'ease-in-out'
-                })),
-                520
-              )
-            }
-      }
-    >
-      <span className="jelly-bounce">
-        <span className="jelly-body">
-          <span className="jelly-face">
-            <span />
-            <span />
-          </span>
-        </span>
-      </span>
-      {working && (
-        <span className="jelly-keyboard">
-          {[0, 0.87, 0.36, 1.29, 0.57, 1.07, 0.17, 0.72].map((delay) => (
-            <span key={delay} style={{ animationDelay: delay - 1.52 + 's' }} />
-          ))}
-        </span>
-      )}
-    </span>
+    />
   )
 })

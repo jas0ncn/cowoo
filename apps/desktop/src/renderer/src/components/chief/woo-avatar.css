@@ -1,0 +1,138 @@
+.woo-avatar {
+  --left: 0;
+  --center: 0;
+  --top: 0;
+  --angle: 0;
+  --scale: 0.94;
+  --dx: 8;
+  --dy: 6;
+  --blink-delay: -1.7s;
+  color: #6876ef;
+}
+
+.woo-avatar .jelly-body {
+  background: url('./woo-body.webp') center / contain no-repeat;
+  translate: 0 10%;
+}
+
+.woo-avatar[data-activity='thinking'] {
+  --top: -6;
+  --angle: -5;
+}
+
+.woo-avatar[data-activity='working'] {
+  --top: 6;
+}
+
+.woo-avatar[data-activity='working'] .woo-star {
+  top: -5%;
+}
+
+.woo-avatar[data-activity='waiting'] {
+  --angle: 7;
+}
+
+.woo-avatar[data-activity='waiting'] .jelly-bounce {
+  box-shadow: none;
+}
+
+.woo-avatar[data-activity='waiting'] .jelly-bounce::before {
+  content: '';
+  position: absolute;
+  inset: 18% 1% -2%;
+  border-radius: 46% 46% 32% 32% / 75% 75% 28% 28%;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--status-attention) 65%, transparent);
+}
+
+.woo-star {
+  position: absolute;
+  width: 26%;
+  aspect-ratio: 1;
+  left: 37%;
+  top: 0;
+  pointer-events: none;
+}
+.woo-star::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('./woo-star.svg') center / contain no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .woo-avatar[data-visible] .woo-star {
+    animation: woo-float 3.6s ease-in-out infinite;
+  }
+
+  .woo-avatar[data-visible][data-activity='idle'] .jelly-body {
+    animation: woo-breathe 3.6s ease-in-out infinite;
+  }
+
+  .woo-avatar[data-visible][data-activity='thinking'] .woo-star {
+    animation: woo-ponder 2.6s ease-in-out infinite;
+  }
+
+  .woo-avatar[data-visible][data-activity='working'] .woo-star {
+    animation: woo-spin 1.52s ease-in-out infinite;
+  }
+
+  .woo-avatar[data-visible][data-activity='waiting'] .woo-star {
+    animation: woo-signal 2.8s ease-in-out infinite;
+  }
+
+  .woo-avatar[data-visible][data-activity='idle']:hover .woo-star {
+    animation: woo-spin 0.68s ease-in-out;
+  }
+}
+
+@keyframes woo-float {
+  50% {
+    translate: 0 -17%;
+    rotate: 12deg;
+  }
+}
+
+@keyframes woo-breathe {
+  50% {
+    scale: 1.016 0.97;
+  }
+}
+
+@keyframes woo-ponder {
+  0%,
+  100% {
+    translate: -40% -27%;
+    rotate: -18deg;
+  }
+  50% {
+    translate: 40% -37%;
+    rotate: 18deg;
+  }
+}
+
+@keyframes woo-spin {
+  50% {
+    translate: 0 -20%;
+    scale: 1.1;
+  }
+  100% {
+    rotate: 360deg;
+  }
+}
+
+@keyframes woo-signal {
+  20%,
+  45% {
+    scale: 1.16;
+    translate: 0 -18%;
+    filter: drop-shadow(0 0 5cqw #ffb42f);
+  }
+  0%,
+  32%,
+  60%,
+  100% {
+    scale: 1;
+    translate: 0 0;
+    filter: none;
+  }
+}

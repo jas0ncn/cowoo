@@ -1,18 +1,22 @@
-import chiefAvatar from '@/assets/chief-avatar.svg?url'
+import { JellyAvatar, type JellyActivity } from '@/components/avatar/JellyAvatar'
 import { cn } from '@/lib/class-names'
+import './woo-avatar.css'
 
 interface ChiefAvatarProps {
   readonly className?: string
+  readonly activity?: JellyActivity
+  readonly still?: boolean
 }
 
-export function ChiefAvatar({ className }: ChiefAvatarProps) {
+export function ChiefAvatar({ className, activity = 'idle', still }: ChiefAvatarProps) {
   return (
-    <img
-      src={chiefAvatar}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-      className={cn('size-9 shrink-0 select-none rounded-[28%]', className)}
-    />
+    <JellyAvatar
+      shape="woo"
+      activity={activity}
+      still={still}
+      className={cn('woo-avatar size-9', className)}
+    >
+      <span className="woo-star" />
+    </JellyAvatar>
   )
 }
