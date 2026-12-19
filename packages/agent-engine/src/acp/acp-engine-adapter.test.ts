@@ -15,7 +15,8 @@ const { launch, request, processOptions } = vi.hoisted(() => ({
   processOptions: vi.fn()
 }))
 vi.mock('../resolve-cli-executable.js', () => ({
-  resolveCliExecutable: async (command: string, override?: string) => override || command
+  resolveCliExecutable: async (command: string, override?: string) =>
+    override || (command === 'opencode' ? '/home/test/.opencode/bin/opencode' : command)
 }))
 vi.mock('../jsonrpc-stdio-client.js', () => ({
   JsonRpcRequestError: class extends Error {
@@ -42,7 +43,7 @@ describe('ACP engine presets', () => {
     ['antigravity', 'agy', ['acp']],
     ['acp_custom', 'configured-acp', ['acp']],
     ['custom:Agent', 'configured-acp', []],
-    ['opencode', 'opencode', ['acp']],
+    ['opencode', '/home/test/.opencode/bin/opencode', ['acp']],
     ['cursor', 'agent', ['acp']],
     ['deepseek_harness', 'dsh', ['--profile', 'acp']],
     ['codebuddy', 'codebuddy', ['--acp']]
