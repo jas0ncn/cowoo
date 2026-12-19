@@ -247,9 +247,13 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
           201
         )
         await waitForMessage(wooMessagesPath, recoveryNote)
-        const followUps = await request('/api/woo/files/follow-ups')
-        expect(followUps.content).toContain('## Create project: Blocked Site')
-        expect(followUps.content).toContain(userMessage.id)
+        const followUps = await request('/api/woo/items')
+        expect(followUps.items).toContainEqual(
+          expect.objectContaining({
+            title: 'Create project: Blocked Site',
+            sourceMessageId: userMessage.id
+          })
+        )
         expect(await readdir(locked)).toEqual([])
         const { projects } = await request('/api/projects')
         expect(projects).toHaveLength(2)

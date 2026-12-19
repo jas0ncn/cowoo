@@ -1,5 +1,6 @@
-import type { CowooPaths } from '../paths/cowoo-paths.js'
-import { FollowUpsStore } from './follow-ups-store.js'
+import type { DatabaseSync } from 'node:sqlite'
+import { WooPlanCreate } from '@cowoo/shared'
+import { PlanStore } from './planner/plan-store.js'
 
 export interface WooProjectAttempt {
   readonly requestId: string
@@ -21,49 +22,44 @@ const directoryErrors: Record<string, string> = {
   ELOOP: 'The configured path contains an unresolved symbolic link.'
 }
 
-function followUpReference(attempt: WooProjectAttempt) {
-  return `- Project creation reference: ${JSON.stringify({
-    requestId: attempt.requestId,
-    operationKey: attempt.operationKey
-  })}`
-}
-
-function followUpEntry(attempt: WooProjectAttempt) {
-  const name = attempt.name.replace(/[\r\n]+/g, ' ')
-  const reference = followUpReference(attempt)
-  return `## Create project: ${name}\n- Blocked: the default project directory is unavailable.\n- Next: Resume after the owner fixes the directory or changes the default in Settings → Woo Agent.\n${reference}\n`
-}
-
-export async function updateWooProjectFollowUp(
-  paths: CowooPaths,
+export function updateWooProjectFollowUp(
+  db: DatabaseSync,
   attempt: WooProjectAttempt,
   pending: boolean
-): Promise<boolean> {
-  const entry = followUpEntry(attempt)
-  const reference = followUpReference(attempt)
-  const store = new FollowUpsStore(paths)
-  const woo = { kind: 'woo' } as const
+) {
+  const store = new PlanStore(db)
   try {
-    const { content } = await store.read(woo)
-    if (!pending && !content.includes(entry)) return !content.includes(reference)
-    if (pending && content.includes(reference)) return true
-    let retained = false
-    const result = await store.update(woo, (latest) => {
-      if (pending)
-        return latest.includes(reference) ? latest : `${latest}${latest ? '\n\n' : ''}${entry}`
-      const next = latest.replace(`\n\n${entry}`, '').replace(entry, '')
-      retained = next.includes(reference)
-      return next
-    })
-    return result.status === 'saved' && !retained
+    const key = JSON.stringify(['dispatch', attempt.requestId, attempt.operationKey])
+    const prior = db.prepare('SELECT id FROM woo_plans WHERE creation_key=?').get(key)
+    if (!pending) {
+      if (prior) {
+        const item = store.get(String(prior.id))
+        if (item.status === 'active')
+          store.transition({ id: item.id, revision: item.revision, action: 'complete' })
+      }
+      return true
+    }
+    store.create(
+      WooPlanCreate.parse({
+        kind: 'follow_up',
+        operationKey: attempt.operationKey,
+        title: 'Create project: ' + attempt.name,
+        description:
+          'Resume after the owner fixes the default project directory. Operation: ' +
+          attempt.operationKey,
+        timeZone: 'UTC'
+      }),
+      'dispatch',
+      attempt.requestId
+    )
+    return true
   } catch {
-    // The operation remains resumable even if the follow-up file cannot be written.
     return false
   }
 }
 
 export async function blockWooProjectCreation(
-  paths: CowooPaths,
+  db: DatabaseSync,
   attempt: WooProjectAttempt,
   path: string,
   error: unknown
@@ -71,7 +67,7 @@ export async function blockWooProjectCreation(
   const code = (error as NodeJS.ErrnoException).code
   const reason = code && directoryErrors[code]
   if (!reason) throw error
-  const followUpSaved = await updateWooProjectFollowUp(paths, attempt, true)
+  const followUpSaved = updateWooProjectFollowUp(db, attempt, true)
   return {
     status: 'blocked' as const,
     ...attempt,

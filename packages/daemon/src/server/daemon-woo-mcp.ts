@@ -9,13 +9,13 @@ import {
   callProfileLearningTool
 } from '../woo/profile-learning-mcp-tools.js'
 import type { ProfileLearningLedger } from '../woo/profile-learning-ledger.js'
-import { FOLLOW_UP_TOOLS, callFollowUpTool } from '../woo/follow-ups/follow-up-mcp-tools.js'
+import { patrolTools, runPatrolAction } from '../woo/planner/patrol-actions.js'
 import {
   REPORT_TO_WOO,
   REPORT_TO_WOO_TOOL,
   handleWooReport
 } from '../woo/follow-ups/follow-up-report.js'
-import type { FollowUpsStore } from '../woo/follow-ups-store.js'
+
 import type { FollowUpPatrol } from '../woo/follow-ups/follow-up-patrol.js'
 import { isProjectManager } from '../mcp/cowoo-mcp-caller.js'
 import { isWooCaller, isWooScope } from '../woo/woo-identity.js'
@@ -35,7 +35,7 @@ export interface WooMcpRoutesDeps {
   readonly wooSession?: WooSessionService
   readonly privateInquiries?: PrivateInquiryService
   readonly followUps?: {
-    readonly store: FollowUpsStore
+    readonly store: PlanStore
     readonly patrol: FollowUpPatrol
     readonly changed: () => void
   }
@@ -81,7 +81,7 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
             ...(deps.planner ? planTools : []),
             ...(deps.wooTools?.list() ?? []),
             ...(inquiryTools?.wooList() ?? []),
-            ...(deps.followUps ? FOLLOW_UP_TOOLS : []),
+            ...(deps.followUps ? patrolTools : []),
             ...(deps.profileLedger ? PROFILE_LEARNING_TOOLS : []),
             ...(deps.wooSession?.isInternalResponse(caller.sourceMessageId)
               ? [WOO_PUBLISH_UPDATE]
@@ -144,11 +144,21 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
             }
           }
         }
-        const followUp =
-          deps.followUps && (await callFollowUpTool(deps.followUps.store, name, args ?? {}))
-        if (followUp) {
-          deps.followUps!.changed()
-          return followUp
+        if (deps.followUps && patrolTools.some((tool) => tool.name === name)) {
+          try {
+            const result = await runPatrolAction(
+              deps.followUps,
+              deps.privateInquiries,
+              wooRole(db, caller),
+              caller.sourceMessageId,
+              name,
+              args
+            )
+            deps.followUps.changed()
+            return { content: [{ type: 'text', text: JSON.stringify(result) }] }
+          } catch (error) {
+            return { isError: true, content: [{ type: 'text', text: String(error) }] }
+          }
         }
         const learned =
           deps.profileLedger &&

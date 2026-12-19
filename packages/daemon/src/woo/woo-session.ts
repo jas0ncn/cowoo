@@ -1,3 +1,4 @@
+import { linkedReportPlans } from './planner/patrol-actions.js'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
@@ -14,7 +15,7 @@ import {
   isWooInternalResponse,
   readWooSession,
   recordWooOwnerRequest,
-  storeWooPatrolUpdate,
+  publishPatrolUpdate,
   storeWooReportUpdate
 } from './woo-owner-messages.js'
 import { registerWooReportSource, revokeWooReportSource } from './woo-report-sources.js'
@@ -226,27 +227,13 @@ export class WooSessionService {
       : null
   }
 
-  private publishInternalUpdate(responseMessageId: string, content: string): string {
-    const id = this.internalRuns.get(responseMessageId)!.notificationId
-    if (
-      this.db
-        .prepare('SELECT 1 FROM messages WHERE id = ? AND thread_id = ?')
-        .get(id, WOO_THREAD_ID)
-    )
-      return id
-    const message = storeWooPatrolUpdate(this.db, content, id)
-    this.broadcast({ kind: 'message_created', message })
-    this.broadcast({ kind: 'message_updated', message })
-    return message.id
-  }
-
   publishReportUpdate(responseMessageId: string, content: string): string {
     const internal = this.internalRuns.get(responseMessageId)
     if (internal) {
       if (!this.runner.canUseTurnConversation(WOO_THREAD_ID, WOO_AGENT_ID, responseMessageId)) {
         throw new Error('This patrol is no longer active.')
       }
-      return this.publishInternalUpdate(responseMessageId, content)
+      return publishPatrolUpdate(this.db, internal.notificationId, content, this.broadcast)
     }
     const update = storeWooReportUpdate(this.db, responseMessageId, content)
     if (update.message) {
@@ -363,7 +350,12 @@ export class WooSessionService {
         this.paths,
         { project, thread, agent },
         request,
-        report,
+        report
+          ? {
+              ...report,
+              linkedFollowUps: linkedReportPlans(this.db, request.id, turn.source_thread_id)
+            }
+          : undefined,
         turn.reasoning_json
       )
       const turnId = turn.id

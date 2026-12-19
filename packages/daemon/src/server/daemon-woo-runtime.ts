@@ -1,3 +1,4 @@
+import { registerPlanRoutes } from './daemon-woo-plan-routes.js'
 import { PlanStore } from '../woo/planner/plan-store.js'
 import { ReminderService } from '../woo/planner/reminder-service.js'
 import { WOO_AGENT_ID, WOO_THREAD_ID } from '@cowoo/shared'
@@ -5,7 +6,6 @@ import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-route
 import { WooSessionService } from '../woo/woo-session.js'
 import { registerWooSessionRoutes } from './daemon-woo-session-routes.js'
 import { WooAgentFiles } from '../woo/woo-agent-files.js'
-import { FollowUpsStore } from '../woo/follow-ups-store.js'
 import { FollowUpService } from '../woo/follow-ups/follow-up-service.js'
 import { ProfileLearningLedger } from '../woo/profile-learning-ledger.js'
 import { importOwnerProfile } from '../woo/import-owner-profile.js'
@@ -68,7 +68,6 @@ export async function createDaemonWooRuntime({
   )
   const plans = new PlanStore(db)
   const reminders = new ReminderService(plans, broadcast)
-  const followUpsStore = new FollowUpsStore(paths)
   await importOwnerProfile(db, paths)
   const userProfileStore = new UserProfileStore(db)
   const profileLedger = new ProfileLearningLedger(paths, userProfileStore)
@@ -76,7 +75,7 @@ export async function createDaemonWooRuntime({
     db,
     paths,
     settings: wooSettingsStore,
-    followUps: followUpsStore,
+    followUps: plans,
     runner: wooSession
   })
 
@@ -153,7 +152,7 @@ export async function createDaemonWooRuntime({
       wooSession,
       privateInquiries,
       followUps: {
-        store: followUpsStore,
+        store: plans,
         patrol: followUpService.patrol,
         changed: () => followUpService.reschedule()
       },
@@ -175,16 +174,13 @@ export async function createDaemonWooRuntime({
           getConnectorManager()?.connectorRepo.canSelectWooDirectOwner('feishu', owner) ?? false
       )
       registerWooSessionRoutes(app, db, wooSession, runner, privateInquiries)
+      registerPlanRoutes(app, plans, () => {
+        reminders.reschedule()
+        followUpService.reschedule()
+      })
       app.get('/api/woo/patrol', async (c) => c.json(await followUpService.patrol.status()))
       registerThreadAttachmentRoutes(app, { paths, db, repository, turnRunner: runner }, true)
-      registerWooFileRoutes(
-        app,
-        userProfileStore,
-        followUpsStore,
-        new WooAgentFiles(memoryStore),
-        () => followUpService.reschedule(),
-        profileLedger
-      )
+      registerWooFileRoutes(app, userProfileStore, new WooAgentFiles(memoryStore), profileLedger)
     },
     recoverDispatches: () => recoverWooWorkDispatches(db),
     start() {

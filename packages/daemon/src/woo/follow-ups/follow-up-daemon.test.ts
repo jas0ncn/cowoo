@@ -62,14 +62,12 @@ describe('patrol through the daemon entry (isolated data directory)', () => {
           .json()
           .then((r: any) => r)
         expect(project?.id ?? true).toBeTruthy()
-        const file = await (await call('/api/woo/files/follow-ups')).json()
-        const saved = await call(
-          '/api/woo/files/follow-ups',
-          { content: '## Launch\n- Next: 2026-01-01 09:00Z', expectedVersion: file.version },
-          'PUT'
-        )
+        const saved = await call('/api/woo/items/follow-up/create', {
+          title: 'Launch',
+          operationKey: 'launch',
+          nextCheckAt: 1
+        })
         expect(saved.status).toBe(200)
-
         const settings = (await (await call('/api/settings/woo')).json()).settings
         const enable = {
           ...settings,

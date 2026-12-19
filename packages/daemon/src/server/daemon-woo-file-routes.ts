@@ -1,7 +1,6 @@
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import { WooAgentFiles } from '../woo/woo-agent-files.js'
-import type { FollowUpsStore } from '../woo/follow-ups-store.js'
 import type { ProfileActor } from '../woo/profile-file-access.js'
 import type { ProfileLearningLedger } from '../woo/profile-learning-ledger.js'
 import { measureUserProfile } from '../woo/user-profile-limits.js'
@@ -20,9 +19,7 @@ const OWNER: ProfileActor = { kind: 'owner' }
 export function registerWooFileRoutes(
   app: Hono,
   profile: UserProfileStore,
-  followUps: FollowUpsStore,
   agentFiles: WooAgentFiles,
-  onFollowUpsSaved?: () => void,
   ledger?: ProfileLearningLedger
 ): void {
   app.get('/api/woo/files/shared-notes', async (c) => {
@@ -74,35 +71,6 @@ export function registerWooFileRoutes(
       default:
         return c.json({ error: 'Unexpected result' }, 500)
     }
-  })
-
-  app.get('/api/woo/files/follow-ups', async (c) => {
-    const snapshot = await followUps.read(OWNER)
-    return c.json({ file: 'follow-ups', content: snapshot.content, version: snapshot.version })
-  })
-
-  app.put('/api/woo/files/follow-ups', async (c) => {
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = WriteBodySchema.safeParse(body.data)
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    const result = await followUps.write(OWNER, parsed.data.content, parsed.data.expectedVersion)
-    if (result.status === 'saved') {
-      onFollowUpsSaved?.()
-      return c.json({ file: 'follow-ups', status: 'saved', version: result.version })
-    }
-    if (result.status === 'conflict') {
-      return c.json(
-        {
-          file: 'follow-ups',
-          status: 'conflict',
-          currentVersion: result.current.version,
-          current: result.current.content
-        },
-        409
-      )
-    }
-    return c.json({ file: 'follow-ups', status: 'rejected', reason: result.reason }, 400)
   })
 
   for (const file of ['identity', 'memory'] as const) {

@@ -19,7 +19,8 @@ import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { WooSessionService } from './woo-session.js'
 import { readWooDispatchReceipt, recoverWooWorkDispatches } from './woo-work-dispatch.js'
-import { FollowUpsStore } from './follow-ups-store.js'
+import { PlanStore } from './planner/plan-store.js'
+import { WooPlanCreate } from '@cowoo/shared'
 import { handleWooReport } from './follow-ups/follow-up-report.js'
 import { FollowUpService } from './follow-ups/follow-up-service.js'
 
@@ -29,7 +30,7 @@ it('gives an owner redirect priority over patrol and preserves only current deli
   const root = await mkdtemp(join(tmpdir(), 'cowoo-woo-redirect-'))
   vi.stubEnv('COWOO_DAEMON_RUNTIME_FILE', join(root, 'daemon.json'))
   const paths = resolveCowooPaths(root)
-  const followUps = new FollowUpsStore(paths)
+
   let now = Date.parse('2026-03-02T10:00:00Z')
   const settings = () => ({
     engine: 'claude' as const,
@@ -80,7 +81,7 @@ it('gives an owner redirect priority over patrol and preserves only current deli
       db,
       paths,
       settings: { get: settings },
-      followUps,
+      followUps: new PlanStore(db),
       runner: woo,
       now: () => now
     })
@@ -195,8 +196,16 @@ it('gives an owner redirect priority over patrol and preserves only current deli
     return message
   }
   try {
-    const initial = await followUps.read({ kind: 'woo' })
-    await followUps.write({ kind: 'woo' }, '## Launch\n- Next: 2026-03-02 09:00Z', initial.version)
+    new PlanStore(runtime.db).create(
+      WooPlanCreate.parse({
+        kind: 'follow_up',
+        title: 'Launch',
+        operationKey: 'launch',
+        nextCheckAt: Date.parse('2026-03-02T09:00Z')
+      }),
+      'owner',
+      null
+    )
     const original = runtime.woo.send({ content: 'Original goal' })!
     const unrelated = runtime.woo.send({ content: 'Unrelated goal' })!
     await vi.waitFor(() => {

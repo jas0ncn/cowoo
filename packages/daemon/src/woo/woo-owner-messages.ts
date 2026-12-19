@@ -170,3 +170,17 @@ export function isWooInternalResponse(db: DatabaseSync, messageId: string): bool
       .get(messageId, WOO_THREAD_ID)
   )
 }
+
+export function publishPatrolUpdate(
+  db: DatabaseSync,
+  id: string,
+  content: string,
+  broadcast: (e: import('@cowoo/shared').DaemonWsEvent) => void
+) {
+  if (db.prepare('SELECT 1 FROM messages WHERE id=? AND thread_id=?').get(id, WOO_THREAD_ID))
+    return id
+  const message = storeWooPatrolUpdate(db, content, id)
+  broadcast({ kind: 'message_created', message })
+  broadcast({ kind: 'message_updated', message })
+  return message.id
+}

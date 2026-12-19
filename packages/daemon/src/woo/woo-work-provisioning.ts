@@ -102,7 +102,7 @@ export async function createWooWorkProject(
 
   const receipt = async (project: Project, directory: string, reused: boolean) => {
     const followUpCleared =
-      !wasReserved || (await updateWooProjectFollowUp(deps.paths, attempt, false))
+      !wasReserved || (await updateWooProjectFollowUp(deps.db, attempt, false))
     return {
       projectId: project.id,
       name: project.name,
@@ -161,7 +161,7 @@ export async function createWooWorkProject(
     )
   } catch (error) {
     const failedPath = (error as NodeJS.ErrnoException).path ?? path
-    return blockWooProjectCreation(deps.paths, attempt, failedPath, error)
+    return blockWooProjectCreation(deps.db, attempt, failedPath, error)
   }
   deps.onProjectCreated(created.project)
   deps.onAgentCreated(created.manager)

@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CowooDatabase } from '../../db/cowoo-database.js'
 import { migrateWooWork } from '../../db/migrate-woo-work.js'
-import { resolveCowooPaths } from '../../paths/cowoo-paths.js'
-import { FollowUpsStore } from '../follow-ups-store.js'
+
+import { PlanStore } from '../planner/plan-store.js'
+import { WooPlanCreate } from '@cowoo/shared'
 import {
   createFollowUpsReader,
   createWorkChangeReader,
@@ -20,7 +21,7 @@ afterEach(async () => {
 })
 
 describe('patrol over real woo services (isolated data)', () => {
-  it('reads real sequence changes and FOLLOW_UPS.md, advancing the checkpoint only on success', async () => {
+  it('reads real sequence changes and scheduled items, advancing the checkpoint only on success', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cowoo-patrol-'))
     dirs.push(root)
     const database = new CowooDatabase(':memory:')
@@ -40,10 +41,17 @@ describe('patrol over real woo services (isolated data)', () => {
     }
     addMessage('m1')
 
-    const store = new FollowUpsStore(resolveCowooPaths(root))
-    const snap = await store.read({ kind: 'woo' })
-    await store.write({ kind: 'woo' }, '## X\n- Next: 2026-03-02 09:00Z', snap.version)
-
+    const store = new PlanStore(db)
+    const item = store.create(
+      WooPlanCreate.parse({
+        kind: 'follow_up',
+        title: 'X',
+        operationKey: 'x',
+        nextCheckAt: Date.parse('2026-03-02T09:00Z')
+      }),
+      'owner',
+      null
+    )
     const reviews: PatrolReviewInput[] = []
     let fail = true
     const clock = { t: Date.parse('2026-03-02T10:00:00Z') }
@@ -71,7 +79,7 @@ describe('patrol over real woo services (isolated data)', () => {
     const ok = await patrol.tick()
     expect(ok?.outcome).toBe('completed')
     expect(reviews[0]!.changes.map((c) => c.ref)).toEqual(['m1'])
-    expect(reviews[0]!.dueItems.map((i) => i.id)).toEqual(['x'])
+    expect(reviews[0]!.dueItems.map((i) => i.id)).toEqual([item.id])
     expect((await patrol.status()).checkedThrough).toBe(ok!.range.through)
 
     clock.t = Date.parse('2026-03-03T09:01:00Z')

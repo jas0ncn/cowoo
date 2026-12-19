@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { computeNextCronRun } from '../../automations/cron-schedule.js'
-import { parseFollowUps, type FollowUpItem } from './follow-up-document.js'
+import type { FollowUpItem } from './follow-up-adapters.js'
 import {
   MAX_RUN_HISTORY,
   emptyFollowUpState,
@@ -46,7 +46,6 @@ export interface PatrolReviewInput {
   readonly notificationId: string
   readonly range: FollowUpRange
   readonly now: number
-  readonly markdown: string
   readonly dueItems: readonly FollowUpItem[]
   readonly changes: readonly WorkChange[]
   readonly reports: readonly FollowUpReport[]
@@ -64,7 +63,7 @@ export interface FollowUpPatrolDeps {
   readonly storage: FollowUpStateStorage
   readonly settings: () => Promise<PatrolSettings>
   /** Current FOLLOW_UPS.md content from the file service (C04); '' when absent. */
-  readonly readFollowUps: () => Promise<string>
+  readonly readFollowUps: () => Promise<FollowUpItem[]>
   /** Current database sequence upper bound; frozen at the start of a check. */
   readonly upperBound: () => number
   readonly changes: WorkChangeReader
@@ -85,6 +84,23 @@ export class FollowUpPatrol {
   private chain: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly deps: FollowUpPatrolDeps) {}
+
+  history() {
+    return this.serial(async () => (await this.load()).runs)
+  }
+  requestCheck() {
+    return this.serial(async () => {
+      const settings = await this.deps.settings()
+      if (!settings.enabled) throw new Error('Daily review is disabled.')
+      const state = await this.load()
+      if (!state.pending)
+        await this.deps.storage.save({
+          ...state,
+          pending: { after: state.checkedThrough, through: this.deps.upperBound() }
+        })
+      return { queued: true }
+    })
+  }
 
   /** Report from a project lead; idempotent by id and bounded per project so leads cannot flood Woo. */
   report(report: Omit<FollowUpReport, 'receivedAt'>): Promise<'accepted' | 'duplicate' | 'limit'> {
@@ -114,8 +130,8 @@ export class FollowUpPatrol {
   }
 
   /**
-   * Earliest time a run is needed: daily slot, due items (derived from the file),
-   * retry, or now when reports wait. Recomputed from file + state, so restarts rebuild it.
+   * Earliest time a run is needed: daily slot, due items (from SQLite),
+   * retry, or now when reports wait. Recomputed from SQLite + state, so restarts rebuild it.
    */
   nextWakeAt(): Promise<number | null> {
     return this.serial(async () => {
@@ -137,7 +153,7 @@ export class FollowUpPatrol {
       times.push(Math.max(this.deps.now(), lastRun + MIN_REPORT_RUN_INTERVAL_MS))
     }
     if (state.pending && !state.failure) times.push(this.deps.now())
-    for (const i of parseFollowUps(await this.deps.readFollowUps())) {
+    for (const i of await this.deps.readFollowUps()) {
       if (i.dueAt !== null && i.dueKey && !state.handledDue[i.dueKey]) {
         times.push(Math.max(i.dueAt, state.replyDeadlines[i.id] ?? 0))
       }
@@ -186,8 +202,7 @@ export class FollowUpPatrol {
     const now = this.deps.now()
     if (state.failure && state.failure.nextRetryAt > now) return null
 
-    const markdown = await this.deps.readFollowUps()
-    let due = parseFollowUps(markdown).filter(
+    let due = (await this.deps.readFollowUps()).filter(
       (i) =>
         i.dueAt !== null &&
         i.dueAt <= now &&
@@ -256,7 +271,7 @@ export class FollowUpPatrol {
           notificationId: batch.notificationId,
           range,
           now,
-          markdown,
+
           dueItems: due,
           changes,
           reports: pendingReports,

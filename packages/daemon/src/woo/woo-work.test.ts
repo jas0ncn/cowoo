@@ -1,3 +1,5 @@
+import { runPatrolAction, type PatrolActions } from './planner/patrol-actions.js'
+import type { PrivateInquiryService } from './private-inquiry-service.js'
 import { PlanStore } from './planner/plan-store.js'
 import { runCowooCli } from '@cowoo/cli'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -30,7 +32,7 @@ import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { configureDaemonMiddleware } from '../server/daemon-route-helpers.js'
 import { registerWooActionRoutes } from '../server/daemon-woo-action-routes.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
-import { FollowUpsStore } from './follow-ups-store.js'
+import { WooPlanCreate } from '@cowoo/shared'
 import { WOO_STORAGE_PROJECT_ID } from './woo-identity.js'
 import { recoverWooWorkDispatches } from './woo-work-dispatch.js'
 import { getWooWorkUpperBound, readWooWorkChanges } from './woo-work-changes.js'
@@ -759,11 +761,18 @@ describe('Woo project directory recovery', () => {
     'retains one follow-up for a real permission failure and resumes the original creation once',
     async () => {
       const env = fixture()
-      const { db, paths, caller, tools, request, repository, projectRoot } = env
+      const { db, caller, tools, request, repository, projectRoot } = env
       await mkdir(projectRoot, { mode: 0o500 })
-      const followUps = new FollowUpsStore(paths)
-      const woo = { kind: 'woo' } as const
-      await followUps.update(woo, () => '## Unrelated work\n- Next: Continue the launch\n')
+      const followUps = new PlanStore(db)
+      followUps.create(
+        WooPlanCreate.parse({
+          kind: 'follow_up',
+          title: 'Unrelated work',
+          operationKey: 'unrelated'
+        }),
+        'owner',
+        null
+      )
       const input = { name: 'Launch', operationKey: 'launch' }
       const attempt = () => tools.call(caller, 'woo_create_work_project', input)
       try {
@@ -780,9 +789,9 @@ describe('Woo project directory recovery', () => {
         }
         expect(await readdir(projectRoot)).toEqual([])
         expect(repository.listProjects().find(({ name }) => name === input.name)).toBeUndefined()
-        const pending = await followUps.read(woo)
-        expect(pending.content.match(/## Create project: Launch/g)).toHaveLength(1)
-        expect(pending.content).toContain(request.id)
+        expect(followUps.list().filter((x) => x.title === 'Create project: Launch')).toMatchObject([
+          { sourceMessageId: request.id }
+        ])
         expect(
           db
             .prepare(
@@ -807,8 +816,7 @@ describe('Woo project directory recovery', () => {
       expect(receipts[0].directory).toBe(receipts[1].directory)
       expect(await readdir(projectRoot)).toHaveLength(1)
       expect(repository.listProjects().filter(({ name }) => name === input.name)).toHaveLength(1)
-      expect((await followUps.read(woo)).content).toContain('## Unrelated work')
-      expect((await followUps.read(woo)).content).not.toContain('## Create project: Launch')
+      expect(followUps.list()).toMatchObject([{ title: 'Unrelated work' }])
     }
   )
 
@@ -1088,4 +1096,38 @@ describe('Woo group dispatch', () => {
     ).toEqual(initial)
     expect(requestJson).toHaveBeenCalledTimes(2)
   })
+})
+
+it('restricts private checks to a due linked teammate and keeps owner content out of the question', async () => {
+  const { db, ref, executor, request } = fixture()
+  const store = new PlanStore(db, () => 200)
+  const item = store.create(
+    WooPlanCreate.parse({
+      ...ref,
+      agentId: executor.id,
+      title: 'Private details',
+      kind: 'follow_up',
+      operationKey: 'review',
+      nextCheckAt: 100
+    }),
+    'owner',
+    request.id
+  )
+  const ask = vi.fn(() => ({ id: 'exchange' }))
+  const check = (revision: number) =>
+    runPatrolAction(
+      { store } as PatrolActions,
+      { ask } as unknown as PrivateInquiryService,
+      'patrol',
+      'patrol',
+      'woo_check_progress',
+      { id: item.id, revision }
+    )
+  await expect(check(1)).resolves.toMatchObject({ status: 'waiting' })
+  expect(ask).toHaveBeenCalledWith(
+    expect.objectContaining({ recipientAgentId: executor.id, sourceThreadIds: [ref.threadId] })
+  )
+  expect(JSON.stringify(ask.mock.calls)).not.toContain(item.title)
+  await expect(check(2)).rejects.toThrow()
+  expect(ask).toHaveBeenCalledTimes(1)
 })

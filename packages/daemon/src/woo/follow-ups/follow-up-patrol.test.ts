@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseFollowUps } from './follow-up-document.js'
+
 import { FollowUpPatrol, type PatrolReviewer, type WorkChange } from './follow-up-patrol.js'
 import { InMemoryFollowUpStateStorage } from './follow-up-state.js'
 
@@ -7,7 +7,7 @@ const local = (y: number, mo: number, d: number, h = 0, mi = 0): number =>
   new Date(y, mo - 1, d, h, mi).getTime()
 
 function setup(
-  opts: { md?: () => string; changes?: () => WorkChange[]; failReads?: { n: number } } = {}
+  opts: { due?: number; changes?: () => WorkChange[]; failReads?: { n: number } } = {}
 ) {
   const clock = { t: local(2026, 3, 2, 10) }
   const storage = new InMemoryFollowUpStateStorage()
@@ -26,7 +26,8 @@ function setup(
   const patrol = new FollowUpPatrol({
     storage,
     settings: async () => ({ enabled: true, schedule: '0 9 * * *' }),
-    readFollowUps: async () => opts.md?.() ?? '',
+    readFollowUps: async () =>
+      opts.due ? [{ id: 'x', title: 'X', dueAt: opts.due, dueKey: 'x/' + opts.due }] : [],
     upperBound: () => seq.n,
     changes: {
       async readPage(range) {
@@ -43,25 +44,6 @@ function setup(
   })
   return { clock, patrol, reviews, sent, storage, reads, seq }
 }
-
-describe('parseFollowUps', () => {
-  it('derives stable ids, due time and pause from editable markdown', () => {
-    const items = parseFollowUps(
-      '# Open\n\n## Launch 1.4\n- Next: 2026-03-03 16:00 +08:00 check reply\n\n## Old\n- Paused: waiting\n- Next: 2026-03-01 09:00Z\n\n## Launch 1.4\n- Next: soon'
-    )
-    expect(items.map((i) => i.id)).toEqual(['launch-1-4', 'old', 'launch-1-4-2'])
-    expect(items[0]!.dueAt).toBe(Date.parse('2026-03-03T16:00:00+08:00'))
-    expect(items[0]!.dueAmbiguous).toBe(false)
-    expect(items[1]!.dueAt).toBeNull()
-    expect(items[2]!.dueAt).toBeNull()
-  })
-
-  it('treats date-only and zoneless times as ambiguous local times', () => {
-    const [item] = parseFollowUps('## A\n- 下一步: 2026-03-03 查看')
-    expect(item!.dueAt).toBe(local(2026, 3, 3, 9))
-    expect(item!.dueAmbiguous).toBe(true)
-  })
-})
 
 describe('FollowUpPatrol', () => {
   it('ends without reviewing when nothing changed and nothing is due', async () => {
@@ -85,9 +67,8 @@ describe('FollowUpPatrol', () => {
   })
 
   it('reminds a due item once and not before its reply deadline', async () => {
-    const md = '## X\n- Next: 2026-03-02 16:00 +08:00'
     const due = Date.parse('2026-03-02T16:00:00+08:00')
-    const t = setup({ md: () => md })
+    const t = setup({ due })
     await t.patrol.tick()
     expect(await t.patrol.nextWakeAt()).toBeLessThanOrEqual(due)
     t.clock.t = due + 1000
@@ -98,8 +79,8 @@ describe('FollowUpPatrol', () => {
   })
 
   it('does not renudge before a reply deadline, then nudges again after it', async () => {
-    const md = '## X\n- Next: 2026-03-02 11:00'
-    const t = setup({ md: () => md })
+    const due = local(2026, 3, 2, 11)
+    const t = setup({ due })
     const sent: string[] = []
     ;(t.patrol as unknown as { deps: { reviewer: PatrolReviewer } }).deps.reviewer.review = async (
       i
@@ -153,7 +134,7 @@ describe('FollowUpPatrol', () => {
   })
 
   it('serializes concurrent ticks so actions are not duplicated', async () => {
-    const t = setup({ md: () => '## X\n- Next: 2026-03-02 09:00' })
+    const t = setup({ due: local(2026, 3, 2, 9) })
     await Promise.all([t.patrol.tick(), t.patrol.tick(), t.patrol.tick()])
     expect(t.sent).toEqual(['x'])
   })
@@ -175,12 +156,6 @@ describe('frozen sequence range', () => {
     t.clock.t = local(2026, 3, 4, 9, 1)
     expect((await t.patrol.tick())?.range).toEqual({ after: 5, through: 9 })
   })
-})
-
-it('pauses localized follow-ups before scheduling their due times', () => {
-  for (const label of ['\u6682\u505c', '\u5df2\u6682\u505c\uff1a', 'Paused']) {
-    expect(parseFollowUps('## X\n- ' + label + '\n- Next: 2026-03-02 11:00')[0]?.dueKey).toBeNull()
-  }
 })
 
 it('checkpoints bounded batches and reuses a notification ID only on retry', async () => {

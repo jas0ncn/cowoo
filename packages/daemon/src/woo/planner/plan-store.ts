@@ -106,6 +106,9 @@ export class PlanStore {
         anchorAt: fields.dueAt,
         lastAdvanceAt: null
       }
+      if (item.kind === 'follow_up' && !item.nextCheckAt && item.source !== 'dispatch') {
+        item.nextCheckAt = Math.min(item.dueAt ?? Infinity, this.now() + 86400000)
+      }
       this.validate(item)
       this.db
         .prepare('INSERT INTO woo_plans(id,creation_key,input_json,data) VALUES(?,?,?,?)')

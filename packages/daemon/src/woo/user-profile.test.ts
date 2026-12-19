@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resolveCowooPaths, userProfileDir } from '../paths/cowoo-paths.js'
 import { importOwnerProfile } from './import-owner-profile.js'
-import { FollowUpsStore } from './follow-ups-store.js'
 import { ProfileAccessError, type ProfileActor } from './profile-file-access.js'
 import { ProfileLearningLedger, type PreferenceCandidate } from './profile-learning-ledger.js'
 import { formatUserProfileSection } from './user-profile-injection.js'
@@ -25,8 +24,7 @@ function setup() {
   return {
     paths,
     profile,
-    ledger: new ProfileLearningLedger(paths, profile),
-    followUps: new FollowUpsStore(paths)
+    ledger: new ProfileLearningLedger(paths, profile)
   }
 }
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `- line ${i}`).join('\n')
@@ -90,14 +88,13 @@ describe('Shared profile limits', () => {
 
 describe('access and injection', () => {
   it('ordinary agents read only; collaborators get nothing', async () => {
-    const { profile, followUps } = setup()
+    const { profile } = setup()
     const agent: ProfileActor = { kind: 'agent' }
     const collaborator: ProfileActor = { kind: 'collaborator' }
     await profile.write(owner, '- p')
     expect((await profile.readEffective(agent))?.content).toBe('- p')
     await expect(profile.write(agent, 'x')).rejects.toThrow(ProfileAccessError)
     await expect(profile.readEffective(collaborator)).rejects.toThrow(ProfileAccessError)
-    await expect(followUps.read(agent)).rejects.toThrow(ProfileAccessError)
   })
 
   it('injects the whole file for owner sessions only', async () => {
@@ -107,17 +104,6 @@ describe('access and injection', () => {
     const section = formatUserProfileSection(snap, 'owner-session')
     expect(section).toContain('- line 54')
     expect(formatUserProfileSection(snap, 'collaborator-session')).toBeNull()
-  })
-})
-
-describe('FOLLOW_UPS.md', () => {
-  it('detects stale writes and keeps latest content', async () => {
-    const { followUps } = setup()
-    const first = await followUps.read(woo)
-    await followUps.write(woo, '# A', first.version)
-    const stale = await followUps.write(woo, '# B', first.version)
-    expect(stale).toMatchObject({ status: 'conflict', current: { content: '# A' } })
-    mkdirSync(join(roots[0]!), { recursive: true })
   })
 })
 

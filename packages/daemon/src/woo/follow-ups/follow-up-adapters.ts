@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { WooSettingsStore } from '../../settings/woo-settings-store.js'
 import { getWooWorkUpperBound, readWooWorkChanges } from '../woo-work-changes.js'
-import type { FollowUpsStore } from '../follow-ups-store.js'
+import type { PlanStore } from '../planner/plan-store.js'
 import type { PatrolSettings, WorkChangeReader } from './follow-up-patrol.js'
 
 const PAGE_SIZE = 200
@@ -45,6 +45,28 @@ export function createPatrolSettingsReader(
   }
 }
 
-export function createFollowUpsReader(store: Pick<FollowUpsStore, 'read'>): () => Promise<string> {
-  return async () => (await store.read({ kind: 'woo' })).content
+export interface FollowUpItem {
+  id: string
+  title: string
+  dueAt: number
+  dueKey: string
+  description?: string
+  revision?: number
+}
+export function createFollowUpsReader(store: PlanStore) {
+  return async (): Promise<FollowUpItem[]> =>
+    store.db
+      .prepare(
+        `SELECT id,wake_at FROM woo_plans WHERE kind='follow_up' AND status IN ('active','waiting') AND wake_at IS NOT NULL ORDER BY wake_at LIMIT 100`
+      )
+      .all()
+      .map((row) => {
+        const item = store.get(String(row.id))
+        return {
+          ...item,
+          deadline: item.dueAt,
+          dueAt: Number(row.wake_at),
+          dueKey: item.id + '/' + row.wake_at
+        }
+      })
 }

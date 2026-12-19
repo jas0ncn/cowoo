@@ -833,14 +833,14 @@ and resume retry retain it. The agent prompt receives an XML-escaped
 
 ### Woo follow-up patrol (`packages/daemon/src/woo/follow-ups/`)
 
-`FOLLOW_UPS.md` is the only list of open items. The patrol keeps no task table; `follow-up-state.json` in `<root>/woo/` stores only checkpoints and dedupe keys (written atomically, mode 0600).
+Open items live in SQLite. `follow-up-state.json` in `<root>/woo/` stores only checkpoints and dedupe keys (written atomically, mode 0600).
 
-- **Schedule.** `FollowUpService` runs one catch-up check at daemon start, then arms a timer for the earliest of: the daily slot from `dailyReviewTime` (local time), an item's explicit date-time in its next-step line, a failure retry, or waiting lead reports. A coarse heartbeat detects sleep, so any number of missed slots merge into one run. Editing settings, the file or a report recomputes the wake time. Times without a zone or clock time are read as local and marked ambiguous.
+- **Schedule.** `FollowUpService` runs one catch-up check at daemon start, then arms a timer for the earliest of: the daily slot from `dailyReviewTime` (local time), the next scheduled check, a failure retry, or waiting lead reports. A coarse heartbeat detects sleep, so any number of missed slots merge into one run. Editing settings, a scheduled item or a report recomputes the wake time.
 - **Range.** A check freezes `getWooWorkUpperBound()` as `through` and reads `(checkedThrough, through]` through `readWooWorkChanges`. A retry reuses the frozen range, and `checkedThrough` moves only after the run finishes. The first check looks back at most 1,000 change records. Wall-clock time is used for scheduling only.
 - **No-op runs.** With no new changes, due items or reports, the check records `skipped_no_work` without opening a model turn.
 - **Turn.** The patrol turn goes through `WooSessionService.runInternal`. It is an internal Woo turn with no origin, no stored user message and no `woo_turns` row, and it is refused while the Owner's conversation is queued or running. Success requires the turn's final message status to be `done`; `turnFinished` resolves the wait. Anything else counts as a failure with backoff of 5 minutes doubling to 1 hour. The patrol cannot dispatch work, and can only update the file and use `publish_woo_update`.
 - **Idempotence.** Due reminders are keyed by item id and due time. A reply deadline suppresses further reminders until it passes. Actions claim a key before they take effect, so retries do not resend them.
-- **Files.** `woo_read_follow_ups` and `woo_update_follow_ups` are available only to an authenticated active Woo turn. A stale write keeps the latest text and appends the attempt for the Owner to resolve.
+- **Follow-ups.** Owner turns manage individual items. Internal reports can record progress only for linked requests and sources. Patrols can create silent observations and ask a fixed private question once a day per due owner item, limited to its assigned local teammate and task. Completion requires new evidence from the assigned agent.
 - **Lead reports.** `report_to_woo` is offered only to the current project's manager in an active turn. The link must name a visible task thread of that project. Reports are deduplicated by content hash, limited to 10 open per project, and cause at most one run every 10 minutes. Reports cannot trigger handoffs.
 - **Status.** `GET /api/woo/patrol` returns the last success, checked range, last run with its actions, failure and next wake.
 

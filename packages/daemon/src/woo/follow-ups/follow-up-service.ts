@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { wooPrivateDir, type CowooPaths } from '../../paths/cowoo-paths.js'
 import type { WooSettingsStore } from '../../settings/woo-settings-store.js'
 import { getWooWorkReplacement, isWooWorkReportSuperseded } from '../woo-work-goals.js'
-import type { FollowUpsStore } from '../follow-ups-store.js'
+import type { PlanStore } from '../planner/plan-store.js'
 import {
   createFollowUpsReader,
   createPatrolSettingsReader,
@@ -23,7 +23,7 @@ export interface FollowUpServiceDeps {
   readonly db: DatabaseSync
   readonly paths: CowooPaths
   readonly settings: Pick<WooSettingsStore, 'get'>
-  readonly followUps: Pick<FollowUpsStore, 'read'>
+  readonly followUps: PlanStore
   readonly runner: PatrolTurnRunner
   readonly now?: () => number
   readonly storage?: FollowUpStateStorage
@@ -51,11 +51,36 @@ export class FollowUpService {
       upperBound: readUpperBound(deps.db),
       changes: createWorkChangeReader(deps.db),
       isReportCurrent,
-      reviewer: createPatrolReviewer(deps.runner, (input) => ({
-        ...input,
-        reports: input.reports.filter(isReportCurrent),
-        changes: input.changes.filter(({ ref }) => !isWooWorkReportSuperseded(deps.db, ref))
-      })),
+      reviewer: createPatrolReviewer(
+        deps.runner,
+        (input) => ({
+          linked: deps.followUps
+            .list('follow_up', undefined, 0, 100)
+            .filter(
+              (item) =>
+                item.status !== 'paused' &&
+                (item.snoozedUntil ?? 0) <= input.now &&
+                (input.changes.some((change) => change.projectId === item.projectId) ||
+                  input.reports.some((report) => report.projectId === item.projectId))
+            )
+            .slice(0, 20),
+          ...input,
+          reports: input.reports.filter(isReportCurrent),
+          changes: input.changes.filter(({ ref }) => !isWooWorkReportSuperseded(deps.db, ref))
+        }),
+        (items) => {
+          for (const due of items) {
+            const item = deps.followUps.get(due.id)
+            if (item.revision !== due.revision || item.status === 'paused') continue
+            deps.followUps.change(item.id, item.revision, 'reviewed', (plan) => {
+              plan.snoozedUntil = null
+              plan.lastCheckAt = this.now()
+              plan.nextCheckAt = this.now() + 86400000
+              return 'Scheduled the next review.'
+            })
+          }
+        }
+      ),
       now: this.now
     })
   }
@@ -68,7 +93,7 @@ export class FollowUpService {
     void this.runAndSchedule()
   }
 
-  /** Call after settings, FOLLOW_UPS.md or reports change so the wake time is recomputed. */
+  /** Call after settings, scheduled items or reports change so the wake time is recomputed. */
   reschedule(): void {
     if (!this.stopped) void this.schedule()
   }

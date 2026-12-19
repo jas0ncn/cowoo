@@ -238,19 +238,46 @@ export const WOO_OPERATIONS = [
     'Forget a learned preference.'
   ),
   operation(
-    'woo_read_follow_ups',
-    'woo follow-ups',
-    'follow-ups',
-    'read',
-    'Read follow-ups and their version.',
-    'GET'
+    'woo_track_progress',
+    'follow-up progress',
+    'plans/follow-up/progress',
+    'mutate',
+    'Record verified progress on a linked active follow-up.'
   ),
   operation(
-    'woo_update_follow_ups',
-    'woo update-follow-ups',
-    'follow-ups',
+    'woo_check_progress',
+    'follow-up inquire',
+    'plans/follow-up/inquire',
     'mutate',
-    'Update follow-ups using the expected version.'
+    'Privately check a due follow-up with its linked agent.'
+  ),
+  operation(
+    'woo_observe',
+    'follow-up observe',
+    'plans/follow-up/observe',
+    'mutate',
+    'Record a silent task observation from patrol evidence.'
+  ),
+  operation(
+    'woo_patrol_status',
+    'patrol status',
+    'patrol/status',
+    'read',
+    'Read the patrol checkpoint and last run.'
+  ),
+  operation(
+    'woo_patrol_run',
+    'patrol run',
+    'patrol/run',
+    'mutate',
+    'Request one incremental check after this turn.'
+  ),
+  operation(
+    'woo_patrol_history',
+    'patrol history',
+    'patrol/history',
+    'read',
+    'Read recent patrol runs.'
   ),
   operation(
     'publish_woo_update',

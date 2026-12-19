@@ -6,7 +6,6 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import { WooAgentFiles, WOO_MEMORY_AGENT } from '../woo/woo-agent-files.js'
-import { FollowUpsStore } from '../woo/follow-ups-store.js'
 import { UserProfileStore } from '../woo/user-profile-store.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { registerWooFileRoutes } from './daemon-woo-file-routes.js'
@@ -22,7 +21,6 @@ it('round-trips versions, returns 409 conflicts and 422 drafts', async () => {
   registerWooFileRoutes(
     app,
     new UserProfileStore(new CowooDatabase(':memory:').db),
-    new FollowUpsStore(paths),
     new WooAgentFiles(new AgentMemoryStore(paths))
   )
   const put = (file: string, body: unknown) =>
@@ -32,7 +30,7 @@ it('round-trips versions, returns 409 conflicts and 422 drafts', async () => {
       headers: { 'content-type': 'application/json' }
     })
 
-  for (const file of ['shared-notes', 'follow-ups', 'identity', 'memory']) {
+  for (const file of ['shared-notes', 'identity', 'memory']) {
     const first = await (await app.request(`/api/woo/files/${file}`)).json()
     expect(first).toMatchObject({ content: '', version: 'absent' })
     const saved = await put(file, { content: '- a', expectedVersion: first.version })
