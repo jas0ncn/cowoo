@@ -1,4 +1,3 @@
-import { prependWooHistory } from '../../woo/woo-history.js'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import {
   WOO_THREAD_ID,
@@ -20,8 +19,9 @@ import {
   deniedResponse,
   type PendingInteractionRegistry
 } from './pending-interaction-registry.js'
-import { describeAgentTurnModel } from './agent-switch-notice.js'
-import { TurnHandoffCoordinator } from './agent-turn-handoff-controller.js'
+import { saveAgentSessionHandle } from './agent-session-store.js'
+import { withAuthorizedHistory } from '../../memory/memory-session-history.js'
+import * as memorySession from '../../memory/memory-session-policy.js'
 import {
   buildThreadTurnInput,
   enrichTurnInputWithSessionContext,
@@ -139,20 +139,18 @@ export async function runStreamingAgentTurn(context: {
       !woo && deps.sessionContextService && !params.origin?.nativeGroupBotId
         ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
         : baseInput
-    const turnInput =
-      !enrichedInput.resumeHandle && !params.origin?.nativeGroupBotId
-        ? {
-            ...enrichedInput,
-            prompt: woo
-              ? prependWooHistory(
-                  deps.db,
-                  message.id,
-                  params.triggerMessageId,
-                  enrichedInput.prompt
-                )
-              : prependSessionHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
-          }
-        : enrichedInput
+    const turnInput = withAuthorizedHistory(deps.db, enrichedInput, {
+      woo,
+      threadId: thread.id,
+      agentId: agent.id,
+      responseId: message.id,
+      ...(params.triggerMessageId ? { requestId: params.triggerMessageId } : {}),
+      skip: Boolean(params.origin?.nativeGroupBotId)
+    })
+
+    if (turnInput.resumeHandle) {
+      await memorySession.recordResumedTurnSession(turnInput.turnKey, turnInput.resumeHandle)
+    }
 
     if (abortController.signal.aborted) {
       message.status = 'aborted'
@@ -212,8 +210,12 @@ export async function runStreamingAgentTurn(context: {
         if (updated) deps.broadcast({ kind: 'thread_updated', thread: updated })
         continue
       }
-      if (event.type === 'session_init') sessionId = event.nativeSessionId
-      turnHandoff.onEvent(event)
+      if (event.type === 'session_init') {
+        sessionId = event.nativeSessionId
+        saveAgentSessionHandle(deps.db, thread.id, agent, event.nativeSessionId)
+        await memorySession.recordTurnNativeSession(turnInput.turnKey, event.nativeSessionId)
+        deps.onNativeSessionRecorded?.(event.nativeSessionId)
+      }
       if (event.type === 'turn_complete' && event.nativeTurnId && sessionId)
         checkpoint = { sid: sessionId, tid: event.nativeTurnId }
       const pendingInteraction = eventToPendingInteraction(event, {
@@ -285,6 +287,7 @@ export async function runStreamingAgentTurn(context: {
     }
     message.completedAt = Date.now()
   } finally {
+    memorySession.releaseMemoryTurnPolicy(turnKey)
     if (record?.steering) {
       try {
         await record.steering.done

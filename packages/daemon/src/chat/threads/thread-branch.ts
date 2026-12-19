@@ -7,6 +7,7 @@ import { threadAttachmentsDir, type CowooPaths } from '../../paths/cowoo-paths.j
 import { SAFE_ATTACHMENT_ID } from '../../workspace/thread-attachments.js'
 import { inheritPiConsent, recordBranchHistory } from '../../db/pi-history.js'
 import { rowToThread, withTransaction, type ThreadRow } from '../../db/row-mappers.js'
+import { FileMemorySessionStateStore } from '../../memory/memory-session-policy.js'
 
 interface BranchMessageRow {
   readonly id: string
@@ -233,6 +234,7 @@ export async function branchThreadFromMessage(
     )
   }
 
+  await new FileMemorySessionStateStore(paths).copyReplayFloors(sourceThreadId, newThreadId)
   const created = db
     .prepare('SELECT * FROM threads WHERE id = ?')
     .get(newThreadId) as unknown as ThreadRow

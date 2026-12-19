@@ -5,8 +5,10 @@ export function prependWooHistory(
   db: DatabaseSync,
   responseId: string,
   requestId: string | undefined,
-  prompt: string
+  prompt: string,
+  options?: { readonly sinceExclusive?: number }
 ): string {
+  const since = options?.sinceExclusive
   const rows = db
     .prepare(`SELECT m.id, m.sender_type AS role, substr(m.content, 1, 8192) AS text
     FROM messages m
@@ -15,12 +17,13 @@ export function prependWooHistory(
     AND m.turn_anchor = 0 AND m.content <> ''
     AND m.id != ?
     AND m.rowid < response.rowid
+    ${since === undefined ? '' : 'AND m.created_at > ?'}
     AND (m.sender_type = 'agent' OR NOT EXISTS (
       SELECT 1 FROM woo_turns turn WHERE turn.request_message_id = m.id
       AND turn.state = 'queued' AND turn.source_message_id IS NULL
     ))
     ORDER BY m.rowid DESC LIMIT 40`)
-    .all(responseId, WOO_THREAD_ID, requestId ?? '')
+    .all(responseId, WOO_THREAD_ID, requestId ?? '', ...(since === undefined ? [] : [since]))
   const excerpts: string[] = []
   let remaining = 32_768
   for (const row of rows) {

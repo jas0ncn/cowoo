@@ -1,37 +1,58 @@
 import type { MessageOrigin } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
-import { wooPreferenceContext } from './woo-preferences.js'
+import {
+  deriveLegacyProfileAudience,
+  memoryPolicyForAudience,
+  type MemoryAudience
+} from '../memory/memory-audience.js'
+import { wooPreferenceContext, readWooPreferences } from './woo-preferences.js'
 import { UserProfileStore, type UserProfileSnapshot } from './user-profile-store.js'
 
 export async function readTurnProfile(
   db: DatabaseSync,
   origin: MessageOrigin | undefined,
-  woo: boolean
+  woo: boolean,
+  options?: { readonly audience?: MemoryAudience }
 ) {
-  const ownerSession = !origin || origin.senderTrustTier === 'owner'
-  const userProfileSection = ownerSession
-    ? formatUserProfileSection(
-        await new UserProfileStore(db).readEffective({ kind: woo ? 'woo' : 'agent' }),
-        'owner-session'
-      )
+  const audience = options?.audience ?? deriveLegacyProfileAudience(origin, woo)
+  const policy = memoryPolicyForAudience(audience)
+  const ownerSession = policy.allowProfile
+  const snapshot: UserProfileSnapshot | null = policy.allowProfile
+    ? await new UserProfileStore(db).readEffective({
+        kind: policy.allowStructuredPreferences ? 'woo' : 'agent'
+      })
     : null
-  const personal = ownerSession && woo ? wooPreferenceContext(db) : null
+  const userProfileSection = ownerSession
+    ? formatUserProfileSection(snapshot, 'owner-session')
+    : null
+  const personal = policy.allowStructuredPreferences ? wooPreferenceContext(db) : null
+  const structuredVersion = policy.allowStructuredPreferences
+    ? `prefs:${readWooPreferences(db).revision}`
+    : 'prefs:-'
+  const profileVersion = ownerSession
+    ? `${structuredVersion}|profile:${snapshot?.version ?? 'absent'}`
+    : null
+
   return {
+    audience,
     ownerSession,
-    userProfileSection: [userProfileSection, personal].filter(Boolean).join('\n\n') || null
+    userProfileSection: [userProfileSection, personal].filter(Boolean).join('\n\n') || null,
+    profileVersion
   }
 }
 
 export type ProfileAudience = 'owner-session' | 'collaborator-session'
 
 const PROFILE_FENCE =
-  "Owner profile below is read-only reference about how the user prefers to work. The user's current instruction, authorization, privacy and project safety boundaries always take precedence. Do not publish it to the team or group chats."
+  "Owner profile below is read-only reference about how the user prefers to work. The user's current instruction, authorization, privacy and project safety boundaries always take precedence. This current profile snapshot supersedes any earlier profile text in this session or conversation history. Do not publish it to the team or group chats."
 
 /** Whole effective file or nothing; never a truncated slice. External collaborators get no owner profile. */
 export function formatUserProfileSection(
   snapshot: UserProfileSnapshot | null,
   audience: ProfileAudience
 ): string | null {
-  if (audience !== 'owner-session' || !snapshot || snapshot.content.trim().length === 0) return null
+  if (audience !== 'owner-session' || !snapshot || snapshot.content.trim().length === 0) {
+    return null
+  }
   return `User Profile:\n${PROFILE_FENCE}\n${snapshot.content.trimEnd()}`
 }

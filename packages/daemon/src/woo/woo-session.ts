@@ -167,7 +167,8 @@ export class WooSessionService {
   runInternal(
     prompt: string,
     onStarted: (messageId: string) => void,
-    notificationId: string
+    notificationId: string,
+    memoryTask: 'patrol' | 'briefing' = 'patrol'
   ): Promise<InternalWooRunResult> {
     const settings = this.getSettings()
     if (!settings.engine) return Promise.reject(new Error('Select an engine in Woo settings.'))
@@ -189,6 +190,7 @@ export class WooSessionService {
           agent,
           teammates: [agent],
           prompt,
+          memoryTask,
           wooInternalReport: true,
           createdAt: Date.now()
         })

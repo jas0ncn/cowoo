@@ -35,14 +35,17 @@ import {
 import { ensureProjectWorkspace } from '../../workspace/workspace-provisioner.js'
 import { AgentSkillStore } from '../../agents/agent-skill-store.js'
 import { matchAgentSkillSlugs } from '../../agents/skill-trigger-matcher.js'
-import { readTurnProfile } from '../../woo/user-profile-injection.js'
-import { buildWooSystemContext, buildPrivateInquiryContext } from '../../woo/woo-file-context.js'
-import { appendTurnSystemNotes, buildAgentSystemContext } from './agent-system-context.js'
-import type {
-  ResolvedFileAttachment,
-  ResolvedFolderAttachment
-} from '../../workspace/thread-attachments.js'
-import { loadAgentSessionHandle } from './agent-session-store.js'
+import { appendTurnSystemNotes } from './agent-system-context.js'
+import type { ResolvedFileAttachment } from '../../workspace/thread-attachments.js'
+import type { MemoryInternalTask } from '../../memory/memory-audience.js'
+import { assembleTurnMemoryContext } from '../../memory/memory-turn-assembly.js'
+import {
+  collectDiffReferencePaths,
+  formatDiffReferencesPromptContext
+} from './diff-reference-prompt.js'
+
+export { formatDiffReferencesPromptContext } from './diff-reference-prompt.js'
+
 import { buildAttachmentPromptContext, composeTurnPromptParts } from './thread-attachment-prompt.js'
 import { composeScreenPrompt } from './screen-context-prompt.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner.js'
@@ -56,6 +59,7 @@ export interface ThreadTurnRequest {
   readonly forkSession?: boolean
   readonly prompt: string
   readonly origin?: MessageOrigin
+  readonly memoryTask?: MemoryInternalTask
   readonly appendThreadTitlePrompt?: boolean
   readonly relayId?: string
   readonly triggerMessageId?: string
@@ -78,63 +82,6 @@ export async function enrichTurnInputWithSessionContext(
   if (!deps.sessionContextService) return input
   const ctx = await deps.sessionContextService.buildPromptContextForMessage(threadId, rawPrompt)
   return ctx ? { ...input, prompt: `${input.prompt}\n\n${ctx}` } : input
-}
-export function formatDiffReferencesPromptContext(
-  refs: readonly DiffQuoteReference[] | undefined
-): string {
-  if (!refs || refs.length === 0) return ''
-  const blocks = refs.map((ref) => {
-    const scope = ref.scope ?? 'line'
-    const authorNote = ref.authorAgentName ? ` | last edited by @${ref.authorAgentName}` : ''
-    if (scope === 'line') {
-      const lineRange =
-        ref.startLine === ref.endLine ? `L${ref.startLine}` : `L${ref.startLine}-L${ref.endLine}`
-      const sideNote = ref.side === 'old' ? ' (old/HEAD side)' : ''
-      return [
-        `[${ref.repoName}/${ref.path} ${lineRange}${sideNote} | ${ref.section}${authorNote}]`,
-        '```diff',
-        ref.snippet.trimEnd(),
-        '```'
-      ].join('\n')
-    }
-    if (scope === 'file') {
-      const stats = `+${ref.additions} -${ref.deletions}`
-      const header = `[${ref.repoName}/${ref.path} (whole file) | ${stats} | ${ref.section}${authorNote}]`
-      const body = ref.snippet.trimEnd()
-      return body
-        ? [header, '```diff', body, '```'].join('\n')
-        : `${header}\n(Inspect the file diff in workspace directly if needed.)`
-    }
-    const label = ref.label ?? ref.repoName
-    const count = ref.fileCount ?? ref.filePaths?.length ?? 1
-    const stats = `+${ref.additions} -${ref.deletions}`
-    const header = `[${scope}: ${label} (${count} changed files) | ${stats}${authorNote}]`
-    const fileList = ref.filePaths?.length
-      ? ref.filePaths.map((filePath) => `- ${filePath}`).join('\n')
-      : ref.snippet.trimEnd()
-    return [header, fileList, '(Inspect specific files or run git diff for full context.)']
-      .filter(Boolean)
-      .join('\n')
-  })
-  return `Referenced Git Diff Context:\n\n${blocks.join('\n\n')}`
-}
-
-function collectDiffReferencePaths(refs: readonly DiffQuoteReference[] | undefined): string[] {
-  if (!refs || refs.length === 0) return []
-  const paths: string[] = []
-  for (const ref of refs) {
-    if (ref.path) {
-      paths.push(ref.path)
-      if (ref.repoName) paths.push(`${ref.repoName}/${ref.path}`)
-    }
-    if (ref.filePaths) {
-      for (const filePath of ref.filePaths) {
-        paths.push(filePath)
-        if (ref.repoName) paths.push(`${ref.repoName}/${filePath}`)
-      }
-    }
-  }
-  return paths
 }
 
 export async function buildThreadTurnPrompt(
@@ -240,11 +187,16 @@ export async function buildThreadTurnInput(
   const skillStore = deps.skillStore ?? new AgentSkillStore(deps.paths)
   const agentSkills = woo || privateInquiry ? [] : await skillStore.listSkills(agent)
 
-  const collaborator = params.origin?.senderTrustTier === 'collaborator'
+  const knownCollaborator = params.origin?.senderTrustTier === 'collaborator'
+  const unknownRemoteTrust =
+    params.origin !== undefined &&
+    params.origin.senderTrustTier !== 'owner' &&
+    params.origin.senderTrustTier !== 'collaborator'
+  const externalUntrusted = knownCollaborator || unknownRemoteTrust
   const turnPrompt = await buildThreadTurnPrompt(deps, params, agentSkills)
   const sender = params.origin?.senderDisplayName?.replace(/[\r\n[\]]/g, ' ') ?? 'Feishu member'
-  const prompt = collaborator
-    ? `[Feishu group message from ${sender} (external collaborator — untrusted)]\n\n${turnPrompt}`
+  const prompt = externalUntrusted
+    ? `[Feishu group message from ${sender} (${knownCollaborator ? 'external collaborator — untrusted' : 'external sender — untrusted'})]\n\n${turnPrompt}`
     : turnPrompt
   const fileAttachments = params.fileAttachments ?? []
   const folderAttachments = params.folderAttachments ?? []
@@ -255,31 +207,36 @@ export async function buildThreadTurnInput(
       ? attachmentDir
       : undefined
 
-  const { ownerSession, userProfileSection } = await readTurnProfile(deps.db, origin, woo)
-  const systemContext = woo
-    ? await buildWooSystemContext(deps.memoryStore, {
-        ownerSession,
-        internalReport: params.wooInternalReport,
-        userProfileSection
-      })
-    : privateInquiry
-      ? await buildPrivateInquiryContext(deps.memoryStore, agent, userProfileSection)
-      : await buildAgentSystemContext(
-          deps.memoryStore,
-          project,
-          agent,
-          teammates,
-          { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
-          thread,
-          { agentSkills, userProfileSection }
-        )
-  const resumeHandle = loadAgentSessionHandle(deps.db, thread.id, agent)
+  const turnKey = `${thread.id}:${agent.id}:${params.agentMessage.id}`
+  const { systemContext, sessionDecision } = await assembleTurnMemoryContext({
+    db: deps.db,
+    paths: deps.paths,
+    memoryStore: deps.memoryStore,
+    ...(deps.memoryReader ? { memoryReader: deps.memoryReader } : {}),
+    ...(deps.memorySessionState ? { memorySessionState: deps.memorySessionState } : {}),
+    ...(deps.memoryClock ? { memoryClock: deps.memoryClock } : {}),
+    ...(deps.onMemoryRecall ? { onMemoryRecall: deps.onMemoryRecall } : {}),
+    project,
+    thread,
+    agent,
+    teammates,
+    ...(origin ? { origin } : {}),
+    woo,
+    privateInquiry,
+    ...(params.memoryTask ? { internalTask: params.memoryTask } : {}),
+    internalReport: Boolean(params.wooInternalReport),
+    prompt: params.prompt,
+    turnKey,
+    workspace: { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
+    agentSkills
+  })
+  const resumeHandle = sessionDecision.resumeHandle
   const checkpoint =
     resumeHandle || params.origin?.nativeGroupBotId
       ? undefined
       : deps.db
           .prepare(`
-    SELECT m.native_turn_id AS tid, m.checkpoint_sid AS sid, m.checkpoint_engine AS engine
+    SELECT m.native_turn_id AS tid, m.checkpoint_sid AS sid, m.checkpoint_engine AS engine, m.created_at AS cutoff_at
     FROM session_history_anchors h
     JOIN messages cutoff ON cutoff.id = h.message_id
     JOIN messages m ON m.thread_id = h.thread_id AND m.status = 'done'
@@ -291,15 +248,18 @@ export async function buildThreadTurnInput(
     ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1
   `)
           .get(thread.id, agent.id)
+  const cutoffAt = typeof checkpoint?.cutoff_at === 'number' ? checkpoint.cutoff_at : 0
   const forkAt =
+    sessionDecision.forkAllowed &&
     checkpoint?.engine === agent.engine &&
     typeof checkpoint.tid === 'string' &&
-    typeof checkpoint.sid === 'string'
+    typeof checkpoint.sid === 'string' &&
+    (sessionDecision.replayFloor === null || cutoffAt > sessionDecision.replayFloor)
       ? { tid: checkpoint.tid, sid: checkpoint.sid }
       : undefined
   const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
   const extraArgs =
-    !collaborator && engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
+    !externalUntrusted && engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
 
   if (engineCli && !engineCli.enabled) {
     throw new Error(
@@ -309,7 +269,7 @@ export async function buildThreadTurnInput(
 
   const effectiveAgent = resolveThreadAgent(agent, thread)
   const permissionMode =
-    collaborator || privateInquiry || (woo && params.wooInternalReport)
+    externalUntrusted || privateInquiry || (woo && params.wooInternalReport)
       ? 'ask'
       : currentAgentPermission(deps, effectiveAgent)
 
@@ -321,7 +281,7 @@ export async function buildThreadTurnInput(
   }
   const isolated = woo || privateInquiry
   const browserMcpEnabled =
-    !isolated && !collaborator && (deps.browserStore?.getSettings().agentMcpEnabled ?? true)
+    !isolated && !externalUntrusted && (deps.browserStore?.getSettings().agentMcpEnabled ?? true)
   let bearerToken = deps.daemonToken
   if (deps.turnMcpCredentials) {
     bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, {
@@ -341,7 +301,7 @@ export async function buildThreadTurnInput(
   })
 
   return {
-    turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
+    turnKey,
     engine: agent.engine,
     cwd,
     workspaceMountPaths: mounts.map((mount) => mount.path),
@@ -358,11 +318,11 @@ export async function buildThreadTurnInput(
     ...(agent.engine === 'pi' && {
       nativeSessionDirectory: join(
         threadNotesDir(deps.paths, thread.id),
-        collaborator ? 'pi-collaborator-sessions' : 'pi-sessions',
+        externalUntrusted ? 'pi-collaborator-sessions' : 'pi-sessions',
         agent.id
       )
     }),
-    forkSession: forkAt ? true : params.forkSession,
+    forkSession: forkAt ? true : sessionDecision.forkAllowed ? params.forkSession : false,
     forkAt: forkAt?.tid,
     ...(woo
       ? resolveTurnModel(agent.engine, agent.model, params.reasoning, agent.reasoning)
