@@ -41,6 +41,7 @@ export type DaemonRuntimeInfo = z.infer<typeof DaemonRuntimeInfoSchema>
 
 export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('woo_plans_changed') }),
+  z.object({ kind: z.literal('memories_changed') }),
   z.object({ kind: z.literal('usage_event'), event: UsageEventSchema }),
   z.object({
     kind: z.literal('daemon_ready'),

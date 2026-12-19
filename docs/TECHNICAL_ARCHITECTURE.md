@@ -861,3 +861,35 @@ Reminder timers run independently of model availability and daily review. A tran
 Scheduled briefings use a private internal turn with a bounded snapshot of visible task evidence and no Woo mutation grants. Subscription edits invalidate pending output. Two retries precede a deterministic fallback. Delivery and calendar advancement share the same transaction as reminders.
 
 The desktop owner reads scheduled items and recent message-card bindings at `GET /api/woo/items`, acknowledges exact notification IDs via `POST /api/woo/items/read` and manages records through `/api/woo/items/<domain>/<verb>`. These routes are unavailable to agent tokens. The WebSocket event `woo_plans_changed` invalidates the owner snapshot without broadcasting private item content. A delivered one-time reminder can be explicitly snoozed from its message. Cancelled items remain terminal.
+
+### Unified memory foundation (migration 57, Woo 07-A)
+
+Migration 57 adds empty tables. Existing Woo preferences, legacy learning data, Agent Markdown and growth revisions remain untouched. The migration requires FTS5 in the daemon's Node SQLite runtime and runs atomically. A failed creation leaves version 57 unapplied. Restore a matched database backup and application build for downgrade. Retained files will not contain future SQLite writes.
+
+- `memories` holds a versioned JSON record per opaque ID. Generated columns support owner/status, project/status, expiry and unique live keys per owner and project. Archived keys remain reserved for restore. A user subject is always `{ownerType:"user",ownerId:"local"}`. An Agent subject carries its actual ID. A null project denotes owner-wide applicability. Project scope never grants access by itself.
+- `memory_grants` links a reviewed revision to each audience (the empty target denotes global). Only a trusted desktop writer can apply grants. G supplies approval checks. Any patch, archive or forget clears grants. Readers of another subject receive only ID, revision, form, kind, title, content and expiry with the shared marker.
+- `memory_evidence` deduplicates verified message references per record. E and F resolve author, scene, trust and timestamps before calling the store. `memory_tombstones` stores subject-scoped hashes for normalized text, keys and their evidence references with the latest cutoff. Forget and dismiss erase the live payload and evidence. Agent growth history remains B's responsibility.
+- `memory_events` holds revision receipts and hashes of actor, operation and request for exact retries. Its sequence is a conservative invalidation epoch. `memory_imports` retains hashed source checkpoints even after forgetting. `memory_fts` indexes active titles and bodies via triggers using stable integer row IDs. Search quotes individual FTS terms and uses literal substring matching for CJK. Visibility, status and expiration constrain results before paging. Page order uses pin, recency and ID. D ranks authorized results for recall.
+- A write uses one immediate transaction. The optional synchronous atomic callback participates in the same transaction and is skipped on replay. The optional `memories_changed` event is queued only after commit and contains no item data. Production wiring belongs to the integration step.
+
+#### Interfaces for 07-B and 07-D
+
+Import `MemoryStore` from `packages/daemon/src/memory/memory-store.ts` and `MemoryReader`, `localOwner` and `MemoryError` from the adjacent `memory-reader.ts`. Pass an authenticated server-derived actor. Never deserialize an actor or internal command from the CLI. The shared wire schemas live in `packages/shared/src/domain/memory.ts`.
+
+- B uses `new MemoryStore(db, now?, changed?)`, `imported(subject, importKey)` and `apply({role:'desktop',subject}, operationId, command, {importKey, atomic?})`. Use stable, distinct operation and import keys per source. Skip checkpointed files even if the record has since been forgotten. An import containing credentials or exceeding the body limit must be reported for review without marking the source complete. Scope exact key lookups with `list(editor,{key,projectId})`, using null for unscoped topics. Keep ordinary deletion reversible via archive and restore. Never reuse a forgotten ID.
+- D can depend on the read-only `MemoryReaderStore` interface implemented by MemoryStore. Use `get(actor,id)`, `list(actor,query)`, `search(actor,text,options?)`, `epoch()` and `stillVisible(actor,{id,revision})`. Only use active results for prompts. Construct a denied reader for unknown or untrusted audiences. The desktop role is exclusively for management. Recheck the audience, profile revision and each exposure before resume even when epoch is unchanged, because expiry and membership can change independently.
+- C and H use strict request schemas. Example learn input, after the caller has requested a durable fact:
+
+```json
+{"operationId":"turn-7.fact-1","draft":{"title":"Work hours","content":"Starts at ten","kind":"context","form":"fact"},"messageIds":["msg-7"]}
+```
+
+A successful receipt and a subsequent project sharing request look like this. The request alone conveys no approval.
+
+```json
+{"status":"recorded","id":"memory-1","revision":1}
+```
+
+```json
+{"operationId":"share-8","id":"memory-1","revision":1,"target":{"audience":"project","projectId":"project-a"}}
+```
