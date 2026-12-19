@@ -1,3 +1,4 @@
+import { runCowooCli } from '@cowoo/cli'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { chmod, mkdir, readdir, realpath, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -328,6 +329,44 @@ describe('Chief work MCP tools', () => {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       })
+    async function cli(args: string[], stdin?: string) {
+      let stdout = ''
+      let stderr = ''
+      const code = await runCowooCli(
+        ['chief', ...args],
+        {
+          stdin,
+          stdout: (chunk) => {
+            stdout += chunk
+          },
+          stderr: (chunk) => {
+            stderr += chunk
+          }
+        },
+        {
+          connection: { baseUrl: 'http://localhost', token: chiefToken, mode: 'agent_turn' },
+          fetchImpl: async (url, init) => app.request(String(url), init)
+        }
+      )
+      return { code, stdout, stderr }
+    }
+    const brief = await cli(['list', '--brief'])
+    expect(brief.code).toBe(0)
+    expect(brief.stdout).toContain('chief_search_work')
+    expect(brief.stdout).not.toContain('inputSchema')
+    const detail = await cli(['list', 'chief_search_work'])
+    expect(JSON.parse(detail.stdout)).toMatchObject({
+      tools: [{ name: 'chief_search_work', inputSchema: expect.any(Object) }]
+    })
+    const search = await cli(
+      ['call', 'chief_search_work', '--stdin'],
+      '{"query":"Release","limit":5}'
+    )
+    expect(search.code).toBe(0)
+    expect(search.stdout).toContain('threads')
+    const denied = await cli(['call', 'reply_to_chief'])
+    expect(denied.code).not.toBe(0)
+    expect(denied.stderr).toContain('Action unavailable')
     const chiefCall = { caller, name: 'chief_search_work', arguments: { query: 'Release' } }
     expect((await post('/api/chief/actions/call', otherToken, chiefCall)).status).toBe(400)
     const rejected = await post('/api/chief/actions/call', otherToken, { name: chiefCall.name })
@@ -342,6 +381,7 @@ describe('Chief work MCP tools', () => {
     })
     expect(await allowed.json()).not.toHaveProperty('isError')
     isActive.mockReturnValue(false)
+    expect(JSON.parse((await cli(['list', 'chief_search_work'])).stdout)).toEqual({ tools: [] })
     const expired = await post('/api/chief/actions/list', chiefToken, {})
     expect(await expired.json()).toEqual({ tools: [] })
   })
