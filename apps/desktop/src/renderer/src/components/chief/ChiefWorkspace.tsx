@@ -82,7 +82,7 @@ export function ChiefWorkspace() {
                 </Button>
               </>
             )}
-            <ChiefAvatar still className="size-6" />
+            <ChiefAvatar className="titlebar-no-drag size-6" />
             <span className="truncate text-[13px] font-medium">{t('chief.name', 'Woo')}</span>
           </div>
           <div className="titlebar-no-drag flex items-center gap-2">

@@ -87,13 +87,7 @@ export const MessageItem = memo(function MessageItem({
     </AgentContactPopover>
   ) : (
     <span className="relative inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground">
-      {chiefSender && (
-        <ChiefAvatar
-          activity={activity}
-          still={!working}
-          className="message-sender-avatar size-8"
-        />
-      )}
+      {chiefSender && <ChiefAvatar activity={activity} className="message-sender-avatar size-8" />}
       {agentName}
     </span>
   )
