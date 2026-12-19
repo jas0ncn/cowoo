@@ -19,7 +19,7 @@ import { markScreenSnapIntroSeen, reconcileScreenSnapIntro } from './screen-snap
 import { ShortcutInlineText } from './ShortcutInlineText'
 
 export function WelcomeGuide() {
-  const open = useUiShellStore((s) => s.welcomeOpen)
+  const open = useUiShellStore((s) => s.welcomeOpen && s.welcomeTour)
   const ready = useWorkspaceStore((s) => s.bootstrapped && !s.connectionError)
   return open && ready ? <GuidePages /> : null
 }

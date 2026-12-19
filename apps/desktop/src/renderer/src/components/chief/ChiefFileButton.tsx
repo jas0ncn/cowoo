@@ -14,7 +14,7 @@ import {
 import { DaemonRequestError, daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
-type ChiefFile = 'user-md' | 'follow-ups' | 'identity' | 'memory'
+type ChiefFile = 'shared-notes' | 'follow-ups' | 'identity' | 'memory'
 
 interface FileSnapshot {
   content: string | null
@@ -28,16 +28,16 @@ export function ChiefFileButton({ file }: { file: ChiefFile }) {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const path = `/api/chief/files/${file}`
   const titles = {
-    'user-md': t('chief.userProfile', 'User profile · USER.md'),
+    'shared-notes': t('chief.userProfile', 'Shared preferences'),
     'follow-ups': t('chief.followUps', 'Follow-ups · FOLLOW_UPS.md'),
-    identity: t('chief.identity', 'Chief identity · IDENTITY.md'),
+    identity: t('chief.identity', 'Woo identity · IDENTITY.md'),
     memory: t('chief.privateMemory', 'Private memory · MEMORY.md')
   }
   const title = titles[file]
   const description =
-    file === 'user-md'
+    file === 'shared-notes'
       ? t('chief.profileVisibility', 'Shared with Agents working on your behalf.')
-      : t('chief.privateVisibility', 'Visible to you and Chief.')
+      : t('chief.privateVisibility', 'Visible to you and Woo.')
   const [open, setOpen] = useState(false)
   const [snapshot, setSnapshot] = useState<FileSnapshot>()
   const [draft, setDraft] = useState('')
@@ -173,7 +173,7 @@ export function ChiefFileButton({ file }: { file: ChiefFile }) {
 export function ChiefFileButtons({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <ChiefFileButton file="user-md" />
+      <ChiefFileButton file="shared-notes" />
       <ChiefFileButton file="follow-ups" />
       {!compact && (
         <>

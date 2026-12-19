@@ -66,7 +66,7 @@ export const MessageItem = memo(function MessageItem({
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
   const chiefSender = !sender && message.senderAgentId === CHIEF_AGENT_ID
   const agentName =
-    sender?.name ?? (chiefSender ? t('chief.name', 'Chief') : t('agent.genericName', 'Agent'))
+    sender?.name ?? (chiefSender ? t('chief.name', 'Woo') : t('agent.genericName', 'Agent'))
   const identity = sender ? (
     <AgentContactPopover agent={sender} threadId={message.threadId}>
       <button
@@ -86,8 +86,14 @@ export const MessageItem = memo(function MessageItem({
       </button>
     </AgentContactPopover>
   ) : (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground">
-      {chiefSender && <ChiefAvatar className="message-sender-avatar size-8" />}
+    <span className="relative inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+      {chiefSender && (
+        <ChiefAvatar
+          activity={activity}
+          still={!working}
+          className="message-sender-avatar size-8"
+        />
+      )}
       {agentName}
     </span>
   )
@@ -150,7 +156,9 @@ export const MessageItem = memo(function MessageItem({
               'w-fit min-w-0 max-w-full rounded-xl px-4 py-3',
               failed
                 ? 'chat-content select-text bg-destructive/10 text-sm leading-[1.6] text-destructive [overflow-wrap:anywhere]'
-                : 'bg-muted'
+                : chiefSender
+                  ? 'px-0 py-1'
+                  : 'bg-muted'
             )}
           >
             {failed ? (

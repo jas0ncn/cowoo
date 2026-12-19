@@ -1,10 +1,12 @@
 import type { EditorView } from '@codemirror/view'
 import { CHIEF_AGENT_ID, CHIEF_THREAD_ID } from '@cowoo/shared'
-import { ArrowUp, Square } from 'lucide-react'
+import { ArrowUp, Settings2, Square } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ComposerEditor } from '@/components/thread/ComposerEditor'
 import { ComposerQuoteCard } from '@/components/thread/MessageQuoteCard'
+import { useUiShellStore } from '@/state/ui-shell-store'
+import { WooStarters, WooPromptMenu } from './WooWelcome'
 import { Button } from '@/components/ui/button'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import {
@@ -20,7 +22,16 @@ import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
 
 const draftKey = composerDraftKey('', CHIEF_THREAD_ID)
 
-export function ChiefComposer({ configured }: { configured: boolean }) {
+export function ChiefComposer({
+  configured,
+  welcome,
+  unavailable
+}: {
+  configured?: boolean
+  welcome: boolean
+  unavailable: boolean
+}) {
+  const openSetup = useUiShellStore((s) => s.openWooSetup)
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
   const editor = useRef<EditorView | null>(null)
@@ -30,11 +41,26 @@ export function ChiefComposer({ configured }: { configured: boolean }) {
   const running = useThreadStatusStore((s) => s.byThreadId[CHIEF_THREAD_ID]?.status === 'running')
   const aborting = useThreadMessagesStore((s) => Boolean(s.abortingByThread[CHIEF_THREAD_ID]))
   const focus = useComposerDiffRefsStore((s) => s.focusTarget)
-  const canSend = Boolean(configured && daemon && !sending && (draft.trim() || quote))
+  const canSend = Boolean(
+    !unavailable && configured && daemon && !sending && (draft.trim() || quote)
+  )
 
   useEffect(() => {
     if (focus?.draftKey === draftKey) editor.current?.focus()
   }, [focus])
+
+  function insertPrompt(prompt: string) {
+    const view = editor.current
+    if (!view || sending) return
+    const end = view.state.doc.length
+    const insert = end ? '\n' + prompt : prompt
+    view.dispatch({
+      changes: { from: end, insert },
+      selection: { anchor: end + insert.length },
+      scrollIntoView: true
+    })
+    view.focus()
+  }
 
   const submit = async () => {
     if (!canSend || !daemon) return
@@ -57,9 +83,13 @@ export function ChiefComposer({ configured }: { configured: boolean }) {
   }
 
   return (
-    <div className="thread-content-column shrink-0 pb-5 pt-2">
+    <div
+      className={
+        welcome ? 'mx-auto w-[min(42rem,90%)] shrink-0' : 'thread-content-column shrink-0 pb-5 pt-2'
+      }
+    >
       <div
-        className="rounded-[22px] border border-border/65 bg-card px-3 pt-3.5 pb-2.5 shadow-xs"
+        className="woo-composer rounded-[22px] border border-transparent px-4 pt-4 pb-3"
         onKeyDownCapture={(event) => {
           if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
           if (!editor.current?.hasFocus) return
@@ -73,12 +103,24 @@ export function ChiefComposer({ configured }: { configured: boolean }) {
           agents={EMPTY_AGENTS}
           threadId={CHIEF_THREAD_ID}
           text={draft}
-          hint={t('chief.messageChief', 'Message Chief…')}
+          hint={t('chief.messageChief', 'Message Woo…')}
           disabled={sending}
           onChange={(text) => writeComposerDraft(draftKey, text)}
           onCaret={() => undefined}
         />
-        <div className="flex justify-end gap-2">
+        <div className="mt-1 flex items-center justify-end gap-2">
+          {!welcome && <WooPromptMenu onPick={insertPrompt} disabled={sending || unavailable} />}
+          {configured === false && (
+            <Button
+              size="xs"
+              variant="ghost"
+              className="mr-auto h-auto min-w-0 whitespace-normal text-left text-brand-text"
+              onClick={openSetup}
+            >
+              <Settings2 className="size-3.5" />
+              {t('chief.configureToChat', 'Select an engine to start chatting with Woo.')}
+            </Button>
+          )}
           {running && daemon && (
             <Button
               size="icon-sm"
@@ -93,7 +135,8 @@ export function ChiefComposer({ configured }: { configured: boolean }) {
             </Button>
           )}
           <Button
-            size="icon-sm"
+            size="icon"
+            className="rounded-full"
             aria-label={t('workspace.send', 'Send')}
             disabled={!canSend}
             onClick={() => void submit()}
@@ -102,6 +145,7 @@ export function ChiefComposer({ configured }: { configured: boolean }) {
           </Button>
         </div>
       </div>
+      {welcome && <WooStarters disabled={sending} onPick={insertPrompt} />}
     </div>
   )
 }

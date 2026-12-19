@@ -100,7 +100,7 @@ export function ChiefPrivateInquiries() {
             <DialogDescription>
               {t(
                 'chief.inquiries.visibility',
-                'Visible only to you and Chief. Not shared with project threads or groups.'
+                'Visible only to you and Woo. Not shared with project threads or groups.'
               )}
             </DialogDescription>
           </DialogHeader>
