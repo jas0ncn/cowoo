@@ -155,7 +155,7 @@ Completed Claude and Codex turns record their native session and turn checkpoint
 
 Authenticated `GET /api/settings/woo` and `PUT /api/settings/woo` read and replace the shared `WooSettings` object. The daemon persists settings atomically in `woo-settings.json` in the Cowoo data root. Woo starts with no engine selected. Woo defaults to Full access when onboarding recommends a new engine or the user selects a different engine. Changing models on the same engine preserves the saved permission mode. A null model and reasoning defer to engine defaults. Permission mode is explicit and is validated against the selected engine. The settings store exposes an independent snapshot for a Woo turn to read at startup. Project directory changes apply to future projects. Daily review defaults to enabled at 09:00 local time. Existing saved settings take precedence.
 
-The desktop opens the reserved Woo conversation (Woo) on every launch and keeps a dedicated entry above the project tabs. It restores project order and expansion independently of the conversation. Woo has a separate, initially collapsed memory panel. Starter prompts append to the local draft and require an explicit send. It uses the standard message timeline, read watermarks, quote drafts, and desktop approval controls with Woo-specific HTTP routes. The status summary includes the reserved Woo conversation while excluding private coordination threads. Settings and the conversation details open the same versioned shared notes in SQLite and Markdown files for identity and private memory. Scheduled items have a dedicated follow-up panel.
+The desktop opens the reserved Woo conversation (Woo) on every launch and keeps a dedicated entry above the project tabs. It restores project order and expansion independently of the conversation. Woo has a separate, initially collapsed memory panel. Starter prompts append to the local draft and require an explicit send. It uses the standard message timeline, read watermarks, quote drafts, and desktop approval controls with Woo-specific HTTP routes. The status summary includes the reserved Woo conversation while excluding private coordination threads. Settings and conversation details share the identity editor. The memory panel manages SQLite entries and links to private preferences. Scheduled items have a dedicated follow-up panel.
 
 ### Project Automations
 
@@ -178,7 +178,7 @@ All engines implement `AgentEngineAdapter` and emit `UnifiedAgentEvent`:
 export interface AgentTurnInput {
   readonly cwd: string
   readonly prompt: string
-  readonly systemContext: string // IDENTITY.md + MEMORY.md + Project Roster
+  readonly systemContext: string // IDENTITY.md + authorized recall + Project Roster
   readonly resumeHandle?: SessionHandle // { transport, engine, nativeSessionId }
   readonly mcpServer: CowooMcpEndpoint // scoped to projectId/threadId/agentId
   readonly env?: Record<string, string> // includes native auto-memory isolation flags
@@ -272,7 +272,7 @@ A session bearer identifies one project, thread and agent. Only the active turn 
 
 MCP requests are limited to 8 MiB. The daemon checks the active grant and route before reading the body, then verifies the caller and live grant against the same parsed object passed to the handler. Oversized requests return HTTP 413.
 
-Agent memory directories below the configured data root must be real directories. Identity, index and topic reads require regular files with a single hard link. The storage layer reserves the slug `memory` to avoid aliasing `MEMORY.md` on case-insensitive volumes. Memory reads and writes still accept `memory` as an alias for `index`.
+Agent memory directories below the configured data root must be real directories. Identity and legacy index and topic imports require regular files with a single hard link. The storage layer reserves the slug `memory` to avoid aliasing `MEMORY.md` on case-insensitive volumes. Use `index` for the SQLite index and a distinct slug for each topic.
 
 - Exposed by `cowoo-daemon` through a tiny stdio shim (`cowoo-mcp-stdio-shim.ts`) that advertises strictly two MCP tools: `send_message` and `cowoo({ args, stdin? })`. `cowoo` embeds `runCowooCli` and executes the same authenticated REST API as the shell CLI.
 - Identity is bound via a per-session Bearer token carrying `(projectId, threadId, agentId)`, strictly sandboxing memory operations to the calling agent's own folder.
@@ -280,7 +280,7 @@ Agent memory directories below the configured data root must be real directories
 - Claude uses native SDK permission modes. Codex asks in a read-only sandbox, uses automatic review in workspace-write Auto mode, and uses unsandboxed execution in Full access. ACP confirms native mode changes for CodeBuddy and Antigravity; generic ACP providers offer human review or a one-time grant per supported request. Load replays and foreign ACP sessions are excluded from live output. Claude child frames and OpenCode child-session updates are excluded from the parent timeline.
 - Both bridge tools are listed in `autoApproveTools` / `alwaysAutoApproveTools` so all four transports (ACP, Claude SDK, Codex App Server, and Pi RPC) allow them without interactive approval stalls. The daemon REST route policy still enforces scoped caller identity, thread relay policy, and ask-mode local approvals for mutating operations.
 - **Agent CLI capabilities** (through `cowoo ...` in shell or via the `cowoo` MCP bridge):
-  - Identity & Memory (all agents, sandboxed): `cowoo agent update-identity`, `cowoo memory list`, `cowoo memory read`, `cowoo memory write`, `cowoo memory delete`
+  - Identity & Memory (all agents, sandboxed): `cowoo agent update-identity`, `cowoo memory topics`, `cowoo memory read`, `cowoo memory write`, `cowoo memory delete`
   - Domain Map & Skills (all agents; the project manager maintains the domain map): `cowoo domain-map read`, `cowoo domain-map write`, `cowoo skill list`, `cowoo skill read`, `cowoo skill write`, `cowoo skill delete`
   - Session Context (all agents, read-only & Depth = 1): `cowoo session read`, `cowoo session search` (scoped to `thread_referenced_sessions` whitelist by default, or enabled project sessions under `project_search`)
   - Thread Attachments (all agents, read-only, exposed only when the caller's thread already has message attachments): `cowoo attachment list`, `cowoo attachment read` (line-paged, 32 KiB response cap), `cowoo attachment search` (literal substring search, 16 KiB response cap). Each call requires the attachment ID to be referenced by a message in `caller.threadId`; the attachment route policy allows them without interactive approval.
@@ -369,9 +369,9 @@ On a first per-user Windows installation, the installer lets users select a data
 ├── agents/                                # Global Agents (e.g. @PR)
 │   └── {agent_id}/
 │       ├── IDENTITY.md
-│       └── memory/
-│           ├── MEMORY.md                  # Concise always-injected index (~200 lines max)
-│           └── {topic}.md                 # On-demand topic notes via `cowoo memory read`
+│       └── memory/                     # Legacy import sources only
+│           ├── MEMORY.md                  # Imported as a pinned SQLite record
+│           └── {topic}.md                 # Imported as keyed SQLite records
 ├── projects/
 │   └── {project_id}/
 │       ├── workspace-0/                   # Project mount root (Local mode & /learn)
@@ -380,7 +380,7 @@ On a first per-user Windows installation, the installer lets users select a data
 │       └── agents/                        # Project Agents (e.g. @FE, @BE, @QA)
 │           └── {agent_id}/
 │               ├── IDENTITY.md
-│               └── memory/
+│               └── memory/                     # Legacy import sources only
 │                   ├── MEMORY.md
 │                   └── {topic}.md
 └── threads/
@@ -844,13 +844,13 @@ Open items live in SQLite. `follow-up-state.json` in `<root>/woo/` stores only c
 - **Lead reports.** `report_to_woo` is offered only to the current project's manager in an active turn. The link must name a visible task thread of that project. Reports are deduplicated by content hash, limited to 10 open per project, and cause at most one run every 10 minutes. Reports cannot trigger handoffs.
 - **Status.** `GET /api/woo/patrol` returns the last success, checked range, last run with its actions, failure and next wake.
 
-### Woo preferences and shared notes (`packages/daemon/src/woo/`)
+### Woo preferences and memory (`packages/daemon/src/woo/`)
 
 - For `cowoo memory learn` in Woo, omitted `messageIds` refer only to the authenticated running owner turn's request. Explicit evidence is validated independently and never falls back to the current request.
 - Migration 54 creates the singleton SQLite row in `woo_preferences`. On startup the daemon imports legacy `USER.md`, its fallback and draft, and the learning ledger once. Original files remain available for rollback.
 - Authenticated `GET/PUT /api/woo/preferences` reads and updates the private owner profile with revision checks. The local account name is only an editable suggestion before the first save. Each owner turn for Woo receives the current preferences as JSON reference data. Project agents and collaborator turns receive none of these fields.
-- Shared notes use `/api/woo/files/shared-notes` and the existing owner-session profile section. Ordinary agents can only read them in owner sessions. Collaborators receive nothing. Review starts at 40 lines and the hard cap is 60 lines or 4,000 Unicode code points. Over-limit owner edits become drafts and leave the last valid notes active.
-- `ProfileLearningLedger` records message references, correction time and forget tombstones; forgotten or superseded evidence is kept as hashes only and cannot regenerate the preference.
+- After import the SQLite owner profile and memory store are authoritative. Legacy profile files and the learning ledger have no live write path. Only `/api/woo/files/identity` remains in the Woo file editor.
+- Sharing requires desktop approval for a specific memory revision and project or global audience. Editing invalidates grants. A global grant still permits access when a narrower grant is revoked.
 
 ### Woo scheduled items (migration 56)
 

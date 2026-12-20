@@ -87,8 +87,8 @@ describe('agent-system-context', () => {
     const truncated = truncateMemoryIndex(overCap)
     expect(truncated).toContain('Line 120')
     expect(truncated).not.toContain('Line 121')
-    expect(truncated).toContain('cowoo memory list')
-    expect(truncated).toContain('cowoo memory read')
+    expect(truncated).toContain('cowoo memory topics')
+    expect(truncated).toContain('cowoo memory read <topic>')
   })
 
   it('keeps IDENTITY.md but no longer injects the static MEMORY.md index', async () => {

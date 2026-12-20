@@ -20,7 +20,7 @@ export function truncateMemoryIndex(content: string, hardCap = MEMORY_INDEX_HARD
   }
   const truncatedCount = lines.length - hardCap
   const retained = lines.slice(0, hardCap).join('\n')
-  return `${retained}\n\n[Truncated ${truncatedCount} additional lines beyond the ${hardCap}-line MEMORY.md cap. Run \`cowoo memory list\` and \`cowoo memory read <topic>\` to inspect full notes.]`
+  return `${retained}\n\n[Truncated ${truncatedCount} additional lines beyond the ${hardCap}-line MEMORY.md cap. Call cowoo memory topics and cowoo memory read <topic> to inspect full notes.]`
 }
 
 function formatSingleSkillSummary(skill: AgentSkillSummary): string {
@@ -138,9 +138,9 @@ export async function buildAgentSystemContext(
   }
 
   sections.push(
-    'Maintain your identity and memory during everyday work. When the user clarifies or changes your ongoing responsibilities, run `cowoo agent update-identity --summary "<one-line roster summary>"` (identity Markdown via `--stdin` or `--file`) with your full current identity and a matching roster summary. A single assignment alone does not establish permanent ownership.',
+    'Maintain your identity and memory during everyday work. When the user clarifies or changes your ongoing responsibilities, use cowoo agent update-identity --summary "<summary>" --stdin with your full current identity and a matching roster summary. A single assignment alone does not establish permanent ownership.',
     'Your working directory can change as the user switches threads and Cowoo gives you a different workspace. Keep absolute workspace, checkout, and repository paths out of durable memory, including examples and commands. Record repository-relative paths and name the repository when needed. Resolve those paths using the current workspace on each turn.',
-    'Write memory rarely. Finishing a task is not a reason to write memory, and Cowoo periodically reviews your threads in the background to distill lessons. Use `cowoo memory write <topic>` (content via `--stdin` or `--file`) during a turn only when the user explicitly asks you to remember something, states a standing preference or correction ("always", "never", "from now on"), or you verified a non-obvious fact that would change how you approach a future, unrelated task. Before writing, read the relevant note and merge into it; never create a topic per feature or task. Do not record what you built, feature summaries, task progress, TODOs, or anything easily re-discovered from the code or Git. Never record commit hashes, branch names, or commit, push, merge, or release status. A coarse lifecycle note such as "decided, not yet implemented" is fine for a decision that matters. Use `cowoo memory list` and `cowoo memory read <topic>` for your Cowoo notes. Cowoo supplies authorized memory context separately and stores it outside the code workspace; keep your notes a short index.'
+    'Write memory rarely. Finishing a task is not a reason to write memory, and Cowoo periodically reviews your threads in the background to distill lessons. Use `cowoo memory write <topic> --stdin` during a turn only when the user explicitly asks you to remember something, states a standing preference or correction ("always", "never", "from now on"), or you verified a non-obvious fact that would change how you approach a future, unrelated task. Before writing, read the relevant note and merge into it; never create a topic per feature or task. Do not record what you built, feature summaries, task progress, TODOs, or anything easily re-discovered from the code or Git. Never record commit hashes, branch names, or commit, push, merge, or release status. A coarse lifecycle note such as "decided, not yet implemented" is fine for a decision that matters. Use cowoo memory topics and cowoo memory read <topic> for your Cowoo notes. Cowoo supplies authorized memory context separately and stores it outside the code workspace; keep your notes a short index.'
   )
 
   const manager = teammates.find((member) => member.id === project.managerAgentId)

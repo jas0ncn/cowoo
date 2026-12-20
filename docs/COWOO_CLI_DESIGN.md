@@ -172,10 +172,10 @@ Every capability below is categorized against `main` as:
 | **Agent** | `[Extend]` | `POST /api/projects/:projectId/agents` | `cowoo agent create` | Extend to accept single or `{ agents: [...] }` batch; `agent_turn` requires coordinator + active human-triggered streaming turn. |
 | **Agent** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo agent update-identity` | Unify `withAssetMutation`, `recordHotPathAssetRevision`, and `agent_updated` WS broadcast across REST and `agent_turn`. |
 | **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory` | `cowoo memory topics` / `cowoo memory read index` | `agent_turn` restricted to `:agentId === me` (`caller.agentId`). |
-| **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo memory write index` | Supports `{ memoryIndexMd }`; unified `withAssetMutation` + `recordHotPathAssetRevision`. Blocked for `collaborator`. |
+| **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo memory write index` | Writes the SQLite index under the asset mutation lock. Blocked for `collaborator`. |
 | **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory/topics/:topic` | `cowoo memory read <topic>` | `agent_turn` restricted to `:agentId === me`. |
-| **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory/topics/:topic` | `cowoo memory write <topic>` | Unify `withAssetMutation` + `recordHotPathAssetRevision`. Blocked for `collaborator`. |
-| **Memory** | `[New]` | `DELETE /api/agents/:agentId/memory/topics/:topic` | `cowoo memory delete <topic>` | Unified `withAssetMutation` + `recordHotPathAssetRevision`. Blocked for `collaborator`. |
+| **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory/topics/:topic` | `cowoo memory write <topic>` | Updates a SQLite topic under the asset mutation lock. Blocked for `collaborator`. |
+| **Memory** | `[New]` | `DELETE /api/agents/:agentId/memory/topics/:topic` | `cowoo memory delete <topic>` | Archives a SQLite topic under the asset mutation lock. Blocked for `collaborator`. |
 | **Growth** | `[Reuse]` | `GET /api/projects/:projectId/domain-map` | `cowoo domain-map read` | Scoped to `caller.projectId` for `agent_turn`. |
 | **Growth** | `[Extend]` | `PUT /api/projects/:projectId/domain-map` | `cowoo domain-map write` | Trigger audited growth revision recording for `agent_turn`; blocked for `collaborator`. |
 | **Growth** | `[Reuse]` | `GET /api/agents/:agentId/skills` | `cowoo skill list` | `agent_turn` restricted to `me`. |
@@ -394,3 +394,5 @@ Use `cowoo memory --help` and `cowoo profile --help` to discover commands. Inspe
 List, search and candidates accept `--limit` and `--offset`. Writes use `--stdin` or `--file PATH` with JSON. Supply operationId in the object or via `--idempotency-key`. A record mutation takes id as a positional argument or JSON field and revision in JSON. Use `--json` and check the returned status. Pending and ignored outcomes are successful requests without activation. Sharing returns a proposal for desktop review. Forgotten history cannot be used to relearn the same preference.
 
 The former Woo learning verbs are retired. The Agent index and topic adapter remains available through `memory topics`, `memory read`, `memory write` and `memory delete`. The original two-tool MCP bridge runs these commands unchanged. See `daemon-memory-routes.test.ts` for scoped CLI fixtures and `woo-learning-and-redirection.test.ts` for a running daemon with engine turns.
+
+The Agent Markdown adapter addresses the SQLite index as `index`. Inspect `cowoo memory topics`, read with `cowoo memory read <topic>` and supply the complete replacement Markdown with `cowoo memory write <topic> --stdin`. Woo uses the record commands. Use the returned revision for corrections. Sharing proposals require separate owner approval. Only the desktop can approve, import bundles or undo a recent change. These actions add no injected MCP tools.
