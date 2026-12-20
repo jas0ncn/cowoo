@@ -91,3 +91,42 @@ it.each(['cancel', 'complete'] as const)('rejects snoozing after manual %s', (ac
     database.close()
   }
 })
+
+it('delivers a deferred occurrence at its displayed time without shifting the daily anchor', () => {
+  const database = new CowooDatabase(':memory:')
+  try {
+    let now = Date.parse('2026-12-21T01:30Z')
+    const store = new PlanStore(database.db, () => now)
+    const item = store.create(
+      WooPlanCreate.parse({
+        kind: 'reminder',
+        operationKey: 'venue',
+        title: 'Confirm venue',
+        description: 'Confirm venue',
+        timeZone: 'Asia/Shanghai',
+        dueAt: now,
+        recurrence: 'daily'
+      }),
+      'owner',
+      null
+    )
+    const service = new ReminderService(store, vi.fn())
+    store.transition({
+      id: item.id,
+      revision: item.revision,
+      action: 'snooze',
+      until: now + 1800000
+    })
+    service.tick()
+    expect(database.db.prepare('SELECT * FROM woo_notifications').all()).toHaveLength(0)
+    now += 1800000
+    service.tick()
+    const row = database.db
+      .prepare('SELECT content FROM messages JOIN woo_notifications ON messages.id=message_id')
+      .get()
+    expect(row?.content).toBe('🔔 Confirm venue\n\n2026-12-21 10:00 GMT+8')
+    expect(store.get(item.id).dueAt).toBe(Date.parse('2026-12-22T01:30Z'))
+  } finally {
+    database.close()
+  }
+})

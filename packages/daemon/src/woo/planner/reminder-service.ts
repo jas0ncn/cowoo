@@ -76,7 +76,7 @@ export class ReminderService {
       .all(now)
     for (const row of rows) {
       const input = JSON.parse(String(row.data)) as WooPlan
-      const due = input.dueAt!
+      const due = input.snoozedUntil ?? input.dueAt!
       const early = now < due
       const at = Number(row.wake_at)
       const stamp = new Intl.DateTimeFormat('sv-SE', {
@@ -88,7 +88,10 @@ export class ReminderService {
         minute: '2-digit',
         timeZoneName: 'shortOffset'
       }).format(due)
-      const text = ['🔔 ' + input.title, stamp, input.description].filter(Boolean).join('\n\n')
+      const detail = input.description.trim()
+      const text = ['🔔 ' + input.title, stamp, detail !== input.title.trim() && detail]
+        .filter(Boolean)
+        .join('\n\n')
       const messages: Message[] = []
       this.store.change(input.id, input.revision, early ? 'advance' : 'delivered', (item) => {
         const message = publishOccurrence(this.store, item, at, text)
