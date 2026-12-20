@@ -7,7 +7,11 @@ import { threadAttachmentsDir, type CowooPaths } from '../../paths/cowoo-paths.j
 import { SAFE_ATTACHMENT_ID } from '../../workspace/thread-attachments.js'
 import { inheritPiConsent, recordBranchHistory } from '../../db/pi-history.js'
 import { rowToThread, withTransaction, type ThreadRow } from '../../db/row-mappers.js'
-import { FileMemorySessionStateStore } from '../../memory/memory-session-policy.js'
+import {
+  FileMemorySessionStateStore,
+  copyBranchSessionState,
+  type MemorySessionStateStore
+} from '../../memory/memory-session-state-store.js'
 
 interface BranchMessageRow {
   readonly id: string
@@ -74,7 +78,8 @@ export async function branchThreadFromMessage(
   db: DatabaseSync,
   paths: CowooPaths,
   sourceThreadId: string,
-  sourceMessageId: string
+  sourceMessageId: string,
+  memorySessionState?: MemorySessionStateStore
 ): Promise<Thread | null> {
   const source = db.prepare('SELECT * FROM threads WHERE id = ?').get(sourceThreadId) as
     | ThreadRow
@@ -234,7 +239,8 @@ export async function branchThreadFromMessage(
     )
   }
 
-  await new FileMemorySessionStateStore(paths).copyReplayFloors(sourceThreadId, newThreadId)
+  const stateStore = memorySessionState ?? new FileMemorySessionStateStore(paths)
+  await copyBranchSessionState(stateStore, sourceThreadId, newThreadId).catch(() => undefined)
   const created = db
     .prepare('SELECT * FROM threads WHERE id = ?')
     .get(newThreadId) as unknown as ThreadRow
