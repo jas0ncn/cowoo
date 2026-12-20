@@ -15,27 +15,14 @@ export function countMemoryLines(content: string): number {
   return content.length === 0 ? 0 : content.split(/\r?\n/).length
 }
 
-function isNotFoundError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'status' in error &&
-    (error as { status: unknown }).status === 404
-  )
-}
-
 export type MemorySaveStatus = 'idle' | 'loading' | 'saving' | 'saved' | 'conflict' | 'error'
 
-interface MemoryIndexResponse {
-  readonly memoryIndexMd: string
-  readonly topics: string[]
+interface Entry {
+  content: string | null
+  revision: number | null
+  topics?: string[]
 }
-
-function memoryUrl(agentId: string, file: string): string {
-  return file === MEMORY_INDEX
-    ? `/api/agents/${agentId}/memory`
-    : `/api/agents/${agentId}/memory/topics/${encodeURIComponent(file)}`
-}
+const entryKey = (file: string) => (file === MEMORY_INDEX ? 'index' : file)
 
 export function useMemoryFile(agentId: string) {
   const daemon = useWorkspaceStore((s) => s.daemon)
@@ -45,7 +32,8 @@ export function useMemoryFile(agentId: string) {
   const [draft, setDraft] = useState('')
   const [status, setStatus] = useState<MemorySaveStatus>('loading')
   const [error, setError] = useState('')
-  // Last content known to be on disk; a mismatch at save time means someone else wrote the file.
+  const path = `/api/owner/agents/${encodeURIComponent(agentId)}/memories`
+  const revision = useRef<number | null>(null)
   const base = useRef<string | null>(null)
   const latest = useRef({ file, draft })
   const requestedFile = useRef(MEMORY_INDEX)
@@ -57,25 +45,11 @@ export function useMemoryFile(agentId: string) {
   latest.current = { file, draft }
 
   const read = useCallback(
-    async (target: string): Promise<string> => {
+    (target: string) => {
       if (!daemon) throw new Error('Daemon unavailable')
-      if (target !== MEMORY_INDEX) {
-        try {
-          return (await daemonFetch<{ content: string }>(daemon, memoryUrl(agentId, target)))
-            .content
-        } catch (failure) {
-          if (isStructuredMemoryTopic(target) && isNotFoundError(failure)) {
-            return ''
-          }
-          throw failure
-        }
-      }
-      const data = await daemonFetch<MemoryIndexResponse>(daemon, memoryUrl(agentId, target))
-      setTopics(data.topics)
-      setIndexLineCount(countMemoryLines(data.memoryIndexMd))
-      return data.memoryIndexMd
+      return daemonFetch<Entry>(daemon, path + '/entries/' + encodeURIComponent(entryKey(target)))
     },
-    [daemon, agentId]
+    [daemon, path]
   )
 
   const write = useCallback(
@@ -89,15 +63,15 @@ export function useMemoryFile(agentId: string) {
         setStatus('saving')
         setError('')
         try {
-          if (!force && (await read(target)) !== base.current) {
-            setStatus('conflict')
-            return false
-          }
-          await daemonFetch(daemon, memoryUrl(agentId, target), {
-            method: 'PUT',
-            body: JSON.stringify(target === MEMORY_INDEX ? { memoryIndexMd: content } : { content })
+          const expectedRevision = force ? (await read(target)).revision : revision.current
+          const saved = await daemonFetch<Entry>(daemon, path + '/edit', {
+            method: 'POST',
+            body: JSON.stringify({ key: entryKey(target), content, expectedRevision })
           })
-          if (requestedFile.current === target) base.current = content
+          if (requestedFile.current === target) {
+            revision.current = saved.revision
+            base.current = content
+          }
           if (target === MEMORY_INDEX) {
             setIndexLineCount(countMemoryLines(content))
           } else {
@@ -106,6 +80,15 @@ export function useMemoryFile(agentId: string) {
           setStatus('saved')
           return true
         } catch (failure) {
+          if (
+            failure &&
+            typeof failure === 'object' &&
+            'status' in failure &&
+            failure.status === 409
+          ) {
+            setStatus('conflict')
+            return false
+          }
           setStatus('error')
           setError(failure instanceof Error ? failure.message : String(failure))
           return false
@@ -118,7 +101,7 @@ export function useMemoryFile(agentId: string) {
         if (saving.current === operation) saving.current = null
       }
     },
-    [daemon, agentId, read]
+    [daemon, path, read]
   )
 
   const open = useCallback(
@@ -130,8 +113,14 @@ export function useMemoryFile(agentId: string) {
       base.current = null
       setFile(target)
       try {
-        const content = await read(target)
+        const snapshot = await read(target)
         if (requestVersion.current !== version) return
+        revision.current = snapshot.revision
+        const content = snapshot.content ?? ''
+        if (snapshot.topics) {
+          setTopics(snapshot.topics)
+          setIndexLineCount(countMemoryLines(content))
+        }
         base.current = content
         latest.current = { file: target, draft: content }
         setDraft(content)

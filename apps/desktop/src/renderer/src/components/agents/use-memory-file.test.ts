@@ -49,9 +49,9 @@ beforeEach(() => {
 
 it('loads and saves the selected topic even when its response arrives before a render', async () => {
   hooks.fetch.mockImplementation(async (_daemon, path: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') return { ok: true }
-    if (path.endsWith('/memory')) return { memoryIndexMd: 'Index', topics: ['topic'] }
-    return { content: 'Topic content' }
+    if (init?.method === 'POST') return { ok: true }
+    if (path.endsWith('/entries/index')) return { revision: 1, content: 'Index', topics: ['topic'] }
+    return { revision: 3, content: 'Topic content' }
   })
   render()
   hooks.effects[0]?.()
@@ -69,17 +69,20 @@ it('loads and saves the selected topic even when its response arrives before a r
   await edited.select('MEMORY.md')
   expect(hooks.fetch).toHaveBeenCalledWith(
     expect.anything(),
-    '/api/agents/agent/memory/topics/topic',
-    expect.objectContaining({ method: 'PUT', body: JSON.stringify({ content: 'Updated topic' }) })
+    '/api/owner/agents/agent/memories/edit',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ key: 'topic', content: 'Updated topic', expectedRevision: 3 })
+    })
   )
   expect(render().draft).toBe('Index')
 })
 
 it('keeps the current draft when saving fails during a file switch', async () => {
   hooks.fetch.mockImplementation(async (_daemon, path: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') throw new Error('disk full')
-    if (path.endsWith('/memory')) return { memoryIndexMd: 'Index', topics: ['topic'] }
-    return { content: 'Topic content' }
+    if (init?.method === 'POST') throw new Error('disk full')
+    if (path.endsWith('/entries/index')) return { revision: 1, content: 'Index', topics: ['topic'] }
+    return { revision: 3, content: 'Topic content' }
   })
   render()
   hooks.effects[0]?.()
@@ -96,12 +99,10 @@ it('keeps the current draft when saving fails during a file switch', async () =>
 
 it('treats missing structured topics as empty and creates them lazily on save', async () => {
   hooks.fetch.mockImplementation(async (_daemon, path: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') return { ok: true }
-    if (path.endsWith('/memory')) return { memoryIndexMd: 'Line 1\nLine 2', topics: [] }
-    if (path.endsWith('/memory/topics/pitfalls')) {
-      throw Object.assign(new Error('Daemon 404: Memory topic not found'), { status: 404 })
-    }
-    return { content: '' }
+    if (init?.method === 'POST') return { ok: true }
+    if (path.endsWith('/entries/index'))
+      return { revision: 1, content: 'Line 1\nLine 2', topics: [] }
+    return { content: null, revision: null }
   })
   render()
   hooks.effects[0]?.()
@@ -119,10 +120,31 @@ it('treats missing structured topics as empty and creates them lazily on save', 
   await render().select('MEMORY.md')
   expect(hooks.fetch).toHaveBeenCalledWith(
     expect.anything(),
-    '/api/agents/agent/memory/topics/pitfalls',
+    '/api/owner/agents/agent/memories/edit',
     expect.objectContaining({
-      method: 'PUT',
-      body: JSON.stringify({ content: 'Avoid raw SQL' })
+      method: 'POST',
+      body: JSON.stringify({ key: 'pitfalls', content: 'Avoid raw SQL', expectedRevision: null })
     })
   )
+})
+
+it('preserves a stale draft and retries only with an explicitly refreshed revision', async () => {
+  hooks.fetch
+    .mockResolvedValueOnce({ revision: 1, content: 'old', topics: [] })
+    .mockRejectedValueOnce({ status: 409 })
+    .mockResolvedValueOnce({ revision: 2, content: 'concurrent' })
+    .mockResolvedValueOnce({ revision: 3, content: 'draft' })
+  render()
+  hooks.effects[0]?.()
+  await vi.waitFor(() => expect(render().draft).toBe('old'))
+  render().edit('draft')
+  await render().select('topic')
+  expect(render()).toMatchObject({ status: 'conflict', draft: 'draft' })
+  await render().overwrite()
+  expect(JSON.parse(hooks.fetch.mock.calls.at(-1)![2].body)).toEqual({
+    key: 'index',
+    content: 'draft',
+    expectedRevision: 2
+  })
+  expect(render().status).toBe('saved')
 })
