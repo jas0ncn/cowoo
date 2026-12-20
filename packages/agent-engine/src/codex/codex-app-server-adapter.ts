@@ -4,7 +4,12 @@ import { sessionResumeError } from '../session-resume-error.js'
 import { buildCodexPromptInput } from '../engine-image-blocks.js'
 import { openSavedCodexSession } from './codex-session-resume.js'
 import { randomUUID } from 'node:crypto'
-import type { InteractionResponseInput, TokenUsage, UnifiedAgentEvent } from '@cowoo/shared'
+import {
+  engineDisplayName,
+  type InteractionResponseInput,
+  type TokenUsage,
+  type UnifiedAgentEvent
+} from '@cowoo/shared'
 import { AsyncEventChannel } from '../async-event-channel.js'
 import { normalizeCodexNotification, parseCodexTokenUsage } from './codex-event-normalizer.js'
 import type {
@@ -74,6 +79,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
     let streaming = false
     const { promise: turnFinished, resolve: resolveTurnFinished } = Promise.withResolvers<void>()
 
+    const displayName = engineDisplayName(input.engine)
     const lease = input.session
     const warm = lease?.resource instanceof CodexSession ? lease.resource : undefined
     const rpc = warm ?? (await CodexSession.launch(input, diagnostics))
@@ -90,7 +96,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
         resolveTurnFinished?.()
       },
       onNotification: (method, params) => {
-        if (method === 'account/rateLimits/updated') {
+        if (method === 'account/rateLimits/updated' && input.engine === 'codex') {
           this.onRateLimits?.(params)
         }
         if (
@@ -274,7 +280,9 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
               input.signal
             )) as { model?: string; thread?: { id?: string; name?: string | null } }
             if (!started?.thread?.id) {
-              throw new Error('Codex app-server did not return thread.id from thread/start.')
+              throw new Error(
+                `${displayName} app-server did not return thread.id from thread/start.`
+              )
             }
             sessionModel = started.model
             nativeTitle = started.thread.name

@@ -13,6 +13,7 @@ const engines = [
   ['cursor', 'acp', 'agent', ['acp'], true],
   ['deepseek_harness', 'acp', 'dsh', ['--profile', 'acp'], true],
   ['codebuddy', 'acp', 'codebuddy', ['--acp'], false],
+  ['trae', 'codex-app-server', 'traecli', [], true],
   ['acp_custom', 'acp', null, ['acp'], false],
   ['custom:Example', 'acp', null, [], false]
 ] as const

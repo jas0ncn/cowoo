@@ -1,3 +1,4 @@
+import { engineDisplayName, enginePreset } from '@cowoo/shared'
 import { JsonRpcSession } from '../jsonrpc-session.js'
 import { buildCodexLaunchArgs } from './codex-launch-args.js'
 import { resolveCliExecutable } from '../resolve-cli-executable.js'
@@ -17,15 +18,21 @@ export class CodexSession extends JsonRpcSession {
       extraArgs: input.extraArgs
     })
 
-    const executable = await resolveCliExecutable('codex', input.executableOverride, input.env)
+    const defaultCommand = enginePreset(input.engine).command ?? 'codex'
+    const displayName = engineDisplayName(input.engine)
+    const executable = await resolveCliExecutable(
+      defaultCommand,
+      input.executableOverride,
+      input.env
+    )
     if (!executable && process.platform === 'win32') {
-      const error = new Error('The configured Codex executable could not be resolved.')
+      const error = new Error(`The configured ${displayName} executable could not be resolved.`)
       diagnostics.failed(error, 'executable_not_found')
       throw error
     }
     return new CodexSession(
       input.session,
-      executable ?? (input.executableOverride?.trim() || 'codex'),
+      executable ?? (input.executableOverride?.trim() || defaultCommand),
       args,
       { cwd: input.cwd, env: input.env }
     )

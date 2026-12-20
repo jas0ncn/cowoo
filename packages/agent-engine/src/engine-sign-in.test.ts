@@ -34,6 +34,7 @@ it('uses the native terminal sign-in action only for supported, usable engines',
   expect(engineSignInArgs(probe('antigravity', { version: '1.4.12' }))).toEqual([])
   expect(engineSignInArgs(probe('claude'))).toEqual(['auth', 'login'])
   expect(engineSignInArgs(probe('codex'))).toEqual(['-c', 'features.memories=false', 'login'])
+  expect(engineSignInArgs(probe('trae'))).toEqual(['-c', 'features.memories=false', 'login'])
   expect(engineSignInArgs(probe('cursor'))).toEqual(['login'])
   expect(engineSignInArgs(probe('codebuddy'))).toEqual([])
   expect(engineSignInArgs(probe('opencode'))).toEqual(['auth', 'login'])
@@ -65,10 +66,11 @@ it('advertises browser login, terminal login, and verified native logout indepen
   )
   expect(engineSignInMode(probe('deepseek_harness'), settings)).toBeUndefined()
   expect(engineSignOutMode(probe('antigravity'), settings)).toBe('terminal')
-  for (const engine of ['codex', 'claude', 'cursor'] as const) {
+  for (const engine of ['codex', 'claude', 'cursor', 'trae'] as const) {
     expect(engineSignOutMode(probe(engine), settings)).toBe('background')
     expect(engineSignOutMode(probe(engine, { available: false }), settings)).toBeUndefined()
   }
+  expect(engineSignInMode(probe('trae'), settings)).toBe('terminal')
 })
 
 it('preserves the selected Codex profile and credential store for authentication', () => {
@@ -84,6 +86,73 @@ it('preserves the selected Codex profile and credential store for authentication
     'features.memories=false',
     'login'
   ])
+})
+
+it('forwards TRAE CLI login options while keeping features.memories=false', () => {
+  const settings = EngineCliSettingsSchema.parse({
+    extraArgs: '--personal -p work -c region=cn -c features.memories=true'
+  })
+  expect(engineSignInCommand(probe('trae'), settings)?.args).toEqual([
+    '-c',
+    'features.memories=false',
+    'login',
+    '--personal',
+    '--profile',
+    'work',
+    '-c',
+    'region=cn'
+  ])
+})
+
+it('reads TRAE CLI App-Server authentication via initialize and account/read', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-trae-app-auth-test-'))
+  const executablePath = join(directory, 'traecli.mjs')
+  try {
+    await writeFile(
+      executablePath,
+      `import { createInterface } from 'node:readline'
+if (JSON.stringify(process.argv.slice(2)) !== JSON.stringify(['app-server', '-c', 'features.memories=false', '-c', 'region=cn'])) process.exit(2)
+const mode = process.env.COWOO_TEST_TRAE_AUTH
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method } = JSON.parse(line)
+  if (id === undefined) return
+  if (method === 'initialize') {
+    console.log(JSON.stringify({ jsonrpc: '2.0', id, result: {} }))
+    return
+  }
+  if (method === 'account/read') {
+    const frame =
+      mode === 'signed-in'
+        ? { result: { account: { id: 'u1' }, requiresAuth: false } }
+        : mode === 'error'
+          ? { error: { code: -32603, message: 'Server error' } }
+          : { result: { account: null, requiresAuth: true } }
+    console.log(JSON.stringify({ jsonrpc: '2.0', id, ...frame }))
+  }
+})
+`
+    )
+    const installed = probe('trae', { transport: 'codex-app-server', executablePath })
+    const settings = EngineCliSettingsSchema.parse({
+      executableOverride: executablePath,
+      extraArgs: '-c region=cn -c features.memories=true --personal'
+    })
+    expect(await readEngineSignInStatus(installed, settings)).toBe('signed-out')
+    expect(
+      await readEngineSignInStatus(installed, {
+        ...settings,
+        env: { COWOO_TEST_TRAE_AUTH: 'signed-in' }
+      })
+    ).toBe('signed-in')
+    expect(
+      await readEngineSignInStatus(installed, {
+        ...settings,
+        env: { COWOO_TEST_TRAE_AUTH: 'error' }
+      })
+    ).toBe('unknown')
+  } finally {
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  }
 })
 
 it('starts native Antigravity without ACP arguments and rejects background login', async () => {

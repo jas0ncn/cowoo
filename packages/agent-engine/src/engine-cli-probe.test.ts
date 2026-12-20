@@ -41,3 +41,25 @@ it('accepts OpenCode v2 without a compatibility issue', async () => {
   })
   expect(probe.compatibilityIssue).toBeUndefined()
 })
+
+it('reads the first version line for TRAE CLI and advertises codex-app-server discovery', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'cowoo-trae-probe-'))
+  const executable = join(directory, 'traecli')
+  try {
+    await writeFile(executable, '#!/bin/sh\nprintf "traecli 0.225.0\\ninstallation: public\\n"\n')
+    await chmod(executable, 0o755)
+    const probe = await probeInstalledEngine('trae', {
+      ...createDefaultEngineCliSettings().trae,
+      executableOverride: executable
+    })
+    expect(probe).toMatchObject({
+      engine: 'trae',
+      transport: 'codex-app-server',
+      available: true,
+      supportsModelDiscovery: true,
+      version: 'traecli 0.225.0'
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})

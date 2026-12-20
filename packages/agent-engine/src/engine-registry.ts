@@ -21,10 +21,16 @@ import {
   resolveCodexReasoning
 } from './codex/codex-models.js'
 import {
+  loadTraeModelCatalog,
+  refreshTraeModels,
+  resolveTraeReasoning
+} from './codex/trae-models.js'
+import {
   antigravityRelease,
   cursorRelease,
   npmRelease,
-  opencodeRelease
+  opencodeRelease,
+  traeRelease
 } from './engine-releases.js'
 import { refreshPiModels } from './pi-rpc/pi-models.js'
 import { resolveCliExecutable } from './resolve-cli-executable.js'
@@ -95,6 +101,11 @@ const capabilities: Partial<
     latestVersion: opencodeRelease,
     models: { refresh: refreshOpenCodeModels },
     resolveReasoning: simpleEffortResolver
+  },
+  trae: {
+    latestVersion: traeRelease,
+    models: { load: loadTraeModelCatalog, refresh: refreshTraeModels },
+    resolveReasoning: resolveTraeReasoning
   },
   pi: {
     latestVersion: npmRelease('@earendil-works/pi-coding-agent'),

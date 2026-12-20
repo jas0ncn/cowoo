@@ -12,11 +12,13 @@ import type {
 import { splitCliArgs } from './cli-arg-parser.js'
 import { engineExecutableCommand, engineProcessEnvironment } from './engine-executable-command.js'
 import { JsonRpcRequestError, JsonRpcStdioClient } from './jsonrpc-stdio-client.js'
+import { traeConfigArgs } from './trae-cli-args.js'
 
 type Status = EngineSignInStatusResponse['status']
 export type EngineAuthCommandResult = 'completed' | 'failed' | 'interrupted'
 
 const codexAuthOptions = ['-c', 'features.memories=false'] as const
+const traeAuthOptions = ['-c', 'features.memories=false'] as const
 
 export function engineSignInArgs(probe: EngineProbeStatus): readonly string[] | undefined {
   if (!probe.available || !probe.executablePath) return
@@ -26,6 +28,8 @@ export function engineSignInArgs(probe: EngineProbeStatus): readonly string[] | 
       return ['auth', 'login']
     case 'codex':
       return [...codexAuthOptions, 'login']
+    case 'trae':
+      return [...traeAuthOptions, 'login']
     case 'cursor':
       return ['login']
     case 'antigravity':
@@ -63,6 +67,8 @@ function engineSignOutArgs(probe: EngineProbeStatus): readonly string[] | undefi
       return ['auth', 'logout']
     case 'codex':
       return [...codexAuthOptions, 'logout']
+    case 'trae':
+      return [...traeAuthOptions, 'logout']
     case 'cursor':
       return ['logout']
   }
@@ -137,6 +143,12 @@ function authInvocation(
   args: readonly string[],
   settings: EngineCliSettings
 ) {
+  if (engine === 'trae') {
+    return engineExecutableCommand(executable, [
+      ...args,
+      ...traeConfigArgs(settings.extraArgs, args.includes('login'))
+    ])
+  }
   const prefix = engine === 'codex' ? codexAuthProfileArgs(settings.extraArgs) : []
   return engineExecutableCommand(executable, [
     ...prefix,
@@ -254,6 +266,42 @@ async function antigravitySignInStatus(
   }
 }
 
+async function traeAppServerSignInStatus(
+  executable: string,
+  settings: EngineCliSettings,
+  signal: AbortSignal
+): Promise<Status> {
+  const client = new JsonRpcStdioClient(
+    executable,
+    ['app-server', '-c', 'features.memories=false', ...traeConfigArgs(settings.extraArgs)],
+    { cwd: homedir(), env: settings.env }
+  )
+  try {
+    await client.request(
+      'initialize',
+      {
+        clientInfo: { name: 'cowoo', title: 'Cowoo', version: '0.1.0' },
+        capabilities: { experimentalApi: true }
+      },
+      signal
+    )
+    client.notify('initialized')
+    const result = await client.request<{
+      account?: unknown
+      requiresAuth?: boolean
+      requiresOpenaiAuth?: boolean
+    }>('account/read', {}, signal)
+    if (result?.account != null) return 'signed-in'
+    if (result?.account === null && (result.requiresAuth || result.requiresOpenaiAuth))
+      return 'signed-out'
+    return 'unknown'
+  } catch {
+    return 'unknown'
+  } finally {
+    await client.closeAndWait()
+  }
+}
+
 function statusFromOutput(
   engine: EngineProbeStatus['engine'],
   output: string,
@@ -283,6 +331,7 @@ export async function readEngineSignInStatus(
   const deadline = AbortSignal.timeout(8_000)
   const signal = cancellation ? AbortSignal.any([cancellation, deadline]) : deadline
   if (engine === 'antigravity') return antigravitySignInStatus(executablePath, settings, signal)
+  if (engine === 'trae') return traeAppServerSignInStatus(executablePath, settings, signal)
 
   const args =
     engine === 'claude'
