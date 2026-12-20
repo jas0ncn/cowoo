@@ -5,6 +5,7 @@ import {
   memoryPolicyForAudience,
   type MemoryAudience
 } from '../memory/memory-audience.js'
+import { buildMemoryProfileFingerprint } from '../memory/memory-profile-fingerprint.js'
 import { wooPreferenceContext, readWooPreferences } from './woo-preferences.js'
 import { UserProfileStore, type UserProfileSnapshot } from './user-profile-store.js'
 
@@ -25,19 +26,25 @@ export async function readTurnProfile(
   const userProfileSection = ownerSession
     ? formatUserProfileSection(snapshot, 'owner-session')
     : null
-  const personal = policy.allowStructuredPreferences ? wooPreferenceContext(db) : null
-  const structuredVersion = policy.allowStructuredPreferences
-    ? `prefs:${readWooPreferences(db).revision}`
-    : 'prefs:-'
+  const preferences = policy.allowStructuredPreferences ? readWooPreferences(db) : null
+  const personal = preferences ? wooPreferenceContext(db) : null
+  const structuredVersion = preferences ? `prefs:${preferences.revision}` : 'prefs:-'
   const profileVersion = ownerSession
     ? `${structuredVersion}|profile:${snapshot?.version ?? 'absent'}`
+    : null
+  const profileFingerprint = ownerSession
+    ? buildMemoryProfileFingerprint({
+        structured: preferences?.preferences ?? null,
+        sharedProfile: snapshot?.content ?? null
+      })
     : null
 
   return {
     audience,
     ownerSession,
     userProfileSection: [userProfileSection, personal].filter(Boolean).join('\n\n') || null,
-    profileVersion
+    profileVersion,
+    profileFingerprint
   }
 }
 

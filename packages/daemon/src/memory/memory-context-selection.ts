@@ -91,7 +91,8 @@ function projectApplicability(item: MemoryView, audienceProjectId?: string): num
 function collectVisible(
   reader: MemoryReaderStore,
   actor: MemoryReader,
-  taskText: string
+  taskText: string,
+  includeSearch: boolean
 ): MemoryView[] {
   const items = new Map<string, MemoryView>()
   const remember = (item: MemoryView) => {
@@ -113,7 +114,7 @@ function collectVisible(
     offset = result.nextOffset
   }
 
-  if (actor.role !== 'denied' && actor.role !== 'desktop') {
+  if (includeSearch && actor.role !== 'denied' && actor.role !== 'desktop') {
     for (const term of extractTaskTerms(taskText).slice(0, 4)) {
       try {
         for (const item of reader.search(actor, term, { status: 'active', limit: 12 }).items) {
@@ -128,36 +129,57 @@ function collectVisible(
   return [...items.values()]
 }
 
+export interface MemoryExposureContext {
+  readonly projectId?: string
+}
+
 function collectForAudience(
   reader: MemoryReaderStore,
   audience: MemoryAudience,
   taskText: string,
   projectIds: readonly string[] | undefined
-): MemoryView[] {
+): { readonly items: MemoryView[]; readonly contexts: Map<string, MemoryExposureContext> } {
   const policy = memoryPolicyForAudience(audience)
   if (policy.actor.role === 'denied') {
-    return []
+    return { items: [], contexts: new Map() }
   }
 
   const collected = new Map<string, MemoryView>()
-  const actors: MemoryReader[] = [policy.actor]
+  const contexts = new Map<string, MemoryExposureContext>()
+  const actorProjectId = 'projectId' in policy.actor ? policy.actor.projectId : undefined
+  const actors: Array<{
+    readonly actor: MemoryReader
+    readonly projectId?: string
+    readonly includeSearch: boolean
+  }> = [
+    {
+      actor: policy.actor,
+      ...(actorProjectId ? { projectId: actorProjectId } : {}),
+      includeSearch: true
+    }
+  ]
   if (audience.kind === 'woo-owner') {
     for (const projectId of new Set(projectIds ?? [])) {
       if (projectId) {
-        actors.push({ role: 'woo', projectId })
+        actors.push({
+          actor: { role: 'woo', projectId },
+          projectId,
+          includeSearch: false
+        })
       }
     }
   }
 
-  for (const actor of actors) {
-    for (const item of collectVisible(reader, actor, taskText)) {
+  for (const entry of actors) {
+    for (const item of collectVisible(reader, entry.actor, taskText, entry.includeSearch)) {
       if (!collected.has(item.id)) {
         collected.set(item.id, item)
+        contexts.set(item.id, entry.projectId ? { projectId: entry.projectId } : {})
       }
     }
   }
 
-  return [...collected.values()]
+  return { items: [...collected.values()], contexts }
 }
 
 function compareRanked(
@@ -188,6 +210,7 @@ export interface SelectedMemoryLayers {
   readonly pinned: readonly MemoryView[]
   readonly relevant: readonly MemoryView[]
   readonly shared: readonly MemoryView[]
+  readonly contexts: ReadonlyMap<string, MemoryExposureContext>
 }
 
 export function selectMemoryLayers(input: {
@@ -199,11 +222,17 @@ export function selectMemoryLayers(input: {
 }): SelectedMemoryLayers {
   const policy = memoryPolicyForAudience(input.audience)
   if (policy.actor.role === 'denied') {
-    return { pinned: [], relevant: [], shared: [] }
+    return { pinned: [], relevant: [], shared: [], contexts: new Map() }
   }
 
   const audienceProjectId = 'projectId' in input.audience ? input.audience.projectId : undefined
-  const visible = collectForAudience(input.reader, input.audience, input.taskText, input.projectIds)
+  const collected = collectForAudience(
+    input.reader,
+    input.audience,
+    input.taskText,
+    input.projectIds
+  )
+  const visible = collected.items
   const terms = extractTaskTerms(input.taskText)
   const ownPinned: MemoryView[] = []
   const ownRelevant: MemoryView[] = []
@@ -256,7 +285,7 @@ export function selectMemoryLayers(input: {
       .toSorted((left, right) => compareRanked(left, right, audienceProjectId))
       .map(({ item }) => item)
 
-  return { pinned, relevant: rank(ownRelevant), shared: rank(shared) }
+  return { pinned, relevant: rank(ownRelevant), shared: rank(shared), contexts: collected.contexts }
 }
 
 function renderEntry(item: MemoryView, layer: MemoryContextLayer, maxTokens: number) {
@@ -289,6 +318,7 @@ export function renderMemoryLayer(input: {
   readonly layer: MemoryContextLayer
   readonly budget: number
   readonly seenContent: Set<string>
+  readonly contexts?: ReadonlyMap<string, MemoryExposureContext>
 }) {
   const blocks: string[] = []
   let used = 0
@@ -332,10 +362,12 @@ export function renderMemoryLayer(input: {
       truncated++
     }
 
+    const context = input.contexts?.get(item.id)
     exposures.push({
       id: item.id,
       revision: item.revision,
-      ...('shared' in item ? { shared: true as const } : {})
+      ...('shared' in item ? { shared: true as const } : {}),
+      ...(context?.projectId ? { projectId: context.projectId } : {})
     })
   }
 

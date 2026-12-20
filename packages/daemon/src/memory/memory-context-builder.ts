@@ -94,7 +94,8 @@ export async function buildMemoryContext(input: MemoryContextInput): Promise<Mem
       items,
       layer,
       budget: budgets[layer],
-      seenContent
+      seenContent,
+      contexts: selected.contexts
     })
     metrics[layer] = {
       count: result.blocks.length,

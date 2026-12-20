@@ -14,6 +14,7 @@ export interface MemoryExposure {
   readonly id: string
   readonly revision: number
   readonly shared?: true
+  readonly projectId?: string
 }
 
 export interface MemoryLayerMetrics {
