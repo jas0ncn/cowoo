@@ -698,7 +698,7 @@ describe('AgentGrowthStore', () => {
     expect(await memoryStore.readTopicMemory(agent, 'secret')).toBeNull()
   })
 
-  it('blocks forced rollback when a forgotten payload was not scrubbed through the facade', async () => {
+  it('scrubs growth and blocks forced rollback even when forgotten outside the facade', async () => {
     const { store, memoryStore, db } = setupStore()
     const agent = { id: 'a1', scope: 'project' as const, projectId: 'p1' }
     await memoryStore.writeTopicMemory(agent, 'secret', 'v1')
@@ -731,9 +731,10 @@ describe('AgentGrowthStore', () => {
       'external-forget',
       { action: 'forget', id: record!.id, revision: record!.revision }
     )
-    expect(store.listRevisionsForEvent(event.id)).toHaveLength(1)
-    const result = await store.revertGrowthEvent(event.id, { force: true })
-    expect(result.status).toBe('conflict')
+    expect(store.listRevisionsForEvent(event.id)).toEqual([])
+    await expect(store.revertGrowthEvent(event.id, { force: true })).rejects.toThrow(
+      'no available revisions'
+    )
     expect(await memoryStore.readTopicMemory(agent, 'secret')).toBeNull()
     expect(await memoryStore.memoryEntryState(agent, 'secret')).toBe('forgotten')
   })

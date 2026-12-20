@@ -41,7 +41,7 @@ export function buildLearnPrompt(
     'Run `cowoo agent update-identity --summary "<one-line roster summary>"` (identity Markdown via `--stdin` or `--file`) with a concise 1-line roster summary (<= 160 chars) and a clear identity Markdown containing both `Ownership & Conventions` and an explicit `Out-of-Scope & Handoff Boundaries` section specifying which directories, domains, or changes must be handed off via `send_message` (`<mention>@Teammate</mention>`) rather than edited directly. If the intended role is unclear, ask the user before assigning yourself ownership.'
 
   const memoryStep =
-    'Run `cowoo memory write index` (content via `--stdin` or `--file`) to keep `MEMORY.md` a concise index (under 100 lines) of verified, reusable paths, commands, and architecture notes, moving deep-dive details into topic notes (such as `pitfalls`, `decisions`, or `<topic>`). Use repository-relative paths so notes work across thread workspaces. Do not record commit hashes or commit/push status.'
+    'Use `cowoo memory read index` and `cowoo memory write index --stdin` to keep the private SQLite index a concise index (under 100 lines) of verified, reusable paths, commands, and architecture notes, moving deep-dive details into topic notes (such as `pitfalls`, `decisions`, or `<topic>`). Use repository-relative paths so notes work across thread workspaces. Do not record commit hashes or commit/push status.'
 
   const replyStep =
     'Reply with a brief summary of your role, handoff boundaries, and what you learned so the user can review or refine it.'

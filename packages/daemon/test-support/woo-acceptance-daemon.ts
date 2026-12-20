@@ -10,7 +10,7 @@ import { startDaemonServer, type RunningDaemon } from '../src/server/daemon-http
 import { fakeAcceptanceFeishu } from './woo-acceptance-fixtures.js'
 
 const wooMessagesPath = '/api/woo/messages'
-const profilePath = '/api/woo/files/shared-notes'
+const profilePath = '/api/woo/preferences'
 
 async function withRunningDaemon(
   run: (harness: ReturnType<typeof ownerRoutes>, home: string) => Promise<void>

@@ -108,6 +108,7 @@ it('keeps candidates hidden and rejects forged scopes, stale writes and turn app
   await api(user, 'memories', { ...input, messageIds: ['response'] }, 403)
   const { id, status } = await api(user, 'memories', input)
   expect(status).toBe('pending')
+  expect(await api(master, 'owner/memories/receipt')).toBeNull()
   expect((await api(user, 'memories/candidates')).items).toEqual([])
   await api(member, 'memories/' + id, undefined, 404)
   const decision = { id, revision: 1, operationId: 'accept' }
@@ -129,6 +130,8 @@ it('keeps candidates hidden and rejects forged scopes, stale writes and turn app
   expect(expiresAt).toBeGreaterThan(0)
   await api(user, 'owner/memories/approve', { ...approval, approve: true }, 403)
   await api(master, 'owner/memories/approve', { ...approval, approve: true })
+  expect((await api(master, 'owner/memories?visibility=private')).items).toEqual([])
+  expect((await api(master, 'owner/memories?visibility=shared')).items).toMatchObject([{ id }])
   expect(await api(member, 'memories/' + id)).toMatchObject({
     shared: true,
     content: draft.content
@@ -180,8 +183,16 @@ it('checks profile intent and revisions with desktop-only undo', async () => {
   expect((await api(user, 'profile', input, 200, 'PUT')).revision).toBe(2)
   await api(user, 'profile', { ...input, operationId: 'other' }, 409, 'PUT')
   const undo = { id: 'profile', revision: 2, operationId: 'undo', previousOperationId: 'change' }
+  expect(await api(master, 'owner/memories/receipt')).toMatchObject({
+    id: 'profile',
+    previousOperationId: 'change',
+    revision: 2
+  })
+  await api(user, 'owner/memories/receipt', undefined, 403)
   await api(user, 'owner/profile/undo', undo, 403)
   await api(master, 'owner/profile/undo', undo)
+  expect(await api(master, 'owner/memories/receipt')).toBeNull()
+  await api(master, 'owner/profile/undo', undo, 409)
   expect((await api(user, 'profile')).preferences).toEqual(initial)
 })
 it('uses the trusted editor for revision-bound writes and rejects forgotten bundles', async () => {

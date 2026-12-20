@@ -5,7 +5,7 @@ import { readWooPreferences } from '../woo/woo-preferences.js'
 import { containsCredential } from '../woo/profile-file-access.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 
-export function registerWooPreferences(app: Hono, db: DatabaseSync) {
+export function registerWooPreferences(app: Hono, db: DatabaseSync, changed?: () => void) {
   app.get('/api/woo/preferences', (c) => c.json(readWooPreferences(db)))
   app.put('/api/woo/preferences', async (c) => {
     const body = await readJsonBody(c)
@@ -21,6 +21,7 @@ export function registerWooPreferences(app: Hono, db: DatabaseSync) {
       )
       .run(JSON.stringify(preferences), revision)
     if (!result.changes) return c.json({ error: 'Preferences changed' }, 409)
+    changed?.()
     return c.json(readWooPreferences(db))
   })
 }

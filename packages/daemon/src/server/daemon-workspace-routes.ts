@@ -1,3 +1,5 @@
+import { WOO_AGENT_ID } from '@cowoo/shared'
+import type { MemoryRuntime } from './daemon-memory-runtime.js'
 import { registerMemoryRoutes } from './daemon-memory-routes.js'
 import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import {
@@ -45,6 +47,7 @@ const TopicMemoryBodySchema = z.object({ content: z.string() })
 export function registerWorkspaceRoutes(
   app: Hono,
   deps: {
+    readonly memory?: MemoryRuntime
     readonly artifactService?: ThreadArtifactService
     readonly db: DatabaseSync
     readonly paths?: CowooPaths
@@ -58,7 +61,7 @@ export function registerWorkspaceRoutes(
   }
 ): void {
   const { repository, memoryStore, broadcast, growthStore } = deps
-  registerMemoryRoutes(app, deps)
+  registerMemoryRoutes(app, { ...deps, ...deps.memory })
   const mutateAssets = <T>(write: () => Promise<T>) =>
     growthStore ? growthStore.withAssetMutation(write) : write()
 
@@ -259,7 +262,7 @@ export function registerWorkspaceRoutes(
 
   app.get('/api/agents/:agentId/memory', async (c) => {
     const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent) {
+    if (!agent || agent.id === WOO_AGENT_ID) {
       return c.json({ error: 'Agent not found' }, 404)
     }
     return c.json({
@@ -272,7 +275,7 @@ export function registerWorkspaceRoutes(
 
   app.put('/api/agents/:agentId/memory', async (c) => {
     const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent) {
+    if (!agent || agent.id === WOO_AGENT_ID) {
       return c.json({ error: 'Agent not found' }, 404)
     }
     const body = await readJsonBody(c)
@@ -303,7 +306,7 @@ export function registerWorkspaceRoutes(
 
   app.get('/api/agents/:agentId/memory/topics/:topic', async (c) => {
     const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent) return c.json({ error: 'Agent not found' }, 404)
+    if (!agent || agent.id === WOO_AGENT_ID) return c.json({ error: 'Agent not found' }, 404)
     const topic = c.req.param('topic')
     const content = await memoryStore.readTopicMemory(agent, topic)
     if (content === null) return c.json({ error: 'Memory topic not found' }, 404)
@@ -312,7 +315,7 @@ export function registerWorkspaceRoutes(
 
   app.put('/api/agents/:agentId/memory/topics/:topic', async (c) => {
     const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent) return c.json({ error: 'Agent not found' }, 404)
+    if (!agent || agent.id === WOO_AGENT_ID) return c.json({ error: 'Agent not found' }, 404)
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
     const parsed = TopicMemoryBodySchema.safeParse(body.data)
@@ -329,7 +332,7 @@ export function registerWorkspaceRoutes(
 
   app.delete('/api/agents/:agentId/memory/topics/:topic', async (c) => {
     const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent) return c.json({ error: 'Agent not found' }, 404)
+    if (!agent || agent.id === WOO_AGENT_ID) return c.json({ error: 'Agent not found' }, 404)
     try {
       const deleted = await mutateAssets(() =>
         memoryStore.deleteTopicMemory(agent, c.req.param('topic'))

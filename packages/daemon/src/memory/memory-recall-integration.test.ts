@@ -386,7 +386,7 @@ describe('unified memory recall and native session isolation', () => {
       expect(first.resumeHandle).toBeUndefined()
       expect(first.systemContext).toContain('OWNER_PRIVATE_SENTINEL')
       expect(first.systemContext).toContain('PREF_STABLE')
-      expect(first.systemContext).toContain('SHARED_PROFILE_SENTINEL')
+      expect(first.systemContext).not.toContain('SHARED_PROFILE_SENTINEL')
 
       await startWoo(world, 'Summarize the launch plan')
       const resumed = captured['claude-sdk'][1]!
@@ -847,7 +847,7 @@ describe('unified memory recall and native session isolation', () => {
       setWooPreferences(world.db, 'ABOUT_REMOVAL_SECRET')
       await startWoo(world, 'Summarize the plan')
       const first = captured['claude-sdk'][0]!
-      expect(first.systemContext).toContain('SHARED_PROFILE_KEEP')
+      expect(first.systemContext).not.toContain('SHARED_PROFILE_KEEP')
       expect(first.systemContext).toContain('ABOUT_REMOVAL_SECRET')
 
       setWooTone(world.db, 'direct')
@@ -870,13 +870,13 @@ describe('unified memory recall and native session isolation', () => {
       expect(removed.forkSession).toBeFalsy()
       expect(removed.prompt).not.toContain('ABOUT_REMOVAL_SECRET')
       expect(removed.systemContext).not.toContain('ABOUT_REMOVAL_SECRET')
-      expect(removed.systemContext).toContain('SHARED_PROFILE_KEEP')
+      expect(removed.systemContext).not.toContain('SHARED_PROFILE_KEEP')
     } finally {
       await world.close()
     }
   })
 
-  it('D4 invalidates resumed Woo sessions when a legacy shared profile line is removed', async () => {
+  it('D4 blocks replay when private profile content is replaced', async () => {
     const { captured, attachWorld } = installFakeEngines()
     const world = createWorld()
     attachWorld(world)
@@ -885,26 +885,21 @@ describe('unified memory recall and native session isolation', () => {
         { kind: 'owner' },
         '- kept preference\n- SHARED_LINE_REMOVAL_SECRET\n'
       )
-      setWooPreferences(world.db, 'ABOUT_KEEP')
+      setWooPreferences(world.db, 'PRIVATE_BEFORE')
       await startWoo(world, 'Summarize the plan')
       const first = captured['claude-sdk'][0]!
-      expect(first.systemContext).toContain('SHARED_LINE_REMOVAL_SECRET')
+      expect(first.systemContext).not.toContain('SHARED_LINE_REMOVAL_SECRET')
 
-      await new UserProfileStore(world.db).write({ kind: 'owner' }, '- kept preference\n')
+      setWooPreferences(world.db, 'ABOUT_KEEP')
       insertMessageRow(
         world.db,
-        createUserMessage(
-          WOO_THREAD_ID,
-          'cowoo-chief',
-          'Old SHARED_LINE_REMOVAL_SECRET',
-          Date.now()
-        )
+        createUserMessage(WOO_THREAD_ID, 'cowoo-chief', 'Old PRIVATE_BEFORE', Date.now())
       )
       await startWoo(world, 'Summarize the plan')
       const removed = captured['claude-sdk'][1]!
       expect(removed.resumeHandle).toBeUndefined()
       expect(removed.forkSession).toBeFalsy()
-      expect(removed.prompt).not.toContain('SHARED_LINE_REMOVAL_SECRET')
+      expect(removed.prompt).not.toContain('PRIVATE_BEFORE')
       expect(removed.systemContext).not.toContain('SHARED_LINE_REMOVAL_SECRET')
       expect(removed.systemContext).toContain('ABOUT_KEEP')
     } finally {

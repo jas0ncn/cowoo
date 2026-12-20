@@ -22,7 +22,7 @@ import { WooMemoryLearning } from '../woo/woo-memory-learning.js'
 import { ProfileCorrections } from '../woo/profile-corrections.js'
 import { normalizeFact, ownerRequest } from '../woo/learning-evidence.js'
 import { readWooPreferences } from '../woo/woo-preferences.js'
-import type { CowooPaths } from '../paths/cowoo-paths.js'
+import type { MemoryRuntime } from './daemon-memory-runtime.js'
 import {
   AgentMemoryStore,
   parseAgentMemoryMarkdownBundle,
@@ -32,7 +32,6 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import { evaluateAgentRouteAccess, matchAgentRoutePolicy } from '../auth/agent-route-policy.js'
 import { buildAgentPolicyEvalContext } from './daemon-cli-context-routes.js'
 import { readJsonBody } from './daemon-route-helpers.js'
-import { scrubForgottenMemoryGrowthRevisions } from '../agents/agent-growth-forgetting.js'
 
 type Actor = Exclude<MemoryWriter, { role: 'patrol' | 'woo' }> | { role: 'woo'; allProjects: true }
 const desktop = { role: 'desktop', subject: localOwner } as const
@@ -42,7 +41,10 @@ type Deps = {
   memoryStore: AgentMemoryStore
   broadcast: (event: DaemonWsEvent) => void
   memories?: MemoryStore
-  paths?: CowooPaths
+  growthStore?: import('../agents/agent-growth-store.js').AgentGrowthStore
+  importReport?: MemoryRuntime['importReport']
+  learning?: WooMemoryLearning
+  observations?: CandidateObservations
 }
 
 function actorFor(c: Context, db: DatabaseSync, capability: MemoryCapability): Actor {
@@ -98,16 +100,13 @@ function query(c: Context) {
 export function registerMemoryRoutes(app: Hono, deps: Deps) {
   const { db, repository, broadcast } = deps
   const store = deps.memories ?? new MemoryStore(db, Date.now, broadcast)
-  const memoryStore =
-    deps.paths && !deps.memories
-      ? new AgentMemoryStore(deps.paths, { db, memoryStore: store })
-      : deps.memoryStore
-  const learning = new WooMemoryLearning(db, store)
+  const memoryStore = deps.memoryStore
+  const learning = deps.learning ?? new WooMemoryLearning(db, store)
   const profile = new ProfileCorrections(db, Date.now, () =>
     broadcast({ kind: 'memories_changed' })
   )
   const sharing = new MemorySharing(db, store)
-  const candidates = new CandidateObservations(db, store, learning)
+  const candidates = deps.observations ?? new CandidateObservations(db, store, learning)
   function execute(actor: Actor, cap: MemoryCapability, body: unknown, responseId: string) {
     switch (cap) {
       case 'profile.get': {
@@ -193,24 +192,7 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
   }
   function forgetAgent(actor: Actor, body: unknown) {
     const { id, revision, operationId } = MemoryRevisionSchema.parse(body)
-    const item = store.get(actor, id)
-    return store.apply(
-      actor,
-      operationId,
-      { action: 'forget', id, revision },
-      {
-        atomic: (database) => {
-          if (item && !('shared' in item) && item.ownerType === 'agent' && item.key)
-            scrubForgottenMemoryGrowthRevisions(
-              database,
-              item.ownerId,
-              item.key === 'index' ? 'memory_index' : 'memory_topic',
-              item.key
-            )
-          return undefined
-        }
-      }
-    )
+    return store.apply(actor, operationId, { action: 'forget', id, revision })
   }
 
   // Literal routes must win over /:id.
@@ -302,11 +284,25 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
       }
     })
   }
+  manage(
+    'GET',
+    'memories/import-report',
+    () => deps.importReport ?? { ownerImportFailed: false, failures: [] }
+  )
+  manage(
+    'GET',
+    'memories/receipt',
+    () =>
+      [learning.recent(), profile.recent()].toSorted(
+        (a, b) => (b?.expiresAt ?? 0) - (a?.expiresAt ?? 0)
+      )[0] ?? null
+  )
   manage('POST', 'profile/undo', (_c, _a, b) => profile.undo(b))
   manage('POST', 'memories/undo', (_c, _a, b) => learning.undo(b))
   for (const prefix of ['memories', 'agents/:agentId/memories']) {
     manage('GET', prefix, (c, a) => store.list(a, MemoryQuerySchema.parse(query(c))))
     manage('GET', prefix + '/proposals', (_c, a) => sharing.listPending(a))
+    manage('GET', prefix + '/:id/entry', (c, a) => store.get(a, c.req.param('id')!))
     manage('GET', prefix + '/:id/audience', (c, a) => sharing.audience(a, c.req.param('id')!))
     manage('POST', prefix + '/approve', (_c, a, b) => {
       const result = sharing.decide(a, b)
@@ -321,6 +317,8 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
         return store.apply(a, operationId, { action, id, revision })
       })
   }
+  const mutate = <T>(action: () => Promise<T>) =>
+    deps.growthStore ? deps.growthStore.withAssetMutation(action) : action()
   const base = 'agents/:agentId/memories/'
   const agent = (c: Context) => repository.getAgentById(c.req.param('agentId')!)!
   manage('POST', base + 'forget', (_c, a, b) => forgetAgent(a, b))
@@ -331,20 +329,26 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
     } catch {
       throw new MemoryError('invalid')
     }
-    return memoryStore.importMarkdown(agent(c), b)
+    return mutate(() => memoryStore.importMarkdown(agent(c), b))
   })
-  manage('GET', base + 'entries/:key', (c) => {
+  manage('GET', base + 'entries/:key', async (c) => {
     const key = c.req.param('key')!
     if (key !== 'index' && !TOPIC_SLUG_PATTERN.test(key)) throw new MemoryError('invalid')
-    return memoryStore.readEntrySnapshot(agent(c), key)
+    const target = agent(c)
+    const snapshot = await memoryStore.readEntrySnapshot(target, key)
+    return key === 'index'
+      ? { ...snapshot, topics: await memoryStore.listTopics(target) }
+      : snapshot
   })
   manage('POST', base + 'edit', async (c, _a, b) => {
     const { key, content, expectedRevision } = MemoryAgentEditSchema.parse(b)
     if (key !== 'index' && !TOPIC_SLUG_PATTERN.test(key)) throw new MemoryError('invalid')
     const options = { expectedRevision, ownerEdit: true }
     const target = agent(c)
-    if (key === 'index') await memoryStore.writeMemoryIndex(target, content, options)
-    else await memoryStore.writeTopicMemory(target, key, content, options)
-    return memoryStore.readEntrySnapshot(target, key)
+    return mutate(async () => {
+      if (key === 'index') await memoryStore.writeMemoryIndex(target, content, options)
+      else await memoryStore.writeTopicMemory(target, key, content, options)
+      return memoryStore.readEntrySnapshot(target, key)
+    })
   })
 }

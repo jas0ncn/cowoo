@@ -1,3 +1,4 @@
+import { scrubForgottenMemoryGrowthRevisions } from '../agents/agent-growth-forgetting.js'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -289,6 +290,13 @@ export class MemoryStore extends MemoryReaderStore {
         case 'dismiss':
           if (cmd.action === 'dismiss' && item.status !== 'candidate')
             throw new MemoryError('conflict')
+          if (item.ownerType === 'agent' && item.key)
+            scrubForgottenMemoryGrowthRevisions(
+              this.db,
+              item.ownerId,
+              item.key === 'index' ? 'memory_index' : 'memory_topic',
+              item.key
+            )
           suppress(this.db, item, at)
           remove.run(item.id)
           delete item.key

@@ -63,16 +63,8 @@ export class AgentMemorySqliteRepository {
     return this.transaction((writer) => writer.restoreEntry(agent, key, options))
   }
 
-  forgetEntry(
-    agent: MemoryAgent,
-    key: string,
-    assetKind: 'memory_index' | 'memory_topic',
-    assetKey: string,
-    options: AgentMemoryWritePolicy = {}
-  ): boolean {
-    return this.transaction((writer) =>
-      writer.forgetEntry(agent, key, assetKind, assetKey, options)
-    )
+  forgetEntry(agent: MemoryAgent, key: string, options: AgentMemoryWritePolicy = {}): boolean {
+    return this.transaction((writer) => writer.forgetEntry(agent, key, options))
   }
 
   isKeyForgotten(agent: MemoryAgent, key: string): boolean {

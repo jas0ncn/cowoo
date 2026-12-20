@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { WOO_STORAGE_PROJECT_ID } from '../woo/woo-identity.js'
-import { ProfileLearningLedger } from '../woo/profile-learning-ledger.js'
 import { UserProfileStore } from '../woo/user-profile-store.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
@@ -49,7 +48,6 @@ function setup(tier: 'owner' | 'collaborator') {
   })
   registerWooActionRoutes(app, {
     db,
-    profileLedger: new ProfileLearningLedger(paths, profile),
     canUseTurnConversation: () => true,
     getActiveTurnOrigin: () => ({ senderTrustTier: tier }) as never
   })

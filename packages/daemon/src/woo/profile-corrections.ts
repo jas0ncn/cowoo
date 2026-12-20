@@ -119,6 +119,18 @@ export class ProfileCorrections {
     this.changed?.()
     return receipt
   }
+  recent() {
+    const old = this.previous
+    if (!old || old.until <= this.now() || readWooPreferences(this.db).revision !== old.revision)
+      return null
+    return {
+      id: 'profile',
+      revision: old.revision,
+      previousOperationId: old.operationId,
+      expiresAt: old.until,
+      status: 'updated'
+    } as const
+  }
   // Desktop-only. A later settings edit must never be overwritten.
   undo(body: unknown): Receipt {
     const { id, revision, previousOperationId } = MemoryUndoSchema.parse(body)

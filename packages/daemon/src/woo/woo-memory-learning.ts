@@ -222,6 +222,22 @@ export class WooMemoryLearning {
     this.undoState = undefined
     return result
   }
+  recent() {
+    const old = this.undoState
+    if (
+      !old ||
+      old.until <= this.now() ||
+      this.store.get(editor, old.id)?.revision !== old.revision
+    )
+      return null
+    return {
+      id: old.id,
+      revision: old.revision,
+      previousOperationId: old.op,
+      expiresAt: old.until,
+      status: old.before ? 'updated' : 'recorded'
+    } as const
+  }
   undo(body: unknown) {
     const { id, revision, operationId, previousOperationId } = MemoryUndoSchema.parse(body)
     const old = this.undoState

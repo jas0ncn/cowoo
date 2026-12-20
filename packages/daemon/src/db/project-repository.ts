@@ -72,7 +72,7 @@ export class ProjectRepository {
   constructor(
     private readonly db: DatabaseSync,
     private readonly paths: CowooPaths,
-    private readonly memoryStore = new AgentMemoryStore(paths),
+    private readonly memoryStore = new AgentMemoryStore(paths, { db }),
     private readonly engineSettingsStore?: EngineSettingsStore,
     private readonly memorySessionState?: Parameters<typeof branchThreadFromMessage>[4]
   ) {}

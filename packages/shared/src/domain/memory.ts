@@ -73,6 +73,7 @@ export const MemoryQuerySchema = z.strictObject({
   query: z.string().trim().min(1).max(128).optional(),
   key: id.optional(),
   status: z.enum(['active', 'candidate', 'archived']).default('active'),
+  visibility: z.enum(['private', 'shared']).optional(),
   pinned: z.boolean().optional(),
   limit: z.int().min(1).max(50).default(20),
   offset: z.int().nonnegative().max(1_000_000).default(0)
@@ -149,3 +150,11 @@ export const MemoryResultSchema = z.union([
   MemoryProposalSchema,
   z.strictObject({ status: z.literal('ignored'), reason: z.string().max(200) })
 ])
+
+export type MemoryProposal = z.infer<typeof MemoryProposalSchema>
+export type MemoryExplanation = z.infer<typeof MemoryExplanationSchema>
+export type RecentMemoryChange = Omit<z.infer<typeof MemoryUndoSchema>, 'operationId'> & {
+  status: 'recorded' | 'updated'
+  expiresAt: number
+}
+export type MemoryAudienceSummary = { targets: MemoryTarget[]; global: boolean; projects: string[] }

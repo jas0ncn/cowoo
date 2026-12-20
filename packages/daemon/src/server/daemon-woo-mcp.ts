@@ -4,7 +4,6 @@ import type { PlanStore } from '../woo/planner/plan-store.js'
 import { canUseWooAction, wooRole } from '../woo/woo-access.js'
 import { WOO_PUBLISH_UPDATE, publishWooUpdate } from '../woo/woo-session-mcp.js'
 import type { WooSessionService } from '../woo/woo-session.js'
-import type { ProfileLearningLedger } from '../woo/profile-learning-ledger.js'
 import { patrolTools, runPatrolAction } from '../woo/planner/patrol-actions.js'
 import {
   REPORT_TO_WOO,
@@ -35,7 +34,6 @@ export interface WooMcpRoutesDeps {
     readonly patrol: FollowUpPatrol
     readonly changed: () => void
   }
-  readonly profileLedger?: ProfileLearningLedger
   readonly wooTools?: {
     readonly list: () => readonly CowooMcpToolDefinition[]
     readonly call: (

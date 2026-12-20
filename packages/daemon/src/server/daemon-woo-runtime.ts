@@ -1,3 +1,4 @@
+import type { CandidateObservations } from '../woo/candidate-observations.js'
 import { registerPlanRoutes } from './daemon-woo-plan-routes.js'
 import { PlanStore } from '../woo/planner/plan-store.js'
 import { BriefingService } from '../woo/planner/briefing-service.js'
@@ -8,10 +9,7 @@ import { WooSessionService } from '../woo/woo-session.js'
 import { registerWooSessionRoutes } from './daemon-woo-session-routes.js'
 import { WooAgentFiles } from '../woo/woo-agent-files.js'
 import { FollowUpService } from '../woo/follow-ups/follow-up-service.js'
-import { ProfileLearningLedger } from '../woo/profile-learning-ledger.js'
-import { importOwnerProfile } from '../woo/import-owner-profile.js'
 import { registerWooPreferences } from './daemon-woo-preferences.js'
-import { UserProfileStore } from '../woo/user-profile-store.js'
 import { registerWooFileRoutes } from './daemon-woo-file-routes.js'
 import { registerWooSettingsRoutes } from './daemon-woo-settings-routes.js'
 import { recoverWooWorkDispatches } from '../woo/woo-work-dispatch.js'
@@ -35,6 +33,7 @@ interface DaemonWooRuntimeDeps {
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
+  readonly observations?: CandidateObservations
   readonly runner: ThreadTurnRunner
   readonly wooSettingsStore: WooSettingsStore
   readonly engineSettingsStore: EngineSettingsStore
@@ -48,6 +47,7 @@ export async function createDaemonWooRuntime({
   repository,
   memoryStore,
   runner,
+  observations,
   wooSettingsStore,
   engineSettingsStore,
   broadcast,
@@ -71,10 +71,8 @@ export async function createDaemonWooRuntime({
   const plans = new PlanStore(db, Date.now, refreshPlans)
   const briefings = new BriefingService(plans, wooSession, broadcast)
   const reminders = new ReminderService(plans, broadcast)
-  await importOwnerProfile(db, paths)
-  const userProfileStore = new UserProfileStore(db)
-  const profileLedger = new ProfileLearningLedger(paths, userProfileStore)
   const followUpService = new FollowUpService({
+    observations,
     onMemoriesChanged: () => broadcast({ kind: 'memories_changed' }),
     db,
     paths,
@@ -153,7 +151,6 @@ export async function createDaemonWooRuntime({
           followUpService.reschedule()
         }
       },
-      profileLedger,
       wooSession,
       privateInquiries,
       followUps: {
@@ -166,7 +163,7 @@ export async function createDaemonWooRuntime({
       onPublicDeliveriesCommitted
     },
     registerRoutes(app: Hono): void {
-      registerWooPreferences(app, db)
+      registerWooPreferences(app, db, () => broadcast({ kind: 'memories_changed' }))
       registerWooSettingsRoutes(
         app,
         wooSettingsStore,
@@ -187,7 +184,7 @@ export async function createDaemonWooRuntime({
       })
       app.get('/api/woo/patrol', async (c) => c.json(await followUpService.patrol.status()))
       registerThreadAttachmentRoutes(app, { paths, db, repository, turnRunner: runner }, true)
-      registerWooFileRoutes(app, userProfileStore, new WooAgentFiles(memoryStore), profileLedger)
+      registerWooFileRoutes(app, new WooAgentFiles(memoryStore))
     },
     recoverDispatches: () => recoverWooWorkDispatches(db),
     start() {

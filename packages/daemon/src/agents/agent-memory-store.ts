@@ -16,7 +16,6 @@ import {
   writeSafeAgentMemoryFile
 } from './agent-memory-files.js'
 import {
-  MEMORY_INDEX_ASSET_KEY,
   MEMORY_INDEX_KEY,
   normalizeMemoryEntryKey,
   normalizeTopicKey,
@@ -141,13 +140,7 @@ export class AgentMemoryStore {
   }
 
   async forgetMemoryIndex(agent: MemoryAgent, options?: AgentMemoryWriteOptions): Promise<boolean> {
-    return this.forgetEntry(
-      agent,
-      MEMORY_INDEX_KEY,
-      'memory_index',
-      MEMORY_INDEX_ASSET_KEY,
-      options
-    )
+    return this.forgetEntry(agent, MEMORY_INDEX_KEY, options)
   }
 
   async writeTopicMemory(
@@ -213,7 +206,7 @@ export class AgentMemoryStore {
     options?: AgentMemoryWriteOptions
   ): Promise<boolean> {
     const key = normalizeTopicKey(topic)
-    return this.forgetEntry(agent, key, 'memory_topic', key, options)
+    return this.forgetEntry(agent, key, options)
   }
 
   async readEntrySnapshot(agent: MemoryAgent, key: string): Promise<AgentMemoryEntrySnapshot> {
@@ -263,16 +256,10 @@ export class AgentMemoryStore {
     return importParsedAgentMemoryMarkdown(this, agent, bundle, options)
   }
 
-  private forgetEntry(
-    agent: MemoryAgent,
-    key: string,
-    assetKind: 'memory_index' | 'memory_topic',
-    assetKey: string,
-    options?: AgentMemoryWriteOptions
-  ): boolean {
+  private forgetEntry(agent: MemoryAgent, key: string, options?: AgentMemoryWriteOptions): boolean {
     if (!this.sqlite) {
       throw new Error('Privacy forget requires SQLite memory storage')
     }
-    return this.sqlite.forgetEntry(agent, key, assetKind, assetKey, options)
+    return this.sqlite.forgetEntry(agent, key, options)
   }
 }

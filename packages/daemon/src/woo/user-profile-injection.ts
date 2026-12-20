@@ -7,7 +7,7 @@ import {
 } from '../memory/memory-audience.js'
 import { buildMemoryProfileFingerprint } from '../memory/memory-profile-fingerprint.js'
 import { wooPreferenceContext, readWooPreferences } from './woo-preferences.js'
-import { UserProfileStore, type UserProfileSnapshot } from './user-profile-store.js'
+import type { UserProfileSnapshot } from './user-profile-store.js'
 
 export async function readTurnProfile(
   db: DatabaseSync,
@@ -18,31 +18,21 @@ export async function readTurnProfile(
   const audience = options?.audience ?? deriveLegacyProfileAudience(origin, woo)
   const policy = memoryPolicyForAudience(audience)
   const ownerSession = policy.allowProfile
-  const snapshot: UserProfileSnapshot | null = policy.allowProfile
-    ? await new UserProfileStore(db).readEffective({
-        kind: policy.allowStructuredPreferences ? 'woo' : 'agent'
-      })
-    : null
-  const userProfileSection = ownerSession
-    ? formatUserProfileSection(snapshot, 'owner-session')
-    : null
   const preferences = policy.allowStructuredPreferences ? readWooPreferences(db) : null
   const personal = preferences ? wooPreferenceContext(db) : null
   const structuredVersion = preferences ? `prefs:${preferences.revision}` : 'prefs:-'
-  const profileVersion = ownerSession
-    ? `${structuredVersion}|profile:${snapshot?.version ?? 'absent'}`
-    : null
+  const profileVersion = ownerSession ? `${structuredVersion}|profile:${'absent'}` : null
   const profileFingerprint = ownerSession
     ? buildMemoryProfileFingerprint({
         structured: preferences?.preferences ?? null,
-        sharedProfile: snapshot?.content ?? null
+        sharedProfile: null
       })
     : null
 
   return {
     audience,
     ownerSession,
-    userProfileSection: [userProfileSection, personal].filter(Boolean).join('\n\n') || null,
+    userProfileSection: personal,
     profileVersion,
     profileFingerprint
   }

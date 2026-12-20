@@ -3,7 +3,6 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MemoryDraft, MemoryRecord } from '@cowoo/shared'
 import { MemoryError } from '../memory/memory-reader.js'
 import { MemoryStore } from '../memory/memory-store.js'
-import { scrubForgottenMemoryGrowthRevisions } from './agent-growth-forgetting.js'
 import {
   MEMORY_INDEX_KEY,
   memoryEntryScope,
@@ -170,13 +169,7 @@ export class AgentMemorySqliteWriter {
     return true
   }
 
-  forgetEntry(
-    agent: MemoryAgent,
-    key: string,
-    assetKind: 'memory_index' | 'memory_topic',
-    assetKey: string,
-    options: AgentMemoryWritePolicy = {}
-  ): boolean {
+  forgetEntry(agent: MemoryAgent, key: string, options: AgentMemoryWritePolicy = {}): boolean {
     const target =
       findRecord(this.store, agent, key, 'active') ?? findRecord(this.store, agent, key, 'archived')
     if (options.expectedRevision !== undefined) {
@@ -186,19 +179,11 @@ export class AgentMemorySqliteWriter {
       return false
     }
 
-    const agentId = agent.id
-    this.write(
-      editorFor(agent),
-      randomUUID(),
-      { action: 'forget', id: target.id, revision: target.revision },
-      {
-        atomic: (db) => {
-          scrubForgottenMemoryGrowthRevisions(db, agentId, assetKind, assetKey)
-          return undefined
-        }
-      }
-    )
-
+    this.write(editorFor(agent), randomUUID(), {
+      action: 'forget',
+      id: target.id,
+      revision: target.revision
+    })
     return true
   }
 

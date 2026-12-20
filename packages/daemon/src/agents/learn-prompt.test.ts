@@ -8,7 +8,7 @@ describe('learn-prompt', () => {
     expect(prompt).toContain('[Cowoo /learn task for "Backend"]')
     expect(prompt).toContain('Out-of-Scope & Handoff Boundaries')
     expect(prompt).toContain('cowoo agent update-identity')
-    expect(prompt).toContain('cowoo memory write')
+    expect(prompt).toContain('cowoo memory write index')
     expect(prompt).not.toContain('domain_map')
     expect(prompt).toContain('2. Run `cowoo agent update-identity')
   })

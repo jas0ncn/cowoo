@@ -137,6 +137,12 @@ export class MemoryReaderStore {
       filters.push('own AND m.pinned=?')
       args.push(Number(q.pinned))
     }
+    if (q.visibility) {
+      if (actor.role !== 'desktop') throw new MemoryError('forbidden')
+      filters.push(
+        `${q.visibility === 'private' ? 'NOT ' : ''}EXISTS(SELECT 1 FROM memory_grants g WHERE g.memory_id=m.id)`
+      )
+    }
     if (q.query) {
       const tokens = q.query.match(/[\p{L}\p{N}]+/gu)
       if (!tokens) return empty

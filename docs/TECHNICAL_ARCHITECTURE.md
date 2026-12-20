@@ -932,3 +932,9 @@ The owner can manage user records through `/api/owner/memories` and Agent record
 A native turn serializes memory reads with session initialization. Before returning memory text, the daemon adds IDs, revisions and applicable grant contexts to the current turn, persists them for initialized sessions and rechecks authorization. A failed write returns a conflict. Revoking a grant invalidates later resumes even when the engine first saw the memory through a CLI lookup. Woo owner lookup and recall use the same visibility predicate before pagination and ranking.
 
 For the final startup cutover, pass one SQLite-backed AgentMemoryStore and its MemoryStore to both workspace and owner management routes. The interim desktop editor uses SQLite while the older workspace adapter still follows the injected startup store. Run legacy Agent import before enabling the editor in the desktop UI.
+
+### Desktop memory cutover
+
+The daemon prepares the shared SQLite store and imports before exposing workspace routes or starting Woo. Identity remains a Markdown file. Historical Agent index and topic files are import sources only. Legacy owner notes become private suggestions for manual review and never enter the prompt directly. The owner import report exposes rejected sources for repair and retry on startup. The repository and runner share one native session state store. Forgetting a keyed Agent record also scrubs its growth revisions in the same transaction.
+
+Master-only memory lists support private and shared grant filters. The desktop reads the latest unexpired, revision-matched Woo change from GET `/api/owner/memories/receipt`. Undo values stay in process for five minutes. Ignored and pending requests generate no success receipt. WebSocket invalidation contains no content.

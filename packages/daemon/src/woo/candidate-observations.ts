@@ -46,7 +46,7 @@ export class CandidateObservations {
     if (changes.length > 120) throw new MemoryError('invalid')
     const expired = this.db
       .prepare(`SELECT id,revision FROM memories WHERE owner_type='user' AND owner_id='local' AND status='candidate'
-      AND updated_at<=? ORDER BY updated_at LIMIT 50`)
+      AND json_extract(data,'$.source')='inferred' AND updated_at<=? ORDER BY updated_at LIMIT 50`)
       .all(this.now() - lifetime)
     for (const { id, revision } of expired) {
       this.store.apply(editor, digest('expire', id, revision), {
@@ -83,8 +83,8 @@ export class CandidateObservations {
   suggestions(limit: number, offset: number) {
     const rows = this.db
       .prepare(`SELECT id FROM memories m WHERE owner_type='user' AND owner_id='local' AND status='candidate'
-      AND updated_at>? AND (expires_at IS NULL OR expires_at>?)
-      AND (SELECT COUNT(DISTINCT json_extract(e.data,'$.scene')) FROM memory_evidence e WHERE e.memory_id=m.id)>=3
+      AND (json_extract(data,'$.source')='manual' OR (updated_at>? AND (expires_at IS NULL OR expires_at>?)
+      AND (SELECT COUNT(DISTINCT json_extract(e.data,'$.scene')) FROM memory_evidence e WHERE e.memory_id=m.id)>=3))
       ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`)
       .all(this.now() - lifetime, this.now(), limit + 1, offset)
     return {

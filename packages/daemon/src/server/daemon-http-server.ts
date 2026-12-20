@@ -2,7 +2,6 @@ import { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-se
 import { registerArtifactRoutes } from './daemon-artifact-routes.js'
 import { registerDiscussionRoutes } from './daemon-discussion-routes.js'
 import { serve } from '@hono/node-server'
-import type { DaemonWsEvent } from '@cowoo/shared'
 import { Hono } from 'hono'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
@@ -10,16 +9,16 @@ import type { Server } from 'node:http'
 import type { WebSocket } from 'ws'
 import { AutomationScheduler } from '../automations/automation-scheduler.js'
 import { AutomationStore } from '../automations/automation-store.js'
-import { ConnectorManager, type ConnectorManagerDeps } from '../connectors/connector-manager.js'
+import { ConnectorManager } from '../connectors/connector-manager.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
 import { EngineQuotaService } from '../engine-quota/engine-quota-service.js'
-import { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import { prepareMemoryRuntime } from './daemon-memory-runtime.js'
 import { createGrowthServices } from '../agents/create-growth-services.js'
 import { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { buildMcpTurnHooks } from '../coordinator/turns/thread-runner-hosts.js'
-import { prepareDaemonPaths, type CowooPaths } from '../paths/migrate-woo-files.js'
+import { prepareDaemonPaths } from '../paths/migrate-woo-files.js'
 import { WooSettingsStore } from '../settings/woo-settings-store.js'
 import { BrowserStore } from '../settings/browser-store.js'
 import { EngineSettingsStore } from '../settings/engine-settings-store.js'
@@ -31,7 +30,6 @@ import { SessionContextService } from '../chat/session-history/session-context-l
 import { SessionIndexService } from '../chat/session-history/session-index-service.js'
 import { SessionLiveWatcher } from '../chat/session-history/session-live-watcher.js'
 import { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
-import type { DaemonLogWriter } from './daemon-log.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
 import { ensureCowooCliLauncher } from '../cli/cowoo-cli-launcher.js'
@@ -57,23 +55,8 @@ import { configureDaemonMiddleware, tokensEqual } from './daemon-route-helpers.j
 import { attachDaemonWebSocketUpgrade } from './daemon-ws-upgrade.js'
 import { createDaemonEventBroadcaster } from './daemon-event-broadcaster.js'
 
-export interface DaemonServerOptions {
-  readonly cowooHome?: string
-  readonly port?: number
-  readonly token?: string
-  readonly turnCredentials?: TurnMcpCredentials
-  readonly log?: DaemonLogWriter
-  readonly connectors?: Pick<ConnectorManagerDeps, 'providers' | 'secretStore'>
-}
-
-export interface RunningDaemon {
-  readonly host: string
-  readonly port: number
-  readonly token: string
-  readonly paths: CowooPaths
-  broadcast(event: DaemonWsEvent): void
-  close(): Promise<void>
-}
+import type { DaemonServerOptions, RunningDaemon } from './daemon-server-contract.js'
+export type { DaemonServerOptions, RunningDaemon } from './daemon-server-contract.js'
 
 export async function startDaemonServer(options: DaemonServerOptions = {}): Promise<RunningDaemon> {
   const host = '127.0.0.1'
@@ -81,13 +64,20 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const daemonInstanceId = randomUUID()
   const paths = await prepareDaemonPaths(options.cowooHome)
   const database = new CowooDatabase(paths.dbFile)
-  const memoryStore = new AgentMemoryStore(paths)
+  const memory = await prepareMemoryRuntime(database.db, paths)
+  const { memoryStore, memorySessionState, memoryReader } = memory
   const engineSettingsStore = new EngineSettingsStore(paths)
   const engineInstaller = new EngineInstaller(paths)
   const retire = (engine: EngineKind): Promise<void> => turnRunner.closeIdleSessions({ engine })
   const engineOperations = new EngineOperations(engineInstaller, engineSettingsStore, retire)
   const engineAuthentication = new EngineAuthentication(engineOperations.acquire)
-  const repository = new ProjectRepository(database.db, paths, memoryStore, engineSettingsStore)
+  const repository = new ProjectRepository(
+    database.db,
+    paths,
+    memoryStore,
+    engineSettingsStore,
+    memorySessionState
+  )
   const externalSessionSettingsStore = new ExternalSessionSettingsStore(paths)
   const skillSettingsStore = new SkillSettingsStore(paths)
   const browserStore = new BrowserStore(database.db)
@@ -103,6 +93,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     isWooInternalResponse: (messageId): boolean => woo.session.isInternalResponse(messageId)
   })
 
+  memory.connect(broadcast)
   const artifactService = new ThreadArtifactService(database.db, paths, broadcast)
   const browserBridge = new BrowserCommandBridge(broadcast, options.log)
   const sessionIndexService = new SessionIndexService({
@@ -128,6 +119,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
 
   const turnMcpCredentials = options.turnCredentials ?? new TurnMcpCredentials()
   const sharedRuntimeDeps = {
+    memorySessionState,
+    memoryReader,
     db: database.db,
     paths,
     repository,
@@ -160,6 +153,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       woo.privateInquiries.turnFinished(threadId, messageId, status)
   })
   const woo = await createDaemonWooRuntime({
+    observations: memory.observations,
     ...sharedRuntimeDeps,
     wooSettingsStore: await WooSettingsStore.open(paths),
     runner: turnRunner,
@@ -237,6 +231,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     artifactService
   )
   registerWorkspaceRoutes(app, {
+    memory,
     artifactService,
     db: database.db,
     paths,
