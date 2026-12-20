@@ -121,9 +121,14 @@ export async function assembleTurnMemoryContext(
     ...(input.internalTask ? { internalTask: input.internalTask } : {}),
     internalReport: input.internalReport
   })
-  const { ownerSession, userProfileSection, profileVersion, profileFingerprint } =
-    await readTurnProfile(input.db, input.origin, input.woo, { audience })
+  const { userProfileSection, profileVersion, profileFingerprint } = await readTurnProfile(
+    input.db,
+    input.origin,
+    input.woo,
+    { audience }
+  )
   const memoryReader = input.memoryReader ?? new MemoryReaderStore(input.db, clock)
+  const now = clock()
   const memoryResult = await buildMemoryContext({
     reader: memoryReader,
     db: input.db,
@@ -132,25 +137,20 @@ export async function assembleTurnMemoryContext(
     projectId: input.project.id,
     profileSection: userProfileSection,
     profileVersion,
-    now: clock(),
+    now,
     ...(input.onMemoryRecall ? { onMetrics: input.onMemoryRecall } : {})
   })
 
   let systemContext: string
   if (input.woo) {
     systemContext = combineSections([
-      await buildWooSystemContext(input.memoryStore, {
-        ownerSession,
-        internalReport: input.internalReport,
-        userProfileSection: null
-      }),
+      await buildWooSystemContext(input.memoryStore, audience.kind, now),
       memoryResult.section
     ])
   } else if (input.privateInquiry) {
     systemContext = await buildPrivateInquiryContext(
       input.memoryStore,
       input.agent,
-      null,
       memoryResult.section
     )
   } else {

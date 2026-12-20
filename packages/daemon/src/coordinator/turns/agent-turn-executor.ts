@@ -145,7 +145,8 @@ export async function runStreamingAgentTurn(context: {
       agentId: agent.id,
       responseId: message.id,
       ...(params.triggerMessageId ? { requestId: params.triggerMessageId } : {}),
-      skip: Boolean(params.origin?.nativeGroupBotId)
+      origin: params.origin,
+      internal: Boolean(params.wooInternalReport || params.memoryTask)
     })
 
     if (turnInput.resumeHandle) {

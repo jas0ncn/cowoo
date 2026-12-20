@@ -938,3 +938,9 @@ For the final startup cutover, pass one SQLite-backed AgentMemoryStore and its M
 The daemon prepares the shared SQLite store and imports before exposing workspace routes or starting Woo. Identity remains a Markdown file. Historical Agent index and topic files are import sources only. Legacy owner notes become private suggestions for manual review and never enter the prompt directly. The owner import report exposes rejected sources for repair and retry on startup. The repository and runner share one native session state store. Forgetting a keyed Agent record also scrubs its growth revisions in the same transaction.
 
 Master-only memory lists support private and shared grant filters. The desktop reads the latest unexpired, revision-matched Woo change from GET `/api/owner/memories/receipt`. Undo values stay in process for five minutes. Ignored and pending requests generate no success receipt. WebSocket invalidation contains no content.
+
+### Woo prompt and conversation boundaries
+
+Turn assembly selects Woo guidance from the same authenticated audience as memory recall. Only owner turns read the editable identity, current preferences and local calendar reference. The command catalog and input schemas remain discoverable through scoped CLI calls. Prompt examples do not grant capabilities.
+
+Patrol, asynchronous reports and scheduled briefings each start with fresh engine context and skip conversation replay. Two batches of the same kind may cover different projects. Patrol and report responses remain internal unless an authorized notification is published. A briefing returns Markdown from its supplied snapshot for daemon delivery. Private verification runs as the recipient and replies through the private channel. Ordinary owner conversations still resume subject to memory visibility checks.

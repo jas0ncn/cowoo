@@ -206,19 +206,7 @@ async function resolveStateMissing(context: PolicyContext): Promise<void> {
     return
   }
 
-  const handleCompatible =
-    input.allowLegacyHandle &&
-    input.legacyResumeHandle.transport === input.agent.transport &&
-    input.legacyResumeHandle.engine === input.agent.engine
-  const verified =
-    handleCompatible &&
-    legacySessionVerified(
-      input.db,
-      input.threadId,
-      input.agentId,
-      input.legacyResumeHandle.nativeSessionId
-    )
-  if (verified) {
+  if (legacyHandleVerifiedForInput(context)) {
     context.resumeHandle = input.legacyResumeHandle
     context.lineageExposures = exposureRecords(input.exposures)
     return
@@ -325,6 +313,16 @@ async function evaluatePolicy(context: PolicyContext): Promise<void> {
       context.forkAllowed = false
     }
 
+    return
+  }
+
+  // A background batch can concern a different project even when the audience key matches.
+  if (
+    input.audience.kind === 'woo-briefing' ||
+    input.audience.kind === 'woo-report' ||
+    input.audience.kind === 'woo-patrol'
+  ) {
+    context.forkAllowed = false
     return
   }
 

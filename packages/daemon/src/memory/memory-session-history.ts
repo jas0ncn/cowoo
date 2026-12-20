@@ -1,3 +1,4 @@
+import type { MessageOrigin } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { AgentTurnInput } from '@cowoo/agent-engine'
 import { prependSessionHistory } from '../db/pi-history.js'
@@ -13,10 +14,13 @@ export function withAuthorizedHistory(
     readonly agentId: string
     readonly responseId: string
     readonly requestId?: string
-    readonly skip: boolean
+    readonly origin: MessageOrigin | undefined
+    readonly internal: boolean
   }
 ): AgentTurnInput {
-  if (input.resumeHandle || options.skip) {
+  const { origin, internal, woo } = options
+  const ownerChat = !internal && (!origin || origin.senderTrustTier === 'owner')
+  if (input.resumeHandle || origin?.nativeGroupBotId || (woo && !ownerChat)) {
     return input
   }
 

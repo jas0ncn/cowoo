@@ -626,24 +626,24 @@ describe('unified memory recall and native session isolation', () => {
       const ownerSession = captured['claude-sdk'].at(-1)!.resumeHandle?.nativeSessionId
       expect(ownerSession).toBe('claude-session-7')
 
-      const beforeBackground = captured['claude-sdk'].length
-      await startWoo(world, 'Review the owner launch plan', {
-        wooInternalReport: true,
-        internalTask: 'patrol'
-      })
-      await startWoo(world, 'Review the owner launch plan', {
-        wooInternalReport: true,
-        internalTask: 'briefing'
-      })
-      await startWoo(world, 'Review the owner launch plan', {
-        wooInternalReport: true,
-        internalTask: 'report'
-      })
-      for (const input of captured['claude-sdk'].slice(beforeBackground)) {
-        expect(input.resumeHandle?.nativeSessionId).not.toBe(ownerSession)
-        expect(input.systemContext).not.toContain('WOO_OWNER_PREF_SENTINEL')
-        expect(input.systemContext).not.toContain('USER_PRIVATE_SENTINEL')
-        expect(input.prompt).not.toContain('WOO_OWNER_PREF_SENTINEL')
+      insertMessageRow(
+        world.db,
+        createUserMessage(WOO_THREAD_ID, 'cowoo-chief', 'PRIVATE_OWNER_HISTORY', Date.now())
+      )
+      for (const internalTask of ['patrol', 'briefing', 'report'] as const) {
+        for (const batch of ['first', 'second']) {
+          await startWoo(world, batch + ' batch', { wooInternalReport: true, internalTask })
+          const input = captured['claude-sdk'].at(-1)!
+          expect(input.resumeHandle).toBeUndefined()
+          expect(input.forkSession).toBeFalsy()
+          expect(input.systemContext).not.toContain('WOO_OWNER_PREF_SENTINEL')
+          expect(input.systemContext).not.toContain('USER_PRIVATE_SENTINEL')
+          expect(input.systemContext).not.toContain('cowoo woo dispatch --stdin')
+          expect(input.prompt).not.toContain('PRIVATE_OWNER_HISTORY')
+          if (internalTask === 'briefing')
+            expect(input.systemContext).not.toContain('cowoo woo list')
+          else expect(input.systemContext).toContain('cowoo woo notify --stdin')
+        }
       }
 
       await startWoo(world, 'Review the owner launch plan')
