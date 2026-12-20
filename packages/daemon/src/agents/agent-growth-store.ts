@@ -120,9 +120,12 @@ export class AgentGrowthStore extends GrowthEventStore {
 
     try {
       for (const revision of revisions) {
-        await this.assets.requireUnchangedAsset(revision)
+        const checked = await this.assets.requireUnchangedAsset(revision)
         attempted.push(revision)
-        await this.assets.writeAssetRevision(revision, { source })
+        await this.assets.writeAssetRevision(revision, {
+          source,
+          expectedRevision: checked ? checked.revision : undefined
+        })
       }
 
       if (finish) {
@@ -182,9 +185,16 @@ export class AgentGrowthStore extends GrowthEventStore {
           continue
         }
 
-        const current = await this.assets.readCurrentAssetContent(revision)
+        const snapshot = await this.assets.readMemoryAssetSnapshot(revision)
+        const current = snapshot
+          ? snapshot.content
+          : await this.assets.readCurrentAssetContent(revision)
         if (current === revision.afterContent && current !== revision.beforeContent) {
-          await this.assets.writeAssetContent(revision, revision.beforeContent)
+          await this.assets.writeAssetContent(
+            revision,
+            revision.beforeContent,
+            snapshot ? { expectedRevision: snapshot.revision } : undefined
+          )
         }
 
         if (

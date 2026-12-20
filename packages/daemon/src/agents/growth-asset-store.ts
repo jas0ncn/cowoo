@@ -3,7 +3,11 @@ import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Agent, AgentAssetRevision } from '@cowoo/shared'
 import { agentRootDir, type CowooPaths } from '../paths/cowoo-paths.js'
-import { AgentMemoryStore, type AgentMemoryWriteSource } from './agent-memory-store.js'
+import {
+  AgentMemoryStore,
+  type AgentMemoryEntrySnapshot,
+  type AgentMemoryWriteSource
+} from './agent-memory-store.js'
 import { MEMORY_INDEX_KEY, memoryTopicKeyFromAssetKey } from './agent-memory-keys.js'
 import { AgentSkillStore } from './agent-skill-store.js'
 import { ProjectDomainMapStore } from './project-domain-map-store.js'
@@ -21,6 +25,7 @@ export interface AgentGrowthStoreOptions {
 
 export interface GrowthAssetWriteOptions {
   readonly source?: AgentMemoryWriteSource
+  readonly expectedRevision?: number | null
 }
 
 function ignoreMissing(error: unknown): null {
@@ -90,10 +95,22 @@ export class GrowthAssetStore {
     return this.memoryStore.isMemoryKeyForgotten(agent, this.memoryKeyForRevision(revision))
   }
 
+  async readMemoryAssetSnapshot(
+    revision: Pick<AgentAssetRevision, 'assetKind' | 'assetKey' | 'agentId' | 'projectId'>
+  ): Promise<AgentMemoryEntrySnapshot | null> {
+    if (revision.assetKind !== 'memory_index' && revision.assetKind !== 'memory_topic') {
+      return null
+    }
+
+    const agent = this.resolveAgent(revision.agentId, revision.projectId)
+    return this.memoryStore.readEntrySnapshot(agent, this.memoryKeyForRevision(revision))
+  }
+
   async requireUnchangedAsset(
     revision: RecordAssetRevisionInput & { agentId: string; projectId: string | null }
-  ): Promise<void> {
-    const content = await this.readCurrentAssetContent(revision)
+  ): Promise<{ revision: number | null } | null> {
+    const snapshot = await this.readMemoryAssetSnapshot(revision)
+    const content = snapshot ? snapshot.content : await this.readCurrentAssetContent(revision)
 
     if (
       content !== revision.beforeContent ||
@@ -102,6 +119,8 @@ export class GrowthAssetStore {
     ) {
       throw new Error(`Asset changed while preparing distillation: ${revision.assetKey}`)
     }
+
+    return snapshot ? { revision: snapshot.revision } : null
   }
 
   readScopeSummary(agentId: string): string | null {
@@ -170,16 +189,25 @@ export class GrowthAssetStore {
     }
 
     const agent = this.resolveAgent(revision.agentId, revision.projectId)
-    const writeOptions = options?.source !== undefined ? { source: options.source } : undefined
+    const writeOptions = {
+      ...(options?.source !== undefined && { source: options.source }),
+      ...(options?.expectedRevision !== undefined && {
+        expectedRevision: options.expectedRevision
+      })
+    }
 
     if (content === null) {
       if (revision.assetKind === 'identity') {
         const dir = agentRootDir(this.paths, agent.scope, agent.id, agent.projectId)
         await unlink(join(dir, 'IDENTITY.md')).catch(ignoreMissing)
       } else if (revision.assetKind === 'memory_index') {
-        await this.memoryStore.deleteMemoryIndex(agent)
+        await this.memoryStore.deleteMemoryIndex(agent, writeOptions)
       } else if (revision.assetKind === 'memory_topic') {
-        await this.memoryStore.deleteTopicMemory(agent, this.memoryKeyForRevision(revision))
+        await this.memoryStore.deleteTopicMemory(
+          agent,
+          this.memoryKeyForRevision(revision),
+          writeOptions
+        )
       } else {
         await this.skillStore.deleteSkill(agent, revision.assetKey)
       }
