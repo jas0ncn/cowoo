@@ -234,7 +234,7 @@ export async function runStreamingAgentTurn(context: {
         deps.db.prepare('UPDATE messages SET resume_retry_json = ? WHERE id = ?').run(
           JSON.stringify({
             reason: event.resumeFailure,
-            canFork: event.canFork ?? agent.engine === 'codex',
+            canFork: event.canFork ?? (agent.engine === 'codex' || agent.engine === 'trae'),
             engine: agent.engine,
             sessionId,
             prompt,

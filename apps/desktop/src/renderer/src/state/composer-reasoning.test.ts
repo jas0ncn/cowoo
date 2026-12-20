@@ -66,4 +66,19 @@ describe('composer reasoning', () => {
     setComposerEffort(key, 'high')
     expect(selectedTurnReasoning(agent, 'thread')).toEqual({ model: 'second', effort: 'high' })
   })
+
+  it('enables composer reasoning selection for TRAE CLI', () => {
+    const traeAgent = { id: 'trae-agent', engine: 'trae', model: null } as Agent
+    const traeCatalog: EngineModelCatalog = { ...catalog, engine: 'trae' }
+    getEngineSettings.mockReturnValue({
+      modelCatalogs: { trae: traeCatalog },
+      engineSettings: { trae: { defaultModel: null } }
+    })
+    const { key } = composerReasoningModel(traeAgent, traeCatalog, 'thread-trae', null)
+    setComposerEffort(key, 'high')
+    expect(selectedTurnReasoning(traeAgent, 'thread-trae')).toEqual({
+      model: 'first',
+      effort: 'high'
+    })
+  })
 })

@@ -70,3 +70,27 @@ it('syncs model catalogs without reloading engine settings', async () => {
   expect(fetchDaemon).toHaveBeenCalledTimes(1)
   expect(useEngineSettingsStore.getState().modelCatalogs.opencode).toEqual(catalog)
 })
+
+it('stores refreshed TRAE CLI catalog reasoning levels', async () => {
+  const traeCatalog = {
+    engine: 'trae' as const,
+    defaultModel: 'trae-pro',
+    models: [
+      {
+        id: 'trae-pro',
+        label: 'TRAE Pro',
+        reasoningLevels: ['low', 'medium', 'high'],
+        defaultReasoning: 'medium'
+      }
+    ]
+  }
+
+  fetchDaemon.mockResolvedValue({ catalog: traeCatalog })
+  await useEngineSettingsStore.getState().refreshModelCatalog(daemon, 'trae')
+  expect(fetchDaemon).toHaveBeenCalledWith(
+    daemon,
+    '/api/models/trae/refresh',
+    expect.objectContaining({ method: 'POST' })
+  )
+  expect(useEngineSettingsStore.getState().modelCatalogs.trae).toEqual(traeCatalog)
+})
