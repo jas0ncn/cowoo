@@ -73,12 +73,12 @@ export class ProjectRepository {
     private readonly db: DatabaseSync,
     private readonly paths: CowooPaths,
     private readonly memoryStore = new AgentMemoryStore(paths),
-    private readonly engineSettingsStore?: EngineSettingsStore
+    private readonly engineSettingsStore?: EngineSettingsStore,
+    private readonly memorySessionState?: Parameters<typeof branchThreadFromMessage>[4]
   ) {}
 
   listProjects(archived = false): Project[] {
-    const condition = archived ? 'IS NOT NULL' : 'IS NULL'
-    const sql = `SELECT * FROM projects WHERE id != ? AND archived_at ${condition} ORDER BY updated_at DESC`
+    const sql = `SELECT * FROM projects WHERE id != ? AND archived_at ${archived ? 'IS NOT NULL' : 'IS NULL'} ORDER BY updated_at DESC`
     const rows = this.db.prepare(sql).all(WOO_STORAGE_PROJECT_ID) as unknown as ProjectRow[]
     return rows.map(rowToProject)
   }
@@ -352,7 +352,8 @@ export class ProjectRepository {
       this.db,
       this.paths,
       sourceThreadId,
-      sourceMessageId
+      sourceMessageId,
+      this.memorySessionState
     )
     return thread ? this.getThreadWithActivityById(thread.id) : null
   }

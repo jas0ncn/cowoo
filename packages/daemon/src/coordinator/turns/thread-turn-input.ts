@@ -208,7 +208,7 @@ export async function buildThreadTurnInput(
       : undefined
 
   const turnKey = `${thread.id}:${agent.id}:${params.agentMessage.id}`
-  const { systemContext, sessionDecision } = await assembleTurnMemoryContext({
+  const { systemContext, sessionDecision, forkCheckpoint } = await assembleTurnMemoryContext({
     db: deps.db,
     paths: deps.paths,
     memoryStore: deps.memoryStore,
@@ -231,31 +231,12 @@ export async function buildThreadTurnInput(
     agentSkills
   })
   const resumeHandle = sessionDecision.resumeHandle
-  const checkpoint =
-    resumeHandle || params.origin?.nativeGroupBotId
-      ? undefined
-      : deps.db
-          .prepare(`
-    SELECT m.native_turn_id AS tid, m.checkpoint_sid AS sid, m.checkpoint_engine AS engine, m.created_at AS cutoff_at
-    FROM session_history_anchors h
-    JOIN messages cutoff ON cutoff.id = h.message_id
-    JOIN messages m ON m.thread_id = h.thread_id AND m.status = 'done'
-      AND (m.turn_anchor = 0 OR m.id = cutoff.id OR m.completed_at <= cutoff.created_at)
-    WHERE h.thread_id = ? AND h.agent_id = ?
-      AND ((m.sender_type = 'agent' AND m.sender_agent_id = h.agent_id)
-        OR (m.sender_type = 'user' AND m.target_agent_id = h.agent_id))
-      AND (m.created_at, m.rowid) <= (cutoff.created_at, cutoff.rowid)
-    ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1
-  `)
-          .get(thread.id, agent.id)
-  const cutoffAt = typeof checkpoint?.cutoff_at === 'number' ? checkpoint.cutoff_at : 0
   const forkAt =
+    !resumeHandle &&
     sessionDecision.forkAllowed &&
-    checkpoint?.engine === agent.engine &&
-    typeof checkpoint.tid === 'string' &&
-    typeof checkpoint.sid === 'string' &&
-    (sessionDecision.replayFloor === null || cutoffAt > sessionDecision.replayFloor)
-      ? { tid: checkpoint.tid, sid: checkpoint.sid }
+    forkCheckpoint?.engine === agent.engine &&
+    (sessionDecision.replayFloor === null || forkCheckpoint.cutoffAt > sessionDecision.replayFloor)
+      ? { tid: forkCheckpoint.tid, sid: forkCheckpoint.sid }
       : undefined
   const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
   const extraArgs =
