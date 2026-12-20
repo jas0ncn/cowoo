@@ -149,7 +149,7 @@ export async function runStreamingAgentTurn(context: {
     })
 
     if (turnInput.resumeHandle) {
-      await memorySession.recordResumedTurnSession(turnInput.turnKey, turnInput.resumeHandle)
+      await memorySession.trackResumedSessionBeforeEngine(turnInput.turnKey, turnInput.resumeHandle)
     }
 
     if (abortController.signal.aborted) {
@@ -212,8 +212,8 @@ export async function runStreamingAgentTurn(context: {
       }
       if (event.type === 'session_init') {
         sessionId = event.nativeSessionId
+        await memorySession.trackNativeSession(turnInput.turnKey, event.nativeSessionId)
         saveAgentSessionHandle(deps.db, thread.id, agent, event.nativeSessionId)
-        await memorySession.recordTurnNativeSession(turnInput.turnKey, event.nativeSessionId)
         deps.onNativeSessionRecorded?.(event.nativeSessionId)
       }
       if (event.type === 'turn_complete' && event.nativeTurnId && sessionId)

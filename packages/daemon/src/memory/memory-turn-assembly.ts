@@ -8,7 +8,6 @@ import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { InheritedProjectInstruction } from '../workspace/thread-local-workspace.js'
 import { readTurnProfile } from '../woo/user-profile-injection.js'
 import { buildPrivateInquiryContext, buildWooSystemContext } from '../woo/woo-file-context.js'
-import { WOO_STORAGE_PROJECT_ID } from '../woo/woo-identity.js'
 import {
   deriveTurnAudience,
   memoryAudienceAllowsLegacyResume,
@@ -67,8 +66,6 @@ export interface ForkCheckpoint {
   readonly cutoffAt: number
 }
 
-export const MAX_WOO_OWNER_PROJECT_CONTEXTS = 256
-
 function loadForkCheckpoint(
   db: DatabaseSync,
   threadId: string,
@@ -107,29 +104,6 @@ function loadForkCheckpoint(
   }
 }
 
-function wooOwnerProjectIds(db: DatabaseSync): string[] {
-  const rows = db
-    .prepare(
-      `SELECT p.id FROM projects p
-       WHERE p.archived_at IS NULL AND p.id != ?
-         AND (
-           EXISTS (
-             SELECT 1 FROM memories m
-             WHERE m.owner_type = 'user' AND m.owner_id = 'local'
-               AND m.project_id = p.id AND m.status = 'active'
-           )
-           OR EXISTS (SELECT 1 FROM memory_grants g WHERE g.target = p.id)
-           OR EXISTS (
-             SELECT 1 FROM memories m JOIN memory_grants g ON g.memory_id = m.id
-             WHERE m.project_id = p.id AND m.status = 'active'
-           )
-         )
-       ORDER BY p.id LIMIT ?`
-    )
-    .all(WOO_STORAGE_PROJECT_ID, MAX_WOO_OWNER_PROJECT_CONTEXTS) as Array<{ id: string }>
-  return rows.map((row) => row.id)
-}
-
 function combineSections(sections: readonly (string | null | undefined)[]): string {
   return sections.filter(Boolean).join('\n\n')
 }
@@ -150,15 +124,14 @@ export async function assembleTurnMemoryContext(
   const { ownerSession, userProfileSection, profileVersion, profileFingerprint } =
     await readTurnProfile(input.db, input.origin, input.woo, { audience })
   const memoryReader = input.memoryReader ?? new MemoryReaderStore(input.db, clock)
-  const projectIds = audience.kind === 'woo-owner' ? wooOwnerProjectIds(input.db) : undefined
   const memoryResult = await buildMemoryContext({
     reader: memoryReader,
+    db: input.db,
     audience,
     taskText: input.prompt,
     projectId: input.project.id,
     profileSection: userProfileSection,
     profileVersion,
-    ...(projectIds ? { projectIds } : {}),
     now: clock(),
     ...(input.onMemoryRecall ? { onMetrics: input.onMemoryRecall } : {})
   })

@@ -5,6 +5,11 @@ import { evaluateMemorySessionPolicy } from './memory-session-policy-evaluate.js
 import type { MemorySessionDecision, MemoryTurnPolicyInput } from './memory-session-policy-types.js'
 import { MAX_TRACKED_MEMORY_EXPOSURES, mergeExposureRecords } from './memory-session-rules.js'
 import {
+  clearMemorySessionTrackingFailed,
+  markMemorySessionTrackingFailed,
+  type MemorySessionTrackingOutcome
+} from './memory-session-tracking.js'
+import {
   readMemorySessionState,
   type MemoryExposureRecord,
   type MemorySessionRecord,
@@ -26,6 +31,7 @@ export type {
   MemorySessionInvalidationReason,
   MemoryTurnPolicyInput
 } from './memory-session-policy-types.js'
+export type { MemorySessionTrackingOutcome } from './memory-session-tracking.js'
 
 interface PendingMemoryTurn {
   readonly store: MemorySessionStateStore
@@ -40,6 +46,7 @@ interface PendingMemoryTurn {
   readonly replayFloor: number | null
   readonly nowMs: number
   readonly commitSession: boolean
+  readonly rejectedSessionIds: readonly string[]
   committed: boolean
   committedSessionId?: string
 }
@@ -64,6 +71,7 @@ export async function resolveMemorySessionPolicy(
       replayFloor: evaluation.decision.replayFloor,
       nowMs: evaluation.decision.nowMs,
       commitSession: evaluation.commitSession,
+      rejectedSessionIds: evaluation.rejectedSessionIds,
       committed: false
     })
   }
@@ -71,35 +79,42 @@ export async function resolveMemorySessionPolicy(
   return evaluation.decision
 }
 
-export async function recordTurnNativeSession(
+function trackingFailed(pending: PendingMemoryTurn): MemorySessionTrackingOutcome {
+  markMemorySessionTrackingFailed(pending.threadId, pending.agentId, pending.audienceKey)
+  return 'failed'
+}
+
+export async function recordTurnNativeSessionOutcome(
   turnKey: string | undefined,
   nativeSessionId: string
-): Promise<boolean> {
+): Promise<MemorySessionTrackingOutcome> {
   if (!turnKey) {
-    return false
+    return 'skipped'
   }
 
   const pending = pendingTurns.get(turnKey)
   if (!pending || !pending.commitSession) {
-    return false
+    return 'skipped'
   }
 
   if (pending.committed && pending.committedSessionId === nativeSessionId) {
-    return false
+    return 'unchanged'
   }
 
-  pending.committed = true
-  pending.committedSessionId = nativeSessionId
+  if (pending.rejectedSessionIds.includes(nativeSessionId)) {
+    return trackingFailed(pending)
+  }
+
   let currentState: MemoryThreadSessionState | null = null
   try {
     const read = await readMemorySessionState(pending.store, pending.threadId, pending.agentId)
     if (read.kind === 'damaged' || read.kind === 'unreadable') {
-      return false
+      return trackingFailed(pending)
     }
 
     currentState = read.kind === 'ok' ? read.state : null
   } catch {
-    return false
+    return trackingFailed(pending)
   }
 
   const sessions = { ...currentState?.sessions }
@@ -115,10 +130,10 @@ export async function recordTurnNativeSession(
         sessions
       })
     } catch {
-      // Fail closed by leaving the old record for the next validation pass.
+      markMemorySessionTrackingFailed(pending.threadId, pending.agentId, pending.audienceKey)
     }
 
-    return false
+    return 'failed'
   }
 
   const committedAt = Math.max(
@@ -143,21 +158,58 @@ export async function recordTurnNativeSession(
       sessions: { ...sessions, [pending.audienceKey]: record }
     })
   } catch {
-    return false
+    return trackingFailed(pending)
   }
 
-  return true
+  pending.committed = true
+  pending.committedSessionId = nativeSessionId
+  clearMemorySessionTrackingFailed(pending.threadId, pending.agentId, pending.audienceKey)
+  return 'recorded'
+}
+
+export async function recordTurnNativeSession(
+  turnKey: string | undefined,
+  nativeSessionId: string
+): Promise<boolean> {
+  return (await recordTurnNativeSessionOutcome(turnKey, nativeSessionId)) === 'recorded'
+}
+
+export async function recordResumedTurnSessionOutcome(
+  turnKey: string | undefined,
+  resumeHandle: SessionHandle | undefined
+): Promise<MemorySessionTrackingOutcome> {
+  if (!resumeHandle) {
+    return 'skipped'
+  }
+
+  return recordTurnNativeSessionOutcome(turnKey, resumeHandle.nativeSessionId)
 }
 
 export async function recordResumedTurnSession(
   turnKey: string | undefined,
   resumeHandle: SessionHandle | undefined
 ): Promise<boolean> {
-  if (!resumeHandle) {
-    return false
-  }
+  return (await recordResumedTurnSessionOutcome(turnKey, resumeHandle)) === 'recorded'
+}
 
-  return recordTurnNativeSession(turnKey, resumeHandle.nativeSessionId)
+export async function trackResumedSessionBeforeEngine(
+  turnKey: string | undefined,
+  resumeHandle: SessionHandle | undefined
+): Promise<void> {
+  const outcome = await recordResumedTurnSessionOutcome(turnKey, resumeHandle)
+  if (outcome === 'failed') {
+    throw new Error('Failed to track memory exposures before resuming the native session.')
+  }
+}
+
+export async function trackNativeSession(
+  turnKey: string | undefined,
+  nativeSessionId: string
+): Promise<void> {
+  const outcome = await recordTurnNativeSessionOutcome(turnKey, nativeSessionId)
+  if (outcome === 'failed') {
+    throw new Error('Failed to track memory exposures for the native session.')
+  }
 }
 
 export function memoryTurnReplayFloor(turnKey: string | undefined): number | null {

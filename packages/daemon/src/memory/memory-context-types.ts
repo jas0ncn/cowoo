@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import type { MemoryAudience } from './memory-audience.js'
 import type { MemoryReaderStore } from './memory-reader.js'
 
@@ -14,6 +15,10 @@ export interface MemoryExposure {
   readonly id: string
   readonly revision: number
   readonly shared?: true
+  readonly projectId?: string
+}
+
+export interface MemoryExposureContext {
   readonly projectId?: string
 }
 
@@ -42,6 +47,7 @@ export interface MemoryContextResult {
 
 export interface MemoryContextInput {
   readonly reader: MemoryReaderStore
+  readonly db?: DatabaseSync
   readonly audience: MemoryAudience
   readonly taskText: string
   readonly projectId?: string
