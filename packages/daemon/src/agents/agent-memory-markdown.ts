@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { containsCredential } from '../woo/profile-file-access.js'
 import { MEMORY_INDEX_KEY, TOPIC_SLUG_PATTERN, type MemoryAgent } from './agent-memory-keys.js'
-import type { AgentMemoryStore, AgentMemoryWriteOptions } from './agent-memory-store.js'
+import type { AgentMemoryStore } from './agent-memory-store.js'
 
 export const AGENT_MEMORY_MARKDOWN_VERSION = 1
 export const AGENT_MEMORY_MARKDOWN_MAX_FILES = 200
@@ -25,7 +25,7 @@ export interface AgentMemoryMarkdownExportOptions {
   readonly maxBytes?: number
 }
 
-export interface AgentMemoryMarkdownImportOptions extends AgentMemoryWriteOptions {
+export interface AgentMemoryMarkdownImportOptions {
   readonly replace?: boolean
 }
 
@@ -33,6 +33,25 @@ export interface AgentMemoryMarkdownImportResult {
   readonly written: number
   readonly removed: number
 }
+
+export interface AgentMemoryMarkdownSyncWriter {
+  readMemoryIndexSnapshot(agent: MemoryAgent): string | null
+  listTopics(agent: MemoryAgent): string[]
+  writeMemoryIndex(agent: MemoryAgent, content: string): void
+  writeTopicMemory(agent: MemoryAgent, topic: string, content: string): void
+  deleteMemoryIndex(agent: MemoryAgent): boolean
+  deleteTopicMemory(agent: MemoryAgent, topic: string): boolean
+}
+
+type AsyncMarkdownStore = Pick<
+  AgentMemoryStore,
+  | 'readMemoryIndexSnapshot'
+  | 'listTopics'
+  | 'writeMemoryIndex'
+  | 'writeTopicMemory'
+  | 'deleteMemoryIndex'
+  | 'deleteTopicMemory'
+>
 
 function assertValidKey(key: string): void {
   if (key === MEMORY_INDEX_KEY) {
@@ -103,6 +122,10 @@ export async function exportAgentMemoryMarkdown(
   }
 
   for (const topic of await store.listTopics(agent)) {
+    if (files.length >= maxFiles) {
+      throw new Error('Agent memory export exceeds the Markdown file limit')
+    }
+
     const content = await store.readTopicMemory(agent, topic)
     if (content !== null) {
       add(topic, content)
@@ -112,35 +135,65 @@ export async function exportAgentMemoryMarkdown(
   return { version: AGENT_MEMORY_MARKDOWN_VERSION, files }
 }
 
-export async function importAgentMemoryMarkdown(
-  store: Pick<
-    AgentMemoryStore,
-    | 'readMemoryIndexSnapshot'
-    | 'listTopics'
-    | 'writeMemoryIndex'
-    | 'writeTopicMemory'
-    | 'deleteMemoryIndex'
-    | 'deleteTopicMemory'
-  >,
+export function applyAgentMemoryMarkdownBundle(
+  writer: AgentMemoryMarkdownSyncWriter,
   agent: MemoryAgent,
-  input: unknown,
+  bundle: AgentMemoryMarkdownBundle,
+  options: AgentMemoryMarkdownImportOptions = {}
+): AgentMemoryMarkdownImportResult {
+  const topicsBefore = options.replace ? writer.listTopics(agent) : []
+  const hasIndexBefore = options.replace ? writer.readMemoryIndexSnapshot(agent) !== null : false
+  const providedKeys = new Set(bundle.files.map((file) => file.key))
+
+  let written = 0
+  for (const file of bundle.files) {
+    if (file.key === MEMORY_INDEX_KEY) {
+      writer.writeMemoryIndex(agent, file.content)
+    } else {
+      writer.writeTopicMemory(agent, file.key, file.content)
+    }
+    written++
+  }
+
+  let removed = 0
+  if (options.replace) {
+    for (const topic of topicsBefore) {
+      if (providedKeys.has(topic)) {
+        continue
+      }
+      if (writer.deleteTopicMemory(agent, topic)) {
+        removed++
+      }
+    }
+
+    if (hasIndexBefore && !providedKeys.has(MEMORY_INDEX_KEY)) {
+      if (writer.deleteMemoryIndex(agent)) {
+        removed++
+      }
+    }
+  }
+
+  return { written, removed }
+}
+
+export async function importParsedAgentMemoryMarkdown(
+  store: AsyncMarkdownStore,
+  agent: MemoryAgent,
+  bundle: AgentMemoryMarkdownBundle,
   options: AgentMemoryMarkdownImportOptions = {}
 ): Promise<AgentMemoryMarkdownImportResult> {
-  const bundle = parseAgentMemoryMarkdownBundle(input)
   const topicsBefore = options.replace ? await store.listTopics(agent) : []
   const hasIndexBefore = options.replace
     ? (await store.readMemoryIndexSnapshot(agent)) !== null
     : false
   const providedKeys = new Set(bundle.files.map((file) => file.key))
-  const writeOptions: AgentMemoryWriteOptions =
-    options.source !== undefined ? { source: options.source } : {}
 
   let written = 0
   for (const file of bundle.files) {
     if (file.key === MEMORY_INDEX_KEY) {
-      await store.writeMemoryIndex(agent, file.content, writeOptions)
+      await store.writeMemoryIndex(agent, file.content)
     } else {
-      await store.writeTopicMemory(agent, file.key, file.content, writeOptions)
+      await store.writeTopicMemory(agent, file.key, file.content)
     }
     written++
   }
@@ -164,4 +217,17 @@ export async function importAgentMemoryMarkdown(
   }
 
   return { written, removed }
+}
+
+export async function importAgentMemoryMarkdown(
+  store: AsyncMarkdownStore & Partial<Pick<AgentMemoryStore, 'importMarkdown'>>,
+  agent: MemoryAgent,
+  input: unknown,
+  options: AgentMemoryMarkdownImportOptions = {}
+): Promise<AgentMemoryMarkdownImportResult> {
+  const bundle = parseAgentMemoryMarkdownBundle(input)
+  if (typeof store.importMarkdown === 'function') {
+    return store.importMarkdown(agent, input, options)
+  }
+  return importParsedAgentMemoryMarkdown(store, agent, bundle, options)
 }

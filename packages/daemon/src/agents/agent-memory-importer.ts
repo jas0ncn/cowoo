@@ -15,6 +15,7 @@ import {
   type MemoryAgent
 } from './agent-memory-keys.js'
 import {
+  AgentMemoryFileTooLargeError,
   UnsafeAgentMemoryError,
   resolveSafeAgentMemoryDir,
   readSafeAgentMemoryFile
@@ -34,6 +35,7 @@ export interface AgentMemoryImportFailure {
     | 'conflict'
     | 'forbidden'
     | 'not_found'
+    | 'too_large'
     | 'read_error'
     | 'write_error'
 }
@@ -71,7 +73,8 @@ interface LegacySource {
   readonly key: string
   readonly title: string
   readonly pinned: boolean
-  readonly content: string
+  readonly file: string
+  readonly reservedCollision?: boolean
 }
 
 function importKeyFor(source: string): string {
@@ -82,14 +85,40 @@ function operationIdFor(source: string): string {
   return `legacy-agent-memory-import:${source}`
 }
 
-function sourceName(key: string): string {
-  return key === MEMORY_INDEX_KEY ? 'index' : `topic:${key}`
+function indexSource(memoryDir: string): LegacySource {
+  return {
+    source: 'index',
+    importKey: importKeyFor('index'),
+    operationId: operationIdFor('index'),
+    key: MEMORY_INDEX_KEY,
+    title: memoryEntryTitle(MEMORY_INDEX_KEY),
+    pinned: true,
+    file: join(memoryDir, MEMORY_INDEX_ASSET_KEY)
+  }
+}
+
+function topicSource(memoryDir: string, topic: string): LegacySource {
+  const source = `topic:${topic}`
+  return {
+    source,
+    importKey: importKeyFor(source),
+    operationId: operationIdFor(source),
+    key: topic,
+    title: memoryEntryTitle(topic),
+    pinned: false,
+    file: join(memoryDir, `${topic}.md`),
+    ...(topic === MEMORY_INDEX_KEY && { reservedCollision: true })
+  }
 }
 
 function classifyFailure(
   error: unknown,
   defaultReason: 'read_error' | 'write_error'
 ): { outcome: 'rejected' | 'failed'; reason: AgentMemoryImportFailure['reason'] } {
+  if (error instanceof AgentMemoryFileTooLargeError) {
+    return { outcome: 'rejected', reason: 'too_large' }
+  }
+
   if (error instanceof UnsafeAgentMemoryError) {
     if (error.message.includes('changed')) {
       return { outcome: 'failed', reason: 'file_changed' }
@@ -135,6 +164,21 @@ function listImportAgents(db: DatabaseSync): MemoryAgent[] {
     scope: row.scope,
     projectId: normalizeScope(row.project_id)
   }))
+}
+
+function topicSourceNames(memoryDir: string, entries: Dirent[]): LegacySource[] {
+  const topics = entries
+    .filter(
+      (entry) =>
+        !entry.isDirectory() &&
+        entry.name.endsWith('.md') &&
+        entry.name.toLowerCase() !== MEMORY_INDEX_ASSET_KEY.toLowerCase()
+    )
+    .map((entry) => entry.name.slice(0, -3))
+    .filter((topic) => topic === MEMORY_INDEX_KEY || TOPIC_SLUG_PATTERN.test(topic))
+    .toSorted()
+
+  return topics.map((topic) => topicSource(memoryDir, topic))
 }
 
 export class AgentMemoryImporter {
@@ -208,64 +252,31 @@ export class AgentMemoryImporter {
         continue
       }
 
-      const pending: LegacySource[] = []
       const projectId = memoryEntryScope(agent)
-      const collect = async (key: string, file: string, pinned: boolean): Promise<void> => {
-        const source = sourceName(key)
-        const importKey = importKeyFor(source)
-        if (this.memoryStore.imported(subject, importKey)) {
+      const sources = [indexSource(memoryDir), ...topicSourceNames(memoryDir, entries)]
+      for (const source of sources) {
+        if (this.memoryStore.imported(subject, source.importKey)) {
           skipped++
-          return
+          continue
+        }
+        if (source.reservedCollision) {
+          reject(agent, source.source, 'rejected', 'conflict')
+          continue
         }
 
+        let content: string | null
         try {
-          const content = await readSafeAgentMemoryFile(file)
-          if (content === null) {
-            missing++
-            return
-          }
-
-          pending.push({
-            source,
-            importKey,
-            operationId: operationIdFor(source),
-            key,
-            title: memoryEntryTitle(key),
-            pinned,
-            content
-          })
+          content = await readSafeAgentMemoryFile(source.file)
         } catch (error) {
-          if (error instanceof UnsafeAgentMemoryError) {
-            const changed = error.message.includes('changed')
-            reject(
-              agent,
-              source,
-              changed ? 'failed' : 'rejected',
-              changed ? 'file_changed' : 'unsafe_file'
-            )
-          } else {
-            reject(agent, source, 'failed', 'read_error')
-          }
+          const failure = classifyFailure(error, 'read_error')
+          reject(agent, source.source, failure.outcome, failure.reason)
+          continue
         }
-      }
+        if (content === null) {
+          missing++
+          continue
+        }
 
-      await collect(MEMORY_INDEX_KEY, join(memoryDir, MEMORY_INDEX_ASSET_KEY), true)
-      const topicNames = entries
-        .filter(
-          (entry) =>
-            !entry.isDirectory() &&
-            entry.name.endsWith('.md') &&
-            entry.name.toLowerCase() !== MEMORY_INDEX_ASSET_KEY.toLowerCase()
-        )
-        .map((entry) => entry.name.slice(0, -3))
-        .filter((topic) => TOPIC_SLUG_PATTERN.test(topic))
-        .toSorted()
-
-      for (const topic of topicNames) {
-        await collect(topic, join(memoryDir, `${topic}.md`), false)
-      }
-
-      for (const source of pending) {
         try {
           this.memoryStore.apply(
             actor,
@@ -275,7 +286,7 @@ export class AgentMemoryImporter {
               source: 'manual',
               draft: {
                 title: source.title,
-                content: source.content,
+                content,
                 kind: 'knowledge',
                 form: 'note',
                 key: source.key,

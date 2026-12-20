@@ -18,19 +18,26 @@ import {
 import {
   MEMORY_INDEX_ASSET_KEY,
   MEMORY_INDEX_KEY,
-  TOPIC_SLUG_PATTERN,
+  normalizeMemoryEntryKey,
   normalizeTopicKey,
   type MemoryAgent
 } from './agent-memory-keys.js'
 import {
+  applyAgentMemoryMarkdownBundle,
   exportAgentMemoryMarkdown,
-  importAgentMemoryMarkdown,
+  importParsedAgentMemoryMarkdown,
+  parseAgentMemoryMarkdownBundle,
   type AgentMemoryMarkdownBundle,
   type AgentMemoryMarkdownExportOptions,
   type AgentMemoryMarkdownImportOptions,
   type AgentMemoryMarkdownImportResult
 } from './agent-memory-markdown.js'
-import { AgentMemorySqliteRepository } from './agent-memory-sqlite.js'
+import {
+  AgentMemorySqliteRepository,
+  type AgentMemoryEntrySnapshot,
+  type AgentMemoryEntryState,
+  type AgentMemoryWritePolicy
+} from './agent-memory-sqlite.js'
 
 export { MEMORY_INDEX_KEY, TOPIC_SLUG_PATTERN, type MemoryAgent } from './agent-memory-keys.js'
 export { parseAgentMemoryMarkdownBundle } from './agent-memory-markdown.js'
@@ -39,12 +46,14 @@ export type {
   AgentMemoryMarkdownFile,
   AgentMemoryMarkdownImportResult
 } from './agent-memory-markdown.js'
-export type AgentMemoryWriteSource = 'manual' | 'distilled'
-export type AgentMemoryEntryState = 'active' | 'archived' | 'forgotten' | 'absent'
+export type {
+  AgentMemoryEntrySnapshot,
+  AgentMemoryEntryState,
+  AgentMemoryWriteSource
+} from './agent-memory-sqlite.js'
 
-export interface AgentMemoryWriteOptions {
-  readonly source?: AgentMemoryWriteSource
-}
+// ownerEdit is for a trusted, server-derived owner edit only. Never forward bundle/model input.
+export type AgentMemoryWriteOptions = AgentMemoryWritePolicy
 
 export interface AgentMemoryStoreOptions {
   readonly db: DatabaseSync
@@ -105,29 +114,40 @@ export class AgentMemoryStore {
     if (this.sqlite) {
       this.sqlite.writeEntry(agent, MEMORY_INDEX_KEY, content, {
         pinned: true,
-        source: options?.source ?? 'manual'
+        source: options?.source ?? 'manual',
+        expectedRevision: options?.expectedRevision,
+        ownerEdit: options?.ownerEdit
       })
       return
     }
     await writeLegacyMemoryIndex(this.paths, agent, content)
   }
 
-  async deleteMemoryIndex(agent: MemoryAgent): Promise<boolean> {
+  async deleteMemoryIndex(agent: MemoryAgent, options?: AgentMemoryWriteOptions): Promise<boolean> {
     if (this.sqlite) {
-      return this.sqlite.archiveEntry(agent, MEMORY_INDEX_KEY)
+      return this.sqlite.archiveEntry(agent, MEMORY_INDEX_KEY, options)
     }
     return deleteLegacyMemoryIndex(this.paths, agent)
   }
 
-  async restoreMemoryIndex(agent: MemoryAgent): Promise<boolean> {
+  async restoreMemoryIndex(
+    agent: MemoryAgent,
+    options?: AgentMemoryWriteOptions
+  ): Promise<boolean> {
     if (!this.sqlite) {
       return false
     }
-    return this.sqlite.restoreEntry(agent, MEMORY_INDEX_KEY)
+    return this.sqlite.restoreEntry(agent, MEMORY_INDEX_KEY, options)
   }
 
-  async forgetMemoryIndex(agent: MemoryAgent): Promise<boolean> {
-    return this.forgetEntry(agent, MEMORY_INDEX_KEY, 'memory_index', MEMORY_INDEX_ASSET_KEY)
+  async forgetMemoryIndex(agent: MemoryAgent, options?: AgentMemoryWriteOptions): Promise<boolean> {
+    return this.forgetEntry(
+      agent,
+      MEMORY_INDEX_KEY,
+      'memory_index',
+      MEMORY_INDEX_ASSET_KEY,
+      options
+    )
   }
 
   async writeTopicMemory(
@@ -140,7 +160,9 @@ export class AgentMemoryStore {
     if (this.sqlite) {
       this.sqlite.writeEntry(agent, key, content, {
         pinned: false,
-        source: options?.source ?? 'manual'
+        source: options?.source ?? 'manual',
+        expectedRevision: options?.expectedRevision,
+        ownerEdit: options?.ownerEdit
       })
       return
     }
@@ -157,51 +179,67 @@ export class AgentMemoryStore {
 
   async listTopics(agent: MemoryAgent): Promise<string[]> {
     if (this.sqlite) {
-      return this.sqlite
-        .listEntries(agent, 'active')
-        .map((item) => item.key)
-        .filter((key): key is string => Boolean(key) && key !== MEMORY_INDEX_KEY)
-        .filter((key) => TOPIC_SLUG_PATTERN.test(key))
-        .toSorted()
+      return this.sqlite.listTopicKeys(agent)
     }
     return listLegacyTopics(this.paths, agent)
   }
 
-  async deleteTopicMemory(agent: MemoryAgent, topic: string): Promise<boolean> {
+  async deleteTopicMemory(
+    agent: MemoryAgent,
+    topic: string,
+    options?: AgentMemoryWriteOptions
+  ): Promise<boolean> {
     const key = normalizeTopicKey(topic)
     if (this.sqlite) {
-      return this.sqlite.archiveEntry(agent, key)
+      return this.sqlite.archiveEntry(agent, key, options)
     }
     return deleteLegacyTopicMemory(this.paths, agent, key)
   }
 
-  async restoreTopicMemory(agent: MemoryAgent, topic: string): Promise<boolean> {
+  async restoreTopicMemory(
+    agent: MemoryAgent,
+    topic: string,
+    options?: AgentMemoryWriteOptions
+  ): Promise<boolean> {
     if (!this.sqlite) {
       return false
     }
-    return this.sqlite.restoreEntry(agent, normalizeTopicKey(topic))
+    return this.sqlite.restoreEntry(agent, normalizeTopicKey(topic), options)
   }
 
-  async forgetTopicMemory(agent: MemoryAgent, topic: string): Promise<boolean> {
+  async forgetTopicMemory(
+    agent: MemoryAgent,
+    topic: string,
+    options?: AgentMemoryWriteOptions
+  ): Promise<boolean> {
     const key = normalizeTopicKey(topic)
-    return this.forgetEntry(agent, key, 'memory_topic', key)
+    return this.forgetEntry(agent, key, 'memory_topic', key, options)
   }
 
-  async memoryEntryState(agent: MemoryAgent, key: string): Promise<AgentMemoryEntryState> {
+  async readEntrySnapshot(agent: MemoryAgent, key: string): Promise<AgentMemoryEntrySnapshot> {
+    const normalized = normalizeMemoryEntryKey(key)
     if (this.sqlite) {
-      return this.sqlite.entryState(agent, key)
+      return this.sqlite.readEntrySnapshot(agent, normalized)
     }
 
     const content =
-      key === MEMORY_INDEX_KEY
+      normalized === MEMORY_INDEX_KEY
         ? await this.readMemoryIndexSnapshot(agent)
-        : await this.readTopicMemory(agent, key)
+        : await this.readTopicMemory(agent, normalized)
+    return {
+      content,
+      revision: null,
+      state: content === null ? 'absent' : 'active'
+    }
+  }
 
-    return content === null ? 'absent' : 'active'
+  async memoryEntryState(agent: MemoryAgent, key: string): Promise<AgentMemoryEntryState> {
+    return (await this.readEntrySnapshot(agent, key)).state
   }
 
   isMemoryKeyForgotten(agent: MemoryAgent, key: string): boolean {
-    return this.sqlite?.isKeyForgotten(agent, key) ?? false
+    const normalized = normalizeMemoryEntryKey(key)
+    return this.sqlite?.isKeyForgotten(agent, normalized) ?? false
   }
 
   async exportMarkdown(
@@ -216,19 +254,25 @@ export class AgentMemoryStore {
     input: unknown,
     options?: AgentMemoryMarkdownImportOptions
   ): Promise<AgentMemoryMarkdownImportResult> {
-    return importAgentMemoryMarkdown(this, agent, input, options)
+    const bundle = parseAgentMemoryMarkdownBundle(input)
+    if (this.sqlite) {
+      return this.sqlite.transaction((writer) =>
+        applyAgentMemoryMarkdownBundle(writer, agent, bundle, options)
+      )
+    }
+    return importParsedAgentMemoryMarkdown(this, agent, bundle, options)
   }
 
   private forgetEntry(
     agent: MemoryAgent,
     key: string,
     assetKind: 'memory_index' | 'memory_topic',
-    assetKey: string
+    assetKey: string,
+    options?: AgentMemoryWriteOptions
   ): boolean {
     if (!this.sqlite) {
       throw new Error('Privacy forget requires SQLite memory storage')
     }
-
-    return this.sqlite.forgetEntry(agent, key, assetKind, assetKey)
+    return this.sqlite.forgetEntry(agent, key, assetKind, assetKey, options)
   }
 }

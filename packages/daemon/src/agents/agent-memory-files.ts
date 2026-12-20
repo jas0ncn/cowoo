@@ -13,6 +13,10 @@ import {
 
 export class UnsafeAgentMemoryError extends Error {}
 
+export class AgentMemoryFileTooLargeError extends Error {}
+
+export const AGENT_MEMORY_MAX_FILE_BYTES = 3_000_000
+
 export function ignoreMissing(error: unknown): null {
   if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
     throw error
@@ -76,13 +80,23 @@ export function initializeIdentityFile(
   writeFileSync(join(dir, 'IDENTITY.md'), content, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
 }
 
-export async function readSafeAgentMemoryFile(file: string): Promise<string | null> {
+export async function readSafeAgentMemoryFile(
+  file: string,
+  options: { readonly maxBytes?: number } = {}
+): Promise<string | null> {
+  const requestedMax = options.maxBytes ?? AGENT_MEMORY_MAX_FILE_BYTES
+  const maxBytes = Number.isFinite(requestedMax)
+    ? Math.max(0, Math.floor(requestedMax))
+    : AGENT_MEMORY_MAX_FILE_BYTES
   const info = await lstat(file).catch(ignoreMissing)
   if (!info) {
     return null
   }
   if (!info.isFile() || info.nlink !== 1) {
     throw new UnsafeAgentMemoryError('Unsafe agent memory file')
+  }
+  if (info.size > maxBytes) {
+    throw new AgentMemoryFileTooLargeError('Agent memory file exceeds size limit')
   }
 
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
@@ -101,7 +115,25 @@ export async function readSafeAgentMemoryFile(file: string): Promise<string | nu
     ) {
       throw new UnsafeAgentMemoryError('Agent memory file changed during open')
     }
-    return await handle.readFile('utf8')
+    if (opened.size > maxBytes) {
+      throw new AgentMemoryFileTooLargeError('Agent memory file exceeds size limit')
+    }
+
+    const chunks: Buffer[] = []
+    let totalBytes = 0
+    const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, maxBytes + 1))
+    for (;;) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
+      if (bytesRead === 0) {
+        break
+      }
+      totalBytes += bytesRead
+      if (totalBytes > maxBytes) {
+        throw new AgentMemoryFileTooLargeError('Agent memory file exceeds size limit')
+      }
+      chunks.push(Buffer.from(buffer.subarray(0, bytesRead)))
+    }
+    return Buffer.concat(chunks, totalBytes).toString('utf8')
   } finally {
     await handle.close()
   }
