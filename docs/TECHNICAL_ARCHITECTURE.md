@@ -937,7 +937,7 @@ For the final startup cutover, pass one SQLite-backed AgentMemoryStore and its M
 
 The daemon prepares the shared SQLite store and imports before exposing workspace routes or starting Woo. Identity remains a Markdown file. Historical Agent index and topic files are import sources only. Legacy owner notes become private suggestions for manual review and never enter the prompt directly. The owner import report exposes rejected sources for repair and retry on startup. The repository and runner share one native session state store. Forgetting a keyed Agent record also scrubs its growth revisions in the same transaction.
 
-Master-only memory lists support private and shared grant filters. The desktop reads the latest unexpired, revision-matched Woo change from GET `/api/owner/memories/receipt`. Undo values stay in process for five minutes. Ignored and pending requests generate no success receipt. WebSocket invalidation contains no content.
+Master-only memory lists support private and shared grant filters. The desktop reads the latest unexpired, revision-matched Woo change from GET `/api/owner/memories/receipt`. Undo values stay in process for five minutes. After skipped onboarding, an explicit single-field correction can initialize the profile. Undo restores the unset state and advances the revision, so stale edits still conflict. Ignored and pending requests generate no success receipt. WebSocket invalidation contains no content.
 
 ### Woo prompt and conversation boundaries
 

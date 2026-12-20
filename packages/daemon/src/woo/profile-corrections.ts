@@ -53,7 +53,7 @@ export class ProfileCorrections {
   private previous?: {
     operationId: string
     revision: number
-    before: WooPreferences
+    before: WooPreferences | null
     field: keyof WooPreferences
     until: number
   }
@@ -77,8 +77,9 @@ export class ProfileCorrections {
       return JSON.parse(String(old.result_json)) as Receipt
     }
     const snapshot = readWooPreferences(this.db)
-    if (!wooPreferences(this.db) || snapshot.revision !== revision)
-      throw new MemoryError('conflict')
+    if (snapshot.revision !== revision) throw new MemoryError('conflict')
+    // A skipped setup has editable defaults but no persisted profile to restore on undo.
+    const before = wooPreferences(this.db)
     const fields = (Object.keys(preferences) as (keyof WooPreferences)[]).filter(
       (k) => preferences[k] !== snapshot.preferences[k]
     )
@@ -112,7 +113,7 @@ export class ProfileCorrections {
     this.previous = {
       operationId,
       revision: receipt.revision,
-      before: snapshot.preferences,
+      before,
       field,
       until: this.now() + 300000
     }
@@ -148,13 +149,13 @@ export class ProfileCorrections {
     this.changed?.()
     return { id, status: 'updated', revision: revision + 1, field: old.field }
   }
-  private save(revision: number, prefs: WooPreferences) {
+  private save(revision: number, prefs: WooPreferences | null) {
     if (
       !this.db
         .prepare(
           'UPDATE woo_preferences SET preferences_json=?,revision=revision+1 WHERE id=1 AND revision=?'
         )
-        .run(JSON.stringify(prefs), revision).changes
+        .run(prefs === null ? null : JSON.stringify(prefs), revision).changes
     )
       throw new MemoryError('conflict')
   }
