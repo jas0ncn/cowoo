@@ -1,29 +1,6 @@
+import { argumentsObject } from './command-arg-helpers.js'
 import { WOO_OPERATIONS } from '@cowoo/shared'
-import { CliUsageError, type CliCommandSpec, type CliCommandContext } from '../cli-types.js'
-
-async function argumentsObject(ctx: CliCommandContext): Promise<Record<string, unknown>> {
-  if (ctx.positionals.length || (ctx.flags['stdin'] && ctx.flags['file'])) {
-    throw new CliUsageError('Pass a JSON object using --stdin or --file.')
-  }
-
-  const text = await ctx.readBodyText()
-  if (text === undefined) {
-    return {}
-  }
-
-  let value: unknown
-  try {
-    value = JSON.parse(text)
-  } catch {
-    throw new CliUsageError('Expected JSON arguments.')
-  }
-
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new CliUsageError('Expected a JSON object.')
-  }
-
-  return value as Record<string, unknown>
-}
+import { CliUsageError, type CliCommandSpec } from '../cli-types.js'
 
 const flag = (description: string) => ({ type: 'string' as const, description })
 

@@ -171,7 +171,7 @@ Every capability below is categorized against `main` as:
 | **Agent** | `[Reuse]` | `GET /api/projects/:projectId/agents` | `cowoo agent list` | Scoped to `caller.projectId` for `agent_turn`. |
 | **Agent** | `[Extend]` | `POST /api/projects/:projectId/agents` | `cowoo agent create` | Extend to accept single or `{ agents: [...] }` batch; `agent_turn` requires coordinator + active human-triggered streaming turn. |
 | **Agent** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo agent update-identity` | Unify `withAssetMutation`, `recordHotPathAssetRevision`, and `agent_updated` WS broadcast across REST and `agent_turn`. |
-| **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory` | `cowoo memory list` / `cowoo memory read index` | `agent_turn` restricted to `:agentId === me` (`caller.agentId`). |
+| **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory` | `cowoo memory topics` / `cowoo memory read index` | `agent_turn` restricted to `:agentId === me` (`caller.agentId`). |
 | **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo memory write index` | Supports `{ memoryIndexMd }`; unified `withAssetMutation` + `recordHotPathAssetRevision`. Blocked for `collaborator`. |
 | **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory/topics/:topic` | `cowoo memory read <topic>` | `agent_turn` restricted to `:agentId === me`. |
 | **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory/topics/:topic` | `cowoo memory write <topic>` | Unify `withAssetMutation` + `recordHotPathAssetRevision`. Blocked for `collaborator`. |
@@ -373,3 +373,24 @@ Replace verbose per-tool MCP instructions in `packages/daemon/src/coordinator/tu
 In an active owner Woo turn use `cowoo reminder create --stdin` with `{"title":"Review release","operationKey":"release","dueAt":1893492000000,"timeZone":"UTC"}`. Use `cowoo follow-up create --stdin` for progress tracking. Both domains support list, get, history, update, pause, resume, cancel, complete and snooze. Example: `cowoo reminder snooze <id> --revision 1 --until 1893495600000`. Updates accept a partial `changes` object. Inspect schemas with `cowoo woo list reminder create`. Each action uses its own POST route under `/api/woo/plans/<domain>/<verb>`.
 
 Briefings are opt-in. Use `cowoo briefing create --stdin` with the same time fields, an optional projectId and a description specifying audience-private focus. `cowoo briefing preview <id>` returns the live evidence snapshot without sending anything. `cowoo patrol status`, `patrol history` and `patrol run` inspect or request incremental review. Patrol-only `follow-up inquire` accepts an item ID and revision, never arbitrary text or recipients.
+
+### Memory and profile commands
+
+Use `cowoo memory --help` and `cowoo profile --help` to discover commands. Inspect an input with `cowoo memory schema learn` or `cowoo profile schema update`. Discovery uses GET `/api/cli/context?schema=memory.learn` and checks the same live route policy as execution. Turn commands cannot select a different owner or project. An Agent's project is implicit. The desktop operator uses a master credential for owner decisions.
+
+| Command after cowoo | Method and path under /api | Caller |
+| --- | --- | --- |
+| memory list | GET /memories | Woo owner, Agent, desktop |
+| memory search --query TEXT | GET /memories/search | Woo owner, Agent, desktop |
+| memory get ID | GET /memories/:id | Woo owner, Agent, desktop |
+| memory explain ID | GET /memories/:id/evidence | Author or owner only |
+| memory learn | POST /memories | Woo owner, Agent, desktop |
+| memory correct, forget, share | POST /memories/:id/{correct,forget,share} | Woo owner, Agent, desktop |
+| memory candidates | GET /memories/candidates | Woo owner, desktop |
+| memory confirm, dismiss, unshare | POST /memories/:id/{confirm,dismiss,unshare} | Desktop only |
+| profile get | GET /profile | Woo owner, desktop |
+| profile update | PUT /profile | Woo owner with a matching instruction |
+
+List, search and candidates accept `--limit` and `--offset`. Writes use `--stdin` or `--file PATH` with JSON. Supply operationId in the object or via `--idempotency-key`. A record mutation takes id as a positional argument or JSON field and revision in JSON. Use `--json` and check the returned status. Pending and ignored outcomes are successful requests without activation. Sharing returns a proposal for desktop review. Forgotten history cannot be used to relearn the same preference.
+
+The former Woo learning verbs are retired. The Agent index and topic adapter remains available through `memory topics`, `memory read`, `memory write` and `memory delete`. The original two-tool MCP bridge runs these commands unchanged. See `daemon-memory-routes.test.ts` for scoped CLI fixtures and `woo-learning-and-redirection.test.ts` for a running daemon with engine turns.

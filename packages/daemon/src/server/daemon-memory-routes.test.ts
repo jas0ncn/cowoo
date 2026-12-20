@@ -158,3 +158,64 @@ it('uses the trusted editor for revision-bound writes and rejects forgotten bund
   await api(master, base + '/import', bundle, 403)
   expect((await api(master, base + '/export')).files).toEqual([])
 })
+
+it('runs CLI discovery, ignored and pending outcomes with real scoped and expired credentials', async () => {
+  const { runCowooCli } = await import('@cowoo/cli')
+  async function cli(auth: string, args: string[], body?: unknown, code = 0) {
+    let out = '',
+      err = ''
+    const exit = await runCowooCli(
+      [...args, '--json', ...(body ? ['--stdin'] : [])],
+      { stdin: JSON.stringify(body), stdout: (s) => (out += s), stderr: (s) => (err += s) },
+      {
+        env: {
+          COWOO_TURN_TOKEN: auth,
+          COWOO_DAEMON_URL: 'http://localhost',
+          COWOO_DAEMON_TOKEN: master
+        },
+        fetchImpl: async (url, init) => app.request(String(url), init)
+      }
+    )
+    expect(exit, err).toBe(code)
+    return out
+  }
+  const user = token(woo)
+  const member = token(agent)
+  const command = ['memory', 'learn']
+  const input = { operationId: 'save', draft }
+  expect(JSON.parse(await cli(user, command, input)).status).toBe('pending')
+  expect(
+    JSON.parse(
+      await cli(user, command, {
+        ...input,
+        operationId: 'ignored',
+        draft: { ...draft, content: 'Today only' }
+      })
+    ).status
+  ).toBe('ignored')
+  expect(
+    JSON.parse(await cli(user, ['profile', 'schema', 'update'])).inputSchema.properties
+  ).toHaveProperty('revision')
+  expect(await cli(user, ['memory', '--help'])).not.toContain('memory confirm')
+  expect(await cli(member, ['memory', '--help'])).toContain('memory topics')
+  const record = JSON.parse(await cli(member, command, input))
+  expect(
+    JSON.parse(await cli(member, ['memory', 'search', '--query', 'tea', '--limit', '1'])).items[0]
+      .id
+  ).toBe(record.id)
+  await cli(
+    member,
+    ['memory', 'correct', record.id],
+    { operationId: 'bad', revision: 5, patch: { title: 'Changed' } },
+    1
+  )
+  await cli(member, command, { ...input, ownerId: 'other' }, 1)
+  await cli(member, ['memory', 'get', record.id, '--agent', 'other'], undefined, 2)
+  await cli(token(agent, true), ['memory', 'list'], undefined, 3)
+  f.db.exec("UPDATE woo_turns SET source_message_id='user'")
+  await cli(user, command, input, 3)
+  f.db.exec("DELETE FROM woo_turns;UPDATE messages SET turn_anchor=1 WHERE id='reply'")
+  await cli(user, command, input, 3)
+  signal.abort()
+  await cli(user, ['memory', 'list'], undefined, 3)
+})

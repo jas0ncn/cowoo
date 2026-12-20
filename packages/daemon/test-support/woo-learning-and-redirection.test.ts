@@ -1,3 +1,4 @@
+import { runCowooCli } from '@cowoo/cli'
 import type { AgentTurnInput } from '@cowoo/agent-engine'
 import { WOO_AGENT_ID, formatThreadLink, type Message, type UnifiedAgentEvent } from '@cowoo/shared'
 import { expect, it, vi } from 'vitest'
@@ -34,10 +35,23 @@ it('binds knowledge changes to authenticated owner requests and keeps them out o
           async function* (input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
             const op = { operationId: 'op' + index, revision: index }
             if (index === 0) {
-              const data = await turnRequest<{ id: string; status: string }>(input, path, {
-                operationId: 'save',
-                draft: { title: 'Work', content: secret, kind: 'fact', form: 'fact' }
-              })
+              const { origin, token } = turnCredentials(input)
+              let output = '',
+                error = ''
+              const code = await runCowooCli(
+                ['memory', 'learn', '--stdin', '--json'],
+                {
+                  stdout: (s) => (output += s),
+                  stderr: (s) => (error += s),
+                  stdin: JSON.stringify({
+                    operationId: 'save',
+                    draft: { title: 'Work', content: secret, kind: 'fact', form: 'fact' }
+                  })
+                },
+                { env: { COWOO_TURN_TOKEN: token, COWOO_DAEMON_URL: origin } }
+              )
+              expect(code, error).toBe(0)
+              const data = JSON.parse(output)
               id = data.id
               expect(data.status).toBe('recorded')
             } else if (index === 1) {

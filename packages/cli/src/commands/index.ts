@@ -1,3 +1,4 @@
+import { MEMORY_RECORD_COMMANDS } from './memory-records.js'
 import type { CliCommandSpec } from '../cli-types.js'
 import { AGENT_COMMANDS } from './agent.js'
 import { ATTACHMENT_COMMANDS } from './attachment.js'
@@ -22,6 +23,7 @@ export const ALL_CLI_COMMANDS: readonly CliCommandSpec[] = [
   ...THREAD_COMMANDS,
   ...WORKTREE_COMMANDS,
   ...AGENT_COMMANDS,
+  ...MEMORY_RECORD_COMMANDS,
   ...MEMORY_COMMANDS,
   ...GROWTH_COMMANDS,
   ...DISCUSSION_COMMANDS,
