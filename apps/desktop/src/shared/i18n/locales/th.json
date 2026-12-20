@@ -569,6 +569,7 @@
     "npmSource": "รีจิสทรี npm",
     "antigravitySource": "Google Antigravity",
     "cursorSource": "Cursor",
+    "traeSource": "TRAE",
     "downloadSource": "แหล่งดาวน์โหลด",
     "installDirectory": "โฟลเดอร์เอนจิน Cowoo ของคุณ",
     "downloadRuntime": "Cowoo จะติดตั้ง Node.js สำหรับเอนจินนี้ด้วย",
@@ -601,6 +602,7 @@
     "cursor": "Cursor CLI",
     "deepseek_harness": "DeepSeek Harness",
     "codebuddy": "CodeBuddy Code",
+    "trae": "TRAE CLI",
     "acp_custom": "เอเจนต์แบบกำหนดเอง"
   },
   "settings": {

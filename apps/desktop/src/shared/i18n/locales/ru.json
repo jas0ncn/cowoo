@@ -593,6 +593,7 @@
     "npmSource": "Реестр npm",
     "antigravitySource": "Google Antigravity",
     "cursorSource": "Cursor",
+    "traeSource": "TRAE",
     "downloadSource": "Источник загрузки",
     "installDirectory": "Папка движков Cowoo",
     "downloadRuntime": "Cowoo также установит Node.js для этого движка.",
@@ -625,6 +626,7 @@
     "cursor": "Cursor CLI",
     "deepseek_harness": "DeepSeek Harness",
     "codebuddy": "CodeBuddy Code",
+    "trae": "TRAE CLI",
     "acp_custom": "Пользовательский агент"
   },
   "settings": {

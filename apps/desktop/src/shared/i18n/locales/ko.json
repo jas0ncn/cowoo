@@ -569,6 +569,7 @@
     "npmSource": "npm 레지스트리",
     "antigravitySource": "Google Antigravity",
     "cursorSource": "Cursor",
+    "traeSource": "TRAE",
     "downloadSource": "다운로드 출처",
     "installDirectory": "Cowoo 엔진 폴더",
     "downloadRuntime": "Cowoo가 이 엔진에 필요한 Node.js도 설치합니다.",
@@ -601,6 +602,7 @@
     "cursor": "Cursor CLI",
     "deepseek_harness": "DeepSeek Harness",
     "codebuddy": "CodeBuddy Code",
+    "trae": "TRAE CLI",
     "acp_custom": "사용자 지정 에이전트"
   },
   "settings": {

@@ -13,6 +13,7 @@ export const BuiltinEngineKindSchema = z.enum([
   'cursor',
   'deepseek_harness',
   'codebuddy',
+  'trae',
   'acp_custom'
 ])
 export const CustomEngineNameSchema = z
@@ -44,6 +45,7 @@ export const ENGINE_DISPLAY_NAMES = {
   cursor: 'Cursor CLI',
   deepseek_harness: 'DeepSeek Harness',
   codebuddy: 'CodeBuddy Code',
+  trae: 'TRAE CLI',
   acp_custom: 'Custom Agent'
 } as const satisfies Record<z.infer<typeof BuiltinEngineKindSchema>, string>
 
@@ -56,6 +58,7 @@ export const ENGINE_PRESETS = {
   cursor: { transport: 'acp', command: 'agent', args: ['acp'] },
   deepseek_harness: { transport: 'acp', command: 'dsh', args: ['--profile', 'acp'] },
   codebuddy: { transport: 'acp', command: 'codebuddy', args: ['--acp'] },
+  trae: { transport: 'codex-app-server', command: 'traecli', args: [] },
   acp_custom: { transport: 'acp', command: null, args: ['acp'] }
 } as const satisfies Record<
   z.infer<typeof BuiltinEngineKindSchema>,
@@ -91,7 +94,7 @@ export type AgentPermissionMode = z.infer<typeof AgentPermissionModeSchema>
 
 export function agentPermissionModes(engine: EngineKind): readonly AgentPermissionMode[] {
   if (engine === 'claude' || engine === 'codebuddy') return AgentPermissionModeSchema.options
-  if (engine === 'codex') return ['ask', 'auto', 'full-access']
+  if (engine === 'codex' || engine === 'trae') return ['ask', 'auto', 'full-access']
   if (engine === 'antigravity') return ['ask', 'accept-edits', 'full-access']
   return ['ask', 'full-access']
 }

@@ -10,7 +10,8 @@ const { installPayload, prepareNode } = vi.hoisted(() => ({
   prepareNode: vi.fn()
 }))
 vi.mock('./engine-install-sources.js', () => ({
-  engineInstallSource: () => ({ packageName: 'test-package', bin: 'test-cli' }),
+  engineInstallSource: (engine: string) =>
+    engine === 'trae' ? { vendor: 'trae' } : { packageName: 'test-package', bin: 'test-cli' },
   installEnginePayload: installPayload
 }))
 vi.mock('./deepseek-node-runtime.js', () => ({ prepareDeepSeekNodeRuntime: prepareNode }))
@@ -146,4 +147,13 @@ it('aborts provisioning and waits for staged install cleanup during daemon shutd
   await Promise.all([runtime, install])
   expect(await readdir(join(home, 'engines', 'codex', 'managed'))).toEqual([])
   await expect(installer.install('codex')).rejects.toThrow('Daemon shutting down')
+})
+
+it('previews TRAE CLI managed installation with TRAE source and sign-in requirement', async () => {
+  await expect(installer.preview('trae', true)).resolves.toEqual({
+    source: 'trae',
+    installDirectory: join(home, 'engines', 'trae', 'managed'),
+    selectsManaged: true,
+    requiresSignIn: true
+  })
 })

@@ -7,6 +7,7 @@ import cursor from '@lobehub/icons-static-svg/icons/cursor.svg?url'
 import deepseek from '@lobehub/icons-static-svg/icons/deepseek-color.svg?url'
 import opencode from '@lobehub/icons-static-svg/icons/opencode.svg?url'
 import pi from '@lobehub/icons-static-svg/icons/pi.svg?url'
+import trae from '@lobehub/icons-static-svg/icons/trae-color.svg?url'
 import { Bot } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
@@ -20,6 +21,7 @@ const engineIcons = {
   cursor,
   deepseek_harness: deepseek,
   codebuddy,
+  trae,
   acp_custom: null
 } satisfies Record<Exclude<EngineKind, `custom:${string}`>, string | null>
 

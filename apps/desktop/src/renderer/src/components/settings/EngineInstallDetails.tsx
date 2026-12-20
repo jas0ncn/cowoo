@@ -12,7 +12,9 @@ export function EngineInstallDetails({ preview }: { readonly preview: EngineInst
         : t('engineManagement.npmSource', 'npm registry')
       : preview.source === 'antigravity'
         ? t('engineManagement.antigravitySource', 'Google Antigravity')
-        : t('engineManagement.cursorSource', 'Cursor')
+        : preview.source === 'trae'
+          ? t('engineManagement.traeSource', 'TRAE')
+          : t('engineManagement.cursorSource', 'Cursor')
 
   return (
     <div className="space-y-3 text-xs">

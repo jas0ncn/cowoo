@@ -40,6 +40,12 @@ export function antigravityRelease() {
   )
 }
 
+export function traeRelease() {
+  return manifestVersion(
+    'https://lf-cdn.trae.com.cn/obj/trae-com-cn/trae-cli/v2/public/stable/latest.json'
+  )
+}
+
 export function hasNewerRelease(installed: string, latest: string, cursor: boolean): boolean {
   if (cursor) {
     const build = /^(\d{4}\.\d{2}\.\d{2})-[a-f0-9]+$/
@@ -49,7 +55,7 @@ export function hasNewerRelease(installed: string, latest: string, cursor: boole
   }
 
   const current =
-    /^(?:codex-cli |agy version )?v?(\d+\.\d+\.\d+)(-[\w.-]+)?(?:\+[\w.-]+)?(?: \(Claude Code\))?$/i.exec(
+    /^(?:codex-cli |agy version |traecli )?v?(\d+\.\d+\.\d+)(-[\w.-]+)?(?:\+[\w.-]+)?(?: \(Claude Code\))?$/i.exec(
       installed
     )
   if (!current || !/^\d+\.\d+\.\d+$/.test(latest)) return false

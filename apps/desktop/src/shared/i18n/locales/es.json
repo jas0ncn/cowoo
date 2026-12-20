@@ -581,6 +581,7 @@
     "npmSource": "Registro de npm",
     "antigravitySource": "Google Antigravity",
     "cursorSource": "Cursor",
+    "traeSource": "TRAE",
     "downloadSource": "Origen de la descarga",
     "installDirectory": "Tu carpeta de motores de Cowoo",
     "downloadRuntime": "Cowoo también instalará Node.js para este motor.",
@@ -613,6 +614,7 @@
     "cursor": "Cursor CLI",
     "deepseek_harness": "DeepSeek Harness",
     "codebuddy": "CodeBuddy Code",
+    "trae": "TRAE CLI",
     "acp_custom": "Agente personalizado"
   },
   "settings": {

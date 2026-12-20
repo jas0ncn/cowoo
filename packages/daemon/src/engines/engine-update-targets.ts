@@ -35,6 +35,8 @@ function manualUpdateUrl(engine: EngineKind): string | undefined {
       return 'https://cursor.com/docs/cli/installation'
     case 'opencode':
       return 'https://opencode.ai/v2/docs'
+    case 'trae':
+      return 'https://www.trae.cn'
   }
 }
 

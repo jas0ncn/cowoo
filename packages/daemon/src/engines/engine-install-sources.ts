@@ -12,6 +12,7 @@ import {
   readOfficialDownload,
   unpackTarball
 } from './engine-download.js'
+import { installTraePayload, readTraeRelease } from './trae-install-source.js'
 
 const execFileAsync = promisify(execFile)
 const require = createRequire(import.meta.url)
@@ -40,7 +41,7 @@ type InstallSource =
       tag?: string
       dependencyRegistry?: string
     }
-  | { vendor: 'antigravity' | 'cursor' }
+  | { vendor: 'antigravity' | 'cursor' | 'trae' }
 
 interface VerifiedReleaseMetadata {
   readonly version: string
@@ -94,6 +95,7 @@ export function engineInstallSource(
       return { packageName: '@tencent-ai/codebuddy-code', bin: 'codebuddy' }
     case 'antigravity':
     case 'cursor':
+    case 'trae':
       return { vendor: engine }
   }
 }
@@ -323,7 +325,9 @@ export async function readManagedEngineReleaseVersion(
       ? await npmRelease(source.packageName, source.tag)
       : source.vendor === 'antigravity'
         ? await agyRelease(platform, arch)
-        : await cursorRelease(platform, arch)
+        : source.vendor === 'trae'
+          ? await readTraeRelease(platform, arch)
+          : await cursorRelease(platform, arch)
   return release.version
 }
 
@@ -354,7 +358,9 @@ export async function installEnginePayload(
         : await installNpmPackage(dir, source, signal)
       : source.vendor === 'antigravity'
         ? await installAgy(dir, platform, arch, signal)
-        : await installCursor(dir, platform, arch, signal)
+        : source.vendor === 'trae'
+          ? await installTraePayload(dir, platform, arch, signal)
+          : await installCursor(dir, platform, arch, signal)
   await access(path)
   return path
 }

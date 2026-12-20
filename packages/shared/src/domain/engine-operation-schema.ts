@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { EngineKindSchema } from './agent-schema.js'
 
 export const EngineInstallPreviewSchema = z.object({
-  source: z.enum(['npm', 'antigravity', 'cursor']),
+  source: z.enum(['npm', 'antigravity', 'cursor', 'trae']),
   packageName: z.string().optional(),
   runtime: z.literal('node').optional(),
   installDirectory: z.string(),

@@ -138,9 +138,13 @@ export class EngineInstaller {
         expected =
           source.vendor === 'cursor'
             ? join('dist-package', process.platform === 'win32' ? 'index.js' : 'cursor-agent')
-            : process.platform === 'win32'
-              ? 'agy.exe'
-              : 'agy'
+            : source.vendor === 'trae'
+              ? process.platform === 'win32'
+                ? 'traex.exe'
+                : 'traex'
+              : process.platform === 'win32'
+                ? 'agy.exe'
+                : 'agy'
       } else if (source.entry && engine !== 'codex') {
         expected = join('package', source.entry)
       } else {

@@ -569,6 +569,7 @@
     "npmSource": "Registri npm",
     "antigravitySource": "Google Antigravity",
     "cursorSource": "Cursor",
+    "traeSource": "TRAE",
     "downloadSource": "Sumber unduhan",
     "installDirectory": "Folder mesin Cowoo Anda",
     "downloadRuntime": "Cowoo juga akan memasang Node.js untuk mesin ini.",
@@ -601,6 +602,7 @@
     "cursor": "Cursor CLI",
     "deepseek_harness": "DeepSeek Harness",
     "codebuddy": "CodeBuddy Code",
+    "trae": "TRAE CLI",
     "acp_custom": "Agen kustom"
   },
   "settings": {

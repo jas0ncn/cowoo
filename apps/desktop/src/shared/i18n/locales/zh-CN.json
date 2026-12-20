@@ -569,6 +569,7 @@
     "npmSource": "npm 软件包仓库",
     "antigravitySource": "Google Antigravity",
     "cursorSource": "Cursor",
+    "traeSource": "TRAE",
     "downloadSource": "下载来源",
     "installDirectory": "你的 Cowoo 引擎文件夹",
     "downloadRuntime": "Cowoo 还会为此引擎安装 Node.js。",
@@ -601,6 +602,7 @@
     "cursor": "Cursor CLI",
     "deepseek_harness": "DeepSeek Harness",
     "codebuddy": "CodeBuddy Code",
+    "trae": "TRAE CLI",
     "acp_custom": "自定义智能体"
   },
   "settings": {

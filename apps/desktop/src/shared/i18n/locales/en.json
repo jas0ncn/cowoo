@@ -569,6 +569,7 @@
     "npmSource": "npm registry",
     "antigravitySource": "Google Antigravity",
     "cursorSource": "Cursor",
+    "traeSource": "TRAE",
     "downloadSource": "Download source",
     "installDirectory": "Your Cowoo engine folder",
     "downloadRuntime": "Cowoo will also install Node.js for this engine.",
@@ -601,6 +602,7 @@
     "cursor": "Cursor CLI",
     "deepseek_harness": "DeepSeek Harness",
     "codebuddy": "CodeBuddy Code",
+    "trae": "TRAE CLI",
     "acp_custom": "Custom Agent"
   },
   "settings": {

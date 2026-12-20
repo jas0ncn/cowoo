@@ -19,6 +19,8 @@ afterEach(() => vi.unstubAllGlobals())
 it.each([
   ['2.1.99 (Claude Code)', '2.1.100', false, true],
   ['codex-cli 1.0.0-alpha.2', '1.0.0', false, true],
+  ['traecli 0.225.0', '0.226.0', false, true],
+  ['traecli 0.225.0', '0.225.0', false, false],
   ['1.9.10', '1.9.9', false, false],
   ['v1.0.1+local', '1.0.1', false, false],
   ['custom-dev-build', '1.0.1', false, false],
@@ -64,5 +66,18 @@ it('checks OpenCode v2 releases through the v2 release manifest', async () => {
   vi.stubGlobal('fetch', fetchRelease)
   await expect(checkEngineUpdates([probe('opencode', '1.19.6')])).resolves.toEqual([
     { engine: 'opencode', installedVersion: '1.19.6', latestVersion: '2.5.1' }
+  ])
+})
+
+it('checks TRAE CLI releases through the official public CDN manifest', async () => {
+  const fetchRelease = vi.fn(async (url: string) => {
+    expect(url).toBe(
+      'https://lf-cdn.trae.com.cn/obj/trae-com-cn/trae-cli/v2/public/stable/latest.json'
+    )
+    return Response.json({ version: '0.226.0' })
+  })
+  vi.stubGlobal('fetch', fetchRelease)
+  await expect(checkEngineUpdates([probe('trae', 'traecli 0.225.0')])).resolves.toEqual([
+    { engine: 'trae', installedVersion: 'traecli 0.225.0', latestVersion: '0.226.0' }
   ])
 })
