@@ -39,12 +39,14 @@ interface PolicyContext {
   forkAllowed: boolean
   lineageExposures: MemoryExposureRecord[]
   persistFailed: boolean
+  rejectedSessionIds: Set<string>
 }
 
 export interface MemoryPolicyEvaluation {
   readonly decision: MemorySessionDecision
   readonly pendingExposures: readonly MemoryExposureRecord[]
   readonly commitSession: boolean
+  readonly rejectedSessionIds: readonly string[]
 }
 
 function failClosed(
@@ -57,6 +59,10 @@ function failClosed(
   context.resumeHandle = undefined
   context.forkAllowed = false
   context.lineageExposures = []
+  if (context.input.legacyResumeHandle) {
+    context.rejectedSessionIds.add(context.input.legacyResumeHandle.nativeSessionId)
+  }
+
   if (options.clearRecord) {
     delete context.sessions[context.audienceKey]
   }
@@ -343,7 +349,8 @@ export async function evaluateMemorySessionPolicy(
     invalidationReason: null,
     forkAllowed: input.allowLegacyHandle,
     lineageExposures: [],
-    persistFailed: false
+    persistFailed: false,
+    rejectedSessionIds: new Set()
   }
   await evaluatePolicy(context)
   const pendingExposures =
@@ -369,6 +376,7 @@ export async function evaluateMemorySessionPolicy(
   return {
     decision,
     pendingExposures,
-    commitSession: input.audience.kind !== 'unknown-external' && !context.persistFailed
+    commitSession: input.audience.kind !== 'unknown-external' && !context.persistFailed,
+    rejectedSessionIds: [...context.rejectedSessionIds]
   }
 }

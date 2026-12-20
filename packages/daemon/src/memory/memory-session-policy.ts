@@ -46,6 +46,7 @@ interface PendingMemoryTurn {
   readonly replayFloor: number | null
   readonly nowMs: number
   readonly commitSession: boolean
+  readonly rejectedSessionIds: readonly string[]
   committed: boolean
   committedSessionId?: string
 }
@@ -70,6 +71,7 @@ export async function resolveMemorySessionPolicy(
       replayFloor: evaluation.decision.replayFloor,
       nowMs: evaluation.decision.nowMs,
       commitSession: evaluation.commitSession,
+      rejectedSessionIds: evaluation.rejectedSessionIds,
       committed: false
     })
   }
@@ -97,6 +99,10 @@ export async function recordTurnNativeSessionOutcome(
 
   if (pending.committed && pending.committedSessionId === nativeSessionId) {
     return 'unchanged'
+  }
+
+  if (pending.rejectedSessionIds.includes(nativeSessionId)) {
+    return trackingFailed(pending)
   }
 
   let currentState: MemoryThreadSessionState | null = null

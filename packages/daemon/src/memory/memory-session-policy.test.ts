@@ -432,6 +432,49 @@ describe('memory session policy review regressions', () => {
     expect(state.sessions['external-collaborator:a:local']?.nativeSessionId).toBe('other-session')
   })
 
+  it('D7 tracks fresh sessions after missing sidecar reset and invalidates them on revocation', async () => {
+    const inner = new InMemoryMemorySessionStateStore()
+    const note = agentNote('fresh-note')
+    insertDbHandle('thread-1', 'local', 'lost', Date.now() + 1)
+    const rejected = await resolveMemorySessionPolicy(
+      projectPolicyInput(inner, {
+        turnKey: 'fresh1',
+        legacyResumeHandle: handle('lost'),
+        exposures: [{ id: note.id, revision: note.revision }]
+      })
+    )
+    expect(rejected.resumeHandle).toBeUndefined()
+    expect(rejected.forkAllowed).toBe(false)
+    expect(rejected.replayFloor).not.toBeNull()
+    insertDbHandle('thread-1', 'local', 'fresh1', Date.now() + 2)
+    expect(await recordTurnNativeSessionOutcome('fresh1', 'fresh1')).toBe('recorded')
+    insertDbHandle('thread-1', 'local', 'fresh2', Date.now() + 2)
+    const resumed = await resolveMemorySessionPolicy(
+      projectPolicyInput(inner, {
+        turnKey: 'fresh2',
+        legacyResumeHandle: handle('fresh1')
+      })
+    )
+    expect(resumed.resumeHandle?.nativeSessionId).toBe('fresh1')
+    expect(await recordTurnNativeSessionOutcome('fresh2', 'fresh2')).toBe('recorded')
+    const latest = await resolveMemorySessionPolicy(
+      projectPolicyInput(inner, { legacyResumeHandle: handle('fresh2') })
+    )
+    expect(latest.resumeHandle?.nativeSessionId).toBe('fresh2')
+    f.store.apply(f.local, 'fresh-forget', {
+      action: 'forget',
+      id: note.id,
+      revision: note.revision
+    })
+    const revoked = await resolveMemorySessionPolicy(
+      projectPolicyInput(inner, { legacyResumeHandle: handle('fresh2') })
+    )
+    expect(revoked.resumeHandle).toBeUndefined()
+    expect(revoked.resumeHandle?.nativeSessionId).not.toBe('lost')
+    expect(revoked.forkAllowed).toBe(false)
+    expect(revoked.replayFloor).not.toBeNull()
+  })
+
   it('D2 fails closed when the sidecar disappears after tracking a session', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-memory-state-missing-'))
     roots.push(root)
