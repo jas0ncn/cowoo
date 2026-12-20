@@ -18,6 +18,11 @@ import { MemoryReaderStore } from '../memory/memory-reader.js'
 import { MemoryStore } from '../memory/memory-store.js'
 import { AgentMemoryStore } from './agent-memory-store.js'
 import {
+  AGENT_MEMORY_MAX_FILE_BYTES,
+  AgentMemoryFileTooLargeError,
+  readSafeAgentMemoryFile
+} from './agent-memory-files.js'
+import {
   AgentMemoryImporter,
   importLegacyAgentMemory,
   type AgentMemoryImportLogEvent
@@ -341,5 +346,111 @@ describe('AgentMemoryImporter', () => {
     )
     expect(p1.items[0]?.content).toBe('p1 decisions')
     expect(p2.items[0]?.content).toBe('p2 decisions')
+  })
+
+  it('keeps index.md separate from MEMORY.md checkpoints and reports collisions consistently', async () => {
+    const { paths, db, memoryStore, store } = setupImport()
+    const dir = agentMemoryDir(paths, p1Agent)
+    writeFileSync(join(dir, 'index.md'), 'legacy index topic')
+    const subject = { ownerType: 'agent' as const, ownerId: 'p1-agent' }
+    const conflict = {
+      agentId: 'p1-agent',
+      source: 'topic:index',
+      outcome: 'rejected',
+      reason: 'conflict'
+    }
+
+    const alone = await importLegacyAgentMemory({ paths, db })
+    expect(alone).toMatchObject({ imported: 0, missing: 1, rejected: 1 })
+    expect(alone.failures).toEqual([conflict])
+    expect(await store.readMemoryIndex(p1Agent)).toBe('')
+    expect(await store.listTopics(p1Agent)).toEqual([])
+    expect(memoryStore.imported(subject, 'legacy-agent-memory:topic:index')).toBeNull()
+
+    const aloneAgain = await importLegacyAgentMemory({ paths, db })
+    expect(aloneAgain).toMatchObject({ imported: 0, missing: 1, rejected: 1 })
+    expect(aloneAgain.failures).toEqual([conflict])
+
+    writeFileSync(join(dir, 'MEMORY.md'), 'real index')
+    const both = await importLegacyAgentMemory({ paths, db })
+    expect(both).toMatchObject({ imported: 1, missing: 0, skipped: 0, rejected: 1 })
+    expect(both.failures).toEqual([conflict])
+    expect(await store.readMemoryIndex(p1Agent)).toBe('real index')
+    expect(await store.listTopics(p1Agent)).toEqual([])
+
+    const bothAgain = await importLegacyAgentMemory({ paths, db })
+    expect(bothAgain).toMatchObject({ imported: 0, skipped: 1, rejected: 1 })
+    expect(bothAgain.failures).toEqual([conflict])
+    expect(readFileSync(join(dir, 'index.md'), 'utf8')).toBe('legacy index topic')
+    expect(readFileSync(join(dir, 'MEMORY.md'), 'utf8')).toBe('real index')
+  })
+
+  it('reports a late index.md after the MEMORY.md checkpoint without skipping it', async () => {
+    const { paths, db, memoryStore, store } = setupImport()
+    const dir = agentMemoryDir(paths, globalAgent)
+    writeFileSync(join(dir, 'MEMORY.md'), 'global index')
+    const first = await importLegacyAgentMemory({ paths, db })
+    expect(first).toMatchObject({ imported: 1, rejected: 0 })
+
+    writeFileSync(join(dir, 'index.md'), 'late legacy index topic')
+    const second = await importLegacyAgentMemory({ paths, db })
+    expect(second).toMatchObject({ imported: 0, skipped: 1, rejected: 1 })
+    expect(second.failures).toEqual([
+      {
+        agentId: 'global',
+        source: 'topic:index',
+        outcome: 'rejected',
+        reason: 'conflict'
+      }
+    ])
+    expect(await store.readMemoryIndex(globalAgent)).toBe('global index')
+    expect(
+      memoryStore.imported(
+        { ownerType: 'agent', ownerId: 'global' },
+        'legacy-agent-memory:topic:index'
+      )
+    ).toBeNull()
+  })
+
+  it('enforces UTF-8 byte bounds during reads and rejects oversized legacy files without checkpointing', async () => {
+    const { root, paths, db, memoryStore, store } = setupImport()
+    const bounded = join(root, 'bounded.md')
+    writeFileSync(bounded, 'éé')
+    expect(await readSafeAgentMemoryFile(bounded, { maxBytes: 4 })).toBe('éé')
+    await expect(readSafeAgentMemoryFile(bounded, { maxBytes: 3 })).rejects.toBeInstanceOf(
+      AgentMemoryFileTooLargeError
+    )
+    writeFileSync(bounded, 'ééa')
+    await expect(readSafeAgentMemoryFile(bounded, { maxBytes: 4 })).rejects.toBeInstanceOf(
+      AgentMemoryFileTooLargeError
+    )
+    expect(await readSafeAgentMemoryFile(bounded, { maxBytes: 5 })).toBe('ééa')
+
+    const dir = agentMemoryDir(paths, globalAgent)
+    writeFileSync(join(dir, 'large.md'), Buffer.alloc(AGENT_MEMORY_MAX_FILE_BYTES + 1, 0x61))
+    writeFileSync(join(dir, 'later.md'), 'later body')
+    const first = await importLegacyAgentMemory({ paths, db })
+    expect(first).toMatchObject({ imported: 1, missing: 1, rejected: 1, failed: 0 })
+    expect(first.failures).toEqual([
+      {
+        agentId: 'global',
+        source: 'topic:large',
+        outcome: 'rejected',
+        reason: 'too_large'
+      }
+    ])
+    expect(await store.readTopicMemory(globalAgent, 'later')).toBe('later body')
+    expect(await store.readTopicMemory(globalAgent, 'large')).toBeNull()
+    expect(
+      memoryStore.imported(
+        { ownerType: 'agent', ownerId: 'global' },
+        'legacy-agent-memory:topic:large'
+      )
+    ).toBeNull()
+
+    writeFileSync(join(dir, 'large.md'), 'large now ok')
+    const retry = await importLegacyAgentMemory({ paths, db })
+    expect(retry).toMatchObject({ imported: 1, skipped: 1, rejected: 0 })
+    expect(await store.readTopicMemory(globalAgent, 'large')).toBe('large now ok')
   })
 })

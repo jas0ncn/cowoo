@@ -805,4 +805,32 @@ describe('AgentGrowthStore', () => {
     expect(reverted.status).toBe('reverted')
     expect(await memoryStore.readTopicMemory(agent, 'notes')).toBe(appliedContent)
   })
+
+  it('rejects the reserved index key in memory topic growth lookups and writes', async () => {
+    const { store, memoryStore } = setupStore()
+    const agent = { id: 'a1', scope: 'project' as const, projectId: 'p1' }
+    await memoryStore.writeMemoryIndex(agent, 'index original')
+    for (const key of ['index', ' INDEX ', 'index.md']) {
+      await expect(
+        store.applyAssetChanges({
+          projectId: 'p1',
+          agentId: 'a1',
+          kind: 'distilled',
+          triggerSource: 'manual',
+          title: 'Invalid topic',
+          summary: 'Invalid topic',
+          revisions: [
+            {
+              assetKind: 'memory_topic',
+              assetKey: key,
+              operation: 'update',
+              beforeContent: 'index original',
+              afterContent: 'topic overwrite'
+            }
+          ]
+        })
+      ).rejects.toThrow(/Invalid memory topic name/)
+    }
+    expect(await memoryStore.readMemoryIndex(agent)).toBe('index original')
+  })
 })

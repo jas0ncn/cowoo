@@ -317,4 +317,256 @@ describe('AgentMemoryStore SQLite storage', () => {
     expect(replaced).toEqual({ written: 1, removed: 3 })
     expect(await store.listTopics(p1)).toEqual(['replaced'])
   })
+
+  it('rejects stale markdown restoration of forgotten topics and index without side effects', async () => {
+    const { db, store, p1 } = setupSqlite()
+    await store.writeMemoryIndex(p1, 'index original')
+    await store.writeTopicMemory(p1, 'old', 'secret forgotten body')
+    const topicBundle = await store.exportMarkdown(p1)
+    const indexBundle = {
+      version: 1 as const,
+      files: [{ key: 'index', content: 'index original' }]
+    }
+
+    await store.forgetTopicMemory(p1, 'old')
+    await store.forgetMemoryIndex(p1)
+    const before = {
+      events: db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n,
+      grants: db.prepare('SELECT count(*) AS n FROM memory_grants').get()?.n,
+      revisions: db.prepare('SELECT count(*) AS n FROM agent_asset_revisions').get()?.n,
+      memories: db.prepare('SELECT count(*) AS n FROM memories').get()?.n
+    }
+    const expectUnchanged = () => {
+      expect({
+        events: db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n,
+        grants: db.prepare('SELECT count(*) AS n FROM memory_grants').get()?.n,
+        revisions: db.prepare('SELECT count(*) AS n FROM agent_asset_revisions').get()?.n,
+        memories: db.prepare('SELECT count(*) AS n FROM memories').get()?.n
+      }).toEqual(before)
+    }
+
+    await expect(store.importMarkdown(p1, topicBundle)).rejects.toThrow('forbidden')
+    await expect(store.importMarkdown(p1, indexBundle)).rejects.toThrow('forbidden')
+    await expect(
+      store.importMarkdown(p1, {
+        version: 1,
+        files: [{ key: 'renamed', content: '  SECRET forgotten body ' }]
+      })
+    ).rejects.toThrow('forbidden')
+    await expect(
+      store.importMarkdown(
+        p1,
+        {
+          version: 1,
+          files: [{ key: 'old', content: 'secret forgotten body' }]
+        },
+        { source: 'manual' } as never
+      )
+    ).rejects.toThrow('forbidden')
+
+    expectUnchanged()
+    expect(await store.readTopicMemory(p1, 'old')).toBeNull()
+    expect(await store.readMemoryIndexSnapshot(p1)).toBeNull()
+    expect(await store.memoryEntryState(p1, 'old')).toBe('forgotten')
+    expect(await store.memoryEntryState(p1, 'index')).toBe('forgotten')
+    expect(
+      db.prepare("SELECT count(*) AS n FROM memory_fts WHERE memory_fts MATCH 'secret'").get()?.n
+    ).toBe(0)
+
+    await expect(store.writeTopicMemory(p1, 'old', 'secret forgotten body')).rejects.toThrow(
+      'forbidden'
+    )
+    await expect(store.writeTopicMemory(p1, 'old', 'brand new body')).rejects.toThrow('forbidden')
+    await expect(store.writeTopicMemory(p1, 'renamed', 'secret forgotten body')).rejects.toThrow(
+      'forbidden'
+    )
+    await expect(store.writeMemoryIndex(p1, 'index original')).rejects.toThrow('forbidden')
+    expectUnchanged()
+
+    await store.writeTopicMemory(p1, 'unrelated', 'brand new body')
+    expect(await store.readTopicMemory(p1, 'unrelated')).toBe('brand new body')
+    await store.writeTopicMemory(p1, 'old', 'fresh owner topic', { ownerEdit: true })
+    await store.writeMemoryIndex(p1, 'fresh owner index', { ownerEdit: true })
+    expect(await store.readTopicMemory(p1, 'old')).toBe('fresh owner topic')
+    expect(await store.readMemoryIndex(p1)).toBe('fresh owner index')
+  })
+
+  it('reserves the index across topic operations and aliases', async () => {
+    const { store, p1 } = setupSqlite()
+    await store.writeMemoryIndex(p1, 'index original')
+
+    for (const alias of ['index', 'INDEX', ' index ', 'Index']) {
+      await expect(store.writeTopicMemory(p1, alias, 'topic only')).rejects.toThrow()
+      await expect(store.readTopicMemory(p1, alias)).rejects.toThrow()
+      await expect(store.deleteTopicMemory(p1, alias)).rejects.toThrow()
+      await expect(store.restoreTopicMemory(p1, alias)).rejects.toThrow()
+      await expect(store.forgetTopicMemory(p1, alias)).rejects.toThrow()
+    }
+    await expect(store.memoryEntryState(p1, 'INDEX')).rejects.toThrow()
+    expect(() => store.isMemoryKeyForgotten(p1, ' index ')).toThrow()
+
+    expect(await store.readMemoryIndex(p1)).toBe('index original')
+    expect(await store.listTopics(p1)).toEqual([])
+    expect(await store.exportMarkdown(p1)).toEqual({
+      version: 1,
+      files: [{ key: 'index', content: 'index original' }]
+    })
+    expect(await store.forgetMemoryIndex(p1)).toBe(true)
+    expect(await store.readMemoryIndexSnapshot(p1)).toBeNull()
+    expect(await store.memoryEntryState(p1, 'index')).toBe('forgotten')
+  })
+
+  it('enforces expected revisions for stale writers and reports snapshots', async () => {
+    const { db, store, p1 } = setupSqlite()
+    await store.writeTopicMemory(p1, 'stale', 'v1')
+    const first = await store.readEntrySnapshot(p1, 'stale')
+    expect(first).toEqual({ content: 'v1', revision: 1, state: 'active' })
+    expect(await store.readEntrySnapshot(p1, 'missing')).toEqual({
+      content: null,
+      revision: null,
+      state: 'absent'
+    })
+
+    await store.writeTopicMemory(p1, 'stale', 'v2')
+    const eventsBefore = db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n
+    await expect(
+      store.writeTopicMemory(p1, 'stale', 'stale write', { expectedRevision: first.revision })
+    ).rejects.toThrow('conflict')
+    await expect(
+      store.writeTopicMemory(p1, 'stale', 'stale create', { expectedRevision: null })
+    ).rejects.toThrow('conflict')
+    expect(await store.readTopicMemory(p1, 'stale')).toBe('v2')
+    expect(db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n).toBe(eventsBefore)
+
+    const second = await store.readEntrySnapshot(p1, 'stale')
+    await store.writeTopicMemory(p1, 'stale', 'v3', { expectedRevision: second.revision })
+    expect(await store.readTopicMemory(p1, 'stale')).toBe('v3')
+    const current = await store.readEntrySnapshot(p1, 'stale')
+    await expect(store.deleteTopicMemory(p1, 'stale', { expectedRevision: 1 })).rejects.toThrow(
+      'conflict'
+    )
+    expect(await store.deleteTopicMemory(p1, 'stale', { expectedRevision: current.revision })).toBe(
+      true
+    )
+    const archived = await store.readEntrySnapshot(p1, 'stale')
+    expect(archived).toEqual({ content: null, revision: current.revision! + 1, state: 'archived' })
+    await expect(
+      store.restoreTopicMemory(p1, 'stale', { expectedRevision: current.revision })
+    ).rejects.toThrow('conflict')
+    expect(
+      await store.restoreTopicMemory(p1, 'stale', { expectedRevision: archived.revision })
+    ).toBe(true)
+  })
+
+  it('rolls back archive restores atomically when a later update fails', async () => {
+    const { db, store, p1 } = setupSqlite()
+    await store.writeTopicMemory(p1, 'restore', 'v1')
+    await store.deleteTopicMemory(p1, 'restore')
+    const before = {
+      content: db.prepare("SELECT data FROM memories WHERE entry_key='restore'").get()?.data,
+      events: db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n,
+      grants: db.prepare('SELECT count(*) AS n FROM memory_grants').get()?.n
+    }
+    db.exec(`CREATE TRIGGER fail_restore BEFORE UPDATE ON memories
+      WHEN OLD.status='archived' AND json_extract(NEW.data,'$.status')='active'
+      BEGIN SELECT RAISE(ABORT, 'restore failed'); END;`)
+    try {
+      await expect(store.writeTopicMemory(p1, 'restore', 'v2')).rejects.toThrow(/restore failed/)
+      expect(db.prepare("SELECT data FROM memories WHERE entry_key='restore'").get()?.data).toBe(
+        before.content
+      )
+      expect(db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n).toBe(before.events)
+      expect(db.prepare('SELECT count(*) AS n FROM memory_grants').get()?.n).toBe(before.grants)
+      expect(await store.readTopicMemory(p1, 'restore')).toBeNull()
+      expect(await store.memoryEntryState(p1, 'restore')).toBe('archived')
+    } finally {
+      db.exec('DROP TRIGGER fail_restore')
+    }
+    expect(await store.restoreTopicMemory(p1, 'restore')).toBe(true)
+    expect(await store.readTopicMemory(p1, 'restore')).toBe('v1')
+  })
+
+  it('imports markdown files atomically and cleans up replace mode atomically', async () => {
+    const { db, store, p1 } = setupSqlite()
+    const before = db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n
+    db.exec(`CREATE TRIGGER fail_second BEFORE INSERT ON memories
+      WHEN NEW.entry_key='second'
+      BEGIN SELECT RAISE(ABORT, 'second failed'); END;`)
+    try {
+      await expect(
+        store.importMarkdown(p1, {
+          version: 1,
+          files: [
+            { key: 'first', content: 'first body' },
+            { key: 'second', content: 'second body' }
+          ]
+        })
+      ).rejects.toThrow(/second failed/)
+      expect(await store.readTopicMemory(p1, 'first')).toBeNull()
+      expect(await store.readTopicMemory(p1, 'second')).toBeNull()
+      expect(db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n).toBe(before)
+    } finally {
+      db.exec('DROP TRIGGER fail_second')
+    }
+
+    await store.writeTopicMemory(p1, 'keep', 'keep body')
+    await store.writeTopicMemory(p1, 'drop', 'drop body')
+    const cleanupBefore = {
+      keep: await store.readTopicMemory(p1, 'keep'),
+      drop: await store.readTopicMemory(p1, 'drop'),
+      events: db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n,
+      grants: db.prepare('SELECT count(*) AS n FROM memory_grants').get()?.n
+    }
+    db.exec(`CREATE TRIGGER fail_archive BEFORE UPDATE ON memories
+      WHEN OLD.entry_key='drop' AND json_extract(NEW.data,'$.status')='archived'
+      BEGIN SELECT RAISE(ABORT, 'archive failed'); END;`)
+    try {
+      await expect(
+        store.importMarkdown(
+          p1,
+          {
+            version: 1,
+            files: [
+              { key: 'keep', content: 'keep updated' },
+              { key: 'written', content: 'written body' }
+            ]
+          },
+          { replace: true }
+        )
+      ).rejects.toThrow(/archive failed/)
+      expect(await store.readTopicMemory(p1, 'keep')).toBe(cleanupBefore.keep)
+      expect(await store.readTopicMemory(p1, 'drop')).toBe(cleanupBefore.drop)
+      expect(await store.readTopicMemory(p1, 'written')).toBeNull()
+      expect(db.prepare('SELECT count(*) AS n FROM memory_events').get()?.n).toBe(
+        cleanupBefore.events
+      )
+      expect(db.prepare('SELECT count(*) AS n FROM memory_grants').get()?.n).toBe(
+        cleanupBefore.grants
+      )
+    } finally {
+      db.exec('DROP TRIGGER fail_archive')
+    }
+
+    const result = await store.importMarkdown(
+      p1,
+      { version: 1, files: [{ key: 'written', content: 'written body' }] },
+      { replace: true }
+    )
+    expect(result).toEqual({ written: 1, removed: 2 })
+    expect(await store.listTopics(p1)).toEqual(['written'])
+  })
+
+  it('lists many topic names from metadata paging and bounds export before reading extra bodies', async () => {
+    const { store, p1 } = setupSqlite()
+    for (let index = 0; index < 75; index++) {
+      await store.writeTopicMemory(p1, `topic-${String(index).padStart(2, '0')}`, `body-${index}`)
+    }
+    const topics = await store.listTopics(p1)
+    expect(topics).toHaveLength(75)
+    expect(topics[0]).toBe('topic-00')
+    expect(topics.at(-1)).toBe('topic-74')
+    await expect(store.exportMarkdown(p1, { maxFiles: 10 })).rejects.toThrow(/file limit/)
+    const exported = await store.exportMarkdown(p1)
+    expect(exported.files).toHaveLength(75)
+  })
 })
