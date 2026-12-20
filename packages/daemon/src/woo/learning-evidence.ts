@@ -31,7 +31,7 @@ export function ownerMessage(db: DatabaseSync, messageId: string) {
     author: 'user',
     trust: 'owner',
     ...(threadId === WOO_THREAD_ID ? {} : { projectId: String(row.project_id) }),
-    scene: threadId + ':' + new Date(at).toISOString().slice(0, 10)
+    scene: threadId === WOO_THREAD_ID ? 'woo:' + new Date(at).toLocaleDateString('en-CA') : threadId
   }
   return { text, evidence }
 }

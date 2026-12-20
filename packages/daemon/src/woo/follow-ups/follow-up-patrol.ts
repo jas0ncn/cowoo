@@ -66,6 +66,7 @@ export interface FollowUpPatrolDeps {
   /** Current database sequence upper bound; frozen at the start of a check. */
   readonly upperBound: () => number
   readonly changes: WorkChangeReader
+  readonly observe?: (changes: readonly WorkChange[]) => void
   readonly reviewer: PatrolReviewer
   readonly isReportCurrent?: (report: FollowUpReport) => boolean
   readonly now: () => number
@@ -143,6 +144,7 @@ export class FollowUpPatrol {
   private async computeWakeAt(settings: PatrolSettings, state: FollowUpState): Promise<number> {
     const times = [computeNextCronRun(settings.schedule, state.checkedAt ?? state.enabledAt)]
     if (state.failure) return state.failure.nextRetryAt
+    if (state.learningRetry && this.deps.observe) times.push(state.learningRetry.retryAt)
     if (
       Object.values(state.reports).some(
         (r) => !r.handledAt && this.deps.isReportCurrent?.(r) !== false
@@ -194,6 +196,25 @@ export class FollowUpPatrol {
     return fresh
   }
 
+  private async learn(range: FollowUpRange, changes?: readonly WorkChange[]) {
+    if (!this.deps.observe) return undefined
+    const through = Math.min(range.after + BATCH_SIZE, range.through)
+    if (range.after === range.through) changes = []
+    try {
+      if (!changes) {
+        const page = await this.deps.changes.readPage({ after: range.after, through })
+        if (page.nextAfter <= range.after || page.nextAfter > through)
+          throw Error('Invalid learning cursor')
+        this.deps.observe(page.changes)
+        if (page.nextAfter < range.through)
+          return { after: page.nextAfter, through: range.through, retryAt: this.deps.now() }
+      } else this.deps.observe(changes)
+      return undefined
+    } catch {
+      return { ...range, retryAt: this.deps.now() + RETRY_BASE_MS }
+    }
+  }
+
   private async run(): Promise<FollowUpRunRecord | null> {
     const settings = await this.deps.settings()
     if (!settings.enabled) return null
@@ -201,6 +222,12 @@ export class FollowUpPatrol {
     const now = this.deps.now()
     if (state.failure && state.failure.nextRetryAt > now) return null
 
+    if (this.deps.observe && state.learningRetry && state.learningRetry.retryAt <= now) {
+      await this.deps.storage.save({
+        ...state,
+        learningRetry: await this.learn(state.learningRetry)
+      })
+    }
     let due = (await this.deps.readFollowUps()).filter(
       (i) =>
         i.dueAt !== null &&
@@ -297,6 +324,9 @@ export class FollowUpPatrol {
 
       // Progress moves only after actions and file writes are done.
       const latest = await this.load()
+      const learningRetry = latest.learningRetry
+        ? { ...latest.learningRetry, through: range.through }
+        : await this.learn(range, changes)
       const handledDue = { ...latest.handledDue }
       for (const item of due) {
         const waiting = (latest.replyDeadlines[item.id] ?? 0) > now
@@ -306,6 +336,7 @@ export class FollowUpPatrol {
       for (const r of pendingReports) reports[r.id] = { ...r, handledAt: now }
       await this.deps.storage.save({
         ...latest,
+        learningRetry,
         checkedThrough: range.through,
         checkedAt: now,
         batch: undefined,

@@ -179,3 +179,45 @@ it('checkpoints bounded batches and reuses a notification ID only on retry', asy
   expect(ids[1]).toBe(ids[2])
   expect(new Set(ids).size).toBe(3)
 })
+
+it('retries the frozen learning range without replaying delivery or observing disabled patrols', async () => {
+  const storage = new InMemoryFollowUpStateStorage()
+  let now = local(2026, 3, 1, 10),
+    enabled = true,
+    deliveries = 0,
+    attempts = 0
+  const patrol = new FollowUpPatrol({
+    storage,
+    settings: async () => ({ enabled, schedule: '0 9 * * *' }),
+    now: () => now,
+    upperBound: () => 5,
+    readFollowUps: async () => [],
+    changes: {
+      async readPage(range) {
+        expect(range).toEqual({ after: 0, through: 5 })
+        return { changes: [{ ref: 'x', projectId: 'a' }], nextAfter: 5, done: true }
+      }
+    },
+    reviewer: {
+      async review() {
+        deliveries++
+        return { summary: 'done' }
+      }
+    },
+    observe: () => {
+      if (++attempts === 1) throw Error('retry')
+    }
+  })
+  await patrol.requestCheck()
+  await patrol.tick()
+  expect((await storage.load())?.learningRetry?.after).toBe(0)
+  enabled = false
+  now += 300001
+  await patrol.tick()
+  expect(attempts).toBe(1)
+  enabled = true
+  await patrol.tick()
+  expect(attempts).toBe(2)
+  expect(deliveries).toBe(1)
+  expect((await storage.load())?.learningRetry).toBeUndefined()
+})

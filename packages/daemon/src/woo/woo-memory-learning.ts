@@ -1,3 +1,4 @@
+import { candidateStatement } from './candidate-observations.js'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   MemoryCorrectSchema,
@@ -69,27 +70,16 @@ export class WooMemoryLearning {
     const intent = learningIntent(current.text, content)
     if (intent === 'reject') return ignored('unsupported_or_temporary')
     const evidence = this.evidence(current, content, messageIds)
-    const key = keyFor(content)
-    const existing = this.store.list(editor, { key, status: 'candidate' }).items[0]
-    if (existing) {
-      if (
-        this.store
-          .explain(editor, existing.id)
-          .evidence.some((e) => e.messageId === current.evidence.messageId)
-      )
-        return ignored('duplicate')
-      if (intent === 'explicit') return ignored('confirm_existing_candidate')
-      return this.store.apply(woo, operationId, {
-        action: 'update',
-        id: existing.id,
-        revision: existing.revision,
-        evidence
-      })
+    if (intent === 'candidate') {
+      return this.observe({ operationId, draft, messageIds: [current.evidence.messageId] })
     }
+    const key = keyFor(content)
+    if (this.store.list(editor, { key, status: 'candidate' }).items.length)
+      return ignored('confirm_existing_candidate')
     const receipt = this.store.apply(woo, operationId, {
       action: 'create',
-      candidate: intent === 'candidate',
-      source: intent === 'explicit' ? 'explicit' : 'inferred',
+      candidate: false,
+      source: 'explicit',
       draft: {
         content,
         title: titleFor(content),
@@ -118,20 +108,26 @@ export class WooMemoryLearning {
       return ignored('not_eligible')
     const m = ownerMessage(this.db, messageIds[0]!)
     if (
-      sensitiveFact(m.text) ||
+      !candidateStatement(m.text, content) ||
       learningIntent(m.text, content) === 'reject' ||
       profileIntent(m.text)
     )
       return ignored('not_eligible')
     checkLegacyCutoff(this.db, content, m.evidence.at)
     const key = keyFor(content)
-    if (this.store.list(editor, { key }).items.length) return ignored('duplicate')
+    if (
+      this.store.list(editor, { key }).items.length ||
+      this.store.list(editor, { key, status: 'archived' }).items.length
+    )
+      return ignored('duplicate')
     const existing = this.store.list(editor, { key, status: 'candidate' }).items[0]
     if (
       existing &&
-      this.store
-        .explain(editor, existing.id)
-        .evidence.some((e) => e.messageId === m.evidence.messageId)
+      this.db
+        .prepare(
+          `SELECT 1 FROM memory_evidence WHERE memory_id=? AND (message_id=? OR json_extract(data,'$.scene')=?) LIMIT 1`
+        )
+        .get(existing.id, m.evidence.messageId, m.evidence.scene)
     )
       return ignored('duplicate')
     const evidence = [m.evidence]

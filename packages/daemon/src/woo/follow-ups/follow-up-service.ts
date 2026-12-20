@@ -1,3 +1,6 @@
+import { MemoryStore } from '../../memory/memory-store.js'
+import { CandidateObservations } from '../candidate-observations.js'
+import { WooMemoryLearning } from '../woo-memory-learning.js'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { wooPrivateDir, type CowooPaths } from '../../paths/cowoo-paths.js'
@@ -26,6 +29,7 @@ export interface FollowUpServiceDeps {
   readonly followUps: PlanStore
   readonly runner: PatrolTurnRunner
   readonly now?: () => number
+  readonly observations?: CandidateObservations
   readonly storage?: FollowUpStateStorage
 }
 
@@ -42,6 +46,15 @@ export class FollowUpService {
     this.now = deps.now ?? (() => Date.now())
     const isReportCurrent = ({ wooRequestId }: { wooRequestId?: string }) =>
       !wooRequestId || !getWooWorkReplacement(deps.db, wooRequestId)
+    const store = new MemoryStore(deps.db, this.now)
+    const observations =
+      deps.observations ??
+      new CandidateObservations(
+        deps.db,
+        store,
+        new WooMemoryLearning(deps.db, store, this.now),
+        this.now
+      )
     this.patrol = new FollowUpPatrol({
       storage:
         deps.storage ??
@@ -50,6 +63,7 @@ export class FollowUpService {
       readFollowUps: createFollowUpsReader(deps.followUps),
       upperBound: readUpperBound(deps.db),
       changes: createWorkChangeReader(deps.db),
+      observe: (changes) => observations.review(changes),
       isReportCurrent,
       reviewer: createPatrolReviewer(
         deps.runner,

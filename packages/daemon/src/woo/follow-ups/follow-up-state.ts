@@ -36,6 +36,7 @@ export interface FollowUpState {
   readonly checkedAt: number | null
   /** Frozen range of an interrupted run; reused on retry so nothing falls between ranges. */
   readonly pending: FollowUpRange | null
+  readonly learningRetry?: FollowUpRange & { retryAt: number }
   readonly batch?: { notificationId: string; dueKeys: string[]; reportIds: string[] }
   readonly failure: {
     readonly attempts: number
