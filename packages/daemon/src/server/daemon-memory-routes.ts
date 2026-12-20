@@ -32,7 +32,7 @@ import { buildAgentPolicyEvalContext } from './daemon-cli-context-routes.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { scrubForgottenMemoryGrowthRevisions } from '../agents/agent-growth-forgetting.js'
 
-type Actor = Exclude<MemoryWriter, { role: 'patrol' }>
+type Actor = Exclude<MemoryWriter, { role: 'patrol' | 'woo' }> | { role: 'woo'; allProjects: true }
 const desktop = { role: 'desktop', subject: localOwner } as const
 type Deps = {
   db: DatabaseSync
@@ -60,7 +60,7 @@ function actorFor(c: Context, db: DatabaseSync, capability: MemoryCapability): A
     throw new MemoryError('forbidden')
   if (ctx.wooRole === 'owner') {
     ownerRequest(db, ctx.caller.sourceMessageId)
-    return { role: 'woo' }
+    return { role: 'woo', allProjects: true }
   }
   const { agentId, projectId } = ctx.caller
   if (

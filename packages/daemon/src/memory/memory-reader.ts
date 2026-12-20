@@ -13,7 +13,7 @@ export const localOwner = { ownerType: 'user', ownerId: 'local' } as const
 // Construct only from authenticated daemon context. No wire schema accepts a reader.
 export type MemoryReader =
   | { role: 'desktop'; subject: MemorySubject }
-  | { role: 'woo'; projectId?: string }
+  | { role: 'woo'; projectId?: string; allProjects?: true }
   | { role: 'agent'; agentId: string; projectId: string }
   | { role: 'denied' }
 
@@ -34,6 +34,26 @@ export function validAgent(db: DatabaseSync, agentId: string, projectId?: string
  SELECT 1 FROM project_global_agents WHERE agent_id=agents.id AND project_id=?)))`)
     .get(agentId, projectId ?? null, projectId ?? null)
 }
+
+// Only the authenticated Woo owner can union project audiences. Use before ranking or paging.
+export const ownerVisibilitySql = `
+  m.status='active'
+  AND (m.project_id IS NULL OR EXISTS(
+    SELECT 1 FROM projects p WHERE p.id=m.project_id AND p.archived_at IS NULL
+  ))
+  AND ((m.owner_type='user' AND m.owner_id='local') OR (
+    m.owner_type='agent' AND EXISTS(
+      SELECT 1 FROM agents a WHERE a.id=m.owner_id AND a.archived_at IS NULL
+      AND (a.project_id IS m.project_id OR (a.project_id IS NULL AND EXISTS(
+        SELECT 1 FROM project_global_agents l WHERE l.agent_id=a.id AND l.project_id=m.project_id
+      )))
+    ) AND EXISTS(
+      SELECT 1 FROM memory_grants g WHERE g.memory_id=m.id
+      AND (g.target='' OR ((m.project_id IS NULL OR m.project_id=g.target) AND EXISTS(
+        SELECT 1 FROM projects p WHERE p.id=g.target AND p.archived_at IS NULL
+      )))
+    )
+  ))`
 
 export class MemoryReaderStore {
   constructor(
@@ -82,7 +102,10 @@ export class MemoryReaderStore {
       args.push(q.status)
     }
     if (actor.role === 'desktop') filters.push('own')
-    else {
+    else if (actor.role === 'woo' && actor.allProjects && !project) {
+      filters.push(ownerVisibilitySql, '(m.expires_at IS NULL OR m.expires_at>?)')
+      args.push(this.now())
+    } else {
       filters.push(
         '(m.project_id IS NULL OR m.project_id=?)',
         '(m.expires_at IS NULL OR m.expires_at>?)'

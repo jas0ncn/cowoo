@@ -64,6 +64,10 @@ function failClosed(
   }
 
   if (options.clearRecord) {
+    const tracked = context.sessions[context.audienceKey]
+    if (tracked) context.rejectedSessionIds.add(tracked.nativeSessionId)
+    if (context.input.forkHandle)
+      context.rejectedSessionIds.add(context.input.forkHandle.nativeSessionId)
     delete context.sessions[context.audienceKey]
   }
 
@@ -161,7 +165,10 @@ async function resolveTrackedRecord(
   }
 
   if (record.transport !== input.agent.transport || record.engine !== input.agent.engine) {
-    failClosed(context, 'engine_changed', { floor: false, clearRecord: true })
+    failClosed(context, 'engine_changed', {
+      floor: record.exposures.length > 0 || recordHasPrivateProfileContent(record),
+      clearRecord: true
+    })
     await persistPolicyState(context)
     return
   }

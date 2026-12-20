@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { MemoryView } from '@cowoo/shared'
-import type { MemoryReaderStore } from './memory-reader.js'
+import { ownerVisibilitySql, type MemoryReaderStore } from './memory-reader.js'
 import type { MemoryExposureContext } from './memory-context-types.js'
 
 export const MAX_OWNER_MEMORY_CANDIDATES = 256
@@ -73,30 +73,8 @@ function queryCandidateRows(
       (${clauses.score}) AS score,
       m.updated_at AS updatedAt
     FROM memories m
-    WHERE m.status = 'active'
+    WHERE ${ownerVisibilitySql}
       AND (m.expires_at IS NULL OR m.expires_at > ?)
-      AND (
-        (
-          m.project_id IS NULL AND (
-            (m.owner_type = 'user' AND m.owner_id = 'local')
-            OR EXISTS (SELECT 1 FROM memory_grants g WHERE g.memory_id = m.id)
-          )
-        )
-        OR (
-          m.project_id IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM projects p
-            WHERE p.id = m.project_id AND p.archived_at IS NULL
-          )
-          AND (
-            (m.owner_type = 'user' AND m.owner_id = 'local')
-            OR EXISTS (
-              SELECT 1 FROM memory_grants g
-              WHERE g.memory_id = m.id AND (g.target = '' OR g.target = m.project_id)
-            )
-          )
-        )
-      )
       AND (
         ${clauses.match}
         OR (m.owner_type = 'user' AND m.owner_id = 'local' AND m.pinned = 1)
