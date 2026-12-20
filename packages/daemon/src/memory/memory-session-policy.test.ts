@@ -10,6 +10,7 @@ import {
   InMemoryMemorySessionStateStore,
   MAX_TRACKED_MEMORY_EXPOSURES,
   recordTurnNativeSession,
+  recordTurnNativeSessionOutcome,
   resolveMemorySessionPolicy,
   type MemorySessionStateStore
 } from './memory-session-policy.js'
@@ -322,6 +323,113 @@ describe('memory session policy review regressions', () => {
     expect(overflow.forkAllowed).toBe(false)
     expect(overflow.replayFloor).not.toBeNull()
     expect(overflow.invalidationReason).toBe('exposure_limit')
+  })
+
+  it('D6 does not mark a failed session write committed, retries, and distinguishes no-op', async () => {
+    const inner = new InMemoryMemorySessionStateStore()
+    const note = agentNote('recovered-note')
+    await resolveMemorySessionPolicy(
+      projectPolicyInput(inner, { turnKey: 'initial', exposures: [] })
+    )
+    expect(await recordTurnNativeSessionOutcome('initial', 'session')).toBe('recorded')
+    const beforeRetry = await inner.read('thread-1', 'local')
+    const failures = { active: true, writes: 0 }
+    const wrapped: MemorySessionStateStore = {
+      read: (threadId, agentId) => inner.read(threadId, agentId),
+      readState: (threadId, agentId) => inner.readState(threadId, agentId),
+      write: async (threadId, agentId, state) => {
+        failures.writes++
+        if (failures.active) {
+          throw new Error('disk full')
+        }
+
+        await inner.write(threadId, agentId, state)
+      }
+    }
+    await resolveMemorySessionPolicy(
+      projectPolicyInput(wrapped, {
+        turnKey: 'recovered',
+        legacyResumeHandle: handle('session'),
+        exposures: [{ id: note.id, revision: note.revision }]
+      })
+    )
+    expect(await recordTurnNativeSessionOutcome('recovered', 'session')).toBe('failed')
+    expect(await inner.read('thread-1', 'local')).toEqual(beforeRetry)
+    failures.active = false
+    expect(await recordTurnNativeSessionOutcome('recovered', 'session')).toBe('recorded')
+    const writesAfterRecovery = failures.writes
+    expect(await recordTurnNativeSessionOutcome('recovered', 'session')).toBe('unchanged')
+    expect(failures.writes).toBe(writesAfterRecovery)
+    expect(await recordTurnNativeSessionOutcome('missing', 'session')).toBe('skipped')
+    f.store.apply(f.local, 'recovered-forget', {
+      action: 'forget',
+      id: note.id,
+      revision: note.revision
+    })
+    const invalidated = await resolveMemorySessionPolicy(
+      projectPolicyInput(inner, {
+        turnKey: 'after',
+        legacyResumeHandle: handle('session')
+      })
+    )
+    expect(invalidated.resumeHandle).toBeUndefined()
+    expect(invalidated.forkAllowed).toBe(false)
+    expect(invalidated.replayFloor).not.toBeNull()
+  })
+
+  it('D6 fails closed after lost exposure tracking and preserves unrelated audience records', async () => {
+    const inner = new InMemoryMemorySessionStateStore()
+    const note = agentNote('lost-note')
+    await resolveMemorySessionPolicy(
+      projectPolicyInput(inner, { turnKey: 'initial', exposures: [] })
+    )
+    expect(await recordTurnNativeSession('initial', 'session')).toBe(true)
+    const existing = (await inner.read('thread-1', 'local'))!
+    await inner.write('thread-1', 'local', {
+      ...existing,
+      sessions: {
+        ...existing.sessions,
+        'external-collaborator:a:local': {
+          nativeSessionId: 'other-session',
+          transport: 'codex-app-server',
+          engine: 'codex',
+          audienceKey: 'external-collaborator:a:local',
+          memoryEpoch: 0,
+          exposures: [],
+          profileVersion: null,
+          committedAt: 1
+        }
+      }
+    })
+    const failing: MemorySessionStateStore = {
+      read: (threadId, agentId) => inner.read(threadId, agentId),
+      readState: (threadId, agentId) => inner.readState(threadId, agentId),
+      write: async () => {
+        throw new Error('disk full')
+      }
+    }
+    await resolveMemorySessionPolicy(
+      projectPolicyInput(failing, {
+        turnKey: 'lost',
+        legacyResumeHandle: handle('session'),
+        exposures: [{ id: note.id, revision: note.revision }]
+      })
+    )
+    expect(await recordTurnNativeSessionOutcome('lost', 'session')).toBe('failed')
+    f.store.apply(f.local, 'lost-forget', {
+      action: 'forget',
+      id: note.id,
+      revision: note.revision
+    })
+    const reset = await resolveMemorySessionPolicy(
+      projectPolicyInput(inner, { legacyResumeHandle: handle('session') })
+    )
+    expect(reset.resumeHandle).toBeUndefined()
+    expect(reset.forkAllowed).toBe(false)
+    expect(reset.replayFloor).not.toBeNull()
+    const state = (await inner.read('thread-1', 'local'))!
+    expect(state.sessions['project-agent:a:local']).toBeUndefined()
+    expect(state.sessions['external-collaborator:a:local']?.nativeSessionId).toBe('other-session')
   })
 
   it('D2 fails closed when the sidecar disappears after tracking a session', async () => {

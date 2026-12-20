@@ -17,6 +17,10 @@ import {
   replayFloorFor
 } from './memory-session-rules.js'
 import {
+  clearMemorySessionTrackingFailed,
+  hasMemorySessionTrackingFailed
+} from './memory-session-tracking.js'
+import {
   readMemorySessionState,
   validMemorySessionRecord,
   type MemoryExposureRecord,
@@ -254,8 +258,34 @@ async function resolveNoRecord(context: PolicyContext): Promise<void> {
   context.lineageExposures = exposureRecords(input.exposures)
 }
 
+async function resetFailedTracking(context: PolicyContext): Promise<void> {
+  const { input } = context
+  const read = await readMemorySessionState(input.stateStore, input.threadId, input.agentId)
+  if (read.kind === 'damaged' || read.kind === 'unreadable') {
+    context.replayFloor = replayFloorFor(input.db, input.threadId, null, context.nowMs)
+    context.persistFailed = true
+    failClosed(context, 'session_state_unavailable', { floor: false, clearRecord: false })
+    return
+  }
+
+  if (read.kind === 'ok' && read.state) {
+    context.sessions = { ...read.state.sessions }
+    context.replayFloor = read.state.replayFloor
+  }
+
+  failClosed(context, 'session_state_unavailable', { floor: true, clearRecord: true })
+  if (await persistPolicyState(context)) {
+    clearMemorySessionTrackingFailed(input.threadId, input.agentId, context.audienceKey)
+  }
+}
+
 async function evaluatePolicy(context: PolicyContext): Promise<void> {
   const { input } = context
+  if (hasMemorySessionTrackingFailed(input.threadId, input.agentId, context.audienceKey)) {
+    await resetFailedTracking(context)
+    return
+  }
+
   const read = await readMemorySessionState(input.stateStore, input.threadId, input.agentId)
   if (read.kind === 'damaged' || read.kind === 'unreadable') {
     context.replayFloor = replayFloorFor(input.db, input.threadId, null, context.nowMs)
@@ -339,9 +369,6 @@ export async function evaluateMemorySessionPolicy(
   return {
     decision,
     pendingExposures,
-    commitSession:
-      input.audience.kind !== 'unknown-external' &&
-      !context.persistFailed &&
-      context.invalidationReason !== 'session_state_unavailable'
+    commitSession: input.audience.kind !== 'unknown-external' && !context.persistFailed
   }
 }

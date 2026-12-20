@@ -1088,6 +1088,112 @@ describe('unified memory recall and native session isolation', () => {
     }
   })
 
+  it('D6 aborts before engine invocation when resumed session tracking fails and blocks stale branches', async () => {
+    const { captured, attachWorld } = installFakeEngines()
+    const inner = new InMemoryMemorySessionStateStore()
+    let failWrites = false
+    const stateStore: MemorySessionStateStore = {
+      read: (threadId, agentId) => inner.read(threadId, agentId),
+      readState: (threadId, agentId) => inner.readState(threadId, agentId),
+      write: async (threadId, agentId, state) => {
+        if (failWrites) {
+          throw new Error('disk full')
+        }
+
+        await inner.write(threadId, agentId, state)
+      },
+      copyBranchState: (source, destination) =>
+        inner.copyBranchState?.(source, destination) ?? Promise.resolve()
+    }
+    const world = createWorld(undefined, { stateStore })
+    attachWorld(world)
+    try {
+      const project = world.repository.createProjectWithManager({
+        name: 'ResumeFailure',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      })
+      const agent = world.repository.createAgent(
+        CreateAgentInputSchema.parse({
+          scope: 'project',
+          projectId: project.project.id,
+          name: 'Resume Worker',
+          engine: 'claude'
+        })
+      )
+      addAgentMemory(
+        world,
+        agent,
+        project.project.id,
+        'resume-failure-note',
+        'Release checklist note',
+        'D6_FAILURE_SECRET release',
+        { projectId: project.project.id }
+      )
+      const thread = world.repository.createThread({
+        projectId: project.project.id,
+        workspaceMode: 'local'
+      })
+      await sendProject(world, thread.id, agent, 'Say hello')
+      expect(captured['claude-sdk']).toHaveLength(1)
+      expect(captured['claude-sdk'][0]!.resumeHandle).toBeUndefined()
+      failWrites = true
+      const failed = world.runner.sendUserMessage({
+        threadId: thread.id,
+        targetAgentId: agent.id,
+        content: `<mention>@${agent.name}</mention> Review release`
+      }).agentMessage!
+      await vi.waitFor(() => {
+        const message = world.runner
+          .listThreadMessages(thread.id)
+          .find((item) => item.id === failed.id)
+        expect(message?.status).toBe('error')
+      })
+      expect(captured['claude-sdk']).toHaveLength(1)
+
+      const anchor = {
+        ...createStreamingAgentMessage(thread.id, agent.id, Date.now()),
+        status: 'done' as const,
+        turnAnchor: false,
+        content: 'Old answer D6_FAILURE_SECRET'
+      }
+      insertMessageRow(world.db, anchor)
+      world.db
+        .prepare(
+          "UPDATE messages SET native_turn_id = 'd6-turn', checkpoint_sid = 'claude-session-1', checkpoint_engine = 'claude' WHERE id = ?"
+        )
+        .run(anchor.id)
+      const branch = (await world.repository.branchThread(thread.id, anchor.id))!
+      failWrites = false
+      await sendProject(world, branch.id, agent, 'Say hello')
+      const child = captured['claude-sdk'].at(-1)!
+      expect(child.resumeHandle).toBeUndefined()
+      expect(child.forkSession).toBeFalsy()
+      expect(child.forkAt).toBeUndefined()
+      expect(child.systemContext).not.toContain('D6_FAILURE_SECRET')
+
+      await sendProject(world, thread.id, agent, 'Say hello')
+      const recovered = captured['claude-sdk'].at(-1)!
+      expect(recovered.resumeHandle).toBeUndefined()
+      expect(recovered.forkSession).toBeFalsy()
+      expect(recovered.systemContext).not.toContain('D6_FAILURE_SECRET')
+      const recoveredSession = (
+        world.db
+          .prepare(
+            'SELECT native_session_id FROM thread_agent_sessions WHERE thread_id = ? AND agent_id = ?'
+          )
+          .get(thread.id, agent.id) as { native_session_id: string } | undefined
+      )?.native_session_id
+      expect(recoveredSession).toBeTruthy()
+      expect(recoveredSession).not.toBe('claude-session-1')
+
+      await sendProject(world, thread.id, agent, 'Say hello')
+      expect(captured['claude-sdk'].at(-1)?.resumeHandle?.nativeSessionId).toBe(recoveredSession)
+    } finally {
+      await world.close()
+    }
+  }, 20000)
+
   it('D exposes an imported pinned legacy MEMORY.md index through the B SQLite facade', async () => {
     const { captured, attachWorld } = installFakeEngines()
     const world = createWorld()

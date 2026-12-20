@@ -12,6 +12,7 @@ import {
   copyBranchSessionState,
   type MemorySessionStateStore
 } from '../../memory/memory-session-state-store.js'
+import { threadHasMemorySessionTrackingFailed } from '../../memory/memory-session-tracking.js'
 
 interface BranchMessageRow {
   readonly id: string
@@ -239,8 +240,11 @@ export async function branchThreadFromMessage(
     )
   }
 
-  const stateStore = memorySessionState ?? new FileMemorySessionStateStore(paths)
-  await copyBranchSessionState(stateStore, sourceThreadId, newThreadId).catch(() => undefined)
+  if (!threadHasMemorySessionTrackingFailed(sourceThreadId)) {
+    const stateStore = memorySessionState ?? new FileMemorySessionStateStore(paths)
+    await copyBranchSessionState(stateStore, sourceThreadId, newThreadId).catch(() => undefined)
+  }
+
   const created = db
     .prepare('SELECT * FROM threads WHERE id = ?')
     .get(newThreadId) as unknown as ThreadRow
