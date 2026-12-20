@@ -21,7 +21,7 @@ export async function readTurnProfile(
   const preferences = policy.allowStructuredPreferences ? readWooPreferences(db) : null
   const personal = preferences ? wooPreferenceContext(db) : null
   const structuredVersion = preferences ? `prefs:${preferences.revision}` : 'prefs:-'
-  const profileVersion = ownerSession ? `${structuredVersion}|profile:${'absent'}` : null
+  const profileVersion = ownerSession ? `${structuredVersion}|profile:absent` : null
   const profileFingerprint = ownerSession
     ? buildMemoryProfileFingerprint({
         structured: preferences?.preferences ?? null,

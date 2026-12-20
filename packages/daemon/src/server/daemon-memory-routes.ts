@@ -14,11 +14,11 @@ import {
   type MemoryView,
   type MemoryCapability
 } from '@cowoo/shared'
-import { MemoryError, localOwner, validProject, validAgent } from '../memory/memory-reader.js'
-import { MemoryStore, type MemoryWriter } from '../memory/memory-store.js'
+import { MemoryError } from '../memory/memory-reader.js'
+import { MemoryStore } from '../memory/memory-store.js'
 import { MemorySharing } from '../memory/memory-sharing.js'
 import { CandidateObservations } from '../woo/candidate-observations.js'
-import { WooMemoryLearning } from '../woo/woo-memory-learning.js'
+import { ownerFactKey, WooMemoryLearning } from '../woo/woo-memory-learning.js'
 import { ProfileCorrections } from '../woo/profile-corrections.js'
 import { normalizeFact, ownerRequest } from '../woo/learning-evidence.js'
 import { readWooPreferences } from '../woo/woo-preferences.js'
@@ -29,12 +29,9 @@ import {
   TOPIC_SLUG_PATTERN
 } from '../agents/agent-memory-store.js'
 import type { ProjectRepository } from '../db/project-repository.js'
-import { evaluateAgentRouteAccess, matchAgentRoutePolicy } from '../auth/agent-route-policy.js'
-import { buildAgentPolicyEvalContext } from './daemon-cli-context-routes.js'
+import { actorFor, desktop, type Actor } from './daemon-memory-actor.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 
-type Actor = Exclude<MemoryWriter, { role: 'patrol' | 'woo' }> | { role: 'woo'; allProjects: true }
-const desktop = { role: 'desktop', subject: localOwner } as const
 type Deps = {
   db: DatabaseSync
   repository: Pick<ProjectRepository, 'getAgentById'>
@@ -45,35 +42,6 @@ type Deps = {
   importReport?: MemoryRuntime['importReport']
   learning?: WooMemoryLearning
   observations?: CandidateObservations
-}
-
-function actorFor(c: Context, db: DatabaseSync, capability: MemoryCapability): Actor {
-  const principal = c.get('principal')
-  if (!principal) throw new MemoryError('forbidden')
-  if (principal.kind === 'master') {
-    if (capability === 'profile.update') throw new MemoryError('forbidden')
-    return desktop
-  }
-  const matched = matchAgentRoutePolicy(c.req.method, c.req.path)
-  const ctx = buildAgentPolicyEvalContext({ db }, principal.grant)
-  if (
-    !matched ||
-    matched.policy.capabilityId !== capability ||
-    !evaluateAgentRouteAccess(matched.policy, ctx).allowed
-  )
-    throw new MemoryError('forbidden')
-  if (ctx.wooRole === 'owner') {
-    ownerRequest(db, ctx.caller.sourceMessageId)
-    return { role: 'woo', allProjects: true }
-  }
-  const { agentId, projectId } = ctx.caller
-  if (
-    agentId === WOO_AGENT_ID ||
-    !validProject(db, projectId) ||
-    !validAgent(db, agentId, projectId)
-  )
-    throw new MemoryError('forbidden')
-  return { role: 'agent', agentId, projectId }
 }
 
 function fail(c: Context, error: unknown) {
@@ -159,7 +127,17 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
           throw new MemoryError('not_found')
         if (actor.role === 'agent' && (item.key || patch.pinned !== undefined))
           throw new MemoryError('forbidden')
-        return store.apply(actor, operationId, { action: 'update', id, revision, patch })
+        const replacementKey =
+          actor.role === 'desktop' && item.key && patch.content
+            ? ownerFactKey(patch.content)
+            : undefined
+        return store.apply(actor, operationId, {
+          action: 'update',
+          id,
+          revision,
+          patch,
+          replacementKey
+        })
       }
       case 'memory.forget': {
         const { id } = MemoryRevisionSchema.parse(body)

@@ -171,6 +171,21 @@ it('limits discovery and writes to current local human turns', async () => {
   signal.abort()
   await api(user, 'memories', undefined, 401)
 })
+it('rekeys an accepted suggestion when the owner replaces its content', async () => {
+  const { id } = await api(token(woo), 'memories', { draft, operationId: 'learn' })
+  await api(master, 'memories/' + id + '/confirm', { revision: 1, operationId: 'accept' })
+  const original = await api(master, 'memories/' + id)
+  expect(original.key).toBeTruthy()
+  await api(master, 'memories/' + id + '/correct', {
+    revision: 2,
+    operationId: 'edit',
+    patch: { content: 'I enjoy coffee' }
+  })
+  const edited = await api(master, 'memories/' + id)
+  expect(edited.key).not.toBe(original.key)
+  expect(edited.content).toBe('I enjoy coffee')
+})
+
 it('checks profile intent and revisions with desktop-only undo', async () => {
   const user = token(woo)
   const initial = readWooPreferences(f.db).preferences

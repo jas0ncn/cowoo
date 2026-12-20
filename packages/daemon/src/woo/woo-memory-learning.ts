@@ -28,7 +28,7 @@ const woo = { role: 'woo' } as const
 const editor = { role: 'desktop', subject: localOwner } as const
 const ignored = (reason: string) => ({ status: 'ignored' as const, reason })
 const titleFor = (text: string) => Array.from(text.trim()).slice(0, 100).join('')
-const keyFor = (content: string) => digest('owner-fact', normalizeFact(content))
+export const ownerFactKey = (content: string) => digest('owner-fact', normalizeFact(content))
 const clearProfileField = /^(?:name|workStyle|temperament|replyFormat|tone|about)$/i
 
 export class WooMemoryLearning {
@@ -78,7 +78,7 @@ export class WooMemoryLearning {
         return ignored('not_eligible')
       return this.mergeCandidate(operationId, content, draft.kind, evidence, woo)
     }
-    const key = keyFor(content)
+    const key = ownerFactKey(content)
     if (this.store.list(editor, { key, status: 'candidate' }).items.length)
       return ignored('confirm_existing_candidate')
     const receipt = this.store.apply(woo, operationId, {
@@ -128,7 +128,7 @@ export class WooMemoryLearning {
     refs: MemoryEvidence[],
     actor: typeof woo | { role: 'patrol' }
   ) {
-    const key = keyFor(content)
+    const key = ownerFactKey(content)
     if (
       this.store.list(editor, { key }).items.length ||
       this.store.list(editor, { key, status: 'archived' }).items.length
@@ -184,7 +184,7 @@ export class WooMemoryLearning {
       id,
       revision,
       patch: { title: titleFor(content), content },
-      replacementKey: keyFor(content),
+      replacementKey: ownerFactKey(content),
       evidence
     })
     if (old.revision === revision) this.rememberUndo(receipt, operationId, old)
