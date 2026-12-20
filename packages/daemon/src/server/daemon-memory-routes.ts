@@ -1,3 +1,4 @@
+import { trackMemoryRead } from '../memory/memory-session-policy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Context, Hono } from 'hono'
 import { z } from 'zod'
@@ -10,6 +11,7 @@ import {
   MemoryAgentEditSchema,
   WOO_AGENT_ID,
   type DaemonWsEvent,
+  type MemoryView,
   type MemoryCapability
 } from '@cowoo/shared'
 import { MemoryError, localOwner, validProject, validAgent } from '../memory/memory-reader.js'
@@ -236,14 +238,42 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
         }
         const actor = actorFor(c, db, cap)
         const principal = c.get('principal')
-        return c.json(
-          execute(
-            actor,
-            cap,
-            schema.parse(raw),
-            principal?.kind === 'agent_turn' ? principal.grant.caller.sourceMessageId : ''
-          )
+        const result = execute(
+          actor,
+          cap,
+          schema.parse(raw),
+          principal?.kind === 'agent_turn' ? principal.grant.caller.sourceMessageId : ''
         )
+        if (principal?.kind === 'agent_turn' && method === 'GET' && cap.startsWith('memory.')) {
+          const { threadId, agentId, sourceMessageId } = principal.grant.caller
+          const items: MemoryView[] =
+            'items' in result ? result.items : 'content' in result ? [result] : []
+          const records = items.map((item) => {
+            const shared = 'shared' in item
+            const projectId =
+              actor.role === 'agent'
+                ? actor.projectId
+                : shared
+                  ? db
+                      .prepare(`SELECT g.target FROM memory_grants g LEFT JOIN projects p ON p.id=g.target
+               WHERE g.memory_id=? AND (g.target='' OR (p.id IS NOT NULL AND p.archived_at IS NULL)) ORDER BY g.target LIMIT 1`)
+                      .get(item.id)?.target
+                  : item.projectId
+            return {
+              id: item.id,
+              revision: item.revision,
+              shared,
+              ...(typeof projectId === 'string' && projectId ? { projectId } : {})
+            }
+          })
+          await trackMemoryRead([threadId, agentId, sourceMessageId].join(':'), records)
+          for (const item of items) {
+            const current =
+              cap === 'memory.candidates' ? store.get(desktop, item.id) : store.get(actor, item.id)
+            if (current?.revision !== item.revision) throw new MemoryError('conflict')
+          }
+        }
+        return c.json(result)
       } catch (error) {
         return fail(c, error)
       }

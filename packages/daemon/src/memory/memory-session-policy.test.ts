@@ -9,6 +9,8 @@ import {
   FileMemorySessionStateStore,
   InMemoryMemorySessionStateStore,
   MAX_TRACKED_MEMORY_EXPOSURES,
+  trackMemoryRead,
+  releaseMemoryTurnPolicy,
   recordTurnNativeSession,
   recordTurnNativeSessionOutcome,
   resolveMemorySessionPolicy,
@@ -868,4 +870,40 @@ describe('memory session policy review regressions', () => {
     expect(archived.forkAllowed).toBe(false)
     expect(archived.replayFloor).not.toBeNull()
   })
+})
+
+it('serializes concurrent tool reads with session initialization and refuses untracked disclosures', async () => {
+  const inner = new InMemoryMemorySessionStateStore()
+  let failed = false
+  const stateStore: MemorySessionStateStore = {
+    read: inner.read.bind(inner),
+    write: async (...args) => {
+      if (failed) throw new Error('unavailable')
+      await inner.write(...args)
+    }
+  }
+  const key = 'tool-reads'
+  try {
+    const policy = await resolveMemorySessionPolicy(
+      projectPolicyInput(stateStore, { turnKey: key })
+    )
+    await Promise.all([
+      trackMemoryRead(key, [{ id: 'first', revision: 1 }]),
+      recordTurnNativeSession(key, 'session'),
+      trackMemoryRead(key, [{ id: 'second', revision: 1 }]),
+      trackMemoryRead(key, [{ id: 'third', revision: 1 }])
+    ])
+    const record = (await inner.read('thread-1', 'local'))?.sessions[policy.audienceKey]
+    expect(record?.exposures.map((item) => item.id)).toEqual(['first', 'second', 'third'])
+    failed = true
+    await expect(trackMemoryRead(key, [{ id: 'fourth', revision: 1 }])).rejects.toThrow('conflict')
+    failed = false
+    await trackMemoryRead(key, [{ id: 'fourth', revision: 1 }])
+    expect(
+      (await inner.read('thread-1', 'local'))?.sessions[policy.audienceKey]?.exposures
+    ).toHaveLength(4)
+  } finally {
+    releaseMemoryTurnPolicy(key)
+  }
+  await expect(trackMemoryRead(key, [{ id: 'fifth', revision: 1 }])).rejects.toThrow('forbidden')
 })

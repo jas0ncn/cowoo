@@ -1,3 +1,9 @@
+import {
+  InMemoryMemorySessionStateStore,
+  resolveMemorySessionPolicy,
+  recordTurnNativeSession,
+  releaseMemoryTurnPolicy
+} from '../memory/memory-session-policy.js'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { WOO_AGENT_ID, WOO_THREAD_ID } from '@cowoo/shared'
@@ -32,7 +38,27 @@ const token = (caller: typeof agent, external = false) =>
     signal.signal,
     external ? { origin: { senderTrustTier: 'collaborator' } as never } : undefined
   )
-beforeEach(() => {
+let stateStore: InMemoryMemorySessionStateStore
+const turnKey = 'project:local:response'
+const engine = { engine: 'codex', transport: 'codex-app-server' } as const
+function policy() {
+  return {
+    db: f.db,
+    stateStore,
+    threadId: agent.threadId,
+    agentId: agent.agentId,
+    agent: engine,
+    reader: f.store,
+    actor: f.local,
+    audience: { kind: 'project-agent', projectId: 'a', agentId: 'local' },
+    memoryEpoch: f.store.epoch(),
+    profileVersion: null,
+    allowLegacyHandle: true,
+    exposures: [],
+    now: () => 100
+  } as const
+}
+beforeEach(async () => {
   f = memoryFixture()
   const { db } = f
   db.exec(`INSERT INTO threads(id,project_id,title,created_at,updated_at) VALUES('project','a','T',1,1);
@@ -40,6 +66,9 @@ beforeEach(() => {
  ('user','project','user',NULL,'Ask','done',1),('response','project','agent','local','','streaming',2),
  ('request','${WOO_THREAD_ID}','user',NULL,'I enjoy tea','done',1),('reply','${WOO_THREAD_ID}','agent','${WOO_AGENT_ID}','','streaming',2);
  INSERT INTO woo_turns(id,request_message_id,response_message_id,state) VALUES('w','request','reply','running')`)
+  stateStore = new InMemoryMemorySessionStateStore()
+  await resolveMemorySessionPolicy({ ...policy(), turnKey })
+  await recordTurnNativeSession(turnKey, 'session')
   const paths = resolveCowooPaths('/unused')
   const memoryStore = new AgentMemoryStore(paths, { db, memoryStore: f.store })
   const repository = new ProjectRepository(db, paths, memoryStore)
@@ -50,7 +79,10 @@ beforeEach(() => {
   setupCliPolicyAndContext(app, { db })
   registerMemoryRoutes(app, { db, memoryStore, repository, memories: f.store, broadcast: () => {} })
 })
-afterEach(() => f.database.close())
+afterEach(() => {
+  releaseMemoryTurnPolicy(turnKey)
+  f.database.close()
+})
 async function api(
   auth: string,
   path: string,
@@ -109,6 +141,12 @@ it('keeps candidates hidden and rejects forged scopes, stale writes and turn app
     target: approval.target
   })
   await api(member, 'memories/' + id, undefined, 404)
+  const resume = await resolveMemorySessionPolicy({
+    ...policy(),
+    legacyResumeHandle: { ...engine, nativeSessionId: 'session' }
+  })
+  expect(resume.resumeHandle).toBeUndefined()
+  expect(resume.invalidationReason).toBe('memory_unavailable')
 })
 it('limits discovery and writes to current local human turns', async () => {
   const user = token(woo)

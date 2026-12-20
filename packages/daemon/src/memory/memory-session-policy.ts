@@ -1,3 +1,4 @@
+import { MemoryError } from './memory-reader.js'
 import type { SessionHandle } from '@cowoo/agent-engine'
 import type { Agent } from '@cowoo/shared'
 import type { MemoryProfileFingerprint } from './memory-profile-fingerprint.js'
@@ -39,7 +40,8 @@ interface PendingMemoryTurn {
   readonly agentId: string
   readonly audienceKey: string
   readonly agent: Pick<Agent, 'engine' | 'transport'>
-  readonly exposures: readonly MemoryExposureRecord[]
+  exposures: readonly MemoryExposureRecord[]
+  queue: Promise<void>
   readonly memoryEpoch: number
   readonly profileVersion: string | null
   readonly profileFingerprint?: MemoryProfileFingerprint
@@ -72,6 +74,7 @@ export async function resolveMemorySessionPolicy(
       nowMs: evaluation.decision.nowMs,
       commitSession: evaluation.commitSession,
       rejectedSessionIds: evaluation.rejectedSessionIds,
+      queue: Promise.resolve(),
       committed: false
     })
   }
@@ -97,6 +100,39 @@ export async function recordTurnNativeSessionOutcome(
     return 'skipped'
   }
 
+  return serializeTracking(pending, () => persistNativeSession(pending, nativeSessionId))
+}
+
+// A tool read can overlap another read or the engine's session_init.
+function serializeTracking<T>(pending: PendingMemoryTurn, task: () => Promise<T>) {
+  const result = pending.queue.then(task)
+  pending.queue = result.then(
+    () => undefined,
+    () => undefined
+  )
+  return result
+}
+
+export async function trackMemoryRead(turnKey: string, records: readonly MemoryExposureRecord[]) {
+  if (!records.length) return
+  const pending = pendingTurns.get(turnKey)
+  if (!pending?.commitSession) throw new MemoryError('forbidden')
+  await serializeTracking(pending, async () => {
+    const merged = mergeExposureRecords(pending.exposures, records)
+    if (merged.length > MAX_TRACKED_MEMORY_EXPOSURES) throw new MemoryError('conflict')
+    if (merged.length === pending.exposures.length && pending.committed) return
+    pending.exposures = merged
+    if (!pending.committedSessionId) return
+    pending.committed = false
+    if ((await persistNativeSession(pending, pending.committedSessionId)) !== 'recorded')
+      throw new MemoryError('conflict')
+  })
+}
+
+async function persistNativeSession(
+  pending: PendingMemoryTurn,
+  nativeSessionId: string
+): Promise<MemorySessionTrackingOutcome> {
   if (pending.committed && pending.committedSessionId === nativeSessionId) {
     return 'unchanged'
   }
