@@ -156,3 +156,16 @@ it('rolls back a partially imported ledger without publishing it', () => {
   expect(f.store.epoch()).toBe(0)
   expect(f.db.prepare('SELECT shared_notes FROM woo_preferences').get()?.shared_notes).toBeTruthy()
 })
+
+it('corroborates a candidate from independent verified scenes in one request', () => {
+  const content = 'I enjoy tea'
+  const response = turn(content)
+  f.db
+    .exec(`INSERT INTO threads(id,project_id,title,created_at,updated_at) VALUES('t1','a','First',1,1),('t2','b','Second',1,1);
+ INSERT INTO messages(id,thread_id,sender_type,created_at,content) VALUES ('a','t1','user',11,'I enjoy tea'),('again','t1','user',12,'I enjoy tea'),('b','t2','user',13,'I enjoy tea')`)
+  const result = service.learn(response, { ...input(content), messageIds: ['a', 'again', 'b'] })
+  expect(result.status).toBe('pending')
+  if (!('id' in result)) throw Error()
+  expect(service.explain(result.id).evidence).toHaveLength(3)
+  expect(service.list().items).toEqual([])
+})

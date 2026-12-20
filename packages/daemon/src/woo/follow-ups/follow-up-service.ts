@@ -29,6 +29,7 @@ export interface FollowUpServiceDeps {
   readonly followUps: PlanStore
   readonly runner: PatrolTurnRunner
   readonly now?: () => number
+  readonly onMemoriesChanged?: () => void
   readonly observations?: CandidateObservations
   readonly storage?: FollowUpStateStorage
 }
@@ -46,7 +47,7 @@ export class FollowUpService {
     this.now = deps.now ?? (() => Date.now())
     const isReportCurrent = ({ wooRequestId }: { wooRequestId?: string }) =>
       !wooRequestId || !getWooWorkReplacement(deps.db, wooRequestId)
-    const store = new MemoryStore(deps.db, this.now)
+    const store = new MemoryStore(deps.db, this.now, deps.onMemoriesChanged)
     const observations =
       deps.observations ??
       new CandidateObservations(

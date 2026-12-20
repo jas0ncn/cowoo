@@ -218,15 +218,13 @@ export class FollowUpPatrol {
   private async run(): Promise<FollowUpRunRecord | null> {
     const settings = await this.deps.settings()
     if (!settings.enabled) return null
-    const state = await this.load()
+    let state = await this.load()
     const now = this.deps.now()
     if (state.failure && state.failure.nextRetryAt > now) return null
 
     if (this.deps.observe && state.learningRetry && state.learningRetry.retryAt <= now) {
-      await this.deps.storage.save({
-        ...state,
-        learningRetry: await this.learn(state.learningRetry)
-      })
+      state = { ...state, learningRetry: await this.learn(state.learningRetry) }
+      await this.deps.storage.save(state)
     }
     let due = (await this.deps.readFollowUps()).filter(
       (i) =>

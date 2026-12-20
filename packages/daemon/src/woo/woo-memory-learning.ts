@@ -5,6 +5,7 @@ import {
   MemoryLearnSchema,
   MemoryRevisionSchema,
   MemoryUndoSchema,
+  type MemoryEvidence,
   type MemoryQuery,
   type MemoryReceipt,
   type MemoryRecord
@@ -71,7 +72,11 @@ export class WooMemoryLearning {
     if (intent === 'reject') return ignored('unsupported_or_temporary')
     const evidence = this.evidence(current, content, messageIds)
     if (intent === 'candidate') {
-      return this.observe({ operationId, draft, messageIds: [current.evidence.messageId] })
+      if (
+        evidence.some((e) => !candidateStatement(ownerMessage(this.db, e.messageId).text, content))
+      )
+        return ignored('not_eligible')
+      return this.mergeCandidate(operationId, content, draft.kind, evidence, woo)
     }
     const key = keyFor(content)
     if (this.store.list(editor, { key, status: 'candidate' }).items.length)
@@ -114,6 +119,15 @@ export class WooMemoryLearning {
     )
       return ignored('not_eligible')
     checkLegacyCutoff(this.db, content, m.evidence.at)
+    return this.mergeCandidate(operationId, content, draft.kind, [m.evidence], { role: 'patrol' })
+  }
+  private mergeCandidate(
+    operationId: string,
+    content: string,
+    kind: MemoryRecord['kind'],
+    refs: MemoryEvidence[],
+    actor: typeof woo | { role: 'patrol' }
+  ) {
     const key = keyFor(content)
     if (
       this.store.list(editor, { key }).items.length ||
@@ -121,18 +135,19 @@ export class WooMemoryLearning {
     )
       return ignored('duplicate')
     const existing = this.store.list(editor, { key, status: 'candidate' }).items[0]
-    if (
-      existing &&
-      this.db
-        .prepare(
-          `SELECT 1 FROM memory_evidence WHERE memory_id=? AND (message_id=? OR json_extract(data,'$.scene')=?) LIMIT 1`
-        )
-        .get(existing.id, m.evidence.messageId, m.evidence.scene)
+    const seen = this.db.prepare(
+      `SELECT 1 FROM memory_evidence WHERE memory_id=? AND (message_id=? OR json_extract(data,'$.scene')=?) LIMIT 1`
     )
-      return ignored('duplicate')
-    const evidence = [m.evidence]
+    const scenes = new Set<string>()
+    const evidence = refs.filter((e) => {
+      if (scenes.has(e.scene) || (existing && seen.get(existing.id, e.messageId, e.scene)))
+        return false
+      scenes.add(e.scene)
+      return true
+    })
+    if (!evidence.length) return ignored('duplicate')
     return this.store.apply(
-      { role: 'patrol' },
+      actor,
       operationId,
       existing
         ? { action: 'update', id: existing.id, revision: existing.revision, evidence }
@@ -140,7 +155,7 @@ export class WooMemoryLearning {
             action: 'create',
             candidate: true,
             source: 'inferred',
-            draft: { content, title: titleFor(content), kind: draft.kind, key, form: 'fact' },
+            draft: { content, title: titleFor(content), kind, key, form: 'fact' },
             evidence
           }
     )

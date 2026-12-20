@@ -59,7 +59,7 @@ export const sensitiveFact = (text: string) =>
     text
   )
 export const temporary = (text: string) =>
-  /\b(?:this time|just today|for now|only once|this task|remind me|don't remember|do not remember)\b|\u8fd9\u6b21|\u672c\u6b21|\u6682\u65f6|\u63d0\u9192\u6211|\u4e0d\u8981\u8bb0/iu.test(
+  /\b(?:this time|today|tomorrow|deadline|due by|this week|this project|for now|only once|this task|remind me|don't remember|do not remember)\b|\u4eca\u5929|\u660e\u5929|\u622a\u6b62|\u672c\u5468|\u8fd9\u4e2a\u9879\u76ee|\u8fd9\u6b21|\u672c\u6b21|\u6682\u65f6|\u63d0\u9192\u6211|\u4e0d\u8981\u8bb0/iu.test(
     text
   )
 const explicit =

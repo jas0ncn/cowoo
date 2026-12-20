@@ -75,6 +75,7 @@ export async function createDaemonWooRuntime({
   const userProfileStore = new UserProfileStore(db)
   const profileLedger = new ProfileLearningLedger(paths, userProfileStore)
   const followUpService = new FollowUpService({
+    onMemoriesChanged: () => broadcast({ kind: 'memories_changed' }),
     db,
     paths,
     settings: wooSettingsStore,

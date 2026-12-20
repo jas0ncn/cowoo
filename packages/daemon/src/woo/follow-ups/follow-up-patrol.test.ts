@@ -221,3 +221,43 @@ it('retries the frozen learning range without replaying delivery or observing di
   expect(deliveries).toBe(1)
   expect((await storage.load())?.learningRetry).toBeUndefined()
 })
+
+it('keeps a recovered observation cursor when the next batch is due in the same tick', async () => {
+  const storage = new InMemoryFollowUpStateStorage()
+  let now = local(2026, 3, 1, 10),
+    through = 5
+  const seen: string[] = []
+  const patrol = new FollowUpPatrol({
+    storage,
+    settings: async () => ({ enabled: true, schedule: '0 9 * * *' }),
+    now: () => now,
+    upperBound: () => through,
+    readFollowUps: async () => [],
+    changes: {
+      async readPage(range) {
+        return {
+          changes: [{ ref: String(range.through), projectId: 'a' }],
+          nextAfter: range.through,
+          done: true
+        }
+      }
+    },
+    reviewer: {
+      async review() {
+        return { summary: 'done' }
+      }
+    },
+    observe: (changes) => {
+      seen.push(changes[0]!.ref)
+      if (seen.length === 1) throw Error('retry')
+    }
+  })
+  await patrol.requestCheck()
+  await patrol.tick()
+  through = 10
+  now += 300001
+  await patrol.requestCheck()
+  await patrol.tick()
+  expect(seen).toEqual(['5', '5', '10'])
+  expect((await storage.load())?.learningRetry).toBeUndefined()
+})
