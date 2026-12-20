@@ -184,6 +184,7 @@ export function useMemoryFile(agentId: string) {
     draft,
     status,
     error,
+    clean: (status === 'idle' || status === 'saved') && draft === base.current,
     canEdit: status !== 'loading' && base.current !== null,
     edit: (value: string) => {
       setDraft(value)

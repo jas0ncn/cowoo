@@ -19,8 +19,8 @@ import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { WooWelcome } from './WooWelcome'
 import { WooAvatar } from './WooAvatar'
 import { WooComposer } from './WooComposer'
-import { WooFileButtons } from './WooFileButton'
-import { WooPrivateInquiries } from './WooPrivateInquiries'
+import { MemoryReceipt } from '../memory/MemoryReceipt'
+import { MemoryPanel } from '../memory/MemoryPanel'
 
 export function WooWorkspace() {
   const { t } = useTranslation()
@@ -30,6 +30,7 @@ export function WooWorkspace() {
   const sidebarOpen = useUiShellStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiShellStore((s) => s.setSidebarOpen)
   const [panel, setPanel] = useState<'plans' | 'files' | null>(null)
+  const [focus, focusMemory] = useState<{ id: string }>()
   const rightOpen = panel === 'files'
   const count = usePlans((s) => s.items.length)
   const unread = usePlans((s) => s.unread.length)
@@ -118,7 +119,10 @@ export function WooWorkspace() {
               aria-controls="woo-files-sidebar"
               aria-expanded={rightOpen}
               aria-label={t('woo.memory', 'Identity and memory')}
-              onClick={() => setPanel(rightOpen ? null : 'files')}
+              onClick={() => {
+                focusMemory(undefined)
+                setPanel(rightOpen ? null : 'files')
+              }}
             >
               {rightOpen ? <PanelRight /> : <BookOpen />}
               <span className="hidden @sm:inline">{t('woo.memory', 'Identity and memory')}</span>
@@ -166,6 +170,12 @@ export function WooWorkspace() {
               )}
             </p>
           )}
+          <MemoryReceipt
+            show={(id) => {
+              focusMemory({ id })
+              setPanel('files')
+            }}
+          />
           <WooComposer welcome={welcome} configured={configured} unavailable={historyFailed} />
           {welcome && <div className="mb-auto h-10 shrink-0" />}
         </div>
@@ -192,12 +202,7 @@ export function WooWorkspace() {
             </Button>
           </header>
           {rightOpen ? (
-            <>
-              <div className="p-3">
-                <WooFileButtons />
-              </div>
-              <WooPrivateInquiries />
-            </>
+            <MemoryPanel key={daemon?.instanceId ?? daemon?.startedAt} focus={focus} />
           ) : (
             <PlanPanel />
           )}

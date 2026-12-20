@@ -8,7 +8,7 @@ import { preferencesResource } from './woo-preference-client'
 
 export function WooPreferenceSettings() {
   const { t } = useTranslation()
-  const { draft, error, update, retry } = useWooAutosave(preferencesResource)
+  const { draft, error, update, retry } = useWooAutosave(preferencesResource, true)
   return (
     <SettingsGroup title={t('wooSetup.preferences')}>
       {draft && (

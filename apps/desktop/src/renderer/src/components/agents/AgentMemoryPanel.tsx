@@ -1,3 +1,4 @@
+import { AgentMemoryDialog } from '../memory/AgentMemoryDialog'
 import { FileText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { MarkdownEditor } from '@/components/markdown/MarkdownEditor'
@@ -57,6 +58,7 @@ export function AgentMemoryPanel({ agentId }: { readonly agentId: string }) {
         aria-label={t('agent.tabMemory', 'Memory')}
         className="w-44 shrink-0 space-y-3 overflow-y-auto pr-0.5"
       >
+        <AgentMemoryDialog agent={agentId} refresh={memory.loadLatest} disabled={!memory.clean} />
         <div className="space-y-1">
           <div className="px-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
             {t('memory.coreGroup', 'Core')}

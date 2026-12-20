@@ -14,35 +14,22 @@ import {
 import { DaemonRequestError, daemonFetch } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
-type WooFile = 'shared-notes' | 'identity' | 'memory'
-
 interface FileSnapshot {
   content: string | null
   version: string
-  draft?: string | null
-  measure?: { needsCompaction: boolean }
 }
-
-export function WooFileButton({ file }: { file: WooFile }) {
+export function WooFileButtons() {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
-  const path = `/api/woo/files/${file}`
-  const titles = {
-    'shared-notes': t('woo.userProfile', 'Shared preferences'),
-    identity: t('woo.identity', 'Woo identity · IDENTITY.md'),
-    memory: t('woo.privateMemory', 'Private memory · MEMORY.md')
-  }
-  const title = titles[file]
-  const description =
-    file === 'shared-notes'
-      ? t('woo.profileVisibility', 'Shared with Agents working on your behalf.')
-      : t('woo.privateVisibility', 'Visible to you and Woo.')
+  const path = '/api/woo/files/identity'
+  const title = t('woo.identity')
+  const description = t('woo.privateVisibility')
   const [open, setOpen] = useState(false)
   const [snapshot, setSnapshot] = useState<FileSnapshot>()
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<'load' | 'save' | 'conflict' | 'limit'>()
-  const [review, setReview] = useState(false)
+  const [error, setError] = useState<'load' | 'save' | 'conflict'>()
+
   const dirty = snapshot && draft !== (snapshot.content ?? '')
 
   const load = useCallback(
@@ -52,9 +39,7 @@ export function WooFileButton({ file }: { file: WooFile }) {
       void daemonFetch<FileSnapshot>(daemon, path, { signal })
         .then((next) => {
           setSnapshot(next)
-          setDraft(next.draft ?? next.content ?? '')
-          setReview(Boolean(next.measure?.needsCompaction))
-          setError(next.draft != null ? 'limit' : undefined)
+          setDraft(next.content ?? '')
         })
         .catch(() => {
           if (!signal?.aborted) setError('load')
@@ -75,15 +60,14 @@ export function WooFileButton({ file }: { file: WooFile }) {
     setSaving(true)
     setError(undefined)
     try {
-      const result = await daemonFetch<Pick<FileSnapshot, 'version' | 'measure'>>(daemon, path, {
+      const result = await daemonFetch<Pick<FileSnapshot, 'version'>>(daemon, path, {
         method: 'PUT',
         body: JSON.stringify({ content: draft, expectedVersion: snapshot.version })
       })
       setSnapshot({ version: result.version, content: draft })
-      setReview(Boolean(result.measure?.needsCompaction))
     } catch (cause) {
       const status = cause instanceof DaemonRequestError ? cause.status : 0
-      setError(status === 409 ? 'conflict' : status === 422 ? 'limit' : 'save')
+      setError(status === 409 ? 'conflict' : 'save')
     } finally {
       setSaving(false)
     }
@@ -96,12 +80,7 @@ export function WooFileButton({ file }: { file: WooFile }) {
             'woo.fileConflict',
             'This file changed since you opened it. Copy your edits before reloading the saved version.'
           )
-        : error === 'limit'
-          ? t(
-              'woo.profileLimit',
-              'The profile exceeds 60 lines or 4,000 characters. Your draft is saved. Agents continue using the previous profile.'
-            )
-          : t('woo.fileSaveError', 'Could not save the file. Your edits are still in the editor.')
+        : t('woo.fileSaveError', 'Could not save the file. Your edits are still in the editor.')
 
   return (
     <Dialog
@@ -141,14 +120,6 @@ export function WooFileButton({ file }: { file: WooFile }) {
         ) : !error ? (
           <p role="status">{t('common.loading', 'Loading…')}</p>
         ) : null}
-        {review && !error && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {t(
-              'woo.profileReview',
-              'The saved profile has reached 40 lines. Review it for entries that can be combined.'
-            )}
-          </p>
-        )}
         <DialogFooter>
           {error === 'load' && (
             <Button variant="outline" onClick={() => load()}>
@@ -166,19 +137,5 @@ export function WooFileButton({ file }: { file: WooFile }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-export function WooFileButtons({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <WooFileButton file="shared-notes" />
-      {!compact && (
-        <>
-          <WooFileButton file="identity" />
-          <WooFileButton file="memory" />
-        </>
-      )}
-    </div>
   )
 }

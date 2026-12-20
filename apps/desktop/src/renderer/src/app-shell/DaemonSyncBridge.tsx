@@ -1,3 +1,4 @@
+import { invalidateMemories } from '@/components/memory/memory-client'
 import { collectPublishedTurns } from './published-turns'
 import { refreshWooPlans, refreshPlansForEvents } from '@/components/woo/planner/plan-client'
 import { applyArtifactUpdate } from '@/state/thread-artifacts-store'
@@ -100,6 +101,8 @@ export function DaemonSyncBridge() {
       applyDaemonEventsBatch(events)
       dispatchNotifications(events)
       refreshPlansForEvents(events)
+      if (events.some((e) => e.kind === 'memories_changed' || e.kind === 'daemon_ready'))
+        invalidateMemories()
       const publishedTurnIds = collectPublishedTurns(events)
       for (const event of events) {
         if (event.kind === 'usage_event') {
