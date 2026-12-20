@@ -1,3 +1,4 @@
+import { registerMemoryRoutes } from './daemon-memory-routes.js'
 import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import {
   CreateProjectAgentInputSchema,
@@ -57,6 +58,7 @@ export function registerWorkspaceRoutes(
   }
 ): void {
   const { repository, memoryStore, broadcast, growthStore } = deps
+  registerMemoryRoutes(app, deps)
   const mutateAssets = <T>(write: () => Promise<T>) =>
     growthStore ? growthStore.withAssetMutation(write) : write()
 

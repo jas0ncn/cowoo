@@ -26,6 +26,7 @@ export interface AgentPolicyEvalContext {
 }
 
 export interface AgentRoutePolicy {
+  readonly memoryAccess?: 'both' | 'owner' | 'woo' | 'agent'
   readonly wooAction?: WooOperationName | 'list'
   readonly capabilityId: string
   readonly scope: AgentRouteScope

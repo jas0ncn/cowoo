@@ -53,56 +53,25 @@ function setup(tier: 'owner' | 'collaborator') {
     canUseTurnConversation: () => true,
     getActiveTurnOrigin: () => ({ senderTrustTier: tier }) as never
   })
-  const post = async (path: string, body: unknown) =>
-    (
-      await app.request(path, {
-        method: 'POST',
-        body: JSON.stringify(body),
-        headers: { 'content-type': 'application/json' }
-      })
-    ).json()
+  const post = async (path: string, body: unknown) => {
+    const res = await app.request(path, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json' }
+    })
+    return res.status === 404 ? { error: 'retired', status: 404 } : res.json()
+  }
   return { post, caller, profile, db }
 }
 
 describe('Woo profile learning over /api/woo/actions', () => {
-  it('lists and runs learn/explain/forget for an active owner Woo turn', async () => {
-    const { post, profile } = setup('owner')
-    const { tools } = await post('/api/woo/actions/list', {})
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(
-      expect.arrayContaining(['woo_learn_preference', 'woo_forget_preference'])
-    )
-    const learned = await post('/api/woo/learned-preferences', {
-      text: 'Lead with conclusions',
-      strength: 'explicit',
-      oneOff: false,
-      sensitive: false
-    })
-    expect(learned.status).toBe('recorded')
-    expect((await profile.readEffective({ kind: 'woo' }))?.content).toContain(
-      'Lead with conclusions'
-    )
-    const id = learned.entry.id
-    expect(
-      (await post('/api/woo/learned-preferences/evidence', { preferenceId: id })).evidenceRefs
-    ).toEqual(['owner-msg'])
-    await post('/api/woo/learned-preferences/removals', { preferenceId: id })
-    expect((await profile.readEffective({ kind: 'woo' }))?.content ?? '').not.toContain(
-      'conclusions'
-    )
-  })
-
-  it('does not replace invalid historical evidence with the current request', async () => {
+  it('retires legacy learning actions even for owner turns', async () => {
     const { post } = setup('owner')
-    const learned = await post('/api/woo/learned-preferences', {
-      text: 'Lead with conclusions',
-      strength: 'explicit',
-      oneOff: false,
-      sensitive: false,
-      messageIds: ['turn']
-    })
-    expect(learned.reason).toBe('no_user_evidence')
+    expect(
+      (await post('/api/woo/actions/list', {})).tools.map((t: { name: string }) => t.name)
+    ).not.toContain('woo_learn_preference')
+    expect((await post('/api/woo/learned-preferences', {})).status).toBe(404)
   })
-
   it('rejects collaborator-origin Woo turns and forged callers', async () => {
     const { post } = setup('collaborator')
     expect(await post('/api/woo/actions/list', {})).toEqual({ tools: [] })

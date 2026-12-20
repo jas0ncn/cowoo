@@ -1,3 +1,5 @@
+import { MEMORY_OPERATIONS } from '@cowoo/shared'
+import { z } from 'zod'
 import { wooRole } from '../woo/woo-access.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
@@ -184,6 +186,19 @@ export function setupCliPolicyAndContext(app: Hono, deps: CliContextRouteDeps): 
 export function registerCliContextRoutes(app: Hono, deps: CliContextRouteDeps): void {
   app.get('/api/cli/context', (c) => {
     const principal = c.get('principal')
+    const schema = c.req.query('schema')
+    if (schema) {
+      const allowed =
+        principal?.kind === 'agent_turn'
+          ? listPermittedCapabilities(buildAgentPolicyEvalContext(deps, principal.grant))
+          : listAllCapabilities()
+      const op = MEMORY_OPERATIONS.find((entry) => entry[0] === schema)
+      if (!op || !allowed.includes(schema)) return c.json({ error: 'Command unavailable.' }, 403)
+      return c.json({
+        command: schema.replace('.', ' '),
+        inputSchema: z.toJSONSchema(op[3], { io: 'input' })
+      })
+    }
     if (principal?.kind !== 'agent_turn') {
       return c.json({
         principal: 'master',

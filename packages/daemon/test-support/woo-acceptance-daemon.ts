@@ -106,7 +106,7 @@ async function turnRequest<T>(input: AgentTurnInput, path: string, body: object)
     body: JSON.stringify(body)
   })
   const result = await response.json()
-  expect(response.status).toBe(200)
+  expect(response.status, JSON.stringify(result)).toBe(200)
   return result as T
 }
 

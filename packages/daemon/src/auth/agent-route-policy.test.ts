@@ -130,7 +130,8 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
     expect(leadCaps).toContain('session.read')
 
     const collabCaps = listPermittedCapabilities({ ...baseCtx, isCollaborator: true })
-    expect(collabCaps).toContain('memory.list')
+    expect(collabCaps).not.toContain('memory.list')
+    expect(collabCaps).not.toContain('memory.read')
     expect(collabCaps).not.toContain('memory.write')
     expect(collabCaps).not.toContain('automation.create')
     expect(collabCaps).not.toContain('browser.tabs')
@@ -395,6 +396,10 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
       { permissionMode: 'ask' }
     )
 
+    database.db
+      .prepare(`INSERT INTO messages(id,thread_id,sender_type,sender_agent_id,status,created_at)
+      VALUES ('ask-user',?,'user',NULL,'done',1),('m-ask',?,'agent',?,'streaming',2)`)
+      .run(thread.id, thread.id, agent.id)
     let approvalCalls = 0
     let decision: 'allow_once' | 'deny' = 'deny'
     const app = new Hono()

@@ -1,0 +1,160 @@
+import { Hono } from 'hono'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { WOO_AGENT_ID, WOO_THREAD_ID } from '@cowoo/shared'
+import { TurnCredentials } from '../auth/turn-credentials.js'
+import { memoryFixture } from '../memory/memory-fixture.test-support.js'
+import { resolveCowooPaths } from '../paths/cowoo-paths.js'
+import { AgentMemoryStore } from '../agents/agent-memory-store.js'
+import { ProjectRepository } from '../db/project-repository.js'
+import { WOO_STORAGE_PROJECT_ID } from '../woo/woo-identity.js'
+import { briefingTurns } from '../woo/woo-access.js'
+import { configureDaemonMiddleware } from './daemon-route-helpers.js'
+import { setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
+import { registerMemoryRoutes } from './daemon-memory-routes.js'
+import { readWooPreferences } from '../woo/woo-preferences.js'
+
+let f: ReturnType<typeof memoryFixture>,
+  app: Hono,
+  credentials: TurnCredentials,
+  signal: AbortController
+const woo = {
+  agentId: WOO_AGENT_ID,
+  threadId: WOO_THREAD_ID,
+  projectId: WOO_STORAGE_PROJECT_ID,
+  sourceMessageId: 'reply'
+}
+const agent = { agentId: 'local', projectId: 'a', threadId: 'project', sourceMessageId: 'response' }
+const master = 'desktop'
+const token = (caller: typeof agent, external = false) =>
+  credentials.issue(
+    caller,
+    false,
+    signal.signal,
+    external ? { origin: { senderTrustTier: 'collaborator' } as never } : undefined
+  )
+beforeEach(() => {
+  f = memoryFixture()
+  const { db } = f
+  db.exec(`INSERT INTO threads(id,project_id,title,created_at,updated_at) VALUES('project','a','T',1,1);
+ INSERT INTO messages(id,thread_id,sender_type,sender_agent_id,content,status,created_at) VALUES
+ ('user','project','user',NULL,'Ask','done',1),('response','project','agent','local','','streaming',2),
+ ('request','${WOO_THREAD_ID}','user',NULL,'I enjoy tea','done',1),('reply','${WOO_THREAD_ID}','agent','${WOO_AGENT_ID}','','streaming',2);
+ INSERT INTO woo_turns(id,request_message_id,response_message_id,state) VALUES('w','request','reply','running')`)
+  const paths = resolveCowooPaths('/unused')
+  const memoryStore = new AgentMemoryStore(paths, { db, memoryStore: f.store })
+  const repository = new ProjectRepository(db, paths, memoryStore)
+  app = new Hono()
+  signal = new AbortController()
+  credentials = new TurnCredentials()
+  configureDaemonMiddleware(app, master, credentials)
+  setupCliPolicyAndContext(app, { db })
+  registerMemoryRoutes(app, { db, memoryStore, repository, memories: f.store, broadcast: () => {} })
+})
+afterEach(() => f.database.close())
+async function api(
+  auth: string,
+  path: string,
+  body?: unknown,
+  status = 200,
+  method = body ? 'POST' : 'GET'
+) {
+  const r = await app.request('/api/' + path, {
+    method,
+    headers: { Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+  const data = await r.json()
+  expect(r.status, JSON.stringify(data)).toBe(status)
+  return data
+}
+const draft = { kind: 'preference', form: 'fact', content: 'I enjoy tea', title: 'Tea' }
+it('keeps candidates hidden and rejects forged scopes, stale writes and turn approvals', async () => {
+  const user = token(woo),
+    member = token(agent)
+  const input = { draft, operationId: 'learn' }
+  await api(user, 'memories', { ...input, caller: agent }, 400)
+  await api(user, 'memories', { ...input, messageIds: ['response'] }, 403)
+  const { id, status } = await api(user, 'memories', input)
+  expect(status).toBe('pending')
+  expect((await api(user, 'memories/candidates')).items).toEqual([])
+  await api(member, 'memories/' + id, undefined, 404)
+  const decision = { id, revision: 1, operationId: 'accept' }
+  await api(user, 'memories/' + id + '/confirm', decision, 403)
+  await api(master, 'memories/' + id + '/confirm', decision)
+  await api(
+    master,
+    'memories/' + id + '/correct',
+    { revision: 1, operationId: 'stale', patch: { title: 'New' } },
+    409
+  )
+  const proposal = await api(user, 'memories/' + id + '/share', {
+    revision: 2,
+    operationId: 'share',
+    target: { audience: 'project', projectId: 'a' }
+  })
+  await api(member, 'memories/' + id, undefined, 404)
+  const { expiresAt, ...approval } = proposal
+  expect(expiresAt).toBeGreaterThan(0)
+  await api(user, 'owner/memories/approve', { ...approval, approve: true }, 403)
+  await api(master, 'owner/memories/approve', { ...approval, approve: true })
+  expect(await api(member, 'memories/' + id)).toMatchObject({
+    shared: true,
+    content: draft.content
+  })
+  await api(member, 'memories/' + id + '/evidence', undefined, 404)
+  await api(member, 'memories/' + id + '/forget', decision, 404)
+  await api(master, 'memories/' + id + '/unshare', {
+    revision: 3,
+    operationId: 'unshare',
+    target: approval.target
+  })
+  await api(member, 'memories/' + id, undefined, 404)
+})
+it('limits discovery and writes to current local human turns', async () => {
+  const user = token(woo)
+  expect((await api(user, 'cli/context?schema=memory.learn')).inputSchema.type).toBe('object')
+  await api(user, 'cli/context?schema=memory.confirm', undefined, 403)
+  await api(user, 'woo/learned-preferences', {}, 403)
+  await api(token(agent), 'profile', undefined, 403)
+  for (const auth of [token(agent, true), token(woo, true)]) {
+    await api(auth, 'memories', undefined, 403)
+    await api(auth, 'agents/me/memory', undefined, 403)
+  }
+  briefingTurns.set(f.db, 'reply')
+  await api(user, 'memories', undefined, 403)
+  briefingTurns.delete(f.db)
+  f.db.exec("UPDATE woo_turns SET source_message_id='user'")
+  await api(user, 'memories', undefined, 403)
+  f.db.exec("DELETE FROM woo_turns;UPDATE messages SET turn_anchor=1 WHERE id='reply'")
+  await api(user, 'memories', { draft, operationId: 'denied' }, 403)
+  signal.abort()
+  await api(user, 'memories', undefined, 401)
+})
+it('checks profile intent and revisions with desktop-only undo', async () => {
+  const user = token(woo)
+  const initial = readWooPreferences(f.db).preferences
+  f.db
+    .prepare('UPDATE woo_preferences SET revision=1,preferences_json=?')
+    .run(JSON.stringify(initial))
+  const input = { revision: 1, operationId: 'change', preferences: { ...initial, tone: 'direct' } }
+  expect((await api(user, 'profile', input, 200, 'PUT')).status).toBe('pending')
+  f.db.exec("UPDATE messages SET content='Please be direct' WHERE id='request'")
+  expect((await api(user, 'profile', input, 200, 'PUT')).revision).toBe(2)
+  await api(user, 'profile', { ...input, operationId: 'other' }, 409, 'PUT')
+  const undo = { id: 'profile', revision: 2, operationId: 'undo', previousOperationId: 'change' }
+  await api(user, 'owner/profile/undo', undo, 403)
+  await api(master, 'owner/profile/undo', undo)
+  expect((await api(user, 'profile')).preferences).toEqual(initial)
+})
+it('uses the trusted editor for revision-bound writes and rejects forgotten bundles', async () => {
+  const base = 'owner/agents/local/memories'
+  const edit = { key: 'topic', content: 'First', expectedRevision: null }
+  await api(token(agent), base + '/edit', edit, 403)
+  expect((await api(master, base + '/edit', edit)).revision).toBe(1)
+  await api(master, base + '/edit', edit, 409)
+  const bundle = await api(master, base + '/export')
+  const { id } = (await api(master, base)).items[0]
+  await api(master, base + '/forget', { id, revision: 1, operationId: 'erase' })
+  await api(master, base + '/import', bundle, 403)
+  expect((await api(master, base + '/export')).files).toEqual([])
+})

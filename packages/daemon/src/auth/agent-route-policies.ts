@@ -1,4 +1,4 @@
-import { WOO_OPERATIONS } from '@cowoo/shared'
+import { MEMORY_OPERATIONS, WOO_OPERATIONS } from '@cowoo/shared'
 import { AGENT_INTEGRATION_ROUTE_POLICIES } from './agent-integration-route-policies.js'
 import type { AgentRoutePolicy } from './agent-route-policy-types.js'
 
@@ -7,6 +7,24 @@ import type { AgentRoutePolicy } from './agent-route-policy-types.js'
  * is rejected with 403 Forbidden by `registerAgentRoutePolicyMiddleware`.
  */
 export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = {
+  ...Object.fromEntries(
+    MEMORY_OPERATIONS.flatMap(([capabilityId, method, path, , memoryAccess]) =>
+      memoryAccess === 'desktop'
+        ? []
+        : [
+            [
+              method + ' ' + path,
+              {
+                capabilityId,
+                scope: 'none',
+                memoryAccess,
+                effect: method === 'GET' ? 'read' : 'mutate',
+                approval: method === 'GET' ? 'none' : 'in_ask_mode'
+              } satisfies AgentRoutePolicy
+            ]
+          ]
+    )
+  ),
   'GET /health': { capabilityId: 'status.health', scope: 'none', effect: 'read' },
   'GET /api/cli/context': { capabilityId: 'cli.context', scope: 'none', effect: 'read' },
   'POST /api/woo/actions/list': {
@@ -92,13 +110,15 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
     approval: 'in_ask_mode'
   },
   'GET /api/agents/:agentId/memory': {
-    capabilityId: 'memory.list',
+    capabilityId: 'memory.topics',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'read'
   },
   'PUT /api/agents/:agentId/memory': {
     capabilityId: 'memory.write_index',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'mutate',
     disallowCollaborator: true,
     approval: 'in_ask_mode'
@@ -106,11 +126,13 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
   'GET /api/agents/:agentId/memory/topics/:topic': {
     capabilityId: 'memory.read',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'read'
   },
   'PUT /api/agents/:agentId/memory/topics/:topic': {
     capabilityId: 'memory.write',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'mutate',
     disallowCollaborator: true,
     approval: 'in_ask_mode'
@@ -118,6 +140,7 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
   'DELETE /api/agents/:agentId/memory/topics/:topic': {
     capabilityId: 'memory.delete',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'mutate',
     disallowCollaborator: true,
     approval: 'in_ask_mode'

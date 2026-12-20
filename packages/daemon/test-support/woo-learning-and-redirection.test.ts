@@ -4,7 +4,6 @@ import { expect, it, vi } from 'vitest'
 import { scriptAcceptanceEngine } from './woo-acceptance-fixtures.js'
 import {
   wooMessagesPath,
-  profilePath,
   withRunningDaemon,
   turnCredentials,
   turnRequest,
@@ -13,243 +12,74 @@ import {
   createProject
 } from './woo-acceptance-daemon.js'
 
-const learn = (
-  input: AgentTurnInput,
-  text: string,
-  ids: string[],
-  options: { strength?: 'explicit' | 'inferred'; oneOff?: boolean; sensitive?: boolean } = {}
-) =>
-  tool<{ status: string; entry?: { id: string; evidenceRefs: string[] } }>(
-    input,
-    'woo_learn_preference',
-    { text, messageIds: ids, strength: 'explicit', oneOff: false, sensitive: false, ...options }
-  )
-
-it('learns, explains, corrects and forgets preferences with authenticated engine turns', async () => {
+it('binds knowledge changes to authenticated owner requests and keeps them out of project turns', async () => {
   await withRunningDaemon(async (harness) => {
-    const { request, history, waitForMessage } = harness
-    const shared = 'C14 standing preference: lead with conclusions.'
-    const corrected = 'C14 corrected preference: lead with evidence.'
-    const inferred = 'C14 repeated preference: show named owners.'
-    const privateFact = 'C14 confidential background: project Coral.'
-    const oneOff = 'C14 one-off instruction: use uppercase today.'
-    const agentSuggestion = 'C14 agent-authored suggestion.'
-    const unauthorized = 'C14 unauthorized proposed preference.'
-    const firstPrompt = `${shared} ${oneOff}`
-    const nativeSessionId = 'c14-profile-owner'
-
-    const sites = [await createProject(harness, 'Website'), await createProject(harness, 'Desktop')]
-    const messagePaths = sites.map(({ thread }) => `/api/threads/${thread.id}/messages`)
-    const ownerId = async (path: string, content: string) => {
-      const item = (await history(path)).find(
-        (message) => message.senderType === 'user' && message.content === content
-      )
-      expect(item).toBeDefined()
-      return item!.id
-    }
-    let firstId = ''
-    let sharedId = ''
-    let correctedId = ''
-    let privateId = ''
-    const checks: string[] = []
-    const failures: unknown[] = []
-    const scenario = async function* (input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
-      try {
-        const { caller } = turnCredentials(input)
-        if (caller.agentId !== WOO_AGENT_ID) {
-          expect(input.systemContext).toContain(shared)
-          expect(input.systemContext + input.prompt).not.toContain(privateFact)
-          const manifest = await turnRequest<{ tools: { name: string }[] }>(
-            input,
-            '/api/woo/actions/list',
-            {}
-          )
-          expect(manifest.tools.map(({ name }) => name)).not.toContain('woo_learn_preference')
-          expect(await toolResult(input, 'woo_list_preferences')).toMatchObject({ isError: true })
-          expect(
-            await toolResult(input, 'woo_learn_preference', {
-              text: unauthorized,
-              strength: 'explicit',
-              oneOff: false,
-              sensitive: false,
-              messageIds: [firstId]
-            })
-          ).toMatchObject({ isError: true })
-          await tool(input, 'send_message', { text: agentSuggestion })
-          checks.push(caller.threadId)
-        } else if (input.prompt.endsWith(firstPrompt)) {
-          const manifest = await turnRequest<{ tools: { name: string }[] }>(
-            input,
-            '/api/woo/actions/list',
-            {}
-          )
-          expect(manifest.tools.map(({ name }) => name)).toEqual(
-            expect.arrayContaining([
-              'woo_learn_preference',
-              'woo_explain_preference',
-              'woo_correct_preference',
-              'woo_forget_preference'
-            ])
-          )
-          firstId = await ownerId(wooMessagesPath, firstPrompt)
-          const result = await learn(input, shared, [firstId])
-          expect(result).toMatchObject({ status: 'recorded', entry: { evidenceRefs: [firstId] } })
-          sharedId = result.entry!.id
-          expect(await learn(input, shared, [firstId])).toMatchObject({
-            status: 'ignored',
-            reason: 'duplicate'
-          })
-          expect(await learn(input, oneOff, [firstId], { oneOff: true })).toMatchObject({
-            status: 'ignored',
-            reason: 'one_off'
-          })
-          expect(
-            await tool(input, 'woo_explain_preference', { preferenceId: sharedId })
-          ).toMatchObject({
-            text: shared,
-            evidenceRefs: [firstId]
-          })
-          checks.push('learned and explained')
-          yield { type: 'session_init', nativeSessionId }
-        } else if (input.prompt.endsWith(privateFact)) {
-          const evidence = await ownerId(wooMessagesPath, privateFact)
-          const result = await learn(input, privateFact, [evidence], { sensitive: true })
-          expect(result).toMatchObject({
-            status: 'recorded',
-            entry: { target: 'private', evidenceRefs: [evidence] }
-          })
-          privateId = result.entry!.id
-          checks.push('private preference recorded')
-        } else if (input.prompt.endsWith(corrected)) {
-          const projectEvidence = await Promise.all(
-            messagePaths.map((path) => ownerId(path, inferred))
-          )
-          expect(
-            await learn(input, inferred, [projectEvidence[0]!], { strength: 'inferred' })
-          ).toMatchObject({
-            status: 'pending',
-            reason: 'needs_repetition'
-          })
-          expect(
-            await learn(input, inferred, [projectEvidence[0]!], { strength: 'inferred' })
-          ).toMatchObject({
-            status: 'pending',
-            reason: 'needs_repetition'
-          })
-          expect(
-            await learn(input, inferred, [projectEvidence[1]!], { strength: 'inferred' })
-          ).toMatchObject({
-            status: 'recorded',
-            entry: { evidenceRefs: expect.arrayContaining(projectEvidence) }
-          })
-          const suggestion = (await history(messagePaths[0]!)).find(
-            (item) => item.content === agentSuggestion
-          )!
-          expect(suggestion.senderType).toBe('agent')
-          expect(await learn(input, agentSuggestion, [suggestion.id])).toMatchObject({
-            status: 'ignored',
-            reason: 'no_user_evidence'
-          })
-          const result = await tool<{ entry: { id: string } }>(input, 'woo_correct_preference', {
-            preferenceId: sharedId,
-            text: corrected
-          })
-          correctedId = result.entry.id
-          expect(
-            await tool(input, 'woo_explain_preference', { preferenceId: correctedId })
-          ).toMatchObject({
-            text: corrected,
-            correctedAt: expect.any(String),
-            supersedes: sharedId,
-            evidenceRefs: [firstId]
-          })
-          expect(await learn(input, shared, [firstId])).toMatchObject({
-            status: 'ignored',
-            reason: 'blocked_evidence'
-          })
-          expect(
-            await tool(input, 'woo_explain_preference', { preferenceId: privateId })
-          ).toMatchObject({
-            text: privateFact,
-            target: 'private'
-          })
-          checks.push('corrected and verified source boundaries')
-        } else {
-          expect(input.resumeHandle?.nativeSessionId).toBe(nativeSessionId)
-          expect(input.systemContext).toContain(inferred)
-          expect(input.systemContext + input.prompt).not.toContain(shared)
-          expect(input.systemContext + input.prompt).not.toContain(corrected)
-          const correctedEvidence = await ownerId(wooMessagesPath, corrected)
-          expect(await learn(input, corrected, [correctedEvidence])).toMatchObject({
-            status: 'ignored',
-            reason: 'blocked_evidence'
-          })
-          expect(await tool(input, 'woo_forget_preference', { preferenceId: privateId })).toEqual({
-            forgotten: true
-          })
-          expect(JSON.stringify(await tool(input, 'woo_list_preferences'))).not.toContain(
-            privateFact
-          )
-          expect(
-            await learn(input, privateFact, [await ownerId(wooMessagesPath, privateFact)], {
-              sensitive: true
-            })
-          ).toMatchObject({ status: 'ignored', reason: 'blocked_evidence' })
-          checks.push('forgotten on native resume')
-        }
-        if (caller.agentId === WOO_AGENT_ID) {
-          yield { type: 'message_delta', text: `C14 receipt: ${checks.at(-1)}` }
-        }
+    const { request, waitForMessage } = harness
+    const { settings } = await request('/api/settings/woo')
+    await request('/api/settings/woo', 'PUT', { ...settings, permissionMode: 'full-access' })
+    const { thread, manager } = await createProject(harness, 'Privacy')
+    const secret = 'I work on Project Coral'
+    const replacement = 'I work on Project Pine'
+    let id = ''
+    const path = '/api/memories'
+    const steps = [
+      'Remember ' + secret,
+      'Replace ' + secret + ' with ' + replacement,
+      'Forget ' + replacement,
+      'Continue'
+    ]
+    const run = scriptAcceptanceEngine(
+      ...steps.map(
+        (_, index) =>
+          async function* (input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
+            const op = { operationId: 'op' + index, revision: index }
+            if (index === 0) {
+              const data = await turnRequest<{ id: string; status: string }>(input, path, {
+                operationId: 'save',
+                draft: { title: 'Work', content: secret, kind: 'fact', form: 'fact' }
+              })
+              id = data.id
+              expect(data.status).toBe('recorded')
+            } else if (index === 1) {
+              expect(input.systemContext).toContain(secret)
+              await turnRequest(input, path + '/' + id + '/correct', {
+                ...op,
+                patch: { content: replacement }
+              })
+            } else if (index === 2) {
+              expect(input.systemContext).toContain(replacement)
+              expect(input.resumeHandle).toBeUndefined()
+              await turnRequest(input, path + '/' + id + '/forget', op)
+            } else {
+              expect(input.resumeHandle).toBeUndefined()
+              expect(input.prompt + input.systemContext).not.toContain(replacement)
+              expect(input.prompt + input.systemContext).not.toContain(secret)
+            }
+            yield { type: 'session_init', nativeSessionId: 'owner-' + index }
+            yield { type: 'message_delta', text: 'Completed step ' + index }
+            yield { type: 'turn_complete' }
+          }
+      ),
+      async function* (input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
+        const { origin, token } = turnCredentials(input)
+        expect(input.systemContext).not.toContain(secret)
+        const res = await fetch(origin + path + '/' + id, {
+          headers: { Authorization: 'Bearer ' + token }
+        })
+        expect(res.status).toBe(404)
+        await tool(input, 'send_message', { text: 'Private fact unavailable' })
         yield { type: 'turn_complete' }
-      } catch (error) {
-        failures.push(error)
-        throw error
       }
-    }
-    const runTurn = scriptAcceptanceEngine(...Array.from({ length: 6 }, () => scenario))
-    const wooTurn = async (content: string, expected: string) => {
+    )
+    for (const [index, content] of steps.entries()) {
       await request(wooMessagesPath, 'POST', { content }, 201)
-      await vi.waitFor(
-        () => {
-          expect(failures).toEqual([])
-          expect(checks).toContain(expected)
-        },
-        { timeout: 4000 }
-      )
-      await waitForMessage(wooMessagesPath, `C14 receipt: ${expected}`)
+      await waitForMessage(wooMessagesPath, 'Completed step ' + index)
     }
-
-    await wooTurn(firstPrompt, 'learned and explained')
-    await wooTurn(privateFact, 'private preference recorded')
-    expect((await request(profilePath)).content).toContain(shared)
-    expect((await request(profilePath)).content).not.toContain(privateFact)
-    for (const [index, { manager }] of sites.entries()) {
-      await request(
-        messagePaths[index]!,
-        'POST',
-        { content: inferred, targetAgentId: manager.id },
-        201
-      )
-      await waitForMessage(messagePaths[index]!, agentSuggestion)
-      expect(JSON.stringify(await history(messagePaths[index]!))).not.toContain(privateFact)
-    }
-    await wooTurn(corrected, 'corrected and verified source boundaries')
-    const profile = await request(profilePath)
-    expect(profile.content).toContain(corrected)
-    expect(profile.content).not.toContain(shared)
-    expect(profile.content).not.toContain(oneOff)
-    expect(profile.content).not.toContain(unauthorized)
-    await request(profilePath, 'PUT', {
-      content: profile.content
-        .split('\n')
-        .filter((line: string) => !line.includes(corrected))
-        .join('\n'),
-      expectedVersion: profile.version
-    })
-    await wooTurn('Continue with the current profile.', 'forgotten on native resume')
-    expect((await request(profilePath)).content).toContain(inferred)
-    expect((await request(profilePath)).content).not.toContain(corrected)
-    expect(runTurn).toHaveBeenCalledTimes(6)
+    expect((await request(path)).items).toEqual([])
+    const messages = '/api/threads/' + thread.id + '/messages'
+    await request(messages, 'POST', { content: 'Review', targetAgentId: manager.id }, 201)
+    await waitForMessage(messages, 'Private fact unavailable')
+    expect(run).toHaveBeenCalledTimes(5)
   })
 }, 20000)
 

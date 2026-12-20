@@ -4,10 +4,6 @@ import type { PlanStore } from '../woo/planner/plan-store.js'
 import { canUseWooAction, wooRole } from '../woo/woo-access.js'
 import { WOO_PUBLISH_UPDATE, publishWooUpdate } from '../woo/woo-session-mcp.js'
 import type { WooSessionService } from '../woo/woo-session.js'
-import {
-  PROFILE_LEARNING_TOOLS,
-  callProfileLearningTool
-} from '../woo/profile-learning-mcp-tools.js'
 import type { ProfileLearningLedger } from '../woo/profile-learning-ledger.js'
 import { patrolTools, runPatrolAction } from '../woo/planner/patrol-actions.js'
 import {
@@ -82,7 +78,6 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
             ...(deps.wooTools?.list() ?? []),
             ...(inquiryTools?.wooList() ?? []),
             ...(deps.followUps ? patrolTools : []),
-            ...(deps.profileLedger ? PROFILE_LEARNING_TOOLS : []),
             ...(deps.wooSession?.isInternalResponse(caller.sourceMessageId)
               ? [WOO_PUBLISH_UPDATE]
               : [])
@@ -160,16 +155,6 @@ export function createWooMcpHandlers(deps: WooMcpRoutesDeps) {
             return { isError: true, content: [{ type: 'text', text: String(error) }] }
           }
         }
-        const learned =
-          deps.profileLedger &&
-          (await callProfileLearningTool(
-            db,
-            deps.profileLedger,
-            name,
-            args ?? {},
-            caller.sourceMessageId
-          ))
-        if (learned) return learned
         if (inquiryTools?.isWooTool(name)) {
           return inquiryTools.wooCall(caller, name, args)
         }

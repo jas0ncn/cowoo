@@ -1,3 +1,4 @@
+import { MEMORY_OPERATIONS } from '@cowoo/shared'
 import { canUseWooAction } from '../woo/woo-access.js'
 import { AGENT_ROUTE_POLICIES } from './agent-route-policies.js'
 import type { AgentPolicyEvalContext, AgentRoutePolicy } from './agent-route-policy-types.js'
@@ -128,7 +129,22 @@ export function evaluateAgentRouteAccess(
   policy: AgentRoutePolicy,
   ctx: AgentPolicyEvalContext
 ): { readonly allowed: true } | { readonly allowed: false; readonly error: string } {
-  const { wooAction } = policy
+  const { wooAction, memoryAccess } = policy
+  if (memoryAccess) {
+    const owner = ctx.isWooSession && ctx.wooRole === 'owner'
+    if (
+      ctx.isCollaborator ||
+      ctx.isRemoteOrigin ||
+      (ctx.isHidden && !owner) ||
+      ctx.nativeGroupBotId ||
+      !ctx.isHumanTriggered ||
+      (ctx.isWooSession
+        ? !owner || memoryAccess === 'agent'
+        : memoryAccess === 'owner' || memoryAccess === 'woo')
+    ) {
+      return { allowed: false, error: 'Memory is unavailable for this turn.' }
+    }
+  }
   if (
     wooAction &&
     (!ctx.wooRole || (wooAction !== 'list' && !canUseWooAction(ctx.wooRole, wooAction)))
@@ -138,6 +154,7 @@ export function evaluateAgentRouteAccess(
   if (
     ctx.isWooSession &&
     !wooAction &&
+    !memoryAccess &&
     policy.capabilityId !== 'cli.context' &&
     policy.capabilityId !== 'status.health'
   ) {
@@ -195,6 +212,7 @@ export function listPermittedCapabilities(ctx: AgentPolicyEvalContext): string[]
 
 export function listAllCapabilities(): string[] {
   return Object.values(AGENT_ROUTE_POLICIES)
-    .filter((policy) => !policy.wooAction)
+    .filter((policy) => !policy.wooAction && policy.memoryAccess !== 'woo')
     .map((policy) => policy.capabilityId)
+    .concat(MEMORY_OPERATIONS.filter((op) => op[4] === 'desktop').map((op) => op[0]))
 }

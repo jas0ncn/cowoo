@@ -1,0 +1,320 @@
+import type { DatabaseSync } from 'node:sqlite'
+import type { Context, Hono } from 'hono'
+import { z } from 'zod'
+import {
+  MEMORY_OPERATIONS,
+  MemoryCorrectSchema,
+  MemoryLearnSchema,
+  MemoryQuerySchema,
+  MemoryRevisionSchema,
+  MemoryAgentEditSchema,
+  WOO_AGENT_ID,
+  type DaemonWsEvent,
+  type MemoryCapability
+} from '@cowoo/shared'
+import { MemoryError, localOwner, validProject, validAgent } from '../memory/memory-reader.js'
+import { MemoryStore, type MemoryWriter } from '../memory/memory-store.js'
+import { MemorySharing } from '../memory/memory-sharing.js'
+import { CandidateObservations } from '../woo/candidate-observations.js'
+import { WooMemoryLearning } from '../woo/woo-memory-learning.js'
+import { ProfileCorrections } from '../woo/profile-corrections.js'
+import { normalizeFact, ownerRequest } from '../woo/learning-evidence.js'
+import { readWooPreferences } from '../woo/woo-preferences.js'
+import type { CowooPaths } from '../paths/cowoo-paths.js'
+import {
+  AgentMemoryStore,
+  parseAgentMemoryMarkdownBundle,
+  TOPIC_SLUG_PATTERN
+} from '../agents/agent-memory-store.js'
+import type { ProjectRepository } from '../db/project-repository.js'
+import { evaluateAgentRouteAccess, matchAgentRoutePolicy } from '../auth/agent-route-policy.js'
+import { buildAgentPolicyEvalContext } from './daemon-cli-context-routes.js'
+import { readJsonBody } from './daemon-route-helpers.js'
+import { scrubForgottenMemoryGrowthRevisions } from '../agents/agent-growth-forgetting.js'
+
+type Actor = Exclude<MemoryWriter, { role: 'patrol' }>
+const desktop = { role: 'desktop', subject: localOwner } as const
+type Deps = {
+  db: DatabaseSync
+  repository: Pick<ProjectRepository, 'getAgentById'>
+  memoryStore: AgentMemoryStore
+  broadcast: (event: DaemonWsEvent) => void
+  memories?: MemoryStore
+  paths?: CowooPaths
+}
+
+function actorFor(c: Context, db: DatabaseSync, capability: MemoryCapability): Actor {
+  const principal = c.get('principal')
+  if (!principal) throw new MemoryError('forbidden')
+  if (principal.kind === 'master') {
+    if (capability === 'profile.update') throw new MemoryError('forbidden')
+    return desktop
+  }
+  const matched = matchAgentRoutePolicy(c.req.method, c.req.path)
+  const ctx = buildAgentPolicyEvalContext({ db }, principal.grant)
+  if (
+    !matched ||
+    matched.policy.capabilityId !== capability ||
+    !evaluateAgentRouteAccess(matched.policy, ctx).allowed
+  )
+    throw new MemoryError('forbidden')
+  if (ctx.wooRole === 'owner') {
+    ownerRequest(db, ctx.caller.sourceMessageId)
+    return { role: 'woo' }
+  }
+  const { agentId, projectId } = ctx.caller
+  if (
+    agentId === WOO_AGENT_ID ||
+    !validProject(db, projectId) ||
+    !validAgent(db, agentId, projectId)
+  )
+    throw new MemoryError('forbidden')
+  return { role: 'agent', agentId, projectId }
+}
+
+function fail(c: Context, error: unknown) {
+  const status =
+    error instanceof MemoryError ? error.status : error instanceof z.ZodError ? 'invalid' : null
+  if (!status) throw error
+  return c.json(
+    { status, error: status },
+    { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 }[status] as 400 | 403 | 404 | 409
+  )
+}
+
+function query(c: Context) {
+  const args: Record<string, unknown> = { ...c.req.query() }
+  for (const key of ['limit', 'offset']) {
+    if (typeof args[key] === 'string') {
+      if (!/^\d+$/.test(args[key])) throw new MemoryError('invalid')
+      args[key] = Number(args[key])
+    }
+  }
+  return args
+}
+
+export function registerMemoryRoutes(app: Hono, deps: Deps) {
+  const { db, repository, broadcast } = deps
+  const store = deps.memories ?? new MemoryStore(db, Date.now, broadcast)
+  const memoryStore =
+    deps.paths && !deps.memories
+      ? new AgentMemoryStore(deps.paths, { db, memoryStore: store })
+      : deps.memoryStore
+  const learning = new WooMemoryLearning(db, store)
+  const profile = new ProfileCorrections(db, Date.now, () =>
+    broadcast({ kind: 'memories_changed' })
+  )
+  const sharing = new MemorySharing(db, store)
+  const candidates = new CandidateObservations(db, store, learning)
+  function execute(actor: Actor, cap: MemoryCapability, body: unknown, responseId: string) {
+    switch (cap) {
+      case 'profile.get': {
+        const { preferences, revision } = readWooPreferences(db)
+        return { preferences, revision }
+      }
+      case 'profile.update':
+        return profile.update(responseId, body)
+      case 'memory.list':
+      case 'memory.search':
+      case 'memory.candidates': {
+        const page = MemoryQuerySchema.parse(body)
+        return cap === 'memory.candidates'
+          ? candidates.suggestions(page.limit, page.offset)
+          : store.list(actor, page)
+      }
+      case 'memory.get':
+      case 'memory.explain': {
+        const { id } = MemoryRevisionSchema.pick({ id: true }).parse(body)
+        const item = store.get(actor, id)
+        if (
+          !item ||
+          (!('shared' in item) && item.status === 'candidate' && actor.role !== 'desktop')
+        )
+          throw new MemoryError('not_found')
+        return cap === 'memory.get' ? item : store.explain(actor, id)
+      }
+      case 'memory.learn': {
+        if (actor.role === 'woo') return learning.learn(responseId, body)
+        const { draft, operationId, messageIds } = MemoryLearnSchema.parse(body)
+        if (
+          messageIds ||
+          draft.key ||
+          !draft.content.trim() ||
+          (actor.role === 'agent' && (draft.projectId || draft.pinned))
+        )
+          throw new MemoryError('invalid')
+        return store.apply(actor, operationId, {
+          action: 'create',
+          source: actor.role === 'desktop' ? 'manual' : 'explicit',
+          draft: actor.role === 'agent' ? { ...draft, projectId: actor.projectId } : draft
+        })
+      }
+      case 'memory.correct': {
+        if (actor.role === 'woo') return learning.correct(responseId, body)
+        const { id, operationId, revision, patch, messageIds } = MemoryCorrectSchema.parse(body)
+        if (messageIds || patch.content?.trim() === '') throw new MemoryError('invalid')
+        const item = store.get(actor, id)
+        if (!item || 'shared' in item || item.status !== 'active')
+          throw new MemoryError('not_found')
+        if (actor.role === 'agent' && (item.key || patch.pinned !== undefined))
+          throw new MemoryError('forbidden')
+        return store.apply(actor, operationId, { action: 'update', id, revision, patch })
+      }
+      case 'memory.forget': {
+        const { id } = MemoryRevisionSchema.parse(body)
+        if (actor.role === 'woo') {
+          const text = normalizeFact(ownerRequest(db, responseId).text)
+          const item = store.get(actor, id)
+          if (!item || 'shared' in item || item.status !== 'active')
+            throw new MemoryError('not_found')
+          if (
+            !['forget memory ' + id, 'forget ' + item.content, '\u5fd8\u8bb0' + item.content].some(
+              (v) => normalizeFact(v) === text
+            )
+          )
+            throw new MemoryError('forbidden')
+        }
+        if (actor.role !== 'agent') return learning.decide('forget', body)
+        return forgetAgent(actor, body)
+      }
+      case 'memory.confirm':
+      case 'memory.dismiss':
+        return learning.decide(cap === 'memory.confirm' ? 'confirm' : 'dismiss', body)
+      case 'memory.share': {
+        const proposal = sharing.propose(actor, body)
+        broadcast({ kind: 'memories_changed' })
+        return proposal
+      }
+      case 'memory.unshare':
+        return sharing.revoke(actor, body)
+    }
+  }
+  function forgetAgent(actor: Actor, body: unknown) {
+    const { id, revision, operationId } = MemoryRevisionSchema.parse(body)
+    const item = store.get(actor, id)
+    return store.apply(
+      actor,
+      operationId,
+      { action: 'forget', id, revision },
+      {
+        atomic: (database) => {
+          if (item && !('shared' in item) && item.ownerType === 'agent' && item.key)
+            scrubForgottenMemoryGrowthRevisions(
+              database,
+              item.ownerId,
+              item.key === 'index' ? 'memory_index' : 'memory_topic',
+              item.key
+            )
+          return undefined
+        }
+      }
+    )
+  }
+
+  // Literal routes must win over /:id.
+  for (const [cap, method, path, schema] of MEMORY_OPERATIONS.toSorted(
+    (a, b) => Number(a[2].includes(':')) - Number(b[2].includes(':'))
+  )) {
+    app.on(method, path, async (c) => {
+      try {
+        let raw: unknown = query(c)
+        if (method !== 'GET') {
+          const result = await readJsonBody(c)
+          if (!result.ok) return result.response
+          raw = result.data
+        }
+        const id = c.req.param('id')
+        if (id !== undefined) {
+          if (
+            !raw ||
+            typeof raw !== 'object' ||
+            Array.isArray(raw) ||
+            ('id' in raw && raw.id !== id)
+          )
+            throw new MemoryError('invalid')
+          raw = { ...raw, id }
+        }
+        const actor = actorFor(c, db, cap)
+        const principal = c.get('principal')
+        return c.json(
+          execute(
+            actor,
+            cap,
+            schema.parse(raw),
+            principal?.kind === 'agent_turn' ? principal.grant.caller.sourceMessageId : ''
+          )
+        )
+      } catch (error) {
+        return fail(c, error)
+      }
+    })
+  }
+
+  const manage = (
+    method: 'GET' | 'POST',
+    path: string,
+    run: (c: Context, actor: Extract<Actor, { role: 'desktop' }>, body: unknown) => unknown
+  ) => {
+    app.on(method, '/api/owner/' + path, async (c) => {
+      if (c.get('principal')?.kind !== 'master') return c.json({ error: 'Owner only' }, 403)
+      try {
+        const agentId = c.req.param('agentId')
+        if (agentId && (agentId === WOO_AGENT_ID || !repository.getAgentById(agentId)))
+          throw new MemoryError('not_found')
+        const actor = agentId
+          ? { role: 'desktop' as const, subject: { ownerType: 'agent' as const, ownerId: agentId } }
+          : desktop
+        const body = method === 'POST' ? await readJsonBody(c) : null
+        if (body && !body.ok) return body.response
+        return c.json((await run(c, actor, body?.data)) as object)
+      } catch (error) {
+        return fail(c, error)
+      }
+    })
+  }
+  manage('POST', 'profile/undo', (_c, _a, b) => profile.undo(b))
+  manage('POST', 'memories/undo', (_c, _a, b) => learning.undo(b))
+  for (const prefix of ['memories', 'agents/:agentId/memories']) {
+    manage('GET', prefix, (c, a) => store.list(a, MemoryQuerySchema.parse(query(c))))
+    manage('GET', prefix + '/proposals', (_c, a) => sharing.listPending(a))
+    manage('GET', prefix + '/:id/audience', (c, a) => sharing.audience(a, c.req.param('id')!))
+    manage('POST', prefix + '/approve', (_c, a, b) => {
+      const result = sharing.decide(a, b)
+      broadcast({ kind: 'memories_changed' })
+      return result
+    })
+    manage('POST', prefix + '/share', (_c, a, b) => sharing.propose(a, b))
+    manage('POST', prefix + '/unshare', (_c, a, b) => sharing.revoke(a, b))
+    for (const action of ['archive', 'restore'] as const)
+      manage('POST', prefix + '/' + action, (_c, a, b) => {
+        const { id, operationId, revision } = MemoryRevisionSchema.parse(b)
+        return store.apply(a, operationId, { action, id, revision })
+      })
+  }
+  const base = 'agents/:agentId/memories/'
+  const agent = (c: Context) => repository.getAgentById(c.req.param('agentId')!)!
+  manage('POST', base + 'forget', (_c, a, b) => forgetAgent(a, b))
+  manage('GET', base + 'export', (c) => memoryStore.exportMarkdown(agent(c)))
+  manage('POST', base + 'import', (c, _a, b) => {
+    try {
+      parseAgentMemoryMarkdownBundle(b)
+    } catch {
+      throw new MemoryError('invalid')
+    }
+    return memoryStore.importMarkdown(agent(c), b)
+  })
+  manage('GET', base + 'entries/:key', (c) => {
+    const key = c.req.param('key')!
+    if (key !== 'index' && !TOPIC_SLUG_PATTERN.test(key)) throw new MemoryError('invalid')
+    return memoryStore.readEntrySnapshot(agent(c), key)
+  })
+  manage('POST', base + 'edit', async (c, _a, b) => {
+    const { key, content, expectedRevision } = MemoryAgentEditSchema.parse(b)
+    if (key !== 'index' && !TOPIC_SLUG_PATTERN.test(key)) throw new MemoryError('invalid')
+    const options = { expectedRevision, ownerEdit: true }
+    const target = agent(c)
+    if (key === 'index') await memoryStore.writeMemoryIndex(target, content, options)
+    else await memoryStore.writeTopicMemory(target, key, content, options)
+    return memoryStore.readEntrySnapshot(target, key)
+  })
+}

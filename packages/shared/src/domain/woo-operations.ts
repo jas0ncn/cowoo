@@ -210,42 +210,6 @@ export const WOO_OPERATIONS = [
     'Answer a private inquiry.'
   ),
   operation(
-    'woo_list_preferences',
-    'woo preferences',
-    'learned-preferences',
-    'read',
-    'List learned preferences.',
-    'GET'
-  ),
-  operation(
-    'woo_learn_preference',
-    'woo learn',
-    'learned-preferences',
-    'mutate',
-    'Record a preference supported by owner evidence.'
-  ),
-  operation(
-    'woo_explain_preference',
-    'woo explain',
-    'learned-preferences/evidence',
-    'read',
-    'Show evidence for a preference.'
-  ),
-  operation(
-    'woo_correct_preference',
-    'woo correct',
-    'learned-preferences/corrections',
-    'mutate',
-    'Correct a learned preference.'
-  ),
-  operation(
-    'woo_forget_preference',
-    'woo forget',
-    'learned-preferences/removals',
-    'mutate',
-    'Forget a learned preference.'
-  ),
-  operation(
     'woo_track_progress',
     'follow-up progress',
     'plans/follow-up/progress',
