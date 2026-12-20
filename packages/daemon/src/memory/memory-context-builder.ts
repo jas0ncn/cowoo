@@ -78,6 +78,7 @@ export async function buildMemoryContext(input: MemoryContextInput): Promise<Mem
     audience: input.audience,
     taskText: input.taskText,
     ...(input.projectIds ? { projectIds: input.projectIds } : {}),
+    ...(input.db ? { db: input.db } : {}),
     now
   })
   const layers: Array<[Exclude<MemoryContextLayer, 'profile'>, typeof selected.pinned]> = [

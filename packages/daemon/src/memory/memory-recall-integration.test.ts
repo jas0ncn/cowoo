@@ -265,7 +265,12 @@ async function sendProject(
 }
 
 class CountingReader extends MemoryReaderStore {
-  readonly counts = { list: 0, search: 0, stillVisible: 0 }
+  readonly counts = { list: 0, search: 0, get: 0, stillVisible: 0 }
+
+  override get(...args: Parameters<MemoryReaderStore['get']>) {
+    this.counts.get++
+    return super.get(...args)
+  }
 
   override list(...args: Parameters<MemoryReaderStore['list']>) {
     this.counts.list++
@@ -1075,8 +1080,9 @@ describe('unified memory recall and native session isolation', () => {
       const first = captured['claude-sdk'][0]!
       expect(first.systemContext).toContain('BEYOND_100_SECRET')
       const firstCounts = { ...counting!.counts }
-      expect(firstCounts.list).toBe(2)
-      expect(firstCounts.search).toBe(3)
+      expect(firstCounts.list).toBe(0)
+      expect(firstCounts.search).toBe(0)
+      expect(firstCounts.get).toBe(1)
       expect(firstCounts.stillVisible).toBe(0)
 
       await startWoo(world, 'Review beyond release')
@@ -1087,6 +1093,75 @@ describe('unified memory recall and native session isolation', () => {
       await world.close()
     }
   })
+
+  it('D8 selects an exact task match beyond 256 granted projects with bounded candidate queries', async () => {
+    const { captured, attachWorld } = installFakeEngines()
+    const stateStore = new InMemoryMemorySessionStateStore()
+    let counting: CountingReader | undefined
+    const world = createWorld(undefined, {
+      stateStore,
+      readerFactory: (db, now) => {
+        counting = new CountingReader(db, now)
+        return counting
+      }
+    })
+    attachWorld(world)
+    try {
+      const insertProject = world.db.prepare(
+        `INSERT INTO projects (id, name, repos_json, default_workspace_mode, created_at, updated_at)
+         VALUES (?, ?, '[]', 'local', ?, ?)`
+      )
+      const projectIds = Array.from({ length: 270 }, (_, index) => {
+        const id = `dense-project-${String(index).padStart(3, '0')}`
+        insertProject.run(id, `Dense ${index}`, 1, 1)
+        return id
+      })
+      for (const [index, projectId] of projectIds.entries()) {
+        const note = addUserMemory(
+          world,
+          `dense-note-${index}`,
+          `Dense filler ${index}`,
+          `filler content ${index}`,
+          { projectId }
+        )
+        world.memory.apply({ role: 'desktop', subject: localOwner }, `dense-grant-${index}`, {
+          action: 'grant',
+          id: note.id,
+          revision: note.revision,
+          target: { audience: 'project', projectId }
+        })
+      }
+      const lastProject = projectIds.at(-1)!
+      const exact = addUserMemory(
+        world,
+        'dense-exact',
+        'EXACT_NEEDLE_TASK checklist',
+        'EXACT_NEEDLE_TASK content',
+        { projectId: lastProject }
+      )
+      world.memory.apply({ role: 'desktop', subject: localOwner }, 'dense-exact-grant', {
+        action: 'grant',
+        id: exact.id,
+        revision: exact.revision,
+        target: { audience: 'project', projectId: lastProject }
+      })
+
+      await startWoo(world, 'EXACT_NEEDLE_TASK')
+      const first = captured['claude-sdk'].at(-1)!
+      expect(first.systemContext).toContain('EXACT_NEEDLE_TASK')
+      expect(first.systemContext).toContain(exact.id)
+      const counts = { ...counting!.counts }
+      expect(counts.list).toBe(0)
+      expect(counts.search).toBe(0)
+      expect(counts.get).toBe(1)
+      expect(counts.stillVisible).toBe(0)
+
+      await startWoo(world, 'EXACT_NEEDLE_TASK')
+      expect(captured['claude-sdk'].at(-1)?.resumeHandle?.nativeSessionId).toBe('claude-session-1')
+    } finally {
+      await world.close()
+    }
+  }, 20000)
 
   it('D6 aborts before engine invocation when resumed session tracking fails and blocks stale branches', async () => {
     const { captured, attachWorld } = installFakeEngines()

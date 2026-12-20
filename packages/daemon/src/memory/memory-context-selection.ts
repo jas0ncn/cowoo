@@ -1,13 +1,18 @@
 import type { MemoryView } from '@cowoo/shared'
+import type { DatabaseSync } from 'node:sqlite'
 import { memoryPolicyForAudience, type MemoryAudience } from './memory-audience.js'
 import {
   estimateMemoryTokens,
   truncateToTokens,
   type MemoryContextLayer,
   type MemoryExposure,
+  type MemoryExposureContext,
   type MemoryLayerMetrics
 } from './memory-context-types.js'
+import { collectOwnerCandidates } from './memory-owner-candidate-query.js'
 import type { MemoryReader, MemoryReaderStore } from './memory-reader.js'
+
+export type { MemoryExposureContext } from './memory-context-types.js'
 
 const MAX_ENTRY_TOKENS = 320
 const MAX_LIST_PAGES = 4
@@ -129,10 +134,6 @@ function collectVisible(
   return [...items.values()]
 }
 
-export interface MemoryExposureContext {
-  readonly projectId?: string
-}
-
 function collectForAudience(
   reader: MemoryReaderStore,
   audience: MemoryAudience,
@@ -218,6 +219,7 @@ export function selectMemoryLayers(input: {
   readonly audience: MemoryAudience
   readonly taskText: string
   readonly projectIds?: readonly string[]
+  readonly db?: DatabaseSync
   readonly now: number
 }): SelectedMemoryLayers {
   const policy = memoryPolicyForAudience(input.audience)
@@ -226,14 +228,12 @@ export function selectMemoryLayers(input: {
   }
 
   const audienceProjectId = 'projectId' in input.audience ? input.audience.projectId : undefined
-  const collected = collectForAudience(
-    input.reader,
-    input.audience,
-    input.taskText,
-    input.projectIds
-  )
-  const visible = collected.items
   const terms = extractTaskTerms(input.taskText)
+  const collected =
+    input.audience.kind === 'woo-owner' && input.db
+      ? collectOwnerCandidates(input.reader, input.db, terms, input.now)
+      : collectForAudience(input.reader, input.audience, input.taskText, input.projectIds)
+  const visible = collected.items
   const ownPinned: MemoryView[] = []
   const ownRelevant: MemoryView[] = []
   const shared: MemoryView[] = []
