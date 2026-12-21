@@ -22,7 +22,7 @@ export function createDaemonModelSync(options: {
   let readProbes: (() => Promise<readonly EngineProbeSummary[]>) | undefined
   const service = new EngineModelSyncService({
     engineSettingsStore: options.engineSettingsStore,
-    catalogStore: new ModelCatalogStore(options.paths),
+    catalogStore: ModelCatalogStore.forPaths(options.paths),
     broadcast: options.broadcast,
     getProbes: async () => (await readProbes?.()) ?? [],
     resolveNodeExecutable: options.resolveNodeExecutable,

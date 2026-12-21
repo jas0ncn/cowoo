@@ -1,7 +1,7 @@
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
-import { prependSessionHistory } from '../../db/pi-history.js'
 import {
   applyLiveTurnEvent,
+  resolveThreadAgent,
   usageDuration,
   type Message,
   type TransportKind,
@@ -17,7 +17,8 @@ import {
   eventToPendingInteraction,
   type PendingInteractionRegistry
 } from './pending-interaction-registry.js'
-import { saveAgentSessionHandle } from './agent-session-store.js'
+import { describeAgentTurnModel } from './agent-switch-notice.js'
+import { TurnHandoffCoordinator } from './agent-turn-handoff-controller.js'
 import {
   buildThreadTurnInput,
   enrichTurnInputWithSessionContext,
@@ -57,6 +58,7 @@ export async function runStreamingAgentTurn(context: {
   let message: Message = { ...params.agentMessage, steps: [...params.agentMessage.steps] }
   const abortController = new AbortController()
   let checkpoint: { sid: string; tid: string } | undefined
+  let handoff: TurnHandoffCoordinator | undefined
   let record: ActiveTurnRecord | undefined
   let artifactTurn:
     | Awaited<ReturnType<NonNullable<ThreadTurnRunnerDeps['artifactService']>['onTurnStart']>>
@@ -132,13 +134,17 @@ export async function runStreamingAgentTurn(context: {
       deps.sessionContextService && !params.origin?.nativeGroupBotId
         ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
         : baseInput
-    const turnInput =
-      !enrichedInput.resumeHandle && !params.origin?.nativeGroupBotId
-        ? {
-            ...enrichedInput,
-            prompt: prependSessionHistory(deps.db, thread.id, agent.id, enrichedInput.prompt)
-          }
-        : enrichedInput
+    const effectiveAgent = resolveThreadAgent(agent, thread)
+    const selectedModel = describeAgentTurnModel(deps.paths, agent.engine, effectiveAgent.model)
+    const turnHandoff = (handoff = new TurnHandoffCoordinator(
+      deps,
+      params,
+      message.id,
+      selectedModel,
+      Boolean(enrichedInput.resumeHandle),
+      enrichedInput.prompt
+    ))
+    const turnInput = { ...enrichedInput, prompt: turnHandoff.prompt }
 
     if (abortController.signal.aborted) {
       message.status = 'aborted'
@@ -167,6 +173,7 @@ export async function runStreamingAgentTurn(context: {
     }
     record.input = turnInput
     record.engineStarted = true
+    turnHandoff.markInjected()
     queueMicrotask(context.onReady)
     for await (const rawEvent of adapter.runTurn(turnInput)) {
       if (artifactTurn && (rawEvent.type === 'tool_start' || rawEvent.type === 'tool_update'))
@@ -185,20 +192,18 @@ export async function runStreamingAgentTurn(context: {
         agentId: agent.id,
         event
       })
-      if (event.type === 'turn_model')
+      if (event.type === 'turn_model') {
         deps.db
           .prepare('UPDATE messages SET turn_model = ? WHERE id = ?')
           .run(event.model, message.id)
+      }
       if (event.type === 'session_title' && !params.origin?.nativeGroupBotId) {
         const updated = deps.repository.applyThreadTitle(thread.id, event.title, agent.id)
         if (updated) deps.broadcast({ kind: 'thread_updated', thread: updated })
         continue
       }
-      if (event.type === 'session_init') {
-        sessionId = event.nativeSessionId
-        saveAgentSessionHandle(deps.db, thread.id, agent, event.nativeSessionId)
-        deps.onNativeSessionRecorded?.(event.nativeSessionId)
-      }
+      if (event.type === 'session_init') sessionId = event.nativeSessionId
+      turnHandoff.onEvent(event)
       if (event.type === 'turn_complete' && event.nativeTurnId && sessionId)
         checkpoint = { sid: sessionId, tid: event.nativeTurnId }
       const pendingInteraction = eventToPendingInteraction(event, {
@@ -296,7 +301,10 @@ export async function runStreamingAgentTurn(context: {
       let publications: MessageRow[]
       try {
         const result = retryTurnWrite(
-          () => commitTurn(deps.db, message, agent.engine, checkpoint),
+          () =>
+            commitTurn(deps.db, message, agent.engine, checkpoint, () =>
+              handoff?.settle(message.status)
+            ),
           () => !activeTurns.stopping
         )
         publications = result instanceof Promise ? await result : result
@@ -310,6 +318,7 @@ export async function runStreamingAgentTurn(context: {
         elapsedMs: Math.round(performance.now() - startedAt),
         ...(message.status === 'error' && { failureKind })
       })
+      handoff?.broadcastSettledNotices()
       broadcastSettledTurn(deps, message, publications)
       if (artifactTurn) {
         const publicMessages = (

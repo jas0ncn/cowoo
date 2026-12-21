@@ -1709,5 +1709,13 @@
     "noticeOpened": "{{agent}}님이 토론을 열었습니다: {{topic}}",
     "noticeClosedByAgent": "{{agent}}님이 토론을 닫았습니다",
     "noticeClosedByUser": "토론을 닫았습니다"
+  },
+  "agentSwitch": {
+    "engine": "{{agent}}의 엔진이 {{from}}에서 {{to}}(으)로 전환되었습니다",
+    "engineDirect": "엔진이 {{from}}에서 {{to}}(으)로 전환되었습니다",
+    "model": "{{agent}}의 모델이 {{from}}에서 {{to}}(으)로 전환되었습니다",
+    "modelDirect": "모델이 {{from}}에서 {{to}}(으)로 전환되었습니다",
+    "engineAndModel": "{{agent}}의 엔진과 모델이 {{fromEngine}}({{fromModel}})에서 {{toEngine}}({{toModel}})(으)로 전환되었습니다",
+    "engineAndModelDirect": "엔진과 모델이 {{fromEngine}}({{fromModel}})에서 {{toEngine}}({{toModel}})(으)로 전환되었습니다"
   }
 }

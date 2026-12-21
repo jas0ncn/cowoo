@@ -139,6 +139,24 @@ export const MessageReactionSchema = z.object({
 })
 export type MessageReaction = z.infer<typeof MessageReactionSchema>
 
+export const AgentSwitchNoticeSchema = z.object({
+  id: z.string().min(1),
+  agentId: z.string().min(1),
+  agentName: z.string().min(1),
+  turnId: z.string().min(1),
+  engineChanged: z.boolean(),
+  modelChanged: z.boolean(),
+  previousEngine: z.string().nullable().optional(),
+  previousEngineName: z.string().nullable().optional(),
+  nextEngine: z.string().nullable().optional(),
+  nextEngineName: z.string().nullable().optional(),
+  previousModel: z.string().nullable().optional(),
+  previousModelName: z.string().nullable().optional(),
+  nextModel: z.string().nullable().optional(),
+  nextModelName: z.string().nullable().optional()
+})
+export type AgentSwitchNotice = z.infer<typeof AgentSwitchNoticeSchema>
+
 export const MessageSchema = z.object({
   steerStatus: z.enum(['pending', 'uncertain', 'cancelled']).optional(),
   steeredMessageIds: z.array(z.string().min(1)).optional(),
@@ -153,6 +171,7 @@ export const MessageSchema = z.object({
   content: z.string(),
   threadOrigin: ThreadOriginSchema.optional(),
   discussionNotice: DiscussionNoticeSchema.optional(),
+  agentSwitchNotice: AgentSwitchNoticeSchema.optional(),
   turnModel: z.string().optional(),
   nativeTurnId: z.string().optional(),
   turnPending: z.boolean().optional(),

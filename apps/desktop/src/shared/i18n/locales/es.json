@@ -1723,5 +1723,13 @@
     "noticeOpened": "{{agent}} abrió el debate: {{topic}}",
     "noticeClosedByAgent": "{{agent}} cerró el debate",
     "noticeClosedByUser": "Cerraste el debate"
+  },
+  "agentSwitch": {
+    "engine": "El motor de {{agent}} cambió de {{from}} a {{to}}",
+    "engineDirect": "El motor cambió de {{from}} a {{to}}",
+    "model": "El modelo de {{agent}} cambió de {{from}} a {{to}}",
+    "modelDirect": "El modelo cambió de {{from}} a {{to}}",
+    "engineAndModel": "El motor y el modelo de {{agent}} cambiaron de {{fromEngine}} ({{fromModel}}) a {{toEngine}} ({{toModel}})",
+    "engineAndModelDirect": "El motor y el modelo cambiaron de {{fromEngine}} ({{fromModel}}) a {{toEngine}} ({{toModel}})"
   }
 }

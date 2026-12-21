@@ -86,6 +86,7 @@ export interface MessageRow {
   origin_json?: string | null
   thread_origin_json?: string | null
   discussion_notice_json?: string | null
+  agent_switch_notice_json?: string | null
   turn_model?: string | null
   native_turn_id?: string | null
   turn_pending?: number
@@ -237,6 +238,9 @@ export function rowToMessage(row: MessageRow): Message {
     }),
     ...(row.discussion_notice_json && {
       discussionNotice: JSON.parse(row.discussion_notice_json) as Message['discussionNotice']
+    }),
+    ...(row.agent_switch_notice_json && {
+      agentSwitchNotice: JSON.parse(row.agent_switch_notice_json) as Message['agentSwitchNotice']
     }),
     ...(row.native_turn_id && { nativeTurnId: row.native_turn_id }),
     ...(row.turn_model && { turnModel: row.turn_model }),

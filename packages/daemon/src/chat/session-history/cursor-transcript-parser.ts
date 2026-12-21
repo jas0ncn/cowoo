@@ -1,5 +1,6 @@
 import type { ReadTranscriptOptions } from './session-provider-contract.js'
 import { TranscriptWindow } from './transcript-window.js'
+import { TranscriptToolResults } from './transcript-tool-results.js'
 import type { SessionTurnStep } from '@cowoo/shared'
 import { sqliteTableExists, withReadonlySqlite } from './readonly-sqlite.js'
 import {
@@ -25,7 +26,7 @@ export function encodeCursorProjectSlug(folderPath: string): string {
 
 function extractCursorContent(
   rawContent: unknown,
-  includeToolOutput: boolean
+  tools: TranscriptToolResults
 ): { readonly text: string; readonly steps: SessionTurnStep[] } {
   if (typeof rawContent === 'string') return { text: rawContent, steps: [] }
   if (!Array.isArray(rawContent)) return { text: '', steps: [] }
@@ -48,21 +49,16 @@ function extractCursorContent(
     } else if (type === 'tool_use') {
       const name = String(block['name'] ?? 'tool')
       const summary = block['input'] ? truncateToolSummary(JSON.stringify(block['input']), 200) : ''
-      steps.push({ kind: 'tool', name, summary, status: 'ok' })
-    } else if (type === 'tool_result' && includeToolOutput) {
-      const summary =
-        typeof block['content'] === 'string' ? truncateToolSummary(block['content']) : ''
-      if (summary && steps.length > 0) {
-        const last = steps.at(-1)!
-        steps[steps.length - 1] = { ...last, summary }
-      }
+      steps.push(tools.start(block['id'], name, summary))
+    } else if (type === 'tool_result') {
+      tools.finish(block['tool_use_id'], block['content'], block['is_error'] === true)
     }
   }
   return { text: parts.join('\n'), steps }
 }
 
 export async function extractCursorJsonlTurns(filePath: string, options?: ReadTranscriptOptions) {
-  const includeToolOutput = options?.includeToolOutput ?? false
+  const tools = new TranscriptToolResults(options?.includeToolOutput ?? false)
   const turns = new TranscriptWindow(options)
   const complete = await scanJsonlRecords(filePath, (raw) => {
     if (!raw || typeof raw !== 'object') return
@@ -73,7 +69,7 @@ export async function extractCursorJsonlTurns(filePath: string, options?: ReadTr
       rec['message'] && typeof rec['message'] === 'object'
         ? (rec['message'] as Record<string, unknown>)
         : rec
-    const { text: rawText, steps } = extractCursorContent(msg['content'], includeToolOutput)
+    const { text: rawText, steps } = extractCursorContent(msg['content'], tools)
     const { text, truncated } = sanitizeSessionText(rawText)
     if (!text && steps.length === 0) return
     const omittedSteps = steps.length > MAX_TRANSCRIPT_STEPS

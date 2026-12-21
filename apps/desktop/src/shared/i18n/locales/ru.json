@@ -1737,5 +1737,13 @@
     "noticeOpened": "{{agent}} открыл(а) обсуждение: {{topic}}",
     "noticeClosedByAgent": "{{agent}} закрыл(а) обсуждение",
     "noticeClosedByUser": "Вы закрыли обсуждение"
+  },
+  "agentSwitch": {
+    "engine": "Движок агента {{agent}} изменён с {{from}} на {{to}}",
+    "engineDirect": "Движок изменён с {{from}} на {{to}}",
+    "model": "Модель агента {{agent}} изменена с {{from}} на {{to}}",
+    "modelDirect": "Модель изменена с {{from}} на {{to}}",
+    "engineAndModel": "Движок и модель агента {{agent}} изменены с {{fromEngine}} ({{fromModel}}) на {{toEngine}} ({{toModel}})",
+    "engineAndModelDirect": "Движок и модель изменены с {{fromEngine}} ({{fromModel}}) на {{toEngine}} ({{toModel}})"
   }
 }

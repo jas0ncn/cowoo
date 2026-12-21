@@ -24,6 +24,17 @@ export interface StoredModelCatalog {
 }
 
 export class ModelCatalogStore {
+  private static readonly stores = new WeakMap<CowooPaths, ModelCatalogStore>()
+
+  static forPaths(paths: CowooPaths): ModelCatalogStore {
+    let store = this.stores.get(paths)
+    if (!store) {
+      store = new ModelCatalogStore(paths)
+      this.stores.set(paths, store)
+    }
+    return store
+  }
+
   private readonly filePath: string
   private readonly writes = new SettingsWriteQueue()
   private cached: Partial<Record<EngineKind, StoredModelCatalog>>

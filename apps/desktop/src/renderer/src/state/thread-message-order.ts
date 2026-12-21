@@ -15,6 +15,7 @@ type TimelineEntry = Pick<
   | 'content'
   | 'threadOrigin'
   | 'discussionNotice'
+  | 'agentSwitchNotice'
 > & {
   messageIndex: number
   isSilentTurn: boolean
@@ -64,7 +65,9 @@ export function groupTimelineMessages(
   const publishedTurns = new Set(order.flatMap(({ turnId }) => (turnId ? [turnId] : [])))
   for (const entry of order) {
     if (entry.senderType === 'system') {
-      if (entry.threadOrigin || entry.discussionNotice) groups.push([entry])
+      if (entry.threadOrigin || entry.discussionNotice || entry.agentSwitchNotice) {
+        groups.push([entry])
+      }
       continue
     }
     if (entry.turnAnchor) {
@@ -114,7 +117,24 @@ export function groupTimelineMessages(
     row.unshift(anchor)
     completed.delete(anchor.id)
   }
-  return visible.concat(live)
+  const rows = visible.concat(live)
+  const targets = new Set(rows.map(([entry]) => entry?.turnId ?? entry?.id))
+  const notices = new Map<string, TimelineEntry[]>()
+  const remaining = rows.filter((row) => {
+    const turn = row[0]?.agentSwitchNotice?.turnId
+    if (!turn || !targets.has(turn)) {
+      return true
+    }
+    notices.set(turn, row)
+    return false
+  })
+  return remaining.flatMap((row) => {
+    const entry = row[0]!
+    const turn = entry.turnId ?? entry.id
+    const notice = notices.get(turn)
+    notices.delete(turn)
+    return notice ? [notice, row] : [row]
+  })
 }
 const orders = new WeakMap<readonly Message[], TimelineEntry[]>()
 
@@ -135,6 +155,7 @@ export function messageOrder(messages: readonly Message[]) {
       content: message.turnId ? message.content : '',
       threadOrigin: message.threadOrigin,
       discussionNotice: message.discussionNotice,
+      agentSwitchNotice: message.agentSwitchNotice,
       messageIndex,
       isSilentTurn: isSilentCompletedTurn(message)
     }))

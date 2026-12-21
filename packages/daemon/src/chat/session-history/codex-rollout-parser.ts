@@ -1,5 +1,6 @@
 import type { ReadTranscriptOptions } from './session-provider-contract.js'
 import { TranscriptWindow } from './transcript-window.js'
+import { TranscriptToolResults } from './transcript-tool-results.js'
 import type { SessionTurnStep } from '@cowoo/shared'
 import {
   MAX_TRANSCRIPT_STEPS,
@@ -38,7 +39,7 @@ function extractMessageContentText(content: unknown): string {
 }
 
 export async function extractCodexTurns(filePath: string, options?: ReadTranscriptOptions) {
-  const includeToolOutput = options?.includeToolOutput ?? false
+  const tools = new TranscriptToolResults(options?.includeToolOutput ?? false)
   const turns = new TranscriptWindow(options)
   let omittedSteps = false
   let pendingSteps: SessionTurnStep[] = []
@@ -99,15 +100,10 @@ export async function extractCodexTurns(filePath: string, options?: ReadTranscri
           typeof payload['arguments'] === 'string'
             ? truncateToolSummary(payload['arguments'], 200)
             : ''
-        appendStep({ kind: 'tool', name, summary: args, status: 'ok' })
+        appendStep(tools.start(payload['call_id'], name, args))
         if (ts && !pendingTs) pendingTs = ts
-      } else if (pType === 'function_call_output' && includeToolOutput) {
-        const out =
-          typeof payload['output'] === 'string' ? truncateToolSummary(payload['output']) : ''
-        if (!omittedSteps && out && pendingSteps.length > 0) {
-          const last = pendingSteps.at(-1)!
-          pendingSteps[pendingSteps.length - 1] = { ...last, summary: out }
-        }
+      } else if (pType === 'function_call_output' || pType === 'custom_tool_call_output') {
+        tools.finish(payload['call_id'], payload['output'])
       } else if (pType === 'reasoning') {
         const summary = extractMessageContentText(payload['summary'])
         if (summary) {

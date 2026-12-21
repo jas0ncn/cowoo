@@ -156,6 +156,65 @@ describe('thread-message-order', () => {
     ])
   })
 
+  it('places a persisted agent switch notice before the turn it announces', () => {
+    const messages: Message[] = [
+      makeMessage({
+        id: 'user-1',
+        senderType: 'user',
+        senderAgentId: null,
+        content: 'Continue',
+        createdAt: 1000,
+        completedAt: 1000
+      }),
+      makeMessage({
+        id: 'switch-turn',
+        senderAgentId: 'lead',
+        turnAnchor: true,
+        createdAt: 1100,
+        completedAt: 2000
+      }),
+      makeMessage({
+        id: 'switch-notice',
+        senderType: 'system',
+        senderAgentId: null,
+        createdAt: 1200,
+        completedAt: 1200,
+        agentSwitchNotice: {
+          id: 'handoff-1',
+          agentId: 'lead',
+          agentName: 'Lead',
+          turnId: 'switch-turn',
+          engineChanged: true,
+          modelChanged: true,
+          previousEngine: 'claude',
+          previousEngineName: 'Claude Code',
+          nextEngine: 'codex',
+          nextEngineName: 'Codex',
+          previousModel: 'sonnet',
+          previousModelName: 'Sonnet',
+          nextModel: 'gpt-5',
+          nextModelName: 'GPT-5'
+        }
+      }),
+      makeMessage({
+        id: 'switch-reply',
+        senderAgentId: 'lead',
+        turnId: 'switch-turn',
+        content: 'Continuing',
+        createdAt: 1900,
+        completedAt: 1900
+      })
+    ]
+
+    const late = messages.map((m) => (m.agentSwitchNotice ? { ...m, createdAt: 2500 } : m))
+    const rows = groupTimelineMessages(messageOrder(late))
+    expect(rows.map((row) => row.map((entry) => entry.id))).toEqual([
+      ['user-1'],
+      ['switch-notice'],
+      ['switch-turn', 'switch-reply']
+    ])
+  })
+
   it('hides aborted turn anchors while keeping their published messages visible', () => {
     const messages: Message[] = [
       makeMessage({

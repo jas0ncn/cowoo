@@ -11,6 +11,11 @@ import {
 } from '@cowoo/shared'
 import type { ExternalSessionSettingsStore } from '../../settings/external-session-settings-store.js'
 import type { SessionIndexService } from './session-index-service.js'
+import {
+  HandoffSessionContext,
+  type HandoffToolOutputApproval,
+  type SessionContextCaller
+} from './handoff-session-context.js'
 
 export const INLINE_SESSION_CHAR_THRESHOLD = 4000
 const SUMMARY_RECENT_TURNS = 4
@@ -100,11 +105,19 @@ export function formatReferencedSessionBlock(page: SessionTranscriptPage): strin
 }
 
 export class SessionContextService {
+  private readonly handoff: HandoffSessionContext
+
   constructor(
     private readonly db: DatabaseSync,
     private readonly indexService: SessionIndexService,
     private readonly settingsStore: ExternalSessionSettingsStore
-  ) {}
+  ) {
+    this.handoff = new HandoffSessionContext(db, indexService)
+  }
+
+  setToolOutputApprovalRequester(requester: HandoffToolOutputApproval): void {
+    this.handoff.setToolOutputApprovalRequester(requester)
+  }
 
   async validateAndRecordThreadReferences(
     threadId: string,
@@ -192,11 +205,11 @@ export class SessionContextService {
     const row = this.db
       .prepare('SELECT 1 FROM thread_referenced_sessions WHERE thread_id = ? LIMIT 1')
       .get(threadId)
-    return Boolean(row)
+    return Boolean(row) || this.handoff.hasHandoffForThread(threadId)
   }
 
   private async isSessionAuthorized(
-    caller: { readonly projectId: string; readonly threadId: string },
+    caller: SessionContextCaller,
     ref: SessionRef
   ): Promise<boolean> {
     const sessionKey = formatSessionRefKey(ref)
@@ -219,7 +232,7 @@ export class SessionContextService {
   }
 
   async executeReadSessionContext(
-    caller: { readonly projectId: string; readonly threadId: string },
+    caller: SessionContextCaller,
     input: {
       readonly session_ref: string
       readonly mode: 'outline' | 'recent' | 'range'
@@ -228,6 +241,9 @@ export class SessionContextService {
       readonly include_tool_output?: boolean
     }
   ): Promise<{ readonly ok: boolean; readonly text: string }> {
+    if (input.session_ref.startsWith('handoff:')) {
+      return this.handoff.executeRead(caller, input)
+    }
     const ref = parseSessionRefKey(input.session_ref)
     if (!ref) {
       return {
@@ -283,9 +299,12 @@ export class SessionContextService {
   }
 
   async executeSearchSessionContext(
-    caller: { readonly projectId: string; readonly threadId: string },
+    caller: SessionContextCaller,
     input: { readonly session_ref: string; readonly query: string; readonly limit?: number }
   ): Promise<{ readonly ok: boolean; readonly text: string }> {
+    if (input.session_ref.startsWith('handoff:')) {
+      return this.handoff.executeSearch(caller, input)
+    }
     const ref = parseSessionRefKey(input.session_ref)
     if (!ref) {
       return { ok: false, text: `Invalid session_ref format: "${input.session_ref}".` }

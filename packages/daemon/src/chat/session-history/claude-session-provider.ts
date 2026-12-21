@@ -1,4 +1,5 @@
 import { TranscriptWindow } from './transcript-window.js'
+import { TranscriptToolResults } from './transcript-tool-results.js'
 import { existsSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -42,7 +43,7 @@ function parseTimestamp(raw: unknown): number | null {
 
 function extractClaudeMessage(
   rawContent: unknown,
-  includeToolOutput: boolean
+  tools: TranscriptToolResults
 ): { readonly text: string; readonly steps: SessionTurnStep[] } {
   if (typeof rawContent === 'string') return { text: rawContent, steps: [] }
   if (!Array.isArray(rawContent)) return { text: '', steps: [] }
@@ -65,25 +66,16 @@ function extractClaudeMessage(
     } else if (type === 'tool_use') {
       const name = String(block['name'] ?? 'tool')
       const summary = block['input'] ? truncateToolSummary(JSON.stringify(block['input']), 200) : ''
-      steps.push({ kind: 'tool', name, summary, status: 'ok' })
-    } else if (type === 'tool_result' && includeToolOutput) {
-      const content =
-        typeof block['content'] === 'string'
-          ? block['content']
-          : Array.isArray(block['content'])
-            ? JSON.stringify(block['content'])
-            : ''
-      if (content && steps.length > 0) {
-        const last = steps.at(-1)!
-        steps[steps.length - 1] = { ...last, summary: truncateToolSummary(content) }
-      }
+      steps.push(tools.start(block['id'], name, summary))
+    } else if (type === 'tool_result') {
+      tools.finish(block['tool_use_id'], block['content'], block['is_error'] === true)
     }
   }
   return { text: parts.join('\n'), steps }
 }
 
 async function extractClaudeTurns(filePath: string, options?: ReadTranscriptOptions) {
-  const includeToolOutput = options?.includeToolOutput ?? false
+  const tools = new TranscriptToolResults(options?.includeToolOutput ?? false)
   const turns = new TranscriptWindow(options)
   let cwd: string | null = null
   let title = ''
@@ -105,7 +97,7 @@ async function extractClaudeTurns(filePath: string, options?: ReadTranscriptOpti
       rec['message'] && typeof rec['message'] === 'object'
         ? (rec['message'] as Record<string, unknown>)
         : rec
-    const { text: rawText, steps } = extractClaudeMessage(messageObj['content'], includeToolOutput)
+    const { text: rawText, steps } = extractClaudeMessage(messageObj['content'], tools)
     const { text, truncated } = sanitizeSessionText(rawText)
     if (!text && steps.length === 0) return
     const omittedSteps = steps.length > MAX_TRANSCRIPT_STEPS
@@ -199,7 +191,10 @@ export class ClaudeSessionProvider implements ExternalSessionProvider {
                 rec['message'] && typeof rec['message'] === 'object'
                   ? (rec['message'] as Record<string, unknown>)
                   : rec
-              firstUser = extractClaudeMessage(msg['content'], false).text
+              firstUser = extractClaudeMessage(
+                msg['content'],
+                new TranscriptToolResults(false)
+              ).text
             }
           }
         } catch {

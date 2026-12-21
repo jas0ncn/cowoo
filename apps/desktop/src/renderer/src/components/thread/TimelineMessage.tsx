@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { memo, type ComponentProps } from 'react'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
+import { AgentSwitchNoticeLine } from './AgentSwitchNoticeLine'
 import { DiscussionNoticeLine } from './discussion/DiscussionNoticeLine'
 import { MessageActionBar } from './MessageActionBar'
 import { MessageItem } from './MessageItem'
@@ -35,6 +36,14 @@ export const TimelineMessage = memo(function TimelineMessage({
         threadId={threadId}
         notice={message.discussionNotice}
         agentsById={props.agentsById}
+      />
+    )
+  }
+  if (message.agentSwitchNotice) {
+    return (
+      <AgentSwitchNoticeLine
+        notice={message.agentSwitchNotice}
+        isDirectChat={Boolean(props.isDirectChat)}
       />
     )
   }

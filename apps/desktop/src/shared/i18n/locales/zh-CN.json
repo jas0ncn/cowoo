@@ -1709,5 +1709,13 @@
     "noticeOpened": "{{agent}} 打开了讨论组：{{topic}}",
     "noticeClosedByAgent": "{{agent}} 关闭了讨论组",
     "noticeClosedByUser": "你关闭了讨论组"
+  },
+  "agentSwitch": {
+    "engine": "{{agent}} 的引擎已由 {{from}} 切换至 {{to}}",
+    "engineDirect": "引擎已由 {{from}} 切换至 {{to}}",
+    "model": "{{agent}} 的模型已由 {{from}} 切换至 {{to}}",
+    "modelDirect": "模型已由 {{from}} 切换至 {{to}}",
+    "engineAndModel": "{{agent}} 的引擎和模型已由 {{fromEngine}}（{{fromModel}}）切换至 {{toEngine}}（{{toModel}}）",
+    "engineAndModelDirect": "引擎和模型已由 {{fromEngine}}（{{fromModel}}）切换至 {{toEngine}}（{{toModel}}）"
   }
 }

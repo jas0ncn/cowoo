@@ -23,6 +23,7 @@ interface BranchMessageRow {
   readonly checkpoint_sid: string | null
   readonly checkpoint_engine: string | null
   readonly turn_model: string | null
+  readonly agent_switch_notice_json: string | null
   readonly turn_anchor: number
   readonly turn_id: string | null
   readonly activity_json: string | null
@@ -102,7 +103,7 @@ export async function branchThreadFromMessage(
 
     const messages = db
       .prepare(
-        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine, reply_to_message_id, quote_json
+        `SELECT id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine, reply_to_message_id, quote_json, agent_switch_notice_json
          FROM messages
          WHERE thread_id = ? AND (created_at < ? OR (created_at = ? AND rowid <= ?))
          ORDER BY created_at ASC, rowid ASC`
@@ -116,8 +117,8 @@ export async function branchThreadFromMessage(
 
     const insertMessage = db.prepare(
       `INSERT INTO messages
-        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine, reply_to_message_id, quote_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, activity_json, turn_model, native_turn_id, checkpoint_sid, checkpoint_engine, reply_to_message_id, quote_json, agent_switch_notice_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
 
     // An overlapping turn may have more publications beyond this branch's timeline.
@@ -139,6 +140,15 @@ export async function branchThreadFromMessage(
       }
       const nextId = messageIdMap.get(msg.id)!
       const completeTurn = !partialTurns.has(msg.turn_id ?? msg.id)
+      const switchNotice = msg.agent_switch_notice_json
+        ? (JSON.parse(msg.agent_switch_notice_json) as {
+            turnId?: string
+            [key: string]: unknown
+          })
+        : null
+      if (switchNotice?.turnId) {
+        switchNotice.turnId = messageIdMap.get(switchNotice.turnId) ?? switchNotice.turnId
+      }
       insertMessage.run(
         nextId,
         newThreadId,
@@ -161,7 +171,8 @@ export async function branchThreadFromMessage(
         completeTurn ? msg.checkpoint_sid : null,
         completeTurn ? msg.checkpoint_engine : null,
         msg.reply_to_message_id ? (messageIdMap.get(msg.reply_to_message_id) ?? null) : null,
-        quote ? JSON.stringify(quote) : null
+        quote ? JSON.stringify(quote) : null,
+        switchNotice ? JSON.stringify(switchNotice) : null
       )
     }
 

@@ -1709,5 +1709,13 @@
     "noticeOpened": "{{agent}} membuka diskusi: {{topic}}",
     "noticeClosedByAgent": "{{agent}} menutup diskusi",
     "noticeClosedByUser": "Anda menutup diskusi"
+  },
+  "agentSwitch": {
+    "engine": "Mesin {{agent}} beralih dari {{from}} ke {{to}}",
+    "engineDirect": "Mesin beralih dari {{from}} ke {{to}}",
+    "model": "Model {{agent}} beralih dari {{from}} ke {{to}}",
+    "modelDirect": "Model beralih dari {{from}} ke {{to}}",
+    "engineAndModel": "Mesin dan model {{agent}} beralih dari {{fromEngine}} ({{fromModel}}) ke {{toEngine}} ({{toModel}})",
+    "engineAndModelDirect": "Mesin dan model beralih dari {{fromEngine}} ({{fromModel}}) ke {{toEngine}} ({{toModel}})"
   }
 }

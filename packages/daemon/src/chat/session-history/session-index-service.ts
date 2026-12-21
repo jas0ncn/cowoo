@@ -59,7 +59,7 @@ export interface SessionIndexServiceDeps {
 
 export class SessionIndexService implements UnifiedSessionReader {
   private readonly internalProvider: CowooInternalSessionProvider
-  private readonly externalProviders: readonly ExternalSessionProvider[]
+  readonly externalProviders: readonly ExternalSessionProvider[]
   private readonly externalWorkers: ReturnType<typeof createExternalSessionWorkers> | undefined
   private readonly originFilter: CowooOriginFilter
   private readonly cache = new Map<ExternalSessionGroupKey, ProviderCacheEntry>()

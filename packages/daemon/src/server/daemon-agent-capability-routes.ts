@@ -304,6 +304,9 @@ export function registerAgentCapabilityRoutes(app: Hono, deps: DaemonAgentRestDe
 }
 
 export function registerAgentRestRoutes(app: Hono, deps: DaemonAgentRestDeps): void {
+  if (deps.sessionContextService && deps.requestLocalApproval) {
+    deps.sessionContextService.setToolOutputApprovalRequester(deps.requestLocalApproval)
+  }
   registerAgentConversationRoutes(app, deps)
   registerAgentCapabilityRoutes(app, deps)
 }

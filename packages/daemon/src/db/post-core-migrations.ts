@@ -16,6 +16,7 @@ import { migrateHandoffPendingIndex } from './migrate-handoff-pending-index.js'
 import { migrateProjectAgentOrder } from './migrate-project-agent-order.js'
 import { migrateThreadArchive } from './migrate-thread-archive.js'
 import { migrateThreadUserActivity } from './migrate-thread-user-activity.js'
+import { migrateAgentSwitchHandoffs } from './migrate-agent-switch-handoffs.js'
 import { migratePiHistory } from './pi-history.js'
 import { migratePiRpc } from './pi-rpc-migration.js'
 
@@ -37,6 +38,7 @@ function migrateMessageQuotes(db: DatabaseSync): void {
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)
   migratePiHistory(db)
+  migrateAgentSwitchHandoffs(db)
   migrateAssigneeRouting(db)
   migrateThreadUserActivity(db)
   migrateLocalThreadWorkspace(db)

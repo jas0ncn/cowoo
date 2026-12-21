@@ -117,6 +117,54 @@ describe('safe-jsonl-reader and text sanitization', () => {
 })
 
 describe('External read-only session providers', () => {
+  it('pairs separate Claude results and out-of-order Codex outputs without returning call arguments', async () => {
+    const dir = makeTempDir('cowoo-tool-output-')
+    mkdirSync(join(dir, 'project'))
+    const file = join(dir, 'project', 'previous.jsonl')
+    const records = [
+      {
+        type: 'assistant',
+        message: {
+          content: [{ type: 'tool_use', id: 'one', name: 'Read', input: { path: 'private' } }]
+        }
+      },
+      {
+        type: 'user',
+        message: {
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'one',
+              content: [{ type: 'text', text: 'missing file' }],
+              is_error: true
+            }
+          ]
+        }
+      }
+    ]
+    writeFileSync(file, records.map((record) => JSON.stringify(record)).join('\n') + '\n')
+    const claude = new ClaudeSessionProvider({ claudeProjectsDir: dir })
+    const page = await claude.readTranscript('claude', 'previous', { includeToolOutput: true })
+    expect(page?.turns[0]?.steps).toEqual([
+      { kind: 'tool', name: 'Read', summary: 'missing file', status: 'error' }
+    ])
+
+    const payloads = [
+      { type: 'function_call', call_id: 'a', name: 'first', arguments: 'private' },
+      { type: 'function_call', call_id: 'b', name: 'second' },
+      { type: 'function_call_output', call_id: 'b', output: 'two' },
+      { type: 'function_call_output', call_id: 'a', output: 'one' },
+      { type: 'function_call', call_id: 'c', name: 'unfinished', arguments: 'private' }
+    ]
+    writeFileSync(
+      file,
+      payloads.map((payload) => JSON.stringify({ type: 'response_item', payload })).join('\n') +
+        '\n'
+    )
+    const codex = await extractCodexTurns(file, { includeToolOutput: true })
+    expect(codex.last?.steps.map((step) => step.summary)).toEqual(['one', 'two', ''])
+  })
+
   it('reads Codex state_5.sqlite while excluding cowoo originator and decompressing .jsonl.zst', async () => {
     const root = makeTempDir('cowoo-codex-')
     const repoPath = join(root, 'my-repo')

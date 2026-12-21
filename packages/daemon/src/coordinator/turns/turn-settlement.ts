@@ -4,7 +4,7 @@ import { updateMessageRow } from '../../chat/messages/thread-message-store.js'
 import { rowToMessage, withTransaction, type MessageRow } from '../../db/row-mappers.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 
-function isLockConflict(error: unknown) {
+export function isLockConflict(error: unknown) {
   // node:sqlite includes the primary SQLITE_BUSY or SQLITE_LOCKED code in the low byte.
   const code = (error as { errcode?: number })?.errcode
   const primary = typeof code === 'number' ? code & 0xff : undefined
@@ -38,7 +38,8 @@ export function commitTurn(
   db: ThreadTurnRunnerDeps['db'],
   message: Message,
   engine: string,
-  checkpoint?: { sid: string; tid: string }
+  checkpoint?: { sid: string; tid: string },
+  beforeCommit?: () => void
 ) {
   return withTransaction(db, () => {
     if (checkpoint && message.status === 'done') {
@@ -55,10 +56,12 @@ export function commitTurn(
     }
     updateMessageRow(db, message)
     // Opening messages in a new thread can belong to this turn too.
-    return db
+    const publications = db
       .prepare(`UPDATE messages SET turn_pending = 0, turn_model = ?
         WHERE turn_id = ? AND turn_pending = 1 RETURNING *`)
       .all(message.turnModel ?? null, message.id) as unknown as MessageRow[]
+    beforeCommit?.()
+    return publications
   })
 }
 
