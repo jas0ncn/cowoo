@@ -5,6 +5,7 @@ import { handleBridgeToolCall } from '../src/mcp/cowoo-mcp-bridge-tools.js'
 import { scriptAcceptanceEngine } from './woo-acceptance-fixtures.js'
 import {
   createProject,
+  tool,
   profilePath,
   turnCredentials,
   withRunningDaemon,
@@ -303,5 +304,52 @@ it('accepts an explicit first preference after skipped setup and undoes to an un
     })
     await request(wooMessagesPath, 'POST', { content: 'What preferences have I set?' }, 201)
     await waitForMessage(wooMessagesPath, 'No saved profile.')
+  })
+}, 15000)
+
+it('lets a local Lead escalate once through the bundled CLI without publishing the private report', async () => {
+  await withRunningDaemon(async (harness) => {
+    const { request, waitForMessage, history } = harness
+    const { settings } = await request('/api/settings/woo')
+    await request('/api/settings/woo', 'PUT', { ...settings, dailyReviewEnabled: true })
+    const { project, manager } = await createProject(harness, 'Venue')
+    const { thread } = await request(
+      '/api/projects/' + project.id + '/threads',
+      'POST',
+      { title: 'Venue check' },
+      201
+    )
+    const path = '/api/threads/' + thread.id + '/messages'
+    const run = scriptAcceptanceEngine(
+      async function* (input) {
+        const threadLink = 'cowoo-thread:' + project.id + '/' + thread.id
+        expect(input.systemContext).toContain(threadLink)
+        const report = {
+          threadLink,
+          facts: 'The venue is closed.',
+          impact: 'Two launches need a backup.'
+        }
+        for (const status of ['accepted', 'duplicate']) {
+          expect(await command(input, ['woo', 'report'], report)).toEqual({ status })
+        }
+        await tool(input, 'send_message', { text: 'Choose a backup venue.' })
+        yield { type: 'turn_complete' }
+      },
+      async function* (input) {
+        expect(input.prompt).toContain('Two launches need a backup.')
+        await tool(input, 'publish_woo_update', { text: 'One decision for both launches.' })
+        yield { type: 'turn_complete' }
+      }
+    )
+    await request(
+      path,
+      'POST',
+      { content: '@Lead Assess the risk.', targetAgentId: manager.id },
+      201
+    )
+    await waitForMessage(path, 'Choose a backup venue.')
+    expect(JSON.stringify(await history(path))).not.toContain('Two launches')
+    await waitForMessage(wooMessagesPath, 'One decision for both launches.')
+    expect(run).toHaveBeenCalledTimes(2)
   })
 }, 15000)
