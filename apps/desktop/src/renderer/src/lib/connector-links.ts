@@ -31,12 +31,14 @@ export function resolveConnectorBindingDomain(
   return creatingAgentBot?.domain ?? overview.defaultBot?.domain
 }
 
-const PROVIDER_CHAT_LINK_BUILDERS: Record<
-  ConnectorProviderId,
-  (
-    binding: Pick<ConnectorChannelBinding, 'externalChatId'>,
-    domain?: ConnectorRegion
-  ) => string | null
+const PROVIDER_CHAT_LINK_BUILDERS: Partial<
+  Record<
+    ConnectorProviderId,
+    (
+      binding: Pick<ConnectorChannelBinding, 'externalChatId'>,
+      domain?: ConnectorRegion
+    ) => string | null
+  >
 > = {
   feishu: (binding, domain) => {
     const chatId = binding.externalChatId.trim()
@@ -45,9 +47,8 @@ const PROVIDER_CHAT_LINK_BUILDERS: Record<
   }
 }
 
-const PROVIDER_BOT_CHAT_LINK_BUILDERS: Record<
-  ConnectorProviderId,
-  (bot: ConnectorBotLinkTarget) => string | null
+const PROVIDER_BOT_CHAT_LINK_BUILDERS: Partial<
+  Record<ConnectorProviderId, (bot: ConnectorBotLinkTarget) => string | null>
 > = {
   feishu: (bot) => {
     const openId = bot.botOpenId?.trim()
