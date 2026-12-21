@@ -1,5 +1,7 @@
 {
   "wooExperience": {
+    "portrait": "私の働き方について",
+    "portraitPrompt": "私の働き方について、私が伝えたこととあなたの観察を分け、根拠と今後どうサポートするかを教えてください。",
     "reply": "返答をまとめています…",
     "working": "処理しています…",
     "projects": "プロジェクトを確認中…",
@@ -1991,6 +1993,7 @@
     "playfulHint": "ユーモアを少し"
   },
   "recall": {
+    "workingPreference": "Woo が参考にする仕事の好みとして登録",
     "private": "非公開",
     "shared": "共有中",
     "archived": "アーカイブ",

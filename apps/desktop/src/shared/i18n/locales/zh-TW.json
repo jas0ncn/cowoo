@@ -1,5 +1,7 @@
 {
   "wooExperience": {
+    "portrait": "你眼中的我",
+    "portraitPrompt": "你覺得我習慣怎樣工作？區分哪些是我說過的、哪些是你的觀察，告訴我依據，以及以後你會怎樣配合我。",
     "reply": "正在整理回覆…",
     "working": "正在處理…",
     "projects": "正在查看專案…",
@@ -1991,6 +1993,7 @@
     "playfulHint": "偶爾開個玩笑"
   },
   "recall": {
+    "workingPreference": "標記為工作偏好，供 Woo 參考",
     "private": "私人",
     "shared": "已共用",
     "archived": "已封存",

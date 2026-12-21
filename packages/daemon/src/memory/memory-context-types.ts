@@ -4,6 +4,7 @@ import type { MemoryReaderStore } from './memory-reader.js'
 
 export const MEMORY_CONTEXT_BUDGETS = {
   profile: 500,
+  portrait: 440,
   pinned: 800,
   relevant: 1200,
   shared: 800
@@ -19,6 +20,7 @@ export interface MemoryExposure {
 }
 
 export interface MemoryExposureContext {
+  readonly workingTopic?: boolean
   readonly projectId?: string
 }
 

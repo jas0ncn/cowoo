@@ -7,6 +7,7 @@ export const MAX_OWNER_MEMORY_CANDIDATES = 256
 
 interface CandidateRow {
   readonly id: string
+  readonly workingTopic: number
   readonly contextProjectId: string | null
 }
 
@@ -54,6 +55,7 @@ function queryCandidateRows(
   const clauses = termClauses(terms)
   const sql = `
     SELECT m.id AS id,
+      (m.owner_type='agent' AND m.entry_key='owner-preferences') AS workingTopic,
       CASE
         WHEN m.project_id IS NOT NULL THEN m.project_id
         WHEN m.owner_type = 'user' AND m.owner_id = 'local' THEN NULL
@@ -77,6 +79,8 @@ function queryCandidateRows(
       AND (m.expires_at IS NULL OR m.expires_at > ?)
       AND (
         ${clauses.match}
+        OR (length(m.data) <= 4096 AND (json_extract(m.data,'$.kind') IN ('preference','constraint')
+          OR (m.owner_type='agent' AND m.entry_key='owner-preferences')))
         OR (m.owner_type = 'user' AND m.owner_id = 'local' AND m.pinned = 1)
       )
     ORDER BY pinnedOwn DESC, score DESC, m.updated_at DESC, m.id ASC
@@ -109,10 +113,10 @@ export function collectOwnerCandidates(
     }
 
     items.set(item.id, item)
-    contexts.set(
-      item.id,
-      candidate.contextProjectId ? { projectId: candidate.contextProjectId } : {}
-    )
+    contexts.set(item.id, {
+      ...(candidate.contextProjectId && { projectId: candidate.contextProjectId }),
+      ...(candidate.workingTopic && { workingTopic: true })
+    })
   }
 
   return { items: [...items.values()], contexts }

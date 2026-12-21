@@ -296,3 +296,65 @@ describe('MemoryContextBuilder', () => {
     expect(estimateMemoryTokens('release')).toBeGreaterThan(0)
   })
 })
+
+it('builds an owner-only working portrait across topics and drops revoked or forgotten evidence', async () => {
+  const { store, db, desktop } = f
+  const add = (op: string, content: string, kind: 'preference' | 'constraint' = 'preference') =>
+    store.apply(desktop, op, {
+      action: 'create',
+      source: 'manual',
+      draft: draft(op, content, { kind, form: 'fact' })
+    })
+  const own = add('habit', 'Start with the cheapest reversible experiment.')
+  add('once', 'Today only use slides.')
+  add('sensitive', 'My salary is confidential.')
+  add('long', 'Long '.repeat(200))
+  const shared = store.apply(adminAgent, 'agent-habit', {
+    action: 'create',
+    source: 'manual',
+    draft: draft('Collaboration', 'Include a rollback option.', {
+      key: 'owner-preferences',
+      projectId: 'a'
+    })
+  })
+  const build = (kind: 'woo-owner' | 'woo-patrol' | 'woo-report' | 'woo-briefing' = 'woo-owner') =>
+    buildMemoryContext({
+      db,
+      reader: store,
+      audience: { kind },
+      taskText: 'Hello',
+      now: 100
+    })
+  expect((await build()).section).not.toContain('rollback')
+  const target = { audience: 'project', projectId: 'a' } as const
+  const grant = store.apply(adminAgent, 'grant-habit', {
+    action: 'grant',
+    id: shared.id,
+    revision: shared.revision,
+    target
+  })
+  const result = await build()
+  expect(result.section).toContain('reversible experiment')
+  expect(result.section).toContain('Include a rollback option.')
+  expect(result.section).not.toMatch(/Today only|salary|Long Long/)
+  expect(result.metrics.layers.portrait.count).toBe(2)
+  expect(result.exposures).toContainEqual({
+    id: shared.id,
+    revision: grant.revision,
+    projectId: 'a',
+    shared: true
+  })
+  for (const kind of ['woo-patrol', 'woo-report', 'woo-briefing'] as const)
+    expect((await build(kind)).exposures).toEqual([])
+  store.apply(adminAgent, 'withdraw', {
+    action: 'revoke',
+    id: shared.id,
+    revision: grant.revision,
+    target
+  })
+  store.apply(desktop, 'erase', { action: 'forget', id: own.id, revision: own.revision })
+  expect((await build()).section).toBeNull()
+  expect(
+    store.stillVisible({ role: 'woo', projectId: 'a' }, { id: shared.id, revision: grant.revision })
+  ).toBe(false)
+})

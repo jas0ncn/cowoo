@@ -17,13 +17,23 @@ export function MemoryEditor({ entry, close }: { entry?: MemoryRecord; close: ()
   const [title, setTitle] = useState(entry?.title ?? '')
   const [content, setContent] = useState(entry?.content ?? '')
   const [expiresAt, expire] = useState(entry?.expiresAt ?? null)
+  const canClassify = !entry || entry.kind === 'fact' || entry.kind === 'preference'
+  const [preference, setPreference] = useState(entry?.kind === 'preference')
   const [pinned, pin] = useState(entry?.pinned ?? false)
   const { run, busy, error } = useMemoryAction()
   function save() {
+    const kind = preference ? 'preference' : 'fact'
     const patch = { title, content, pinned, expiresAt }
     if (entry)
-      void run('/api/memories/' + entry.id + '/correct', { revision: entry.revision, patch }, close)
-    else void run('/api/memories', { draft: { ...patch, kind: 'fact', form: 'fact' } }, close)
+      void run(
+        '/api/memories/' + entry.id + '/correct',
+        {
+          revision: entry.revision,
+          patch: canClassify && entry.kind !== kind ? { ...patch, kind } : patch
+        },
+        close
+      )
+    else void run('/api/memories', { draft: { ...patch, kind, form: 'fact' } }, close)
   }
   return (
     <Dialog
@@ -49,6 +59,16 @@ export function MemoryEditor({ entry, close }: { entry?: MemoryRecord; close: ()
           onChange={(e) => setContent(e.target.value)}
           aria-label={t('agent.tabMemory')}
         />
+        {canClassify && (
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={preference}
+              onChange={(e) => setPreference(e.target.checked)}
+            />
+            {t('recall.workingPreference')}
+          </label>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={pinned} onChange={(e) => pin(e.target.checked)} />

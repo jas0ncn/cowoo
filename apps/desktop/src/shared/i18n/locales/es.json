@@ -1,5 +1,7 @@
 {
   "wooExperience": {
+    "portrait": "Cómo me ves",
+    "portraitPrompt": "¿Qué has aprendido sobre mi forma de trabajar? Distingue lo que te conté de lo que observaste, explica por qué y cómo te adaptarás.",
     "reply": "Preparando la respuesta…",
     "working": "En ello…",
     "projects": "Revisando proyectos…",
@@ -2008,6 +2010,7 @@
     "playfulHint": "Con humor"
   },
   "recall": {
+    "workingPreference": "Marcar como preferencia de trabajo para Woo",
     "private": "Personal",
     "shared": "Compartidos",
     "archived": "Archivados",

@@ -1,7 +1,7 @@
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { useWooAutosave } from './onboarding/use-woo-autosave'
 import { preferencesResource } from './onboarding/woo-preference-client'
-import { FolderPlus, MessagesSquare } from 'lucide-react'
+import { FolderPlus, MessagesSquare, ContactRound } from 'lucide-react'
 import { ChartNoAxesCombined, ListChecks, Send, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -90,6 +90,17 @@ export function WooStarters({ onPick, menu = false, disabled }: PromptProps & { 
       ] as const)
   return (
     <div className={menu ? 'grid' : 'mt-4 flex flex-wrap justify-center gap-2'}>
+      {menu && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="justify-start"
+          onClick={() => onPick(t('wooExperience.portraitPrompt'))}
+        >
+          <ContactRound className="size-3.5 text-brand-text" />
+          {t('wooExperience.portrait')}
+        </Button>
+      )}
       {prompts.map(([Icon, prompt]) => (
         <Button
           key={prompt}

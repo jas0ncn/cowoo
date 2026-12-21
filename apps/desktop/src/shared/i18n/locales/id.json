@@ -1,5 +1,7 @@
 {
   "wooExperience": {
+    "portrait": "Bagaimana kamu melihatku",
+    "portraitPrompt": "Apa yang kamu pelajari tentang cara kerjaku? Bedakan ceritaku dari pengamatanmu, jelaskan alasannya dan bagaimana kamu akan menyesuaikan diri.",
     "reply": "Menyiapkan jawaban…",
     "working": "Sedang diproses…",
     "projects": "Memeriksa proyek…",
@@ -1991,6 +1993,7 @@
     "playfulHint": "Sedikit humor"
   },
   "recall": {
+    "workingPreference": "Tandai sebagai preferensi kerja untuk Woo",
     "private": "Pribadi",
     "shared": "Dibagikan",
     "archived": "Diarsipkan",

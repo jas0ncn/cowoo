@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { ComposerEditor } from '@/components/thread/ComposerEditor'
 import { ComposerQuoteCard } from '@/components/thread/MessageQuoteCard'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { WooStarters } from './WooWelcome'
+import { WooStarters, WooPromptMenu } from './WooWelcome'
 import { Button } from '@/components/ui/button'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import {
@@ -109,6 +109,7 @@ export function WooComposer({
           onCaret={() => undefined}
         />
         <div className="mt-1 flex items-center justify-end gap-2">
+          {configured && <WooPromptMenu onPick={insertPrompt} disabled={sending} />}
           {configured === false && (
             <Button
               size="xs"

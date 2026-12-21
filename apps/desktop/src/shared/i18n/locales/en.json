@@ -1,5 +1,7 @@
 {
   "wooExperience": {
+    "portrait": "How you see me",
+    "portraitPrompt": "What have you learned about how I work? Separate what I told you from your observations, explain why and tell me how you will adapt.",
     "reply": "Putting my reply together…",
     "working": "Working on it…",
     "projects": "Checking projects…",
@@ -1991,6 +1993,7 @@
     "playfulHint": "Add a little humor"
   },
   "recall": {
+    "workingPreference": "Mark as a work preference for Woo",
     "private": "Private",
     "shared": "Shared",
     "archived": "Archived",

@@ -1,5 +1,7 @@
 {
   "wooExperience": {
+    "portrait": "내가 일하는 방식",
+    "portraitPrompt": "내가 일하는 방식에 대해 직접 말한 내용과 관찰한 내용을 구분하고 근거와 앞으로 어떻게 맞춰 줄지 알려 줘.",
     "reply": "답변을 정리하고 있어요…",
     "working": "처리하고 있어요…",
     "projects": "프로젝트 확인 중…",
@@ -1991,6 +1993,7 @@
     "playfulHint": "가벼운 농담과 함께"
   },
   "recall": {
+    "workingPreference": "Woo가 참고할 업무 선호로 표시",
     "private": "비공개",
     "shared": "공유됨",
     "archived": "보관됨",
