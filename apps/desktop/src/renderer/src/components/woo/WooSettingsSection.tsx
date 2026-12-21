@@ -111,7 +111,7 @@ export function WooSettingsSection() {
               }
             />
           </SettingsGroup>
-          <SettingsGroup title={t('woo.memory', 'Identity and memory')}>
+          <SettingsGroup title={t('woo.memory')}>
             <div className="py-3">
               <WooFileButtons />
             </div>

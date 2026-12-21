@@ -1,3 +1,4 @@
+import { initialPlanSchedule } from './plan-schedule'
 import { useState } from 'react'
 import type { WooPlan } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
@@ -17,19 +18,30 @@ function localValue(at: number) {
   return new Date(at - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
-export function PlanEditor({ item, close }: { item?: WooPlan; close: () => void }) {
+export function PlanEditor({
+  item,
+  initialKind,
+  close
+}: {
+  item?: WooPlan
+  initialKind?: WooPlan['kind']
+  close: () => void
+}) {
   const { t } = useTranslation()
   const [original] = useState(item)
-  const [kind, setKind] = useState<string>(item?.kind ?? 'reminder')
+  const [kind, setKind] = useState<string>(item?.kind ?? initialKind ?? 'reminder')
   const [title, setTitle] = useState(item?.title ?? '')
   const [description, setDescription] = useState(item?.description ?? '')
-  const [repeat, setRepeat] = useState<string>(item?.recurrence ?? 'once')
+  const [schedule] = useState(() => initialPlanSchedule(initialKind, new Date()))
+  const [repeat, setRepeat] = useState<string>(item ? (item.recurrence ?? 'once') : schedule.repeat)
   const [operationKey] = useState(() => crypto.randomUUID())
   const [date, setDate] = useState(() =>
-    localValue(
-      (item?.kind === 'follow_up' ? item.nextCheckAt : item?.dueAt) ?? Date.now() + 3600000
-    )
+    localValue((item?.kind === 'follow_up' ? item.nextCheckAt : item?.dueAt) ?? schedule.at)
   )
+  function changeKind(next: string) {
+    setKind(next)
+    setRepeat(next === 'briefing' ? 'weekly' : 'once')
+  }
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const labels: Record<string, string> = {
@@ -45,7 +57,7 @@ export function PlanEditor({ item, close }: { item?: WooPlan; close: () => void 
   function picker(value: string, set: (value: string) => void, options: string[]) {
     return (
       <Select value={value} onValueChange={set}>
-        <SelectTrigger className="w-full min-w-0">
+        <SelectTrigger aria-label={labels[value]} className="w-full min-w-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -88,13 +100,13 @@ export function PlanEditor({ item, close }: { item?: WooPlan; close: () => void 
   }
   return (
     <form
-      className="min-w-0 space-y-2 text-xs"
+      className="min-w-0 space-y-3 text-xs"
       onSubmit={(e) => {
         e.preventDefault()
         void save()
       }}
     >
-      {!original && picker(kind, setKind, ['reminder', 'follow_up', 'briefing'])}
+      {!original && picker(kind, changeKind, ['reminder', 'follow_up', 'briefing'])}
       <Input
         autoFocus
         required
@@ -133,7 +145,7 @@ export function PlanEditor({ item, close }: { item?: WooPlan; close: () => void 
         <Button variant="ghost" size="sm" onClick={close}>
           {t('common.cancel', 'Cancel')}
         </Button>
-        <Button type="submit" size="sm" disabled={saving || !title.trim()}>
+        <Button type="submit" size="sm" disabled={saving || !title.trim() || !date}>
           {t('common.save', 'Save')}
         </Button>
       </div>

@@ -929,11 +929,11 @@
     "weekly": "Semanal"
   },
   "woo": {
-    "identity": "Identidad de Woo · IDENTITY.md",
+    "identity": "Definir el rol de Woo",
     "name": "Woo",
-    "memory": "Identidad y memoria",
+    "memory": "Personalizar Woo",
     "followUps": "Seguimientos",
-    "privateVisibility": "Solo tú y Woo podéis verlo.",
+    "privateVisibility": "Solo tú y Woo podéis ver estas instrucciones.",
     "fileLoadError": "No se pudo cargar el archivo.",
     "fileConflict": "El archivo cambió desde que lo abriste. Copia tus cambios antes de recargar la versión guardada.",
     "fileSaveError": "No se pudo guardar el archivo. Tus cambios siguen en el editor.",
@@ -991,7 +991,19 @@
     "inquiries.exchange.answered": "Respondido",
     "inquiries.exchange.cancelled": "Cancelado",
     "inquiries.exchange.failed": "Fallido",
-    "inquiries.sources": "Fuentes"
+    "inquiries.sources": "Fuentes",
+    "aboutMe": "Sobre mí",
+    "remembered": "Lo que Woo recuerda",
+    "noResults": "No hay coincidencias"
+  },
+  "wooHints": {
+    "private": "Cuéntale a Woo cómo trabajas o pulsa + para añadir una nota. Solo tú y Woo podéis verla aquí.",
+    "shared": "Consulta qué proyectos pueden usar estos recuerdos y cambia el acceso cuando quieras.",
+    "review": "Elige qué hábitos de los que ha observado Woo quieres guardar.",
+    "archived": "Woo no usará las notas archivadas hasta que las restaures.",
+    "reminder": "Recuérdame revisar el contrato mañana por la mañana",
+    "follow_up": "Sigue el progreso de la próxima versión",
+    "briefing": "Resume la semana anterior cada lunes"
   },
   "common": {
     "cancel": "Cancelar",

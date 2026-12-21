@@ -917,11 +917,11 @@
     "weekly": "每週"
   },
   "woo": {
-    "identity": "Woo 身分 · IDENTITY.md",
+    "identity": "設定 Woo 的角色",
     "name": "Woo",
-    "memory": "身分與記憶",
+    "memory": "個人化 Woo",
     "followUps": "追蹤事項",
-    "privateVisibility": "此檔案僅你和 Woo 可見。",
+    "privateVisibility": "只有你和 Woo 能看到這些說明。",
     "fileLoadError": "無法載入檔案。",
     "fileConflict": "檔案在開啟後已被修改。請複製目前編輯內容，再重新載入已儲存的版本。",
     "fileSaveError": "無法儲存檔案，修改仍保留在編輯器中。",
@@ -979,7 +979,19 @@
     "inquiries.exchange.answered": "已答覆",
     "inquiries.exchange.cancelled": "已取消",
     "inquiries.exchange.failed": "失敗",
-    "inquiries.sources": "來源"
+    "inquiries.sources": "來源",
+    "aboutMe": "關於我",
+    "remembered": "Woo 記住的事",
+    "noResults": "找不到相符的記憶"
+  },
+  "wooHints": {
+    "private": "告訴 Woo 你喜歡怎麼工作，或點 ＋ 新增。這裡的內容只有你和 Woo 能看到。",
+    "shared": "查看哪些專案可以使用這些記憶，隨時調整分享範圍。",
+    "review": "這些是 Woo 觀察到的習慣，由你決定哪些值得記住。",
+    "archived": "封存後不再用於回覆，還原後可以重新使用。",
+    "reminder": "明早提醒我確認合約",
+    "follow_up": "幫我追蹤新版本的進度",
+    "briefing": "每週一彙整上週的工作"
   },
   "common": {
     "cancel": "取消",

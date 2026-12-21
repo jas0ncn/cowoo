@@ -917,11 +917,11 @@
     "weekly": "毎週"
   },
   "woo": {
-    "identity": "Woo の役割 · IDENTITY.md",
+    "identity": "Woo の役割を設定",
     "name": "Woo",
-    "memory": "役割とメモリ",
+    "memory": "Woo をカスタマイズ",
     "followUps": "フォローアップ",
-    "privateVisibility": "あなたと Woo のみ閲覧できます。",
+    "privateVisibility": "この指示はあなたと Woo だけが確認できます。",
     "fileLoadError": "ファイルを読み込めませんでした。",
     "fileConflict": "開いた後にファイルが変更されました。保存済みの内容を読み込む前に編集内容をコピーしてください。",
     "fileSaveError": "ファイルを保存できませんでした。編集内容はエディターに残っています。",
@@ -979,7 +979,19 @@
     "inquiries.exchange.answered": "回答済み",
     "inquiries.exchange.cancelled": "キャンセル済み",
     "inquiries.exchange.failed": "失敗",
-    "inquiries.sources": "ソース"
+    "inquiries.sources": "ソース",
+    "aboutMe": "自分について",
+    "remembered": "Woo が覚えていること",
+    "noResults": "一致する記憶はありません"
+  },
+  "wooHints": {
+    "private": "仕事の進め方を Woo に伝えるか、＋ でメモを追加します。ここではあなたと Woo だけが確認できます。",
+    "shared": "記憶を使えるプロジェクトを確認し、いつでも共有範囲を変更できます。",
+    "review": "Woo が気づいた習慣から、覚えておくものを選びます。",
+    "archived": "アーカイブしたメモは復元するまで返信に使われません。",
+    "reminder": "明日の朝、契約の確認をリマインドして",
+    "follow_up": "次のリリースの進捗を追って",
+    "briefing": "毎週月曜に先週の仕事をまとめて"
   },
   "common": {
     "cancel": "キャンセル",

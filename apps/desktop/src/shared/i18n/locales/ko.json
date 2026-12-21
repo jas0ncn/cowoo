@@ -917,11 +917,11 @@
     "weekly": "매주"
   },
   "woo": {
-    "identity": "Woo 역할 · IDENTITY.md",
+    "identity": "Woo 역할 설정",
     "name": "Woo",
-    "memory": "역할 및 메모리",
+    "memory": "Woo 맞춤 설정",
     "followUps": "후속 조치",
-    "privateVisibility": "사용자와 Woo만 볼 수 있습니다.",
+    "privateVisibility": "이 지침은 나와 Woo만 볼 수 있습니다.",
     "fileLoadError": "파일을 불러올 수 없습니다.",
     "fileConflict": "파일을 연 뒤 내용이 변경되었습니다. 저장된 버전을 다시 불러오기 전에 편집 내용을 복사하세요.",
     "fileSaveError": "파일을 저장할 수 없습니다. 편집 내용은 편집기에 남아 있습니다.",
@@ -979,7 +979,19 @@
     "inquiries.exchange.answered": "답변함",
     "inquiries.exchange.cancelled": "취소됨",
     "inquiries.exchange.failed": "실패",
-    "inquiries.sources": "출처"
+    "inquiries.sources": "출처",
+    "aboutMe": "내 정보",
+    "remembered": "Woo가 기억하는 내용",
+    "noResults": "일치하는 기억이 없습니다"
+  },
+  "wooHints": {
+    "private": "선호하는 업무 방식을 Woo에게 말하거나 +로 메모를 추가하세요. 여기서는 나와 Woo만 볼 수 있어요.",
+    "shared": "기억을 사용하는 프로젝트를 확인하고 언제든 공유 범위를 바꿀 수 있어요.",
+    "review": "Woo가 파악한 습관 중 기억할 내용을 선택하세요.",
+    "archived": "보관한 메모는 복원하기 전까지 답변에 쓰이지 않아요.",
+    "reminder": "내일 아침 계약서 확인을 알려 줘",
+    "follow_up": "다음 버전 출시 진행 상황을 살펴봐 줘",
+    "briefing": "월요일마다 지난주 업무를 요약해 줘"
   },
   "common": {
     "cancel": "취소",

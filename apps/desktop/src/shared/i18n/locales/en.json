@@ -917,11 +917,11 @@
     "weekly": "Weekly"
   },
   "woo": {
-    "identity": "Woo identity · IDENTITY.md",
+    "identity": "Set Woo’s role",
     "name": "Woo",
-    "memory": "Identity and memory",
+    "memory": "Personalize Woo",
     "followUps": "Follow-ups",
-    "privateVisibility": "Visible to you and Woo.",
+    "privateVisibility": "Only you and Woo can see these instructions.",
     "fileLoadError": "Could not load the file.",
     "fileConflict": "This file changed since you opened it. Copy your edits before reloading the saved version.",
     "fileSaveError": "Could not save the file. Your edits are still in the editor.",
@@ -979,7 +979,19 @@
     "inquiries.exchange.answered": "Answered",
     "inquiries.exchange.cancelled": "Cancelled",
     "inquiries.exchange.failed": "Failed",
-    "inquiries.sources": "Sources"
+    "inquiries.sources": "Sources",
+    "aboutMe": "About me",
+    "remembered": "What Woo remembers",
+    "noResults": "No matching memories"
+  },
+  "wooHints": {
+    "private": "Tell Woo how you like to work or use + to add a note. Only you and Woo can see it here.",
+    "shared": "See which projects can use these memories and change access at any time.",
+    "review": "Choose which patterns Woo has noticed to keep.",
+    "archived": "Woo won’t use archived notes in replies unless you restore them.",
+    "reminder": "Remind me to check the contract tomorrow morning",
+    "follow_up": "Keep an eye on the next release",
+    "briefing": "Summarize last week’s work every Monday"
   },
   "common": {
     "cancel": "Cancel",

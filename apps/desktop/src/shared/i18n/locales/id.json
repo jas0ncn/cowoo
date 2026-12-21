@@ -917,11 +917,11 @@
     "weekly": "Mingguan"
   },
   "woo": {
-    "identity": "Identitas Woo · IDENTITY.md",
+    "identity": "Atur peran Woo",
     "name": "Woo",
-    "memory": "Identitas dan memori",
+    "memory": "Personalisasi Woo",
     "followUps": "Tindak lanjut",
-    "privateVisibility": "Hanya Anda dan Woo yang dapat melihatnya.",
+    "privateVisibility": "Hanya Anda dan Woo yang bisa melihat petunjuk ini.",
     "fileLoadError": "File tidak dapat dimuat.",
     "fileConflict": "File berubah sejak dibuka. Salin suntingan Anda sebelum memuat ulang versi tersimpan.",
     "fileSaveError": "File tidak dapat disimpan. Suntingan Anda masih ada di editor.",
@@ -979,7 +979,19 @@
     "inquiries.exchange.answered": "Dijawab",
     "inquiries.exchange.cancelled": "Dibatalkan",
     "inquiries.exchange.failed": "Gagal",
-    "inquiries.sources": "Sumber"
+    "inquiries.sources": "Sumber",
+    "aboutMe": "Tentang saya",
+    "remembered": "Yang Woo ingat",
+    "noResults": "Tidak ada ingatan yang cocok"
+  },
+  "wooHints": {
+    "private": "Ceritakan cara kerja Anda kepada Woo atau tekan + untuk menambah catatan. Hanya Anda dan Woo yang bisa melihatnya di sini.",
+    "shared": "Lihat proyek yang bisa memakai ingatan ini dan ubah akses kapan saja.",
+    "review": "Pilih kebiasaan yang Woo amati untuk disimpan.",
+    "archived": "Catatan arsip tidak digunakan dalam balasan sampai dipulihkan.",
+    "reminder": "Ingatkan saya memeriksa kontrak besok pagi",
+    "follow_up": "Pantau progres rilis berikutnya",
+    "briefing": "Rangkum pekerjaan minggu lalu setiap Senin"
   },
   "common": {
     "cancel": "Batal",

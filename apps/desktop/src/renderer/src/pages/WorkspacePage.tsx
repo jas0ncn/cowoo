@@ -27,7 +27,7 @@ export function WorkspacePage() {
     <div className="flex h-full w-full text-foreground">
       <WorkspaceSidebar open={sidebarOpen} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1">
+        <div className="@container/desk relative flex min-h-0 flex-1">
           {showWoo ? (
             <WooWorkspace />
           ) : (

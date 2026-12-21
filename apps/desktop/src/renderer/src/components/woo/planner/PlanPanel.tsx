@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarCheck2, Plus } from 'lucide-react'
+import { Bell, Newspaper, Target, Plus, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -8,13 +8,17 @@ import { postPlan, refreshWooPlans, usePlans } from './plan-client'
 import { PlanCard } from './PlanCard'
 import { PlanEditor } from './PlanEditor'
 
-export function PlanPanel() {
+import type { WooPlan } from '@cowoo/shared'
+import { WooPrivateInquiries } from '../WooPrivateInquiries'
+
+export function PlanPanel({ active }: { active: boolean }) {
   const { t, i18n } = useTranslation()
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<WooPlan['kind'] | 'new'>()
   const [review, setReview] = useState<number | null>(null)
   const { items, closed, failed, unread, nextOffset } = usePlans()
   const daemon = useWorkspaceStore((s) => s.daemon)
   useEffect(() => {
+    if (!active) return
     void refreshWooPlans()
     if (!daemon) return
     const controller = new AbortController()
@@ -24,32 +28,56 @@ export function PlanPanel() {
       .then((status) => setReview(status.lastSuccessAt))
       .catch(() => undefined)
     return () => controller.abort()
-  }, [daemon])
+  }, [daemon, active])
   useEffect(() => {
-    if (unread.length) void postPlan('read', unread).catch(() => undefined)
-  }, [unread])
+    if (active && unread.length) void postPlan('read', unread).catch(() => undefined)
+  }, [active, unread])
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-auto p-3">
       {creating ? (
-        <PlanEditor close={() => setCreating(false)} />
-      ) : (
-        <Button size="sm" variant="outline" className="w-full" onClick={() => setCreating(true)}>
+        <PlanEditor
+          initialKind={creating === 'new' ? undefined : creating}
+          close={() => setCreating(undefined)}
+        />
+      ) : items.length || failed ? (
+        <Button variant="outline" size="sm" onClick={() => setCreating('new')}>
           <Plus />
-          {t('wooPlan.new', 'Add item')}
-        </Button>
-      )}
-      {failed ? (
-        <Button variant="ghost" onClick={() => void refreshWooPlans()}>
-          {t('woo.retry', 'Retry')}
+          {t('wooPlan.new')}
         </Button>
       ) : (
-        !items.length &&
-        !creating && (
-          <div className="space-y-2 px-3 py-6 text-center text-xs leading-relaxed text-muted-foreground">
-            <CalendarCheck2 className="mx-auto size-6 text-brand-text" />
-            <p>{t('wooPlan.empty', 'Tell Woo what to track, or add a reminder here.')}</p>
-          </div>
-        )
+        <div className="space-y-2">
+          <p className="px-1 py-2 text-sm leading-relaxed">{t('wooPlan.empty')}</p>
+          {(
+            [
+              ['reminder', Bell, 'reminder'],
+              ['follow_up', Target, 'follow'],
+              ['briefing', Newspaper, 'briefing']
+            ] as const
+          ).map(([kind, Icon, label]) => (
+            <Button
+              key={kind}
+              variant="ghost"
+              onClick={() => setCreating(kind)}
+              className="h-auto w-full justify-start gap-3 whitespace-normal rounded-lg bg-muted/50 p-3 text-left text-foreground"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-brand-text shadow-xs">
+                <Icon className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                {t('wooPlan.' + label)}
+                <span className="mt-0.5 block text-xs font-normal leading-relaxed text-muted-foreground">
+                  {t('wooHints.' + kind)}
+                </span>
+              </span>
+              <ChevronRight className="size-3.5 text-muted-foreground" />
+            </Button>
+          ))}
+        </div>
+      )}
+      {failed && (
+        <Button variant="ghost" onClick={() => void refreshWooPlans()}>
+          {t('woo.retry')}
+        </Button>
       )}
       {(
         [
@@ -86,6 +114,7 @@ export function PlanPanel() {
           ))}
         </details>
       )}
+      {active && <WooPrivateInquiries />}
       {review && (
         <p className="border-t border-border pt-3 text-[11px] text-muted-foreground">
           {t('wooPlan.review', 'Last review')} · {new Date(review).toLocaleString(i18n.language)}
