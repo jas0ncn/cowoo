@@ -1,5 +1,6 @@
 import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
 import { migrateThreadDiscussions } from './migrate-thread-discussions.js'
+import { migrateWeixinConnector } from './migrate-weixin-connector.js'
 import { withTransaction } from './row-mappers.js'
 import { migrateAgentGrowth } from './migrate-agent-growth.js'
 import { migrateAutomationRunContext } from './migrate-automation-run-context.js'
@@ -93,4 +94,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
       WHERE turn_anchor = 0 AND status = 'done' AND sender_type IN ('user', 'agent')`)
     db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (50, ?)').run(Date.now())
   })
+  migrateWeixinConnector(db)
 }
