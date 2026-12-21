@@ -1,3 +1,4 @@
+import { activeReportThread } from './follow-up-report.js'
 import { MemoryStore } from '../../memory/memory-store.js'
 import { CandidateObservations } from '../candidate-observations.js'
 import { WooMemoryLearning } from '../woo-memory-learning.js'
@@ -45,8 +46,17 @@ export class FollowUpService {
 
   constructor(deps: FollowUpServiceDeps) {
     this.now = deps.now ?? (() => Date.now())
-    const isReportCurrent = ({ wooRequestId }: { wooRequestId?: string }) =>
-      !wooRequestId || !getWooWorkReplacement(deps.db, wooRequestId)
+    const isReportCurrent = ({
+      wooRequestId,
+      projectId,
+      threadLink
+    }: {
+      wooRequestId?: string
+      projectId: string
+      threadLink: string
+    }) =>
+      (!wooRequestId || !getWooWorkReplacement(deps.db, wooRequestId)) &&
+      activeReportThread(deps.db, projectId, threadLink)
     const store = new MemoryStore(deps.db, this.now, deps.onMemoriesChanged)
     const observations =
       deps.observations ??

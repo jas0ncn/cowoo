@@ -248,3 +248,24 @@ describe('agent-system-context', () => {
     }
   })
 })
+
+it('only gives the active local task lead a scoped escalation path', async () => {
+  const { memoryStore, project, lead, specialist, thread } = createContextFixtures()
+  const run = (agent: Agent, localLeadTurn: boolean, direct = false) =>
+    buildAgentSystemContext(
+      memoryStore,
+      project,
+      agent,
+      [lead, specialist],
+      { cwd: '/', mounts: [], mode: 'local' },
+      direct ? { ...thread, directAgentId: agent.id } : thread,
+      { localLeadTurn }
+    )
+  expect(await run(lead, true)).toContain('cowoo-thread:proj-1/thread-1')
+  for (const prompt of await Promise.all([
+    run(lead, false),
+    run(lead, true, true),
+    run(specialist, true)
+  ]))
+    expect(prompt).not.toContain('cowoo woo report')
+})

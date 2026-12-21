@@ -171,6 +171,8 @@ export function isWooInternalResponse(db: DatabaseSync, messageId: string): bool
   )
 }
 
+const lastPatrolAlert = new WeakMap<DatabaseSync, number>()
+
 export function publishPatrolUpdate(
   db: DatabaseSync,
   id: string,
@@ -180,7 +182,17 @@ export function publishPatrolUpdate(
   if (db.prepare('SELECT 1 FROM messages WHERE id=? AND thread_id=?').get(id, WOO_THREAD_ID))
     return id
   const message = storeWooPatrolUpdate(db, content, id)
+  // Throttle only unsolicited desktop alerts. Keep the complete conversation available.
+  const hour = new Date(message.createdAt).getHours()
+  const previous = lastPatrolAlert.get(db)
+  const quiet =
+    hour < 8 ||
+    hour >= 22 ||
+    (previous !== undefined &&
+      message.createdAt >= previous &&
+      message.createdAt - previous < 3600000)
+  if (!quiet) lastPatrolAlert.set(db, message.createdAt)
   broadcast({ kind: 'message_created', message })
-  broadcast({ kind: 'message_updated', message })
+  broadcast({ kind: 'message_updated', message, ...(quiet && { quiet: true as const }) })
   return message.id
 }

@@ -32,6 +32,22 @@ const text = (value: string, isError = false): CowooMcpToolResult => ({
   content: [{ type: 'text', text: value }]
 })
 
+export function activeReportThread(db: DatabaseSync, projectId: string, threadLink: string) {
+  const link = parseThreadLink(threadLink)
+  return Boolean(
+    link &&
+    link.projectId === projectId &&
+    db
+      .prepare(`
+    SELECT 1 FROM threads t JOIN projects p ON p.id=t.project_id
+    WHERE t.id=? AND t.project_id=? AND t.hidden=0 AND t.direct_agent_id IS NULL
+      AND p.archived_at IS NULL AND t.archived_at IS NULL AND t.status <> 'archived'
+      AND NOT EXISTS (SELECT 1 FROM connector_native_sessions n WHERE n.thread_id=t.id)
+  `)
+      .get(link.threadId, projectId)
+  )
+}
+
 /** Only the current project's manager, speaking from a visible thread of that project, may report. */
 export async function handleWooReport(
   db: DatabaseSync,
@@ -45,14 +61,7 @@ export async function handleWooReport(
   const input = ReportInput.safeParse(args)
   if (!input.success) return text('Provide threadLink, facts and impact.', true)
   const link = parseThreadLink(input.data.threadLink)
-  const thread =
-    link &&
-    db
-      .prepare(
-        'SELECT 1 FROM threads WHERE id = ? AND project_id = ? AND hidden = 0 AND direct_agent_id IS NULL'
-      )
-      .get(link.threadId, caller.projectId)
-  if (!link || link.projectId !== caller.projectId || !thread) {
+  if (!link || !activeReportThread(db, caller.projectId, input.data.threadLink)) {
     return text('The link must point to a task thread in your own project.', true)
   }
   const wooRequestId = getWooWorkReportRequest(db, caller.sourceMessageId)

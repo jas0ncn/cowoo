@@ -53,6 +53,7 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('message_updated'),
+    quiet: z.literal(true).optional(),
     message: MessageSchema
   }),
   z.object({

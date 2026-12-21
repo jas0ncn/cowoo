@@ -944,3 +944,9 @@ Master-only memory lists support private and shared grant filters. The desktop r
 Turn assembly selects Woo guidance from the same authenticated audience as memory recall. Only owner turns read the editable identity, current preferences and local calendar reference. The command catalog and input schemas remain discoverable through scoped CLI calls. Prompt examples do not grant capabilities.
 
 Patrol, asynchronous reports and scheduled briefings each start with fresh engine context and skip conversation replay. Two batches of the same kind may cover different projects. Patrol and report responses remain internal unless an authorized notification is published. A briefing returns Markdown from its supplied snapshot for daemon delivery. Private verification runs as the recipient and replies through the private channel. Ordinary owner conversations still resume subject to memory visibility checks.
+
+### Lead initiative and owner attention
+
+A local project Lead can report a new material dependency from an active task through the existing scoped `cowoo woo report` operation. Woo checks source eligibility again before review. Duplicate reports stay suppressed for seven days after handling. Reports can trigger a review only when daily review is enabled. The Lead does not wait for a response or start new work on its own.
+
+Unsolicited patrol updates remain visible in the Woo conversation. The daemon marks the `message_updated` event with optional `quiet: true` from 22:00 to 08:00 local time and for an hour after the last audible patrol update in that daemon process. The desktop skips system notifications for these events. Requested reminders, briefings and direct replies are independent.

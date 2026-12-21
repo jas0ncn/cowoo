@@ -64,6 +64,7 @@ export function buildNotificationCandidate(
 ): NotificationCandidate | null {
   switch (event.kind) {
     case 'message_updated': {
+      if (event.quiet) return null
       const message = event.message
       if (
         message.senderType !== 'agent' ||

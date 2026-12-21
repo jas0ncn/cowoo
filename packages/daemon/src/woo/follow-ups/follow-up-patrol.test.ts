@@ -131,6 +131,9 @@ describe('FollowUpPatrol', () => {
     await t.patrol.tick()
     expect(t.reviews).toHaveLength(1)
     expect(await t.patrol.tick()).toBeNull()
+    expect(await t.patrol.report(r)).toBe('duplicate')
+    t.clock.t += 7 * 86400000
+    expect(await t.patrol.report(r)).toBe('accepted')
   })
 
   it('serializes concurrent ticks so actions are not duplicated', async () => {

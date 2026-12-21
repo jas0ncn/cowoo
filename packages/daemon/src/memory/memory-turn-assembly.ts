@@ -162,7 +162,11 @@ export async function assembleTurnMemoryContext(
         input.teammates,
         input.workspace,
         input.thread,
-        { agentSkills: input.agentSkills, userProfileSection: null }
+        {
+          agentSkills: input.agentSkills,
+          userProfileSection: null,
+          localLeadTurn: audience.kind === 'project-agent' && !input.origin
+        }
       ),
       memoryResult.section
     ])

@@ -106,7 +106,12 @@ export class FollowUpPatrol {
   report(report: Omit<FollowUpReport, 'receivedAt'>): Promise<'accepted' | 'duplicate' | 'limit'> {
     return this.serial(async () => {
       const state = await this.load()
-      if (state.reports[report.id]) return 'duplicate'
+      const previous = state.reports[report.id]
+      if (
+        previous &&
+        (!previous.handledAt || this.deps.now() - previous.handledAt < REPORT_DEDUPE_MS)
+      )
+        return 'duplicate'
       const open = Object.values(state.reports).filter(
         (r) =>
           !r.handledAt &&
@@ -115,8 +120,10 @@ export class FollowUpPatrol {
       )
       if (open.length >= MAX_OPEN_REPORTS_PER_PROJECT) return 'limit'
       // Handled reports are kept briefly as dedupe keys, then pruned.
-      const kept = Object.entries(state.reports).filter(
-        ([, r]) => !r.handledAt || this.deps.now() - r.handledAt < REPORT_DEDUPE_MS
+      const kept = Object.entries(state.reports).filter(([, r]) =>
+        r.handledAt
+          ? this.deps.now() - r.handledAt < REPORT_DEDUPE_MS
+          : this.deps.isReportCurrent?.(r) !== false
       )
       await this.deps.storage.save({
         ...state,
