@@ -1,3 +1,7 @@
+import { useWorkspaceStore } from '@/state/workspace-store'
+import { useWooAutosave } from './onboarding/use-woo-autosave'
+import { preferencesResource } from './onboarding/woo-preference-client'
+import { FolderPlus, MessagesSquare } from 'lucide-react'
 import { ChartNoAxesCombined, ListChecks, Send, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -7,14 +11,20 @@ import { WooAvatar } from './WooAvatar'
 
 export function WooWelcome() {
   const { t } = useTranslation()
+  const { draft } = useWooAutosave(preferencesResource, true)
+  const name = draft?.preferences.name
   return (
     <div className="mb-6 flex flex-col items-center gap-2 px-4 text-center">
       <div className="woo-orbit relative mb-2 grid place-items-center">
         <WooAvatar className="size-24" />
       </div>
-      <h1 className="text-2xl font-semibold tracking-tight">{t('woo.greeting', 'Hi, I’m Woo')}</h1>
+      <h1 className="max-w-full text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+        {name ? t('wooExperience.hello', { name }) : t('woo.greeting', 'Hi, I’m Woo')}
+      </h1>
       <p className="text-sm text-muted-foreground">
-        {t('woo.emptyConversation', 'What would you like to work on today?')}
+        {draft?.preferences.about
+          ? t('wooExperience.intro')
+          : t('woo.emptyConversation', 'What would you like to work on today?')}
       </p>
     </div>
   )
@@ -66,11 +76,18 @@ export function WooPromptMenu({ onPick, disabled }: PromptProps) {
 
 export function WooStarters({ onPick, menu = false, disabled }: PromptProps & { menu?: boolean }) {
   const { t } = useTranslation()
-  const prompts = [
-    [ChartNoAxesCombined, t('woo.progressPrompt', 'Summarize project progress')],
-    [ListChecks, t('woo.decisionPrompt', 'What needs my decision?')],
-    [Send, t('woo.delegatePrompt', 'Help me delegate a task')]
-  ] as const
+  const empty = useWorkspaceStore((s) => s.projects.length === 0)
+  const prompts = empty
+    ? ([
+        [FolderPlus, t('wooExperience.create')],
+        [ListChecks, t('wooExperience.plan')],
+        [MessagesSquare, t('wooExperience.chat')]
+      ] as const)
+    : ([
+        [ChartNoAxesCombined, t('woo.progressPrompt', 'Summarize project progress')],
+        [ListChecks, t('woo.decisionPrompt', 'What needs my decision?')],
+        [Send, t('woo.delegatePrompt', 'Help me delegate a task')]
+      ] as const)
   return (
     <div className={menu ? 'grid' : 'mt-4 flex flex-wrap justify-center gap-2'}>
       {prompts.map(([Icon, prompt]) => (

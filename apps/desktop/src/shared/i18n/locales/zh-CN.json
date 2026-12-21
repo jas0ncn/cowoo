@@ -1,4 +1,20 @@
 {
+  "wooExperience": {
+    "reply": "正在整理回复…",
+    "working": "正在处理…",
+    "projects": "正在查看项目…",
+    "saving": "正在更新偏好或记忆…",
+    "preferences": "正在查看偏好和记忆…",
+    "scheduling": "正在调整安排…",
+    "checking": "正在核对日程…",
+    "team": "正在查看团队信息…",
+    "hello": "{{name}}，很高兴认识你！",
+    "intro": "聊聊你刚才提到的事吧，想从哪里开始？",
+    "create": "帮我创建第一个项目",
+    "plan": "帮我梳理下一步计划",
+    "chat": "先随便聊聊",
+    "alert": "记得{{title}}哦"
+  },
   "screenSnap": {
     "switchTo": "切换至：{{label}}",
     "selectOtherApp": "从其他应用选择",

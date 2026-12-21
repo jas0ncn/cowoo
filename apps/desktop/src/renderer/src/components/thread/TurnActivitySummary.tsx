@@ -1,4 +1,4 @@
-import type { Message } from '@cowoo/shared'
+import { WOO_THREAD_ID, type Message } from '@cowoo/shared'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ExecutionTraceFold } from './ExecutionTraceFold'
 import { formatDuration } from './step-summary-formatter'
@@ -26,6 +26,7 @@ export function LiveTurnSummary({
 
   return (
     <ExecutionTraceFold
+      woo={message.threadId === WOO_THREAD_ID}
       messageId={message.id}
       steps={message.steps}
       duration={formatDuration(now - message.createdAt)}

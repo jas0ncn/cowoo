@@ -1,4 +1,20 @@
 {
+  "wooExperience": {
+    "reply": "返答をまとめています…",
+    "working": "処理しています…",
+    "projects": "プロジェクトを確認中…",
+    "saving": "設定やメモを更新中…",
+    "preferences": "設定とメモを確認中…",
+    "scheduling": "予定を調整中…",
+    "checking": "予定を確認中…",
+    "team": "チーム情報を確認中…",
+    "hello": "{{name}}さん、こんにちは！",
+    "intro": "先ほどのお話、どこから始めましょうか？",
+    "create": "最初のプロジェクトを作りたい",
+    "plan": "次のステップを整理したい",
+    "chat": "まずは雑談しよう",
+    "alert": "お知らせです：{{title}}"
+  },
   "screenSnap": {
     "switchTo": "切り替え先：{{label}}",
     "selectOtherApp": "ほかのアプリから選択",

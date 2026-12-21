@@ -140,9 +140,7 @@ export function WooWorkspace() {
         </header>
         <div className={welcome ? 'flex min-h-0 flex-1 flex-col overflow-y-auto py-6' : 'contents'}>
           {welcome ? (
-            <div className="mt-auto shrink-0">
-              <WooWelcome />
-            </div>
+            <div className="mt-auto shrink-0">{!welcomeOpen && <WooWelcome />}</div>
           ) : historyFailed ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2">
               <p role="alert" className="text-sm text-destructive">

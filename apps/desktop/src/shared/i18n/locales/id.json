@@ -1,4 +1,20 @@
 {
+  "wooExperience": {
+    "reply": "Menyiapkan jawaban…",
+    "working": "Sedang diproses…",
+    "projects": "Memeriksa proyek…",
+    "saving": "Memperbarui preferensi atau catatan…",
+    "preferences": "Memeriksa preferensi dan catatan…",
+    "scheduling": "Memperbarui jadwal…",
+    "checking": "Memeriksa jadwal…",
+    "team": "Memeriksa tim…",
+    "hello": "Halo, {{name}}!",
+    "intro": "Dengan tujuanmu tadi, mau mulai dari mana?",
+    "create": "Bantu buat proyek pertamaku",
+    "plan": "Bantu rencanakan langkah berikutnya",
+    "chat": "Ayo mengobrol dulu",
+    "alert": "Jangan lupa: {{title}}"
+  },
   "screenSnap": {
     "switchTo": "Beralih ke {{label}}",
     "selectOtherApp": "Pilih dari aplikasi lain",

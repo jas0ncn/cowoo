@@ -284,6 +284,14 @@ or reveal it in Finder. Screen Recording alone supports windows and drawn
 regions. With Accessibility alone, questions can include visible element text.
 Plain text questions work without either permission.
 
+### Starting and following a Woo conversation
+
+The empty chat uses the saved name and keeps free-form profile text private. With no projects, the starter actions offer project creation, planning and conversation. In an existing workspace they offer progress, decisions and delegation. Selecting a starter fills the composer for review.
+
+During an owner turn, Woo shows a localized activity label derived from tool events. Unknown operations get a generic label. Tool arguments, command lines and intermediate results stay out of the activity header. The final response reports the outcome.
+
+Changing a reminder schedule updates its due time. Snoozing defers a single delivery and preserves the recurring calendar anchor. Reminder cards show the effective delivery time and retain distinct owner notes.
+
 ### Reviewing Woo memory
 
 The Woo sidebar separates private entries, shared entries, suggestions, archives and identity. It links to personal preferences in settings. Suggestions require confirmation before recall. A user can inspect sources, edit an entry, pin it or set an expiry. Sharing previews the audience before approval. Saving an edit withdraws existing grants. Archiving allows restoration. Forgetting removes the stored memory and prevents its automatic recreation. Original conversations and historical source files remain separate.

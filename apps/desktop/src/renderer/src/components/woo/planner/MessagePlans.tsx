@@ -30,6 +30,7 @@ function DeliveredReminder({
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const [title, stamp, ...detail] = content.split('\n\n')
+  const label = title?.replace(/^🔔 /, '')
   async function snooze() {
     setPending(true)
     try {
@@ -52,11 +53,11 @@ function DeliveredReminder({
           <Bell className="size-4" />
         </span>
         <div className="min-w-0 select-text [overflow-wrap:anywhere]">
-          <p className="text-sm font-medium">{title?.replace(/^🔔 /, '')}</p>
+          <p className="text-sm font-medium">{t('wooExperience.alert', { title: label })}</p>
           <p className="text-xs text-muted-foreground">{stamp}</p>
         </div>
       </div>
-      {detail.length > 0 && (
+      {detail.length > 0 && detail.join('\n\n').trim() !== label && (
         <p className="mt-2 whitespace-pre-wrap break-words text-sm">{detail.join('\n\n')}</p>
       )}
       {item.status === 'completed' && !item.recurrence && (

@@ -1,4 +1,20 @@
 {
+  "wooExperience": {
+    "reply": "Putting my reply together…",
+    "working": "Working on it…",
+    "projects": "Checking projects…",
+    "saving": "Updating your preferences or notes…",
+    "preferences": "Checking preferences and notes…",
+    "scheduling": "Updating your schedule…",
+    "checking": "Checking your schedule…",
+    "team": "Checking with the team…",
+    "hello": "Hi, {{name}}!",
+    "intro": "With your goals in mind, where shall we start?",
+    "create": "Help me create my first project",
+    "plan": "Help me plan my next steps",
+    "chat": "Let’s just chat",
+    "alert": "A quick reminder: {{title}}"
+  },
   "screenSnap": {
     "switchTo": "Switch to: {{label}}",
     "selectOtherApp": "Select from another app",

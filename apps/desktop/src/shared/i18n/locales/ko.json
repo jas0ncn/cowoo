@@ -1,4 +1,20 @@
 {
+  "wooExperience": {
+    "reply": "답변을 정리하고 있어요…",
+    "working": "처리하고 있어요…",
+    "projects": "프로젝트 확인 중…",
+    "saving": "설정이나 메모 업데이트 중…",
+    "preferences": "설정 및 메모 확인 중…",
+    "scheduling": "일정 조정 중…",
+    "checking": "일정 확인 중…",
+    "team": "팀 정보 확인 중…",
+    "hello": "{{name}}님, 반가워요!",
+    "intro": "방금 말씀하신 내용 중 어디부터 시작할까요?",
+    "create": "첫 프로젝트 만들기를 도와줘",
+    "plan": "다음 단계 계획을 세워줘",
+    "chat": "가볍게 얘기하자",
+    "alert": "잊지 마세요: {{title}}"
+  },
   "screenSnap": {
     "switchTo": "전환 대상: {{label}}",
     "selectOtherApp": "다른 앱에서 선택",
