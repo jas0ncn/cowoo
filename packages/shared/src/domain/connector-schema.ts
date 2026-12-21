@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const ConnectorProviderIdSchema = z.enum(['feishu'])
+export const ConnectorProviderIdSchema = z.enum(['feishu', 'weixin'])
 export type ConnectorProviderId = z.infer<typeof ConnectorProviderIdSchema>
 
 export const ConnectorRegionSchema = z.enum(['feishu', 'lark'])
