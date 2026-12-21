@@ -1,15 +1,20 @@
-import { create } from 'zustand'
+import { create, useStore } from 'zustand'
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 
 const MIN_SIDEBAR_WIDTH = 220
 const MAX_SIDEBAR_WIDTH = 380
 const LEFT_WIDTH_KEY = 'cowoo.leftSidebar.width'
 const RIGHT_PERCENT_KEY = 'cowoo.rightSidebar.widthPercent'
+const WOO_PERCENT_KEY = 'cowoo.wooSidebar.widthPercent'
 export const MIN_RIGHT_WIDTH = 280
-const savedPercent = Number(localStorage.getItem(RIGHT_PERCENT_KEY))
-const useRightPercent = create<{ percent: number }>(() => ({
-  percent: savedPercent > 0 && savedPercent <= 100 ? savedPercent : 42
-}))
+function createPanelWidth(key: string, fallback: number) {
+  const percent = Number(localStorage.getItem(key))
+  return create<{ percent: number }>(() => ({
+    percent: percent > 0 && percent <= 100 ? percent : fallback
+  }))
+}
+const useRightPercent = createPanelWidth(RIGHT_PERCENT_KEY, 42)
+const useWooPercent = createPanelWidth(WOO_PERCENT_KEY, 28)
 const savedWidth = Number(localStorage.getItem(LEFT_WIDTH_KEY))
 const useLeftWidth = create<{ width: number }>(() => ({
   width:
@@ -18,17 +23,22 @@ const useLeftWidth = create<{ width: number }>(() => ({
       : 256
 }))
 
-export function useSidebarResize(side: 'left' | 'right' = 'left') {
-  const right = side === 'right'
+export function useSidebarResize(side: 'left' | 'right' | 'woo' = 'left') {
+  const right = side !== 'left'
+  const percentStore = side === 'woo' ? useWooPercent : useRightPercent
   const leftWidth = useLeftWidth((s) => (right ? 0 : s.width))
-  const rightPercent = useRightPercent((s) => (right ? s.percent : 0))
+  const rightPercent = useStore(percentStore, (s) => (right ? s.percent : 0))
   const width = right ? rightPercent : leftWidth
   const resizingRef = useRef(false)
   const grabOffset = useRef(0)
   const persistWidth = useCallback(() => {
-    if (right) localStorage.setItem(RIGHT_PERCENT_KEY, String(useRightPercent.getState().percent))
+    if (right)
+      localStorage.setItem(
+        side === 'woo' ? WOO_PERCENT_KEY : RIGHT_PERCENT_KEY,
+        String(percentStore.getState().percent)
+      )
     else localStorage.setItem(LEFT_WIDTH_KEY, String(useLeftWidth.getState().width))
-  }, [right])
+  }, [right, side, percentStore])
   const resize = useCallback(
     (requested: number) => {
       if (right) {
@@ -36,14 +46,14 @@ export function useSidebarResize(side: 'left' | 'right' = 'left') {
           100,
           (Math.max(MIN_RIGHT_WIDTH, requested) / window.innerWidth) * 100
         )
-        useRightPercent.setState({ percent })
+        percentStore.setState({ percent })
       } else {
         const nextWidth = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, requested))
         useLeftWidth.setState({ width: nextWidth })
       }
       if (!resizingRef.current) persistWidth()
     },
-    [right, persistWidth]
+    [right, persistWidth, percentStore]
   )
   const [isResizing, setIsResizing] = useState(false)
 

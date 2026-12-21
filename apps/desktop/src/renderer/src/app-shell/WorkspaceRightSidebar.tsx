@@ -1,3 +1,4 @@
+import { RightSidebarHandle } from './RightSidebarHandle'
 import { WorkspaceToolPanels } from './WorkspaceToolPanels'
 import { useArtifactSync, useHasGitWorkspace } from '@/state/thread-artifacts-store'
 import { GitDiffScopeAskDock } from '@/components/git-review/GitDiffScopeAskDock'
@@ -38,7 +39,8 @@ export function WorkspaceRightSidebar() {
       s.projectEditor !== null ||
       s.agentCreationProjectId !== null
   )
-  const { width: widthPercent, isResizing, startResize, resize } = useSidebarResize('right')
+  const sizing = useSidebarResize('right')
+  const { width: widthPercent, isResizing } = sizing
   const current = tabs.find((tab) => toolTabId(tab) === active)
   const agentTabActive = current?.kind === 'agent'
   const drawer = sidebarDrawer(session)
@@ -154,27 +156,7 @@ export function WorkspaceRightSidebar() {
         />
       </Tabs.Root>
       <GitDiffScopeAskDock />
-      {open && (
-        <div
-          role="separator"
-          tabIndex={0}
-          aria-label={t('sidebar.resizeRight')}
-          aria-orientation="vertical"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(widthPercent)}
-          onMouseDown={startResize}
-          onKeyDown={(event) => {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-            event.preventDefault()
-            resize(
-              event.currentTarget.parentElement!.getBoundingClientRect().width +
-                (event.key === 'ArrowLeft' ? 16 : -16)
-            )
-          }}
-          className="titlebar-no-drag absolute inset-y-0 right-full z-40 w-[var(--workspace-gutter)] cursor-col-resize outline-none"
-        />
-      )}
+      {open && <RightSidebarHandle {...sizing} />}
     </aside>
   )
 }
