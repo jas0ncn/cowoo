@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CreateAgentInputSchema, type DaemonWsEvent, type PendingInteraction } from '@cowoo/shared'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
@@ -451,9 +451,11 @@ describe('thread archive HTTP routes, busy guard, and 409 matrix', () => {
         200
       )
       expect(repository.getThreadById(thread.id)).toBeNull()
-      // Allow background async rm() to finish.
-      await new Promise((r) => setTimeout(r, 30))
-      expect(existsSync(threadAttachmentsDir(paths, thread.id))).toBe(false)
+      // Wait for the background async rm() instead of relying on a fixed delay.
+      await vi.waitFor(
+        () => expect(existsSync(threadAttachmentsDir(paths, thread.id))).toBe(false),
+        { timeout: 5_000 }
+      )
     } finally {
       database.close()
     }
