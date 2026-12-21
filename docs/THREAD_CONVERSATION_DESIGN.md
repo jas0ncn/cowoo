@@ -120,13 +120,11 @@ Agents can create a new task thread from within either a task thread or a direct
 
 ## 6. Visual Grouping, Activity Summaries & Stop Control
 
-* **Publication order**. Adjacent replies from the same agent share one avatar and name, with a separate bubble and actions per message. The unread divider starts a fresh header. Historical exact duplicates are folded unless needed for a reply, quote or pending confirmation. Reply previews link back to the source without nesting earlier previews. Pending guard approvals stay accessible on the affected publication. The live activity rows sit after all publications. The first publication of a successful turn carries its completion summary and unread checkpoint. A standalone failure or cancellation uses completion time.
+* **Publication order**. Adjacent replies from the same agent share one avatar and name, with a separate bubble and actions per message. The unread divider starts a fresh header. Historical exact duplicates are folded unless needed for a reply, quote or pending confirmation. Reply previews link back to the source without nesting earlier previews. Pending guard approvals stay accessible on the affected publication. The live activity rows sit after all publications. The first publication of a successful turn carries its unread checkpoint. A standalone failure or cancellation uses completion time.
 * **Turn Activity Summary**:
-  * Every turn with public replies or visible activity displays one localized summary line.
-  * **While active**: Shows the current activity or thinking label alongside a live elapsed timer starting from `0s` (e.g., `Thinking · 0s`).
-  * **When finished, failed, or cancelled**: Freezes the duration and shows compact activity counts—covering file edits, commands run, and memory updates (e.g., `Edited 3 files · Ran 2 commands · Updated memory · 12s`).
-  * Completed turns have no expandable historical execution-trace panel; detailed live activity clears once the turn ends.
-  * Successful turns that produce no public message, no visible activity, and no pending confirmation are hidden; errors, cancellations, and pending guard confirmations always remain visible.
+  * **While active**: Each turn shows the current activity or thinking label alongside a live elapsed timer starting from `0s` (e.g., `Thinking · 0s`), and may expand into its execution trace.
+  * Completed turns keep no separate activity summary line or expandable historical trace; detailed live activity clears once the turn ends.
+  * Successful turns that produce no public message and no pending confirmation are hidden, even when they ran tools; errors and pending guard confirmations always remain visible.
 * **Stop Control**: While a turn is active, the agent message header displays only the accessible **Stop** button (preserving cancellation failure feedback if stopping fails) and hides it once the turn ends—with no duplicate header timer or completion badge.
 
 ---

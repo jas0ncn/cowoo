@@ -22,12 +22,7 @@ type TimelineEntry = Pick<
 }
 
 export function isSilentCompletedTurn(message: Message | undefined): boolean {
-  return (
-    message?.turnAnchor === true &&
-    message.status === 'done' &&
-    !message.content.trim() &&
-    (Boolean(message.discussionId) || !Object.values(message.activity ?? {}).some(Boolean))
-  )
+  return message?.turnAnchor === true && message.status === 'done' && !message.content.trim()
 }
 
 export function isLiveAgentTurn(message: Pick<Message, 'senderType' | 'status' | 'turnAnchor'>) {

@@ -695,7 +695,7 @@ it('places each completed turn on its last visible publication when agents inter
   ])
 })
 
-it('hides duration-only completed turns on reload while retaining visible activity and controls', () => {
+it('hides unreplied completed turns on reload while retaining failures, pending confirmations, and controls', () => {
   const emptyTurn = makeMessage({ id: 'empty', turnAnchor: true, status: 'done' })
   const activity = createTurnActivity()
   const messages = [
@@ -713,7 +713,6 @@ it('hides duration-only completed turns on reload while retaining visible activi
   const groups = groupTimelineMessages(messageOrder(messages), new Set(['pending']))
   expect(groups.map((group) => group.map(({ id }) => id))).toEqual([
     ['failed'],
-    ['command'],
     ['pending'],
     ['published', 'reply'],
     ['active']

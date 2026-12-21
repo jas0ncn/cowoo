@@ -137,7 +137,7 @@ Each agent publication gets its own bubble, timestamp, copy action and quote act
 
 One turn may handle several requests. Agents fold corrections and extra information into the relevant task. They answer independent tasks and progress questions separately, linking each answer to the corresponding request. For example, adding dark mode to a login page changes the original deliverable. A separate request to inspect the home page gets its own linked response.
 
-The timeline keeps publications in order. Live activity follows all messages with an elapsed timer and Stop control for each working agent. Reading older history preserves the user's scroll position. Completed turns retain one compact activity summary. Failed and cancelled work remains visible. An empty successful turn with no activity or pending confirmation disappears.
+The timeline keeps publications in order. Live activity follows all messages with an elapsed timer and Stop control for each working agent. Reading older history preserves the user's scroll position. Completed turns keep no separate activity summary. A successful turn with no published message and no pending confirmation disappears, even when it ran tools; failed work and published messages remain visible.
 
 ### 5.3 Asynchronous Collaboration
 

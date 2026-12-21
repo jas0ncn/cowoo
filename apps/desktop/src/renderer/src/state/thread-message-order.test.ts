@@ -92,7 +92,7 @@ describe('thread-message-order', () => {
     expect(rows.map((row) => row.map((entry) => entry.id))).toEqual([['lead-turn', 'lead-summary']])
   })
 
-  it('keeps non-discussion completed turn anchors with activity visible as before', () => {
+  it('hides completed turn anchors with activity when no public message was published', () => {
     const messages: Message[] = [
       makeMessage({
         id: 'normal-turn',
@@ -105,7 +105,7 @@ describe('thread-message-order', () => {
     ]
 
     const rows = groupTimelineMessages(messageOrder(messages))
-    expect(rows.map((row) => row.map((entry) => entry.id))).toEqual([['normal-turn']])
+    expect(rows).toEqual([])
   })
 
   it('includes system messages carrying discussionNotice in timeline order', () => {
