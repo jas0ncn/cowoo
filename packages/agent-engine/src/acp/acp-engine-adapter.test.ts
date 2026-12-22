@@ -738,3 +738,41 @@ describe('ACP always-auto-approved read-only MCP tools in ask mode', () => {
     }
   })
 })
+
+it('sends a second OpenCode prompt on the live session with fresh context and handlers', async () => {
+  const adapter = new AcpEngineAdapter()
+  const session = { invalidate: vi.fn() }
+  launch.mockClear()
+  request.mockReset().mockImplementation(async (method, params) => {
+    if (method === 'session/new') return { sessionId: 'open' }
+    if (method === 'session/prompt') say('open', params.prompt[0].text)
+    return {}
+  })
+  const input = {
+    session,
+    engine: 'opencode' as const,
+    cwd: '/workspace',
+    systemContext: 'first',
+    prompt: 'hello',
+    signal: new AbortController().signal
+  }
+  await Array.fromAsync(adapter.runTurn(input))
+  say('open', 'idle')
+  const results = await Array.fromAsync(
+    adapter.runTurn({
+      ...input,
+      systemContext: 'next',
+      resumeHandle: { engine: 'opencode', transport: 'acp', nativeSessionId: 'open' }
+    })
+  )
+  expect(launch).toHaveBeenCalledOnce()
+  expect(request.mock.calls.map((call) => call[0])).toEqual([
+    'initialize',
+    'session/new',
+    'session/prompt',
+    'session/prompt'
+  ])
+  expect(
+    results.filter((event) => event.type === 'message_delta').map((event) => event.text)
+  ).toEqual(['next\n\n---\n\nhello'])
+})
