@@ -85,6 +85,64 @@ describe('thread-local-workspace', () => {
     )
   })
 
+  it('normalizes leading ./ and rejects dot-only, invalid, file-collision, and dangling-symlink paths', async () => {
+    const base = makeTempDir('cowoo-local-edge-')
+    const projectRoot = join(base, 'proj')
+    mkdirSync(join(projectRoot, 'apps', 'desktop'), { recursive: true })
+    writeFileSync(join(projectRoot, 'notes.txt'), 'regular file')
+    symlinkSync(join(base, 'non-existent-target'), join(projectRoot, 'dangling-link'))
+
+    expect(resolveLocalThreadSubpath(projectRoot, './apps/desktop', 'existing')).toBe(
+      'apps/desktop'
+    )
+    expect(resolveLocalThreadSubpath(projectRoot, './apps/desktop/', 'existing')).toBe(
+      'apps/desktop'
+    )
+    expect(resolveLocalThreadSubpath(projectRoot, '.\\apps\\desktop', 'existing')).toBe(
+      'apps/desktop'
+    )
+    expect(resolveLocalThreadSubpath(projectRoot, './workspaces/q2/', 'create')).toBe(
+      'workspaces/q2'
+    )
+    expect(existsSync(join(projectRoot, 'workspaces', 'q2'))).toBe(true)
+
+    for (const invalid of [
+      '.',
+      './',
+      '././',
+      './.',
+      './../outside',
+      'apps/./desktop',
+      'apps//desktop',
+      'apps/bad:name',
+      'apps/bad\x01name'
+    ]) {
+      expect(() => resolveLocalThreadSubpath(projectRoot, invalid, 'existing'), invalid).toThrow(
+        /invalid characters or traversal/i
+      )
+      expect(() => resolveLocalThreadSubpath(projectRoot, invalid, 'create'), invalid).toThrow(
+        /invalid characters or traversal/i
+      )
+    }
+
+    expect(() => resolveLocalThreadSubpath(projectRoot, '   ', 'existing')).toThrow(
+      /folder path is required/i
+    )
+    expect(() => resolveLocalThreadSubpath(projectRoot, 'notes.txt', 'create')).toThrow(
+      /file with that name already exists/i
+    )
+    expect(() => resolveLocalThreadSubpath(projectRoot, 'notes.txt/nested', 'create')).toThrow(
+      /file with that name already exists/i
+    )
+    expect(() => resolveLocalThreadSubpath(projectRoot, 'dangling-link', 'create')).toThrow(
+      /broken symbolic link/i
+    )
+    expect(() => resolveLocalThreadSubpath(projectRoot, 'dangling-link/nested', 'create')).toThrow(
+      /broken symbolic link/i
+    )
+    expect(await readInheritedProjectInstructions(projectRoot, '   ')).toEqual([])
+  })
+
   it('provisions managed symlink workspace and never deletes real project folder on cleanup', () => {
     const base = makeTempDir('cowoo-local-link-')
     const paths = resolveCowooPaths(join(base, 'cowoo-home'))

@@ -57,6 +57,7 @@ import {
   executeThreadAttachmentMcpTool,
   isThreadAttachmentMcpTool
 } from './thread-attachment-mcp-tools.js'
+import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { hasThreadAttachments } from '../workspace/thread-attachments.js'
@@ -86,6 +87,7 @@ export interface CowooMcpToolResult {
 
 export interface CowooMcpExecutorDeps extends ConnectorMcpDeps, GrowthMcpDeps {
   readonly repository?: ProjectRepository
+  readonly artifactService?: ThreadArtifactService
   readonly getActiveTurnOrigin?: (caller: CowooMcpCallerContext) => MessageOrigin | undefined
   readonly getActiveTurnTrigger?: (caller: CowooMcpCallerContext) => string | undefined
   readonly listWorkingAgents?: (caller: CowooMcpCallerContext) => readonly WorkingAgentItem[]
@@ -319,6 +321,17 @@ export async function executeCowooMcpTool(
       case COWOO_MCP_TOOL_NAMES.setupThreadWorktree: {
         if (isDirectThread(deps.db, caller.threadId)) {
           return textResult('Thread worktrees cannot be provisioned from a direct chat.', true)
+        }
+        const threadRow = deps.db
+          .prepare('SELECT local_workspace_subpath FROM threads WHERE id = ? AND project_id = ?')
+          .get(caller.threadId, caller.projectId) as
+          | { local_workspace_subpath: string | null }
+          | undefined
+        if (threadRow?.local_workspace_subpath) {
+          return textResult(
+            'Threads with a custom local working directory cannot switch to worktree mode.',
+            true
+          )
         }
         const parsed = SetupThreadWorktreeToolInputSchema.safeParse(rawArgs)
         if (!parsed.success) {

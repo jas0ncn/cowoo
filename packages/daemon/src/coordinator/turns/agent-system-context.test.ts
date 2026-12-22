@@ -185,4 +185,48 @@ describe('agent-system-context', () => {
     expect(directContext).not.toContain('start_discussion')
     expect(directContext).not.toContain('send_to_peer')
   })
+
+  it('injects local-mode subdirectory thread guidance only when defaultWorkspaceMode is local and repos exist', async () => {
+    const { memoryStore, project, lead, specialist, thread } = createContextFixtures()
+    const localWithRepo = {
+      ...project,
+      defaultWorkspaceMode: 'local' as const,
+      repos: [{ name: 'cowoo', path: '/tmp/cowoo', isGit: true }]
+    }
+    const localCtx = await buildAgentSystemContext(
+      memoryStore,
+      localWithRepo,
+      specialist,
+      [lead, specialist],
+      { cwd: '/tmp/ws', mounts: [{ name: 'cowoo', path: '/tmp/cowoo' }], mode: 'local' },
+      thread
+    )
+    expect(localCtx).toContain('cowoo thread create')
+    expect(localCtx).toContain('--subdir')
+    expect(localCtx).toContain('--create-subdir')
+    expect(localCtx).toContain('cowoo project subdirs')
+
+    const worktreeCtx = await buildAgentSystemContext(
+      memoryStore,
+      { ...localWithRepo, defaultWorkspaceMode: 'worktree' },
+      specialist,
+      [lead, specialist],
+      { cwd: '/tmp/ws', mounts: [], mode: 'worktree' },
+      { ...thread, workspaceMode: 'worktree' }
+    )
+    expect(worktreeCtx).toContain('cowoo thread create')
+    expect(worktreeCtx).not.toContain('--subdir')
+    expect(worktreeCtx).not.toContain('cowoo project subdirs')
+
+    const noRepoCtx = await buildAgentSystemContext(
+      memoryStore,
+      { ...project, defaultWorkspaceMode: 'local', repos: [] },
+      specialist,
+      [lead, specialist],
+      { cwd: '/tmp/ws', mounts: [], mode: 'local' },
+      thread
+    )
+    expect(noRepoCtx).not.toContain('--subdir')
+    expect(noRepoCtx).not.toContain('cowoo project subdirs')
+  })
 })

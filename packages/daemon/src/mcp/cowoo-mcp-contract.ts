@@ -106,16 +106,41 @@ export const PublicationTextSchema = z
   .max(200_000)
   .refine((text) => Boolean(text.trim()))
 
-export const CreateAgentThreadToolInputSchema = z.strictObject({
-  title: z.string().trim().min(1).max(120),
-  opening_messages: z
-    .array(PublicationTextSchema)
-    .max(20)
-    .optional()
-    .describe(
-      'Ordered Markdown messages. Each wakes only the first agent mentioned with @Name or <mention>@Name</mention>. Example: @Next Say hi.'
-    )
-})
+export const CreateAgentThreadToolInputSchema = z
+  .strictObject({
+    title: z.string().trim().min(1).max(120),
+    opening_messages: z
+      .array(PublicationTextSchema)
+      .max(20)
+      .optional()
+      .describe(
+        'Ordered Markdown messages. Each wakes only the first agent mentioned with @Name or <mention>@Name</mention>. Example: @Next Say hi.'
+      ),
+    subdir: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .optional()
+      .describe(
+        'Optional project subdirectory path for local workspace mode (relative to project root or absolute inside it). Must exist unless create_subdir is true. Locked after creation.'
+      ),
+    create_subdir: z
+      .boolean()
+      .optional()
+      .describe(
+        'When true with subdir, create missing subdirectories recursively (or reuse if existing). Rejected if subdir is omitted.'
+      )
+  })
+  .superRefine((data, ctx) => {
+    if (data.create_subdir === true && data.subdir === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['create_subdir'],
+        message: 'create_subdir requires subdir to be specified.'
+      })
+    }
+  })
 
 export const COWOO_MCP_TOOL_NAMES = {
   setThreadTitle: 'set_thread_title',

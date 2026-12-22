@@ -111,7 +111,7 @@ export const BASE_COWOO_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
   {
     name: COWOO_MCP_TOOL_NAMES.createThread,
     description:
-      'Create a task thread only when the user explicitly asks. Opening Markdown messages publish in order and each wakes only its first @Name or <mention>@Name</mention>. Share the returned thread link in send_message using [thread title](link) with the returned title and link.',
+      'Create a task thread only when the user explicitly asks. In local workspace mode, optionally pass subdir (existing folder by default) and create_subdir=true to create missing folders; the subdirectory binding is locked after creation. Opening Markdown messages publish in order and each wakes only its first @Name or <mention>@Name</mention>. Share the returned thread link in send_message using [thread title](link) with the returned title and link.',
     inputSchema: z.toJSONSchema(CreateAgentThreadToolInputSchema)
   },
   {

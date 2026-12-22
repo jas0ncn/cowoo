@@ -1,7 +1,7 @@
 import { open, readdir, realpath, stat } from 'node:fs/promises'
 import { StringDecoder } from 'node:string_decoder'
 import { isWithinRoot } from './project-directory.js'
-import { existsSync, mkdirSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { ProjectSubdirectory } from '@cowoo/shared'
 import { threadWorkspaceDir, type CowooPaths } from '../paths/cowoo-paths.js'
@@ -50,8 +50,11 @@ function validateRelativeSegments(input: string): string[] {
   const normalized = input
     .replace(/\\/g, '/')
     .trim()
-    .replace(/^\/+|\/+$/g, '')
-  if (!normalized) return []
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/\/+$/, '')
+  if (!normalized) {
+    throw new Error('Folder path contains invalid characters or traversal segments.')
+  }
   const segments = normalized.split('/')
   for (const segment of segments) {
     if (!segment || segment === '.' || segment === '..' || hasInvalidPathChar(segment)) {
@@ -102,6 +105,17 @@ export function resolveLocalThreadSubpath(
   // For 'create' mode, walk up to the nearest existing ancestor and verify it stays inside canonicalRoot.
   let probe = targetAbs
   while (!existsSync(probe)) {
+    try {
+      const probeStat = lstatSync(probe)
+      if (probeStat.isSymbolicLink()) {
+        throw new Error('Target path is a broken symbolic link.')
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+        throw error
+      }
+    }
     const parent = dirname(probe)
     if (parent === probe) break
     probe = parent
@@ -120,6 +134,9 @@ export function resolveLocalThreadSubpath(
     }
     const rel = relative(canonicalRoot, canonicalExisting)
     return rel ? toPosix(rel) : undefined
+  }
+  if (probe !== targetAbs && !statSync(probe).isDirectory()) {
+    throw new Error('A file with that name already exists at the target path.')
   }
 
   mkdirSync(targetAbs, { recursive: true })
@@ -259,6 +276,7 @@ export async function readInheritedProjectInstructions(
   projectRoot: string,
   subpath: string
 ): Promise<InheritedProjectInstruction[]> {
+  if (!subpath.trim()) return []
   const canonicalRoot = await realpath(projectRoot).catch(() => null)
   if (!canonicalRoot) return []
   const segments = validateRelativeSegments(subpath)
