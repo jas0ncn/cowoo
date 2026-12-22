@@ -302,26 +302,19 @@ export function registerProjectAndSettingsRoutes(
       const environmentChanged = !isDeepStrictEqual(previous.env, updated.env)
       const extraArgsChanged = previous.extraArgs !== updated.extraArgs
       const autoApproveChanged = previous.autoApprove !== updated.autoApprove
-      const engines = await (executableChanged ||
-      environmentChanged ||
-      extraArgsChanged ||
-      autoApproveChanged ||
-      !probes
+      const sourceChanged = previous.preferredSource !== updated.preferredSource
+      const launchChanged = executableChanged || environmentChanged || extraArgsChanged
+      if (sourceChanged || launchChanged || !updated.enabled)
+        await engineOperations?.retireSessions?.(engineParsed.data)
+
+      const engines = await (launchChanged || autoApproveChanged || !probes
         ? refreshProbes()
         : probes)
-      if (previous.enabled !== updated.enabled)
-        await engineSettingsStore.reorder(activeOrder(engines))
-      if (previous.enabled !== updated.enabled || executableChanged || environmentChanged) {
+      const enabledChanged = previous.enabled !== updated.enabled
+      if (enabledChanged) await engineSettingsStore.reorder(activeOrder(engines))
+      if (enabledChanged || executableChanged || environmentChanged)
         engineQuotaService?.onSettingsChanged()
-      }
-      if (
-        previous.enabled !== updated.enabled ||
-        previous.extraArgs !== updated.extraArgs ||
-        executableChanged ||
-        environmentChanged
-      ) {
-        modelCatalogService?.requestStaleRefresh()
-      }
+      if (enabledChanged || launchChanged) modelCatalogService?.requestStaleRefresh()
       return c.json({ settings: engineSettingsStore.getAll(), engines: ordered(engines) })
     } catch (error) {
       if (error instanceof UnsupportedReasoningError) return c.json({ error: error.message }, 400)

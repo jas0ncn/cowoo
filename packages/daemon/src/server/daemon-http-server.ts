@@ -6,7 +6,7 @@ import {
   threadIdForConnectorEvent
 } from '../connectors/connector-native-group-visibility.js'
 import { serve } from '@hono/node-server'
-import { diagnosticErrorCode, type DaemonWsEvent } from '@cowoo/shared'
+import { diagnosticErrorCode, type DaemonWsEvent, type EngineKind } from '@cowoo/shared'
 import { Hono } from 'hono'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
@@ -85,7 +85,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const memoryStore = new AgentMemoryStore(paths)
   const engineSettingsStore = new EngineSettingsStore(paths)
   const engineInstaller = new EngineInstaller(paths)
-  const engineOperations = new EngineOperations(engineInstaller, engineSettingsStore)
+  const retire = (engine: EngineKind): Promise<void> => turnRunner.closeIdleSessions({ engine })
+  const engineOperations = new EngineOperations(engineInstaller, engineSettingsStore, retire)
   const engineAuthentication = new EngineAuthentication(engineOperations.acquire)
   const repository = new ProjectRepository(database.db, paths, memoryStore, engineSettingsStore)
   const externalSessionSettingsStore = new ExternalSessionSettingsStore(paths)

@@ -27,7 +27,8 @@ export class EngineOperations {
 
   constructor(
     private readonly installer: Pick<EngineInstaller, 'preview' | 'install' | 'uninstall' | 'stop'>,
-    private readonly settings: EngineSettingsStore
+    private readonly settings: EngineSettingsStore,
+    readonly retireSessions?: (engine: EngineKind) => Promise<void>
   ) {}
 
   list(): EngineOperation[] {
@@ -153,6 +154,7 @@ export class EngineOperations {
   ): Promise<EngineOperationError | undefined> {
     if (kind === 'update') {
       if (this.active.has(engine)) return 'engine-in-use'
+      if (this.retireSessions) await this.retireSessions(engine)
       return update?.run(this.shutdown.signal).catch(() => 'operation-failed' as const)
     }
     const before = this.settings.get(engine)
@@ -161,6 +163,7 @@ export class EngineOperations {
 
     if (kind === 'uninstall') {
       if (this.active.has(engine)) return 'engine-in-use'
+      if (this.retireSessions) await this.retireSessions(engine)
       await this.installer.uninstall(
         engine,
         () => this.settings.setManagedInstallation(engine, undefined, false),
@@ -178,6 +181,7 @@ export class EngineOperations {
       !current.executableOverride &&
       current.enabled === before.enabled &&
       current.preferredSource === before.preferredSource
+    if (select) await this.retireSessions?.(engine)
     await this.settings.setManagedInstallation(engine, installed, select)
     return
   }

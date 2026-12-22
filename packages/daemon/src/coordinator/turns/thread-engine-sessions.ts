@@ -7,6 +7,7 @@ const MAX_IDLE = 3
 
 interface Entry extends EngineSession {
   key: string
+  engine: AgentTurnInput['engine']
   threadId: string
   fingerprint: string
   credentials: ReturnType<TurnCredentials['createSession']>
@@ -44,7 +45,7 @@ function fingerprint(input: AgentTurnInput, grant: TurnGrant) {
 }
 
 export class ThreadEngineSessions {
-  private readonly closing = new Map<string, Promise<void>>()
+  private readonly closing = new Map<string, { entry: Entry; closed: Promise<void> }>()
   private readonly idle = new Map<string, Entry>()
   private readonly active = new Map<string, { entry: Entry; end: () => void }>()
 
@@ -54,7 +55,7 @@ export class ThreadEngineSessions {
     const key = JSON.stringify([threadId, agentId])
     const pending = this.closing.get(key)
     if (pending) {
-      await pending
+      await pending.closed
       input.signal.throwIfAborted()
     }
     const signature = fingerprint(input, grant)
@@ -77,6 +78,7 @@ export class ThreadEngineSessions {
     input.signal.throwIfAborted()
     const session: Entry = entry ?? {
       key,
+      engine: input.engine,
       threadId,
       fingerprint: signature,
       invalid: false,
@@ -115,12 +117,19 @@ export class ThreadEngineSessions {
     }
   }
 
-  async clear(threadId?: string) {
-    await Promise.all(
-      [...this.idle.values()]
-        .filter((entry) => !threadId || entry.threadId === threadId)
-        .map((entry) => this.dispose(entry))
-    )
+  async clear(filter: { threadId?: string; engine?: AgentTurnInput['engine'] } = {}) {
+    const matches = (entry: Entry) =>
+      (!filter.threadId || entry.threadId === filter.threadId) &&
+      (!filter.engine || entry.engine === filter.engine)
+
+    // A source change must not interrupt an active turn or cache its old process again.
+    for (const { entry } of this.active.values()) if (matches(entry)) entry.invalid = true
+    await Promise.all([
+      ...[...this.closing.values()]
+        .filter(({ entry }) => matches(entry))
+        .map(({ closed }) => closed),
+      ...[...this.idle.values()].filter(matches).map((entry) => this.dispose(entry))
+    ])
   }
 
   private async dispose(entry: Entry) {
@@ -128,11 +137,11 @@ export class ThreadEngineSessions {
     if (this.idle.get(entry.key) === entry) this.idle.delete(entry.key)
     entry.credentials.revoke()
     const closed = Promise.resolve(entry.resource?.close())
-    this.closing.set(entry.key, closed)
+    this.closing.set(entry.key, { entry, closed })
     try {
       await closed
     } finally {
-      if (this.closing.get(entry.key) === closed) this.closing.delete(entry.key)
+      if (this.closing.get(entry.key)?.closed === closed) this.closing.delete(entry.key)
     }
   }
 }

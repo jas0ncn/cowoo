@@ -138,3 +138,28 @@ it('waits for an exited session to release its resources before opening a replac
   expect((await next).credentials.token).not.toBe(first.credentials.token)
   await pool.release('b')
 })
+
+it('retires only the selected engine and lets an active turn finish before closing', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const closed: string[] = []
+  for (const id of ['active', 'idle', 'other']) {
+    const entry = await pool.checkout(
+      { ...input, engine: id === 'other' ? 'pi' : 'codex' },
+      grant(id, id),
+      credentials
+    )
+    entry.resource = {
+      close() {
+        closed.push(id)
+      }
+    }
+    if (id !== 'active') await pool.release(id, 'saved')
+  }
+  await pool.clear({ engine: 'codex' })
+  expect(closed).toEqual(['idle'])
+  await pool.release('active', 'saved')
+  expect(closed).toEqual(['idle', 'active'])
+  await pool.clear()
+  expect(closed).toEqual(['idle', 'active', 'other'])
+})

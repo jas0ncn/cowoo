@@ -150,3 +150,29 @@ it('returns HTTP 202 before completion and reports the same operation after disc
   expect(download).toHaveBeenCalledOnce()
   expect(settings.get('codex').managedInstallation).toEqual(staged)
 })
+
+it.each(['update', 'uninstall'] as const)('awaits process shutdown before %s', async (kind) => {
+  const release = Promise.withResolvers<void>()
+  const retire = vi.fn(() => release.promise)
+  operations = new EngineOperations(installer, settings, retire)
+  await settings.setManagedInstallation(
+    'pi',
+    { executablePath: join(home, 'pi'), version: '1.0.0' },
+    true
+  )
+  const run = vi.fn(async () => undefined)
+  operations.start(
+    'pi',
+    kind,
+    () => {},
+    undefined,
+    kind === 'update' ? { target: 'next', run } : undefined
+  )
+  expect(retire).toHaveBeenCalledWith('pi')
+  expect(run).not.toHaveBeenCalled()
+  expect(installer.uninstall).not.toHaveBeenCalled()
+  expect(() => operations.acquire('pi')).toThrow()
+  release.resolve()
+  await vi.waitFor(() => expect(operations.list()[0]?.status).toBe('succeeded'))
+  expect(kind === 'update' ? run : installer.uninstall).toHaveBeenCalledOnce()
+})

@@ -345,7 +345,7 @@ export class ThreadTurnRunner {
     )
   }
 
-  readonly closeIdleSessions = (id: string) => this.activeTurns.sessions.clear(id)
+  readonly closeIdleSessions = this.activeTurns.sessions.clear.bind(this.activeTurns.sessions)
 
   async stop(): Promise<void> {
     this.discussionCoordinator.stop()
