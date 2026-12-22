@@ -60,6 +60,23 @@ export const MAX_IMAGES_PER_MESSAGE = 8
 export const MAX_IMAGE_ATTACHMENT_BYTES = 8 * 1024 * 1024
 export const MAX_FILE_ATTACHMENT_BYTES = 20 * 1024 * 1024
 export const MAX_TOTAL_ATTACHMENTS_BYTES = 50 * 1024 * 1024
+export const MAX_FOLDER_ENTRY_COUNT = 1000
+export const IGNORED_FOLDER_NOISE_NAMES = ['.DS_Store', 'Thumbs.db', 'desktop.ini'] as const
+
+const IGNORED_FOLDER_NOISE_SET = new Set<string>(IGNORED_FOLDER_NOISE_NAMES)
+
+export function isIgnoredFolderNoiseName(name: string): boolean {
+  return IGNORED_FOLDER_NOISE_SET.has(name)
+}
+
+export function isAbsoluteLocalPath(value: string): boolean {
+  if (!value || value.includes('\0')) return false
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(value)) return false
+  if (value.startsWith('/')) return true
+  if (/^[A-Za-z]:[\\/]/.test(value)) return true
+  if (/^\\\\[^\\]+\\[^\\]+/.test(value)) return true
+  return false
+}
 
 export const MAX_INLINE_TEXT_FILE_BYTES = 32 * 1024
 export const MAX_INLINE_TEXT_TOTAL_BYTES = 100 * 1024
@@ -69,7 +86,7 @@ export const MAX_PREVIEWABLE_TEXT_BYTES = 2 * 1024 * 1024
 export const MessageImageMimeTypeSchema = z.enum(ALLOWED_IMAGE_MIME_TYPES)
 export type MessageImageMimeType = z.infer<typeof MessageImageMimeTypeSchema>
 
-export const MessageAttachmentKindSchema = z.enum(['image', 'file'])
+export const MessageAttachmentKindSchema = z.enum(['image', 'file', 'folder'])
 export type MessageAttachmentKind = z.infer<typeof MessageAttachmentKindSchema>
 
 export const MessageImageAttachmentSchema = z.object({
@@ -93,16 +110,51 @@ export const MessageFileAttachmentSchema = z.object({
 })
 export type MessageFileAttachment = z.infer<typeof MessageFileAttachmentSchema>
 
+export const MessageFolderAttachmentSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal('folder'),
+  name: z.string().min(1).max(255),
+  path: z
+    .string()
+    .min(1)
+    .max(4096)
+    .refine(isAbsoluteLocalPath, 'Folder path must be a valid absolute local path'),
+  entryCount: z.number().int().nonnegative().max(MAX_FOLDER_ENTRY_COUNT).optional(),
+  entryCountTruncated: z.boolean().optional(),
+  sourceHint: z.string().min(1).max(120).optional(),
+  isSymlink: z.boolean().optional(),
+  resolvedPath: z
+    .string()
+    .min(1)
+    .max(4096)
+    .refine(isAbsoluteLocalPath, 'Resolved path must be a valid absolute local path')
+    .optional()
+})
+export type MessageFolderAttachment = z.infer<typeof MessageFolderAttachmentSchema>
+
 export const MessageAttachmentSchema = z.union([
   MessageImageAttachmentSchema,
-  MessageFileAttachmentSchema
+  MessageFileAttachmentSchema,
+  MessageFolderAttachmentSchema
 ])
 export type MessageAttachment = z.infer<typeof MessageAttachmentSchema>
 
 export function isImageAttachment(
   attachment: MessageAttachment
 ): attachment is MessageImageAttachment {
-  return attachment.kind !== 'file'
+  return attachment.kind === 'image' || attachment.kind === undefined
+}
+
+export function isFileAttachment(
+  attachment: MessageAttachment
+): attachment is MessageFileAttachment {
+  return attachment.kind === 'file'
+}
+
+export function isFolderAttachment(
+  attachment: MessageAttachment
+): attachment is MessageFolderAttachment {
+  return attachment.kind === 'folder'
 }
 
 export const ResumeFailureSchema = z.enum(['busy', 'failed'])
@@ -206,10 +258,6 @@ export const ThreadMessagesPageSchema = z.object({
 })
 export type ThreadMessagesPage = z.infer<typeof ThreadMessagesPageSchema>
 
-function isImageLikeAttachment(attachment: MessageAttachment): boolean {
-  return isImageAttachment(attachment)
-}
-
 export const SendMessageInputSchema = z
   .object({
     targetAgentId: z.string().min(1),
@@ -241,14 +289,14 @@ export const SendMessageInputSchema = z
     }
 
     const attachments = data.attachments ?? []
-    if (attachments.some((item) => item.size === 0)) {
+    if (attachments.some((item) => !isFolderAttachment(item) && item.size === 0)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Attachments must be larger than 0 bytes'
       })
     }
 
-    const images = attachments.filter(isImageLikeAttachment)
+    const images = attachments.filter(isImageAttachment)
     if (
       data.screenContext?.attachmentId &&
       !images.some(({ id }) => id === data.screenContext?.attachmentId)
@@ -267,7 +315,8 @@ export const SendMessageInputSchema = z
     }
 
     for (const attachment of attachments) {
-      if (isImageLikeAttachment(attachment)) {
+      if (isFolderAttachment(attachment)) continue
+      if (isImageAttachment(attachment)) {
         if (attachment.size > MAX_IMAGE_ATTACHMENT_BYTES) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -282,7 +331,10 @@ export const SendMessageInputSchema = z
       }
     }
 
-    const totalBytes = attachments.reduce((sum, item) => sum + item.size, 0)
+    const totalBytes = attachments.reduce(
+      (sum, item) => sum + (isFolderAttachment(item) ? 0 : item.size),
+      0
+    )
     if (totalBytes > MAX_TOTAL_ATTACHMENTS_BYTES) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

@@ -190,3 +190,28 @@ export function supportsDefaultAppOpen(path: string): boolean {
     path
   )
 }
+
+export type LocalFileInspection =
+  | {
+      readonly path: string
+      readonly kind: 'file'
+      readonly size: number
+      readonly parentDir: string
+    }
+  | {
+      readonly path: string
+      readonly normalizedPath: string
+      readonly kind: 'directory'
+      readonly name: string
+      readonly parentDir: string
+      readonly entryCount: number
+      readonly entryCountTruncated: boolean
+      readonly isSymlink: boolean
+      readonly resolvedPath?: string
+    }
+  | { readonly path: string; readonly kind: 'special' }
+  | {
+      readonly path: string
+      readonly kind: 'unreadable'
+      readonly reason: 'not_found' | 'permission'
+    }
