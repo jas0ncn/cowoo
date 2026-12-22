@@ -5,8 +5,6 @@ import type { AgentTurnInput } from '../engine-adapter-contract.js'
 import type { createEngineTurnDiagnostics } from '../engine-turn-diagnostics.js'
 
 export class CodexSession extends JsonRpcSession {
-  lastTurnId?: string
-
   static async launch(
     input: AgentTurnInput,
     diagnostics: ReturnType<typeof createEngineTurnDiagnostics>

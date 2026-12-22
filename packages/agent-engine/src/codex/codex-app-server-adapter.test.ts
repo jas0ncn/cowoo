@@ -8,7 +8,7 @@ type Handlers = {
 const { request, onTurn, delay } = vi.hoisted(() => ({
   request: vi.fn(),
   delay: vi.fn(async () => {}),
-  onTurn: vi.fn<(handlers: Handlers) => Promise<void>>()
+  onTurn: vi.fn<(handlers: Handlers) => Promise<void | string>>()
 }))
 vi.mock('node:timers/promises', () => ({ setTimeout: delay }))
 vi.mock('../resolve-cli-executable.js', () => ({
@@ -25,11 +25,12 @@ vi.mock('../jsonrpc-stdio-client.js', () => ({
     async request(method: string, params: unknown) {
       request(method, params)
       if (method === 'turn/start') {
-        await onTurn(this.handlers)
+        const id = (await onTurn(this.handlers)) || 'new-turn'
         this.handlers.onNotification('turn/completed', {
           threadId: 'session',
-          turn: { status: 'completed', id: 'new-turn' }
+          turn: { status: 'completed', id }
         })
+        return { turn: { id } }
       }
       return { thread: { id: 'session', turns: [{ id: 'cutoff' }] } }
     }
@@ -287,6 +288,7 @@ it('reuses the opened Codex thread and ignores late events from the previous tur
       threadId: 'session',
       turn: { id: 'second', status: 'completed' }
     })
+    return 'second'
   })
   const events = await Array.fromAsync(
     adapter.runTurn({
@@ -304,4 +306,41 @@ it('reuses the opened Codex thread and ignores late events from the previous tur
     'turn/start',
     'turn/start'
   ])
+})
+
+it('matches early Codex events to the RPC response across three turns', async () => {
+  const adapter = new CodexAppServerAdapter()
+  const session = { invalidate: vi.fn() }
+  const input = {
+    ...turnInput,
+    session,
+    resumeHandle: {
+      engine: 'codex' as const,
+      transport: adapter.transport,
+      nativeSessionId: 'session'
+    }
+  }
+  for (const id of ['A', 'B']) {
+    onTurn.mockImplementationOnce(async () => id)
+    await Array.fromAsync(adapter.runTurn(input))
+  }
+  let stale: Promise<unknown> | undefined
+  onTurn.mockImplementationOnce(async ({ onNotification: notify, onRequest }) => {
+    notify('turn/started', { threadId: 'session', turn: { id: 'A' } })
+    notify('item/agentMessage/delta', { threadId: 'session', turnId: 'A', delta: 'old' })
+    stale = onRequest('item/commandExecution/requestApproval', { threadId: 'session', turnId: 'A' })
+    notify('turn/completed', { threadId: 'session', turn: { id: 'A', status: 'completed' } })
+    notify('item/agentMessage/delta', { threadId: 'session', turnId: 'C', delta: 'early' })
+    notify('turn/started', { threadId: 'session', turn: { id: 'C' } })
+    notify('item/agentMessage/delta', { threadId: 'session', turnId: 'C', delta: 'current' })
+    return 'C'
+  })
+  const events = await Array.fromAsync(adapter.runTurn(input))
+  expect(events.filter((e) => e.type === 'message_delta').map((e) => e.text)).toEqual([
+    'early',
+    'current'
+  ])
+  expect(events.some((e) => e.type === 'permission_request')).toBe(false)
+  expect(events.at(-1)).toMatchObject({ type: 'turn_complete', nativeTurnId: 'C' })
+  await expect(stale).resolves.toEqual({})
 })

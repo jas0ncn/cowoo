@@ -1,3 +1,4 @@
+import { CodexTurnGate } from './codex-turn-gate.js'
 import { CodexSession, codexWorkspaceOptions } from './codex-session.js'
 import { sessionResumeError } from '../session-resume-error.js'
 import { buildCodexPromptInput } from '../engine-image-blocks.js'
@@ -77,10 +78,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
     const warm = lease?.resource instanceof CodexSession ? lease.resource : undefined
     const rpc = warm ?? (await CodexSession.launch(input, diagnostics))
     const { client } = rpc
-    let currentTurnId: string | undefined
-    const previousTurnId = rpc.lastTurnId
-    const staleTurn = (id?: string) =>
-      Boolean(id && (id === previousTurnId || (currentTurnId && id !== currentTurnId)))
+    const gate = new CodexTurnGate(Boolean(warm))
     rpc.handlers = {
       onSpawn: () => diagnostics.mark('process_spawned'),
       onStderr: diagnostics.stderr,
@@ -102,35 +100,36 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
           return
         const payload = params as { turnId?: string; turn?: { id?: string } }
         const turnId = payload.turnId ?? payload.turn?.id
-        if (turnSettled || staleTurn(turnId)) return
-        if (method === 'turn/started' && turnId) {
-          currentTurnId = turnId
-          const entry = input.turnKey && this.activeTurns.get(input.turnKey)
-          if (entry) entry.turnId = turnId
-        }
-        if (method === 'turn/completed') rpc.lastTurnId = turnId ?? currentTurnId
-        if (method === 'thread/tokenUsage/updated') {
-          lastUsage = parseCodexTokenUsage(params) ?? lastUsage
-        }
-        for (const normalized of normalizeCodexNotification(method, params)) {
-          const evt =
-            normalized.type === 'turn_complete' && lastUsage
-              ? { ...normalized, usage: lastUsage }
-              : normalized
-          channel.push(evt)
-          if (evt.type === 'turn_complete' || (evt.type === 'error' && !evt.recoverable)) {
-            if (!turnSettled && evt.type === 'error') diagnostics.failed(evt.message)
-            turnSettled = true
-            resolveTurnFinished?.()
+        gate.receive(turnId, method, () => {
+          if (turnSettled) return
+          if (method === 'turn/started' && turnId) {
+            const entry = input.turnKey && this.activeTurns.get(input.turnKey)
+            if (entry) entry.turnId = turnId
           }
-        }
+          if (method === 'thread/tokenUsage/updated') {
+            lastUsage = parseCodexTokenUsage(params) ?? lastUsage
+          }
+          for (const normalized of normalizeCodexNotification(method, params)) {
+            const evt =
+              normalized.type === 'turn_complete' && lastUsage
+                ? { ...normalized, usage: lastUsage }
+                : normalized
+            channel.push(evt)
+            if (evt.type === 'turn_complete' || (evt.type === 'error' && !evt.recoverable)) {
+              if (!turnSettled && evt.type === 'error') diagnostics.failed(evt.message)
+              turnSettled = true
+              resolveTurnFinished?.()
+            }
+          }
+        })
       },
       onRequest: async (method, params) => {
         const scope = params as { threadId?: string; turnId?: string } | null
         if (
           lease &&
-          (turnSettled ||
-            staleTurn(scope?.turnId) ||
+          ((scope?.turnId && !(await gate.accepts(scope.turnId))) ||
+            turnSettled ||
+            input.signal.aborted ||
             (scope?.threadId && scope.threadId !== parentThreadId))
         )
           return {}
@@ -317,7 +316,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
           },
           input.signal
         )) as { turn?: { id?: string } } | undefined
-        currentTurnId ??= turnStarted?.turn?.id
+        gate.start(turnStarted?.turn?.id)
         if (input.turnKey && turnStarted?.turn?.id) {
           const entry = this.activeTurns.get(input.turnKey)
           if (entry) entry.turnId = turnStarted.turn.id
@@ -338,6 +337,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
       } finally {
         if (input.turnKey) this.activeTurns.delete(input.turnKey)
         input.signal.removeEventListener('abort', onAbort)
+        gate.close()
         rpc.handlers = undefined
         if (!lease) client.close()
         channel.close()
