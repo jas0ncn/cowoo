@@ -100,19 +100,19 @@ export class TurnHandoffCoordinator {
     if (this.handoff) markHandoffHistoryInjected(this.deps.db, this.handoff.id)
   }
 
-  onEvent(event: UnifiedAgentEvent): void {
+  onEvent(event: UnifiedAgentEvent, options?: { readonly persistSessionHandle?: boolean }): void {
     if (event.type === 'turn_model') {
       this.modelRejected = !event.model
     }
     if (event.type === 'session_init') {
-      this.onSessionInit(event.nativeSessionId)
+      this.onSessionInit(event.nativeSessionId, options?.persistSessionHandle ?? true)
     }
     if (MODEL_ACCEPTANCE_EVENTS.has(event.type)) {
       this.confirmModel()
     }
   }
 
-  private onSessionInit(nativeSessionId: string): void {
+  private onSessionInit(nativeSessionId: string, persistSessionHandle: boolean): void {
     const { thread, agent } = this.params
     if (this.handoff) {
       const notice = confirmEngineSwitch({
@@ -123,7 +123,7 @@ export class TurnHandoffCoordinator {
       })
       this.confirmed = true
       if (notice) this.deps.broadcast({ kind: 'message_created', message: notice })
-    } else {
+    } else if (persistSessionHandle) {
       saveAgentSessionHandle(this.deps.db, thread.id, agent, nativeSessionId)
     }
     this.deps.onNativeSessionRecorded?.(nativeSessionId)

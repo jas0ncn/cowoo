@@ -478,9 +478,16 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
       listProviders: () => [],
       connectorRepo: {
         getBindingById: (id: string) =>
-          id === 'b-other' ? { id, projectId: 'other-project' } : null
+          id === 'b-other'
+            ? { id, projectId: 'other-project', scope: 'project', threadId: null }
+            : id === 'b-other-thread'
+              ? { id, projectId: project.id, scope: 'thread', threadId: 'other-thread' }
+              : null
       },
       updateBindingStatus: () => {
+        throw new Error('should not be called')
+      },
+      disconnectBinding: async () => {
         throw new Error('should not be called')
       }
     }
@@ -534,6 +541,12 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
     })
     expect(asked).toBe(1)
     expect(crossProject.status).toBe(403)
+
+    const crossThread = await approvalApp.request('/api/connectors/bindings/b-other-thread', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    expect(crossThread.status).toBe(403)
 
     database.close()
   })

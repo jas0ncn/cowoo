@@ -52,7 +52,7 @@ interface PendingMemoryTurn {
   readonly profileVersion: string | null
   readonly profileFingerprint?: MemoryProfileFingerprint
   readonly replayFloor: number | null
-  readonly persistReplayFloor: boolean
+  readonly persistedReplayFloor: number | null
   readonly nowMs: number
   readonly commitSession: boolean
   readonly rejectedSessionIds: readonly string[]
@@ -79,7 +79,7 @@ export async function resolveMemorySessionPolicy(
       profileVersion: input.profileVersion,
       ...(input.profileFingerprint ? { profileFingerprint: input.profileFingerprint } : {}),
       replayFloor: evaluation.decision.replayFloor,
-      persistReplayFloor: evaluation.decision.invalidated,
+      persistedReplayFloor: evaluation.persistedReplayFloor,
       nowMs: evaluation.decision.nowMs,
       commitSession: evaluation.commitSession,
       rejectedSessionIds: evaluation.rejectedSessionIds,
@@ -94,6 +94,11 @@ export async function resolveMemorySessionPolicy(
 function trackingFailed(pending: PendingMemoryTurn): MemorySessionTrackingOutcome {
   markMemorySessionTrackingFailed(pending.threadId, pending.agentId, pending.audienceKey)
   return 'failed'
+}
+
+export function memoryTurnCommitsSession(turnKey: string | undefined): boolean {
+  if (!turnKey) return true
+  return pendingTurns.get(turnKey)?.commitSession ?? true
 }
 
 export async function recordTurnNativeSessionOutcome(
@@ -203,8 +208,7 @@ async function persistNativeSession(
   }
   try {
     await pending.store.write(pending.threadId, pending.agentId, {
-      replayFloor:
-        currentState?.replayFloor ?? (pending.persistReplayFloor ? pending.replayFloor : null),
+      replayFloor: currentState?.replayFloor ?? pending.persistedReplayFloor,
       sessions: { ...sessions, [pending.audienceKey]: record }
     })
   } catch {

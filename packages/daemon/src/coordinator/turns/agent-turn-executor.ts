@@ -184,11 +184,13 @@ export async function runStreamingAgentTurn(context: {
         if (updated) deps.broadcast({ kind: 'thread_updated', thread: updated })
         continue
       }
+      let persistSessionHandle = true
       if (event.type === 'session_init') {
         sessionId = event.nativeSessionId
+        persistSessionHandle = memorySession.memoryTurnCommitsSession(turnInput.turnKey)
         await memorySession.trackNativeSession(turnInput.turnKey, event.nativeSessionId)
       }
-      turnHandoff.onEvent(event)
+      turnHandoff.onEvent(event, { persistSessionHandle })
       if (event.type === 'turn_complete' && event.nativeTurnId && sessionId)
         checkpoint = { sid: sessionId, tid: event.nativeTurnId }
       const pendingInteraction = eventToPendingInteraction(event, {

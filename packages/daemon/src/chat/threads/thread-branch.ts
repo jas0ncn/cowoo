@@ -12,8 +12,10 @@ import {
   copyBranchSessionState,
   type MemorySessionStateStore
 } from '../../memory/memory-session-state-store.js'
+import { replayFloorFor } from '../../memory/memory-session-rules.js'
 import {
   copyFailedMemorySessionTracking,
+  markMemorySessionTrackingFailed,
   threadHasMemorySessionTrackingFailed
 } from '../../memory/memory-session-tracking.js'
 
@@ -244,21 +246,31 @@ export async function branchThreadFromMessage(
   }
 
   const stateStore = memorySessionState ?? new FileMemorySessionStateStore(paths)
-  if (threadHasMemorySessionTrackingFailed(sourceThreadId)) {
+  let copyFailed = false
+  try {
+    await copyBranchSessionState(stateStore, sourceThreadId, newThreadId)
+  } catch {
+    copyFailed = true
+  }
+  if (threadHasMemorySessionTrackingFailed(sourceThreadId) || copyFailed) {
     copyFailedMemorySessionTracking(sourceThreadId, newThreadId)
-    const floor = Date.now()
-    const agentIds = new Set(
-      copiedMessages
+    const floor = replayFloorFor(db, newThreadId, null, Date.now())
+    const sessionAgents = db
+      .prepare('SELECT agent_id FROM thread_agent_sessions WHERE thread_id = ?')
+      .all(sourceThreadId) as Array<{ agent_id: string }>
+    const agentIds = new Set([
+      ...copiedMessages
         .map((message) => message.sender_agent_id)
-        .filter((agentId): agentId is string => Boolean(agentId))
-    )
+        .filter((agentId): agentId is string => Boolean(agentId)),
+      ...sessionAgents.map((row) => row.agent_id)
+    ])
     for (const agentId of agentIds) {
       await stateStore
         .write(newThreadId, agentId, { replayFloor: floor, sessions: {} })
-        .catch(() => {})
+        .catch(() => {
+          markMemorySessionTrackingFailed(newThreadId, agentId, '*')
+        })
     }
-  } else {
-    await copyBranchSessionState(stateStore, sourceThreadId, newThreadId).catch(() => undefined)
   }
 
   const created = db

@@ -170,7 +170,7 @@ Every capability below is categorized against `main` as:
 | **Worktree** | `[Reuse]` | `POST /api/threads/:threadId/worktrees` | `cowoo worktree setup` | Already uses `withGitMutation`; allow `agent_turn` in non-direct, non-hidden worktree threads. |
 | **Agent** | `[Reuse]` | `GET /api/projects/:projectId/agents` | `cowoo agent list` | Scoped to `caller.projectId` for `agent_turn`. |
 | **Agent** | `[Extend]` | `POST /api/projects/:projectId/agents` | `cowoo agent create` | Extend to accept single or `{ agents: [...] }` batch; `agent_turn` requires coordinator + active human-triggered streaming turn. |
-| **Agent** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo agent update-identity` | Unify `withAssetMutation`, `recordHotPathAssetRevision`, and `agent_updated` WS broadcast across REST and `agent_turn`. |
+| **Agent** | `[Extend]` | `PUT /api/agents/:agentId/identity` | `cowoo agent update-identity` | Unify `withAssetMutation`, `recordHotPathAssetRevision`, and `agent_updated` WS broadcast across REST and `agent_turn`. |
 | **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory` | `cowoo memory topics` / `cowoo memory read index` | `agent_turn` restricted to `:agentId === me` (`caller.agentId`). |
 | **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo memory write index` | Writes the SQLite index under the asset mutation lock. Blocked for `collaborator`. |
 | **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory/topics/:topic` | `cowoo memory read <topic>` | `agent_turn` restricted to `:agentId === me`. |

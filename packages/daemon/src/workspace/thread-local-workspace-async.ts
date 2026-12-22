@@ -157,10 +157,18 @@ export async function ensureLocalThreadWorkspaceAsync(
   threadId: string,
   targetAbsPath: string,
   mountName?: string,
-  createTarget = false
+  createTarget = false,
+  projectRoot?: string
 ): Promise<string> {
   if (createTarget) {
     await mkdir(targetAbsPath, { recursive: true })
+  }
+  if (projectRoot) {
+    const canonicalRoot = await realpath(resolve(projectRoot))
+    const canonicalTarget = await realpath(targetAbsPath)
+    if (!isWithinRoot(canonicalRoot, canonicalTarget)) {
+      throw new Error('Target folder escapes the current project directory.')
+    }
   }
   const workspaceRoot = threadWorkspaceDir(paths, threadId)
   await checkWorkspaceDirectoryAsync(paths.rootDir, workspaceRoot, true)

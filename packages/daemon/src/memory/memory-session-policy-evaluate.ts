@@ -44,6 +44,7 @@ interface PolicyContext {
 
 export interface MemoryPolicyEvaluation {
   readonly decision: MemorySessionDecision
+  readonly persistedReplayFloor: number | null
   readonly pendingExposures: readonly MemoryExposureRecord[]
   readonly commitSession: boolean
   readonly rejectedSessionIds: readonly string[]
@@ -323,23 +324,13 @@ async function evaluatePolicy(context: PolicyContext): Promise<void> {
     return
   }
 
-  if (read.kind === 'missing') {
-    await resolveStateMissing(context)
-    return
-  }
-
+  if (read.kind === 'missing') return resolveStateMissing(context)
   const record = context.sessions[context.audienceKey]
-  if (record) {
-    await resolveTrackedRecord(context, record)
-    return
-  }
-
-  await resolveNoRecord(context)
+  return record ? resolveTrackedRecord(context, record) : resolveNoRecord(context)
 }
 
-function isBackgroundWooAudience(kind: MemoryTurnPolicyInput['audience']['kind']): boolean {
-  return kind === 'woo-briefing' || kind === 'woo-report' || kind === 'woo-patrol'
-}
+const isBackgroundWooAudience = (kind: MemoryTurnPolicyInput['audience']['kind']) =>
+  kind === 'woo-briefing' || kind === 'woo-report' || kind === 'woo-patrol'
 
 export async function evaluateMemorySessionPolicy(
   input: MemoryTurnPolicyInput
@@ -379,13 +370,15 @@ export async function evaluateMemorySessionPolicy(
     profileVersion: input.profileVersion,
     nowMs
   }
+  const canCommit =
+    input.audience.kind !== 'unknown-external' &&
+    !isBackgroundWooAudience(input.audience.kind) &&
+    !context.persistFailed
   return {
     decision,
+    persistedReplayFloor: context.replayFloor,
     pendingExposures,
-    commitSession:
-      input.audience.kind !== 'unknown-external' &&
-      !isBackgroundWooAudience(input.audience.kind) &&
-      !context.persistFailed,
+    commitSession: canCommit,
     rejectedSessionIds: [...context.rejectedSessionIds]
   }
 }

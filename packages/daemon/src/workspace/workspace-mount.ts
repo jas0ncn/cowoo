@@ -126,7 +126,15 @@ export async function checkWorkspaceDirectoryAsync(
     if (entry && !entry.isDirectory()) throw new Error('Workspace path must be a real directory.')
     if (!entry) {
       if (!create) return false
-      await mkdir(current)
+      try {
+        await mkdir(current)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        const existing = await statIfExists(current)
+        if (!existing?.isDirectory()) {
+          throw new Error('Workspace path must be a real directory.', { cause: error })
+        }
+      }
     }
   }
   return true

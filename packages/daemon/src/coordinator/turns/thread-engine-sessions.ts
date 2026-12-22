@@ -52,7 +52,7 @@ function fingerprint(input: AgentTurnInput, grant: TurnGrant) {
 }
 
 export class ThreadEngineSessions {
-  private readonly closing = new Map<string, { entry: Entry; closed: Promise<void> }>()
+  private readonly closing = new Map<string, Set<{ entry: Entry; closed: Promise<void> }>>()
   private readonly idle = new Map<string, Entry>()
   private readonly active = new Map<string, { entry: Entry; end: () => void }>()
 
@@ -60,9 +60,10 @@ export class ThreadEngineSessions {
     input.signal.throwIfAborted()
     const { threadId, agentId, sourceMessageId } = grant.caller
     const key = JSON.stringify([threadId, agentId])
-    const pending = this.closing.get(key)
-    if (pending) {
-      await pending.closed
+    while (true) {
+      const pending = this.closing.get(key)
+      if (!pending || pending.size === 0) break
+      await Promise.all([...pending].map(({ closed }) => closed))
       input.signal.throwIfAborted()
     }
     const signature = fingerprint(input, grant)
@@ -133,6 +134,7 @@ export class ThreadEngineSessions {
     for (const { entry } of this.active.values()) if (matches(entry)) entry.invalid = true
     await Promise.all([
       ...[...this.closing.values()]
+        .flatMap((set) => [...set])
         .filter(({ entry }) => matches(entry))
         .map(({ closed }) => closed),
       ...[...this.idle.values()].filter(matches).map((entry) => this.dispose(entry))
@@ -144,14 +146,27 @@ export class ThreadEngineSessions {
     clearTimeout(entry.timer)
     if (this.idle.get(entry.key) === entry) this.idle.delete(entry.key)
     entry.credentials.revoke()
+    let pendingSet = this.closing.get(entry.key)
+    if (!pendingSet) {
+      pendingSet = new Set()
+      this.closing.set(entry.key, pendingSet)
+    }
+    const record: { entry: Entry; closed: Promise<void> } = {
+      entry,
+      closed: Promise.resolve()
+    }
     const closed = Promise.resolve()
       .then(() => entry.resource?.close())
       .catch(() => undefined)
       .finally(() => {
-        if (this.closing.get(entry.key)?.entry === entry) this.closing.delete(entry.key)
+        pendingSet.delete(record)
+        if (pendingSet.size === 0 && this.closing.get(entry.key) === pendingSet) {
+          this.closing.delete(entry.key)
+        }
       })
+    record.closed = closed
     entry.disposing = closed
-    this.closing.set(entry.key, { entry, closed })
+    pendingSet.add(record)
     return closed
   }
 }

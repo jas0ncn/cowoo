@@ -150,6 +150,11 @@ export function reconcileStoppedTurn(
          streaming_owner_id = NULL, streaming_owner_pid = NULL
          WHERE thread_id = ? AND id = ? AND status = 'streaming'`
       ).run(row.completed_at, threadId, messageId)
+      if (threadId === WOO_THREAD_ID) {
+        db.prepare(
+          "UPDATE woo_turns SET state = 'finished' WHERE response_message_id = ? AND state = 'running'"
+        ).run(messageId)
+      }
     }
     db.prepare('UPDATE messages SET turn_pending = 0 WHERE turn_id = ? AND turn_pending = 1').run(
       messageId
@@ -163,6 +168,9 @@ export function reconcileStoppedTurn(
 
   broadcastSettledTurn(deps, result.message, result.publications)
   reconcileStaleRunningThreads(host, [threadId])
+  if (result.aborted && threadId === WOO_THREAD_ID) {
+    deps.onWooTurnFinished?.(messageId)
+  }
   return result.aborted
 }
 

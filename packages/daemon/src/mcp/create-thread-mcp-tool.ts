@@ -130,13 +130,22 @@ export async function createAgentThread(
   if (localWorkspaceSubpath && project.repos[0] && deps.paths) {
     const targetAbs =
       plannedWorkspace.createDir ?? join(project.repos[0].path, localWorkspaceSubpath)
-    await ensureLocalThreadWorkspaceAsync(
-      deps.paths,
-      thread.id,
-      targetAbs,
-      basename(targetAbs),
-      Boolean(plannedWorkspace.createDir)
-    )
+    try {
+      await ensureLocalThreadWorkspaceAsync(
+        deps.paths,
+        thread.id,
+        targetAbs,
+        basename(targetAbs),
+        Boolean(plannedWorkspace.createDir),
+        project.repos[0].path
+      )
+    } catch (error) {
+      withTransaction(db, () => {
+        db.prepare('DELETE FROM agent_thread_creations WHERE created_thread_id = ?').run(thread.id)
+        db.prepare('DELETE FROM threads WHERE id = ?').run(thread.id)
+      })
+      throw error
+    }
   }
   void deps.artifactService?.captureBaselineAsync(project, thread).catch(() => {})
   deps.onThreadCreated?.(repository.getThreadById(thread.id) ?? thread)

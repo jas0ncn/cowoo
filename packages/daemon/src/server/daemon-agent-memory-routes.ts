@@ -135,10 +135,20 @@ export function registerAgentMemoryRoutes(
       return respondMemoryError(c, error)
     }
     const updated = repository.getAgentById(agent.id) ?? agent
+    const indexRecord =
+      c.get('principal')?.kind === 'agent_turn' ? memoryStore.readMemoryIndexRecord(updated) : null
+    const memoryIndexMd = await memoryStore.readMemoryIndex(updated)
+    try {
+      await trackAndVerifyAgentRead(c, indexRecord, () =>
+        memoryStore.readMemoryIndexRecord(updated)
+      )
+    } catch (error) {
+      return respondMemoryError(c, error, 500)
+    }
     return c.json({
       agent: updated,
       identityMd: await memoryStore.readIdentity(updated),
-      memoryIndexMd: await memoryStore.readMemoryIndex(updated),
+      memoryIndexMd,
       topics: await memoryStore.listTopics(updated)
     })
   })
@@ -147,11 +157,17 @@ export function registerAgentMemoryRoutes(
     const agent = repository.getAgentById(resolveAgentIdParam(c))
     if (!agent || agent.id === WOO_AGENT_ID) return c.json({ error: 'Agent not found' }, 404)
     const topic = c.req.param('topic')
-    const record =
-      c.get('principal')?.kind === 'agent_turn'
-        ? memoryStore.readTopicMemoryRecord(agent, topic)
-        : null
-    const content = await memoryStore.readTopicMemory(agent, topic)
+    let record: AgentMemoryExposureRecord | null = null
+    let content: string | null = null
+    try {
+      record =
+        c.get('principal')?.kind === 'agent_turn'
+          ? memoryStore.readTopicMemoryRecord(agent, topic)
+          : null
+      content = await memoryStore.readTopicMemory(agent, topic)
+    } catch (error) {
+      return respondMemoryError(c, error)
+    }
     if (content === null) return c.json({ error: 'Memory topic not found' }, 404)
     try {
       await trackAndVerifyAgentRead(c, record, () =>

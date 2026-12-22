@@ -3,6 +3,7 @@ import {
   LocalThreadWorkspaceInputSchema,
   type DaemonWsEvent
 } from '@cowoo/shared'
+import type { DatabaseSync } from 'node:sqlite'
 import type { Context, Hono } from 'hono'
 import { basename, join } from 'node:path'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -66,6 +67,7 @@ export function registerThreadCreateRoute(
   app: Hono,
   deps: {
     readonly artifactService?: ThreadArtifactService
+    readonly db?: DatabaseSync
     readonly paths: CowooPaths
     readonly repository: ProjectRepository
     readonly agentRestDeps?: DaemonAgentRestDeps
@@ -131,13 +133,19 @@ export function registerThreadCreateRoute(
     if (localWorkspaceSubpath && project.repos[0]) {
       const targetAbs =
         plannedWorkspace.createDir ?? join(project.repos[0].path, localWorkspaceSubpath)
-      await ensureLocalThreadWorkspaceAsync(
-        paths,
-        thread.id,
-        targetAbs,
-        basename(targetAbs),
-        Boolean(plannedWorkspace.createDir)
-      )
+      try {
+        await ensureLocalThreadWorkspaceAsync(
+          paths,
+          thread.id,
+          targetAbs,
+          basename(targetAbs),
+          Boolean(plannedWorkspace.createDir),
+          project.repos[0].path
+        )
+      } catch (error) {
+        deps.db?.prepare('DELETE FROM threads WHERE id = ?').run(thread.id)
+        return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+      }
     }
     void deps.artifactService?.captureBaselineAsync(project, thread).catch(() => {})
     // Untitled threads are Desktop UI drafts; broadcasting them leaks empty drafts into the sidebar.

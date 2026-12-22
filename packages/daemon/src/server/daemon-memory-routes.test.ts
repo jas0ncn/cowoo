@@ -431,6 +431,25 @@ it('rejects restoring archived topics from agent_turn, avoids partial identity w
       200,
       'PUT'
     )
+
+    // PUT with empty body still tracks returned memoryIndexMd exposure; invalid topic slug returns 400.
+    await req(master, base + '/edit', {
+      key: 'index',
+      content: 'Fresh index',
+      expectedRevision: null
+    })
+    const freshIndex = ((await req(master, base)).items as Array<{ id: string; key: string }>).find(
+      (item) => item.key === 'index'
+    )!
+    await req(agentToken, 'agents/me/memory', {}, 200, 'PUT')
+    const afterEmptyPut = await stateStore.read(agent.threadId, agent.agentId)
+    expect(
+      afterEmptyPut?.sessions[`project-agent:${agent.projectId}:${agent.agentId}`]?.exposures.some(
+        (e) => e.id === freshIndex.id
+      )
+    ).toBe(true)
+
+    await req(agentToken, 'agents/me/memory/topics/bad..slug', undefined, 400, 'GET')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -233,11 +233,22 @@ it('aborts an active Woo owner turn, reconciles orphaned turns, and retires loca
       expect(woo.get().status).toBe('idle')
     })
 
+    const orphanReq = {
+      ...createStreamingAgentMessage(WOO_THREAD_ID, woo.get().agentId),
+      senderType: 'user' as const,
+      senderAgentId: null,
+      status: 'done' as const,
+      turnAnchor: false
+    }
+    insertMessageRow(db, orphanReq)
     const orphaned = {
       ...createStreamingAgentMessage(WOO_THREAD_ID, woo.get().agentId),
       turnAnchor: false
     }
     insertMessageRow(db, orphaned)
+    db.prepare(
+      "INSERT INTO woo_turns (id, request_message_id, response_message_id, state) VALUES ('orphan-turn', ?, ?, 'running')"
+    ).run(orphanReq.id, orphaned.id)
     expect(
       reconcileStoppedTurn(
         runnerDeps,
@@ -254,6 +265,9 @@ it('aborts an active Woo owner turn, reconciles orphaned turns, and retires loca
     expect(
       listThreadMessagesFromDb(db, WOO_THREAD_ID).find((m) => m.id === orphaned.id)?.status
     ).toBe('aborted')
+    expect(db.prepare("SELECT state FROM woo_turns WHERE id = 'orphan-turn'").get()).toEqual({
+      state: 'finished'
+    })
   } finally {
     await runner.stop()
     vi.restoreAllMocks()

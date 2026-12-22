@@ -270,3 +270,33 @@ it('swallows close rejections and deduplicates concurrent dispose calls', async 
   await expect(Promise.all([clearingA, clearingB])).resolves.toEqual([undefined, undefined])
   expect(close).toHaveBeenCalledOnce()
 })
+
+it('awaits all overlapping disposals for the same key before the next checkout', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const slow = Promise.withResolvers<void>()
+  const fast = Promise.withResolvers<void>()
+
+  const first = await pool.checkout(input, grant('1'), credentials)
+  const second = await pool.checkout({ ...input, model: 'different' }, grant('2'), credentials)
+  first.resource = { close: () => slow.promise }
+  second.resource = { close: () => fast.promise }
+
+  const firstCloseDone = pool.release('1')
+  const secondCloseDone = pool.release('2')
+  fast.resolve()
+  await secondCloseDone
+
+  let checkedOut = false
+  const nextCheckout = pool.checkout(input, grant('3'), credentials).then((s) => {
+    checkedOut = true
+    return s
+  })
+  await new Promise((r) => setTimeout(r, 20))
+  expect(checkedOut).toBe(false)
+
+  slow.resolve()
+  await Promise.all([firstCloseDone, nextCheckout])
+  expect(checkedOut).toBe(true)
+  await pool.release('3')
+})
