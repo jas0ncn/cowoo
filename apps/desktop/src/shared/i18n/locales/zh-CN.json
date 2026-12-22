@@ -1957,7 +1957,9 @@
     "draftExpired": "此草稿 PDF 附件已失效。"
   },
   "wooSetup": {
-    "lookBack": "让 Woo 回顾伙伴的分工、已共享的记忆和相关项目对话，了解我的工作习惯。",
+    "lookBack": "让 Woo 用所选模型回顾伙伴分工、共享记忆和相关项目对话，了解我的工作习惯。",
+    "reviewing": "Woo 正在了解你的工作习惯…",
+    "reviewFailed": "这次回顾没有完成",
     "intro": "欢迎来到 Cowoo！我是你的个人助理，可以帮你跟进项目、梳理待决事项，也能帮你把任务交给合适的伙伴。",
     "start": "认识一下",
     "finish": "进入 Cowoo",

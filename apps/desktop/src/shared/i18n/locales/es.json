@@ -1974,7 +1974,9 @@
     "draftExpired": "Este borrador de PDF adjunto ya no está disponible."
   },
   "wooSetup": {
-    "lookBack": "Permitir que Woo conozca mis hábitos de trabajo revisando roles, recuerdos compartidos y conversaciones relevantes de proyectos.",
+    "lookBack": "Permitir que Woo use el modelo elegido para conocer mis hábitos a partir de roles, recuerdos compartidos y conversaciones de proyectos relevantes.",
+    "reviewing": "Woo está aprendiendo cómo trabajas…",
+    "reviewFailed": "Woo no pudo terminar la revisión.",
     "intro": "¡Te doy la bienvenida a Cowoo! Soy tu asistente personal. Puedo seguir proyectos, señalar decisiones pendientes y ayudarte a delegar.",
     "start": "Conocernos",
     "finish": "Entrar en Cowoo",

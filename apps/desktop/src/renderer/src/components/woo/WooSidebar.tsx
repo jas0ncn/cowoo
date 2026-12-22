@@ -1,3 +1,4 @@
+import { WooReviewStatus } from './WooReviewStatus'
 import { CalendarCheck2, ContactRound, PanelRightClose } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
@@ -100,6 +101,7 @@ export function WooSidebar({
               className="workspace-panel flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
             >
               <MemoryPanel key={daemon?.instanceId ?? daemon?.startedAt} focus={focus} />
+              <WooReviewStatus />
             </Tabs.Content>
           </Tabs.Root>
           <RightSidebarHandle {...sizing} />

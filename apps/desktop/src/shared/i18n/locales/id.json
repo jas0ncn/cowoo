@@ -1957,7 +1957,9 @@
     "draftExpired": "Lampiran draf PDF ini tidak lagi tersedia."
   },
   "wooSetup": {
-    "lookBack": "Izinkan Woo mempelajari cara kerja saya dari peran rekan, ingatan bersama, dan percakapan proyek yang relevan.",
+    "lookBack": "Izinkan Woo menggunakan model pilihan untuk mempelajari cara kerja saya dari peran tim, ingatan bersama, dan percakapan proyek terkait.",
+    "reviewing": "Woo sedang mempelajari cara kerja Anda…",
+    "reviewFailed": "Woo tidak dapat menyelesaikan tinjauan.",
     "intro": "Selamat datang di Cowoo! Saya asisten pribadi Anda. Saya bisa memantau proyek, menandai keputusan dan membantu membagi tugas.",
     "start": "Berkenalan",
     "finish": "Masuk ke Cowoo",
