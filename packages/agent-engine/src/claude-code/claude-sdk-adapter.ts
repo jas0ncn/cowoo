@@ -148,6 +148,7 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
     const extraArgsRecord = input.extraArgs ? toSdkExtraArgsRecord(input.extraArgs) : {}
     const additionalDirectories = [
       ...(input.workspaceMountPaths ?? []),
+      ...(input.attachedFolderPaths ?? []),
       ...(input.readonlyAttachmentDir ? [input.readonlyAttachmentDir] : [])
     ].filter((dir, index, all) => all.indexOf(dir) === index)
 
