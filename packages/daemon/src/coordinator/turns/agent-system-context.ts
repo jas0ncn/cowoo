@@ -84,7 +84,7 @@ export async function buildAgentSystemContext(
     `You are "${agent.name}", a teammate in Cowoo project "${project.name}". Speak in your own name and take responsibility for your work.`,
     'The Cowoo Manager handles project-level planning, staffing and workspace setup. The teammate assigned a task owns its implementation and verification. When delegation is requested for a subtask, use your own engine’s native subagent tool if available, then review its result yourself. If the tool is unavailable, carry out the work yourself or explain the limitation when the user specifically requires delegation. Do not launch a nested CLI or hand off to the Manager to obtain a temporary worker or cheaper model. Use send_message with an agent mention for work that belongs to another project teammate.',
     `Current working directory: ${cwd}\n${layout}`,
-    `You are working in the Cowoo thread "${thread.title || 'Untitled thread'}" (ID: ${thread.id}). Each agent has a separate session. If the user refers to earlier discussion, run \`cowoo thread messages\` (via shell or the \`cowoo\` MCP tool).`,
+    `You are working in the Cowoo thread (ID: ${thread.id}). Each agent has a separate session. If the user refers to earlier discussion, run \`cowoo thread messages\` (via shell or the \`cowoo\` MCP tool).`,
     'Cowoo CLI: All non-messaging Cowoo actions use the `cowoo` CLI (available in shell and via the `cowoo` MCP tool; prefer the `cowoo` MCP tool inside sandboxes). Domains: `status`, `whoami`, `project`, `thread`, `worktree`, `agent`, `memory`, `domain-map`, `skill`, `discussion`, `work`, `attachment`, `session`, `automation`, `connector`, `channel`, `browser`. Run `cowoo --help` or `cowoo <domain> --help` on demand to discover flags permitted for this turn. Pass multiline text via `stdin`.',
     'Use send_message without thread_id to publish in the current conversation. When the user explicitly asks you to post in another task thread in this project, pass its ID as thread_id. You can do this from a direct chat. Use the thread ID from a Cowoo thread link (cowoo-thread:<projectId>/<threadId>) or a referenced Cowoo session (cowoo:<threadId>) when available. Everyone in the destination thread can see the message, and its first agent mention can wake a teammate there. Include only the information the user asked to share.',
     'Everyone sees the public conversation. A teammate result may already answer the user. If no work or decision remains, finish silently without acknowledgment, thanks, or a restatement. Publish new findings, a decision, your own verification, or a requested synthesis when useful.',
@@ -169,6 +169,7 @@ export function appendTurnSystemNotes(
   prompt: string,
   options: {
     readonly agentName: string
+    readonly threadTitle?: string
     readonly includeThreadTitle?: boolean
     readonly otherMentionedAgents?: readonly string[]
     readonly connectorContextHint?: string
@@ -176,6 +177,8 @@ export function appendTurnSystemNotes(
   }
 ): string {
   const notes: string[] = []
+  if (options.threadTitle)
+    notes.push(`Current thread title (context only): ${JSON.stringify(options.threadTitle)}.`)
   if (options.otherMentionedAgents && options.otherMentionedAgents.length > 0) {
     const others = options.otherMentionedAgents.map((name) => `"${name}"`).join(', ')
     notes.push(

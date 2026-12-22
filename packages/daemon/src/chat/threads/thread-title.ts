@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+export const DEFAULT_THREAD_TITLE = 'New Thread'
+
 export function hasUserMessagesInThread(db: DatabaseSync, threadId: string): boolean {
   return Boolean(
     db

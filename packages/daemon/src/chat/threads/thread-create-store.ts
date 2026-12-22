@@ -1,3 +1,4 @@
+import { DEFAULT_THREAD_TITLE } from './thread-title.js'
 import type { CreateThreadInput, Thread } from '@cowoo/shared'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
@@ -10,7 +11,7 @@ export function insertThreadRow(
   const now = Date.now()
   const id = randomUUID()
   const subpath = workspaceMode === 'local' ? input.localWorkspaceSubpath : undefined
-  const title = input.title ?? 'New Thread'
+  const title = input.title ?? DEFAULT_THREAD_TITLE
   const source = input.title === undefined ? 'pending' : 'manual'
   db.prepare(`INSERT INTO threads (
     id, project_id, title, title_source, workspace_mode, local_workspace_subpath,

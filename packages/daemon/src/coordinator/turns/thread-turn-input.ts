@@ -18,7 +18,7 @@ import {
   type TurnReasoning,
   type Message
 } from '@cowoo/shared'
-import { openingRequestForTitle } from '../../chat/threads/thread-title.js'
+import { DEFAULT_THREAD_TITLE, openingRequestForTitle } from '../../chat/threads/thread-title.js'
 import {
   splitCliArgs,
   type AgentTurnImageAttachment,
@@ -167,6 +167,8 @@ export async function buildThreadTurnPrompt(
       : undefined
   return appendTurnSystemNotes(rawPrompt, {
     agentName: agent.name,
+    threadTitle:
+      thread.directAgentId || thread.title === DEFAULT_THREAD_TITLE ? undefined : thread.title,
     includeThreadTitle: Boolean(params.appendThreadTitlePrompt && openingRequest),
     otherMentionedAgents: params.otherMentionedAgents,
     connectorContextHint: params.connectorContextHint,

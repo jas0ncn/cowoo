@@ -1574,3 +1574,47 @@ it('resumes once with a fresh token if the idle process exits during workspace p
     db.close()
   }
 })
+
+it.each(['codex', 'claude'] as const)(
+  'keeps the %s process after native thread naming and sends the new title',
+  async (engine) => {
+    const { db, repository, project, agentA, agentB, deps } = setupHarness()
+    const runner = new ThreadTurnRunner({ ...deps, turnMcpCredentials: new TurnMcpCredentials() })
+    const thread = repository.createThread({ projectId: project.id, workspaceMode: 'local' })
+    const agent = engine === 'codex' ? agentB : agentA
+    const prototype =
+      engine === 'codex' ? CodexAppServerAdapter.prototype : ClaudeSdkAdapter.prototype
+    const close = vi.fn()
+    const adapter = vi.spyOn(prototype, 'runTurn').mockImplementation(async function* (
+      input: AgentTurnInput
+    ) {
+      if (input.session) input.session.resource ??= { close }
+      markTurnReplied(runner, input)
+      yield { type: 'session_init', nativeSessionId: 'native' }
+      yield { type: 'session_title', title: 'Investigate latency' }
+      yield { type: 'turn_complete' }
+    })
+    try {
+      for (const text of ['Check performance', 'Continue']) {
+        runner.sendUserMessage({
+          threadId: thread.id,
+          targetAgentId: agent.id,
+          content: '@' + agent.name + ' ' + text
+        })
+        await vi.waitFor(() => expect(runner.hasActiveTurnsInThread(thread.id)).toBe(false))
+      }
+      expect(repository.getThreadById(thread.id)?.title).toBe('Investigate latency')
+      const first = adapter.mock.calls[0]![0]
+      const next = adapter.mock.calls[1]![0]
+      expect(next.session).toBeDefined()
+      expect(next.session).toBe(first.session)
+      expect(next.systemContext).toBe(first.systemContext)
+      expect(next.prompt).toContain('Investigate latency')
+      expect(close).not.toHaveBeenCalled()
+    } finally {
+      await runner.stop()
+      adapter.mockRestore()
+      db.close()
+    }
+  }
+)
