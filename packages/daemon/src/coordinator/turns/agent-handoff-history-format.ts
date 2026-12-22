@@ -22,15 +22,27 @@ function truncateMiddle(
 function attachmentHints(raw: string | null): string {
   if (!raw || raw === '[]') return ''
   try {
-    const parsed = JSON.parse(raw) as Array<{ id?: unknown; name?: unknown }>
+    const parsed = JSON.parse(raw) as Array<{
+      kind?: unknown
+      id?: unknown
+      name?: unknown
+      path?: unknown
+    }>
     if (!Array.isArray(parsed) || parsed.length === 0) return ''
     const hints = parsed
-      .map(
-        (item) =>
-          `${typeof item?.name === 'string' && item.name ? item.name : 'file'} (${typeof item?.id === 'string' && item.id ? item.id : '?'})`
-      )
+      .map((item) => {
+        if (item?.kind === 'folder') {
+          const name = typeof item.name === 'string' && item.name ? item.name : 'folder'
+          const folderPath = typeof item.path === 'string' && item.path ? item.path : '?'
+          return `${name}/ (${folderPath})`
+        }
+        return `${typeof item?.name === 'string' && item.name ? item.name : 'file'} (${typeof item?.id === 'string' && item.id ? item.id : '?'})`
+      })
       .join(', ')
-    return `\n[Attached files: ${hints}]`
+    const allFolders = parsed.every((item) => item?.kind === 'folder')
+    const hasFolders = parsed.some((item) => item?.kind === 'folder')
+    const label = allFolders ? 'Attached folders' : hasFolders ? 'Attachments' : 'Attached files'
+    return `\n[${label}: ${hints}]`
   } catch {
     return ''
   }

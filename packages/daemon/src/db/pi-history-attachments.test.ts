@@ -52,6 +52,13 @@ describe('prependSessionHistory attachments', () => {
           mimeType: 'text/plain',
           size: 4,
           isText: true
+        },
+        {
+          id: 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee',
+          kind: 'folder',
+          name: 'logs',
+          path: '/Users/alice/Downloads/logs',
+          entryCount: 3
         }
       ])
       const agent = {
@@ -66,7 +73,7 @@ describe('prependSessionHistory attachments', () => {
 
       const prompt = prependSessionHistory(db.db, thread.id, pi.id, 'follow up')
       expect(prompt).toContain(
-        '[Attached files: crash.log (aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.log)]'
+        '[Attachments: crash.log (aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.log), logs/ (/Users/alice/Downloads/logs)]'
       )
       expect(prompt).toContain('got it')
       expect(prompt.endsWith('follow up')).toBe(true)

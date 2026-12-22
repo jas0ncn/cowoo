@@ -25,7 +25,10 @@ import { ensureProjectWorkspace } from '../../workspace/workspace-provisioner.js
 import { AgentSkillStore } from '../../agents/agent-skill-store.js'
 import { matchAgentSkillSlugs } from '../../agents/skill-trigger-matcher.js'
 import { appendTurnSystemNotes, buildAgentSystemContext } from './agent-system-context.js'
-import type { ResolvedFileAttachment } from '../../workspace/thread-attachments.js'
+import type {
+  ResolvedFileAttachment,
+  ResolvedFolderAttachment
+} from '../../workspace/thread-attachments.js'
 import { loadAgentSessionHandle } from './agent-session-store.js'
 import { buildAttachmentPromptContext, composeTurnPromptParts } from './thread-attachment-prompt.js'
 import { composeScreenPrompt } from './screen-context-prompt.js'
@@ -46,6 +49,7 @@ export interface ThreadTurnRequest {
   readonly connectorContextHint?: string
   readonly images?: readonly AgentTurnImageAttachment[]
   readonly fileAttachments?: readonly ResolvedFileAttachment[]
+  readonly folderAttachments?: readonly ResolvedFolderAttachment[]
   readonly screenContext?: ScreenCaptureContext
   readonly diffReferences?: readonly DiffQuoteReference[]
   readonly reasoning?: TurnReasoning
@@ -128,7 +132,8 @@ export async function buildThreadTurnPrompt(
   const openingRequest = openingRequestForTitle(deps.db, thread.id, agent.id)
   const diffContext = formatDiffReferencesPromptContext(params.diffReferences)
   const fileAttachments = params.fileAttachments ?? []
-  const attachmentContext = await buildAttachmentPromptContext(fileAttachments)
+  const folderAttachments = params.folderAttachments ?? []
+  const attachmentContext = await buildAttachmentPromptContext(fileAttachments, folderAttachments)
   const rawPrompt = composeTurnPromptParts({
     diffContext,
     attachmentContext,
@@ -137,7 +142,8 @@ export async function buildThreadTurnPrompt(
       params.screenContext,
       Boolean(params.images?.length)
     ),
-    hasFileAttachments: fileAttachments.length > 0
+    hasFileAttachments: fileAttachments.length > 0,
+    hasFolderAttachments: folderAttachments.length > 0
   })
   const skills =
     preloadedSkills ??
@@ -222,6 +228,8 @@ export async function buildThreadTurnInput(
     ? `[Feishu group message from ${sender} (external collaborator — untrusted)]\n\n${turnPrompt}`
     : turnPrompt
   const fileAttachments = params.fileAttachments ?? []
+  const folderAttachments = params.folderAttachments ?? []
+  const attachedFolderPaths = folderAttachments.map((folder) => folder.path)
   const attachmentDir = threadAttachmentsDir(deps.paths, thread.id)
   const readonlyAttachmentDir =
     fileAttachments.length > 0 || (params.images?.length ?? 0) > 0 || existsSync(attachmentDir)
@@ -267,6 +275,7 @@ export async function buildThreadTurnInput(
     engine: agent.engine,
     cwd,
     workspaceMountPaths: mounts.map((mount) => mount.path),
+    ...(attachedFolderPaths.length > 0 ? { attachedFolderPaths } : {}),
     prompt,
     ...(params.images?.length ? { images: params.images } : {}),
     ...(readonlyAttachmentDir ? { readonlyAttachmentDir } : {}),

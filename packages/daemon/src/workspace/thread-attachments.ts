@@ -3,6 +3,8 @@ import { constants } from 'node:fs'
 import { mkdir, open, writeFile } from 'node:fs/promises'
 import { basename, join, resolve, sep } from 'node:path'
 import {
+  isFileAttachment,
+  isFolderAttachment,
   isImageAttachment,
   MAX_FILE_ATTACHMENT_BYTES,
   MAX_IMAGE_ATTACHMENT_BYTES,
@@ -57,6 +59,17 @@ export interface ResolvedFileAttachment {
   readonly sourceHint?: string
 }
 
+export interface ResolvedFolderAttachment {
+  readonly id: string
+  readonly name: string
+  readonly path: string
+  readonly entryCount?: number
+  readonly entryCountTruncated?: boolean
+  readonly sourceHint?: string
+  readonly isSymlink?: boolean
+  readonly resolvedPath?: string
+}
+
 function assertSafeAttachmentId(attachmentId: string): void {
   if (!SAFE_ATTACHMENT_ID.test(attachmentId) || basename(attachmentId) !== attachmentId) {
     throw new Error('Invalid attachment id')
@@ -86,7 +99,7 @@ export async function saveThreadAttachment(
     readonly bytes: Uint8Array
     readonly sourceHint?: string
   }
-): Promise<MessageAttachment> {
+): Promise<MessageImageAttachment | MessageFileAttachment> {
   if (input.bytes.byteLength === 0) {
     throw new Error('Attachment file is empty.')
   }
@@ -209,10 +222,27 @@ export function resolveTurnAttachments(
 ): {
   readonly images: ResolvedImageAttachment[]
   readonly fileAttachments: ResolvedFileAttachment[]
+  readonly folderAttachments: ResolvedFolderAttachment[]
 } {
   const images: ResolvedImageAttachment[] = []
   const fileAttachments: ResolvedFileAttachment[] = []
+  const folderAttachments: ResolvedFolderAttachment[] = []
   for (const attachment of attachments) {
+    if (isFolderAttachment(attachment)) {
+      folderAttachments.push({
+        id: attachment.id,
+        name: attachment.name,
+        path: attachment.path,
+        ...(attachment.entryCount != null ? { entryCount: attachment.entryCount } : {}),
+        ...(attachment.entryCountTruncated != null
+          ? { entryCountTruncated: attachment.entryCountTruncated }
+          : {}),
+        ...(attachment.sourceHint ? { sourceHint: attachment.sourceHint } : {}),
+        ...(attachment.isSymlink != null ? { isSymlink: attachment.isSymlink } : {}),
+        ...(attachment.resolvedPath ? { resolvedPath: attachment.resolvedPath } : {})
+      })
+      continue
+    }
     const path = resolveThreadAttachmentPath(paths, threadId, attachment.id)
     if (isImageAttachment(attachment)) {
       const ext = extensionOf(attachment.id)
@@ -226,17 +256,19 @@ export function resolveTurnAttachments(
       })
       continue
     }
-    fileAttachments.push({
-      id: attachment.id,
-      name: attachment.name,
-      mimeType: attachment.mimeType,
-      path,
-      size: attachment.size,
-      ...(attachment.isText != null ? { isText: attachment.isText } : {}),
-      ...(attachment.sourceHint ? { sourceHint: attachment.sourceHint } : {})
-    })
+    if (isFileAttachment(attachment)) {
+      fileAttachments.push({
+        id: attachment.id,
+        name: attachment.name,
+        mimeType: attachment.mimeType,
+        path,
+        size: attachment.size,
+        ...(attachment.isText != null ? { isText: attachment.isText } : {}),
+        ...(attachment.sourceHint ? { sourceHint: attachment.sourceHint } : {})
+      })
+    }
   }
-  return { images, fileAttachments }
+  return { images, fileAttachments, folderAttachments }
 }
 
 export function resolveTurnImageAttachments(

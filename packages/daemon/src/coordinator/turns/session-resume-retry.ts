@@ -28,6 +28,7 @@ export function prepareResumeRetry(
     | 'prompt'
     | 'images'
     | 'fileAttachments'
+    | 'folderAttachments'
     | 'diffReferences'
     | 'screenContext'
     | 'reasoning'

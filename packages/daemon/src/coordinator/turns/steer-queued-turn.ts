@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import type {
   AgentEngineAdapter,
@@ -101,6 +102,16 @@ async function deliverNativeSteer(
     !input.readonlyAttachmentDir
   )
     return 'rejected'
+  if (active.transport === 'claude-sdk' && params.folderAttachments.length > 0) {
+    const allowedDirs = new Set(
+      [...(input.workspaceMountPaths ?? []), ...(input.attachedFolderPaths ?? [])].map((dir) =>
+        resolve(dir)
+      )
+    )
+    if (params.folderAttachments.some((folder) => !allowedDirs.has(resolve(folder.path)))) {
+      return 'rejected'
+    }
+  }
   const prompt = await buildThreadTurnPrompt(deps, params)
   const enriched = await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, {
     ...input,

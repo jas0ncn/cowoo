@@ -71,7 +71,7 @@ export function prepareUserTurn(
       displayStructuredAgentMentions(item.content),
       context.teammates.map(({ name }) => name)
     )
-  const { images, fileAttachments } = resolveTurnAttachments(
+  const { images, fileAttachments, folderAttachments } = resolveTurnAttachments(
     paths,
     item.threadId,
     item.attachments ?? []
@@ -97,6 +97,7 @@ export function prepareUserTurn(
     reasoning: item.reasoning,
     images,
     fileAttachments,
+    folderAttachments,
     screenContext: item.screenContext,
     diffReferences: item.diffReferences
   }

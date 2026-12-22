@@ -52,16 +52,29 @@ function formatHistoryText(content: string, attachmentsJson: string | null | und
   const base = content.slice(-8192)
   if (!attachmentsJson || attachmentsJson === '[]') return base
   try {
-    const parsed = JSON.parse(attachmentsJson) as Array<{ id?: unknown; name?: unknown }>
+    const parsed = JSON.parse(attachmentsJson) as Array<{
+      kind?: unknown
+      id?: unknown
+      name?: unknown
+      path?: unknown
+    }>
     if (!Array.isArray(parsed) || parsed.length === 0) return base
     const hints = parsed
       .map((item) => {
+        if (item?.kind === 'folder') {
+          const name = typeof item.name === 'string' && item.name ? item.name : 'folder'
+          const folderPath = typeof item.path === 'string' && item.path ? item.path : '?'
+          return `${name}/ (${folderPath})`
+        }
         const name = typeof item?.name === 'string' && item.name ? item.name : 'file'
         const id = typeof item?.id === 'string' && item.id ? item.id : '?'
         return `${name} (${id})`
       })
       .join(', ')
-    const suffix = `[Attached files: ${hints}]`
+    const allFolders = parsed.every((item) => item?.kind === 'folder')
+    const hasFolders = parsed.some((item) => item?.kind === 'folder')
+    const label = allFolders ? 'Attached folders' : hasFolders ? 'Attachments' : 'Attached files'
+    const suffix = `[${label}: ${hints}]`
     if (!base.trim()) return suffix
     return `${base}\n${suffix}`
   } catch {

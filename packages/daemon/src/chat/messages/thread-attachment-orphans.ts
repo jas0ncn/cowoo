@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
-import type { MessageAttachment, QueuedTurnItem } from '@cowoo/shared'
+import { isFolderAttachment, type MessageAttachment, type QueuedTurnItem } from '@cowoo/shared'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
 import { resolveThreadAttachmentPath } from '../../workspace/thread-attachments.js'
 
@@ -34,6 +34,7 @@ export function cleanOrphanThreadAttachments(
     }
   }
   for (const attachment of attachments) {
+    if (isFolderAttachment(attachment)) continue
     if (referencedInDb.has(attachment.id) || referencedInQueue.has(attachment.id)) continue
     try {
       const filePath = resolveThreadAttachmentPath(paths, threadId, attachment.id)

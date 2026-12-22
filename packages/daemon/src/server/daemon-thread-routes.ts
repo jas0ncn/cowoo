@@ -26,6 +26,7 @@ import {
   provisionThreadWorktrees,
   removeThreadWorktrees
 } from '../workspace/thread-worktree-manager.js'
+import { validateAndNormalizeFolderAttachments } from '../workspace/thread-folder-attachments.js'
 import type { DaemonAgentRestDeps } from './daemon-agent-rest-helpers.js'
 import type { DaemonLogWriter } from './daemon-log.js'
 import {
@@ -316,13 +317,20 @@ export function registerThreadRoutes(
       if (sessionContextService) {
         await sessionContextService.validateAndRecordThreadReferences(threadId, parsed.data.content)
       }
+      const validatedAttachments = parsed.data.attachments
+        ? await validateAndNormalizeFolderAttachments(parsed.data.attachments)
+        : undefined
       const outcome = await withGitMutation(`thread:${threadId}`, async () => {
         if (isThreadArchived(repository.getThreadById(threadId))) {
           return { archived: true as const }
         }
         return {
           archived: false as const,
-          result: turnRunner.sendUserMessage({ threadId, ...parsed.data })
+          result: turnRunner.sendUserMessage({
+            threadId,
+            ...parsed.data,
+            ...(validatedAttachments ? { attachments: validatedAttachments } : {})
+          })
         }
       })
       if (outcome.archived) {
@@ -331,7 +339,10 @@ export function registerThreadRoutes(
       return c.json(outcome.result, 201)
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
-      const status = msg.includes('no longer available on disk') ? 422 : 400
+      const status =
+        msg.includes('no longer available on disk') || msg.includes('is not readable on disk')
+          ? 422
+          : 400
       return c.json({ error: msg }, status)
     }
   })

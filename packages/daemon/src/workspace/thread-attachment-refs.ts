@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { isImageAttachment, type MessageAttachment } from '@cowoo/shared'
+import { isFolderAttachment, isImageAttachment, type MessageAttachment } from '@cowoo/shared'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { resolveThreadAttachmentPath } from './thread-attachments.js'
 
@@ -25,18 +25,32 @@ export function hasThreadAttachments(db: DatabaseSync, threadId: string): boolea
   return rows.some((row) => parseMessageAttachmentsJson(row.attachments_json).length > 0)
 }
 
-export type ThreadAttachmentMessageRef = {
-  readonly id: string
-  readonly name: string
-  readonly kind: 'image' | 'file'
-  readonly mimeType: string
-  readonly size: number
-  readonly isText?: boolean
-  readonly sourceHint?: string
-  readonly path: string
-  readonly messageId: string
-  readonly createdAt: number
-}
+export type ThreadAttachmentMessageRef =
+  | {
+      readonly id: string
+      readonly name: string
+      readonly kind: 'image' | 'file'
+      readonly mimeType: string
+      readonly size: number
+      readonly isText?: boolean
+      readonly sourceHint?: string
+      readonly path: string
+      readonly messageId: string
+      readonly createdAt: number
+    }
+  | {
+      readonly id: string
+      readonly name: string
+      readonly kind: 'folder'
+      readonly path: string
+      readonly entryCount?: number
+      readonly entryCountTruncated?: boolean
+      readonly sourceHint?: string
+      readonly isSymlink?: boolean
+      readonly resolvedPath?: string
+      readonly messageId: string
+      readonly createdAt: number
+    }
 
 export function listReferencedThreadAttachments(
   paths: CowooPaths,
@@ -56,6 +70,24 @@ export function listReferencedThreadAttachments(
   const out: ThreadAttachmentMessageRef[] = []
   for (const row of rows) {
     for (const attachment of parseMessageAttachmentsJson(row.attachments_json)) {
+      if (isFolderAttachment(attachment)) {
+        out.push({
+          id: attachment.id,
+          name: attachment.name,
+          kind: 'folder',
+          path: attachment.path,
+          ...(attachment.entryCount != null ? { entryCount: attachment.entryCount } : {}),
+          ...(attachment.entryCountTruncated != null
+            ? { entryCountTruncated: attachment.entryCountTruncated }
+            : {}),
+          ...(attachment.sourceHint ? { sourceHint: attachment.sourceHint } : {}),
+          ...(attachment.isSymlink != null ? { isSymlink: attachment.isSymlink } : {}),
+          ...(attachment.resolvedPath ? { resolvedPath: attachment.resolvedPath } : {}),
+          messageId: row.id,
+          createdAt: row.created_at
+        })
+        continue
+      }
       let path: string
       try {
         path = resolveThreadAttachmentPath(paths, threadId, attachment.id)

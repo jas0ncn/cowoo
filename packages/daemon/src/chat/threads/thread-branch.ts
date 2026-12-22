@@ -59,6 +59,7 @@ function collectAttachmentIds(messages: readonly BranchMessageRow[]): string[] {
     try {
       const parsed = JSON.parse(msg.attachments_json) as MessageAttachment[]
       for (const att of parsed) {
+        if (att?.kind === 'folder') continue
         if (typeof att?.id === 'string' && SAFE_ATTACHMENT_ID.test(att.id)) ids.add(att.id)
       }
     } catch {

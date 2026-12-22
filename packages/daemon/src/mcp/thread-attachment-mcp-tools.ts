@@ -70,6 +70,22 @@ async function loadReferencedText(
       )
     }
   }
+  if (ref.kind === 'folder') {
+    return {
+      ok: false,
+      result: textResult(
+        JSON.stringify({
+          attachment_id: ref.id,
+          name: ref.name,
+          kind: 'folder',
+          path: ref.path,
+          message:
+            'This attachment is a local folder reference, not a hosted file snapshot. Use your local file/directory tools to inspect files under path instead of read_thread_attachment or search_thread_attachment.'
+        }),
+        true
+      )
+    }
+  }
   let bytes: Buffer
   try {
     const loaded = await readThreadAttachment(paths, caller.threadId, attachmentId)

@@ -257,7 +257,7 @@ export const THREAD_ATTACHMENT_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
   {
     name: COWOO_MCP_TOOL_NAMES.listThreadAttachments,
     description:
-      'List file and image attachments referenced by messages in the current thread (id, name, kind, mimeType, size, path, messageId).',
+      'List file, image, and local folder attachments referenced by messages in the current thread (id, name, kind, path, messageId, and file/folder metadata).',
     inputSchema: {
       type: 'object',
       properties: {}

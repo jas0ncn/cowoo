@@ -460,4 +460,43 @@ describe('thread archive HTTP routes, busy guard, and 409 matrix', () => {
       database.close()
     }
   })
+
+  it('leaves user folders referenced by folder attachments completely intact when permanently deleting a thread', async () => {
+    const { app, database, repository, paths, agent, thread } = setupRoutes()
+    const externalFolder = mkdtempSync(join(tmpdir(), 'cowoo-user-folder-keep-'))
+    tempDirs.push(externalFolder)
+    const keepFile = join(externalFolder, 'important.txt')
+    writeFileSync(keepFile, 'must survive thread deletion', 'utf8')
+    try {
+      const userMsg = createUserMessage(thread.id, agent.id, 'inspect this folder', 1000, [
+        {
+          id: '11111111-2222-3333-4444-555555555555',
+          kind: 'folder',
+          name: 'external',
+          path: externalFolder,
+          entryCount: 1,
+          entryCountTruncated: false
+        }
+      ])
+      insertMessageRow(database.db, userMsg)
+      await saveThreadAttachment(paths, thread.id, {
+        name: 'note.txt',
+        mimeType: 'text/plain',
+        bytes: new TextEncoder().encode('ephemeral')
+      })
+
+      expect((await app.request(`/api/threads/${thread.id}`, { method: 'DELETE' })).status).toBe(
+        200
+      )
+      expect(repository.getThreadById(thread.id)).toBeNull()
+      await vi.waitFor(
+        () => expect(existsSync(threadAttachmentsDir(paths, thread.id))).toBe(false),
+        { timeout: 5_000 }
+      )
+      expect(existsSync(externalFolder)).toBe(true)
+      expect(existsSync(keepFile)).toBe(true)
+    } finally {
+      database.close()
+    }
+  })
 })

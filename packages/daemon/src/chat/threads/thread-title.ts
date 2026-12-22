@@ -13,12 +13,19 @@ export function hasUserMessagesInThread(db: DatabaseSync, threadId: string): boo
 function synthesizeAttachmentTitle(attachmentsJson: string | null | undefined): string | null {
   if (!attachmentsJson || attachmentsJson === '[]') return null
   try {
-    const parsed = JSON.parse(attachmentsJson) as Array<{ name?: unknown }>
+    const parsed = JSON.parse(attachmentsJson) as Array<{ kind?: unknown; name?: unknown }>
     if (!Array.isArray(parsed) || parsed.length === 0) return null
+    const allFolders = parsed.every((item) => item?.kind === 'folder')
+    const hasFolders = parsed.some((item) => item?.kind === 'folder')
     const names = parsed.map((item) =>
-      typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : 'file'
+      typeof item?.name === 'string' && item.name.trim()
+        ? item.name.trim()
+        : item?.kind === 'folder'
+          ? 'folder'
+          : 'file'
     )
-    return `Attached files: ${names.join(', ')}`
+    const prefix = allFolders ? 'Attached folders' : hasFolders ? 'Attached' : 'Attached files'
+    return `${prefix}: ${names.join(', ')}`
   } catch {
     return null
   }

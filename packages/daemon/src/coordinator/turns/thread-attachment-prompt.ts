@@ -6,10 +6,22 @@ import {
   MAX_INLINE_TEXT_FILE_BYTES,
   MAX_INLINE_TEXT_TOTAL_BYTES
 } from '@cowoo/shared'
-import type { ResolvedFileAttachment } from '../../workspace/thread-attachments.js'
+import type {
+  ResolvedFileAttachment,
+  ResolvedFolderAttachment
+} from '../../workspace/thread-attachments.js'
+import {
+  inspectFolderForPrompt,
+  type PromptFolderInspection
+} from '../../workspace/thread-folder-attachments.js'
 
 const ATTACHED_FILE_CLOSE = '</attached_file>'
+const ATTACHED_FOLDER_CLOSE = '</attached_folder>'
 export const EMPTY_PROMPT_LEAD_IN = 'The user sent the attached file(s) without additional text.'
+export const EMPTY_FOLDER_PROMPT_LEAD_IN =
+  'The user sent the attached folder(s) without additional text.'
+export const EMPTY_MIXED_PROMPT_LEAD_IN =
+  'The user sent the attached file(s) and folder(s) without additional text.'
 
 export function escapeXmlAttr(value: string): string {
   return value
@@ -21,6 +33,10 @@ export function escapeXmlAttr(value: string): string {
 
 export function escapeAttachedFileBody(text: string): string {
   return text.replaceAll(ATTACHED_FILE_CLOSE, '&lt;/attached_file&gt;')
+}
+
+export function escapeAttachedFolderBody(text: string): string {
+  return text.replaceAll(ATTACHED_FOLDER_CLOSE, '&lt;/attached_folder&gt;')
 }
 
 /** Trim trailing incomplete UTF-8 sequence so TextDecoder(fatal) can succeed. */
@@ -99,15 +115,89 @@ export async function readAttachmentBytes(attachment: ResolvedFileAttachment): P
   }
 }
 
+function openFolderTag(
+  folder: ResolvedFolderAttachment,
+  extra: Record<string, string | number> = {}
+): string {
+  const attrs: Array<[string, string | number]> = [
+    ['id', folder.id],
+    ['name', folder.name],
+    ['path', folder.path],
+    ...Object.entries(extra)
+  ]
+  if (folder.sourceHint) attrs.push(['source_hint', folder.sourceHint])
+  return `<attached_folder ${attrs
+    .map(([key, value]) => `${key}="${escapeXmlAttr(String(value))}"`)
+    .join(' ')}>`
+}
+
+async function buildFolderBlock(
+  folder: ResolvedFolderAttachment,
+  inspectFolder: (folderPath: string) => Promise<PromptFolderInspection>
+): Promise<string> {
+  const inspection = await inspectFolder(folder.path)
+  if (!inspection.ok) {
+    const extra: Record<string, string | number> = { status: 'unavailable' }
+    if (folder.resolvedPath) extra['resolved_path'] = folder.resolvedPath
+    const body =
+      'Local folder reference attached by the user, but this directory is currently unavailable or unreadable on disk.'
+    return [
+      openFolderTag(folder, extra),
+      escapeAttachedFolderBody(body),
+      ATTACHED_FOLDER_CLOSE
+    ].join('\n')
+  }
+
+  const countAttr = inspection.entryCountTruncated
+    ? `${inspection.entryCount}+`
+    : String(inspection.entryCount)
+  const extra: Record<string, string | number> = { entry_count: countAttr }
+  if (inspection.entryCount === 0) extra['empty'] = 'true'
+  const resolvedPath = inspection.resolvedPath ?? folder.resolvedPath
+  if (resolvedPath) extra['resolved_path'] = resolvedPath
+
+  const lines: string[] = [
+    'Local folder reference attached by the user (not a mounted project workspace root). Use your local file/directory tools to inspect files inside this path on demand; avoid blindly recursing into huge directories.'
+  ]
+  if (inspection.entryCount === 0) {
+    lines.push('This directory is currently empty.')
+  } else if (inspection.sampleEntries.length > 0) {
+    lines.push(`Top-level entries (showing ${inspection.sampleEntries.length} of ${countAttr}):`)
+    for (const entry of inspection.sampleEntries) {
+      lines.push(`- ${entry}`)
+    }
+  }
+  return [
+    openFolderTag(folder, extra),
+    escapeAttachedFolderBody(lines.join('\n')),
+    ATTACHED_FOLDER_CLOSE
+  ].join('\n')
+}
+
+export interface AttachmentPromptContextOptions {
+  readonly readBytes?: (attachment: ResolvedFileAttachment) => Promise<Buffer>
+  readonly inspectFolder?: (folderPath: string) => Promise<PromptFolderInspection>
+}
+
 /**
- * Build Layer-1 attachment prompt XML for non-image file attachments.
+ * Build Layer-1 attachment prompt XML for non-image file and folder attachments.
  * Images stay on the multimodal path and are not included here.
  */
 export async function buildAttachmentPromptContext(
   fileAttachments: readonly ResolvedFileAttachment[],
-  readBytes: (attachment: ResolvedFileAttachment) => Promise<Buffer> = readAttachmentBytes
+  folderOrReadBytes?:
+    | readonly ResolvedFolderAttachment[]
+    | ((attachment: ResolvedFileAttachment) => Promise<Buffer>),
+  options?: AttachmentPromptContextOptions
 ): Promise<string> {
-  if (fileAttachments.length === 0) return ''
+  const folderAttachments = Array.isArray(folderOrReadBytes) ? folderOrReadBytes : []
+  const readBytes =
+    typeof folderOrReadBytes === 'function'
+      ? folderOrReadBytes
+      : (options?.readBytes ?? readAttachmentBytes)
+  const inspectFolder = options?.inspectFolder ?? inspectFolderForPrompt
+
+  if (fileAttachments.length === 0 && folderAttachments.length === 0) return ''
 
   let remainingInlineBytes = MAX_INLINE_TEXT_TOTAL_BYTES
   const blocks: string[] = []
@@ -162,6 +252,10 @@ export async function buildAttachmentPromptContext(
     )
   }
 
+  for (const folder of folderAttachments) {
+    blocks.push(await buildFolderBlock(folder, inspectFolder))
+  }
+
   return blocks.join('\n\n')
 }
 
@@ -170,12 +264,21 @@ export function composeTurnPromptParts(input: {
   readonly attachmentContext: string
   readonly prompt: string
   readonly hasFileAttachments: boolean
+  readonly hasFolderAttachments?: boolean
 }): string {
   const parts: string[] = []
   if (input.diffContext) parts.push(input.diffContext)
   if (input.attachmentContext) {
-    if (!input.prompt.trim() && input.hasFileAttachments) {
-      parts.push(`${EMPTY_PROMPT_LEAD_IN}\n\n${input.attachmentContext}`)
+    const hasFiles = input.hasFileAttachments
+    const hasFolders = Boolean(input.hasFolderAttachments)
+    if (!input.prompt.trim() && (hasFiles || hasFolders)) {
+      const leadIn =
+        hasFiles && hasFolders
+          ? EMPTY_MIXED_PROMPT_LEAD_IN
+          : hasFolders
+            ? EMPTY_FOLDER_PROMPT_LEAD_IN
+            : EMPTY_PROMPT_LEAD_IN
+      parts.push(`${leadIn}\n\n${input.attachmentContext}`)
     } else {
       parts.push(input.attachmentContext)
     }

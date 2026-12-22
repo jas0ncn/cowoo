@@ -197,4 +197,67 @@ describe('thread-attachment MCP tools', () => {
     expect(cowooSpec?.alwaysAutoApproveTools).not.toContain('handoff_to_agent')
     expect(browserSpec?.alwaysAutoApproveTools).toBeUndefined()
   })
+
+  it('lists folder attachments with local path and guides agents away from read/search on folders', async () => {
+    const { paths, cowooDb, memoryStore, caller, thread } = await createFixture()
+    const folderId = 'cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee'
+    const folderAttachment = {
+      id: folderId,
+      kind: 'folder' as const,
+      name: 'crash-logs',
+      path: '/Users/alice/Downloads/crash-logs',
+      entryCount: 4,
+      entryCountTruncated: false
+    }
+    cowooDb.db
+      .prepare(
+        `INSERT INTO messages (id, thread_id, sender_type, content, attachments_json, created_at)
+         VALUES (?, ?, 'user', '', ?, ?)`
+      )
+      .run('msg-folder-1', thread.id, JSON.stringify([folderAttachment]), Date.now())
+
+    const listed = await executeCowooMcpTool(
+      { db: cowooDb.db, paths, memoryStore },
+      caller,
+      COWOO_MCP_TOOL_NAMES.listThreadAttachments,
+      {}
+    )
+    expect(listed.isError).toBeFalsy()
+    const listPayload = JSON.parse(listed.content[0]!.text) as {
+      attachments: Array<{ id: string; kind: string; path: string; name: string }>
+    }
+    expect(listPayload.attachments).toEqual([
+      expect.objectContaining({
+        id: folderId,
+        kind: 'folder',
+        name: 'crash-logs',
+        path: '/Users/alice/Downloads/crash-logs'
+      })
+    ])
+
+    const readRes = await executeCowooMcpTool(
+      { db: cowooDb.db, paths, memoryStore },
+      caller,
+      COWOO_MCP_TOOL_NAMES.readThreadAttachment,
+      { attachment_id: folderId }
+    )
+    expect(readRes.isError).toBe(true)
+    const readErr = JSON.parse(readRes.content[0]!.text) as {
+      kind: string
+      path: string
+      message: string
+    }
+    expect(readErr.kind).toBe('folder')
+    expect(readErr.path).toBe('/Users/alice/Downloads/crash-logs')
+    expect(readErr.message).toContain('local file/directory tools')
+
+    const searchRes = await executeCowooMcpTool(
+      { db: cowooDb.db, paths, memoryStore },
+      caller,
+      COWOO_MCP_TOOL_NAMES.searchThreadAttachment,
+      { attachment_id: folderId, query: 'err' }
+    )
+    expect(searchRes.isError).toBe(true)
+    expect(searchRes.content[0]!.text).toContain('/Users/alice/Downloads/crash-logs')
+  })
 })

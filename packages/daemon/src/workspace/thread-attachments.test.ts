@@ -138,9 +138,27 @@ describe('thread-attachments', () => {
       expect(meta).toMatchObject({ id: text.id, size: 4 })
       expect(meta.path).toContain(join('t1', 'attachments'))
 
-      const resolved = resolveTurnAttachments(paths, 't1', [image, text])
+      const resolved = resolveTurnAttachments(paths, 't1', [
+        image,
+        text,
+        {
+          id: '11111111-2222-3333-4444-555555555555',
+          kind: 'folder',
+          name: 'logs',
+          path: '/Users/alice/logs',
+          entryCount: 3
+        }
+      ])
       expect(resolved.images).toHaveLength(1)
       expect(resolved.fileAttachments).toHaveLength(1)
+      expect(resolved.folderAttachments).toEqual([
+        {
+          id: '11111111-2222-3333-4444-555555555555',
+          name: 'logs',
+          path: '/Users/alice/logs',
+          entryCount: 3
+        }
+      ])
       expect(resolved.fileAttachments[0]?.path).toBe(
         join(threadAttachmentsDir(paths, 't1'), text.id)
       )

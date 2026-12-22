@@ -188,7 +188,7 @@ function normalizeMessageAttachments(raw: string | undefined): NonNullable<Messa
 
       return {
         ...record,
-        kind: record.kind === 'file' ? 'file' : 'image'
+        kind: record.kind === 'folder' ? 'folder' : record.kind === 'file' ? 'file' : 'image'
       } as NonNullable<Message['attachments']>[number]
     })
   } catch {
