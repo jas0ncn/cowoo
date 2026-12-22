@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDefaultEngineCliSettings } from '@cowoo/shared'
@@ -16,28 +16,36 @@ afterEach(() => {
 })
 
 describe('TRAE CLI App-Server model catalog and reasoning', () => {
-  it('loads traecli.toml and models_cache.json from TRAE_HOME', async () => {
+  it('loads $TRAE_HOME/cli/models_cache.json, respects backend_is_default, and supports max/xhigh efforts', async () => {
     const traeHome = await mkdtemp(join(tmpdir(), 'cowoo-trae-home-'))
     try {
+      await mkdir(join(traeHome, 'cli'), { recursive: true })
+      await writeFile(join(traeHome, 'traecli.toml'), '# default config without explicit model\n')
       await writeFile(
-        join(traeHome, 'traecli.toml'),
-        'model = "trae-pro"\nmodel_reasoning_effort = "high"\n'
-      )
-      await writeFile(
-        join(traeHome, 'models_cache.json'),
+        join(traeHome, 'cli', 'models_cache.json'),
         JSON.stringify({
           models: [
             {
-              slug: 'trae-pro',
-              display_name: 'TRAE Pro',
-              description: 'Deep reasoning model',
-              context_window: 200000,
+              slug: 'trae-standard',
+              description: 'Balanced model',
+              visibility: 'list',
+              context_window: 256000,
               supported_reasoning_levels: [
                 { effort: 'low' },
                 { effort: 'medium' },
-                { effort: 'high' }
+                { effort: 'high' },
+                { effort: 'max' },
+                { effort: 'xhigh' }
               ],
-              default_reasoning_level: 'medium'
+              default_reasoning_level: 'high',
+              business_metadata: { backend_is_default: true }
+            },
+            {
+              slug: 'trae-fast',
+              display_name: 'TRAE Fast',
+              visibility: 'list',
+              supported_reasoning_levels: [],
+              business_metadata: { backend_is_default: false }
             },
             {
               slug: 'hidden-model',
@@ -47,42 +55,86 @@ describe('TRAE CLI App-Server model catalog and reasoning', () => {
         })
       )
       vi.stubEnv('TRAE_HOME', traeHome)
+      vi.stubEnv('TRAECLI_HOME', '')
 
       const catalog = loadTraeModelCatalog()
       expect(catalog).toEqual({
         engine: 'trae',
-        defaultModel: 'trae-pro',
+        defaultModel: 'trae-standard',
         models: [
           {
-            id: 'trae-pro',
-            label: 'TRAE Pro',
-            description: 'Deep reasoning model',
-            contextWindow: 200000,
-            reasoningLevels: ['low', 'medium', 'high'],
+            id: 'trae-standard',
+            label: 'trae-standard',
+            description: 'Balanced model',
+            contextWindow: 256000,
+            reasoningLevels: ['low', 'medium', 'high', 'max', 'xhigh'],
             defaultReasoning: 'high'
+          },
+          {
+            id: 'trae-fast',
+            label: 'TRAE Fast'
           }
         ]
       })
 
-      expect(resolveTraeReasoning(null, [{ model: 'trae-pro', effort: 'medium' }])).toEqual({
-        model: 'trae-pro',
-        effort: 'medium'
+      expect(resolveTraeReasoning(null, [{ model: 'trae-standard', effort: 'max' }])).toEqual({
+        model: 'trae-standard',
+        effort: 'max'
+      })
+      expect(resolveTraeReasoning(null, [{ model: 'trae-standard', effort: 'xhigh' }])).toEqual({
+        model: 'trae-standard',
+        effort: 'xhigh'
       })
       expect(
-        resolveTraeReasoning('trae-pro', [{ model: 'trae-pro', effort: 'unsupported' }])
+        resolveTraeReasoning('trae-standard', [{ model: 'trae-standard', effort: 'unsupported' }])
       ).toEqual({
-        model: 'trae-pro'
+        model: 'trae-standard'
       })
     } finally {
       await rm(traeHome, { recursive: true, force: true })
     }
   })
 
-  it('refreshes paginated models via app-server, caches reasoning levels, and guides unauthenticated users', async () => {
+  it('prefers $TRAECLI_HOME/models_cache.json over $TRAE_HOME/cli and $TRAE_HOME fallbacks', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cowoo-trae-precedence-'))
+    const traeHome = join(root, 'trae-home')
+    const cliHome = join(root, 'traecli-home')
+    try {
+      await mkdir(join(traeHome, 'cli'), { recursive: true })
+      await mkdir(cliHome, { recursive: true })
+      await writeFile(
+        join(traeHome, 'models_cache.json'),
+        JSON.stringify({ models: [{ slug: 'legacy-root', visibility: 'list' }] })
+      )
+      await writeFile(
+        join(traeHome, 'cli', 'models_cache.json'),
+        JSON.stringify({ models: [{ slug: 'cli-subdir', visibility: 'list' }] })
+      )
+      await writeFile(
+        join(cliHome, 'models_cache.json'),
+        JSON.stringify({ models: [{ slug: 'cli-env-override', visibility: 'list' }] })
+      )
+
+      vi.stubEnv('TRAE_HOME', traeHome)
+      vi.stubEnv('TRAECLI_HOME', cliHome)
+      expect(loadTraeModelCatalog().models.map((m) => m.id)).toEqual(['cli-env-override'])
+
+      vi.stubEnv('TRAECLI_HOME', '')
+      expect(loadTraeModelCatalog().models.map((m) => m.id)).toEqual(['cli-subdir'])
+
+      await rm(join(traeHome, 'cli', 'models_cache.json'))
+      expect(loadTraeModelCatalog().models.map((m) => m.id)).toEqual(['legacy-root'])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('refreshes paginated models via app-server, supports backend_is_default & max effort, and guides unauthenticated users', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'cowoo-trae-refresh-'))
     const emptyHome = join(dir, 'empty-trae-home')
     const executable = join(dir, 'traecli.mjs')
     vi.stubEnv('TRAE_HOME', emptyHome)
+    vi.stubEnv('TRAECLI_HOME', '')
     try {
       await writeFile(
         executable,
@@ -113,6 +165,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       ? {
           data: [
             {
+              id: 'internal-id-2',
               model: 'trae-fast',
               displayName: 'TRAE Fast',
               description: 'Fast mode',
@@ -122,7 +175,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
               defaultReasoningEffort: 'low'
             },
             {
-              model: 'internal-hidden',
+              id: 'internal-id-3',
+              model: 'hidden-entry',
               displayName: 'Hidden',
               hidden: true,
               isDefault: false,
@@ -135,15 +189,19 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       : {
           data: [
             {
+              id: 'internal-id-1',
               model: 'trae-pro',
               displayName: 'TRAE Pro',
               description: 'Flagship',
+              contextWindow: 256000,
               hidden: false,
-              isDefault: true,
+              isDefault: false,
+              businessMetadata: { backend_is_default: true },
               supportedReasoningEfforts: [
                 { reasoningEffort: 'low' },
                 { reasoningEffort: 'medium' },
-                { reasoningEffort: 'high' }
+                { reasoningEffort: 'high' },
+                { reasoningEffort: 'max' }
               ],
               defaultReasoningEffort: 'medium'
             }
@@ -184,7 +242,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
             id: 'trae-pro',
             label: 'TRAE Pro',
             description: 'Flagship',
-            reasoningLevels: ['low', 'medium', 'high'],
+            contextWindow: 256000,
+            reasoningLevels: ['low', 'medium', 'high', 'max'],
             defaultReasoning: 'medium'
           },
           {
@@ -197,10 +256,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
         ]
       })
 
-      // Cached refreshed catalog backs resolveTraeReasoning even without ~/.trae/models_cache.json.
-      expect(resolveTraeReasoning(null, [{ model: 'trae-pro', effort: 'high' }])).toEqual({
+      expect(resolveTraeReasoning(null, [{ model: 'trae-pro', effort: 'max' }])).toEqual({
         model: 'trae-pro',
-        effort: 'high'
+        effort: 'max'
       })
     } finally {
       await rm(dir, { recursive: true, force: true, maxRetries: 5 })
