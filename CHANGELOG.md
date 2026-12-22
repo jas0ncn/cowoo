@@ -2,6 +2,60 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.17.1] - 2026-12-22
+
+Changes since `v0.17.0`:
+
+### Features
+
+- **daemon:** unify agent thread creation REST route and project subdirs policy (bcbde30)
+- **daemon:** support local subdirectory binding in agent thread creation (1f5da4c)
+- **cli:** add thread create subdir flags, project subdirs command, and verb help (0898bf2)
+- **agent-engine:** reuse Claude SDK queries with per-turn streams and approvals (0b9f3fc)
+- **agent-engine:** retain Codex app-server threads and isolate turn events (ff01b32)
+- **agent-engine:** reuse OpenCode ACP connections across turns (7f46f99)
+- **agent-engine:** keep Pi RPC sessions alive and refresh turn context (8f3bf46)
+- **daemon:** lease idle engine processes by thread and agent (bbd4062)
+- **daemon:** bind session credentials to active turn grants (271dd26)
+- **desktop:** add WeChat connector settings, QR onboarding, origin badge, and 9-locale i18n (3ca2ef4)
+- **daemon:** add WeChat connector persistence, routing, outbound safety, and routes (15086c4)
+- **connector,shared:** add WeChat iLink protocol client, QR login, media crypto, and shared schemas (b432ee2)
+- hand off agent sessions across engines and show engine and model changes (c3cb192)
+- add live agent eyes reaction on user messages (2059937)
+
+### Bug Fixes
+
+- **agent-engine:** keep Claude stream fragments bound to their originating turn (87d1043)
+- **daemon:** refresh engine launch settings when acquiring a turn session (c76ee49)
+- **agent-engine:** filter stale Claude frames before normalizing turn events (a12aff6)
+- **daemon:** keep engine sessions warm when task titles change (953e5fc)
+- **daemon:** isolate Feishu collaborator processes by stable sender identity (ac2c963)
+- **agent-engine:** gate reused Codex events on the confirmed turn ID (dc1dcd6)
+- **agent-engine:** ignore Claude results belonging to earlier turns (b9cd741)
+- **daemon:** retire cached processes before engine updates and removal (77f06bb)
+- **daemon:** acquire sessions after turn preparation and preserve ownership on abort (09cc784)
+- revoke failed sessions and verify cross-turn authorization (a9ca301)
+- **desktop:** hide unreplied completed turns from timeline (9831c53)
+
+### Refactors
+
+- separate engine launch from active turn handling (ac2e300)
+
+### Documentation
+
+- document agent local subdirectory thread creation and project subdirs (9433cdd)
+- document WeChat remote connector protocol, persistence, and routing (4014ec3)
+- list all supported locale catalogs in AGENTS.md (7fb667d)
+
+### Tests
+
+- wait for Lead publication and allow for CLI startup in integration tests (06deb4a)
+- **daemon:** wait for async attachment cleanup in archive test (04dd702)
+
+### Chores
+
+- merge origin/main into engine session reuse changes (1a2ff39)
+
 ## [v0.17.0] - 2026-12-18
 
 Changes since `v0.16.6`:
