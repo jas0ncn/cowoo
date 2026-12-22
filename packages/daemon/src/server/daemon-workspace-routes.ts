@@ -65,7 +65,7 @@ export function registerWorkspaceRoutes(
   })
 
   app.get('/api/projects/:projectId/subdirectories', async (c) => {
-    const project = repository.getProjectById(c.req.param('projectId'))
+    const project = repository.getProjectById(resolveProjectIdParam(c))
     if (!project) return c.json({ error: 'Project not found' }, 404)
     const rootRepo = project.repos[0]
     if (!rootRepo) return c.json({ error: 'Project has no linked folder.' }, 400)

@@ -159,6 +159,7 @@ export async function handleBridgeToolCall(
           token: input.token,
           mode: 'agent_turn'
         },
+        defaultIdempotencyKey: input.idempotencyKey,
         fetchImpl
       }
     )

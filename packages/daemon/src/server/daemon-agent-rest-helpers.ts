@@ -1,6 +1,8 @@
 import type { DaemonWsEvent } from '@cowoo/shared'
 import type { Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { DatabaseSync } from 'node:sqlite'
+import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { AgentSkillStore } from '../agents/agent-skill-store.js'
@@ -25,6 +27,7 @@ export interface DaemonAgentRestDeps {
   readonly db: DatabaseSync
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
+  readonly artifactService?: ThreadArtifactService
   readonly memoryStore: AgentMemoryStore
   readonly growthStore?: AgentGrowthStore
   readonly domainMapStore?: ProjectDomainMapStore
@@ -82,6 +85,7 @@ export function buildExecutorDeps(deps: DaemonAgentRestDeps): CowooMcpExecutorDe
     onAutomationDeleted: (automationId) => broadcast({ kind: 'automation_deleted', automationId }),
     sessionContextService: deps.sessionContextService,
     repository,
+    artifactService: deps.artifactService,
     getActiveTurnOrigin: deps.getActiveTurnOrigin,
     getActiveTurnTrigger: deps.getActiveTurnTrigger,
     listWorkingAgents: deps.listWorkingAgents,
@@ -135,8 +139,11 @@ export function requireAgentTurnCaller(
   }
 }
 
-function classifyToolErrorStatus(message: string): 400 | 403 | 404 {
+function classifyToolErrorStatus(message: string): 400 | 403 | 404 | 409 {
   const lower = message.toLowerCase()
+  if (lower.includes('archived')) {
+    return 409
+  }
   if (
     lower.includes('only the current project') ||
     lower.includes('unavailable to this agent') ||
@@ -155,15 +162,19 @@ function classifyToolErrorStatus(message: string): 400 | 403 | 404 {
   return 400
 }
 
-export function toolResultToJsonResponse(c: Context, result: CowooMcpToolResult): Response {
+export function toolResultToJsonResponse(
+  c: Context,
+  result: CowooMcpToolResult,
+  successStatus: ContentfulStatusCode = 200
+): Response {
   const text = result.content.map((item) => item.text).join('\n')
   if (result.isError) {
     return c.json({ error: text }, classifyToolErrorStatus(text))
   }
   try {
-    return c.json(JSON.parse(text))
+    return c.json(JSON.parse(text), successStatus)
   } catch {
-    return c.json({ text })
+    return c.json({ text }, successStatus)
   }
 }
 

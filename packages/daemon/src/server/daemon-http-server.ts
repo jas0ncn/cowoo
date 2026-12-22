@@ -253,6 +253,19 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
         ({ engine, available }) => available && engineSettingsStore.get(engine).enabled
       )?.engine ?? 'claude'
   })
+  const agentRestDeps = {
+    ...buildMcpTurnHooks(turnRunner),
+    ...sharedRuntimeDeps,
+    ...growth.mcpDeps,
+    artifactService,
+    automationStore,
+    connectorManager,
+    requestLocalApproval: (params: Parameters<typeof turnRunner.requestLocalApproval>[0]) =>
+      turnRunner.requestLocalApproval(params),
+    browserStore,
+    browserBridge,
+    sessionContextService
+  }
   registerHiddenThreadGuard(app, database.db)
   registerArtifactRoutes(app, repository, artifactService)
   registerDiscussionRoutes(app, { db: database.db, repository, turnRunner })
@@ -265,6 +278,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     connectorManager,
     distillationCoordinator: growth.distillationCoordinator,
     sessionContextService,
+    agentRestDeps,
     log: options.log,
     broadcast
   })
@@ -276,18 +290,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     liveWatcher: sessionLiveWatcher,
     settingsStore: externalSessionSettingsStore
   })
-  const agentRestDeps = {
-    ...buildMcpTurnHooks(turnRunner),
-    ...sharedRuntimeDeps,
-    ...growth.mcpDeps,
-    automationStore,
-    connectorManager,
-    requestLocalApproval: (params: Parameters<typeof turnRunner.requestLocalApproval>[0]) =>
-      turnRunner.requestLocalApproval(params),
-    browserStore,
-    browserBridge,
-    sessionContextService
-  }
   registerAgentRestRoutes(app, agentRestDeps)
 
   const server = serve({
