@@ -129,4 +129,10 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
       );`)
     db.prepare('INSERT INTO schema_migrations VALUES (58, ?)').run(Date.now())
   })
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=59').get()) return
+    db.exec(`ALTER TABLE woo_preferences ADD COLUMN look_back_state TEXT NOT NULL DEFAULT 'idle';
+ UPDATE woo_preferences SET look_back_state='completed' WHERE is_woo_look_back=1;`)
+    db.prepare('INSERT INTO schema_migrations VALUES (59, ?)').run(Date.now())
+  })
 }

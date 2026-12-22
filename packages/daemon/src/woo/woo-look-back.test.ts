@@ -5,7 +5,7 @@ import { buildMemoryContext } from '../memory/memory-context-builder.js'
 import { registerWooPreferences } from '../server/daemon-woo-preferences.js'
 import { CandidateObservations } from './candidate-observations.js'
 import { WooMemoryLearning } from './woo-memory-learning.js'
-import { initializeWoo, lookBackChoice } from './woo-look-back.js'
+import { WooLookBack, lookBackChoice } from './woo-look-back.js'
 
 let f: ReturnType<typeof memoryFixture>
 let observations: CandidateObservations
@@ -22,8 +22,15 @@ afterEach(() => f.database.close())
 
 it('keeps opt-out across startup retries without reading thread evidence', async () => {
   const app = new Hono()
-  registerWooPreferences(app, f.db, undefined, observations)
-  const review = vi.spyOn(observations, 'review')
+  const review = vi.fn()
+  const job = new WooLookBack(
+    f.db,
+    f.store,
+    { readIdentity: review },
+    () => review,
+    () => {}
+  )
+  registerWooPreferences(app, f.db, undefined, job)
   const submit = (enabled: unknown) =>
     app.request('/api/woo/look-back', {
       method: 'POST',
@@ -57,19 +64,50 @@ it('uses only related visible owner messages and retries without activating infe
     ).run(
       'm' + i,
       't' + i,
-      i === 4 ? 'global' : 'local',
-      i < 3 ? 'I prefer short reviews' : 'I like long reviews',
-      i === 5 ? '{"senderTrustTier":"collaborator"}' : null
+      'local',
+      [
+        '@Local Keep feedback brief',
+        '<mention>@Local</mention> Summarize the review',
+        'I prefer short reviews'
+      ][i] ?? 'I like long reviews',
+      i >= 4 ? '{"senderTrustTier":"collaborator"}' : null
     )
   }
-  const review = vi.spyOn(observations, 'review').mockImplementationOnce(() => {
-    throw Error('interrupted')
-  })
-  await expect(initializeWoo(db, observations, true, roles)).rejects.toThrow('interrupted')
-  expect(lookBackChoice(db)).toBeNull()
-  expect(await initializeWoo(db, observations, true, roles)).toBe(true)
-  expect(await initializeWoo(db, observations, false)).toBe(true)
-  expect(review).toHaveBeenCalledTimes(2)
+  const run = vi
+    .fn()
+    .mockRejectedValueOnce(Error('interrupted'))
+    .mockResolvedValueOnce({ threads: [0, 1, 2, 3, 4], notes: [] })
+    .mockResolvedValueOnce({ patterns: [{ text: 'I prefer short reviews', sources: [0, 1, 2] }] })
+  const job = new WooLookBack(
+    db,
+    store,
+    roles,
+    () => run,
+    () => {}
+  )
+  expect(job.choose(true)).toBe(true)
+  expect(job.status()).toBe('running')
+  expect(run).not.toHaveBeenCalled()
+  job.start()
+  await vi.waitFor(() => expect(job.status()).toBe('failed'))
+  job.start(true)
+  await vi.waitFor(() => expect(job.status()).toBe('completed'))
+  expect(run).toHaveBeenCalledTimes(3)
+  expect(run.mock.calls[1]![0]).toContain('Release planning')
+  expect(run.mock.calls[1]![0]).not.toContain('short reviews')
+  expect(run.mock.calls[2]![0]).not.toContain('long reviews')
+  expect(run.mock.calls[2]![0]).not.toContain('@Local')
+  expect(run.mock.calls[2]![0]).toContain('Keep feedback brief')
+  expect(run.mock.calls[2]![0]).toContain('Summarize the review')
+  expect(
+    new WooLookBack(
+      db,
+      store,
+      roles,
+      () => run,
+      () => {}
+    ).choose(true)
+  ).toBe(true)
   expect(store.list(desktop, { status: 'candidate' }).items).toHaveLength(1)
   expect(observations.suggestions(5, 0).items[0]?.content).toBe('I prefer short reviews')
   expect(store.list(desktop).items).toHaveLength(0)
@@ -103,7 +141,20 @@ it('recalls a shared historical note only while its original grant and revision 
       now: 100
     })
   expect((await build()).section).toBeNull()
-  await initializeWoo(db, observations, true)
+  const run = vi.fn(async (prompt: string) => {
+    expect(prompt).not.toContain('five options')
+    return { notes: [0], threads: [] }
+  })
+  const review = new WooLookBack(
+    db,
+    store,
+    { readIdentity: async () => '' },
+    () => run,
+    () => {}
+  )
+  review.choose(true)
+  await vi.waitFor(() => expect(review.status()).toBe('completed'))
+  expect(run).toHaveBeenCalledTimes(1)
   const result = await build()
   expect(result.section).toContain('backup plan')
   expect(result.section).not.toContain('five options')
@@ -122,12 +173,54 @@ it('recalls a shared historical note only while its original grant and revision 
   expect((await build()).section).toBeNull()
 })
 
-it('honors a decline while identity reads are pending and skips all future reads', async () => {
-  const roles = { readIdentity: vi.fn(async () => 'Design') }
-  const pending = initializeWoo(f.db, observations, true, roles)
-  expect(await initializeWoo(f.db, observations, false)).toBe(false)
-  expect(await pending).toBe(false)
-  roles.readIdentity.mockClear()
-  expect(await initializeWoo(f.db, observations, true, roles)).toBe(false)
-  expect(roles.readIdentity).not.toHaveBeenCalled()
+it('resumes interrupted reviews once and ignores late results after shutdown', async () => {
+  f.db.exec(
+    "INSERT INTO threads(id,project_id,title,created_at,updated_at) VALUES('x','a','Launch',1,1); INSERT INTO messages(id,thread_id,sender_type,created_at,content) VALUES('m','x','user',10,'A draft')"
+  )
+  const deferred = Promise.withResolvers<unknown>()
+  const roles = { readIdentity: async () => '' }
+  const first = vi.fn(() => deferred.promise)
+  const job = new WooLookBack(
+    f.db,
+    f.store,
+    roles,
+    () => first,
+    () => {}
+  )
+  job.choose(true)
+  await vi.waitFor(() => expect(first).toHaveBeenCalledOnce())
+  job.stop()
+  const run = vi.fn(async () => ({ notes: [], threads: [] }))
+  const resumed = new WooLookBack(
+    f.db,
+    f.store,
+    roles,
+    () => run,
+    () => {}
+  )
+  resumed.start()
+  resumed.start()
+  deferred.resolve({ threads: [0], notes: [] })
+  await vi.waitFor(() => expect(resumed.status()).toBe('completed'))
+  expect(run).toHaveBeenCalledOnce()
+  resumed.start()
+  expect(resumed.status()).toBe('completed')
+})
+
+it('waits for an engine and completes an empty workspace without a model call', async () => {
+  const run = vi.fn()
+  let ready = false
+  const job = new WooLookBack(
+    f.db,
+    f.store,
+    { readIdentity: async () => '' },
+    () => (ready ? run : undefined),
+    () => {}
+  )
+  job.choose(true)
+  expect(job.status()).toBe('pending')
+  ready = true
+  job.start()
+  await vi.waitFor(() => expect(job.status()).toBe('completed'))
+  expect(run).not.toHaveBeenCalled()
 })

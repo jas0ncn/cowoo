@@ -1,3 +1,6 @@
+import { WooLookBack } from '../woo/woo-look-back.js'
+import { reviewModel, type ReviewEngineDeps } from '../woo/woo-look-back-engine.js'
+import type { MemoryStore } from '../memory/memory-store.js'
 import type { CandidateObservations } from '../woo/candidate-observations.js'
 import { registerPlanRoutes } from './daemon-woo-plan-routes.js'
 import { PlanStore } from '../woo/planner/plan-store.js'
@@ -28,7 +31,8 @@ import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { WooSettingsStore } from '../settings/woo-settings-store.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 
-interface DaemonWooRuntimeDeps {
+interface DaemonWooRuntimeDeps extends ReviewEngineDeps {
+  readonly memoryReader: MemoryStore
   readonly db: DatabaseSync
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
@@ -50,9 +54,23 @@ export async function createDaemonWooRuntime({
   observations,
   wooSettingsStore,
   engineSettingsStore,
+  memoryReader,
+  acquireEngineUse,
+  resolveNodeExecutable,
   broadcast,
   getConnectorManager
 }: DaemonWooRuntimeDeps) {
+  const review = new WooLookBack(
+    db,
+    memoryReader,
+    memoryStore,
+    () =>
+      reviewModel(
+        { engineSettingsStore, acquireEngineUse, resolveNodeExecutable },
+        wooSettingsStore.get()
+      ),
+    () => broadcast({ kind: 'memories_changed' })
+  )
   const wooDirectDelivery = new DaemonWooDirectDelivery(db, getConnectorManager)
   const privateInquiryStore = new PrivateInquiryStore(db)
   const privateInquiries = new PrivateInquiryService({
@@ -163,18 +181,13 @@ export async function createDaemonWooRuntime({
       onPublicDeliveriesCommitted
     },
     registerRoutes(app: Hono): void {
-      registerWooPreferences(
-        app,
-        db,
-        () => broadcast({ kind: 'memories_changed' }),
-        observations,
-        memoryStore
-      )
+      registerWooPreferences(app, db, () => broadcast({ kind: 'memories_changed' }), review)
       registerWooSettingsRoutes(
         app,
         wooSettingsStore,
         engineSettingsStore,
         () => {
+          review.start()
           wooSession.drain()
           followUpService.reschedule()
         },
@@ -194,6 +207,7 @@ export async function createDaemonWooRuntime({
     },
     recoverDispatches: () => recoverWooWorkDispatches(db),
     start() {
+      review.start()
       wooSession.recover()
       privateInquiries.recover()
       briefings.start()
@@ -203,6 +217,7 @@ export async function createDaemonWooRuntime({
     deliver: () => wooDirectDelivery.deliver(),
     stopDelivery: () => wooDirectDelivery.stop(),
     stop() {
+      review.stop()
       briefings.stop()
       reminders.stop()
       followUpService.stop()

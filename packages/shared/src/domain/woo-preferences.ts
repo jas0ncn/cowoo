@@ -26,3 +26,5 @@ export const UpdateWooPreferencesSchema = WooPreferenceSnapshotSchema.omit({
   lookBack: true
 })
 export const WooLookBackSchema = z.strictObject({ enabled: z.boolean() })
+export const WooReviewStatusSchema = z.enum(['idle', 'pending', 'running', 'completed', 'failed'])
+export type WooReviewStatus = z.infer<typeof WooReviewStatusSchema>

@@ -353,3 +353,66 @@ it('lets a local Lead escalate once through the bundled CLI without publishing t
     expect(run).toHaveBeenCalledTimes(2)
   })
 }, 15000)
+
+it('keeps chat responsive during the one-time private model review', async () => {
+  await withRunningDaemon(async (harness) => {
+    const { request, waitForMessage, history } = harness
+    const { project, manager } = await createProject(harness, 'Launch')
+    const { thread } = await request(
+      '/api/projects/' + project.id + '/threads',
+      'POST',
+      { title: 'Review milestones' },
+      201
+    )
+    const messages = '/api/threads/' + thread.id + '/messages'
+    const path = '/api/woo/look-back'
+    const pending = Promise.withResolvers<void>()
+    const run = scriptAcceptanceEngine(
+      async function* (input) {
+        await tool(input, 'send_message', { text: 'Ready.' })
+        yield { type: 'turn_complete' }
+      },
+      async function* (input) {
+        expect(input.prompt).toContain('Review milestones')
+        expect(input.prompt).not.toContain('Read this later')
+        expect(input.mcpServers).toBeUndefined()
+        expect(input.resumeHandle).toBeUndefined()
+        expect(input.permissionMode).toBe('ask')
+        expect(input.model).toBe('test-review-model')
+        await pending.promise
+        yield { type: 'message_delta', text: '{"threads":[],"notes":[]}' }
+        yield { type: 'turn_complete' }
+      },
+      async function* (input) {
+        expect(input.prompt).toContain('Can we chat?')
+        yield { type: 'message_delta', text: 'Of course.' }
+        yield { type: 'turn_complete' }
+      }
+    )
+    await request(
+      messages,
+      'POST',
+      { targetAgentId: manager.id, content: '@Lead Read this later.' },
+      201
+    )
+    await waitForMessage(messages, 'Ready.')
+    const { settings } = await request('/api/settings/woo')
+    await request('/api/settings/woo', 'PUT', { ...settings, model: 'test-review-model' })
+    try {
+      expect(await request(path, 'POST', { enabled: true })).toEqual({ enabled: true })
+      await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2))
+      await request(path, 'POST', { enabled: true })
+      expect(await request(path)).toBe('running')
+      await request(wooMessagesPath, 'POST', { content: 'Can we chat?' }, 201)
+      await waitForMessage(wooMessagesPath, 'Of course.')
+    } finally {
+      pending.resolve()
+    }
+    await vi.waitFor(async () => expect(await request(path)).toBe('completed'))
+    expect(run).toHaveBeenCalledTimes(3)
+    expect((await history(wooMessagesPath)).map((m) => m.content)).toEqual([
+      'Can we chat?',
+      'Of course.'
+    ])
+  })
+}, 15000)
