@@ -260,3 +260,48 @@ it('refuses to start a turn when the server forks past the checkpoint', async ()
   expect(events.at(-1)?.type).toBe('error')
   expect(request.mock.calls.map(([method]) => method)).not.toContain('turn/start')
 })
+
+it('reuses the opened Codex thread and ignores late events from the previous turn', async () => {
+  const adapter = new CodexAppServerAdapter()
+  const session = { invalidate: vi.fn() }
+  request.mockClear()
+  onTurn.mockImplementationOnce(async () => {})
+  await Array.fromAsync(adapter.runTurn({ ...turnInput, session }))
+  onTurn.mockImplementationOnce(async ({ onNotification }) => {
+    onNotification('turn/completed', {
+      threadId: 'session',
+      turn: { id: 'new-turn', status: 'completed' }
+    })
+    onNotification('turn/started', { threadId: 'session', turn: { id: 'second' } })
+    onNotification('item/agentMessage/delta', {
+      threadId: 'session',
+      turnId: 'new-turn',
+      delta: 'stale'
+    })
+    onNotification('item/agentMessage/delta', {
+      threadId: 'session',
+      turnId: 'second',
+      delta: 'fresh'
+    })
+    onNotification('turn/completed', {
+      threadId: 'session',
+      turn: { id: 'second', status: 'completed' }
+    })
+  })
+  const events = await Array.fromAsync(
+    adapter.runTurn({
+      ...turnInput,
+      session,
+      turnKey: 'next',
+      resumeHandle: { engine: 'codex', transport: 'codex-app-server', nativeSessionId: 'session' }
+    })
+  )
+  expect(events.filter((e) => e.type === 'message_delta').map((e) => e.text)).toEqual(['fresh'])
+  expect(events.at(-1)).toMatchObject({ type: 'turn_complete', nativeTurnId: 'second' })
+  expect(request.mock.calls.map((c) => c[0])).toEqual([
+    'initialize',
+    'thread/start',
+    'turn/start',
+    'turn/start'
+  ])
+})
