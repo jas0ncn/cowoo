@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { UnsupportedReasoningError } from '@cowoo/agent-engine'
 import { WooSettingsSchema, sameWooDirectOwner, type WooDirectOwner } from '@cowoo/shared'
 import type { Hono } from 'hono'
@@ -9,7 +10,7 @@ export function registerWooSettingsRoutes(
   app: Hono,
   store: WooSettingsStore,
   engines: EngineSettingsStore,
-  onRuntimeChanged?: () => void,
+  onRuntimeChanged?: (engineChanged: boolean) => void,
   canSelectFeishuOwner?: (owner: WooDirectOwner) => boolean
 ): void {
   app.get('/api/settings/woo', (c) => c.json({ settings: store.get() }))
@@ -24,7 +25,8 @@ export function registerWooSettingsRoutes(
       return c.json({ error: 'The selected engine is disabled or unknown.' }, 400)
     }
     const owner = parsed.data.feishuOwner
-    const previousOwner = store.get().feishuOwner
+    const previous = store.get()
+    const previousOwner = previous.feishuOwner
     if (
       owner &&
       !(previousOwner && sameWooDirectOwner(previousOwner, owner)) &&
@@ -37,7 +39,12 @@ export function registerWooSettingsRoutes(
     }
     try {
       const settings = await store.replace(parsed.data)
-      onRuntimeChanged?.()
+      onRuntimeChanged?.(
+        previous.engine !== settings.engine ||
+          previous.model !== settings.model ||
+          previous.permissionMode !== settings.permissionMode ||
+          !isDeepStrictEqual(previous.reasoning, settings.reasoning)
+      )
       return c.json({ settings })
     } catch (error) {
       if (error instanceof InvalidWooSettingsError || error instanceof UnsupportedReasoningError) {

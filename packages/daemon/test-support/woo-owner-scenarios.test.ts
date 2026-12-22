@@ -416,3 +416,32 @@ it('keeps chat responsive during the one-time private model review', async () =>
     ])
   })
 }, 15000)
+
+it('keeps Woo warm across owner messages with fresh time and active-turn credentials', async () => {
+  const close = vi.fn()
+  await withRunningDaemon(async ({ request, waitForMessage }) => {
+    const inputs: AgentTurnInput[] = []
+    async function* respond(input: AgentTurnInput) {
+      inputs.push(input)
+      if (input.session) input.session.resource ??= { close }
+      yield { type: 'session_init' as const, nativeSessionId: 'owner-session' }
+      yield { type: 'message_delta' as const, text: 'Reply ' + inputs.length }
+      yield { type: 'turn_complete' as const }
+    }
+    scriptAcceptanceEngine(respond, respond)
+    for (const n of [1, 2]) {
+      await request(wooMessagesPath, 'POST', { content: 'Hello ' + n }, 201)
+      await waitForMessage(wooMessagesPath, 'Reply ' + n)
+    }
+    const [first, second] = inputs
+    expect(first!.session).toBeDefined()
+    expect(second!.resumeHandle?.nativeSessionId).toBe('owner-session')
+    expect(second!.systemContext).toBe(first!.systemContext)
+    expect(second!.session).toBe(first!.session)
+    expect(second!.prompt.match(/Unix milliseconds: (\d+)/)?.[1]).not.toBe(
+      first!.prompt.match(/Unix milliseconds: (\d+)/)?.[1]
+    )
+    expect(close).not.toHaveBeenCalled()
+  })
+  expect(close).toHaveBeenCalledOnce()
+})

@@ -186,7 +186,8 @@ export async function createDaemonWooRuntime({
         app,
         wooSettingsStore,
         engineSettingsStore,
-        () => {
+        (engineChanged) => {
+          if (engineChanged) void runner.closeIdleSessions({ threadId: WOO_THREAD_ID })
           review.start()
           wooSession.drain()
           followUpService.reschedule()

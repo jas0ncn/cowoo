@@ -1,3 +1,4 @@
+import { WOO_AGENT_ID, WOO_THREAD_ID } from '@cowoo/shared'
 import { createHash } from 'node:crypto'
 import type { AgentTurnInput, EngineSession } from '@cowoo/agent-engine'
 import type { TurnCredentials, TurnGrant } from '../../auth/turn-credentials.js'
@@ -13,6 +14,7 @@ interface Entry extends EngineSession {
   credentials: ReturnType<TurnCredentials['createSession']>
   nativeId?: string
   timer?: ReturnType<typeof setTimeout>
+  readonly resident: boolean
   invalid: boolean
 }
 
@@ -84,6 +86,7 @@ export class ThreadEngineSessions {
       engine: input.engine,
       threadId,
       fingerprint: signature,
+      resident: threadId === WOO_THREAD_ID && agentId === WOO_AGENT_ID && !grant.origin,
       invalid: false,
       credentials: credentials.createSession(grant.caller),
       invalidate: () => {
@@ -111,13 +114,12 @@ export class ThreadEngineSessions {
     const previous = this.idle.get(entry.key)
     if (previous) void this.dispose(previous)
     entry.nativeId = nativeId
-    entry.timer = setTimeout(() => void this.dispose(entry), IDLE_TIMEOUT).unref()
+    if (!entry.resident)
+      entry.timer = setTimeout(() => void this.dispose(entry), IDLE_TIMEOUT).unref()
     this.idle.set(entry.key, entry)
 
-    if (this.idle.size > MAX_IDLE) {
-      const oldest = this.idle.values().next().value
-      if (oldest) void this.dispose(oldest)
-    }
+    const expiring = [...this.idle.values()].filter((item) => !item.resident)
+    if (expiring.length > MAX_IDLE) void this.dispose(expiring[0]!)
   }
 
   async clear(filter: { threadId?: string; engine?: AgentTurnInput['engine'] } = {}) {
