@@ -1,3 +1,5 @@
+import { WooLookBackChoice } from './WooLookBackChoice'
+import { WooWizardHeader } from './WooWizardHeader'
 import { cn } from '@/lib/class-names'
 import type { WooSettings, DaemonRuntimeInfo, WooPreferenceSnapshot } from '@cowoo/shared'
 import { ArrowRight } from 'lucide-react'
@@ -15,7 +17,7 @@ import { WooEntrance } from './WooEntrance'
 import { WooEnginePicker } from './WooEnginePicker'
 import { preferencePages, WooPreferenceField } from './WooPreferenceFields'
 import { enabledEngines, chooseWooRuntime } from './woo-models'
-import { loadSetup, runtimePath, savePreferences } from './woo-preference-client'
+import { loadSetup, runtimePath, saveLookBack, savePreferences } from './woo-preference-client'
 
 export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
   const { t } = useTranslation()
@@ -25,6 +27,7 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
   const [saved, setSaved] = useState<WooSettings>()
   const [selection, setSelection] = useState<WooSettings>()
   const { step, goTo, panel, arriving, moving } = useWooStep()
+  const [lookBack, setLookBack] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -79,6 +82,7 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
       }
       if (runtime && runtime !== saved)
         await daemonFetch(daemon, runtimePath, { method: 'PUT', body: JSON.stringify(runtime) })
+      if (profile.lookBack === null) await saveLookBack(daemon, lookBack)
       useWorkspaceStore.getState().openWoo()
       dismiss()
     } catch (e) {
@@ -102,16 +106,13 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
       >
         <DialogTitle className="sr-only">{t('woo.greeting')}</DialogTitle>
         <DialogDescription className="sr-only">{t('wooSetup.intro')}</DialogDescription>
-        <header className="titlebar-drag flex h-16! shrink-0 items-center justify-end px-6">
-          <Button
-            variant="ghost"
-            className="titlebar-no-drag text-muted-foreground"
-            disabled={saving}
-            onClick={dismiss}
-          >
-            {t('welcome.skip')}
-          </Button>
-        </header>
+        <WooWizardHeader
+          daemon={daemon}
+          saving={saving}
+          setSaving={setSaving}
+          dismiss={dismiss}
+          failed={() => setError('saveError')}
+        />
         <div
           aria-busy={moving}
           ref={panel}
@@ -156,6 +157,9 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
                     useUiShellStore.getState().openSettings('engines')
                   }}
                 />
+              )}
+              {last && profile.lookBack === null && (
+                <WooLookBackChoice checked={lookBack} onChange={setLookBack} />
               )}
             </fieldset>
           )}

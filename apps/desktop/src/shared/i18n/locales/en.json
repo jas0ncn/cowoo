@@ -1957,6 +1957,7 @@
     "draftExpired": "This draft PDF attachment is no longer available."
   },
   "wooSetup": {
+    "lookBack": "Let Woo learn how I work by reviewing teammate roles, shared memories and relevant project conversations.",
     "intro": "Welcome to Cowoo! I’m your personal assistant. I can track projects, flag decisions and help you delegate work.",
     "start": "Let’s meet",
     "finish": "Enter Cowoo",

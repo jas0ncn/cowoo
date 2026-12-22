@@ -4,7 +4,7 @@ import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { enabledEngines, wooReady } from './woo-models'
-import { loadSetup } from './woo-preference-client'
+import { loadSetup, saveLookBack } from './woo-preference-client'
 import { WooWizard } from './WooWizard'
 
 export function WooOnboarding({ children }: { children: ReactNode }) {
@@ -27,6 +27,8 @@ export function WooOnboarding({ children }: { children: ReactNode }) {
           !wooReady(settings, enabledEngines(engines, engineSettings), modelCatalogs)
         )
           show()
+        else if (profile.lookBack === null && !controller.signal.aborted)
+          void saveLookBack(daemon, true).catch(() => undefined)
       })
       .catch(show)
       .finally(() => {

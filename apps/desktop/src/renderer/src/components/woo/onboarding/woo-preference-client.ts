@@ -43,3 +43,10 @@ export function loadSetup(daemon: DaemonRuntimeInfo, signal: AbortSignal) {
     runtimeResource.load(daemon, signal).then((settings) => ({ settings }))
   ])
 }
+
+export function saveLookBack(daemon: DaemonRuntimeInfo, enabled: boolean) {
+  return daemonFetch(daemon, '/api/woo/look-back', {
+    method: 'POST',
+    body: JSON.stringify({ enabled })
+  })
+}
