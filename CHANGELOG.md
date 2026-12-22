@@ -2,6 +2,30 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.17.2] - 2026-12-22
+
+Changes since `v0.17.1`:
+
+### Features
+
+- **trae:** add trae cli quota fetching and live rate-limit tracking (de09e85)
+- add trae cli managed installer, reasoning ui, i18n, and docs (63648e3)
+- **agent-engine:** support trae cli via app-server transport, reasoning models, releases, and auth (f485644)
+- **shared:** register trae cli app-server preset and install preview source (4ca618a)
+- **desktop:** support drag-and-drop and picker local folder attachments (25c5f56)
+- **daemon:** validate, prompt, and deliver local folder attachments (6857d18)
+- **agent-engine:** expose attached folder paths to Claude SDK (02f9b29)
+- **shared:** add folder attachment schemas and inspection types (bad7743)
+
+### Bug Fixes
+
+- **daemon:** guide agents to emit brief non-empty native closing text (11cf2dd)
+- **trae:** load out-of-the-box traecli model cache and default metadata (b2d3e11)
+
+### Documentation
+
+- document local folder attachments in product and architecture specs (c3d9e4b)
+
 ## [v0.17.1] - 2026-12-22
 
 Changes since `v0.17.0`:
