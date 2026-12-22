@@ -262,7 +262,9 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 
 ### 3.3 Built-in Cowoo MCP Server
 
-MCP requests are limited to 8 MiB. The daemon checks the turn token and route before reading the body, then verifies the caller and live grant against the same parsed object passed to the handler. Oversized requests return HTTP 413.
+A session bearer identifies one project, thread and agent. Only the active turn has a grant. The daemon binds its message ID, origin, browser access and permission mode at turn start and removes the grant on completion or cancellation. Idle and revoked tokens cannot authenticate. The CLI keeps the existing `COWOO_TURN_TOKEN` environment variable for compatibility. Processes inheriting the same bearer share access during subsequent active turns in that session.
+
+MCP requests are limited to 8 MiB. The daemon checks the active grant and route before reading the body, then verifies the caller and live grant against the same parsed object passed to the handler. Oversized requests return HTTP 413.
 
 Agent memory directories below the configured data root must be real directories. Identity, index and topic reads require regular files with a single hard link. The storage layer reserves the slug `memory` to avoid aliasing `MEMORY.md` on case-insensitive volumes. MCP reads and writes still accept `memory` as an alias for `index`.
 
