@@ -55,6 +55,11 @@ export {
 } from './claude-code/claude-quota-fetcher.js'
 export { fetchCodexQuota, recordCodexLiveRateLimits } from './codex/codex-quota-fetcher.js'
 export {
+  fetchTraeQuota,
+  mapTraeRateLimitsResponse,
+  recordTraeLiveRateLimits
+} from './codex/trae-quota-fetcher.js'
+export {
   makeQuotaError,
   makeQuotaSnapshot,
   type EngineQuotaFetchContext

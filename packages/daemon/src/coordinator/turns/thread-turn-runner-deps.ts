@@ -3,6 +3,7 @@ import {
   createEngineAdapters,
   mapClaudeRateLimitEvent,
   recordCodexLiveRateLimits,
+  recordTraeLiveRateLimits,
   type EngineNodeExecutableResolver
 } from '@cowoo/agent-engine'
 import type { TurnMcpCredentials } from '../../mcp/turn-mcp-credentials.js'
@@ -63,7 +64,9 @@ export function createThreadEngineAdapters(deps: ThreadTurnRunnerDeps) {
         if (patch) quota.recordLiveQuota('claude', patch)
       },
       onCodexRateLimits: (payload) =>
-        recordCodexLiveRateLimits(payload, (engine, patch) => quota.recordLiveQuota(engine, patch))
+        recordCodexLiveRateLimits(payload, (engine, patch) => quota.recordLiveQuota(engine, patch)),
+      onTraeRateLimits: (payload) =>
+        recordTraeLiveRateLimits(payload, (engine, patch) => quota.recordLiveQuota(engine, patch))
     })
   })
 }

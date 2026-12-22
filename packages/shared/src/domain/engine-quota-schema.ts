@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-export const QuotaSupportedEngineSchema = z.enum(['claude', 'codex', 'antigravity', 'cursor'])
+export const QuotaSupportedEngineSchema = z.enum([
+  'claude',
+  'codex',
+  'antigravity',
+  'cursor',
+  'trae'
+])
 export type QuotaSupportedEngine = z.infer<typeof QuotaSupportedEngineSchema>
 
 export const QUOTA_SUPPORTED_ENGINES: readonly QuotaSupportedEngine[] =

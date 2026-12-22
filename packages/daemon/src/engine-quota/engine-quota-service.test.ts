@@ -27,7 +27,7 @@ describe('EngineQuotaService', () => {
   it('filters snapshots by enabled engines and respects engine order', async () => {
     const store = createTempStore()
     await store.update('codex', { enabled: false })
-    await store.reorder(['antigravity', 'cursor', 'claude'])
+    await store.reorder(['antigravity', 'cursor', 'trae', 'claude'])
 
     const service = new EngineQuotaService({
       engineSettingsStore: store,
@@ -36,7 +36,7 @@ describe('EngineQuotaService', () => {
     })
 
     const snapshots = service.getSnapshots()
-    expect(snapshots.map((s) => s.engine)).toEqual(['antigravity', 'cursor', 'claude'])
+    expect(snapshots.map((s) => s.engine)).toEqual(['antigravity', 'cursor', 'trae', 'claude'])
   })
 
   it('deduplicates concurrent refreshes per engine (single-flight)', async () => {
@@ -147,5 +147,52 @@ describe('EngineQuotaService', () => {
     const afterError = await service.refreshEngine('claude', { manual: true })
     expect(afterError.status).toBe('error')
     expect(afterError.session?.usedPercent).toBe(45)
+  })
+
+  it('refreshes TRAE CLI quota and isolates live updates from Codex', async () => {
+    const store = createTempStore()
+    const traeFetcher = vi.fn(async () =>
+      makeQuotaSnapshot('trae', 'ok', {
+        planLabel: 'Agent Plan',
+        buckets: [
+          {
+            id: 'monthly',
+            label: 'Monthly',
+            group: null,
+            usedPercent: 12,
+            windowMinutes: 43_200,
+            resetsAt: 90_000
+          }
+        ],
+        updatedAt: 3000
+      })
+    )
+    const service = new EngineQuotaService({
+      engineSettingsStore: store,
+      broadcast: () => {},
+      hasActiveClients: () => true,
+      now: () => 4000,
+      fetchers: { trae: traeFetcher }
+    })
+
+    const fetched = await service.refreshEngine('trae', { manual: true })
+    expect(fetched).toMatchObject({
+      engine: 'trae',
+      status: 'ok',
+      planLabel: 'Agent Plan',
+      buckets: [{ id: 'monthly', usedPercent: 12 }]
+    })
+
+    service.recordLiveQuota('trae', {
+      session: { usedPercent: 33, windowMinutes: 300, resetsAt: 12_000 }
+    })
+    const snapshots = service.getSnapshots()
+    expect(snapshots.find((s) => s.engine === 'trae')).toMatchObject({
+      status: 'ok',
+      planLabel: 'Agent Plan',
+      session: { usedPercent: 33 },
+      buckets: [{ id: 'monthly', usedPercent: 12 }]
+    })
+    expect(snapshots.find((s) => s.engine === 'codex')?.status).toBe('idle')
   })
 })

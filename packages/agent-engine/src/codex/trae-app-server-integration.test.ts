@@ -207,10 +207,11 @@ describe('TRAE CLI App-Server real subprocess integration', () => {
     const dir = await mkdtemp(join(tmpdir(), 'cowoo-trae-app-server-int-'))
     const logFile = join(dir, 'events.jsonl')
     const pidFile = join(dir, 'abort.pid')
-    const onRateLimits = vi.fn()
+    const onCodexRateLimits = vi.fn()
+    const onTraeRateLimits = vi.fn()
     try {
       const executable = await writeFakeTraeAppServer(dir)
-      const adapter = new CodexAppServerAdapter(undefined, onRateLimits)
+      const adapter = new CodexAppServerAdapter(undefined, onCodexRateLimits, onTraeRateLimits)
 
       // 1. Auto mode with writable_roots (excluding readonlyAttachmentDir), MCP TOML, effort, approval & ask_user.
       const events1: UnifiedAgentEvent[] = []
@@ -253,7 +254,8 @@ describe('TRAE CLI App-Server real subprocess integration', () => {
         }
       }
 
-      expect(onRateLimits).not.toHaveBeenCalled()
+      expect(onCodexRateLimits).not.toHaveBeenCalled()
+      expect(onTraeRateLimits).toHaveBeenCalledTimes(1)
       expect(events1).toContainEqual({ type: 'session_init', nativeSessionId: 'trae-thread-1' })
       expect(events1).toContainEqual({ type: 'thinking_delta', text: 'Reasoning effort=high' })
       expect(events1).toContainEqual({ type: 'message_delta', text: 'Done on trae-thread-1' })
@@ -336,7 +338,8 @@ describe('TRAE CLI App-Server real subprocess integration', () => {
         nativeSessionId: 'trae-thread-1-fork'
       })
 
-      // 4. Verify Codex still receives rate-limit notifications while Trae stays isolated.
+      // 4. Verify Codex invokes only onCodexRateLimits without triggering onTraeRateLimits.
+      const traeCountBeforeCodex = onTraeRateLimits.mock.calls.length
       await Array.fromAsync(
         adapter.runTurn({
           engine: 'codex',
@@ -347,7 +350,8 @@ describe('TRAE CLI App-Server real subprocess integration', () => {
           signal: new AbortController().signal
         })
       )
-      expect(onRateLimits).toHaveBeenCalledTimes(1)
+      expect(onCodexRateLimits).toHaveBeenCalledTimes(1)
+      expect(onTraeRateLimits).toHaveBeenCalledTimes(traeCountBeforeCodex)
 
       // 5. Abort terminates child cleanly.
       const controller = new AbortController()

@@ -11,12 +11,17 @@ export function createEngineAdapters(
     readonly log?: EngineLogWriter
     readonly onClaudeRateLimits?: (payload: Record<string, unknown>) => void
     readonly onCodexRateLimits?: (payload: unknown) => void
+    readonly onTraeRateLimits?: (payload: unknown) => void
     readonly resolveNodeExecutable?: EngineNodeExecutableResolver
   } = {}
 ): Record<TransportKind, AgentEngineAdapter> {
   return {
     'claude-sdk': new ClaudeSdkAdapter(options.log, options.onClaudeRateLimits),
-    'codex-app-server': new CodexAppServerAdapter(options.log, options.onCodexRateLimits),
+    'codex-app-server': new CodexAppServerAdapter(
+      options.log,
+      options.onCodexRateLimits,
+      options.onTraeRateLimits
+    ),
     acp: new AcpEngineAdapter(options.log, options.resolveNodeExecutable),
     'pi-rpc': new PiRpcAdapter(options.log)
   }

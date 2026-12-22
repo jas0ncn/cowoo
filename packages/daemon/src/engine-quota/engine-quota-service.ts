@@ -15,6 +15,7 @@ import {
   fetchClaudeQuota,
   fetchCodexQuota,
   fetchCursorQuota,
+  fetchTraeQuota,
   makeQuotaSnapshot,
   type EngineQuotaFetchContext
 } from '@cowoo/agent-engine'
@@ -55,7 +56,8 @@ export class EngineQuotaService {
       claude: deps.fetchers?.claude ?? fetchClaudeQuota,
       codex: deps.fetchers?.codex ?? fetchCodexQuota,
       antigravity: deps.fetchers?.antigravity ?? fetchAntigravityQuota,
-      cursor: deps.fetchers?.cursor ?? fetchCursorQuota
+      cursor: deps.fetchers?.cursor ?? fetchCursorQuota,
+      trae: deps.fetchers?.trae ?? fetchTraeQuota
     }
     for (const engine of QUOTA_SUPPORTED_ENGINES) {
       this.snapshots.set(engine, makeQuotaSnapshot(engine, 'idle'))
