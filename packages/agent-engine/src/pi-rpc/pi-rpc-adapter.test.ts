@@ -2,7 +2,7 @@ import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentTurnInput } from '../engine-adapter-contract.js'
+import type { AgentTurnInput, EngineSession } from '../engine-adapter-contract.js'
 import { PiRpcAdapter } from './pi-rpc-adapter.js'
 import { refreshPiModels } from './pi-models.js'
 import { PiRpcClient } from './pi-rpc-client.js'
@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const args = process.argv.slice(2);
+if (process.env.ONCE) fs.writeFileSync(process.env.ONCE, 'started', {flag:'wx'});
 if (args.includes('--version')) { console.log('custom-dev-build'); process.exit(0); }
 const arg = (name) => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
 const file = arg('--session') || (arg('--session-dir') && path.join(arg('--session-dir'), 'session.jsonl'));
@@ -116,6 +117,41 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
       { type: 'turn_model', model: 'first/same/path' },
       { type: 'error', message: expect.stringContaining('prompt disposition') }
     ])
+  })
+
+  it('keeps the verified Pi process across turns and releases its session directory', async () => {
+    const adapter = new PiRpcAdapter()
+    const session: EngineSession = { invalidate: vi.fn() }
+    const config = {
+      ...input,
+      nativeSessionDirectory: join(cwd, 'sessions'),
+      session,
+      env: { ONCE: join(cwd, 'started') }
+    }
+    const first = await Array.fromAsync(adapter.runTurn(config))
+    const init = first.find((event) => event.type === 'session_init')!
+    const resumeHandle = {
+      engine: 'pi' as const,
+      transport: adapter.transport,
+      nativeSessionId: init.nativeSessionId
+    }
+    try {
+      const second = await Array.fromAsync(
+        adapter.runTurn({ ...config, resumeHandle, systemContext: 'updated' })
+      )
+      expect(second.at(-1)).toEqual({ type: 'turn_complete' })
+      expect(second.filter((e) => e.type === 'message_delta')).toHaveLength(1)
+    } finally {
+      await session.resource?.close()
+    }
+    const cold = await Array.fromAsync(
+      adapter.runTurn({
+        ...input,
+        nativeSessionDirectory: config.nativeSessionDirectory,
+        resumeHandle
+      })
+    )
+    expect(cold.at(-1)).toEqual({ type: 'turn_complete' })
   })
 
   it('streams Unicode and tools once, then persists and resumes the verified session', async () => {

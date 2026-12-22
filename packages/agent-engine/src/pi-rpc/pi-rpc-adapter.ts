@@ -17,7 +17,7 @@ import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-tur
 import { sessionResumeError } from '../session-resume-error.js'
 import { PiStreamEvents, routePiDialog } from './pi-event-normalizer.js'
 import { configurePiModel, PI_RPC_ARGS } from './pi-models.js'
-import { PiRpcClient, PiRpcRejectedError } from './pi-rpc-client.js'
+import { PiRpcClient, PiRpcRejectedError, type PiRecord } from './pi-rpc-client.js'
 import { preparePiMcp } from './pi-rpc-mcp.js'
 import {
   formatPiSessionHandle,
@@ -39,6 +39,21 @@ function piImages(images: readonly AgentTurnImageAttachment[] | undefined, signa
       data: (await readFile(path, { signal })).toString('base64')
     }))
   )
+}
+
+class PiRuntime {
+  client?: PiRpcClient
+  temp?: string
+  directory?: string
+  bridge?: Awaited<ReturnType<typeof preparePiMcp>>
+  onEvent?: (event: PiRecord) => void
+  onFailure?: (error: Error) => void
+
+  async close() {
+    await this.client?.close()
+    if (this.directory) activeDirectories.delete(this.directory)
+    if (this.temp) await rm(this.temp, { recursive: true, force: true }).catch(() => undefined)
+  }
 }
 
 export class PiRpcAdapter implements AgentEngineAdapter {
@@ -109,9 +124,9 @@ export class PiRpcAdapter implements AgentEngineAdapter {
   ): Promise<void> {
     const diagnostics = createEngineTurnDiagnostics(input, this.transport, this.log)
     const dialogIds = new Set<string>()
-    let temp: string | undefined
-    let lock: string | undefined
-    let rpc: PiRpcClient | undefined
+    const lease = input.session
+    const runtime = lease?.resource instanceof PiRuntime ? lease.resource : new PiRuntime()
+    const warm = Boolean(runtime.client)
     let succeeded = false
     let resumeCheck = Boolean(input.resumeHandle)
     let rpcFailure: Error | undefined
@@ -130,7 +145,7 @@ export class PiRpcAdapter implements AgentEngineAdapter {
         void this.dialogs
           .get(id)?.()
           .catch(() => undefined)
-      void rpc?.close(true)
+      void runtime.client?.close(true)
     }
     signal.addEventListener('abort', abort, { once: true })
 
@@ -147,33 +162,28 @@ export class PiRpcAdapter implements AgentEngineAdapter {
       if (input.forkSession) throw new Error('Pi session forks are unavailable.')
 
       const cwd = await realpath(input.cwd)
-      const options = { cwd, env: engineProcessEnvironment(input.env) }
-      const executable =
-        process.platform === 'win32'
-          ? await resolveCliExecutable('pi', input.executableOverride, input.env)
-          : input.executableOverride?.trim() || 'pi'
-      if (!executable) throw new Error('The configured Pi executable could not be resolved.')
-      temp = await mkdtemp(join(tmpdir(), 'cowoo-pi-'))
-      const context = join(temp, 'context.md')
-      await writeFile(context, input.systemContext, { mode: 0o600, signal })
-
-      let directory: string | undefined
+      const ask = mode === 'ask'
+      let directory = runtime.directory
       let previous: ReturnType<typeof readPiSessionHandle> | undefined
-      if (input.nativeSessionDirectory) {
-        await mkdir(input.nativeSessionDirectory, { recursive: true, mode: 0o700 })
-        directory = await realpath(input.nativeSessionDirectory)
-        if (activeDirectories.has(directory)) {
-          emit({
-            type: 'error',
-            message: 'This Pi session is already in use.',
-            recoverable: true,
-            canFork: false,
-            ...(input.resumeHandle && { resumeFailure: 'busy' })
-          })
-          return
+      if (!warm) {
+        runtime.temp = await mkdtemp(join(tmpdir(), 'cowoo-pi-'))
+
+        if (input.nativeSessionDirectory) {
+          await mkdir(input.nativeSessionDirectory, { recursive: true, mode: 0o700 })
+          directory = await realpath(input.nativeSessionDirectory)
+          if (activeDirectories.has(directory)) {
+            emit({
+              type: 'error',
+              message: 'This Pi session is already in use.',
+              recoverable: true,
+              canFork: false,
+              ...(input.resumeHandle && { resumeFailure: 'busy' })
+            })
+            return
+          }
+          activeDirectories.add(directory)
+          runtime.directory = directory
         }
-        activeDirectories.add(directory)
-        lock = directory
       }
       if (input.resumeHandle) {
         if (
@@ -186,64 +196,84 @@ export class PiRpcAdapter implements AgentEngineAdapter {
         await verifyPiSessionFile(previous.path, previous.id, cwd)
       }
 
-      const ask = mode === 'ask'
-      const specs = input.mcpServers ?? []
-      const bridge = specs.length || ask ? await preparePiMcp(temp, specs, ask) : undefined
-      const args = [...PI_RPC_ARGS, ...(input.extraArgs ?? []), '--append-system-prompt', context]
-      if (directory) args.push('--session-dir', directory)
-      else args.push('--no-session')
-      if (previous) args.push('--session', previous.path)
-      if (specs.length) args.push('--extension', 'builtin:mcp')
-      else args.push('--no-mcp')
-      if (bridge) args.push('--extension', bridge.extension)
+      const context = join(runtime.temp!, 'context.md')
+      await writeFile(context, input.systemContext, { mode: 0o600, signal })
+      if (!runtime.client) {
+        const options = { cwd, env: engineProcessEnvironment(input.env) }
+        const executable =
+          process.platform === 'win32'
+            ? await resolveCliExecutable('pi', input.executableOverride, input.env)
+            : input.executableOverride?.trim() || 'pi'
+        if (!executable) throw new Error('The configured Pi executable could not be resolved.')
+        const temp = runtime.temp!
+        const specs = input.mcpServers ?? []
+        const bridge = (runtime.bridge =
+          specs.length || ask || lease
+            ? await preparePiMcp(temp, specs, ask, Boolean(lease))
+            : undefined)
+        const args = [...PI_RPC_ARGS, ...(input.extraArgs ?? [])]
+        if (directory) args.push('--session-dir', directory)
+        else args.push('--no-session')
+        if (previous) args.push('--session', previous.path)
+        if (specs.length) args.push('--extension', 'builtin:mcp')
+        else args.push('--no-mcp')
+        if (bridge) args.push('--extension', bridge.extension)
 
-      signal.throwIfAborted()
+        if (!lease) args.push('--append-system-prompt', context)
+        signal.throwIfAborted()
+        runtime.client = new PiRpcClient(
+          executable,
+          args,
+          options,
+          (event) => runtime.onEvent?.(event),
+          (error) => {
+            lease?.invalidate()
+            runtime.onFailure?.(error)
+          }
+        )
+      }
+      const client = runtime.client
+      const bridge = runtime.bridge
       let prompted = false
       const stream = new PiStreamEvents(emit)
-      const client = new PiRpcClient(
-        executable,
-        args,
-        options,
-        (event) => {
-          if (signal.aborted) return
-          bridge?.observe(event)
-          if (event.type === 'extension_ui_request') {
-            const interaction = routePiDialog(
-              event,
-              client,
-              (send) => {
-                const id = randomUUID()
-                const timer = setTimeout(
-                  () =>
-                    void this.dialogs
-                      .get(id)?.()
-                      .catch(() => undefined),
-                  DIALOG_TIMEOUT_MS
-                )
-                dialogIds.add(id)
-                this.dialogs.set(id, async (response) => {
-                  clearTimeout(timer)
-                  this.dialogs.delete(id)
-                  dialogIds.delete(id)
-                  await send(response)
-                })
-                return id
-              },
-              bridge?.approvalTitle
-            )
-            if (interaction) emit(interaction)
-          }
-          if (!prompted) return
-
-          stream.observe(event)
-          if (event.type === 'agent_settled') finish({ aborted: event.aborted === true })
-        },
-        (error) => {
-          rpcFailure = error
-          finish({})
+      runtime.onEvent = (event) => {
+        if (signal.aborted) return
+        bridge?.observe(event)
+        if (event.type === 'extension_ui_request') {
+          const interaction = routePiDialog(
+            event,
+            client,
+            (send) => {
+              const id = randomUUID()
+              const timer = setTimeout(
+                () =>
+                  void this.dialogs
+                    .get(id)?.()
+                    .catch(() => undefined),
+                DIALOG_TIMEOUT_MS
+              )
+              dialogIds.add(id)
+              this.dialogs.set(id, async (response) => {
+                clearTimeout(timer)
+                this.dialogs.delete(id)
+                dialogIds.delete(id)
+                await send(response)
+              })
+              return id
+            },
+            bridge?.approvalTitle
+          )
+          if (interaction) emit(interaction)
         }
-      )
-      rpc = client
+        if (!prompted) return
+
+        stream.observe(event)
+        if (event.type === 'agent_settled') finish({ aborted: event.aborted === true })
+      }
+      runtime.onFailure = (error) => {
+        rpcFailure = error
+        finish({})
+      }
 
       diagnostics.mark('session_open')
       const state = await client.request('get_state')
@@ -253,7 +283,7 @@ export class PiRpcAdapter implements AgentEngineAdapter {
       resumeCheck = false
 
       diagnostics.mark('session_configure')
-      await configurePiModel(client, input.model, input.effort)
+      if (!warm) await configurePiModel(client, input.model, input.effort)
       if (!input.model) {
         const selected = z
           .object({ model: z.object({ provider: z.string().min(1), id: z.string().min(1) }) })
@@ -264,7 +294,7 @@ export class PiRpcAdapter implements AgentEngineAdapter {
             model: `${selected.data.model.provider}/${selected.data.model.id}`
           })
       }
-      await bridge?.verify(client)
+      if (!warm && (input.mcpServers?.length || ask)) await bridge?.verify(client)
       const images = await piImages(input.images, signal)
 
       diagnostics.mark('prompt')
@@ -302,6 +332,8 @@ export class PiRpcAdapter implements AgentEngineAdapter {
         await verifyPiSessionFile(session.path, session.id, cwd)
         emit({ type: 'session_init', nativeSessionId: formatPiSessionHandle(session) })
       }
+      if (lease && session && disposition !== 'handled') lease.resource = runtime
+      else lease?.invalidate()
       succeeded = true
       emit({ type: 'turn_complete' })
     } catch (error) {
@@ -329,10 +361,14 @@ export class PiRpcAdapter implements AgentEngineAdapter {
       if (timeout) clearTimeout(timeout)
       signal.removeEventListener('abort', abort)
       const cancelledDialogs = [...dialogIds].map((id) => this.dialogs.get(id)?.())
-      await rpc?.close(!succeeded)
+      runtime.onEvent = undefined
+      runtime.onFailure = undefined
       await Promise.allSettled(cancelledDialogs)
-      if (lock) activeDirectories.delete(lock)
-      if (temp) await rm(temp, { recursive: true, force: true }).catch(() => undefined)
+      if (!succeeded) {
+        lease?.invalidate()
+        await runtime.client?.close(true)
+      }
+      if (lease?.resource !== runtime) await runtime.close()
     }
   }
 }

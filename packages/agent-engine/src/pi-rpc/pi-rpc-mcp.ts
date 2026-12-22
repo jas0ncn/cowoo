@@ -5,18 +5,31 @@ import { z } from 'zod'
 import type { EngineMcpStdioSpec } from '../engine-adapter-contract.js'
 import type { PiRecord, PiRpcClient } from './pi-rpc-client.js'
 
-const BRIDGE_SOURCE = `import { readFileSync, unlinkSync } from 'node:fs'
+const BRIDGE_SOURCE = `import { readFile } from 'node:fs/promises'
+import { readFileSync, unlinkSync } from 'node:fs'
 
 export default function (pi) {
   const configFile = new URL('./cowoo-mcp.json', import.meta.url)
   const {
     servers,
+    dynamicContext,
     check,
     approvalTitle,
     autoApprovedTools = []
   } = JSON.parse(readFileSync(configFile, 'utf8'))
   unlinkSync(configFile)
   const alwaysApproved = new Set(autoApprovedTools)
+
+  if (dynamicContext) {
+    pi.on('before_agent_start', async (event) => {
+      const context = await readFile(new URL('./context.md', import.meta.url), 'utf8')
+      if (event.systemPromptOptions?.sections) {
+        event.systemPromptOptions.sections.cowoo = context
+      } else {
+        return { systemPrompt: event.systemPrompt + '\\n\\n' + context }
+      }
+    })
+  }
 
   if (approvalTitle) {
     pi.on('tool_call', async (event, ctx) => {
@@ -57,7 +70,8 @@ export default function (pi) {
 export async function preparePiMcp(
   directory: string,
   specs: readonly EngineMcpStdioSpec[],
-  ask: boolean
+  ask: boolean,
+  dynamicContext = false
 ) {
   const nonce = randomUUID().replaceAll('-', '')
   const check = `cowoo-check-${nonce}`
@@ -78,7 +92,7 @@ export async function preparePiMcp(
   await writeFile(extension, BRIDGE_SOURCE, { mode: 0o600 })
   await writeFile(
     join(directory, 'cowoo-mcp.json'),
-    JSON.stringify({ servers, check, approvalTitle, autoApprovedTools }),
+    JSON.stringify({ servers, dynamicContext, check, approvalTitle, autoApprovedTools }),
     {
       mode: 0o600
     }
