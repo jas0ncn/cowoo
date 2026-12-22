@@ -136,11 +136,13 @@ export function registerAgentRoutePolicyMiddleware(app: Hono, deps: CliContextRo
       return c.json({ error: access.error }, 403)
     }
 
-    if (
-      matched.policy.approval === 'in_ask_mode' &&
-      evalCtx.permissionMode === 'ask' &&
-      deps.requestLocalApproval
-    ) {
+    const needsApproval =
+      matched.policy.approval === 'always' ||
+      (matched.policy.approval === 'in_ask_mode' && evalCtx.permissionMode === 'ask')
+    if (needsApproval) {
+      if (!deps.requestLocalApproval) {
+        return c.json({ error: 'Local approval is unavailable for this turn.' }, 403)
+      }
       const decision = await deps.requestLocalApproval({
         threadId: evalCtx.caller.threadId,
         messageId: evalCtx.caller.sourceMessageId,

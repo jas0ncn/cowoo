@@ -55,9 +55,10 @@ export function registerConnectorRoutes(
   registerConnectorMutationRoutes(app, connectorManager, agentDeps)
 
   app.get('/api/connectors', (c) => {
+    const isMaster = c.get('principal')?.kind === 'master'
     return c.json({
       providers: connectorManager.listProviders(true),
-      ...(weixinManager ? { weixin: weixinManager.getOverview() } : {})
+      ...(weixinManager && isMaster ? { weixin: weixinManager.getOverview() } : {})
     })
   })
 

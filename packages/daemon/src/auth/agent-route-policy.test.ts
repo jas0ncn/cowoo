@@ -21,6 +21,7 @@ import {
   registerAgentRoutePolicyMiddleware,
   registerCliContextRoutes
 } from '../server/daemon-cli-context-routes.js'
+import { registerConnectorRoutes } from '../server/daemon-connector-routes.js'
 import { startDaemonServer } from '../server/daemon-http-server.js'
 
 const tempDirs: string[] = []
@@ -437,6 +438,102 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
     })
     expect(allowed.status).toBe(200)
     expect(approvalCalls).toBe(2)
+
+    database.close()
+  })
+
+  it('enforces approval: always in auto mode, fails closed without approval host, scopes bindings, and hides WeChat overview from agents', async () => {
+    const home = makeTempHome('cowoo-approval-always-')
+    const paths = resolveCowooPaths(home)
+    const database = new CowooDatabase(paths.dbFile)
+    const repository = new ProjectRepository(database.db, paths, new AgentMemoryStore(paths))
+    const { project, manager } = repository.createProjectWithManager({
+      name: 'ApprovalProject',
+      repoPaths: [],
+      defaultWorkspaceMode: 'local'
+    })
+    const thread = repository.createThread({ projectId: project.id, title: 'Auto' })
+    const now = Date.now()
+    database.db
+      .prepare(
+        `INSERT INTO messages(id,thread_id,sender_type,sender_agent_id,status,created_at)
+         VALUES ('u-auto',?,'user',NULL,'done',?),('a-auto',?,'agent',?,'streaming',?)`
+      )
+      .run(thread.id, now - 10, thread.id, manager.id, now)
+
+    const credentials = new TurnCredentials()
+    const abort = new AbortController()
+    const token = credentials.issue(
+      {
+        projectId: project.id,
+        threadId: thread.id,
+        agentId: manager.id,
+        sourceMessageId: 'a-auto'
+      },
+      false,
+      abort.signal,
+      { permissionMode: 'auto' }
+    )
+    const fakeConnectorManager = {
+      listProviders: () => [],
+      connectorRepo: {
+        getBindingById: (id: string) =>
+          id === 'b-other' ? { id, projectId: 'other-project' } : null
+      },
+      updateBindingStatus: () => {
+        throw new Error('should not be called')
+      }
+    }
+    const fakeWeixinManager = {
+      getOverview: () => ({ provider: 'weixin', status: 'connected' })
+    }
+
+    const noApprovalApp = new Hono()
+    configureDaemonMiddleware(noApprovalApp, 'master-token', credentials)
+    registerAgentRoutePolicyMiddleware(noApprovalApp, { db: database.db })
+    registerConnectorRoutes(
+      noApprovalApp,
+      fakeConnectorManager as never,
+      fakeWeixinManager as never
+    )
+
+    const failClosed = await noApprovalApp.request('/api/connectors/bindings/b-other', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'pause' })
+    })
+    expect(failClosed.status).toBe(403)
+
+    const agentConnectors = await noApprovalApp.request('/api/connectors', {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    expect(agentConnectors.status).toBe(200)
+    expect(await agentConnectors.json()).not.toHaveProperty('weixin')
+
+    const masterConnectors = await noApprovalApp.request('/api/connectors', {
+      headers: { Authorization: 'Bearer master-token' }
+    })
+    expect(masterConnectors.status).toBe(200)
+    expect(await masterConnectors.json()).toHaveProperty('weixin')
+
+    let asked = 0
+    const approvalApp = new Hono()
+    configureDaemonMiddleware(approvalApp, 'master-token', credentials)
+    registerAgentRoutePolicyMiddleware(approvalApp, {
+      db: database.db,
+      requestLocalApproval: async () => {
+        asked += 1
+        return 'allow_once'
+      }
+    })
+    registerConnectorRoutes(approvalApp, fakeConnectorManager as never, fakeWeixinManager as never)
+    const crossProject = await approvalApp.request('/api/connectors/bindings/b-other', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'pause' })
+    })
+    expect(asked).toBe(1)
+    expect(crossProject.status).toBe(403)
 
     database.close()
   })

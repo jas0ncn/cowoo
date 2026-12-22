@@ -35,7 +35,7 @@ const MAX_INSTRUCTION_FILE_BYTES = 16 * 1024
 const TRUNCATION_MARKER = '\n...(truncated)'
 const MAX_TOTAL_INSTRUCTION_BYTES = 32 * 1024
 
-function toPosix(p: string): string {
+export function toPosix(p: string): string {
   return sep === '\\' ? p.split(sep).join('/') : p
 }
 
@@ -46,7 +46,7 @@ function hasInvalidPathChar(segment: string): boolean {
   return false
 }
 
-function validateRelativeSegments(input: string): string[] {
+export function validateRelativeSegments(input: string): string[] {
   const normalized = input
     .replace(/\\/g, '/')
     .trim()

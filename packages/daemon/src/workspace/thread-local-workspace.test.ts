@@ -16,6 +16,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { resolveCowooPaths, threadWorkspaceDir } from '../paths/cowoo-paths.js'
 import { collectThreadGitStatus } from './thread-git-review.js'
 import {
+  ensureLocalThreadWorkspaceAsync,
+  planThreadCreateLocalSubpathAsync
+} from './thread-local-workspace-async.js'
+import {
   ensureLocalThreadWorkspace,
   listProjectSubdirectories,
   readInheritedProjectInstructions,
@@ -289,5 +293,29 @@ describe('thread-local-workspace', () => {
     symlinkSync(external, join(repoRoot, 'apps', 'desktop'), 'dir')
     await expect(fileWorkspace(paths, project, thread)).rejects.toThrow('project subdirectory')
     expect((await collectThreadGitStatus(project, thread)).repos).toEqual([])
+  })
+
+  it('plans and materializes local thread workspaces asynchronously without pre-creating directories', async () => {
+    const base = makeTempDir('cowoo-local-async-')
+    const projectRoot = join(base, 'proj')
+    mkdirSync(projectRoot, { recursive: true })
+    const paths = resolveCowooPaths(join(base, '.cowoo'))
+    const planned = await planThreadCreateLocalSubpathAsync(
+      { defaultWorkspaceMode: 'local', repos: [{ path: projectRoot }] },
+      { localWorkspace: { mode: 'create', path: 'research/async-note' } }
+    )
+    expect(planned.subpath).toBe('research/async-note')
+    expect(planned.createDir).toBeDefined()
+    expect(existsSync(planned.createDir!)).toBe(false)
+
+    const wsRoot = await ensureLocalThreadWorkspaceAsync(
+      paths,
+      'thread-async',
+      planned.createDir!,
+      'async-note',
+      true
+    )
+    expect(existsSync(planned.createDir!)).toBe(true)
+    expect(existsSync(join(wsRoot, 'async-note'))).toBe(true)
   })
 })
