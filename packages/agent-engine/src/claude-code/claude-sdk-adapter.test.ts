@@ -306,3 +306,59 @@ it('keeps one Claude query while routing questions to the current turn only', as
   }
   expect(close).toHaveBeenCalledOnce()
 })
+
+it('ignores stale Claude results with single and grouped UUIDs on a reused query', async () => {
+  const session: import('../engine-adapter-contract.js').EngineSession = { invalidate: vi.fn() }
+  query.mockReset().mockImplementation(({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) => {
+    async function* respond() {
+      let previous: string | undefined
+      for await (const item of prompt) {
+        if (previous) {
+          yield { type: 'result', session_id: 'same', user_message_uuid: previous }
+          yield {
+            type: 'result',
+            session_id: 'same',
+            is_error: true,
+            user_message_uuids: [previous]
+          }
+          yield {
+            type: 'assistant',
+            uuid: 'current',
+            message: { content: [{ type: 'text', text: 'current answer' }] }
+          }
+        }
+        previous = item.uuid
+        yield { type: 'result', session_id: 'same', user_message_uuids: [item.uuid] }
+      }
+    }
+    return Object.assign(respond(), { close: vi.fn() })
+  })
+  const adapter = new ClaudeSdkAdapter()
+  const input = {
+    session,
+    engine: 'claude' as const,
+    cwd: '/workspace',
+    executableOverride: '/mock/claude',
+    systemContext: '',
+    prompt: 'one',
+    signal: new AbortController().signal
+  }
+  try {
+    await Array.fromAsync(adapter.runTurn(input))
+    const events = await Array.fromAsync(
+      adapter.runTurn({
+        ...input,
+        prompt: 'two',
+        resumeHandle: { engine: 'claude', transport: 'claude-sdk', nativeSessionId: 'same' }
+      })
+    )
+    expect(events.map((event) => event.type)).toEqual([
+      'message_delta',
+      'session_init',
+      'turn_complete'
+    ])
+    expect(events.at(-1)).toMatchObject({ nativeTurnId: 'current' })
+  } finally {
+    await session.resource?.close()
+  }
+})

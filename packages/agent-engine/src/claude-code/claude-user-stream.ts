@@ -43,7 +43,19 @@ export class ClaudeUserStream {
   observe(message: Record<string, unknown>): boolean {
     const ids = Array.isArray(message['user_message_uuids']) ? message['user_message_uuids'] : []
     const id = message['user_message_uuid']
-    if (id === this.initialId || ids.includes(this.initialId)) this.supportsSteering = true
+    const reported = [...ids, id].filter(
+      (uuid): uuid is string => typeof uuid === 'string' && uuid.length > 0
+    )
+    const includesInitial = reported.includes(this.initialId)
+    if (
+      message['type'] === 'result' &&
+      reported.length &&
+      !includesInitial &&
+      !reported.some((uuid) => this.pending.has(uuid))
+    )
+      return false
+
+    if (includesInitial) this.supportsSteering = true
 
     if (message['type'] === 'command_lifecycle' && typeof message['command_uuid'] === 'string') {
       this.pending.get(message['command_uuid'])?.('accepted')
@@ -55,8 +67,7 @@ export class ClaudeUserStream {
     ) {
       this.pending.get(message['uuid'])?.('accepted')
     }
-    for (const uuid of [...ids, id]) {
-      if (typeof uuid !== 'string') continue
+    for (const uuid of reported) {
       this.pending.get(uuid)?.('accepted')
       if (message['type'] === 'result') this.pending.delete(uuid)
     }
