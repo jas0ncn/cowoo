@@ -120,4 +120,13 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateWooNames(db)
   migrateWooPlans(db)
   migrateMemory(db)
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=58').get()) return
+    db.exec(`ALTER TABLE woo_preferences ADD COLUMN is_woo_look_back INTEGER CHECK(is_woo_look_back IN (0,1));
+      CREATE TABLE woo_look_back_sources (
+        memory_id TEXT PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+        revision INTEGER NOT NULL
+      );`)
+    db.prepare('INSERT INTO schema_migrations VALUES (58, ?)').run(Date.now())
+  })
 }

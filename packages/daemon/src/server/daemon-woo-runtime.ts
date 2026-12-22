@@ -163,7 +163,13 @@ export async function createDaemonWooRuntime({
       onPublicDeliveriesCommitted
     },
     registerRoutes(app: Hono): void {
-      registerWooPreferences(app, db, () => broadcast({ kind: 'memories_changed' }))
+      registerWooPreferences(
+        app,
+        db,
+        () => broadcast({ kind: 'memories_changed' }),
+        observations,
+        memoryStore
+      )
       registerWooSettingsRoutes(
         app,
         wooSettingsStore,

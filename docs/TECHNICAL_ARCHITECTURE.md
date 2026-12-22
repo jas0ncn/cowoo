@@ -891,6 +891,12 @@ Import `MemoryStore` from `packages/daemon/src/memory/memory-store.ts` and `Memo
 
 Woo builds a working portrait on each private owner turn. The model combines the explicit profile and pinned context with up to six short, active preferences or constraints, including at most three authorized shared observations. Agents can record explicit project habits in the private `owner-preferences` topic. It requires an approved grant before Woo can use it. Shared evidence retains its project scope and revision in session exposure checks. The synthesis is never persisted as a separate memory. Patrols, reports and project agents receive no portrait layer.
 
+#### Initial Woo history review
+
+Migration 58 adds nullable `woo_preferences.is_woo_look_back`. Null means undecided, zero means declined, and one means completed. Desktop submits its choice to the owner-only `POST /api/woo/look-back` after setup. Skip declines. Previously configured workspaces start a single local review on launch. A failed review remains retryable. Concurrent calls recheck the flag after asynchronous role reads.
+
+The review uses up to 512 active role summaries (falling back to local identities) and 256 recent authorized Agent notes. It matches participating agents in up to 96 recent local task threads, checking 32 message headers per thread. Only selected owner messages enter normal candidate learning (at most 120), with independent evidence and confirmation still required. Direct, hidden, archived and connector-native threads are excluded. No model runs during setup. The `woo_look_back_sources` table retains only IDs and revisions of additional preference notes. Owner recall still verifies visibility and records exposures. No raw role or thread dump is placed in the prompt.
+
 #### Request examples for C and H
 
 C and H use strict request schemas. After the caller has requested a durable fact:

@@ -55,7 +55,7 @@ function queryCandidateRows(
   const clauses = termClauses(terms)
   const sql = `
     SELECT m.id AS id,
-      (m.owner_type='agent' AND m.entry_key='owner-preferences') AS workingTopic,
+      (m.owner_type='agent' AND (m.entry_key='owner-preferences' OR history.memory_id IS NOT NULL)) AS workingTopic,
       CASE
         WHEN m.project_id IS NOT NULL THEN m.project_id
         WHEN m.owner_type = 'user' AND m.owner_id = 'local' THEN NULL
@@ -74,13 +74,13 @@ function queryCandidateRows(
       END AS pinnedOwn,
       (${clauses.score}) AS score,
       m.updated_at AS updatedAt
-    FROM memories m
+    FROM memories m LEFT JOIN woo_look_back_sources history ON history.memory_id=m.id AND history.revision=m.revision
     WHERE ${ownerVisibilitySql}
       AND (m.expires_at IS NULL OR m.expires_at > ?)
       AND (
         ${clauses.match}
         OR (length(m.data) <= 4096 AND (json_extract(m.data,'$.kind') IN ('preference','constraint')
-          OR (m.owner_type='agent' AND m.entry_key='owner-preferences')))
+          OR (m.owner_type='agent' AND (m.entry_key='owner-preferences' OR history.memory_id IS NOT NULL))))
         OR (m.owner_type = 'user' AND m.owner_id = 'local' AND m.pinned = 1)
       )
     ORDER BY pinnedOwn DESC, score DESC, m.updated_at DESC, m.id ASC
