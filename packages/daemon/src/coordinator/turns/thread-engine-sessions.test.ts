@@ -24,7 +24,6 @@ it('reuses an idle process with a fresh grant and retires it on a trust change',
   const session = await pool.checkout(input, grant('one'), credentials)
   const close = vi.fn()
   session.resource = { close }
-  pool.activate('one')
   const token = session.credentials.token
   expect(credentials.resolve(token)?.caller.sourceMessageId).toBe('one')
   await pool.release('one', 'saved')
@@ -33,7 +32,6 @@ it('reuses an idle process with a fresh grant and retires it on a trust change',
   expect(await pool.checkout({ ...input, prompt: 'again' }, grant('two'), credentials)).toBe(
     session
   )
-  pool.activate('two')
   expect(credentials.resolve(token)?.caller.sourceMessageId).toBe('two')
   await pool.release('two', 'saved')
 
@@ -60,7 +58,6 @@ it('evicts least recently used idle processes and expires the rest', async () =>
           closed.push(id)
         }
       }
-      pool.activate(id)
       await pool.release(id, 'saved')
     }
     expect(closed).toEqual(['a'])
@@ -84,7 +81,6 @@ it.each([
   const first = await pool.checkout(input, grant('a'), credentials)
   const close = vi.fn()
   first.resource = { close }
-  pool.activate('a')
   await pool.release('a', 'saved')
   const next = await pool.checkout({ ...input, ...change }, grant('b'), credentials)
   expect(close).toHaveBeenCalledOnce()
@@ -98,12 +94,47 @@ it('revokes a failed process immediately and never reuses its bearer', async () 
   const first = await pool.checkout(input, grant('a'), credentials)
   const close = vi.fn()
   first.resource = { close }
-  pool.activate('a')
   first.invalidate()
   expect(credentials.resolve(first.credentials.token)).toBeNull()
   await pool.release('a', 'saved')
   expect(close).toHaveBeenCalledOnce()
   const next = await pool.checkout(input, grant('b'), credentials)
   expect(next.credentials.token).not.toBe(first.credentials.token)
+  await pool.release('b')
+})
+
+it('keeps idle ownership when a queued checkout was already aborted', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const first = await pool.checkout(input, grant('a'), credentials)
+  const close = vi.fn()
+  first.resource = { close }
+  await pool.release('a', 'saved')
+
+  await expect(
+    pool.checkout({ ...input, signal: AbortSignal.abort() }, grant('b'), credentials)
+  ).rejects.toMatchObject({ name: 'AbortError' })
+  await pool.release('b')
+  await pool.clear()
+  expect(close).toHaveBeenCalledOnce()
+})
+
+it('waits for an exited session to release its resources before opening a replacement', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const first = await pool.checkout(input, grant('a'), credentials)
+  const closing = Promise.withResolvers<void>()
+  first.resource = { close: () => closing.promise }
+  await pool.release('a', 'saved')
+  first.invalidate()
+  const opened = vi.fn()
+  const next = pool.checkout(input, grant('b'), credentials).then((session) => {
+    opened()
+    return session
+  })
+  await Promise.resolve()
+  expect(opened).not.toHaveBeenCalled()
+  closing.resolve()
+  expect((await next).credentials.token).not.toBe(first.credentials.token)
   await pool.release('b')
 })

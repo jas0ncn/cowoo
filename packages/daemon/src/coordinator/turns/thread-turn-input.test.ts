@@ -1,3 +1,5 @@
+import * as snapshots from '../../workspace/git-change-attribution-tracker.js'
+import { connectThreadTurn } from './thread-turn-connection.js'
 import { ConnectorRepository } from '../../connectors/connector-repository.js'
 import { executeCowooMcpTool } from '../../mcp/cowoo-mcp-tool-executor.js'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -1391,19 +1393,18 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
       nativeGroupBotId: bot.id
     } as const
     saveAgentSessionHandle(db.db, ownerId, agent, 'owner-only')
-    const input = await buildThreadTurnInput(
-      { ...deps, turnMcpCredentials: credentials },
-      {
-        project,
-        thread,
-        teammates: [agent],
-        agent,
-        agentMessage,
-        origin,
-        prompt: 'Review this change'
-      },
-      callerAbort.signal
-    )
+    const request = {
+      project,
+      thread,
+      teammates: [agent],
+      agent,
+      agentMessage,
+      origin,
+      prompt: 'Review this change'
+    }
+    const scoped = { ...deps, turnMcpCredentials: credentials }
+    const prepared = await buildThreadTurnInput(scoped, request, callerAbort.signal)
+    const input = await connectThreadTurn(scoped, request, prepared)
     expect(input.permissionMode).toBe('ask')
     expect(input.resumeHandle).toBeUndefined()
     await expect(
@@ -1529,4 +1530,47 @@ it('shares the CLI and MCP bearer across live turns but only authorizes the curr
     db.close()
   }
   expect(close).toHaveBeenCalledOnce()
+})
+
+it('resumes once with a fresh token if the idle process exits during workspace preparation', async () => {
+  const { db, repository, project, agentB, deps } = setupHarness()
+  const runner = new ThreadTurnRunner({ ...deps, turnMcpCredentials: new TurnMcpCredentials() })
+  const thread = repository.createThread({ projectId: project.id, title: 'Resume' })
+  const close = vi.fn()
+  const adapter = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* (input) {
+      if (input.session) input.session.resource = { close }
+      markTurnReplied(runner, input)
+      yield { type: 'session_init', nativeSessionId: 'saved' }
+      yield { type: 'turn_complete' }
+    })
+  const snapshot = vi.spyOn(snapshots, 'captureWorkspaceGitSnapshot')
+  const send = async () => {
+    runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentB.id,
+      content: '@BE continue'
+    })
+    await vi.waitFor(() => expect(runner.hasActiveTurnsInThread(thread.id)).toBe(false))
+  }
+  try {
+    await send()
+    const first = adapter.mock.calls[0]![0]
+    snapshot.mockImplementationOnce(async () => {
+      first.session!.invalidate()
+      return { repos: [] }
+    })
+    await send()
+    expect(close).toHaveBeenCalledOnce()
+    expect(adapter).toHaveBeenCalledTimes(2)
+    const next = adapter.mock.calls[1]![0]
+    expect(next.resumeHandle?.nativeSessionId).toBe('saved')
+    expect(next.env!['COWOO_TURN_TOKEN']).not.toBe(first.env!['COWOO_TURN_TOKEN'])
+  } finally {
+    await runner.stop()
+    snapshot.mockRestore()
+    adapter.mockRestore()
+    db.close()
+  }
 })

@@ -1,3 +1,4 @@
+import { connectThreadTurn } from './thread-turn-connection.js'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import {
   applyLiveTurnEvent,
@@ -92,12 +93,7 @@ export async function runStreamingAgentTurn(context: {
     activeTurns.set(message.id, record)
     onRunning(thread.id)
     releaseEngine = deps.acquireEngineUse?.(agent.engine)
-    const baseInput = await buildThreadTurnInput(
-      deps,
-      params,
-      abortController.signal,
-      activeTurns.sessions
-    )
+    const baseInput = await buildThreadTurnInput(deps, params, abortController.signal)
     abortController.signal.throwIfAborted()
 
     if (agent.engine === 'pi' && !baseInput.resumeHandle) {
@@ -150,7 +146,7 @@ export async function runStreamingAgentTurn(context: {
       Boolean(enrichedInput.resumeHandle),
       enrichedInput.prompt
     ))
-    const turnInput = { ...enrichedInput, prompt: turnHandoff.prompt }
+    const prepared = { ...enrichedInput, prompt: turnHandoff.prompt }
 
     if (abortController.signal.aborted) {
       message.status = 'aborted'
@@ -158,7 +154,7 @@ export async function runStreamingAgentTurn(context: {
       return
     }
 
-    let sessionId = turnInput.resumeHandle?.nativeSessionId
+    let sessionId = prepared.resumeHandle?.nativeSessionId
     try {
       workspaceSnapshot = await captureWorkspaceGitSnapshot(params.project, thread)
     } catch {
@@ -169,6 +165,8 @@ export async function runStreamingAgentTurn(context: {
       ?.onTurnStart(params.project, thread, agent.id, message.id)
       .catch(() => undefined)
     abortController.signal.throwIfAborted()
+    const turnInput = await connectThreadTurn(deps, params, prepared, activeTurns.sessions)
+    abortController.signal.throwIfAborted()
     const adapter = adapters[agent.transport]
     failureKind = 'engine_error'
     if (turnInput.model) {
@@ -177,7 +175,6 @@ export async function runStreamingAgentTurn(context: {
         .prepare('UPDATE messages SET turn_model = ? WHERE id = ?')
         .run(turnInput.model, message.id)
     }
-    activeTurns.sessions.activate(message.id)
     record.input = turnInput
     record.engineStarted = true
     turnHandoff.markInjected()
