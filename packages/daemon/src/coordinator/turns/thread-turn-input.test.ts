@@ -1,3 +1,4 @@
+import { getWooTurnContext } from '../../woo/woo-turn-input.js'
 import { EngineSettingsStore } from '../../settings/engine-settings-store.js'
 import * as snapshots from '../../workspace/git-change-attribution-tracker.js'
 import { connectThreadTurn } from './thread-turn-connection.js'
@@ -7,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CreateAgentInputSchema, type Agent } from '@cowoo/shared'
+import { CreateAgentInputSchema, WOO_AGENT_ID, type Agent } from '@cowoo/shared'
 import { migrateBranchSessions } from '../../db/migrate-branch-sessions.js'
 import { migratePiHistory } from '../../db/pi-history.js'
 import { CowooDatabase } from '../../db/cowoo-database.js'
@@ -1734,6 +1735,66 @@ it('uses the latest launch settings and honors disablement during workspace prep
     await runner.stop()
     snapshot.mockRestore()
     adapter.mockRestore()
+    db.close()
+  }
+})
+
+it('omits nativeSessionDirectory for Pi background Woo turns while keeping it for owner turns', async () => {
+  const { db, deps } = setupHarness()
+  try {
+    const {
+      project: wooProject,
+      thread: wooThread,
+      agent: wooAgent
+    } = getWooTurnContext(db.db, {
+      engine: 'pi',
+      model: null,
+      permissionMode: 'ask',
+      reasoning: null
+    })
+    const ownerTurn = await buildThreadTurnInput(
+      deps,
+      {
+        project: wooProject,
+        thread: wooThread,
+        agent: wooAgent,
+        teammates: [wooAgent],
+        prompt: 'Owner hello',
+        agentMessage: createStreamingAgentMessage(wooThread.id, wooAgent.id, 100)
+      },
+      new AbortController().signal
+    )
+    const reportTurn = await buildThreadTurnInput(
+      deps,
+      {
+        project: wooProject,
+        thread: wooThread,
+        agent: wooAgent,
+        teammates: [wooAgent],
+        prompt: 'Internal report',
+        wooInternalReport: true,
+        agentMessage: createStreamingAgentMessage(wooThread.id, wooAgent.id, 101)
+      },
+      new AbortController().signal
+    )
+    const patrolTurn = await buildThreadTurnInput(
+      deps,
+      {
+        project: wooProject,
+        thread: wooThread,
+        agent: wooAgent,
+        teammates: [wooAgent],
+        prompt: 'Patrol batch',
+        memoryTask: 'patrol',
+        agentMessage: createStreamingAgentMessage(wooThread.id, wooAgent.id, 102)
+      },
+      new AbortController().signal
+    )
+
+    expect(ownerTurn.nativeSessionDirectory).toContain(join('pi-sessions', WOO_AGENT_ID))
+    expect(reportTurn.nativeSessionDirectory).toBeUndefined()
+    expect(patrolTurn.nativeSessionDirectory).toBeUndefined()
+  } finally {
     db.close()
   }
 })

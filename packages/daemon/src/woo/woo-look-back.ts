@@ -83,6 +83,7 @@ export class WooLookBack {
         })
         .finally(() => {
           clearTimeout(timeout)
+          controller.abort()
           this.controller = undefined
         })
     })

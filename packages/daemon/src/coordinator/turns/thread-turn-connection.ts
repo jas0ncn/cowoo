@@ -60,7 +60,11 @@ export async function connectThreadTurn(
     permissionMode,
     origin: params.origin
   }
-  // Automated and remote Woo turns must never borrow or evict the local owner's process.
+  // Remote Woo turns retire any idle local resident process so the shared owner session stays consistent.
+  if (woo && params.origin && sessions) {
+    await sessions.clear({ threadId: WOO_THREAD_ID })
+  }
+  // Automated and remote Woo turns must never borrow the local owner's process.
   const reusable =
     (!woo || (!params.origin && !params.wooInternalReport && !params.memoryTask)) &&
     ['pi', 'opencode', 'claude', 'codex'].includes(agent.engine)

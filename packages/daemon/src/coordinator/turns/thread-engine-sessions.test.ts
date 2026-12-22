@@ -235,3 +235,38 @@ it('keeps only the local Woo chat outside the idle budget until explicitly retir
     vi.useRealTimers()
   }
 })
+
+it('invalidates a warm session when attachedFolderPaths changes', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const close = vi.fn()
+  const withFolder: AgentTurnInput = { ...input, attachedFolderPaths: ['/tmp/extra'] }
+
+  const first = await pool.checkout(input, grant('1'), credentials)
+  first.resource = { close }
+  await pool.release('1', 'saved')
+
+  const second = await pool.checkout(withFolder, grant('2'), credentials)
+  expect(second).not.toBe(first)
+  expect(close).toHaveBeenCalledOnce()
+  await pool.release('2')
+})
+
+it('swallows close rejections and deduplicates concurrent dispose calls', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const deferred = Promise.withResolvers<void>()
+  const close = vi.fn(() => deferred.promise)
+
+  const session = await pool.checkout(input, grant('1'), credentials)
+  session.resource = { close }
+  await pool.release('1', 'saved')
+
+  const clearingA = pool.clear({ threadId: 't' })
+  const clearingB = pool.clear({ threadId: 't' })
+  session.invalidate()
+  deferred.reject(new Error('close failed'))
+
+  await expect(Promise.all([clearingA, clearingB])).resolves.toEqual([undefined, undefined])
+  expect(close).toHaveBeenCalledOnce()
+})

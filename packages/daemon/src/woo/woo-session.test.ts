@@ -10,6 +10,7 @@ import {
   insertMessageRow,
   listThreadMessagesFromDb
 } from '../chat/messages/thread-message-store.js'
+import { reconcileStoppedTurn } from '../coordinator/turns/thread-status-reconciler.js'
 import { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
@@ -131,6 +132,128 @@ it('recovers queued work, deduplicates reports, and drops a revoked source', asy
     ])
     expect(messages.filter(({ content }) => content === 'Owner update')).toHaveLength(1)
     expect(messages.filter(({ turnAnchor }) => turnAnchor)).toHaveLength(1)
+  } finally {
+    await runner.stop()
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    database.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('aborts an active Woo owner turn, reconciles orphaned turns, and retires local resident session for remote turns', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cowoo-woo-abort-'))
+  vi.stubEnv('COWOO_DAEMON_RUNTIME_FILE', join(root, 'daemon.json'))
+  const paths = resolveCowooPaths(root)
+  const database = new CowooDatabase(paths.dbFile)
+  const db = database.db
+  const memoryStore = new AgentMemoryStore(paths)
+  const repository = new ProjectRepository(db, paths, memoryStore)
+  const inputs: AgentTurnInput[] = []
+  const closeLocal = vi.fn()
+  let abortSeen = false
+  let woo: WooSessionService
+  const credentials = new TurnMcpCredentials()
+  const runnerDeps = {
+    db,
+    paths,
+    repository,
+    memoryStore,
+    broadcast,
+    getDaemonUrl: () => 'http://127.0.0.1:0',
+    daemonToken: 'test-token',
+    turnMcpCredentials: credentials,
+    onWooTurnFinished: (id: string) => woo.turnFinished(id)
+  }
+  const runner = new ThreadTurnRunner(runnerDeps)
+  woo = new WooSessionService(db, paths, runner, broadcast, () => ({
+    engine: 'claude',
+    model: null,
+    permissionMode: 'ask',
+    reasoning: null
+  }))
+  vi.spyOn(ClaudeSdkAdapter.prototype, 'runTurn').mockImplementation(async function* (input) {
+    inputs.push(input)
+    if (inputs.length === 1) {
+      if (input.session) input.session.resource ??= { close: closeLocal }
+      yield { type: 'session_init', nativeSessionId: 'owner-s1' }
+      yield { type: 'message_delta', text: 'Local reply' }
+      yield { type: 'turn_complete' }
+      return
+    }
+    if (inputs.length === 2) {
+      yield { type: 'session_init', nativeSessionId: 'owner-s1' }
+      yield { type: 'message_delta', text: 'Remote reply' }
+      yield { type: 'turn_complete' }
+      return
+    }
+    if (!input.signal.aborted) {
+      await new Promise<void>((resolve) =>
+        input.signal.addEventListener(
+          'abort',
+          () => {
+            abortSeen = true
+            resolve()
+          },
+          { once: true }
+        )
+      )
+    }
+  })
+
+  try {
+    woo.send({ content: 'Local turn' })
+    await vi.waitFor(() => expect(woo.get().status).toBe('idle'))
+    expect(closeLocal).not.toHaveBeenCalled()
+
+    woo.send(
+      { content: 'Remote turn' },
+      {
+        provider: 'feishu',
+        externalMessageId: 'om_1',
+        externalChatId: 'oc_1',
+        senderTrustTier: 'owner',
+        wooDirectOwner: {
+          botId: 'bot-1',
+          appId: 'cli_1',
+          idType: 'union_id',
+          id: 'on_1'
+        }
+      }
+    )
+    await vi.waitFor(() => expect(inputs).toHaveLength(2))
+    await vi.waitFor(() => expect(woo.get().status).toBe('idle'))
+    expect(closeLocal).toHaveBeenCalledOnce()
+
+    woo.send({ content: 'Long turn to abort' })
+    await vi.waitFor(() => expect(inputs).toHaveLength(3))
+    expect(woo.abort()).toBe(true)
+    await vi.waitFor(() => {
+      expect(abortSeen).toBe(true)
+      expect(woo.get().status).toBe('idle')
+    })
+
+    const orphaned = {
+      ...createStreamingAgentMessage(WOO_THREAD_ID, woo.get().agentId),
+      turnAnchor: false
+    }
+    insertMessageRow(db, orphaned)
+    expect(
+      reconcileStoppedTurn(
+        runnerDeps,
+        {
+          db,
+          repository,
+          hasActiveTurnsInThread: () => false,
+          setThreadStatus: (id, status) => repository.updateThreadStatus(id, status)
+        },
+        WOO_THREAD_ID,
+        orphaned.id
+      )
+    ).toBe(true)
+    expect(
+      listThreadMessagesFromDb(db, WOO_THREAD_ID).find((m) => m.id === orphaned.id)?.status
+    ).toBe('aborted')
   } finally {
     await runner.stop()
     vi.restoreAllMocks()

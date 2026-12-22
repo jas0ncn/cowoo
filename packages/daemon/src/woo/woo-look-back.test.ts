@@ -1,10 +1,12 @@
 import { Hono } from 'hono'
+import { ClaudeSdkAdapter } from '@cowoo/agent-engine'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { memoryFixture } from '../memory/memory-fixture.test-support.js'
 import { buildMemoryContext } from '../memory/memory-context-builder.js'
 import { registerWooPreferences } from '../server/daemon-woo-preferences.js'
 import { CandidateObservations } from './candidate-observations.js'
 import { WooMemoryLearning } from './woo-memory-learning.js'
+import { reviewModel } from './woo-look-back-engine.js'
 import { WooLookBack, lookBackChoice } from './woo-look-back.js'
 
 let f: ReturnType<typeof memoryFixture>
@@ -223,4 +225,63 @@ it('waits for an engine and completes an empty workspace without a model call', 
   job.start()
   await vi.waitFor(() => expect(job.status()).toBe('completed'))
   expect(run).not.toHaveBeenCalled()
+})
+
+it('skips disabled engines and aborts/closes the adapter stream on early interruption', async () => {
+  const disabledStore = {
+    get: () => ({
+      enabled: false,
+      executableOverride: '',
+      extraArgs: '',
+      env: {},
+      autoApprove: true
+    })
+  }
+  expect(
+    reviewModel(
+      { engineSettingsStore: disabledStore as never },
+      { engine: 'claude', model: null, permissionMode: 'ask', reasoning: null }
+    )
+  ).toBeUndefined()
+
+  let sawAbort = false
+  let streamClosed = false
+  const spy = vi
+    .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* (input) {
+      input.signal.addEventListener(
+        'abort',
+        () => {
+          sawAbort = true
+        },
+        { once: true }
+      )
+      try {
+        yield { type: 'tool_start', toolId: 't1', toolName: 'Bash', input: {} }
+        yield { type: 'message_delta', text: 'never' }
+      } finally {
+        streamClosed = true
+      }
+    })
+  try {
+    const enabledStore = {
+      get: () => ({
+        enabled: true,
+        executableOverride: '',
+        extraArgs: '',
+        env: {},
+        autoApprove: true
+      })
+    }
+    const run = reviewModel(
+      { engineSettingsStore: enabledStore as never },
+      { engine: 'claude', model: null, permissionMode: 'ask', reasoning: null }
+    )
+    expect(run).toBeDefined()
+    await expect(run!('review', new AbortController().signal)).rejects.toThrow('Review interrupted')
+    expect(sawAbort).toBe(true)
+    expect(streamClosed).toBe(true)
+  } finally {
+    spy.mockRestore()
+  }
 })

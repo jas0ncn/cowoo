@@ -16,6 +16,7 @@ interface Entry extends EngineSession {
   timer?: ReturnType<typeof setTimeout>
   readonly resident: boolean
   invalid: boolean
+  disposing?: Promise<void>
 }
 
 function fingerprint(input: AgentTurnInput, grant: TurnGrant) {
@@ -36,6 +37,7 @@ function fingerprint(input: AgentTurnInput, grant: TurnGrant) {
         input.engine,
         input.cwd,
         input.workspaceMountPaths,
+        input.attachedFolderPaths ?? [],
         input.readonlyAttachmentDir,
         input.nativeSessionDirectory,
         input.executableOverride,
@@ -137,16 +139,19 @@ export class ThreadEngineSessions {
     ])
   }
 
-  private async dispose(entry: Entry) {
+  private dispose(entry: Entry): Promise<void> {
+    if (entry.disposing) return entry.disposing
     clearTimeout(entry.timer)
     if (this.idle.get(entry.key) === entry) this.idle.delete(entry.key)
     entry.credentials.revoke()
-    const closed = Promise.resolve(entry.resource?.close())
+    const closed = Promise.resolve()
+      .then(() => entry.resource?.close())
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.closing.get(entry.key)?.entry === entry) this.closing.delete(entry.key)
+      })
+    entry.disposing = closed
     this.closing.set(entry.key, { entry, closed })
-    try {
-      await closed
-    } finally {
-      if (this.closing.get(entry.key)?.closed === closed) this.closing.delete(entry.key)
-    }
+    return closed
   }
 }

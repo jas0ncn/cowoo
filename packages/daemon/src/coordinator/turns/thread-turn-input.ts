@@ -249,13 +249,14 @@ export async function buildThreadTurnInput(
     resumeHandle: forkAt
       ? { engine: agent.engine, transport: agent.transport, nativeSessionId: forkAt.sid }
       : resumeHandle,
-    ...(agent.engine === 'pi' && {
-      nativeSessionDirectory: join(
-        threadNotesDir(deps.paths, thread.id),
-        externalUntrusted ? 'pi-collaborator-sessions' : 'pi-sessions',
-        agent.id
-      )
-    }),
+    ...(agent.engine === 'pi' &&
+      !(woo && (params.wooInternalReport || params.memoryTask)) && {
+        nativeSessionDirectory: join(
+          threadNotesDir(deps.paths, thread.id),
+          externalUntrusted ? 'pi-collaborator-sessions' : 'pi-sessions',
+          agent.id
+        )
+      }),
     forkSession: forkAt ? true : sessionDecision.forkAllowed ? params.forkSession : false,
     forkAt: forkAt?.tid,
     signal
