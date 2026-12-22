@@ -9,6 +9,12 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
   'GET /health': { capabilityId: 'status.health', scope: 'none', effect: 'read' },
   'GET /api/cli/context': { capabilityId: 'cli.context', scope: 'none', effect: 'read' },
   'GET /api/projects': { capabilityId: 'project.list', scope: 'none', effect: 'read' },
+  'GET /api/projects/:projectId/subdirectories': {
+    capabilityId: 'project.subdirs',
+    scope: 'project',
+    effect: 'read',
+    disallowHidden: true
+  },
   'GET /api/projects/:projectId/threads': {
     capabilityId: 'thread.list',
     scope: 'project',

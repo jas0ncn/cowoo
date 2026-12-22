@@ -14,7 +14,10 @@ import type { Server } from 'node:http'
 import type { WebSocket } from 'ws'
 import { AutomationScheduler } from '../automations/automation-scheduler.js'
 import { AutomationStore } from '../automations/automation-store.js'
-import { ConnectorManager } from '../connectors/connector-manager.js'
+import {
+  createConnectorSubsystems,
+  type ConnectorSubsystems
+} from '../connectors/connector-subsystem-setup.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
@@ -30,7 +33,6 @@ import { ExternalSessionSettingsStore } from '../settings/external-session-setti
 import { SkillSettingsStore } from '../settings/skill-settings-store.js'
 import { registerAutomationRoutes } from './daemon-automation-routes.js'
 import { registerBrowserRoutes } from './daemon-browser-routes.js'
-import { registerConnectorRoutes } from './daemon-connector-routes.js'
 import { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import { SessionIndexService } from '../chat/session-history/session-index-service.js'
 import { SessionLiveWatcher } from '../chat/session-history/session-live-watcher.js'
@@ -95,7 +97,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const automationStore = new AutomationStore(database.db, repository, options.log)
   const clients = new Set<WebSocket>()
   let boundPort = options.port ?? 0
-  let connectorManager: ConnectorManager | null = null
+  let connectors: ConnectorSubsystems | null = null
   const hiddenThreadIds = new Map<string, true>()
 
   const broadcast = (event: DaemonWsEvent): void => {
@@ -104,7 +106,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
       if (diagnostic) options.log(diagnostic)
     }
     try {
-      connectorManager?.handleDaemonEvent(event)
+      connectors?.handleDaemonEvent(event)
     } catch (error) {
       options.log?.({ event: 'connector_event_failed', code: diagnosticErrorCode(error) })
     }
@@ -117,7 +119,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     }
     broadcastDaemonEvent(clients, event)
     if (event.kind === 'thread_updated' && !event.thread.directAgentId) {
-      void connectorManager?.onThreadRenamed(event.thread.id, event.thread.title)
+      void connectors?.connectorManager.onThreadRenamed(event.thread.id, event.thread.title)
     }
   }
 
@@ -184,13 +186,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     log: options.log,
     broadcast
   })
-  connectorManager = new ConnectorManager({
-    db: database.db,
-    paths,
-    repository,
-    turnRunner,
-    broadcast
-  })
+  connectors = createConnectorSubsystems({ ...sharedRuntimeDeps, turnRunner })
+  const { connectorManager } = connectors
 
   const app = new Hono()
   configureDaemonMiddleware(app, token, turnMcpCredentials, options.log)
@@ -227,7 +224,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     log: options.log
   })
   registerBrowserRoutes(app, browserStore, browserBridge)
-  registerConnectorRoutes(app, connectorManager)
+  connectors.registerRoutes(app)
   registerAutomationRoutes(app, {
     store: automationStore,
     scheduler: automationScheduler,
@@ -257,6 +254,19 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
         ({ engine, available }) => available && engineSettingsStore.get(engine).enabled
       )?.engine ?? 'claude'
   })
+  const agentRestDeps = {
+    ...buildMcpTurnHooks(turnRunner),
+    ...sharedRuntimeDeps,
+    ...growth.mcpDeps,
+    artifactService,
+    automationStore,
+    connectorManager,
+    requestLocalApproval: (params: Parameters<typeof turnRunner.requestLocalApproval>[0]) =>
+      turnRunner.requestLocalApproval(params),
+    browserStore,
+    browserBridge,
+    sessionContextService
+  }
   registerHiddenThreadGuard(app, database.db)
   registerArtifactRoutes(app, repository, artifactService)
   registerDiscussionRoutes(app, { db: database.db, repository, turnRunner })
@@ -269,6 +279,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     connectorManager,
     distillationCoordinator: growth.distillationCoordinator,
     sessionContextService,
+    agentRestDeps,
     log: options.log,
     broadcast
   })
@@ -280,18 +291,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     liveWatcher: sessionLiveWatcher,
     settingsStore: externalSessionSettingsStore
   })
-  const agentRestDeps = {
-    ...buildMcpTurnHooks(turnRunner),
-    ...sharedRuntimeDeps,
-    ...growth.mcpDeps,
-    automationStore,
-    connectorManager,
-    requestLocalApproval: (params: Parameters<typeof turnRunner.requestLocalApproval>[0]) =>
-      turnRunner.requestLocalApproval(params),
-    browserStore,
-    browserBridge,
-    sessionContextService
-  }
   registerAgentRestRoutes(app, agentRestDeps)
 
   const server = serve({
@@ -328,7 +327,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   turnRunner.resumeConversation()
   automationScheduler.start()
 
-  connectorManager.start()
+  connectors.start()
 
   return {
     host,
@@ -337,7 +336,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     paths,
     broadcast,
     async close(): Promise<void> {
-      connectorManager?.dispose()
+      await connectors?.dispose()
       engineQuotaService.stop()
       modelCatalogSync.service.stop()
       const enginesStopped = Promise.all([engineOperations.stop(), engineAuthentication.stop()])

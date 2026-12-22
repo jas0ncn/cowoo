@@ -5,19 +5,25 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 export function MessageOriginBadge({ origin }: { readonly origin?: MessageOrigin }) {
   const { t } = useTranslation()
-  if (origin?.provider !== 'feishu') return null
+  if (origin?.provider !== 'feishu' && origin?.provider !== 'weixin') return null
+
+  const isWeixin = origin.provider === 'weixin'
+  const label = isWeixin
+    ? t('connectors.weixinShort', 'WeChat')
+    : t('connectors.feishuShort', 'Feishu')
+  const tooltip = isWeixin
+    ? t('connectors.sentFromWeixin', 'Sent from WeChat')
+    : t('connectors.sentFromFeishu', 'Sent from Feishu')
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/60 px-1.5 py-0.5 text-[10.5px] leading-none font-medium">
-          <ConnectorBrandIcon brand="feishu" className="size-2.5" />
-          <span>{t('connectors.feishuShort', 'Feishu')}</span>
+          <ConnectorBrandIcon brand={origin.provider} className="size-2.5" />
+          <span>{label}</span>
         </span>
       </TooltipTrigger>
-      <TooltipContent side="bottom">
-        {t('connectors.sentFromFeishu', 'Sent from Feishu')}
-      </TooltipContent>
+      <TooltipContent side="bottom">{tooltip}</TooltipContent>
     </Tooltip>
   )
 }

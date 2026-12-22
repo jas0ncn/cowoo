@@ -18,6 +18,10 @@ import {
   ConnectorProviderIdSchema,
   ConnectorProviderOverviewSchema
 } from '../domain/connector-schema.js'
+import {
+  WeixinConnectorOverviewSchema,
+  WeixinQrSessionSchema
+} from '../domain/weixin-connector-schema.js'
 import { HandoffEventSchema } from '../domain/handoff-schema.js'
 import { PendingInteractionSchema } from '../domain/interaction-schema.js'
 import { MessageSchema, QueuedTurnItemSchema } from '../domain/message-schema.js'
@@ -167,6 +171,14 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     kind: z.literal('connector_pairing_updated'),
     provider: ConnectorProviderIdSchema,
     pairing: ConnectorPairingSessionSchema.nullable()
+  }),
+  z.object({
+    kind: z.literal('weixin_connector_updated'),
+    overview: WeixinConnectorOverviewSchema
+  }),
+  z.object({
+    kind: z.literal('weixin_qr_session_updated'),
+    session: WeixinQrSessionSchema
   }),
   z.object({
     kind: z.literal('agent_growth_event_created'),

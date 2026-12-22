@@ -1,7 +1,6 @@
 import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import {
   diagnosticErrorCode,
-  CreateThreadInputSchema,
   InteractionResponseInputSchema,
   isThreadArchived,
   SendMessageInputSchema,
@@ -23,18 +22,19 @@ import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import { withGitMutation } from '../workspace/git-command-runner.js'
 import { collectThreadGitDiff } from '../workspace/thread-git-diff.js'
-import { basename, join } from 'node:path'
-import {
-  ensureLocalThreadWorkspace,
-  resolveThreadCreateLocalSubpath
-} from '../workspace/thread-local-workspace.js'
 import {
   provisionThreadWorktrees,
   removeThreadWorktrees
 } from '../workspace/thread-worktree-manager.js'
+import type { DaemonAgentRestDeps } from './daemon-agent-rest-helpers.js'
 import type { DaemonLogWriter } from './daemon-log.js'
-import { readJsonBody, resolveProjectIdParam } from './daemon-route-helpers.js'
+import {
+  readJsonBody,
+  resolveProjectIdParam,
+  resolveThreadIdParam
+} from './daemon-route-helpers.js'
 import { registerThreadAttachmentRoutes } from './daemon-thread-attachment-routes.js'
+import { registerThreadCreateRoute } from './daemon-thread-create-route.js'
 import { registerThreadLifecycleRoutes } from './daemon-thread-lifecycle-routes.js'
 import { registerThreadSummaryRoutes } from './daemon-thread-summary-routes.js'
 
@@ -49,6 +49,7 @@ export function registerThreadRoutes(
     readonly connectorManager?: ConnectorManager
     readonly distillationCoordinator?: DistillationCoordinator
     readonly sessionContextService?: SessionContextService
+    readonly agentRestDeps?: DaemonAgentRestDeps
     readonly log?: DaemonLogWriter
     readonly broadcast: (event: DaemonWsEvent) => void
   }
@@ -62,37 +63,12 @@ export function registerThreadRoutes(
     return c.json({ threads: repository.listProjectThreads(resolveProjectIdParam(c)) })
   })
 
-  app.post('/api/projects/:projectId/threads', async (c) => {
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = CreateThreadInputSchema.safeParse({
-      ...body.data,
-      projectId: c.req.param('projectId')
-    })
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    const project = repository.getProjectById(parsed.data.projectId)
-    if (!project) return c.json({ error: 'Project not found' }, 404)
-    if (parsed.data.agentOverrides) {
-      const roster = new Set(repository.listProjectAgents(project.id).map((agent) => agent.id))
-      if (Object.keys(parsed.data.agentOverrides).some((agentId) => !roster.has(agentId))) {
-        return c.json({ error: 'Agent not found in thread project' }, 404)
-      }
-    }
-
-    let localWorkspaceSubpath: string | undefined
-    try {
-      localWorkspaceSubpath = resolveThreadCreateLocalSubpath(project, parsed.data)
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
-
-    const thread = repository.createThread({ ...parsed.data, localWorkspaceSubpath })
-    if (localWorkspaceSubpath && project.repos[0]) {
-      const targetAbs = join(project.repos[0].path, localWorkspaceSubpath)
-      ensureLocalThreadWorkspace(paths, thread.id, targetAbs, basename(targetAbs))
-    }
-    void deps.artifactService?.captureBaselineAsync(project, thread).catch(() => {})
-    return c.json({ thread }, 201)
+  registerThreadCreateRoute(app, {
+    artifactService: deps.artifactService,
+    paths,
+    repository,
+    agentRestDeps: deps.agentRestDeps,
+    broadcast
   })
 
   registerThreadLifecycleRoutes(app, {
@@ -112,8 +88,9 @@ export function registerThreadRoutes(
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
-    return withGitMutation(`thread:${c.req.param('threadId')}`, async () => {
-      const thread = repository.getThreadById(c.req.param('threadId'))
+    const threadId = resolveThreadIdParam(c)
+    return withGitMutation(`thread:${threadId}`, async () => {
+      const thread = repository.getThreadById(threadId)
       if (!thread) return c.json({ error: 'Thread not found' }, 404)
       if (isThreadArchived(thread)) return c.json({ error: 'Thread is archived.' }, 409)
       if (thread.localWorkspaceSubpath) {

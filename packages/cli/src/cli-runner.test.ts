@@ -191,4 +191,159 @@ describe('@cowoo/cli', () => {
     expect(jsonCode).toBe(CLI_EXIT_CODES.ok)
     expect(JSON.parse(jsonOut)).toEqual({ version: pkg.version })
   })
+
+  it('builds thread create payloads with --subdir, --create-subdir, repeatable --opening-message, and validates bad combinations', async () => {
+    const captured: Array<{ url: string; method?: string; headers: Headers; body?: string }> = []
+    const mockFetch: typeof fetch = async (input, init) => {
+      captured.push({
+        url: String(input),
+        method: init?.method,
+        headers: new Headers(init?.headers),
+        body: typeof init?.body === 'string' ? init.body : undefined
+      })
+
+      return new Response(
+        JSON.stringify({
+          thread_id: 't-1',
+          title: 'Web Debug',
+          link: 'cowoo-thread:p-1/t-1',
+          local_workspace_subpath: 'apps/web'
+        }),
+        { status: 201 }
+      )
+    }
+
+    let stdout = ''
+    const okCode = await runCowooCli(
+      [
+        'thread',
+        'create',
+        '--title',
+        'Web Debug',
+        '--subdir',
+        'apps/web',
+        '--create-subdir',
+        '--opening-message',
+        '@FE inspect styles',
+        '--opening-message',
+        '@QA verify fix',
+        '--json'
+      ],
+      {
+        stdout: (text) => {
+          stdout += text
+        },
+        stderr: () => {}
+      },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        defaultIdempotencyKey: 'auto-idem-1',
+        fetchImpl: mockFetch
+      }
+    )
+
+    expect(okCode).toBe(CLI_EXIT_CODES.ok)
+    expect(JSON.parse(stdout)).toMatchObject({
+      thread_id: 't-1',
+      local_workspace_subpath: 'apps/web'
+    })
+    expect(captured[0]?.url).toBe('http://127.0.0.1:1234/api/projects/current/threads')
+    expect(captured[0]?.headers.get('idempotency-key')).toBe('auto-idem-1')
+    expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual({
+      title: 'Web Debug',
+      localWorkspace: { mode: 'create', path: 'apps/web' },
+      openingMessages: ['@FE inspect styles', '@QA verify fix']
+    })
+
+    // --create-subdir without --subdir exits with usage code 2.
+    let err1 = ''
+    const badComboCode = await runCowooCli(
+      ['thread', 'create', '--title', 'Bad', '--create-subdir'],
+      {
+        stdout: () => {},
+        stderr: (text) => {
+          err1 += text
+        }
+      },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: failFetch
+      }
+    )
+    expect(badComboCode).toBe(CLI_EXIT_CODES.usage)
+    expect(err1).toContain('--create-subdir requires --subdir')
+
+    // Empty --subdir exits with usage code 2.
+    let err2 = ''
+    const emptySubdirCode = await runCowooCli(
+      ['thread', 'create', '--title', 'Bad', '--subdir', '   '],
+      {
+        stdout: () => {},
+        stderr: (text) => {
+          err2 += text
+        }
+      },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: failFetch
+      }
+    )
+    expect(emptySubdirCode).toBe(CLI_EXIT_CODES.usage)
+    expect(err2).toContain('--subdir')
+  })
+
+  it('calls GET /api/projects/current/subdirectories for project subdirs and renders verb-level --help flags', async () => {
+    const capturedUrls: string[] = []
+    const subdirsCode = await runCowooCli(
+      ['project', 'subdirs', '--query', 'apps', '--json'],
+      { stdout: () => {}, stderr: () => {} },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: async (input) => {
+          capturedUrls.push(String(input))
+          return new Response(
+            JSON.stringify({ rootPath: '/repo', rootName: 'repo', subdirectories: [] }),
+            { status: 200 }
+          )
+        }
+      }
+    )
+    expect(subdirsCode).toBe(CLI_EXIT_CODES.ok)
+    expect(capturedUrls[0]).toBe('http://127.0.0.1:1234/api/projects/current/subdirectories?q=apps')
+
+    let threadCreateHelp = ''
+    const helpCode1 = await runCowooCli(
+      ['thread', 'create', '--help'],
+      {
+        stdout: (text) => {
+          threadCreateHelp += text
+        },
+        stderr: () => {}
+      },
+      { fetchImpl: failFetch }
+    )
+    expect(helpCode1).toBe(CLI_EXIT_CODES.ok)
+    expect(threadCreateHelp).toContain('thread create')
+    expect(threadCreateHelp).not.toContain('thread list')
+    expect(threadCreateHelp).toContain('--subdir <value>')
+    expect(threadCreateHelp).toContain('--create-subdir')
+    expect(threadCreateHelp).toContain('--opening-message <value>')
+    expect(threadCreateHelp).toContain('(repeatable)')
+
+    let projectSubdirsHelp = ''
+    const helpCode2 = await runCowooCli(
+      ['project', 'subdirs', '--help'],
+      {
+        stdout: (text) => {
+          projectSubdirsHelp += text
+        },
+        stderr: () => {}
+      },
+      { fetchImpl: failFetch }
+    )
+    expect(helpCode2).toBe(CLI_EXIT_CODES.ok)
+    expect(projectSubdirsHelp).toContain('project subdirs')
+    expect(projectSubdirsHelp).not.toContain('project list')
+    expect(projectSubdirsHelp).toContain('--query <value>')
+  })
 })

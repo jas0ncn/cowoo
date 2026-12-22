@@ -1,4 +1,14 @@
-import { readdirSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -6,7 +16,7 @@ import { createManagedAgents } from '../agents/project-agent-store.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { AgentMemoryStore } from '../agents/agent-memory-store.js'
-import { resolveCowooPaths } from '../paths/cowoo-paths.js'
+import { resolveCowooPaths, threadWorkspaceDir } from '../paths/cowoo-paths.js'
 import { COWOO_MCP_TOOL_NAMES } from './cowoo-mcp-contract.js'
 import {
   executeCowooMcpTool,
@@ -160,6 +170,207 @@ describe('Cowoo MCP tool executor', () => {
 
     const created = await create()
     expect(await create()).toEqual(created)
+  })
+
+  it('supports local-mode subdir binding, validation, workspace mount, baseline capture, and worktree lock on legacy MCP', async () => {
+    const { cowooDb, paths, repo, memoryStore, project, fe, thread, feCaller } = createFixture()
+    const repoRoot = project.repos[0]!.path
+    const outsideDir = mkdtempSync(join(tmpdir(), 'cowoo-mcp-outside-'))
+    tempDirs.push(outsideDir)
+    mkdirSync(join(repoRoot, 'apps', 'web'), { recursive: true })
+    writeFileSync(join(repoRoot, 'readme.txt'), 'file')
+    symlinkSync(
+      outsideDir,
+      join(repoRoot, 'escape-link'),
+      process.platform === 'win32' ? 'junction' : 'dir'
+    )
+
+    const triggerId = 'user-subdir-req'
+    cowooDb.db
+      .prepare(`INSERT INTO messages (id, thread_id, sender_type, content, created_at)
+        VALUES (?, ?, 'user', 'Create a thread for apps/web.', 1)`)
+      .run(triggerId, thread.id)
+    cowooDb.db
+      .prepare("UPDATE messages SET turn_anchor = 1, status = 'streaming' WHERE id = ?")
+      .run(feCaller.sourceMessageId)
+
+    const baselines: string[] = []
+    const createdEvents: string[] = []
+    const deps = {
+      db: cowooDb.db,
+      paths,
+      repository: repo,
+      memoryStore,
+      artifactService: {
+        captureBaselineAsync: async (_proj: unknown, t: { id: string }) => {
+          baselines.push(t.id)
+        }
+      } as never,
+      getActiveTurnTrigger: () => triggerId,
+      onThreadCreated: (t: { id: string }) => {
+        createdEvents.push(t.id)
+      }
+    }
+
+    try {
+      // 1. Existing subdir with leading ./ normalizes, mounts symlink, captures baseline, and replays idempotently.
+      const existingRes = await executeCowooMcpTool(
+        deps,
+        feCaller,
+        COWOO_MCP_TOOL_NAMES.createThread,
+        { title: 'Web Debug', subdir: './apps/web', opening_messages: ['Inspect CSS.'] },
+        'idem-web-1'
+      )
+      expect(existingRes.isError, existingRes.content[0]?.text).not.toBe(true)
+      const existingPayload = JSON.parse(existingRes.content[0]!.text) as {
+        thread_id: string
+        title: string
+        link: string
+        local_workspace_subpath?: string
+      }
+      expect(existingPayload.local_workspace_subpath).toBe('apps/web')
+      expect(baselines).toEqual([existingPayload.thread_id])
+      expect(createdEvents).toEqual([existingPayload.thread_id])
+      const wsLink = join(threadWorkspaceDir(paths, existingPayload.thread_id), 'web')
+      expect(lstatSync(wsLink).isSymbolicLink()).toBe(true)
+      expect(realpathSync(wsLink)).toBe(realpathSync(join(repoRoot, 'apps', 'web')))
+
+      // Idempotent replay returns original thread_id and local_workspace_subpath.
+      const replayRes = await executeCowooMcpTool(
+        deps,
+        feCaller,
+        COWOO_MCP_TOOL_NAMES.createThread,
+        { title: 'Web Debug', subdir: './apps/web' },
+        'idem-web-1'
+      )
+      expect(JSON.parse(replayRes.content[0]!.text)).toEqual(existingPayload)
+
+      // 2. Default existing mode rejects missing directory without creating it or a DB thread.
+      const countBeforeMissing = repo.listProjectThreads(project.id).length
+      const missingRes = await executeCowooMcpTool(
+        deps,
+        feCaller,
+        COWOO_MCP_TOOL_NAMES.createThread,
+        { title: 'Typo', subdir: 'apps/not-exist' }
+      )
+      expect(missingRes.isError).toBe(true)
+      expect(missingRes.content[0]?.text).toContain('Selected folder does not exist')
+      expect(existsSync(join(repoRoot, 'apps', 'not-exist'))).toBe(false)
+      expect(repo.listProjectThreads(project.id)).toHaveLength(countBeforeMissing)
+
+      // 3. Explicit create_subdir creates nested folders recursively and reuses existing ones idempotently.
+      const createNewRes = await executeCowooMcpTool(
+        deps,
+        feCaller,
+        COWOO_MCP_TOOL_NAMES.createThread,
+        { title: 'Q2 Campaign', subdir: 'workspaces/q2-campaign', create_subdir: true }
+      )
+      expect(createNewRes.isError, createNewRes.content[0]?.text).not.toBe(true)
+      expect(JSON.parse(createNewRes.content[0]!.text).local_workspace_subpath).toBe(
+        'workspaces/q2-campaign'
+      )
+      expect(existsSync(join(repoRoot, 'workspaces', 'q2-campaign'))).toBe(true)
+
+      const reuseRes = await executeCowooMcpTool(
+        deps,
+        feCaller,
+        COWOO_MCP_TOOL_NAMES.createThread,
+        { title: 'Q2 Campaign 2', subdir: 'workspaces/q2-campaign', create_subdir: true }
+      )
+      expect(reuseRes.isError, reuseRes.content[0]?.text).not.toBe(true)
+      expect(JSON.parse(reuseRes.content[0]!.text).local_workspace_subpath).toBe(
+        'workspaces/q2-campaign'
+      )
+
+      // 4. Rejects file collision, create_subdir without subdir, traversal, and symlink escape.
+      const countBeforeErrors = repo.listProjectThreads(project.id).length
+      for (const badArgs of [
+        { title: 'FileHit', subdir: 'readme.txt', create_subdir: true },
+        { title: 'NoSubdir', create_subdir: true },
+        { title: 'Traversal', subdir: '../outside' },
+        { title: 'TraversalCreate', subdir: '../outside-new', create_subdir: true },
+        { title: 'EscapeExisting', subdir: 'escape-link' },
+        { title: 'EscapeCreate', subdir: 'escape-link/nested', create_subdir: true }
+      ]) {
+        const res = await executeCowooMcpTool(
+          deps,
+          feCaller,
+          COWOO_MCP_TOOL_NAMES.createThread,
+          badArgs
+        )
+        expect(res.isError, JSON.stringify(badArgs)).toBe(true)
+      }
+      expect(existsSync(join(outsideDir, 'nested'))).toBe(false)
+      expect(repo.listProjectThreads(project.id)).toHaveLength(countBeforeErrors)
+
+      // 5. Worktree-mode project and repo-less project reject subdir without creating DB rows.
+      const wtRepoRoot = mkdtempSync(join(tmpdir(), 'cowoo-mcp-wt-repo-'))
+      tempDirs.push(wtRepoRoot)
+      mkdirSync(join(wtRepoRoot, '.git'))
+      mkdirSync(join(wtRepoRoot, 'apps', 'web'), { recursive: true })
+      for (const modeFixture of [
+        { name: 'WtProj', repoPaths: [wtRepoRoot], defaultWorkspaceMode: 'worktree' as const },
+        { name: 'NoRepoProj', repoPaths: [], defaultWorkspaceMode: 'local' as const }
+      ]) {
+        const proj = repo.createProject(modeFixture)
+        const ag = repo.createAgent({
+          scope: 'project',
+          projectId: proj.id,
+          name: 'Dev',
+          engine: 'claude',
+          model: null,
+          config: {}
+        })
+        const th = repo.createThread({ projectId: proj.id, title: 'Src' })
+        const trig = `u-${proj.id}`
+        const turn = `a-${proj.id}`
+        cowooDb.db
+          .prepare(`INSERT INTO messages (id, thread_id, sender_type, content, created_at)
+            VALUES (?, ?, 'user', 'Create thread', 1)`)
+          .run(trig, th.id)
+        cowooDb.db
+          .prepare(`INSERT INTO messages (id, thread_id, sender_type, sender_agent_id, content, status, created_at, turn_anchor)
+            VALUES (?, ?, 'agent', ?, '', 'streaming', 2, 1)`)
+          .run(turn, th.id, ag.id)
+
+        const countBefore = repo.listProjectThreads(proj.id).length
+        const errRes = await executeCowooMcpTool(
+          { ...deps, getActiveTurnTrigger: () => trig },
+          { projectId: proj.id, threadId: th.id, agentId: ag.id, sourceMessageId: turn },
+          COWOO_MCP_TOOL_NAMES.createThread,
+          { title: 'Sub', subdir: 'apps/web' }
+        )
+        expect(errRes.isError).toBe(true)
+        expect(repo.listProjectThreads(proj.id)).toHaveLength(countBefore)
+      }
+
+      // 6. setup_thread_worktree rejects threads bound to a custom local subdirectory.
+      const subThreadMsgId = 'sub-thread-turn-1'
+      cowooDb.db
+        .prepare(`INSERT INTO messages (id, thread_id, sender_type, sender_agent_id, content, status, created_at, turn_anchor)
+          VALUES (?, ?, 'agent', ?, '', 'streaming', 10, 1)`)
+        .run(subThreadMsgId, existingPayload.thread_id, fe.id)
+      const wtRes = await executeCowooMcpTool(
+        {
+          ...deps,
+          onSetupThreadWorktree: () => {
+            throw new Error('should not invoke worktree setup')
+          }
+        },
+        {
+          projectId: project.id,
+          threadId: existingPayload.thread_id,
+          agentId: fe.id,
+          sourceMessageId: subThreadMsgId
+        },
+        COWOO_MCP_TOOL_NAMES.setupThreadWorktree,
+        { repos: ['demo'], branch_name: 'feat-x' }
+      )
+      expect(wtRes.isError).toBe(true)
+      expect(wtRes.content[0]?.text).toContain('cannot switch to worktree mode')
+    } finally {
+      cowooDb.close()
+    }
   })
 
   it('updates identity + roster summary and sandboxes memories per agent', async () => {

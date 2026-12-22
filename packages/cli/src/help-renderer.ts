@@ -45,7 +45,8 @@ export function renderRootHelp(allowedCapabilities?: ReadonlySet<string>): strin
 
 export function renderDomainHelp(
   domain: string,
-  allowedCapabilities?: ReadonlySet<string>
+  allowedCapabilities?: ReadonlySet<string>,
+  verb?: string
 ): string | null {
   const visible = filterCommandsByCapabilities(ALL_CLI_COMMANDS, allowedCapabilities).filter(
     (cmd) => cmd.domain === domain
@@ -54,12 +55,32 @@ export function renderDomainHelp(
     return null
   }
 
+  const matched = verb ? visible.filter((cmd) => cmd.verb === verb) : []
+  const commands = matched.length > 0 ? matched : visible
+
   const lines = [`Commands for "${domain}":`, '']
-  for (const cmd of visible) {
+  for (const cmd of commands) {
     const label = cmd.verb ? `${cmd.domain} ${cmd.verb}` : cmd.domain
     lines.push(`  ${label}`)
     lines.push(`    ${cmd.summary}`)
     lines.push(`    Usage: ${cmd.usage}`)
+    if (cmd.flags && Object.keys(cmd.flags).length > 0) {
+      lines.push('    Flags:')
+      for (const [name, flag] of Object.entries(cmd.flags)) {
+        const flagLabel = flag.type === 'string' ? `--${name} <value>` : `--${name}`
+        const tags: string[] = []
+        if (flag.required) {
+          tags.push('required')
+        }
+
+        if (flag.multiple) {
+          tags.push('repeatable')
+        }
+
+        const tagSuffix = tags.length > 0 ? ` (${tags.join(', ')})` : ''
+        lines.push(`      ${flagLabel.padEnd(26)} ${flag.description}${tagSuffix}`)
+      }
+    }
   }
 
   return lines.join('\n')

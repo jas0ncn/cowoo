@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto'
+import { basename, join } from 'node:path'
 import { formatThreadLink, type Message } from '@cowoo/shared'
 import { withTransaction } from '../db/row-mappers.js'
 import { insertAgentPublication } from '../chat/messages/agent-publication.js'
 import { insertMessageRow } from '../chat/messages/thread-message-store.js'
+import {
+  ensureLocalThreadWorkspace,
+  resolveThreadCreateLocalSubpath
+} from '../workspace/thread-local-workspace.js'
 import { CreateAgentThreadToolInputSchema } from './cowoo-mcp-contract.js'
 import type { CowooMcpCallerContext, CowooMcpExecutorDeps } from './cowoo-mcp-tool-executor.js'
 
@@ -38,16 +43,36 @@ export function createAgentThread(
     return {
       thread_id: thread.id,
       title: thread.title,
-      link: formatThreadLink(thread.projectId, thread.id)
+      link: formatThreadLink(thread.projectId, thread.id),
+      ...(thread.localWorkspaceSubpath
+        ? { local_workspace_subpath: thread.localWorkspaceSubpath }
+        : {})
     }
   }
+
+  const project = repository.getProjectById(caller.projectId)
+  if (!project) throw new Error('Project not found.')
 
   const roster = repository.listProjectAgents(caller.projectId)
   const agent = roster.find(({ id }) => id === caller.agentId)
   if (!agent) throw new Error('The creating agent is unavailable in this project.')
 
+  const localWorkspaceSubpath =
+    input.subdir !== undefined
+      ? resolveThreadCreateLocalSubpath(project, {
+          localWorkspace: {
+            mode: input.create_subdir ? 'create' : 'existing',
+            path: input.subdir
+          }
+        })
+      : undefined
+
   const created = withTransaction(db, () => {
-    const thread = repository.createThread({ projectId: caller.projectId, title: input.title })
+    const thread = repository.createThread({
+      projectId: caller.projectId,
+      title: input.title,
+      localWorkspaceSubpath
+    })
     const notice: Message = {
       id: randomUUID(),
       threadId: thread.id,
@@ -101,6 +126,11 @@ export function createAgentThread(
   })
 
   const { thread, notice, publications } = created
+  if (localWorkspaceSubpath && project.repos[0] && deps.paths) {
+    const targetAbs = join(project.repos[0].path, localWorkspaceSubpath)
+    ensureLocalThreadWorkspace(deps.paths, thread.id, targetAbs, basename(targetAbs))
+  }
+  void deps.artifactService?.captureBaselineAsync(project, thread).catch(() => {})
   deps.onThreadCreated?.(repository.getThreadById(thread.id) ?? thread)
   deps.onMessagePublished?.(notice)
   for (const { message, delivery } of publications) {
@@ -111,6 +141,9 @@ export function createAgentThread(
   return {
     thread_id: thread.id,
     title: thread.title,
-    link: formatThreadLink(thread.projectId, thread.id)
+    link: formatThreadLink(thread.projectId, thread.id),
+    ...(thread.localWorkspaceSubpath
+      ? { local_workspace_subpath: thread.localWorkspaceSubpath }
+      : {})
   }
 }

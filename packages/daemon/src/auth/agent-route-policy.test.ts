@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -173,6 +173,8 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
 
       // Seed a project, two agents (manager + member), a visible thread, and a hidden thread.
       const repoDir = makeTempHome('cowoo-policy-repo-')
+      mkdirSync(join(repoDir, 'apps', 'web'), { recursive: true })
+      mkdirSync(join(repoDir, 'workspaces', 'q2'), { recursive: true })
       const createProjRes = await api('/api/projects', 'POST', daemon.token, {
         name: 'PolicyTest',
         repoPaths: [repoDir],
@@ -304,6 +306,27 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
       expect((await api('/api/projects/other-proj/threads', 'GET', memberToken)).status).toBe(403)
       expect((await api('/api/projects/current/threads', 'GET', memberToken)).status).toBe(200)
 
+      // 3b. Read-only project.subdirs allows `current` and filtering for agent_turn, blocks cross-project & hidden Feishu groups.
+      const subdirsRes = await api('/api/projects/current/subdirectories?q=web', 'GET', memberToken)
+      expect(subdirsRes.status).toBe(200)
+      const subdirsPayload = (await subdirsRes.json()) as {
+        subdirectories: Array<{ subpath: string }>
+      }
+      expect(subdirsPayload.subdirectories.map((d) => d.subpath)).toEqual(['apps/web'])
+      expect(
+        (await api('/api/projects/other-proj/subdirectories', 'GET', memberToken)).status
+      ).toBe(403)
+      expect((await api('/api/projects/current/subdirectories', 'GET', hiddenToken)).status).toBe(
+        403
+      )
+      expect(
+        (
+          await api('/api/projects/current/threads', 'POST', hiddenToken, {
+            title: 'Hidden Create'
+          })
+        ).status
+      ).toBe(403)
+
       // 4. GET /api/cli/context reflects caller permissions accurately.
       const masterCtx = await (await api('/api/cli/context', 'GET', daemon.token)).json()
       expect(masterCtx.principal).toBe('master')
@@ -317,6 +340,7 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
 
       const memberCtx = await (await api('/api/cli/context', 'GET', memberToken)).json()
       expect(memberCtx.isManager).toBe(false)
+      expect(memberCtx.capabilities).toContain('project.subdirs')
       expect(memberCtx.capabilities).not.toContain('agent.create')
       expect(memberCtx.capabilities).not.toContain('work.project')
       expect(memberCtx.capabilities).not.toContain('connector.connect_project')
@@ -325,6 +349,7 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
       expect(hiddenCtx.isHidden).toBe(true)
       expect(hiddenCtx.capabilities).toContain('channel.history')
       expect(hiddenCtx.capabilities).toContain('thread.send')
+      expect(hiddenCtx.capabilities).not.toContain('project.subdirs')
       expect(hiddenCtx.capabilities).not.toContain('worktree.setup')
 
       // 5. Hidden thread guard: master gets 404; scoped agent_turn is governed by AGENT_ROUTE_POLICIES.
@@ -382,7 +407,16 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
       }
     })
     registerCliContextRoutes(app, { db: database.db })
+    app.get('/api/projects/:projectId/subdirectories', (c) => c.json({ subdirectories: [] }))
     app.put('/api/agents/:agentId/memory/topics/:topic', (c) => c.json({ ok: true }))
+
+    // Read-only project.subdirs does NOT trigger ask-mode approval (even in direct chats).
+    const readSubdirs = await app.request('/api/projects/current/subdirectories', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    expect(readSubdirs.status).toBe(200)
+    expect(approvalCalls).toBe(0)
 
     const denied = await app.request('/api/agents/me/memory/topics/notes', {
       method: 'PUT',

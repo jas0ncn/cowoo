@@ -1,6 +1,7 @@
 import { CliUsageError, type CliCommandSpec } from '../cli-types.js'
 import {
   flagStr,
+  flagStrList,
   idempotencyHeader,
   requireStr,
   targetProject,
@@ -80,13 +81,59 @@ export const THREAD_COMMANDS: readonly CliCommandSpec[] = [
     verb: 'create',
     capabilityId: 'thread.create',
     summary: 'Create a task thread in the active project.',
-    usage: 'cowoo thread create --title <title> [--project <id>] [--json]',
-    flags: { title: { type: 'string', description: 'Thread title.', required: true } },
-    buildRequest: (ctx) => ({
-      method: 'POST',
-      path: `/api/projects/${requireStr(targetProject(ctx), '--project')}/threads`,
-      headers: idempotencyHeader(ctx),
-      body: { title: requireStr(flagStr(ctx, 'title'), '--title') }
-    })
+    usage:
+      'cowoo thread create --title <title> [--subdir <path>] [--create-subdir] [--opening-message <text>...] [--project <id>] [--json]',
+    flags: {
+      title: { type: 'string', description: 'Thread title.', required: true },
+      subdir: {
+        type: 'string',
+        description: 'Project subdirectory path for local workspace mode (locked after creation).'
+      },
+      'create-subdir': {
+        type: 'boolean',
+        description: 'Create missing subdirectories recursively when paired with --subdir.'
+      },
+      'opening-message': {
+        type: 'string',
+        multiple: true,
+        description: 'Opening Markdown message to publish in order.'
+      }
+    },
+    buildRequest: (ctx) => {
+      const title = requireStr(flagStr(ctx, 'title')?.trim(), '--title')
+      const hasSubdir = ctx.flags['subdir'] !== undefined
+      const rawSubdir = typeof ctx.flags['subdir'] === 'string' ? ctx.flags['subdir'].trim() : ''
+      if (hasSubdir && !rawSubdir) {
+        throw new CliUsageError('--subdir must be a non-empty folder path.')
+      }
+
+      const createSubdir = ctx.flags['create-subdir'] === true
+      if (createSubdir && !hasSubdir) {
+        throw new CliUsageError('--create-subdir requires --subdir <path>.')
+      }
+
+      const openingMessages = flagStrList(ctx, 'opening-message')
+      if (openingMessages.some((msg) => !msg.trim())) {
+        throw new CliUsageError('--opening-message must not be empty.')
+      }
+
+      return {
+        method: 'POST',
+        path: `/api/projects/${requireStr(targetProject(ctx), '--project')}/threads`,
+        headers: idempotencyHeader(ctx),
+        body: {
+          title,
+          ...(hasSubdir
+            ? {
+                localWorkspace: {
+                  mode: createSubdir ? 'create' : 'existing',
+                  path: rawSubdir
+                }
+              }
+            : {}),
+          ...(openingMessages.length > 0 ? { openingMessages } : {})
+        }
+      }
+    }
   }
 ]

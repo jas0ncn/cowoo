@@ -5,6 +5,19 @@ export function flagStr(ctx: CliCommandContext, name: string): string | undefine
   return typeof val === 'string' && val.length > 0 ? val : undefined
 }
 
+export function flagStrList(ctx: CliCommandContext, name: string): string[] {
+  const val = ctx.flags[name]
+  if (typeof val === 'string') {
+    return [val]
+  }
+
+  if (Array.isArray(val)) {
+    return val.filter((item): item is string => typeof item === 'string')
+  }
+
+  return []
+}
+
 export function requireStr(value: string | undefined, label: string): string {
   if (!value) {
     throw new CliUsageError(`Missing required ${label}.`)
@@ -25,6 +38,6 @@ export function targetAgent(ctx: CliCommandContext): string {
 }
 
 export function idempotencyHeader(ctx: CliCommandContext): Record<string, string> | undefined {
-  const key = flagStr(ctx, 'idempotency-key')
+  const key = flagStr(ctx, 'idempotency-key') ?? ctx.defaultIdempotencyKey
   return key ? { 'Idempotency-Key': key } : undefined
 }

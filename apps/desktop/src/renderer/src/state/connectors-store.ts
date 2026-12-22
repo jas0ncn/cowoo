@@ -3,15 +3,21 @@ import type {
   ConnectorPairingSession,
   ConnectorProviderId,
   ConnectorProviderOverview,
-  DaemonRuntimeInfo
+  DaemonRuntimeInfo,
+  DaemonWsEvent,
+  WeixinConnectorOverview,
+  WeixinQrSession
 } from '@cowoo/shared'
 import { create } from 'zustand'
 import { fetchConnectors } from '@/lib/daemon-client'
+import { fetchWeixinConnector } from '@/lib/weixin-connector-api'
 
 export interface ConnectorsState {
   providers: Partial<Record<ConnectorProviderId, ConnectorProviderOverview>>
   authSessions: Record<string, ConnectorAuthSession>
   pairingByProvider: Partial<Record<ConnectorProviderId, ConnectorPairingSession | null>>
+  weixin: WeixinConnectorOverview | null
+  weixinQrSession: WeixinQrSession | null
   loaded: boolean
   loading: boolean
   error: string | null
@@ -21,32 +27,50 @@ export interface ConnectorsState {
   applyAuthSession(session: ConnectorAuthSession): void
   removeAuthSession(sessionId: string): void
   applyPairing(provider: ConnectorProviderId, pairing: ConnectorPairingSession | null): void
+  applyWeixinOverview(overview: WeixinConnectorOverview): void
+  applyWeixinQrSession(session: WeixinQrSession | null): void
 }
 
 export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
   providers: {},
   authSessions: {},
   pairingByProvider: {},
+  weixin: null,
+  weixinQrSession: null,
   loaded: false,
   loading: false,
   error: null,
 
   async hydrate(daemon) {
     const initialProviders = get().providers
+    const initialWeixin = get().weixin
     set({ loading: true, error: null })
     try {
-      const { providers } = await fetchConnectors(daemon)
+      const [{ providers }, weixinDetail] = await Promise.all([
+        fetchConnectors(daemon),
+        fetchWeixinConnector(daemon).catch(() => null)
+      ])
       const map: Partial<Record<ConnectorProviderId, ConnectorProviderOverview>> = {}
       for (const item of providers) {
         map[item.provider] = item
       }
+      const nextWeixin = weixinDetail?.overview ?? null
       set((state) => {
-        // A background identity refresh can broadcast before this HTTP snapshot arrives.
+        // A background refresh can broadcast before this HTTP snapshot arrives.
         for (const overview of Object.values(state.providers)) {
           const provider = overview.provider
           if (overview !== initialProviders[provider]) map[provider] = overview
         }
-        return { providers: map, loaded: true, loading: false, error: null }
+        const resolvedWeixin =
+          state.weixin !== initialWeixin && state.weixin ? state.weixin : nextWeixin
+        return {
+          providers: map,
+          weixin: resolvedWeixin,
+          weixinQrSession: weixinDetail ? weixinDetail.qrSession : state.weixinQrSession,
+          loaded: true,
+          loading: false,
+          error: null
+        }
       })
     } catch (error) {
       set({
@@ -89,10 +113,53 @@ export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
     set((state) => ({
       pairingByProvider: { ...state.pairingByProvider, [provider]: pairing }
     }))
+  },
+
+  applyWeixinOverview(overview) {
+    set({ weixin: overview, loaded: true })
+  },
+
+  applyWeixinQrSession(session) {
+    if (
+      !session ||
+      session.status === 'cancelled' ||
+      session.status === 'confirmed' ||
+      session.status === 'binded_redirect'
+    ) {
+      set({ weixinQrSession: null })
+      return
+    }
+    set({ weixinQrSession: session })
   }
 }))
 
+export function applyConnectorDaemonEvent(event: DaemonWsEvent): boolean {
+  const store = useConnectorsStore.getState()
+  if (event.kind === 'connector_updated') {
+    store.applyOverview(event.overview)
+    return true
+  }
+  if (event.kind === 'connector_auth_session_updated') {
+    store.applyAuthSession(event.session)
+    return true
+  }
+  if (event.kind === 'connector_pairing_updated') {
+    store.applyPairing(event.provider, event.pairing)
+    return true
+  }
+  if (event.kind === 'weixin_connector_updated') {
+    store.applyWeixinOverview(event.overview)
+    return true
+  }
+  if (event.kind === 'weixin_qr_session_updated') {
+    store.applyWeixinQrSession(event.session)
+    return true
+  }
+  return false
+}
+
 export function selectHasConnectedConnector(state: ConnectorsState): boolean {
+  if (state.weixin?.status === 'connected') return true
   const feishu = state.providers.feishu
   if (!feishu) return false
   if (feishu.defaultBot?.status === 'connected') return true

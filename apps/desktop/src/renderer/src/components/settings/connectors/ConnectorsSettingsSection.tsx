@@ -1,3 +1,4 @@
+import type { WeixinConnectorOverview } from '@cowoo/shared'
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +9,7 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 import { SettingsSection } from '../SettingsGroup'
 import { ConnectorBrandIcon } from './ConnectorBrandIcon'
 import { FeishuConnectorPanel } from './FeishuConnectorPanel'
+import { WeChatConnectorPanel } from './WeChatConnectorPanel'
 
 const FEISHU_GUIDE_DISMISSED = 'cowoo.connectors.feishu.guideDismissed'
 const FEISHU_EMPTY_GUIDE_DISMISSED = 'cowoo.connectors.feishu.emptyGuideDismissed'
@@ -17,12 +19,34 @@ const UPCOMING = [
   { brand: 'discord', name: 'Discord' }
 ] as const
 
+const EMPTY_WEIXIN_OVERVIEW: WeixinConnectorOverview = {
+  provider: 'weixin',
+  status: 'disconnected',
+  enabled: false,
+  ilinkBotId: null,
+  ownerUserId: null,
+  tokenHint: '',
+  pausedUntil: null,
+  contextWindowExpired: false,
+  consecutiveOutboundCount: 0,
+  outboundQuotaLimit: 8,
+  defaultProjectId: null,
+  defaultAgentId: null,
+  activeTarget: null,
+  lastError: null,
+  updatedAt: 0
+}
+
 export function ConnectorsSettingsSection() {
   const { t } = useTranslation()
   const daemon = useWorkspaceStore((s) => s.daemon)
   const feishu = useConnectorsStore((s) => s.providers.feishu)
+  const weixin = useConnectorsStore((s) => s.weixin)
   const loaded = useConnectorsStore((s) => s.loaded)
   const loading = useConnectorsStore((s) => s.loading)
+  const error = useConnectorsStore((s) => s.error)
+
+  const [selectedChannel, setSelectedChannel] = useState<'feishu' | 'weixin'>('feishu')
   const chiefId = feishu?.defaultBot?.id
   const [dismissedChiefId, setDismissedChiefId] = useState(() =>
     localStorage.getItem(FEISHU_GUIDE_DISMISSED)
@@ -52,9 +76,6 @@ export function ConnectorsSettingsSection() {
     }
   }
 
-  const agentBotCount = feishu?.agentBots.length ?? 0
-  const error = useConnectorsStore((s) => s.error)
-
   useEffect(() => {
     if (daemon) void useConnectorsStore.getState().hydrate(daemon)
   }, [daemon])
@@ -63,28 +84,50 @@ export function ConnectorsSettingsSection() {
     if (daemon) void useConnectorsStore.getState().hydrate(daemon)
   }
 
+  const agentBotCount = feishu?.agentBots.length ?? 0
+  const weixinSubtitle =
+    weixin?.status === 'connected'
+      ? t('connectors.weixinStatusConnected', 'Connected')
+      : weixin?.status === 'paused_reauth'
+        ? t('connectors.weixinStatusExpired', 'Session expired')
+        : weixin?.status === 'reconnecting'
+          ? t('connectors.weixinStatusReconnecting', 'Reconnecting')
+          : t('connectors.notConnected', 'Not connected')
+
   return (
     <SettingsSection
       title={t('settings.connectorsNav', 'Connectors')}
       headerAction={
-        <Button
-          variant="outline"
-          size="xs"
-          disabled={!feishu}
-          aria-expanded={guideExpanded}
-          aria-controls={guideExpanded ? 'feishu-setup-guide' : undefined}
-          onClick={() => setGuideVisibility(!guideExpanded)}
-        >
-          {t('connectors.setupGuide', 'Setup Guide')}
-        </Button>
+        selectedChannel === 'feishu' ? (
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={!feishu}
+            aria-expanded={guideExpanded}
+            aria-controls={guideExpanded ? 'feishu-setup-guide' : undefined}
+            onClick={() => setGuideVisibility(!guideExpanded)}
+          >
+            {t('connectors.setupGuide', 'Setup Guide')}
+          </Button>
+        ) : undefined
       }
     >
       <section className="space-y-2.5">
         <h3 className="px-0.5 text-[15px] font-semibold leading-tight text-foreground">
           {t('connectors.channelsHeading', 'Channels')}
         </h3>
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          <div className="rounded-xl border border-primary/50 bg-brand-soft/45 p-3">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <button
+            type="button"
+            aria-pressed={selectedChannel === 'feishu'}
+            onClick={() => setSelectedChannel('feishu')}
+            className={cn(
+              'cursor-pointer rounded-xl border p-3 text-left transition',
+              selectedChannel === 'feishu'
+                ? 'border-primary/50 bg-brand-soft/45'
+                : 'border-border bg-card hover:bg-accent'
+            )}
+          >
             <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-foreground">
               <ConnectorBrandIcon brand="feishu" />
               {t('connectors.feishuName', 'Feishu / Lark')}
@@ -102,7 +145,26 @@ export function ConnectorsSettingsSection() {
                     })
                   : t('connectors.notConnected', 'Not connected')}
             </p>
-          </div>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={selectedChannel === 'weixin'}
+            onClick={() => setSelectedChannel('weixin')}
+            className={cn(
+              'cursor-pointer rounded-xl border p-3 text-left transition',
+              selectedChannel === 'weixin'
+                ? 'border-primary/50 bg-brand-soft/45'
+                : 'border-border bg-card hover:bg-accent'
+            )}
+          >
+            <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-foreground">
+              <ConnectorBrandIcon brand="weixin" />
+              {t('connectors.weixinName', 'WeChat')}
+            </span>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{weixinSubtitle}</p>
+          </button>
+
           {UPCOMING.map(({ brand, name }) => (
             <div key={brand} className="rounded-xl border border-border bg-card p-3 opacity-60">
               <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-foreground">
@@ -151,12 +213,16 @@ export function ConnectorsSettingsSection() {
         </div>
       )}
 
-      {feishu && (
+      {selectedChannel === 'feishu' && feishu && (
         <FeishuConnectorPanel
           overview={feishu}
           showGuide={guideExpanded}
           onDismissGuide={() => setGuideVisibility(false)}
         />
+      )}
+
+      {selectedChannel === 'weixin' && (
+        <WeChatConnectorPanel overview={weixin ?? EMPTY_WEIXIN_OVERVIEW} />
       )}
     </SettingsSection>
   )

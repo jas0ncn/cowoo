@@ -1,6 +1,5 @@
 import {
   ConnectorBotScopeSchema,
-  ConnectorProviderIdSchema,
   ConnectorRegionSchema,
   InteractionResponseInputSchema,
   NativeGroupAccessDecisionSchema,
@@ -10,6 +9,7 @@ import {
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
+import type { WeixinConnectorManager } from '../connectors/weixin/weixin-connector-manager.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 
 const UpdateProviderSettingsSchema = z.object({
@@ -56,13 +56,22 @@ const PatchBindingSchema = z.object({
   action: z.enum(['pause', 'resume'])
 })
 
+const MultiBotProviderIdSchema = z.enum(['feishu'])
+
 function parseProviderParam(raw: string | undefined) {
-  return ConnectorProviderIdSchema.safeParse(raw)
+  return MultiBotProviderIdSchema.safeParse(raw)
 }
 
-export function registerConnectorRoutes(app: Hono, connectorManager: ConnectorManager): void {
+export function registerConnectorRoutes(
+  app: Hono,
+  connectorManager: ConnectorManager,
+  weixinManager?: WeixinConnectorManager
+): void {
   app.get('/api/connectors', (c) => {
-    return c.json({ providers: connectorManager.listProviders(true) })
+    return c.json({
+      providers: connectorManager.listProviders(true),
+      ...(weixinManager ? { weixin: weixinManager.getOverview() } : {})
+    })
   })
 
   app.patch('/api/connectors/:provider/settings', async (c) => {
