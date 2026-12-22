@@ -285,9 +285,10 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
 
         for await (const sdkMsg of responses) {
           const rawMsg = sdkMsg as Record<string, unknown>
-          const finalResult = userStream.observe(rawMsg)
+          const disposition = userStream.observe(rawMsg)
+          if (disposition === 'ignore') continue
+          const finalResult = disposition === 'complete'
           if (finalResult && input.turnKey) this.activeTurns.delete(input.turnKey)
-          if (!finalResult && rawMsg['type'] === 'result') continue
           if (rawMsg['type'] === 'rate_limit_event') {
             this.onRateLimits?.(rawMsg)
           }

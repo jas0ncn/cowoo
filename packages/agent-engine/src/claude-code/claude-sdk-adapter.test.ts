@@ -307,13 +307,33 @@ it('keeps one Claude query while routing questions to the current turn only', as
   expect(close).toHaveBeenCalledOnce()
 })
 
-it('ignores stale Claude results with single and grouped UUIDs on a reused query', async () => {
+it('ignores stale Claude messages and results with single and grouped UUIDs on a reused query', async () => {
   const session: import('../engine-adapter-contract.js').EngineSession = { invalidate: vi.fn() }
   query.mockReset().mockImplementation(({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) => {
     async function* respond() {
       let previous: string | undefined
       for await (const item of prompt) {
         if (previous) {
+          yield {
+            type: 'assistant',
+            uuid: 'old',
+            user_message_uuid: previous,
+            message: {
+              content: [
+                { type: 'text', text: 'old answer' },
+                { type: 'tool_use', id: 'old-tool', name: 'Read', input: {} }
+              ],
+              usage: { input_tokens: 123 }
+            }
+          }
+          yield {
+            type: 'stream_event',
+            user_message_uuids: [previous],
+            event: {
+              type: 'content_block_delta',
+              delta: { type: 'thinking_delta', thinking: 'late' }
+            }
+          }
           yield { type: 'result', session_id: 'same', user_message_uuid: previous }
           yield {
             type: 'result',
@@ -328,7 +348,12 @@ it('ignores stale Claude results with single and grouped UUIDs on a reused query
           }
         }
         previous = item.uuid
-        yield { type: 'result', session_id: 'same', user_message_uuids: [item.uuid] }
+        yield {
+          type: 'result',
+          session_id: 'same',
+          user_message_uuids: [item.uuid],
+          usage: { input_tokens: 7 }
+        }
       }
     }
     return Object.assign(respond(), { close: vi.fn() })
@@ -357,7 +382,8 @@ it('ignores stale Claude results with single and grouped UUIDs on a reused query
       'session_init',
       'turn_complete'
     ])
-    expect(events.at(-1)).toMatchObject({ nativeTurnId: 'current' })
+    expect(events[0]).toMatchObject({ text: 'current answer' })
+    expect(events.at(-1)).toMatchObject({ nativeTurnId: 'current', usage: { inputTokens: 7 } })
   } finally {
     await session.resource?.close()
   }

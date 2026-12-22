@@ -40,20 +40,15 @@ export class ClaudeUserStream {
     return receipt.promise
   }
 
-  observe(message: Record<string, unknown>): boolean {
+  observe(message: Record<string, unknown>): 'ignore' | 'forward' | 'complete' {
     const ids = Array.isArray(message['user_message_uuids']) ? message['user_message_uuids'] : []
     const id = message['user_message_uuid']
     const reported = [...ids, id].filter(
       (uuid): uuid is string => typeof uuid === 'string' && uuid.length > 0
     )
     const includesInitial = reported.includes(this.initialId)
-    if (
-      message['type'] === 'result' &&
-      reported.length &&
-      !includesInitial &&
-      !reported.some((uuid) => this.pending.has(uuid))
-    )
-      return false
+    if (reported.length && !includesInitial && !reported.some((uuid) => this.pending.has(uuid)))
+      return 'ignore'
 
     if (includesInitial) this.supportsSteering = true
 
@@ -71,14 +66,14 @@ export class ClaudeUserStream {
       this.pending.get(uuid)?.('accepted')
       if (message['type'] === 'result') this.pending.delete(uuid)
     }
-    if (message['type'] !== 'result') return false
+    if (message['type'] !== 'result') return 'forward'
     // An earlier prompt may finish while its steer is still queued in Claude.
     if (this.hasPendingSteer) {
       this.completionTimeout ??= setTimeout(this.onCompletionTimeout, 30 * 60_000).unref()
-      return false
+      return 'ignore'
     }
     this.close()
-    return true
+    return 'complete'
   }
 
   close(): void {
