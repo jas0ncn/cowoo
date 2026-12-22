@@ -40,17 +40,24 @@ export class ClaudeUserStream {
     return receipt.promise
   }
 
-  observe(message: Record<string, unknown>): 'ignore' | 'forward' | 'complete' {
+  matchingPromptIds(message: Record<string, unknown>): string[] | undefined {
     const ids = Array.isArray(message['user_message_uuids']) ? message['user_message_uuids'] : []
     const id = message['user_message_uuid']
     const reported = [...ids, id].filter(
       (uuid): uuid is string => typeof uuid === 'string' && uuid.length > 0
     )
-    const includesInitial = reported.includes(this.initialId)
-    if (reported.length && !includesInitial && !reported.some((uuid) => this.pending.has(uuid)))
-      return 'ignore'
+    if (
+      reported.length &&
+      !reported.some((uuid) => uuid === this.initialId || this.pending.has(uuid))
+    )
+      return undefined
+    return reported
+  }
 
-    if (includesInitial) this.supportsSteering = true
+  observe(message: Record<string, unknown>): 'ignore' | 'forward' | 'complete' {
+    const reported = this.matchingPromptIds(message)
+    if (!reported) return 'ignore'
+    if (reported.includes(this.initialId)) this.supportsSteering = true
 
     if (message['type'] === 'command_lifecycle' && typeof message['command_uuid'] === 'string') {
       this.pending.get(message['command_uuid'])?.('accepted')

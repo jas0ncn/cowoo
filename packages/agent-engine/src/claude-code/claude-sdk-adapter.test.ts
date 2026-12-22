@@ -259,7 +259,19 @@ it('keeps one Claude query while routing questions to the current turn only', as
           session_id: 'session',
           user_message_uuids: [item.uuid]
         }
+        if (prompts.length === 1) {
+          yield {
+            type: 'stream_event',
+            user_message_uuid: item.uuid,
+            event: { type: 'message_start', message: { id: 'unfinished' } }
+          }
+        }
         if (prompts.length === 2) {
+          yield {
+            type: 'stream_event',
+            event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'old text' } }
+          }
+          yield { type: 'stream_event', event: { type: 'message_stop' } }
           const answer = await options.canUseTool('Write', { file_path: 'out' }, {})
           expect(answer.behavior).toBe('allow')
         }
@@ -296,6 +308,7 @@ it('keeps one Claude query while routing questions to the current turn only', as
           decision: 'allow_once'
         })
     }
+    expect(events).not.toContain('message_delta')
     expect(events).toContain('permission_request')
     expect(events.at(-1)).toBe('turn_complete')
     expect(prompts).toEqual(['one', 'two'])
@@ -334,6 +347,28 @@ it('ignores stale Claude messages and results with single and grouped UUIDs on a
               delta: { type: 'thinking_delta', thinking: 'late' }
             }
           }
+          yield {
+            type: 'stream_event',
+            user_message_uuid: previous,
+            event: { type: 'message_start', message: { id: 'old-stream' } }
+          }
+          yield {
+            type: 'stream_event',
+            parent_tool_use_id: 'child',
+            event: { type: 'message_start', message: { id: 'child-stream' } }
+          }
+          yield {
+            type: 'stream_event',
+            event: {
+              type: 'content_block_delta',
+              delta: { type: 'thinking_delta', thinking: 'stale thought' }
+            }
+          }
+          yield {
+            type: 'stream_event',
+            event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'old text' } }
+          }
+          yield { type: 'stream_event', event: { type: 'message_stop' } }
           yield { type: 'result', session_id: 'same', user_message_uuid: previous }
           yield {
             type: 'result',
@@ -341,6 +376,18 @@ it('ignores stale Claude messages and results with single and grouped UUIDs on a
             is_error: true,
             user_message_uuids: [previous]
           }
+          yield {
+            type: 'stream_event',
+            event: { type: 'message_start', message: { id: 'current-stream' } }
+          }
+          yield {
+            type: 'stream_event',
+            event: {
+              type: 'content_block_delta',
+              delta: { type: 'thinking_delta', thinking: 'current thought' }
+            }
+          }
+          yield { type: 'stream_event', event: { type: 'message_stop' } }
           yield {
             type: 'assistant',
             uuid: 'current',
@@ -378,11 +425,13 @@ it('ignores stale Claude messages and results with single and grouped UUIDs on a
       })
     )
     expect(events.map((event) => event.type)).toEqual([
+      'thinking_delta',
       'message_delta',
       'session_init',
       'turn_complete'
     ])
-    expect(events[0]).toMatchObject({ text: 'current answer' })
+    expect(events[0]).toMatchObject({ text: 'current thought' })
+    expect(events[1]).toMatchObject({ text: 'current answer' })
     expect(events.at(-1)).toMatchObject({ nativeTurnId: 'current', usage: { inputTokens: 7 } })
   } finally {
     await session.resource?.close()

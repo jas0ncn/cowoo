@@ -22,7 +22,11 @@ export class ClaudeQuerySession {
   readonly controller = new AbortController()
   private readonly messages = new AsyncEventChannel<SDKUserMessage>()
   private sdk?: Query
-  private current?: { options: Options; output: AsyncEventChannel<SDKMessage> }
+  private current?: {
+    options: Options
+    output: AsyncEventChannel<SDKMessage>
+    stream: ClaudeUserStream
+  }
   private failure?: Error
 
   constructor(
@@ -33,7 +37,7 @@ export class ClaudeQuerySession {
   async *run(start: typeof query, options: Options, stream: ClaudeUserStream) {
     if (this.failure) throw this.failure
     const output = new AsyncEventChannel<SDKMessage>()
-    this.current = { options, output }
+    this.current = { options, output, stream }
     try {
       if (!this.sdk) {
         this.sdk = start({
@@ -64,7 +68,20 @@ export class ClaudeQuerySession {
 
   private async read(sdk: Query) {
     try {
-      for await (const message of sdk) this.current?.output.push(message)
+      // Claude may identify the user prompt only on the first frame of a stream.
+      let streamOutput: AsyncEventChannel<SDKMessage> | null | undefined
+      for await (const message of sdk) {
+        const current = this.current
+        if (message.type === 'stream_event' && message.parent_tool_use_id == null) {
+          if (message.event.type === 'message_start') {
+            streamOutput = current?.stream.matchingPromptIds(message) ? current.output : null
+          }
+          const stale = streamOutput !== undefined && streamOutput !== current?.output
+          if (message.event.type === 'message_stop') streamOutput = undefined
+          if (stale) continue
+        }
+        current?.output.push(message)
+      }
       this.failure = new Error('Claude exited before the turn completed.')
     } catch (error) {
       this.failure = error instanceof Error ? error : new Error(String(error))
