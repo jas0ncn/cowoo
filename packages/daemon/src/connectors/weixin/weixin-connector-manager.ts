@@ -60,7 +60,7 @@ export class WeixinConnectorManager {
       weixinRepo: this.weixinRepo,
       client: this.client,
       getBotToken: () => this.decryptActiveToken(),
-      onStaleToken: () => this.triggerStaleTokenPause(),
+      onStaleToken: () => this.triggerStaleTokenPause({ fromPoller: true }),
       broadcastOverview: () => this.broadcastOverview(),
       onInteractionRequested: (interaction) => {
         if (interaction.kind === 'ask_user') {
@@ -233,7 +233,7 @@ export class WeixinConnectorManager {
     return this.broadcastOverview()
   }
 
-  async triggerStaleTokenPause(): Promise<void> {
+  async triggerStaleTokenPause(options?: { readonly fromPoller?: boolean }): Promise<void> {
     const account = this.weixinRepo.getAccount()
     if (!account) return
     const now = this.now()
@@ -247,7 +247,11 @@ export class WeixinConnectorManager {
       botId: account.ilinkBotId,
       pausedUntil
     })
-    await this.stopPoller()
+    if (options?.fromPoller) {
+      this.poller = null
+    } else {
+      await this.stopPoller()
+    }
     this.broadcastOverview()
   }
 
@@ -285,6 +289,13 @@ export class WeixinConnectorManager {
       this.broadcastOverview()
       return
     }
+    if (account.status === 'paused_reauth') {
+      this.weixinRepo.updateAccountStatus('reconnecting', {
+        pausedUntil: null,
+        lastError: null,
+        now
+      })
+    }
 
     const botToken = await this.decryptActiveToken()
     if (!botToken) {
@@ -318,7 +329,7 @@ export class WeixinConnectorManager {
         })
         this.broadcastOverview()
       },
-      onStaleToken: () => this.triggerStaleTokenPause(),
+      onStaleToken: () => this.triggerStaleTokenPause({ fromPoller: true }),
       onWarning: (event, error) => {
         writeDiagnosticLog(console.warn, 'weixin-poller', event, {
           error: error instanceof Error ? error.message : String(error)

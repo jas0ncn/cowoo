@@ -90,7 +90,7 @@ export class WeixinQrLoginRunner {
     if (this.cancelled || this.running) return
     this.running = true
     const generation = ++this.runGeneration
-    void this.runLoop(generation)
+    void this.runLoop(generation).catch((error) => this.fail(error))
   }
 
   submitVerifyCode(pin: string): WeixinQrSession {
@@ -330,19 +330,29 @@ export class WeixinQrLoginRunner {
               statusRes.baseurl.trim()
             )
           : this.options.client.defaultBaseUrl
-        await this.options.onConfirmed({
-          botToken,
-          ilinkBotId,
-          ownerUserId,
-          baseUrl: resolvedBaseUrl
-        })
+        try {
+          await this.options.onConfirmed({
+            botToken,
+            ilinkBotId,
+            ownerUserId,
+            baseUrl: resolvedBaseUrl
+          })
+        } catch (error) {
+          this.fail(error)
+          return 'done'
+        }
         this.status = 'confirmed'
         this.verifyCodeError = null
         this.errorMessage = null
         this.emit()
         return 'done'
       } else if (rawStatus === 'binded_redirect') {
-        await this.options.onBindedRedirect()
+        try {
+          await this.options.onBindedRedirect()
+        } catch (error) {
+          this.fail(error)
+          return 'done'
+        }
         this.status = 'binded_redirect'
         this.verifyCodeError = null
         this.errorMessage = null

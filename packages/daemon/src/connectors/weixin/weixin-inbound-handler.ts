@@ -175,7 +175,8 @@ export class WeixinInboundHandler {
       origin: {
         provider: 'weixin',
         externalMessageId: messageId,
-        externalChatId: account.ownerUserId
+        externalChatId: account.ownerUserId,
+        senderTrustTier: 'owner'
       }
     })
   }

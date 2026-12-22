@@ -34,6 +34,8 @@ export class WeixinLongPoller {
   private stopController: AbortController | null = null
   private loopPromise: Promise<void> | null = null
   private stopped = false
+  private handlingStaleToken = false
+  private staleTokenDetected = false
 
   constructor(private readonly options: WeixinLongPollerOptions) {
     const envConfig = resolveWeixinEnvConfig()
@@ -60,18 +62,31 @@ export class WeixinLongPoller {
     this.stopped = true
     this.stopController?.abort()
 
-    try {
-      await this.options.client.notifyStop({
-        baseUrl: this.options.baseUrl,
-        botToken: this.options.botToken,
-        signal: AbortSignal.timeout(NOTIFY_STOP_TIMEOUT_MS)
-      })
-    } catch (error) {
-      this.options.onWarning?.('notifystop_failed', error)
+    if (!this.staleTokenDetected) {
+      try {
+        await this.options.client.notifyStop({
+          baseUrl: this.options.baseUrl,
+          botToken: this.options.botToken,
+          signal: AbortSignal.timeout(NOTIFY_STOP_TIMEOUT_MS)
+        })
+      } catch (error) {
+        this.options.onWarning?.('notifystop_failed', error)
+      }
     }
 
-    if (this.loopPromise) {
+    if (this.loopPromise && !this.handlingStaleToken) {
       await this.loopPromise
+    }
+  }
+
+  private async handleStaleToken(): Promise<void> {
+    this.stopped = true
+    this.staleTokenDetected = true
+    this.handlingStaleToken = true
+    try {
+      await this.options.onStaleToken()
+    } finally {
+      this.handlingStaleToken = false
     }
   }
 
@@ -100,8 +115,7 @@ export class WeixinLongPoller {
     } catch (error) {
       if (this.stopped || stopSignal.aborted) return
       if (isWeixinStaleTokenError(error)) {
-        this.stopped = true
-        await this.options.onStaleToken()
+        await this.handleStaleToken()
         return
       }
       this.options.onWarning?.('notifystart_failed', error)
@@ -127,8 +141,7 @@ export class WeixinLongPoller {
         if (this.stopped || stopSignal.aborted) return
 
         if (isWeixinStaleTokenError(res)) {
-          this.stopped = true
-          await this.options.onStaleToken()
+          await this.handleStaleToken()
           return
         }
 
@@ -180,8 +193,7 @@ export class WeixinLongPoller {
         }
 
         if (isWeixinStaleTokenError(error)) {
-          this.stopped = true
-          await this.options.onStaleToken()
+          await this.handleStaleToken()
           return
         }
 

@@ -238,7 +238,8 @@ describe('WeixinConnectorManager daemon integration', () => {
     expect(activeHarness.sentUserMessages[0]?.['origin']).toEqual({
       provider: 'weixin',
       externalMessageId: '90071992547410002',
-      externalChatId: 'owner_1@im.wechat'
+      externalChatId: 'owner_1@im.wechat',
+      senderTrustTier: 'owner'
     })
 
     // Duplicate message_id is ignored via connector_inbound_dedup.
@@ -772,5 +773,47 @@ describe('WeixinConnectorManager daemon integration', () => {
     const body = (await desktopRes.json()) as { overview: { provider: string; status: string } }
     expect(body.overview.provider).toBe('weixin')
     expect(body.overview.status).toBe('disconnected')
+  })
+
+  it('clears expired paused_reauth on re-enable, broadcasts -14 without deadlock, and tags owner trust tier', async () => {
+    let fakeNow = Date.now()
+    activeHarness = await createHarness(() => fakeNow)
+    const { project } = activeHarness.repository.createProjectWithManager({
+      name: 'cowoo',
+      repoPaths: [],
+      defaultWorkspaceMode: 'local'
+    })
+    await connectViaQr(activeHarness)
+    await activeHarness.manager.updateSettings({ defaultProjectId: project.id })
+
+    // Trigger -14 stale token -> broadcasts paused_reauth without deadlocking
+    activeHarness.mock.setForcedError({ endpoint: 'getupdates', errcode: -14, errmsg: 'stale' })
+    await waitFor(
+      () =>
+        activeHarness!.events.some(
+          (e) => e.kind === 'weixin_connector_updated' && e.overview.status === 'paused_reauth'
+        ),
+      3_000
+    )
+    activeHarness.mock.setForcedError(null)
+
+    // Advance past 1h cooldown and re-enable -> clears paused_reauth and delivers inbound messages
+    fakeNow += WEIXIN_STALE_TOKEN_PAUSE_MS + 1_000
+    await activeHarness.manager.updateSettings({ enabled: true })
+    await waitFor(() => activeHarness!.manager.getOverview().status === 'connected')
+
+    activeHarness.mock.pushInboundMessage(
+      JSON.stringify({
+        message_id: 'msg-after-cooldown',
+        from_user_id: 'owner_mock@im.wechat',
+        context_token: 'ctx-after',
+        item_list: [{ type: 1, text_item: { text: 'back online' } }]
+      })
+    )
+    await waitFor(() => activeHarness!.sentUserMessages.some((m) => m.content === 'back online'))
+    const delivered = activeHarness.sentUserMessages.find((m) => m.content === 'back online')
+    expect((delivered?.origin as { senderTrustTier?: string } | undefined)?.senderTrustTier).toBe(
+      'owner'
+    )
   })
 })

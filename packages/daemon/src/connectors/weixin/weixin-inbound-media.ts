@@ -118,7 +118,8 @@ export async function downloadWeixinInboundAttachments(input: {
         imageAesKeyHex: entry.kind === 'image' ? entry.item.aeskey : undefined,
         cdnBaseUrl: input.account.cdnBaseUrl,
         maxBytes: singleLimit,
-        fetchImpl: input.fetchImpl
+        fetchImpl: input.fetchImpl,
+        signal: AbortSignal.timeout(30_000)
       })
       if (downloaded.bytes.byteLength === 0) continue
 

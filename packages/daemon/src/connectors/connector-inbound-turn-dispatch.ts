@@ -180,7 +180,7 @@ export function createInboundTurnDispatcher(
         provider: msg.provider,
         externalMessageId: msg.messageId,
         externalChatId: msg.chatId,
-        ...native,
+        ...(native ?? { senderTrustTier: 'owner' as const }),
         ...(collaboratorKey && { collaboratorKey })
       },
       ...(contextHintByAgentId.size > 0

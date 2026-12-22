@@ -1389,11 +1389,17 @@ describe('Woo Bot private Feishu connector', () => {
     })
     await h.router.handleInboundMessage(h.baseMsg())
     expect(h.sendUserMessage).toHaveBeenLastCalledWith(
-      expect.objectContaining({ targetAgentId: h.managerAgent.id })
+      expect.objectContaining({
+        targetAgentId: h.managerAgent.id,
+        origin: expect.objectContaining({ senderTrustTier: 'owner' })
+      })
     )
     await h.router.handleInboundMessage(h.dm({ receivingBotId: h.otherProjectBot.id }))
     expect(h.sendUserMessage).toHaveBeenLastCalledWith(
-      expect.objectContaining({ targetAgentId: h.otherProjectBot.agentId })
+      expect.objectContaining({
+        targetAgentId: h.otherProjectBot.agentId,
+        origin: expect.objectContaining({ senderTrustTier: 'owner' })
+      })
     )
     expect(h.submitWooMessage).not.toHaveBeenCalled()
   })

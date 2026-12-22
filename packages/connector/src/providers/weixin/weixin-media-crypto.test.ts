@@ -63,9 +63,50 @@ describe('weixin-media-crypto', () => {
     await expect(
       downloadWeixinMedia({
         media: { full_url: 'http://127.0.0.1:9999/cdn/large' },
+        cdnBaseUrl: 'http://127.0.0.1:9999/cdn',
         maxBytes: 10,
         fetchImpl: (async () => new Response(Buffer.alloc(100))) as typeof fetch
       })
     ).rejects.toBeInstanceOf(WeixinMediaTooLargeError)
+  })
+
+  it('blocks SSRF targets, untrusted hosts, and disables HTTP redirects', async () => {
+    let seenRedirect: RequestInit['redirect'] | undefined
+    const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      seenRedirect = init?.redirect
+      return new Response(plaintext, { status: 200 })
+    }) as typeof fetch
+
+    await expect(
+      downloadWeixinMedia({
+        media: { full_url: 'http://127.0.0.1:8080/secret' },
+        maxBytes: 1024,
+        fetchImpl
+      })
+    ).rejects.toThrow(/HTTPS|host/i)
+
+    await expect(
+      downloadWeixinMedia({
+        media: { full_url: 'https://169.254.169.254/latest/meta-data/' },
+        maxBytes: 1024,
+        fetchImpl
+      })
+    ).rejects.toThrow(/host/i)
+
+    await expect(
+      downloadWeixinMedia({
+        media: { full_url: 'https://evil.example.com/payload.bin' },
+        maxBytes: 1024,
+        fetchImpl
+      })
+    ).rejects.toThrow(/Untrusted/i)
+
+    const allowed = await downloadWeixinMedia({
+      media: { full_url: 'https://novac2c.cdn.weixin.qq.com/c2c/download?id=1' },
+      maxBytes: 1024,
+      fetchImpl
+    })
+    expect(allowed.bytes).toEqual(plaintext)
+    expect(seenRedirect).toBe('error')
   })
 })
