@@ -77,23 +77,30 @@ export function validateWeixinMediaUrl(
 ): string {
   const parsed = new URL(rawUrl)
   const base = new URL(cdnBaseUrl)
+  if (parsed.username || parsed.password) {
+    throw new Error('WeChat media URL must not contain credentials')
+  }
   if (parsed.origin === base.origin) {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new Error(`Disallowed WeChat media URL protocol: ${parsed.protocol}`)
+    }
+    const basePath = base.pathname.replace(/\/+$/, '')
+    if (basePath && parsed.pathname !== basePath && !parsed.pathname.startsWith(`${basePath}/`)) {
+      throw new Error(`WeChat media URL escapes configured CDN path: ${parsed.pathname}`)
     }
     return parsed.toString()
   }
   if (parsed.protocol !== 'https:') {
     throw new Error(`WeChat media URL must use HTTPS: ${parsed.protocol}`)
   }
+  if (parsed.port && parsed.port !== '443') {
+    throw new Error(`Disallowed WeChat media port: ${parsed.port}`)
+  }
   const hostname = parsed.hostname.toLowerCase()
   if (isIpLiteralOrLocalHost(hostname)) {
     throw new Error(`Disallowed WeChat media host: ${parsed.hostname}`)
   }
-  if (
-    hostname !== base.hostname.toLowerCase() &&
-    !TRUSTED_WEIXIN_CDN_SUFFIXES.some((suffix) => hostname.endsWith(suffix))
-  ) {
+  if (!TRUSTED_WEIXIN_CDN_SUFFIXES.some((suffix) => hostname.endsWith(suffix))) {
     throw new Error(`Untrusted WeChat media host: ${parsed.hostname}`)
   }
   return parsed.toString()

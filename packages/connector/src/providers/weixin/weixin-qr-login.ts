@@ -338,9 +338,11 @@ export class WeixinQrLoginRunner {
             baseUrl: resolvedBaseUrl
           })
         } catch (error) {
+          if (this.cancelled) return 'done'
           this.fail(error)
           return 'done'
         }
+        if (this.cancelled) return 'done'
         this.status = 'confirmed'
         this.verifyCodeError = null
         this.errorMessage = null
@@ -350,9 +352,11 @@ export class WeixinQrLoginRunner {
         try {
           await this.options.onBindedRedirect()
         } catch (error) {
+          if (this.cancelled) return 'done'
           this.fail(error)
           return 'done'
         }
+        if (this.cancelled) return 'done'
         this.status = 'binded_redirect'
         this.verifyCodeError = null
         this.errorMessage = null

@@ -108,5 +108,39 @@ describe('weixin-media-crypto', () => {
     })
     expect(allowed.bytes).toEqual(plaintext)
     expect(seenRedirect).toBe('error')
+
+    await expect(
+      downloadWeixinMedia({
+        media: { full_url: 'https://user:pass@novac2c.cdn.weixin.qq.com/c2c/download' },
+        maxBytes: 1024,
+        fetchImpl
+      })
+    ).rejects.toThrow(/credentials/i)
+
+    await expect(
+      downloadWeixinMedia({
+        media: { full_url: 'https://novac2c.cdn.weixin.qq.com:8443/c2c/download' },
+        maxBytes: 1024,
+        fetchImpl
+      })
+    ).rejects.toThrow(/port/i)
+
+    await expect(
+      downloadWeixinMedia({
+        media: { full_url: 'http://127.0.0.1:9999/other-service/secret' },
+        cdnBaseUrl: 'http://127.0.0.1:9999/cdn',
+        maxBytes: 1024,
+        fetchImpl
+      })
+    ).rejects.toThrow(/CDN path/i)
+
+    await expect(
+      downloadWeixinMedia({
+        media: { full_url: 'https://cdn-proxy.internal:9200/admin' },
+        cdnBaseUrl: 'https://cdn-proxy.internal:8443/c2c',
+        maxBytes: 1024,
+        fetchImpl
+      })
+    ).rejects.toThrow(/port|Untrusted/i)
   })
 })

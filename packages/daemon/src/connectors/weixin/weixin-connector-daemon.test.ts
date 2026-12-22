@@ -815,5 +815,27 @@ describe('WeixinConnectorManager daemon integration', () => {
     expect((delivered?.origin as { senderTrustTier?: string } | undefined)?.senderTrustTier).toBe(
       'owner'
     )
+
+    // Outbound -14 stops the active poller (no further getupdates polls) and restart after cooldown recovers automatically.
+    activeHarness.mock.setForcedError({ endpoint: 'sendmessage', errcode: -14, errmsg: 'stale' })
+    expect(await activeHarness.manager.outbound.sendDirectReply('trigger outbound -14')).toBe(false)
+    expect(activeHarness.manager.getOverview().status).toBe('paused_reauth')
+    await new Promise((r) => setTimeout(r, 50))
+    const pollsBefore = activeHarness.mock.requests.filter((r) =>
+      r.url.includes('/getupdates')
+    ).length
+    await new Promise((r) => setTimeout(r, 250))
+    const pollsAfter = activeHarness.mock.requests.filter((r) =>
+      r.url.includes('/getupdates')
+    ).length
+    expect(pollsAfter).toBe(pollsBefore)
+
+    // Simulate daemon restart after 1h cooldown -> start() clears paused_reauth automatically.
+    activeHarness.mock.setForcedError(null)
+    fakeNow += WEIXIN_STALE_TOKEN_PAUSE_MS + 1_000
+    await activeHarness.manager.dispose()
+    activeHarness.manager = activeHarness.createManager(() => fakeNow)
+    activeHarness.manager.start()
+    await waitFor(() => activeHarness!.manager.getOverview().status === 'connected')
   })
 })

@@ -60,7 +60,7 @@ export class WeixinConnectorManager {
       weixinRepo: this.weixinRepo,
       client: this.client,
       getBotToken: () => this.decryptActiveToken(),
-      onStaleToken: () => this.triggerStaleTokenPause({ fromPoller: true }),
+      onStaleToken: () => this.triggerStaleTokenPause(),
       broadcastOverview: () => this.broadcastOverview(),
       onInteractionRequested: (interaction) => {
         if (interaction.kind === 'ask_user') {
@@ -126,7 +126,7 @@ export class WeixinConnectorManager {
       }
       return
     }
-    if (account.enabled && account.status !== 'paused_reauth') {
+    if (account.enabled) {
       void this.startPollerIfEligible()
     }
   }
@@ -233,7 +233,7 @@ export class WeixinConnectorManager {
     return this.broadcastOverview()
   }
 
-  async triggerStaleTokenPause(options?: { readonly fromPoller?: boolean }): Promise<void> {
+  async triggerStaleTokenPause(): Promise<void> {
     const account = this.weixinRepo.getAccount()
     if (!account) return
     const now = this.now()
@@ -247,11 +247,7 @@ export class WeixinConnectorManager {
       botId: account.ilinkBotId,
       pausedUntil
     })
-    if (options?.fromPoller) {
-      this.poller = null
-    } else {
-      await this.stopPoller()
-    }
+    await this.stopPoller({ skipNotifyStop: true })
     this.broadcastOverview()
   }
 
@@ -268,11 +264,11 @@ export class WeixinConnectorManager {
     }
   }
 
-  private async stopPoller(): Promise<void> {
+  private async stopPoller(options?: { readonly skipNotifyStop?: boolean }): Promise<void> {
     const active = this.poller
     this.poller = null
     if (active) {
-      await active.stop()
+      await active.stop(options)
     }
   }
 
@@ -329,7 +325,7 @@ export class WeixinConnectorManager {
         })
         this.broadcastOverview()
       },
-      onStaleToken: () => this.triggerStaleTokenPause({ fromPoller: true }),
+      onStaleToken: () => this.triggerStaleTokenPause(),
       onWarning: (event, error) => {
         writeDiagnosticLog(console.warn, 'weixin-poller', event, {
           error: error instanceof Error ? error.message : String(error)
