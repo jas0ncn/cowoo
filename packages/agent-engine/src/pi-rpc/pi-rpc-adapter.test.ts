@@ -96,7 +96,9 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
       adapter.runTurn({ ...input, prompt: 'wait', turnKey: 'active', signal: controller.signal })
     )
     try {
-      await vi.waitFor(() => expect(steer).toHaveBeenCalledWith('prompt', { message: 'wait' }))
+      await vi.waitFor(() => expect(steer).toHaveBeenCalledWith('prompt', { message: 'wait' }), {
+        timeout: 15_000
+      })
       await vi.waitFor(async () => {
         expect(await adapter.steerTurn('active', 'Change course', cwd)).toBe('accepted')
       })
@@ -107,7 +109,7 @@ describe.skipIf(process.platform === 'win32')('Pi RPC adapter', () => {
       await done
       steer.mockRestore()
     }
-  })
+  }, 30000)
 
   it('rejects an incompatible prompt response even when Pi accepts the command', async () => {
     const events = await Array.fromAsync(

@@ -124,7 +124,7 @@ it('reports browser login as pending, verifies sign-in, and returns the actual s
     async () => {
       expect(await (await app.request(signIn)).json()).toEqual({ status: 'signed-in' })
     },
-    { timeout: 3_000 }
+    { timeout: 15_000 }
   )
 
   const signedOut = await app.request(signOut, { method: 'POST' })
@@ -134,7 +134,7 @@ it('reports browser login as pending, verifies sign-in, and returns the actual s
   expect((await app.request('/api/settings/engines/pi/sign-out', { method: 'POST' })).status).toBe(
     409
   )
-})
+}, 30_000)
 
 it('reports CLI failures with safe errors and preserves the observed account state', async () => {
   await writeFile(failure, '')

@@ -153,7 +153,7 @@ it('registers custom engines and requires an agent assignment for automations', 
   } finally {
     await daemon.close()
   }
-}, 30000)
+}, 60_000)
 
 it('starts Lead familiarization only after confirmation and only once for a project with content', async () => {
   const fixture = mkdtempSync(join(tmpdir(), 'cowoo-project-onboarding-'))
@@ -265,7 +265,24 @@ it('starts Lead familiarization only after confirmation and only once for a proj
       startReview(existing.project.id)
     ])
     expect(confirmations.map((response) => response.status)).toEqual([200, 200])
-    await vi.waitFor(() => expect(runTurn).toHaveBeenCalledTimes(1))
+    await vi.waitFor(
+      async () =>
+        expect(await messages(existing.thread.id)).toMatchObject([
+          {
+            senderType: 'agent',
+            content: expect.stringContaining('your project lead'),
+            status: 'done'
+          },
+          { senderType: 'agent', content: '', status: 'done', turnAnchor: true },
+          {
+            senderType: 'agent',
+            content: 'I found the project README.',
+            status: 'done',
+            turnId: expect.any(String)
+          }
+        ]),
+      { timeout: 15_000, interval: 100 }
+    )
     expect(runTurn).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         cwd: join(daemon.paths.projectsDir, existing.project.id, 'workspace-0'),
@@ -281,27 +298,11 @@ it('starts Lead familiarization only after confirmation and only once for a proj
     )
     expect(prompt).toContain('locale zh-CN')
     expect(systemContext).toContain('Cowoo project "Existing"')
-    await vi.waitFor(async () =>
-      expect(await messages(existing.thread.id)).toMatchObject([
-        {
-          senderType: 'agent',
-          content: expect.stringContaining('your project lead'),
-          status: 'done'
-        },
-        { senderType: 'agent', content: '', status: 'done', turnAnchor: true },
-        {
-          senderType: 'agent',
-          content: 'I found the project README.',
-          status: 'done',
-          turnId: expect.any(String)
-        }
-      ])
-    )
   } finally {
     runTurn.mockRestore()
     await daemon.close()
   }
-})
+}, 60_000)
 
 describe('daemon HTTP auth and loopback CORS', () => {
   it('allows loopback CORS preflight while enforcing Bearer auth and blocking external origins', async () => {

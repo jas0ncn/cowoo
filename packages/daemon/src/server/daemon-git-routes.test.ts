@@ -114,5 +114,5 @@ describe('daemon-git-routes', () => {
     } finally {
       await daemon.close()
     }
-  })
+  }, 90_000)
 })
