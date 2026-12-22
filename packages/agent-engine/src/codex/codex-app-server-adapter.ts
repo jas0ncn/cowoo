@@ -1,4 +1,4 @@
-import { JsonRpcSession } from '../jsonrpc-session.js'
+import { CodexSession, codexWorkspaceOptions } from './codex-session.js'
 import { sessionResumeError } from '../session-resume-error.js'
 import { buildCodexPromptInput } from '../engine-image-blocks.js'
 import { openSavedCodexSession } from './codex-session-resume.js'
@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto'
 import type { InteractionResponseInput, TokenUsage, UnifiedAgentEvent } from '@cowoo/shared'
 import { AsyncEventChannel } from '../async-event-channel.js'
 import { normalizeCodexNotification, parseCodexTokenUsage } from './codex-event-normalizer.js'
-import { buildCodexLaunchArgs } from './codex-launch-args.js'
 import type {
   AgentEngineAdapter,
   AgentTurnImageAttachment,
@@ -23,12 +22,6 @@ import {
   parseCodexUserInputQuestions
 } from '../engine-interaction-normalizer.js'
 import { JsonRpcRequestError, JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
-import { resolveCliExecutable } from '../resolve-cli-executable.js'
-
-class CodexSession extends JsonRpcSession {
-  lastTurnId?: string
-}
-
 export class CodexAppServerAdapter implements AgentEngineAdapter {
   readonly transport = 'codex-app-server' as const
   private readonly pendingInteractions = new InteractionWaiterMap()
@@ -82,29 +75,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
 
     const lease = input.session
     const warm = lease?.resource instanceof CodexSession ? lease.resource : undefined
-    let rpc = warm
-    if (!rpc) {
-      const mcpSpecs = input.mcpServers ?? []
-      const args = buildCodexLaunchArgs({
-        mcpSpecs,
-        autoApprovePermissions:
-          input.permissionMode === 'auto' || input.permissionMode === 'full-access',
-        extraArgs: input.extraArgs
-      })
-
-      const executable = await resolveCliExecutable('codex', input.executableOverride, input.env)
-      if (!executable && process.platform === 'win32') {
-        const error = new Error('The configured Codex executable could not be resolved.')
-        diagnostics.failed(error, 'executable_not_found')
-        throw error
-      }
-      rpc = new CodexSession(
-        lease,
-        executable ?? (input.executableOverride?.trim() || 'codex'),
-        args,
-        { cwd: input.cwd, env: input.env }
-      )
-    }
+    const rpc = warm ?? (await CodexSession.launch(input, diagnostics))
     const { client } = rpc
     let currentTurnId: string | undefined
     const previousTurnId = rpc.lastTurnId
@@ -266,22 +237,7 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
           client.notify('initialized')
 
           diagnostics.mark('session_open')
-          const workspaceOptions = {
-            cwd: input.cwd,
-            approvalPolicy: input.permissionMode === 'full-access' ? 'never' : 'on-request',
-            ...(input.permissionMode !== 'full-access' && {
-              approvalsReviewer: input.permissionMode === 'auto' ? 'auto_review' : 'user'
-            }),
-            sandbox:
-              input.permissionMode === 'full-access'
-                ? 'danger-full-access'
-                : input.permissionMode === 'auto'
-                  ? 'workspace-write'
-                  : 'read-only',
-            // Local multi-repo mounts can point outside the symlink workspace.
-            // Intentionally never add input.readonlyAttachmentDir — attachment snapshots stay read-only.
-            config: { 'sandbox_workspace_write.writable_roots': input.workspaceMountPaths ?? [] }
-          }
+          const workspaceOptions = codexWorkspaceOptions(input)
           if (threadId) {
             try {
               const session = await openSavedCodexSession(

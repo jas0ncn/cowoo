@@ -1,3 +1,4 @@
+import { ThreadEngineSessions } from './thread-engine-sessions.js'
 import type { AgentTurnInput } from '@cowoo/agent-engine'
 import {
   diagnosticErrorCode,
@@ -37,6 +38,7 @@ export function recordSteeredMessage(active: ActiveTurnRecord, messageId: string
 }
 
 export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {
+  readonly sessions = new ThreadEngineSessions()
   private readonly tasks = new Set<Promise<void>>()
   stopping = false
 
@@ -115,6 +117,7 @@ export class ActiveAgentTurns extends Map<string, ActiveTurnRecord> {
     this.stopping = true
     for (const turn of this.values()) turn.controller.abort(new Error('Daemon shutting down'))
     await Promise.allSettled(this.tasks)
+    await this.sessions.clear()
   }
 }
 

@@ -5,7 +5,6 @@ export class JsonRpcSession {
   readonly client: JsonRpcStdioClient
   handlers?: JsonRpcStdioHandlers
   model?: string
-  steeringSupported = false
 
   constructor(
     session: EngineSession | undefined,

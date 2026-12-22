@@ -1,4 +1,3 @@
-import { ThreadEngineSessions } from './thread-engine-sessions.js'
 import { randomUUID } from 'node:crypto'
 import {
   createConnectorAuthInteractionHost,
@@ -17,10 +16,8 @@ import {
   type PendingInteraction,
   type QueuedTurnItem,
   type SendMessageInput,
-  type ThreadStatus,
-  type TransportKind
+  type ThreadStatus
 } from '@cowoo/shared'
-import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import { UserMessageDelivery } from './user-message-delivery.js'
 import { abortActiveTurn, ActiveAgentTurns } from './active-agent-turns.js'
 import { runStreamingAgentTurn, type TurnFinishDetail } from './agent-turn-executor.js'
@@ -58,8 +55,7 @@ import {
 } from './thread-status-reconciler.js'
 
 export class ThreadTurnRunner {
-  private readonly adapters: Record<TransportKind, AgentEngineAdapter>
-  private readonly sessions = new ThreadEngineSessions()
+  private readonly adapters: ReturnType<typeof createThreadEngineAdapters>
   private readonly activeTurns = new ActiveAgentTurns()
   private readonly interactionRegistry = new PendingInteractionRegistry()
   private readonly delivery: UserMessageDelivery
@@ -349,15 +345,12 @@ export class ThreadTurnRunner {
     )
   }
 
-  closeIdleSessions(threadId: string) {
-    return this.sessions.clear(threadId)
-  }
+  readonly closeIdleSessions = (id: string) => this.activeTurns.sessions.clear(id)
 
   async stop(): Promise<void> {
     this.discussionCoordinator.stop()
     const activeThreadIds = new Set([...this.activeTurns.values()].map((turn) => turn.threadId))
     await this.activeTurns.stop()
-    await this.sessions.clear()
     const host = this.hosts.handoffHost
     for (const threadId of activeThreadIds) settleThreadStatusWhenIdle(host, threadId)
   }
@@ -365,7 +358,6 @@ export class ThreadTurnRunner {
   private runTurn(params: ThreadTurnRequest): void {
     this.discussionCoordinator.onParticipantTurnStarted(params.thread.id, params.agent.id)
     const turn = runStreamingAgentTurn({
-      sessions: this.sessions,
       deps: this.deps,
       adapters: this.adapters,
       activeTurns: this.activeTurns,

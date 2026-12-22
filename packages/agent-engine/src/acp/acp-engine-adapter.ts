@@ -4,7 +4,6 @@ import { buildAcpPromptBlocks } from '../engine-image-blocks.js'
 import { randomUUID } from 'node:crypto'
 import {
   engineDisplayName,
-  enginePreset,
   type InteractionResponseInput,
   type TokenUsage,
   type UnifiedAgentEvent
@@ -25,10 +24,9 @@ import {
   parseAcpApprovalOptions,
   selectAcpPermissionResponse
 } from '../engine-interaction-normalizer.js'
-import { JsonRpcSession } from '../jsonrpc-session.js'
+import { AcpSession } from './acp-session.js'
 import type { AcpSessionOptions } from './acp-session-options.js'
 import { configureAcpSession } from './acp-session-config.js'
-import { resolveCliExecutable } from '../resolve-cli-executable.js'
 import { AcpActiveTurns, acpSteeringSupported } from './acp-turn-steering.js'
 
 export class AcpEngineAdapter implements AgentEngineAdapter {
@@ -62,57 +60,10 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
     let activeSessionId: string | undefined
     let lastUsage: TokenUsage | null = null
 
-    const preset = enginePreset(input.engine)
-    if (preset.transport !== this.transport)
-      throw new Error('This engine requires a different transport.')
-
-    const command = input.executableOverride?.trim() || preset.command
-    if (!command) {
-      const error = new Error(
-        `Configure an executable for ${engineDisplayName(input.engine)} in Settings > Agent Engines.`
-      )
-      diagnostics.failed(error, 'executable_not_found')
-      throw error
-    }
-
     const lease = input.engine === 'opencode' ? input.session : undefined
-    const warm = lease?.resource instanceof JsonRpcSession ? lease.resource : undefined
-    let rpc = warm
-    if (!rpc) {
-      const nodeExecutable = await this.resolveNodeExecutable?.(input.engine, input.signal)
-      if (input.signal.aborted) return
-      const executable =
-        nodeExecutable || process.platform === 'win32'
-          ? await resolveCliExecutable(preset.command ?? '', input.executableOverride, input.env)
-          : command
-      if (!executable) {
-        const error = new Error(
-          `The configured ${engineDisplayName(input.engine)} executable could not be resolved.`
-        )
-        diagnostics.failed(error, 'executable_not_found')
-        throw error
-      }
-      rpc = new JsonRpcSession(
-        lease,
-        executable,
-        [
-          ...preset.args,
-          ...(input.extraArgs ?? []),
-          ...(input.engine === 'cursor' && input.model ? [`--model=${input.model}`] : []),
-          ...(input.engine === 'antigravity' && input.permissionMode === 'full-access'
-            ? ['--dangerously-skip-permissions']
-            : [])
-        ],
-        {
-          cwd: input.cwd,
-          nodeExecutable,
-          env:
-            input.engine === 'antigravity'
-              ? { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...input.env }
-              : input.env
-        }
-      )
-    }
+    const warm = lease?.resource instanceof AcpSession ? lease.resource : undefined
+    const rpc = warm ?? (await AcpSession.launch(input, diagnostics, this.resolveNodeExecutable))
+    if (!rpc) return
     const { client } = rpc
     rpc.handlers = {
       onSpawn: () => diagnostics.mark('process_spawned'),

@@ -1,4 +1,3 @@
-import type { ThreadEngineSessions } from './thread-engine-sessions.js'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import {
   applyLiveTurnEvent,
@@ -45,7 +44,6 @@ export interface TurnFinishDetail {
 
 export async function runStreamingAgentTurn(context: {
   readonly deps: ThreadTurnRunnerDeps
-  readonly sessions?: ThreadEngineSessions
   readonly adapters: Record<TransportKind, AgentEngineAdapter>
   readonly activeTurns: ActiveAgentTurns
   readonly interactionRegistry: PendingInteractionRegistry
@@ -98,7 +96,7 @@ export async function runStreamingAgentTurn(context: {
       deps,
       params,
       abortController.signal,
-      context.sessions
+      activeTurns.sessions
     )
     abortController.signal.throwIfAborted()
 
@@ -179,7 +177,7 @@ export async function runStreamingAgentTurn(context: {
         .prepare('UPDATE messages SET turn_model = ? WHERE id = ?')
         .run(turnInput.model, message.id)
     }
-    context.sessions?.activate(message.id)
+    activeTurns.sessions.activate(message.id)
     record.input = turnInput
     record.engineStarted = true
     turnHandoff.markInjected()
@@ -281,10 +279,8 @@ export async function runStreamingAgentTurn(context: {
         // Best-effort wait so turn finalization always clears active state.
       }
     }
-    await context.sessions?.release(
-      message.id,
-      abortController.signal.aborted ? undefined : reusableId
-    )
+    if (abortController.signal.aborted) reusableId = undefined
+    await activeTurns.sessions.release(message.id, reusableId)
     abortController.abort()
     releaseEngine?.()
     message.steps = []
