@@ -95,8 +95,8 @@ export type DaemonPrincipal =
    - Authenticated via the high-entropy local daemon token stored in `~/.cowoo/daemon.json` (or `daemon-dev.json`, mode `0600`).
    - Used by Desktop Renderer, Human Operator Terminal CLI, and local automation scripts.
 2. **`agent_turn` Principal (`COWOO_TURN_TOKEN` + `COWOO_DAEMON_URL`)**:
-   - Short-lived per-turn token issued by `TurnCredentials.issue(...)` with the turn's `AbortSignal`, automatically revoked when the turn finishes or aborts.
-   - Passed to both the MCP stdio shim and the agent subprocess environment (`COWOO_TURN_TOKEN`, `COWOO_DAEMON_URL`).
+   - The daemon creates a bearer per engine session with `TurnCredentials.createSession(...)`. Only an active turn can authenticate. The grant carries the current message, permissions and connector origin. A completed or aborted turn loses its grant immediately. Session disposal permanently revokes the bearer.
+   - The CLI receives the session bearer in `COWOO_TURN_TOKEN` for compatibility. The stdio shim receives the same bearer in `COWOO_DAEMON_TOKEN`. A child process retaining this bearer can act during later turns in the same session.
    - **Never receives the daemon master token**.
 
 ### 3.2 Hard Security Invariants
@@ -338,7 +338,7 @@ Replace verbose per-tool MCP instructions in `packages/daemon/src/coordinator/tu
 3. Update `docs/TECHNICAL_ARCHITECTURE.md` and `docs/PRODUCT_DESIGN.md` to reflect the unified REST + CLI architecture.
 
 ### Verification Matrix (Vitest High-Signal Suites)
-- **Principal & Scope Isolation**: Spoofed `:projectId` / `:threadId` / `:agentId` under `agent_turn` returns `403`; `COWOO_TURN_TOKEN` never falls back to `daemon.json`; token auto-revokes on `AbortSignal`.
+- **Principal & Scope Isolation**: Spoofed `:projectId` / `:threadId` / `:agentId` under `agent_turn` returns `403`; `COWOO_TURN_TOKEN` never falls back to `daemon.json`; the active grant auto-revokes on `AbortSignal`.
 - **Hidden Feishu Thread Guard**: `master` receives `404` on `/api/threads/:threadId/*`; scoped `agent_turn` can call allowlisted routes (`/publications`, `/channel-history/*`, `/attachments/*`) and gets `403` on blocked routes (`/worktrees`, `/discussions/*`, `PATCH /api/threads/:threadId`).
 - **Trust-Tier & `ask` Approval Parity**: `collaborator` gets `403` on mutating endpoints; `ask` mode triggers `requestLocalApproval` server-side for mutating endpoints except `POST /api/threads/:threadId/publications`.
 - **Domain Parity**: Idempotency via `Idempotency-Key`, atomic `close_discussion`, `withAssetMutation` + `recordHotPathAssetRevision` on memory/growth writes, attachment 32 KB / 16 KB byte caps, and remote-origin block on sensitive connector mutations.

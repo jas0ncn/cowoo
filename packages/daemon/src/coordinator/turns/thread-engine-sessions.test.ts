@@ -70,3 +70,40 @@ it('evicts least recently used idle processes and expires the rest', async () =>
     vi.useRealTimers()
   }
 })
+
+it.each([
+  { cwd: '/another' },
+  { forkSession: true },
+  { permissionMode: 'full-access' as const },
+  { systemContext: 'new developer instructions' },
+  { resumeHandle: undefined },
+  { resumeHandle: { ...input.resumeHandle!, nativeSessionId: 'different' } }
+])('replaces incompatible sessions on %o', async (change) => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const first = await pool.checkout(input, grant('a'), credentials)
+  const close = vi.fn()
+  first.resource = { close }
+  pool.activate('a')
+  await pool.release('a', 'saved')
+  const next = await pool.checkout({ ...input, ...change }, grant('b'), credentials)
+  expect(close).toHaveBeenCalledOnce()
+  expect(next.credentials.token).not.toBe(first.credentials.token)
+  await pool.release('b')
+})
+
+it('revokes a failed process immediately and never reuses its bearer', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const first = await pool.checkout(input, grant('a'), credentials)
+  const close = vi.fn()
+  first.resource = { close }
+  pool.activate('a')
+  first.invalidate()
+  expect(credentials.resolve(first.credentials.token)).toBeNull()
+  await pool.release('a', 'saved')
+  expect(close).toHaveBeenCalledOnce()
+  const next = await pool.checkout(input, grant('b'), credentials)
+  expect(next.credentials.token).not.toBe(first.credentials.token)
+  await pool.release('b')
+})

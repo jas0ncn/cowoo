@@ -1481,3 +1481,52 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
     db.close()
   }
 })
+
+it('shares the CLI and MCP bearer across live turns but only authorizes the current message', async () => {
+  const { db, repository, project, agentB, deps } = setupHarness()
+  const credentials = new TurnMcpCredentials()
+  const runner = new ThreadTurnRunner({ ...deps, turnMcpCredentials: credentials })
+  const thread = repository.createThread({ projectId: project.id, title: 'Stable session' })
+  const close = vi.fn()
+  const calls: unknown[] = []
+  const adapter = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* (input) {
+      const cli = input.env!['COWOO_TURN_TOKEN']!
+      const mcp = input.mcpServers?.[0]?.env['COWOO_DAEMON_TOKEN']
+      calls.push({
+        cli,
+        mcp,
+        id: credentials.resolve(cli)?.caller.sourceMessageId,
+        warm: Boolean(input.session?.resource)
+      })
+      if (input.session) input.session.resource ??= { close }
+      markTurnReplied(runner, input)
+      yield { type: 'session_init', nativeSessionId: 'native' }
+      yield { type: 'turn_complete' }
+    })
+  try {
+    const ids = []
+    for (const content of ['First', 'Second']) {
+      const { agentMessage } = runner.sendUserMessage({
+        threadId: thread.id,
+        targetAgentId: agentB.id,
+        content: '@BE ' + content
+      })
+      ids.push(agentMessage!.id)
+      await vi.waitFor(() => expect(runner.hasActiveTurnsInThread(thread.id)).toBe(false))
+      const token = adapter.mock.calls[0]![0].env!['COWOO_TURN_TOKEN']!
+      expect(credentials.resolve(token)).toBeNull()
+    }
+    const token = adapter.mock.calls[0]![0].env!['COWOO_TURN_TOKEN']!
+    expect(calls).toEqual(
+      ids.map((id, index) => ({ cli: token, mcp: token, id, warm: index === 1 }))
+    )
+    expect(close).not.toHaveBeenCalled()
+  } finally {
+    await runner.stop()
+    adapter.mockRestore()
+    db.close()
+  }
+  expect(close).toHaveBeenCalledOnce()
+})

@@ -79,6 +79,7 @@ export class ThreadEngineSessions {
       credentials: credentials.createSession(grant.caller),
       invalidate: () => {
         session.invalid = true
+        session.credentials.revoke()
         if (this.idle.get(key) === session) void this.dispose(session)
       }
     }

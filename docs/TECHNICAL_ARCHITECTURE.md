@@ -262,6 +262,8 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 
 The daemon leases a process per thread and agent for interactive turns. Reuse requires the saved native session, matching workspace, engine configuration, permissions and connector trust domain. Forks and cancellations discard the process. Up to three idle processes survive for ten minutes. Archiving or deleting a task thread and stopping the runner release idle processes. The daemon persists only the native handle, so an eviction resumes through the existing cold path.
 
+Codex retains the open app-server thread, Claude retains one SDK query, OpenCode keeps the ACP session, and Pi keeps the RPC client and session directory lock until eviction. System context changes restart Codex and Claude. OpenCode receives the latest context in its prompt and Pi reads it in the `before_agent_start` hook. Engine diagnostics distinguish `sessionMode: reuse` from a cold `resume`. Background distillation runs outside this pool.
+
 ### 3.3 Built-in Cowoo MCP Server
 
 A session bearer identifies one project, thread and agent. Only the active turn has a grant. The daemon binds its message ID, origin, browser access and permission mode at turn start and removes the grant on completion or cancellation. Idle and revoked tokens cannot authenticate. The CLI keeps the existing `COWOO_TURN_TOKEN` environment variable for compatibility. Processes inheriting the same bearer share access during subsequent active turns in that session.

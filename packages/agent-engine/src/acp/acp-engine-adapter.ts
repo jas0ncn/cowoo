@@ -143,6 +143,7 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
     const runProtocol = (async () => {
       try {
         let sessionId = input.resumeHandle?.nativeSessionId ?? ''
+        let opened: AcpSessionOptions | undefined
         if (!warm) {
           diagnostics.mark('initialize')
           const initRes = (await client.request(
@@ -176,7 +177,6 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
               }))
             : []
 
-          let opened: AcpSessionOptions | undefined
           const caps = initRes?.agentCapabilities
           const resumeMethod = caps?.sessionCapabilities?.resume
             ? 'session/resume'
@@ -260,6 +260,10 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
                 throw new Error(`ACP did not confirm permission mode ${value}`)
             }
           }
+        }
+        diagnostics.mark('session_ready')
+        push({ type: 'session_init', nativeSessionId: sessionId })
+        if (!warm) {
           const configured = await configureAcpSession(client, sessionId, opened, {
             engine: input.engine,
             model: input.model,
@@ -268,8 +272,6 @@ export class AcpEngineAdapter implements AgentEngineAdapter {
           })
           rpc.model = configured.model
         }
-        diagnostics.mark('session_ready')
-        push({ type: 'session_init', nativeSessionId: sessionId })
         const { model, steeringSupported } = rpc
         if (typeof model === 'string' && model) push({ type: 'turn_model', model })
         else if (input.model) push({ type: 'turn_model', model: null })

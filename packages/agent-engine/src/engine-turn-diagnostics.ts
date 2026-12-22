@@ -37,7 +37,7 @@ export type EngineLogEvent =
       event: 'engine_launch'
       executableSource: 'override' | 'default'
       profileSource?: 'default' | 'inherited' | 'engine_settings'
-      sessionMode: 'new' | 'resume' | 'fork'
+      sessionMode: 'new' | 'resume' | 'fork' | 'reuse'
     })
   | (EngineLogContext & { event: 'engine_stage'; stage: EngineDiagnosticStage; version?: string })
   | (EngineLogContext & {
@@ -90,11 +90,13 @@ export function createEngineTurnDiagnostics(
     ...context,
     event: 'engine_launch',
     executableSource: input.executableOverride?.trim() ? 'override' : 'default',
-    sessionMode: input.resumeHandle?.nativeSessionId
-      ? input.forkSession
-        ? 'fork'
-        : 'resume'
-      : 'new',
+    sessionMode: input.session?.resource
+      ? 'reuse'
+      : input.resumeHandle?.nativeSessionId
+        ? input.forkSession
+          ? 'fork'
+          : 'resume'
+        : 'new',
     ...((transport === 'claude-sdk' || transport === 'codex-app-server') && { profileSource })
   })
 
