@@ -1,62 +1,63 @@
-import { ConnectorProviderOverviewSchema } from '@cowoo/shared'
-import { expect, it, vi } from 'vitest'
-import { fetchConnectors } from '@/lib/daemon-client'
+import type { DaemonRuntimeInfo, WeixinQrSession } from '@cowoo/shared'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useConnectorsStore } from './connectors-store'
 
-vi.mock('@/lib/daemon-client', () => ({ fetchConnectors: vi.fn() }))
+const mockFetchConnectors = vi.fn()
+const mockFetchWeixinConnector = vi.fn()
 
-it('retains a new bot identity pushed before the connector HTTP snapshot arrives', async () => {
-  const pending = Promise.withResolvers<Awaited<ReturnType<typeof fetchConnectors>>>()
-  vi.mocked(fetchConnectors).mockReturnValueOnce(pending.promise)
-  const initial = ConnectorProviderOverviewSchema.parse({
-    provider: 'feishu',
-    enabled: true,
-    settings: {},
-    defaultBot: {
-      id: 'woo-bot',
-      provider: 'feishu',
-      scope: 'global',
-      agentId: null,
-      defaultProjectId: null,
-      externalAppId: 'cli_woo',
-      botName: 'Previous Feishu name',
-      domain: 'feishu',
-      hasSecret: true,
-      secretHint: '••••',
-      status: 'connected',
-      enabled: true,
-      lastError: null,
-      missingRequiredScopes: [],
-      missingOptionalScopes: [],
-      batchImportJson: null,
-      openPlatformUrl: null,
-      createdAt: 1,
-      updatedAt: 1
-    },
-    agentBots: [],
-    allowlist: [],
-    bindings: []
-  })
-  const state = useConnectorsStore.getState()
-  state.applyOverview(initial)
-  const hydrating = state.hydrate({
-    pid: 1,
-    host: '127.0.0.1',
-    port: 41234,
-    token: 'test-token',
-    startedAt: 1,
-    appVersion: '0.0.0'
+vi.mock('@/lib/daemon-client', () => ({
+  fetchConnectors: (...args: unknown[]) => mockFetchConnectors(...args),
+  fetchWeixinConnector: (...args: unknown[]) => mockFetchWeixinConnector(...args)
+}))
+
+const daemon: DaemonRuntimeInfo = {
+  host: '127.0.0.1',
+  port: 4321,
+  token: 'test-token-123456',
+  pid: 1,
+  startedAt: 1,
+  appVersion: '0.17.2'
+}
+
+const qrSession = (id: string, status: WeixinQrSession['status']): WeixinQrSession => ({
+  sessionId: id,
+  status,
+  qrContent: null,
+  verifyCodeError: null,
+  refreshCount: 0,
+  maxRefreshes: 3,
+  expiresAt: null,
+  errorMessage: null
+})
+
+describe('useConnectorsStore.hydrate', () => {
+  beforeEach(() => {
+    mockFetchConnectors.mockReset()
+    mockFetchWeixinConnector.mockReset()
+    useConnectorsStore.setState({
+      providers: {},
+      authSessions: {},
+      pairingByProvider: {},
+      weixin: null,
+      weixinQrSession: null,
+      loaded: false,
+      loading: false,
+      error: null
+    })
   })
 
-  state.applyOverview({
-    ...initial,
-    defaultBot: { ...initial.defaultBot!, botName: 'Renamed Feishu bot', botOpenId: 'ou_woo' }
-  })
-  pending.resolve({ providers: [initial] })
-  await hydrating
+  it('preserves a newer WS weixinQrSession arriving while hydrate() is in flight', async () => {
+    const weixinDeferred = Promise.withResolvers<{ overview: null; qrSession: WeixinQrSession }>()
+    mockFetchConnectors.mockResolvedValue({ providers: [] })
+    mockFetchWeixinConnector.mockReturnValue(weixinDeferred.promise)
 
-  expect(useConnectorsStore.getState().providers.feishu?.defaultBot).toMatchObject({
-    botName: 'Renamed Feishu bot',
-    botOpenId: 'ou_woo'
+    const hydrating = useConnectorsStore.getState().hydrate(daemon)
+    const newer = qrSession('qr-new', 'wait')
+    useConnectorsStore.getState().applyWeixinQrSession(newer)
+
+    weixinDeferred.resolve({ overview: null, qrSession: qrSession('qr-old', 'initializing') })
+    await hydrating
+
+    expect(useConnectorsStore.getState().weixinQrSession).toEqual(newer)
   })
 })

@@ -34,14 +34,25 @@ export function WooPrivateInquiries() {
     (item) => item.coordinationId === record?.coordinationId
   )?.requestMessageId
 
-  const refresh = useCallback(() => {
-    if (!daemon) return
-    void daemonFetch<{ inquiries: PrivateInquirySummary[] }>(daemon, '/api/woo/private-inquiries')
-      .then((r) => setItems(r.inquiries))
-      .catch(() => setItems([]))
-  }, [daemon])
+  const refresh = useCallback(
+    (isCancelled?: () => boolean) => {
+      if (!daemon) return
+      void daemonFetch<{ inquiries: PrivateInquirySummary[] }>(daemon, '/api/woo/private-inquiries')
+        .then((r) => {
+          if (!isCancelled?.()) setItems(r.inquiries)
+        })
+        .catch(() => {
+          if (!isCancelled?.()) setItems([])
+        })
+    },
+    [daemon]
+  )
   useEffect(() => {
-    refresh()
+    let cancelled = false
+    refresh(() => cancelled)
+    return () => {
+      cancelled = true
+    }
   }, [refresh, lastReply])
 
   if (items.length === 0) return null
@@ -51,27 +62,37 @@ export function WooPrivateInquiries() {
     void daemonFetch<PrivateInquiryRecord>(
       daemon,
       `/api/woo/private-inquiries/${item.coordinationId}`
-    ).then(setRecord)
+    )
+      .then(setRecord)
+      .catch(() => undefined)
   }
 
   // Replies go only to Woo: quote the original request in the Woo composer.
   const replyAboutThis = async () => {
     if (!daemon || !requestId) return
-    const { message } = await daemonFetch<{ message: Message }>(
-      daemon,
-      `/api/woo/messages/${requestId}`
-    )
-    setComposerQuote(draftKey, quoteMessage(message))
-    setRecord(undefined)
+    try {
+      const { message } = await daemonFetch<{ message: Message }>(
+        daemon,
+        `/api/woo/messages/${requestId}`
+      )
+      setComposerQuote(draftKey, quoteMessage(message))
+      setRecord(undefined)
+    } catch {
+      // Leave dialog open on transient daemon errors.
+    }
   }
 
   const cancel = async () => {
     if (!daemon || !record) return
-    await daemonFetch(daemon, `/api/woo/private-inquiries/${record.coordinationId}/cancel`, {
-      method: 'POST'
-    })
-    setRecord(undefined)
-    refresh()
+    try {
+      await daemonFetch(daemon, `/api/woo/private-inquiries/${record.coordinationId}/cancel`, {
+        method: 'POST'
+      })
+      setRecord(undefined)
+      refresh()
+    } catch {
+      // Leave dialog open on transient daemon errors.
+    }
   }
 
   return (
@@ -131,14 +152,6 @@ export function WooPrivateInquiries() {
                       </ConversationThreadLink>
                     ))}
                   </div>
-                )}
-                {entry.reason && (
-                  <p className="mt-1 text-xs text-muted-foreground">{entry.reason}</p>
-                )}
-                {entry.sourceThreadIds.length > 0 && (
-                  <p className="mt-1 break-all text-xs text-muted-foreground">
-                    {t('files.source')} · {entry.sourceThreadIds.join(', ')}
-                  </p>
                 )}
               </li>
             ))}

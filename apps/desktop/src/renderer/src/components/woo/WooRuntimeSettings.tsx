@@ -1,4 +1,4 @@
-import { wooEngineDefaults } from './onboarding/woo-models'
+import { enabledEngines, wooEngineDefaults } from './onboarding/woo-models'
 import { WooModelTiers } from './onboarding/WooEnginePicker'
 import { agentPermissionModes, defaultAgentPermission, type WooSettings } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
@@ -22,9 +22,7 @@ export function WooRuntimeSettings({
   const defaultPermission = engine
     ? defaultAgentPermission(engine, allEngineSettings[engine]?.autoApprove ?? true)
     : null
-  const options = probes.filter(
-    (probe) => probe.available && allEngineSettings[probe.engine]?.enabled
-  )
+  const options = enabledEngines(probes, allEngineSettings)
   const unavailable = engine !== null && !options.some((option) => option.engine === engine)
   const invalidModel =
     model !== null &&

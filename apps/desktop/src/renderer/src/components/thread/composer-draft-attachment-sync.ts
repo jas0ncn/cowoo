@@ -149,8 +149,8 @@ export async function appendComposerFolderPaths(
   markDirty: (key: string) => void
 ): Promise<void> {
   if (paths.length === 0) return
-  const current = useComposerAttachmentsStore.getState().itemsByDraft[draftKey] ?? []
   const inspections = await inspectPaths(paths)
+  const current = useComposerAttachmentsStore.getState().itemsByDraft[draftKey] ?? []
   const { accepted, skips } = validateFolderPaths({ current, paths, inspections })
   if (accepted.length > 0) {
     markDirty(draftKey)

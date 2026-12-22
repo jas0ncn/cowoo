@@ -44,6 +44,7 @@ export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
   async hydrate(daemon) {
     const initialProviders = get().providers
     const initialWeixin = get().weixin
+    const initialWeixinQrSession = get().weixinQrSession
     set({ loading: true, error: null })
     try {
       const [{ providers }, weixinDetail] = await Promise.all([
@@ -63,10 +64,16 @@ export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
         }
         const resolvedWeixin =
           state.weixin !== initialWeixin && state.weixin ? state.weixin : nextWeixin
+        const resolvedQrSession =
+          state.weixinQrSession !== initialWeixinQrSession
+            ? state.weixinQrSession
+            : weixinDetail
+              ? weixinDetail.qrSession
+              : state.weixinQrSession
         return {
           providers: map,
           weixin: resolvedWeixin,
-          weixinQrSession: weixinDetail ? weixinDetail.qrSession : state.weixinQrSession,
+          weixinQrSession: resolvedQrSession,
           loaded: true,
           loading: false,
           error: null
