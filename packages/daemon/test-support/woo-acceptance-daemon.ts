@@ -92,8 +92,7 @@ function turnCredentials(input: AgentTurnInput) {
     caller: {
       projectId: env.COWOO_PROJECT_ID,
       threadId: env.COWOO_THREAD_ID!,
-      agentId: env.COWOO_AGENT_ID,
-      sourceMessageId: env.COWOO_MESSAGE_ID
+      agentId: env.COWOO_AGENT_ID
     }
   }
 }

@@ -1,13 +1,8 @@
-import {
-  currentAgentPermission,
-  currentAgentTurnModel
-} from '../../agents/agent-engine-preferences.js'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   WOO_THREAD_ID,
-  configuredEngineExecutable,
   engineDisplayName,
   type Agent,
   type DiffQuoteReference,
@@ -18,13 +13,8 @@ import {
   type Message,
   type MessageOrigin
 } from '@cowoo/shared'
-import { openingRequestForTitle } from '../../chat/threads/thread-title.js'
-import {
-  resolveTurnModel,
-  splitCliArgs,
-  type AgentTurnImageAttachment,
-  type AgentTurnInput
-} from '@cowoo/agent-engine'
+import { DEFAULT_THREAD_TITLE, openingRequestForTitle } from '../../chat/threads/thread-title.js'
+import { type AgentTurnImageAttachment, type AgentTurnInput } from '@cowoo/agent-engine'
 import { wooPrivateDir, threadAttachmentsDir, threadNotesDir } from '../../paths/cowoo-paths.js'
 import { collectThreadGitChangedPaths } from '../../workspace/thread-git-review.js'
 import { fileWorkspace } from '../../workspace/thread-workspace.js'
@@ -36,7 +26,10 @@ import { ensureProjectWorkspace } from '../../workspace/workspace-provisioner.js
 import { AgentSkillStore } from '../../agents/agent-skill-store.js'
 import { matchAgentSkillSlugs } from '../../agents/skill-trigger-matcher.js'
 import { appendTurnSystemNotes } from './agent-system-context.js'
-import type { ResolvedFileAttachment } from '../../workspace/thread-attachments.js'
+import type {
+  ResolvedFileAttachment,
+  ResolvedFolderAttachment
+} from '../../workspace/thread-attachments.js'
 import type { MemoryInternalTask } from '../../memory/memory-audience.js'
 import { assembleTurnMemoryContext } from '../../memory/memory-turn-assembly.js'
 import {
@@ -163,7 +156,8 @@ export async function buildThreadTurnInput(
       native.trust_tier !== origin?.senderTrustTier)
   )
     throw new Error('The Feishu group turn does not match its session.')
-  const engineCli = deps.engineSettingsStore?.get(agent.engine)
+  // Reject disabled engines before workspace setup or legacy Pi consent.
+  enabledEngineSettings(deps, agent.engine)
   const woo = thread.id === WOO_THREAD_ID
   const privateInquiry = deps.isPrivateInquiryThread?.(thread.id) === true
   const { root: cwd, mounts } = woo
@@ -208,28 +202,29 @@ export async function buildThreadTurnInput(
       : undefined
 
   const turnKey = `${thread.id}:${agent.id}:${params.agentMessage.id}`
-  const { systemContext, sessionDecision, forkCheckpoint } = await assembleTurnMemoryContext({
-    db: deps.db,
-    paths: deps.paths,
-    memoryStore: deps.memoryStore,
-    ...(deps.memoryReader ? { memoryReader: deps.memoryReader } : {}),
-    ...(deps.memorySessionState ? { memorySessionState: deps.memorySessionState } : {}),
-    ...(deps.memoryClock ? { memoryClock: deps.memoryClock } : {}),
-    ...(deps.onMemoryRecall ? { onMemoryRecall: deps.onMemoryRecall } : {}),
-    project,
-    thread,
-    agent,
-    teammates,
-    ...(origin ? { origin } : {}),
-    woo,
-    privateInquiry,
-    ...(params.memoryTask ? { internalTask: params.memoryTask } : {}),
-    internalReport: Boolean(params.wooInternalReport),
-    prompt: params.prompt,
-    turnKey,
-    workspace: { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
-    agentSkills
-  })
+  const { timeReference, systemContext, sessionDecision, forkCheckpoint } =
+    await assembleTurnMemoryContext({
+      db: deps.db,
+      paths: deps.paths,
+      memoryStore: deps.memoryStore,
+      ...(deps.memoryReader ? { memoryReader: deps.memoryReader } : {}),
+      ...(deps.memorySessionState ? { memorySessionState: deps.memorySessionState } : {}),
+      ...(deps.memoryClock ? { memoryClock: deps.memoryClock } : {}),
+      ...(deps.onMemoryRecall ? { onMemoryRecall: deps.onMemoryRecall } : {}),
+      project,
+      thread,
+      agent,
+      teammates,
+      ...(origin ? { origin } : {}),
+      woo,
+      privateInquiry,
+      ...(params.memoryTask ? { internalTask: params.memoryTask } : {}),
+      internalReport: Boolean(params.wooInternalReport),
+      prompt: params.prompt,
+      turnKey,
+      workspace: { cwd, mounts, mode: thread.workspaceMode, inheritedInstructions },
+      agentSkills
+    })
   const resumeHandle = sessionDecision.resumeHandle
   const forkAt =
     !resumeHandle &&
@@ -238,48 +233,6 @@ export async function buildThreadTurnInput(
     (sessionDecision.replayFloor === null || forkCheckpoint.cutoffAt > sessionDecision.replayFloor)
       ? { tid: forkCheckpoint.tid, sid: forkCheckpoint.sid }
       : undefined
-  const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
-  const extraArgs =
-    !externalUntrusted && engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
-
-  if (engineCli && !engineCli.enabled) {
-    throw new Error(
-      `Engine "${engineDisplayName(agent.engine)}" is disabled in Settings > Agent Engines.`
-    )
-  }
-
-  const effectiveAgent = resolveThreadAgent(agent, thread)
-  const permissionMode =
-    externalUntrusted || privateInquiry || (woo && params.wooInternalReport)
-      ? 'ask'
-      : currentAgentPermission(deps, effectiveAgent)
-
-  const caller = {
-    projectId: project.id,
-    threadId: thread.id,
-    agentId: agent.id,
-    sourceMessageId: params.agentMessage.id
-  }
-  const isolated = woo || privateInquiry
-  const browserMcpEnabled =
-    !isolated && !externalUntrusted && (deps.browserStore?.getSettings().agentMcpEnabled ?? true)
-  let bearerToken = deps.daemonToken
-  if (deps.turnMcpCredentials) {
-    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, {
-      permissionMode,
-      origin: params.origin
-    })
-  } else if (isolated || agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
-    throw new Error('This turn requires scoped Cowoo MCP credentials.')
-  }
-
-  const url = deps.getDaemonUrl()
-  const agentEnv = buildAgentCliEnv(deps.paths, {
-    daemonUrl: url,
-    turnToken: bearerToken !== deps.daemonToken ? bearerToken : undefined,
-    ...caller,
-    baseEnv: extraEnv
-  })
 
   return {
     turnKey,
@@ -287,7 +240,7 @@ export async function buildThreadTurnInput(
     cwd,
     workspaceMountPaths: mounts.map((mount) => mount.path),
     ...(attachedFolderPaths.length > 0 ? { attachedFolderPaths } : {}),
-    prompt,
+    prompt: timeReference ? timeReference + '\n\n' + prompt : prompt,
     ...(params.images?.length ? { images: params.images } : {}),
     ...(readonlyAttachmentDir ? { readonlyAttachmentDir } : {}),
     systemContext: params.origin?.nativeGroupBotId
@@ -305,14 +258,6 @@ export async function buildThreadTurnInput(
     }),
     forkSession: forkAt ? true : sessionDecision.forkAllowed ? params.forkSession : false,
     forkAt: forkAt?.tid,
-    ...(woo
-      ? resolveTurnModel(agent.engine, agent.model, params.reasoning, agent.reasoning)
-      : currentAgentTurnModel(deps, effectiveAgent, params.reasoning)),
-    executableOverride: configuredEngineExecutable(engineCli),
-    extraArgs,
-    env: agentEnv,
-    permissionMode,
-    mcpServers: buildCowooMcpStdioSpecs({ url, bearerToken, ...caller, browserMcpEnabled }),
     signal
   }
 }

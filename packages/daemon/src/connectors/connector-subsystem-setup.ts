@@ -1,12 +1,8 @@
 import type { DaemonWsEvent } from '@cowoo/shared'
 import type { Hono } from 'hono'
-import type { DatabaseSync } from 'node:sqlite'
-import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
-import type { ProjectRepository } from '../db/project-repository.js'
-import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { registerConnectorRoutes } from '../server/daemon-connector-routes.js'
 import { registerWeixinConnectorRoutes } from '../server/daemon-weixin-routes.js'
-import { ConnectorManager } from './connector-manager.js'
+import { ConnectorManager, type ConnectorManagerDeps } from './connector-manager.js'
 import { WeixinConnectorManager } from './weixin/weixin-connector-manager.js'
 
 export interface ConnectorSubsystems {
@@ -18,13 +14,7 @@ export interface ConnectorSubsystems {
   dispose(): Promise<void>
 }
 
-export function createConnectorSubsystems(deps: {
-  readonly db: DatabaseSync
-  readonly paths: CowooPaths
-  readonly repository: ProjectRepository
-  readonly turnRunner: ThreadTurnRunner
-  readonly broadcast: (event: DaemonWsEvent) => void
-}): ConnectorSubsystems {
+export function createConnectorSubsystems(deps: ConnectorManagerDeps): ConnectorSubsystems {
   const connectorManager = new ConnectorManager(deps)
   const weixinManager = new WeixinConnectorManager({
     ...deps,

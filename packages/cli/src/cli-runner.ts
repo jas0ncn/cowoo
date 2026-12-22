@@ -151,7 +151,8 @@ export async function runCowooCli(
       return CLI_EXIT_CODES.ok
     }
 
-    const domainHelp = renderDomainHelp(domain, allowed)
+    const maybeVerb = argv[1] && !argv[1].startsWith('-') ? argv[1] : undefined
+    const domainHelp = renderDomainHelp(domain, allowed, maybeVerb)
     if (!domainHelp) {
       io.stderr(`Unknown or unavailable command domain: ${domain}\n`)
       return CLI_EXIT_CODES.usage

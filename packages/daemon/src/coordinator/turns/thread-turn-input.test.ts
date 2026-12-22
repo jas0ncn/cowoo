@@ -1431,19 +1431,18 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
     saveAgentSessionHandle(db.db, ownerId, agent, 'owner-only')
     await new UserProfileStore(deps.db).write({ kind: 'owner' }, '- Lead with conclusions.')
 
-    const input = await buildThreadTurnInput(
-      { ...deps, turnMcpCredentials: credentials },
-      {
-        project,
-        thread,
-        teammates: [agent],
-        agent,
-        agentMessage,
-        origin,
-        prompt: 'Review this change'
-      },
-      callerAbort.signal
-    )
+    const request = {
+      project,
+      thread,
+      teammates: [agent],
+      agent,
+      agentMessage,
+      origin,
+      prompt: 'Review this change'
+    }
+    const scoped = { ...deps, turnMcpCredentials: credentials }
+    const prepared = await buildThreadTurnInput(scoped, request, callerAbort.signal)
+    const input = await connectThreadTurn(scoped, request, prepared)
     expect(input.permissionMode).toBe('ask')
     expect(input.resumeHandle).toBeUndefined()
     expect(input.systemContext).not.toContain('Lead with conclusions.')

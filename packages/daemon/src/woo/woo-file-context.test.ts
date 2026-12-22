@@ -16,19 +16,19 @@ it('reads the editable identity only for a verified owner and refreshes it betwe
     'woo-patrol',
     'woo-report'
   ] as const) {
-    const text = await buildWooSystemContext({ readIdentity }, audience, 0)
+    const text = await buildWooSystemContext({ readIdentity }, audience)
     expect(text).not.toContain('cowoo profile')
     if (!['woo-patrol', 'woo-report'].includes(audience)) expect(text).not.toContain('cowoo ')
   }
   expect(readIdentity).not.toHaveBeenCalled()
-  expect(await buildWooSystemContext({ readIdentity }, 'woo-owner', 0)).toContain('First role')
-  expect(await buildWooSystemContext({ readIdentity }, 'woo-owner', 1)).toContain('Updated role')
+  expect(await buildWooSystemContext({ readIdentity }, 'woo-owner')).toContain('First role')
+  expect(await buildWooSystemContext({ readIdentity }, 'woo-owner')).toContain('Updated role')
 })
 
 it.each(['owner', 'report', 'patrol'] as const)(
   'only recommends work operations enabled for %s',
   async (role) => {
-    const text = await buildWooSystemContext({ readIdentity: async () => '' }, `woo-${role}`, 0)
+    const text = await buildWooSystemContext({ readIdentity: async () => '' }, `woo-${role}`)
     const commands = Array.from(text.matchAll(/`cowoo ([a-z-]+ [a-z-]+)/g), (m) => m[1]!)
     expect(commands.length).toBeGreaterThan(0)
     for (const command of commands) {

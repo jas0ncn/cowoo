@@ -46,6 +46,7 @@ it('gives an owner redirect priority over patrol and preserves only current deli
     const { db } = database
     const memoryStore = new AgentMemoryStore(paths)
     const repository = new ProjectRepository(db, paths, memoryStore)
+    const credentials = new TurnMcpCredentials()
     const runner = new ThreadTurnRunner({
       db,
       repository,
@@ -54,7 +55,7 @@ it('gives an owner redirect priority over patrol and preserves only current deli
       broadcast,
       getDaemonUrl: () => 'http://127.0.0.1:0',
       daemonToken: 'test-token',
-      turnMcpCredentials: new TurnMcpCredentials(),
+      turnMcpCredentials: credentials,
       onWooTurnFinished: (id) => woo.turnFinished(id)
     })
     const woo = new WooSessionService(db, paths, runner, broadcast, settings)
@@ -85,7 +86,7 @@ it('gives an owner redirect priority over patrol and preserves only current deli
       runner: woo,
       now: () => now
     })
-    return { database, db, repository, runner, woo, tools, patrol }
+    return { database, db, repository, runner, woo, tools, patrol, credentials }
   }
 
   let runtime = open()
@@ -106,12 +107,7 @@ it('gives an owner redirect priority over patrol and preserves only current deli
     .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
     .mockImplementation(async function* (input) {
       const env = input.mcpServers![0]!.env!
-      const caller = {
-        projectId: env.COWOO_PROJECT_ID!,
-        threadId: env.COWOO_THREAD_ID!,
-        agentId: env.COWOO_AGENT_ID!,
-        sourceMessageId: env.COWOO_MESSAGE_ID!
-      }
+      const caller = runtime.credentials.resolve(env.COWOO_DAEMON_TOKEN!)!.caller
       const call = async (name: string, args: object) => {
         const result = await runtime.tools.call(caller, name, args)
         if (result.isError) throw new Error(result.content[0]?.text)

@@ -291,7 +291,7 @@ export function validateMessageBody(
   }
 
   const attachments = data.attachments ?? []
-  if (attachments.some((item) => item.size === 0)) {
+  if (attachments.some((item) => !isFolderAttachment(item) && item.size === 0)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: 'Attachments must be larger than 0 bytes'
@@ -317,6 +317,7 @@ export function validateMessageBody(
   }
 
   for (const attachment of attachments) {
+    if (isFolderAttachment(attachment)) continue
     if (isImageLikeAttachment(attachment)) {
       if (attachment.size > MAX_IMAGE_ATTACHMENT_BYTES) {
         ctx.addIssue({
@@ -332,7 +333,10 @@ export function validateMessageBody(
     }
   }
 
-  const totalBytes = attachments.reduce((sum, item) => sum + item.size, 0)
+  const totalBytes = attachments.reduce(
+    (sum, item) => sum + (isFolderAttachment(item) ? 0 : item.size),
+    0
+  )
   if (totalBytes > MAX_TOTAL_ATTACHMENTS_BYTES) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

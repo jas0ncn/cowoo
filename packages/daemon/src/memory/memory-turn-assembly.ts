@@ -6,6 +6,7 @@ import { buildAgentSystemContext } from '../coordinator/turns/agent-system-conte
 import { loadAgentSessionHandle } from '../coordinator/turns/agent-session-store.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { InheritedProjectInstruction } from '../workspace/thread-local-workspace.js'
+import { localTimeReference } from '../woo/woo-owner-prompt.js'
 import { readTurnProfile } from '../woo/user-profile-injection.js'
 import { buildPrivateInquiryContext, buildWooSystemContext } from '../woo/woo-file-context.js'
 import {
@@ -54,6 +55,7 @@ export interface TurnMemoryAssemblyInput {
 }
 
 export interface TurnMemoryAssemblyResult {
+  readonly timeReference?: string
   readonly systemContext: string
   readonly sessionDecision: MemorySessionDecision
   readonly forkCheckpoint?: ForkCheckpoint
@@ -144,7 +146,7 @@ export async function assembleTurnMemoryContext(
   let systemContext: string
   if (input.woo) {
     systemContext = combineSections([
-      await buildWooSystemContext(input.memoryStore, audience.kind, now),
+      await buildWooSystemContext(input.memoryStore, audience.kind),
       memoryResult.section
     ])
   } else if (input.privateInquiry) {
@@ -207,6 +209,9 @@ export async function assembleTurnMemoryContext(
 
   return {
     systemContext,
+    ...(input.woo && audience.kind === 'woo-owner'
+      ? { timeReference: localTimeReference(now) }
+      : {}),
     sessionDecision,
     ...(forkCheckpoint ? { forkCheckpoint } : {})
   }

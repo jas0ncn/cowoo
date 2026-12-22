@@ -5,6 +5,45 @@ import { describe, expect, it } from 'vitest'
 import { CowooDatabase } from './cowoo-database.js'
 
 describe('CowooDatabase', () => {
+  it('separates Woo preview slots from mainline handoffs and Weixin on upgrade', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-woo-slots-'))
+    const path = join(root, 'existing.db')
+    try {
+      const old = new CowooDatabase(path)
+      try {
+        old.db.exec(`
+          UPDATE threads SET title='Retained' WHERE id='cowoo-chief-main';
+          DROP TABLE weixin_connector_account;
+          DROP TABLE agent_session_handoffs;
+          DELETE FROM schema_migrations WHERE version IN (51,52);
+          UPDATE schema_migrations SET version=version-9 WHERE version IN (60,61);
+        `)
+      } finally {
+        old.close()
+      }
+      for (let n = 0; n < 2; n++) {
+        const upgraded = new CowooDatabase(path)
+        try {
+          expect(
+            upgraded.db.prepare("SELECT title FROM threads WHERE id='cowoo-chief-main'").get()
+              ?.title
+          ).toBe('Retained')
+          expect(
+            upgraded.db
+              .prepare(
+                "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('weixin_connector_account','agent_session_handoffs','woo_turns','woo_work_operations')"
+              )
+              .get()?.n
+          ).toBe(4)
+        } finally {
+          upgraded.close()
+        }
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('upgrades Woo preview migration numbers without recreating the reserved session', () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-woo-upgrade-'))
     const path = join(root, 'preview.db')
@@ -17,7 +56,8 @@ describe('CowooDatabase', () => {
           ALTER TABLE messages DROP COLUMN streaming_owner_id;
           ALTER TABLE messages DROP COLUMN streaming_owner_pid;
           DELETE FROM schema_migrations WHERE version BETWEEN 44 AND 46;
-          UPDATE schema_migrations SET version = version - 7 WHERE version BETWEEN 51 AND 53;
+          DELETE FROM schema_migrations WHERE version IN (51,52);
+          UPDATE schema_migrations SET version = CASE version WHEN 60 THEN 44 WHEN 61 THEN 45 ELSE 46 END WHERE version IN (60,61,53);
         `)
       } finally {
         preview.close()
@@ -35,10 +75,10 @@ describe('CowooDatabase', () => {
         expect(
           upgraded.db
             .prepare(
-              'SELECT count(*) AS count FROM schema_migrations WHERE version IN (44,45,46,51,52,53)'
+              'SELECT count(*) AS count FROM schema_migrations WHERE version IN (44,45,46,51,52,53,60,61)'
             )
             .get()
-        ).toEqual({ count: 6 })
+        ).toEqual({ count: 8 })
       } finally {
         upgraded.close()
       }

@@ -5,7 +5,7 @@ import { withTransaction } from './row-mappers.js'
 
 export function migrateWooSession(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 51').get()) return
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 60').get()) return
     const now = Date.now()
     db.prepare(`INSERT INTO projects (id, name, repos_json, created_at, updated_at)
       VALUES (?, 'Chief', '[]', ?, ?)`).run(WOO_STORAGE_PROJECT_ID, now, now)
@@ -41,6 +41,6 @@ export function migrateWooSession(db: DatabaseSync): void {
       agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
       PRIMARY KEY (request_message_id, source_thread_id, agent_id)
     )`)
-    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (51, ?)').run(now)
+    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (60, ?)').run(now)
   })
 }

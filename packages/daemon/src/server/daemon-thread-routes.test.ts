@@ -1,4 +1,8 @@
-import { WOO_THREAD_ID, ThreadStatusSummariesResponseSchema } from '@cowoo/shared'
+import {
+  WOO_THREAD_ID,
+  type DaemonWsEvent,
+  ThreadStatusSummariesResponseSchema
+} from '@cowoo/shared'
 import { Hono } from 'hono'
 import {
   existsSync,

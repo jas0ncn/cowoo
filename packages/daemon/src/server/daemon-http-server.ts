@@ -2,6 +2,7 @@ import { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-se
 import { registerArtifactRoutes } from './daemon-artifact-routes.js'
 import { registerDiscussionRoutes } from './daemon-discussion-routes.js'
 import { serve } from '@hono/node-server'
+import type { EngineKind } from '@cowoo/shared'
 import { Hono } from 'hono'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
@@ -9,7 +10,10 @@ import type { Server } from 'node:http'
 import type { WebSocket } from 'ws'
 import { AutomationScheduler } from '../automations/automation-scheduler.js'
 import { AutomationStore } from '../automations/automation-store.js'
-import { ConnectorManager } from '../connectors/connector-manager.js'
+import {
+  createConnectorSubsystems,
+  type ConnectorSubsystems
+} from '../connectors/connector-subsystem-setup.js'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
 import { BrowserCommandBridge } from '../mcp/browser-command-bridge.js'
@@ -84,12 +88,13 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const automationStore = new AutomationStore(database.db, repository, options.log)
   const clients = new Set<WebSocket>()
   let boundPort = options.port ?? 0
-  let connectorManager: ConnectorManager | null = null
+  let connectors: ConnectorSubsystems | null = null
+
   const broadcast = createDaemonEventBroadcaster({
     db: database.db,
     clients,
     log: options.log,
-    getConnectorManager: () => connectorManager,
+    getConnectors: () => connectors,
     isWooInternalResponse: (messageId): boolean => woo.session.isInternalResponse(messageId)
   })
 
@@ -157,7 +162,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     ...sharedRuntimeDeps,
     wooSettingsStore: await WooSettingsStore.open(paths),
     runner: turnRunner,
-    getConnectorManager: () => connectorManager
+    getConnectorManager: () => connectors?.connectorManager ?? null
   })
 
   const automationScheduler = new AutomationScheduler({
@@ -168,15 +173,13 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     log: options.log,
     broadcast
   })
-  connectorManager = new ConnectorManager({
+  connectors = createConnectorSubsystems({
     ...options.connectors,
-    db: database.db,
-    paths,
-    repository,
+    ...sharedRuntimeDeps,
     turnRunner,
-    broadcast,
     wooDirect: woo.connector
   })
+  const { connectorManager } = connectors
 
   const app = new Hono()
   configureDaemonMiddleware(app, token, turnMcpCredentials, options.log)
@@ -248,13 +251,13 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   })
   const agentRestDeps = {
     ...buildMcpTurnHooks(turnRunner),
+    ...woo.mcp,
     ...sharedRuntimeDeps,
     ...growth.mcpDeps,
     artifactService,
     automationStore,
     connectorManager,
-    requestLocalApproval: (params: Parameters<typeof turnRunner.requestLocalApproval>[0]) =>
-      turnRunner.requestLocalApproval(params),
+    requestLocalApproval,
     browserStore,
     browserBridge,
     sessionContextService
@@ -283,18 +286,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     liveWatcher: sessionLiveWatcher,
     settingsStore: externalSessionSettingsStore
   })
-  const agentRestDeps = {
-    ...buildMcpTurnHooks(turnRunner),
-    ...woo.mcp,
-    ...sharedRuntimeDeps,
-    ...growth.mcpDeps,
-    automationStore,
-    connectorManager,
-    requestLocalApproval,
-    browserStore,
-    browserBridge,
-    sessionContextService
-  }
   registerWooActionRoutes(app, agentRestDeps)
   registerAgentRestRoutes(app, agentRestDeps)
 
@@ -334,7 +325,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   woo.start()
   automationScheduler.start()
 
-  connectorManager.start()
+  connectors.start()
   woo.deliver()
 
   return {
@@ -345,8 +336,8 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     broadcast,
     async close(): Promise<void> {
       const repliesStopped = woo.stopDelivery()
-      connectorManager?.dispose()
       woo.stop()
+      await connectors?.dispose()
       engineQuotaService.stop()
       modelCatalogSync.service.stop()
       const enginesStopped = Promise.all([engineOperations.stop(), engineAuthentication.stop()])

@@ -12,7 +12,7 @@ const visibleMessage = `NEW.turn_anchor = 0 AND NEW.status = 'done' AND
 
 export function migrateWooWork(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 52').get()) return
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 61').get()) return
     db.exec(`
     CREATE TABLE IF NOT EXISTS chief_work_operations (
       request_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -64,6 +64,6 @@ export function migrateWooWork(db: DatabaseSync): void {
         WHERE direct_agent_id IS NULL;
     END;
     `)
-    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (52, ?)').run(Date.now())
+    db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (61, ?)').run(Date.now())
   })
 }

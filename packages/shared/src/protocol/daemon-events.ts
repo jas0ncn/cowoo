@@ -18,6 +18,11 @@ import {
   ConnectorProviderIdSchema,
   ConnectorProviderOverviewSchema
 } from '../domain/connector-schema.js'
+import {
+  WeixinConnectorOverviewSchema,
+  WeixinQrSessionSchema
+} from '../domain/weixin-connector-schema.js'
+
 import { ProjectSchema } from '../domain/project-schema.js'
 import { HandoffEventSchema } from '../domain/handoff-schema.js'
 import { PendingInteractionSchema } from '../domain/interaction-schema.js'

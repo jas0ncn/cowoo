@@ -4,6 +4,8 @@ import { migrateWooNames } from './migrate-woo-names.js'
 import { migrateWooPreferences } from './migrate-woo-preferences.js'
 import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
 import { migrateThreadDiscussions } from './migrate-thread-discussions.js'
+import { migrateWeixinConnector } from './migrate-weixin-connector.js'
+
 import { migrateWooWork } from './migrate-woo-work.js'
 import { migrateWooSession } from './migrate-woo-session.js'
 import { migratePrivateInquiries } from './migrate-private-inquiries.js'
@@ -45,7 +47,6 @@ function migrateMessageQuotes(db: DatabaseSync): void {
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)
   migratePiHistory(db)
-  migrateAgentSwitchHandoffs(db)
   migrateAssigneeRouting(db)
   migrateThreadUserActivity(db)
   migrateLocalThreadWorkspace(db)
@@ -61,17 +62,20 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateAgentGrowth(db)
   migrateMessageQuotes(db)
   migrateConnectorNativeGroups(db)
-  // Preview Woo builds used v44–46 before streaming ownership, artifacts and discussions.
+  // Preview builds used 44–46, then 51–53. Mainline reserves 51–52 for handoffs and Weixin.
   withTransaction(db, () => {
-    if (
-      db
-        .prepare(
-          "SELECT 1 FROM sqlite_master WHERE type='table' AND name IN ('chief_turns','woo_turns')"
-        )
-        .get() &&
-      !db.prepare('SELECT 1 FROM schema_migrations WHERE version = 51').get()
-    ) {
-      db.exec('UPDATE schema_migrations SET version = version + 7 WHERE version BETWEEN 44 AND 46')
+    const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name IN (?,?)")
+    const applied = db.prepare('SELECT 1 FROM schema_migrations WHERE version=?')
+    if (!exists.get('chief_turns', 'woo_turns') || applied.get(60)) return
+    if (!applied.get(51)) {
+      db.exec(
+        'UPDATE schema_migrations SET version = CASE version WHEN 44 THEN 60 WHEN 45 THEN 61 ELSE 53 END WHERE version BETWEEN 44 AND 46'
+      )
+      return
+    }
+    db.exec('UPDATE schema_migrations SET version=60 WHERE version=51')
+    if (exists.get('chief_work_operations', 'woo_work_operations')) {
+      db.exec('UPDATE schema_migrations SET version=61 WHERE version=52')
     }
   })
   withTransaction(db, () => {
@@ -113,6 +117,9 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
       WHERE turn_anchor = 0 AND status = 'done' AND sender_type IN ('user', 'agent')`)
     db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (50, ?)').run(Date.now())
   })
+  migrateAgentSwitchHandoffs(db)
+  migrateWeixinConnector(db)
+
   migrateWooSession(db)
   migrateWooWork(db)
   migratePrivateInquiries(db)

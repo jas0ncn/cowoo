@@ -1,7 +1,7 @@
 import { diagnosticErrorCode, WOO_THREAD_ID, type DaemonWsEvent } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { WebSocket } from 'ws'
-import type { ConnectorManager } from '../connectors/connector-manager.js'
+import type { ConnectorSubsystems } from '../connectors/connector-subsystem-setup.js'
 import {
   isHiddenThread,
   threadIdForConnectorEvent
@@ -14,13 +14,13 @@ export function createDaemonEventBroadcaster({
   db,
   clients,
   log,
-  getConnectorManager,
+  getConnectors,
   isWooInternalResponse
 }: {
   readonly db: DatabaseSync
   readonly clients: Set<WebSocket>
   readonly log?: DaemonLogWriter
-  readonly getConnectorManager: () => ConnectorManager | null
+  readonly getConnectors: () => ConnectorSubsystems | null
   readonly isWooInternalResponse: (messageId: string) => boolean
 }) {
   const hiddenThreadIds = new Map<string, true>()
@@ -39,9 +39,9 @@ export function createDaemonEventBroadcaster({
       broadcastDaemonEvent(clients, event)
       return
     }
-    const connectorManager = getConnectorManager()
+    const connectors = getConnectors()
     try {
-      connectorManager?.handleDaemonEvent(event)
+      connectors?.handleDaemonEvent(event)
     } catch (error) {
       log?.({ event: 'connector_event_failed', code: diagnosticErrorCode(error) })
     }
@@ -53,7 +53,7 @@ export function createDaemonEventBroadcaster({
     }
     broadcastDaemonEvent(clients, event)
     if (event.kind === 'thread_updated' && !event.thread.directAgentId) {
-      void connectorManager?.onThreadRenamed(event.thread.id, event.thread.title)
+      void connectors?.connectorManager.onThreadRenamed(event.thread.id, event.thread.title)
     }
   }
 }

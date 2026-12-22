@@ -8,6 +8,7 @@ import {
   type ConnectorProviderAdapter,
   type NormalizedInboundMessage
 } from '@cowoo/connector'
+import type { MessageOrigin } from '@cowoo/shared'
 import { FeishuApiError } from '@cowoo/connector'
 import {
   WOO_AGENT_ID,

@@ -29,6 +29,7 @@ it('recovers queued work, deduplicates reports, and drops a revoked source', asy
   const repository = new ProjectRepository(db, paths, memoryStore)
   const inputs: AgentTurnInput[] = []
   let woo: WooSessionService
+  const credentials = new TurnMcpCredentials()
   const newRunner = () =>
     new ThreadTurnRunner({
       db,
@@ -38,7 +39,7 @@ it('recovers queued work, deduplicates reports, and drops a revoked source', asy
       broadcast,
       getDaemonUrl: () => 'http://127.0.0.1:0',
       daemonToken: 'test-token',
-      turnMcpCredentials: new TurnMcpCredentials(),
+      turnMcpCredentials: credentials,
       onWooTurnFinished: (id) => woo.turnFinished(id)
     })
   const newWoo = (runner: ThreadTurnRunner) =>
@@ -61,7 +62,9 @@ it('recovers queued work, deduplicates reports, and drops a revoked source', asy
       return
     }
     if (input.prompt.includes('Internal asynchronous work report')) {
-      const id = input.mcpServers![0]!.env!['COWOO_MESSAGE_ID']!
+      expect(input.session).toBeUndefined()
+      const id = credentials.resolve(input.mcpServers![0]!.env!['COWOO_DAEMON_TOKEN']!)!.caller
+        .sourceMessageId
       expect(woo.isInternalResponse(id)).toBe(true)
       expect(woo.publishReportUpdate(id, 'Owner update')).toBe(
         woo.publishReportUpdate(id, 'Duplicate update')

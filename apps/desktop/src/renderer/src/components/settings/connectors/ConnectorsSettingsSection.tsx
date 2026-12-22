@@ -44,6 +44,9 @@ export function ConnectorsSettingsSection() {
   const weixin = useConnectorsStore((s) => s.weixin)
   const loaded = useConnectorsStore((s) => s.loaded)
   const loading = useConnectorsStore((s) => s.loading)
+  const error = useConnectorsStore((s) => s.error)
+
+  const [selectedChannel, setSelectedChannel] = useState<'feishu' | 'weixin'>('feishu')
   const wooId = feishu?.defaultBot?.id
   const [dismissedWooId, setDismissedWooId] = useState(() =>
     localStorage.getItem(FEISHU_GUIDE_DISMISSED)

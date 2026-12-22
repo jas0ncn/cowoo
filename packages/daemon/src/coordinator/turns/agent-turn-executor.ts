@@ -1,3 +1,5 @@
+import { confirmLegacyPiSession } from './legacy-pi-consent.js'
+import { connectThreadTurn } from './thread-turn-connection.js'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import {
   WOO_THREAD_ID,
@@ -19,8 +21,8 @@ import {
   deniedResponse,
   type PendingInteractionRegistry
 } from './pending-interaction-registry.js'
-import { saveAgentSessionHandle } from './agent-session-store.js'
-import { withAuthorizedHistory } from '../../memory/memory-session-history.js'
+import { describeAgentTurnModel } from './agent-switch-notice.js'
+import { TurnHandoffCoordinator } from './agent-turn-handoff-controller.js'
 import * as memorySession from '../../memory/memory-session-policy.js'
 import {
   buildThreadTurnInput,
@@ -100,58 +102,29 @@ export async function runStreamingAgentTurn(context: {
     abortController.signal.throwIfAborted()
 
     if (agent.engine === 'pi' && !baseInput.resumeHandle) {
-      const legacy = deps.db
-        .prepare(
-          'SELECT 1 FROM legacy_pi_sessions WHERE thread_id = ? AND agent_id = ? AND consent_at IS NULL'
-        )
-        .get(thread.id, agent.id)
-      if (legacy) {
-        const decision = await interactionRegistry.requestLocalApproval(
-          {
-            threadId: thread.id,
-            messageId: message.id,
-            agentId: agent.id,
-            title: 'Start a new Pi session',
-            action: 'start_pi_rpc_session',
-            detail:
-              "Start an independent Pi session with recent messages from this agent's conversation. Cowoo keeps the original ACP session reference.",
-            options: [
-              { id: 'allow_once', label: 'Start new session', kind: 'allow_once' },
-              { id: 'deny', label: 'Cancel', kind: 'deny' }
-            ],
-            signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(120_000)])
-          },
-          (interaction) => deps.broadcast({ kind: 'interaction_requested', interaction })
-        )
-
-        abortController.signal.throwIfAborted()
-        if (decision !== 'allow_once')
-          throw new Error('A new Pi session requires your confirmation.')
-        deps.db
-          .prepare(
-            'UPDATE legacy_pi_sessions SET consent_at = ? WHERE thread_id = ? AND agent_id = ?'
-          )
-          .run(Date.now(), thread.id, agent.id)
-      }
+      await confirmLegacyPiSession(deps, params, interactionRegistry, abortController.signal)
     }
-
     const enrichedInput =
       !woo && deps.sessionContextService && !params.origin?.nativeGroupBotId
         ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
         : baseInput
-    const turnInput = withAuthorizedHistory(deps.db, enrichedInput, {
-      woo,
-      threadId: thread.id,
-      agentId: agent.id,
-      responseId: message.id,
-      ...(params.triggerMessageId ? { requestId: params.triggerMessageId } : {}),
-      origin: params.origin,
-      internal: Boolean(params.wooInternalReport || params.memoryTask)
-    })
-
-    if (turnInput.resumeHandle) {
-      await memorySession.trackResumedSessionBeforeEngine(turnInput.turnKey, turnInput.resumeHandle)
+    if (enrichedInput.resumeHandle) {
+      await memorySession.trackResumedSessionBeforeEngine(
+        enrichedInput.turnKey,
+        enrichedInput.resumeHandle
+      )
     }
+    const effectiveAgent = resolveThreadAgent(agent, thread)
+    const selectedModel = describeAgentTurnModel(deps.paths, agent.engine, effectiveAgent.model)
+    const turnHandoff = (handoff = new TurnHandoffCoordinator(
+      deps,
+      params,
+      message.id,
+      selectedModel,
+      enrichedInput,
+      woo || Boolean(params.memoryTask) || memorySession.memoryTurnReplayFloor(turnKey) !== null
+    ))
+    const prepared = { ...enrichedInput, prompt: turnHandoff.prompt }
 
     if (abortController.signal.aborted) {
       message.status = 'aborted'
@@ -214,9 +187,8 @@ export async function runStreamingAgentTurn(context: {
       if (event.type === 'session_init') {
         sessionId = event.nativeSessionId
         await memorySession.trackNativeSession(turnInput.turnKey, event.nativeSessionId)
-        saveAgentSessionHandle(deps.db, thread.id, agent, event.nativeSessionId)
-        deps.onNativeSessionRecorded?.(event.nativeSessionId)
       }
+      turnHandoff.onEvent(event)
       if (event.type === 'turn_complete' && event.nativeTurnId && sessionId)
         checkpoint = { sid: sessionId, tid: event.nativeTurnId }
       const pendingInteraction = eventToPendingInteraction(event, {

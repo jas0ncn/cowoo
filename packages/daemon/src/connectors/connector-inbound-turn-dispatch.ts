@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { nativeGroupSender } from './connector-native-group-access-store.js'
+
 import { appendWooGuidance } from './connector-message-routing.js'
 import type { NormalizedInboundMessage } from '@cowoo/connector'
 import { isThreadArchived, type Agent, type MessageOrigin, type Thread } from '@cowoo/shared'
