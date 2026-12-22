@@ -25,6 +25,7 @@ export interface CliFlagSpec {
   readonly short?: string
   readonly description: string
   readonly required?: boolean
+  readonly multiple?: boolean
 }
 
 export interface CliRequestSpec {
@@ -36,10 +37,13 @@ export interface CliRequestSpec {
 }
 
 export interface CliCommandContext {
-  readonly flags: Readonly<Record<string, string | boolean | undefined>>
+  readonly flags: Readonly<
+    Record<string, string | boolean | readonly (string | boolean)[] | undefined>
+  >
   readonly positionals: readonly string[]
   readonly stdin?: string
   readonly connection: CliConnection
+  readonly defaultIdempotencyKey?: string
   readonly readBodyText: () => Promise<string | undefined>
 }
 

@@ -18,6 +18,7 @@ export interface RunCowooCliOptions {
   readonly connection?: CliConnection
   readonly env?: NodeJS.ProcessEnv
   readonly fetchImpl?: typeof fetch
+  readonly defaultIdempotencyKey?: string
 }
 
 function findCommand(domain: string, verb: string | undefined): CliCommandSpec | undefined {
@@ -68,7 +69,10 @@ function buildUrl(baseUrl: string, path: string, query?: Record<string, string |
 }
 
 function parseCliTokens(argv: readonly string[], spec?: CliCommandSpec) {
-  const options: Record<string, { type: 'string' | 'boolean'; short?: string }> = {
+  const options: Record<
+    string,
+    { type: 'string' | 'boolean'; short?: string; multiple?: boolean }
+  > = {
     help: { type: 'boolean', short: 'h' },
     json: { type: 'boolean' },
     stdin: { type: 'boolean' },
@@ -81,7 +85,11 @@ function parseCliTokens(argv: readonly string[], spec?: CliCommandSpec) {
 
   if (spec?.flags) {
     for (const [name, flag] of Object.entries(spec.flags)) {
-      options[name] = { type: flag.type, ...(flag.short ? { short: flag.short } : {}) }
+      options[name] = {
+        type: flag.type,
+        ...(flag.short ? { short: flag.short } : {}),
+        ...(flag.multiple ? { multiple: true } : {})
+      }
     }
   }
 
@@ -139,7 +147,8 @@ export async function runCowooCli(
   if (wantsHelp) {
     const conn = tryResolveConnection()
     const allowed = conn ? await fetchAllowedCapabilities(conn, fetchImpl) : undefined
-    const domainHelp = renderDomainHelp(domain, allowed)
+    const maybeVerb = argv[1] && !argv[1].startsWith('-') ? argv[1] : undefined
+    const domainHelp = renderDomainHelp(domain, allowed, maybeVerb)
     if (!domainHelp) {
       io.stderr(`Unknown or unavailable command domain: ${domain}\n`)
       return CLI_EXIT_CODES.usage
@@ -178,6 +187,7 @@ export async function runCowooCli(
       positionals: parsed.positionals,
       stdin: io.stdin,
       connection,
+      defaultIdempotencyKey: options.defaultIdempotencyKey,
       readBodyText
     })
 
