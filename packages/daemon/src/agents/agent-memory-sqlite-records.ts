@@ -23,6 +23,14 @@ export interface AgentMemoryWritePolicy {
   readonly expectedRevision?: number | null
   // Trusted, server-derived owner edit only. Never forward bundle or model input.
   readonly ownerEdit?: boolean
+  readonly allowRestore?: boolean
+}
+
+export interface AgentMemoryExposureRecord {
+  readonly id: string
+  readonly revision: number
+  readonly shared: false
+  readonly projectId?: string
 }
 
 function normalizedTombstoneValue(value: string): string {
@@ -87,6 +95,21 @@ export function readEntryContentFromStore(
   key: string
 ): string | null {
   return findRecord(store, agent, key, 'active')?.content ?? null
+}
+
+export function readActiveExposureRecord(
+  store: MemoryStore,
+  agent: MemoryAgent,
+  key: string
+): AgentMemoryExposureRecord | null {
+  const active = findRecord(store, agent, key, 'active')
+  if (!active) return null
+  return {
+    id: active.id,
+    revision: active.revision,
+    shared: false,
+    ...(active.projectId ? { projectId: active.projectId } : {})
+  }
 }
 
 export function readEntrySnapshot(

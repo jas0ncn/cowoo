@@ -216,6 +216,14 @@ export async function copyBranchSessionState(
   }
 }
 
+function maxReplayFloor(
+  left: number | null | undefined,
+  right: number | null | undefined
+): number | null {
+  if (left == null && right == null) return null
+  return Math.max(left ?? 0, right ?? 0)
+}
+
 export class FileMemorySessionStateStore implements MemorySessionStateStore {
   readonly file: string
 
@@ -313,7 +321,7 @@ export class FileMemorySessionStateStore implements MemorySessionStateStore {
         const destinationKey = threadKey(destinationThreadId, agentId)
         const existing = loaded.file.threads[destinationKey]
         loaded.file.threads[destinationKey] = {
-          replayFloor: Math.max(existing?.replayFloor ?? 0, source.replayFloor ?? 0),
+          replayFloor: maxReplayFloor(existing?.replayFloor, source.replayFloor),
           sessions: { ...source.sessions, ...existing?.sessions }
         }
         changed = true
@@ -365,7 +373,7 @@ export class InMemoryMemorySessionStateStore implements MemorySessionStateStore 
       const destinationKey = threadKey(destinationThreadId, agentId)
       const existing = this.states.get(destinationKey)
       this.states.set(destinationKey, {
-        replayFloor: Math.max(existing?.replayFloor ?? 0, source.replayFloor ?? 0),
+        replayFloor: maxReplayFloor(existing?.replayFloor, source.replayFloor),
         sessions: { ...source.sessions, ...existing?.sessions }
       })
     }

@@ -44,6 +44,10 @@ function migrateMessageQuotes(db: DatabaseSync): void {
   })
 }
 
+// Versions 60 (migrateWooSession) and 61 (migrateWooWork) are already registered above;
+// any new migration appended below MUST start at version 62.
+export const LATEST_SCHEMA_VERSION = 61
+
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)
   migratePiHistory(db)

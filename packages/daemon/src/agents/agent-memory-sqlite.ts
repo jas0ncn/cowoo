@@ -5,9 +5,11 @@ import { AgentMemorySqliteWriter } from './agent-memory-sqlite-writer.js'
 import {
   isMemoryKeyTombstoned,
   listTopicKeysFromDatabase,
+  readActiveExposureRecord,
   readEntryContentFromStore,
   readEntrySnapshot,
   type AgentMemoryEntrySnapshot,
+  type AgentMemoryExposureRecord,
   type AgentMemoryWritePolicy
 } from './agent-memory-sqlite-records.js'
 import type { AgentMemoryEntryWriteOptions } from './agent-memory-sqlite-writer.js'
@@ -15,6 +17,7 @@ import type { AgentMemoryEntryWriteOptions } from './agent-memory-sqlite-writer.
 export type {
   AgentMemoryEntrySnapshot,
   AgentMemoryEntryState,
+  AgentMemoryExposureRecord,
   AgentMemoryWritePolicy,
   AgentMemoryWriteSource
 } from './agent-memory-sqlite-records.js'
@@ -40,6 +43,10 @@ export class AgentMemorySqliteRepository {
 
   readEntrySnapshot(agent: MemoryAgent, key: string): AgentMemoryEntrySnapshot {
     return readEntrySnapshot(this.db, this.store, agent, key)
+  }
+
+  readActiveExposureRecord(agent: MemoryAgent, key: string): AgentMemoryExposureRecord | null {
+    return readActiveExposureRecord(this.store, agent, key)
   }
 
   listTopicKeys(agent: MemoryAgent): string[] {

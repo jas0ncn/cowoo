@@ -35,6 +35,7 @@ import {
   AgentMemorySqliteRepository,
   type AgentMemoryEntrySnapshot,
   type AgentMemoryEntryState,
+  type AgentMemoryExposureRecord,
   type AgentMemoryWritePolicy
 } from './agent-memory-sqlite.js'
 
@@ -48,6 +49,7 @@ export type {
 export type {
   AgentMemoryEntrySnapshot,
   AgentMemoryEntryState,
+  AgentMemoryExposureRecord,
   AgentMemoryWriteSource
 } from './agent-memory-sqlite.js'
 
@@ -115,7 +117,8 @@ export class AgentMemoryStore {
         pinned: true,
         source: options?.source ?? 'manual',
         expectedRevision: options?.expectedRevision,
-        ownerEdit: options?.ownerEdit
+        ownerEdit: options?.ownerEdit,
+        allowRestore: options?.allowRestore
       })
       return
     }
@@ -155,11 +158,20 @@ export class AgentMemoryStore {
         pinned: false,
         source: options?.source ?? 'manual',
         expectedRevision: options?.expectedRevision,
-        ownerEdit: options?.ownerEdit
+        ownerEdit: options?.ownerEdit,
+        allowRestore: options?.allowRestore
       })
       return
     }
     await writeLegacyTopicMemory(this.paths, agent, key, content)
+  }
+
+  readMemoryIndexRecord(agent: MemoryAgent): AgentMemoryExposureRecord | null {
+    return this.sqlite?.readActiveExposureRecord(agent, MEMORY_INDEX_KEY) ?? null
+  }
+
+  readTopicMemoryRecord(agent: MemoryAgent, topic: string): AgentMemoryExposureRecord | null {
+    return this.sqlite?.readActiveExposureRecord(agent, normalizeTopicKey(topic)) ?? null
   }
 
   async readTopicMemory(agent: MemoryAgent, topic: string): Promise<string | null> {

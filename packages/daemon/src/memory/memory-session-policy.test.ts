@@ -907,3 +907,223 @@ it('serializes concurrent tool reads with session initialization and refuses unt
   }
   await expect(trackMemoryRead(key, [{ id: 'fifth', revision: 1 }])).rejects.toThrow('forbidden')
 })
+
+it('does not let Woo background turns poison woo-owner replayFloor', async () => {
+  const stateStore = new InMemoryMemorySessionStateStore()
+  const ownerKey = 'woo-owner-1'
+  try {
+    await resolveMemorySessionPolicy({
+      db: f.db,
+      stateStore,
+      reader: f.store,
+      threadId: 'woo-thread',
+      agentId: 'global',
+      agent: codexAgent,
+      audience: { kind: 'woo-owner' },
+      actor: f.woo,
+      exposures: [],
+      memoryEpoch: f.store.epoch(),
+      profileVersion: null,
+      allowLegacyHandle: true,
+      turnKey: ownerKey,
+      now: () => 100
+    })
+    expect(await recordTurnNativeSession(ownerKey, 'owner-session')).toBe(true)
+  } finally {
+    releaseMemoryTurnPolicy(ownerKey)
+  }
+
+  for (const kind of ['woo-patrol', 'woo-briefing', 'woo-report'] as const) {
+    const bgKey = `bg-${kind}`
+    try {
+      await resolveMemorySessionPolicy({
+        db: f.db,
+        stateStore,
+        reader: f.store,
+        threadId: 'woo-thread',
+        agentId: 'global',
+        agent: codexAgent,
+        audience: { kind },
+        actor: f.woo,
+        exposures: [],
+        memoryEpoch: f.store.epoch(),
+        profileVersion: null,
+        allowLegacyHandle: false,
+        turnKey: bgKey,
+        now: () => 500
+      })
+      expect(await recordTurnNativeSessionOutcome(bgKey, `${kind}-sid`)).toBe('skipped')
+    } finally {
+      releaseMemoryTurnPolicy(bgKey)
+    }
+  }
+
+  const state = await stateStore.read('woo-thread', 'global')
+  expect(state?.replayFloor).toBeNull()
+  insertDbHandle('woo-thread', 'global', 'owner-session', 100)
+  const nextOwner = await resolveMemorySessionPolicy({
+    db: f.db,
+    stateStore,
+    reader: f.store,
+    threadId: 'woo-thread',
+    agentId: 'global',
+    agent: codexAgent,
+    audience: { kind: 'woo-owner' },
+    actor: f.woo,
+    exposures: [],
+    memoryEpoch: f.store.epoch(),
+    profileVersion: null,
+    legacyResumeHandle: handle('owner-session'),
+    allowLegacyHandle: true,
+    now: () => 600
+  })
+  expect(nextOwner.invalidated).toBe(false)
+  expect(nextOwner.resumeHandle?.nativeSessionId).toBe('owner-session')
+})
+
+it('blocks pre-v57 legacy resume when replayFloor is already set', async () => {
+  const migration = f.db
+    .prepare('SELECT applied_at FROM schema_migrations WHERE version = 57')
+    .get() as { applied_at: number }
+  insertDbHandle('thread-1', 'local', 'legacy-old', migration.applied_at - 10)
+  const stateStore = new InMemoryMemorySessionStateStore()
+  await stateStore.write('thread-1', 'local', { replayFloor: 200, sessions: {} })
+
+  const decision = await resolveMemorySessionPolicy(
+    projectPolicyInput(stateStore, {
+      legacyResumeHandle: handle('legacy-old'),
+      allowLegacyHandle: true,
+      now: () => 300
+    })
+  )
+  expect(decision.resumeHandle).toBeUndefined()
+  expect(decision.invalidated).toBe(true)
+})
+
+it('keeps unchanged owner candidates visible for Woo and invalidates after confirmation', async () => {
+  const candidate = f.store.apply(f.woo, 'cand-1', {
+    action: 'create',
+    source: 'inferred',
+    candidate: true,
+    evidence: [
+      {
+        threadId: 'woo-thread',
+        messageId: 'm1',
+        scene: 'owner-chat',
+        at: 100,
+        author: 'user',
+        trust: 'owner'
+      }
+    ],
+    draft: {
+      title: 'Coffee preference',
+      content: 'Prefers pour-over coffee',
+      key: 'coffee-preference',
+      kind: 'preference',
+      form: 'note',
+      projectId: 'a'
+    }
+  })
+  expect(candidate.status).toBe('pending')
+  const stateStore = new InMemoryMemorySessionStateStore()
+  const key = 'woo-cand-read'
+  try {
+    await resolveMemorySessionPolicy({
+      db: f.db,
+      stateStore,
+      reader: f.store,
+      threadId: 'woo-thread',
+      agentId: 'global',
+      agent: codexAgent,
+      audience: { kind: 'woo-owner' },
+      actor: f.woo,
+      exposures: [],
+      memoryEpoch: f.store.epoch(),
+      profileVersion: null,
+      allowLegacyHandle: true,
+      turnKey: key,
+      now: () => 100
+    })
+    await trackMemoryRead(key, [{ id: candidate.id, revision: candidate.revision, projectId: 'a' }])
+    await recordTurnNativeSession(key, 'woo-cand-sid')
+  } finally {
+    releaseMemoryTurnPolicy(key)
+  }
+
+  insertDbHandle('woo-thread', 'global', 'woo-cand-sid', 100)
+  const unchanged = await resolveMemorySessionPolicy({
+    db: f.db,
+    stateStore,
+    reader: f.store,
+    threadId: 'woo-thread',
+    agentId: 'global',
+    agent: codexAgent,
+    audience: { kind: 'woo-owner' },
+    actor: f.woo,
+    exposures: [],
+    memoryEpoch: f.store.epoch(),
+    profileVersion: null,
+    legacyResumeHandle: handle('woo-cand-sid'),
+    allowLegacyHandle: true,
+    now: () => 200
+  })
+  expect(unchanged.invalidated).toBe(false)
+  expect(unchanged.resumeHandle?.nativeSessionId).toBe('woo-cand-sid')
+
+  f.store.apply(
+    { role: 'desktop', subject: { ownerType: 'user', ownerId: 'local' } },
+    'cand-confirm',
+    { action: 'confirm', id: candidate.id, revision: candidate.revision }
+  )
+  const confirmed = await resolveMemorySessionPolicy({
+    db: f.db,
+    stateStore,
+    reader: f.store,
+    threadId: 'woo-thread',
+    agentId: 'global',
+    agent: codexAgent,
+    audience: { kind: 'woo-owner' },
+    actor: f.woo,
+    exposures: [],
+    memoryEpoch: f.store.epoch(),
+    profileVersion: null,
+    allowLegacyHandle: true,
+    now: () => 300
+  })
+  expect(confirmed.invalidated).toBe(true)
+  expect(confirmed.resumeHandle).toBeUndefined()
+})
+
+it('preserves null replayFloor on copyBranchState and writes >= nowMs on exposure overflow', async () => {
+  const mem = new InMemoryMemorySessionStateStore()
+  await mem.write('src', 'a1', { replayFloor: null, sessions: {} })
+  await mem.copyBranchState('src', 'dst')
+  expect((await mem.read('dst', 'a1'))?.replayFloor).toBeNull()
+
+  const root = mkdtempSync(join(tmpdir(), 'cowoo-branch-floor-'))
+  roots.push(root)
+  const fileStore = new FileMemorySessionStateStore(resolveCowooPaths(root))
+  await fileStore.write('src', 'a1', { replayFloor: null, sessions: {} })
+  await fileStore.copyBranchState('src', 'dst')
+  expect((await fileStore.read('dst', 'a1'))?.replayFloor).toBeNull()
+
+  const overflowStore = new InMemoryMemorySessionStateStore()
+  const exposures = Array.from({ length: MAX_TRACKED_MEMORY_EXPOSURES + 1 }, (_, i) => ({
+    id: `m-${i}`,
+    revision: 1
+  }))
+  const key = 'overflow-turn'
+  try {
+    await resolveMemorySessionPolicy(
+      projectPolicyInput(overflowStore, {
+        turnKey: key,
+        exposures,
+        now: () => 900
+      })
+    )
+    expect(await recordTurnNativeSessionOutcome(key, 'overflow-sid')).toBe('failed')
+  } finally {
+    releaseMemoryTurnPolicy(key)
+  }
+  expect((await overflowStore.read('thread-1', 'local'))?.replayFloor).toBeGreaterThanOrEqual(900)
+})

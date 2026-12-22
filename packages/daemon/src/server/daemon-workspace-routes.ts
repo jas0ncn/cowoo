@@ -1,4 +1,4 @@
-import { WOO_AGENT_ID } from '@cowoo/shared'
+import { registerAgentMemoryRoutes } from './daemon-agent-memory-routes.js'
 import type { MemoryRuntime } from './daemon-memory-runtime.js'
 import { registerMemoryRoutes } from './daemon-memory-routes.js'
 import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
@@ -14,7 +14,6 @@ import {
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
-import { z } from 'zod'
 import type { ConnectorManager } from '../connectors/connector-manager.js'
 import {
   listAffectedProjectIdsForAgent,
@@ -32,17 +31,9 @@ import { COWOO_MCP_TOOL_NAMES } from '../mcp/cowoo-mcp-contract.js'
 import { executeCowooMcpTool } from '../mcp/cowoo-mcp-tool-executor.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { toolResultToJsonResponse } from './daemon-agent-rest-helpers.js'
-import { readJsonBody, resolveAgentIdParam, resolveProjectIdParam } from './daemon-route-helpers.js'
+import { readJsonBody, resolveProjectIdParam } from './daemon-route-helpers.js'
 import { listProjectSubdirectories } from '../workspace/thread-local-workspace.js'
 import { scanProjectContent } from '../workspace/workspace-provisioner.js'
-
-const UpdateAgentMemoryBodySchema = z.object({
-  scopeSummary: z.string().max(160).optional(),
-  identityMd: z.string().optional(),
-  memoryIndexMd: z.string().optional()
-})
-
-const TopicMemoryBodySchema = z.object({ content: z.string() })
 
 export function registerWorkspaceRoutes(
   app: Hono,
@@ -64,6 +55,7 @@ export function registerWorkspaceRoutes(
   registerMemoryRoutes(app, { ...deps, ...deps.memory })
   const mutateAssets = <T>(write: () => Promise<T>) =>
     growthStore ? growthStore.withAssetMutation(write) : write()
+  registerAgentMemoryRoutes(app, { repository, memoryStore, mutateAssets })
 
   app.get('/api/projects', (c) => {
     return c.json({ projects: repository.listProjects() })
@@ -132,6 +124,7 @@ export function registerWorkspaceRoutes(
         agent: manager,
         teammates: [manager],
         prompt: projectFamiliarizationPrompt(parsed.data.language),
+        humanTriggered: true,
         createdAt: Math.max(Date.now(), thread.createdAt + 1)
       })
     }
@@ -257,90 +250,6 @@ export function registerWorkspaceRoutes(
     } catch (error) {
       if (error instanceof UnsupportedReasoningError) return c.json({ error: error.message }, 400)
       throw error
-    }
-  })
-
-  app.get('/api/agents/:agentId/memory', async (c) => {
-    const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent || agent.id === WOO_AGENT_ID) {
-      return c.json({ error: 'Agent not found' }, 404)
-    }
-    return c.json({
-      agent,
-      identityMd: await memoryStore.readIdentity(agent),
-      memoryIndexMd: await memoryStore.readMemoryIndex(agent),
-      topics: await memoryStore.listTopics(agent)
-    })
-  })
-
-  app.put('/api/agents/:agentId/memory', async (c) => {
-    const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent || agent.id === WOO_AGENT_ID) {
-      return c.json({ error: 'Agent not found' }, 404)
-    }
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = UpdateAgentMemoryBodySchema.safeParse(body.data)
-    if (!parsed.success) {
-      return c.json({ error: parsed.error.flatten() }, 400)
-    }
-    await mutateAssets(async () => {
-      if (parsed.data.identityMd !== undefined) {
-        await memoryStore.writeIdentity(agent, parsed.data.identityMd)
-      }
-      if (parsed.data.memoryIndexMd !== undefined) {
-        await memoryStore.writeMemoryIndex(agent, parsed.data.memoryIndexMd)
-      }
-      if (parsed.data.scopeSummary !== undefined) {
-        repository.updateAgentScopeSummary(agent.id, parsed.data.scopeSummary)
-      }
-    })
-    const updated = repository.getAgentById(agent.id) ?? agent
-    return c.json({
-      agent: updated,
-      identityMd: await memoryStore.readIdentity(updated),
-      memoryIndexMd: await memoryStore.readMemoryIndex(updated),
-      topics: await memoryStore.listTopics(updated)
-    })
-  })
-
-  app.get('/api/agents/:agentId/memory/topics/:topic', async (c) => {
-    const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent || agent.id === WOO_AGENT_ID) return c.json({ error: 'Agent not found' }, 404)
-    const topic = c.req.param('topic')
-    const content = await memoryStore.readTopicMemory(agent, topic)
-    if (content === null) return c.json({ error: 'Memory topic not found' }, 404)
-    return c.json({ topic, content })
-  })
-
-  app.put('/api/agents/:agentId/memory/topics/:topic', async (c) => {
-    const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent || agent.id === WOO_AGENT_ID) return c.json({ error: 'Agent not found' }, 404)
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = TopicMemoryBodySchema.safeParse(body.data)
-    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
-    try {
-      await mutateAssets(() =>
-        memoryStore.writeTopicMemory(agent, c.req.param('topic'), parsed.data.content)
-      )
-      return c.json({ ok: true })
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
-  })
-
-  app.delete('/api/agents/:agentId/memory/topics/:topic', async (c) => {
-    const agent = repository.getAgentById(resolveAgentIdParam(c))
-    if (!agent || agent.id === WOO_AGENT_ID) return c.json({ error: 'Agent not found' }, 404)
-    try {
-      const deleted = await mutateAssets(() =>
-        memoryStore.deleteTopicMemory(agent, c.req.param('topic'))
-      )
-      if (!deleted) return c.json({ error: 'Memory topic not found' }, 404)
-      return c.json({ ok: true })
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
     }
   })
 

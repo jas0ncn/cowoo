@@ -93,7 +93,7 @@ export function buildAgentPolicyEvalContext(
     isCollaborator: grant.origin?.senderTrustTier === 'collaborator',
     isRemoteOrigin: Boolean(grant.origin) || hasRemoteUserOrigin(db, caller),
     isActiveTurn: isTurnAnchorStreaming(db, caller),
-    isHumanTriggered: isHumanTriggeredStreamingTurn(db, caller),
+    isHumanTriggered: grant.humanTriggered === true || isHumanTriggeredStreamingTurn(db, caller),
     nativeGroupBotId: grant.origin?.nativeGroupBotId,
     hasAttachments: hasThreadAttachments(db, caller.threadId),
     hasAuthorizedSessions: Boolean(

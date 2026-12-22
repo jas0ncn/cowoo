@@ -58,7 +58,8 @@ export async function connectThreadTurn(
     caller,
     browser: browserMcpEnabled,
     permissionMode,
-    origin: params.origin
+    origin: params.origin,
+    ...(params.humanTriggered ? { humanTriggered: true } : {})
   }
   // Remote Woo turns retire any idle local resident process so the shared owner session stays consistent.
   if (woo && params.origin && sessions) {

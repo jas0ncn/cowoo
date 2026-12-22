@@ -219,6 +219,7 @@ async function resolveStateMissing(context: PolicyContext): Promise<void> {
 function legacyHandleVerifiedForInput(context: PolicyContext): boolean {
   const { input } = context
   return Boolean(
+    context.replayFloor === null &&
     input.legacyResumeHandle &&
     input.allowLegacyHandle &&
     input.legacyResumeHandle.transport === input.agent.transport &&
@@ -317,11 +318,7 @@ async function evaluatePolicy(context: PolicyContext): Promise<void> {
   }
 
   // A background batch can concern a different project even when the audience key matches.
-  if (
-    input.audience.kind === 'woo-briefing' ||
-    input.audience.kind === 'woo-report' ||
-    input.audience.kind === 'woo-patrol'
-  ) {
+  if (isBackgroundWooAudience(input.audience.kind)) {
     context.forkAllowed = false
     return
   }
@@ -338,6 +335,10 @@ async function evaluatePolicy(context: PolicyContext): Promise<void> {
   }
 
   await resolveNoRecord(context)
+}
+
+function isBackgroundWooAudience(kind: MemoryTurnPolicyInput['audience']['kind']): boolean {
+  return kind === 'woo-briefing' || kind === 'woo-report' || kind === 'woo-patrol'
 }
 
 export async function evaluateMemorySessionPolicy(
@@ -381,7 +382,10 @@ export async function evaluateMemorySessionPolicy(
   return {
     decision,
     pendingExposures,
-    commitSession: input.audience.kind !== 'unknown-external' && !context.persistFailed,
+    commitSession:
+      input.audience.kind !== 'unknown-external' &&
+      !isBackgroundWooAudience(input.audience.kind) &&
+      !context.persistFailed,
     rejectedSessionIds: [...context.rejectedSessionIds]
   }
 }

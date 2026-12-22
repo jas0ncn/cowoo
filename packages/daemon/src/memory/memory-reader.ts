@@ -177,11 +177,29 @@ export class MemoryReaderStore {
   // Expiry and project membership can change without a memory event.
   stillVisible(actor: MemoryReader, exposure: Pick<MemoryView, 'id' | 'revision'>) {
     const item = this.get(actor, exposure.id)
-    return (
+    if (
       item?.revision === exposure.revision &&
       ('shared' in item || item.status === 'active') &&
       (item.expiresAt === null || item.expiresAt > this.now())
-    )
+    ) {
+      return true
+    }
+    if (actor.role === 'woo') {
+      const candidate = this.get({ role: 'desktop', subject: localOwner }, exposure.id)
+      if (
+        candidate &&
+        !('shared' in candidate) &&
+        candidate.status === 'candidate' &&
+        candidate.revision === exposure.revision &&
+        (candidate.expiresAt === null || candidate.expiresAt > this.now()) &&
+        (candidate.projectId == null ||
+          (validProject(this.db, candidate.projectId) &&
+            (actor.allProjects || candidate.projectId === (actor.projectId ?? null))))
+      ) {
+        return true
+      }
+    }
+    return false
   }
   // A conservative epoch. D can compare only previously exposed revisions to avoid needless resets.
   epoch() {

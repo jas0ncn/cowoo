@@ -40,3 +40,19 @@ export function threadHasMemorySessionTrackingFailed(threadId: string): boolean 
 
   return false
 }
+
+export function copyFailedMemorySessionTracking(
+  sourceThreadId: string,
+  destinationThreadId: string
+): void {
+  const prefix = `${sourceThreadId}\u0000`
+  const copied: string[] = []
+  for (const key of failedTracking) {
+    if (key.startsWith(prefix)) {
+      copied.push(`${destinationThreadId}\u0000${key.slice(prefix.length)}`)
+    }
+  }
+  for (const key of copied) {
+    failedTracking.add(key)
+  }
+}

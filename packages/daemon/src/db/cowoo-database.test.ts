@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CowooDatabase } from './cowoo-database.js'
 import { migrateWeixinConnector } from './migrate-weixin-connector.js'
+import { LATEST_SCHEMA_VERSION } from './post-core-migrations.js'
 
 describe('CowooDatabase', () => {
   it('repairs missing Weixin tables even when a Woo preview already recorded v52', () => {
@@ -369,6 +370,18 @@ describe('CowooDatabase', () => {
       }
     } finally {
       rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('tracks LATEST_SCHEMA_VERSION across all applied migrations', () => {
+    const database = new CowooDatabase(':memory:')
+    try {
+      const maxVersion = database.db
+        .prepare('SELECT MAX(version) AS version FROM schema_migrations')
+        .get() as { version: number }
+      expect(maxVersion.version).toBe(LATEST_SCHEMA_VERSION)
+    } finally {
+      database.close()
     }
   })
 })

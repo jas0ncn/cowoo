@@ -37,6 +37,7 @@ export interface AgentMemoryEntryWriteOptions {
   readonly source: AgentMemoryWriteSource
   readonly expectedRevision?: number | null
   readonly ownerEdit?: boolean
+  readonly allowRestore?: boolean
 }
 
 export class AgentMemorySqliteWriter {
@@ -77,6 +78,9 @@ export class AgentMemorySqliteWriter {
 
     const archived = findRecord(this.store, agent, key, 'archived')
     if (archived) {
+      if (options.allowRestore === false) {
+        throw new MemoryError('forbidden')
+      }
       this.assertExpectedRevision(archived, options.expectedRevision)
       this.restoreArchivedEntry(agent, key, archived, content, options)
       return
@@ -95,7 +99,8 @@ export class AgentMemorySqliteWriter {
       pinned: true,
       source: options.source ?? 'manual',
       expectedRevision: options.expectedRevision,
-      ownerEdit: options.ownerEdit
+      ownerEdit: options.ownerEdit,
+      allowRestore: options.allowRestore
     })
   }
 
@@ -109,7 +114,8 @@ export class AgentMemorySqliteWriter {
       pinned: false,
       source: options.source ?? 'manual',
       expectedRevision: options.expectedRevision,
-      ownerEdit: options.ownerEdit
+      ownerEdit: options.ownerEdit,
+      allowRestore: options.allowRestore
     })
   }
 

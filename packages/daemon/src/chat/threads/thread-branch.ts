@@ -12,7 +12,10 @@ import {
   copyBranchSessionState,
   type MemorySessionStateStore
 } from '../../memory/memory-session-state-store.js'
-import { threadHasMemorySessionTrackingFailed } from '../../memory/memory-session-tracking.js'
+import {
+  copyFailedMemorySessionTracking,
+  threadHasMemorySessionTrackingFailed
+} from '../../memory/memory-session-tracking.js'
 
 interface BranchMessageRow {
   readonly id: string
@@ -240,8 +243,21 @@ export async function branchThreadFromMessage(
     )
   }
 
-  if (!threadHasMemorySessionTrackingFailed(sourceThreadId)) {
-    const stateStore = memorySessionState ?? new FileMemorySessionStateStore(paths)
+  const stateStore = memorySessionState ?? new FileMemorySessionStateStore(paths)
+  if (threadHasMemorySessionTrackingFailed(sourceThreadId)) {
+    copyFailedMemorySessionTracking(sourceThreadId, newThreadId)
+    const floor = Date.now()
+    const agentIds = new Set(
+      copiedMessages
+        .map((message) => message.sender_agent_id)
+        .filter((agentId): agentId is string => Boolean(agentId))
+    )
+    for (const agentId of agentIds) {
+      await stateStore
+        .write(newThreadId, agentId, { replayFloor: floor, sessions: {} })
+        .catch(() => {})
+    }
+  } else {
     await copyBranchSessionState(stateStore, sourceThreadId, newThreadId).catch(() => undefined)
   }
 

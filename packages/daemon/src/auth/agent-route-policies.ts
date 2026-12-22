@@ -109,6 +109,14 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
     requireHumanTriggered: true,
     approval: 'in_ask_mode'
   },
+  'PUT /api/agents/:agentId/identity': {
+    capabilityId: 'agent.update_identity',
+    scope: 'self_agent',
+    effect: 'mutate',
+    disallowCollaborator: true,
+    disallowHidden: true,
+    approval: 'in_ask_mode'
+  },
   'GET /api/agents/:agentId/memory': {
     capabilityId: 'memory.topics',
     scope: 'self_agent',

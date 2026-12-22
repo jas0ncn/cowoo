@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   InMemoryMemorySessionStateStore,
   resolveMemorySessionPolicy,
@@ -17,6 +20,7 @@ import { briefingTurns } from '../woo/woo-access.js'
 import { configureDaemonMiddleware } from './daemon-route-helpers.js'
 import { setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
 import { registerMemoryRoutes } from './daemon-memory-routes.js'
+import { registerWorkspaceRoutes } from './daemon-workspace-routes.js'
 import { readWooPreferences } from '../woo/woo-preferences.js'
 
 let f: ReturnType<typeof memoryFixture>,
@@ -282,4 +286,152 @@ it('runs CLI discovery, ignored and pending outcomes with real scoped and expire
   await cli(user, command, input, 3)
   signal.abort()
   await cli(user, ['memory', 'list'], undefined, 3)
+})
+
+it('rejects restoring archived topics from agent_turn, avoids partial identity writes, tracks reads, and allows remote update-identity', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cowoo-ws-mem-'))
+  try {
+    const paths = resolveCowooPaths(root)
+    const memoryStore = new AgentMemoryStore(paths, { db: f.db, memoryStore: f.store })
+    const repository = new ProjectRepository(f.db, paths, memoryStore)
+    const wsApp = new Hono()
+    configureDaemonMiddleware(wsApp, master, credentials)
+    setupCliPolicyAndContext(wsApp, { db: f.db })
+    registerMemoryRoutes(wsApp, {
+      db: f.db,
+      memoryStore,
+      repository,
+      memories: f.store,
+      broadcast: () => {}
+    })
+    registerWorkspaceRoutes(wsApp, {
+      db: f.db,
+      paths,
+      repository,
+      memoryStore,
+      turnRunner: {} as never,
+      selectManagerEngine: async () => 'claude',
+      broadcast: () => {}
+    })
+    const req = async (
+      auth: string,
+      path: string,
+      body?: unknown,
+      status = 200,
+      method = body ? 'POST' : 'GET'
+    ) => {
+      const res = await wsApp.request('/api/' + path, {
+        method,
+        headers: { Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json' },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+      })
+      const data = await res.json()
+      expect(res.status, JSON.stringify(data)).toBe(status)
+      return data
+    }
+
+    const base = 'owner/agents/local/memories'
+    await req(master, base + '/edit', {
+      key: 'topic-a',
+      content: 'Archived note',
+      expectedRevision: null
+    })
+    await req(master, base + '/edit', {
+      key: 'topic-live',
+      content: 'Live note',
+      expectedRevision: null
+    })
+    const listed = (await req(master, base)).items as Array<{
+      id: string
+      revision: number
+      key: string
+    }>
+    const archivedItem = listed.find((i) => i.key === 'topic-a')!
+    const liveItem = listed.find((i) => i.key === 'topic-live')!
+    await req(master, base + '/archive', {
+      id: archivedItem.id,
+      revision: archivedItem.revision,
+      operationId: 'arch-1'
+    })
+
+    const agentToken = token(agent)
+    await req(
+      agentToken,
+      'agents/me/memory/topics/topic-a',
+      { content: 'Re-create archived' },
+      403,
+      'PUT'
+    )
+
+    await req(agentToken, 'agents/me/memory/topics/topic-live')
+    const tracked = await stateStore.read(agent.threadId, agent.agentId)
+    const exposures =
+      tracked?.sessions[`project-agent:${agent.projectId}:${agent.agentId}`]?.exposures
+    expect(exposures?.some((e) => e.id === liveItem.id)).toBe(true)
+
+    await req(master, base + '/edit', {
+      key: 'index',
+      content: 'Index note',
+      expectedRevision: null
+    })
+    const indexRec = (
+      (await req(master, base)).items as Array<{ id: string; revision: number; key: string }>
+    ).find((item) => item.key === 'index')!
+    await req(master, base + '/forget', {
+      id: indexRec.id,
+      revision: indexRec.revision,
+      operationId: 'forget-index'
+    })
+
+    await req(
+      agentToken,
+      'agents/me/memory',
+      { memoryIndexMd: 'Index note', identityMd: 'Should not persist' },
+      403,
+      'PUT'
+    )
+    const identityAfter = await req(agentToken, 'agents/me/memory')
+    expect(identityAfter.identityMd).not.toBe('Should not persist')
+
+    const remoteOwnerToken = credentials.issue(agent, false, signal.signal, {
+      origin: {
+        provider: 'feishu',
+        externalMessageId: 'om_1',
+        externalChatId: 'oc_1',
+        senderTrustTier: 'owner'
+      }
+    })
+    expect(
+      (
+        await req(
+          remoteOwnerToken,
+          'agents/me/identity',
+          { scopeSummary: 'Updated summary', identityMd: '# Updated' },
+          200,
+          'PUT'
+        )
+      ).identityMd
+    ).toBe('# Updated')
+
+    // Familiarization streaming turn with no user message still gets agent memory access via humanTriggered.
+    f.db.exec(
+      `INSERT INTO threads(id,project_id,title,created_at,updated_at) VALUES('fam-thread','a','Lead',1,1);
+       INSERT INTO messages(id,thread_id,sender_type,sender_agent_id,content,status,created_at) VALUES('fam-reply','fam-thread','agent','local','','streaming',2)`
+    )
+    const famToken = credentials.issue(
+      { projectId: 'a', threadId: 'fam-thread', agentId: 'local', sourceMessageId: 'fam-reply' },
+      false,
+      signal.signal,
+      { humanTriggered: true }
+    )
+    await req(
+      famToken,
+      'agents/me/memory/topics/onboarding',
+      { content: 'Verified repo' },
+      200,
+      'PUT'
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

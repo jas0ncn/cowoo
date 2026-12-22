@@ -1,10 +1,15 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { MemoryError } from './memory-reader.js'
 import type { SessionHandle } from '@cowoo/agent-engine'
 import type { Agent } from '@cowoo/shared'
 import type { MemoryProfileFingerprint } from './memory-profile-fingerprint.js'
 import { evaluateMemorySessionPolicy } from './memory-session-policy-evaluate.js'
 import type { MemorySessionDecision, MemoryTurnPolicyInput } from './memory-session-policy-types.js'
-import { MAX_TRACKED_MEMORY_EXPOSURES, mergeExposureRecords } from './memory-session-rules.js'
+import {
+  MAX_TRACKED_MEMORY_EXPOSURES,
+  mergeExposureRecords,
+  replayFloorFor
+} from './memory-session-rules.js'
 import {
   clearMemorySessionTrackingFailed,
   markMemorySessionTrackingFailed,
@@ -35,6 +40,7 @@ export type {
 export type { MemorySessionTrackingOutcome } from './memory-session-tracking.js'
 
 interface PendingMemoryTurn {
+  readonly db: DatabaseSync
   readonly store: MemorySessionStateStore
   readonly threadId: string
   readonly agentId: string
@@ -46,6 +52,7 @@ interface PendingMemoryTurn {
   readonly profileVersion: string | null
   readonly profileFingerprint?: MemoryProfileFingerprint
   readonly replayFloor: number | null
+  readonly persistReplayFloor: boolean
   readonly nowMs: number
   readonly commitSession: boolean
   readonly rejectedSessionIds: readonly string[]
@@ -61,6 +68,7 @@ export async function resolveMemorySessionPolicy(
   const evaluation = await evaluateMemorySessionPolicy(input)
   if (input.turnKey) {
     pendingTurns.set(input.turnKey, {
+      db: input.db,
       store: input.stateStore,
       threadId: input.threadId,
       agentId: input.agentId,
@@ -71,6 +79,7 @@ export async function resolveMemorySessionPolicy(
       profileVersion: input.profileVersion,
       ...(input.profileFingerprint ? { profileFingerprint: input.profileFingerprint } : {}),
       replayFloor: evaluation.decision.replayFloor,
+      persistReplayFloor: evaluation.decision.invalidated,
       nowMs: evaluation.decision.nowMs,
       commitSession: evaluation.commitSession,
       rejectedSessionIds: evaluation.rejectedSessionIds,
@@ -160,9 +169,13 @@ async function persistNativeSession(
   const exposures = mergeExposureRecords(existingExposures, pending.exposures)
   if (exposures.length > MAX_TRACKED_MEMORY_EXPOSURES) {
     delete sessions[pending.audienceKey]
+    const baseFloor =
+      currentState?.replayFloor != null || pending.replayFloor != null
+        ? Math.max(currentState?.replayFloor ?? 0, pending.replayFloor ?? 0)
+        : null
     try {
       await pending.store.write(pending.threadId, pending.agentId, {
-        replayFloor: Math.max(currentState?.replayFloor ?? 0, pending.replayFloor ?? 0),
+        replayFloor: replayFloorFor(pending.db, pending.threadId, baseFloor, pending.nowMs),
         sessions
       })
     } catch {
@@ -190,7 +203,8 @@ async function persistNativeSession(
   }
   try {
     await pending.store.write(pending.threadId, pending.agentId, {
-      replayFloor: currentState?.replayFloor ?? pending.replayFloor,
+      replayFloor:
+        currentState?.replayFloor ?? (pending.persistReplayFloor ? pending.replayFloor : null),
       sessions: { ...sessions, [pending.audienceKey]: record }
     })
   } catch {
