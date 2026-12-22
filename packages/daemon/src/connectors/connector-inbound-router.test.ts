@@ -8,7 +8,7 @@ import {
   type ConnectorProviderAdapter,
   type NormalizedInboundMessage
 } from '@cowoo/connector'
-import type { PendingAskUserInteraction } from '@cowoo/shared'
+import type { PendingAskUserInteraction, MessageOrigin } from '@cowoo/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CowooDatabase } from '../db/cowoo-database.js'
 import { ProjectRepository } from '../db/project-repository.js'
@@ -105,7 +105,7 @@ function setupHarness(initialNow = 1_700_000_000_000) {
   const activeThreads = new Set<string>()
   let activePairingCode: string | null = '654321'
 
-  const sendUserMessage = vi.fn(() => ({
+  const sendUserMessage = vi.fn((_input: { origin?: MessageOrigin }) => ({
     userMessage: null,
     agentMessage: null,
     agentMessages: [],
@@ -795,6 +795,7 @@ describe('native Feishu groups', () => {
       expect.objectContaining({
         origin: expect.objectContaining({
           senderTrustTier: 'collaborator',
+          collaboratorKey: expect.stringMatching(/^[a-f0-9]{64}$/),
           nativeGroupBotId: h.otherProjectBot.id
         })
       })
@@ -825,6 +826,10 @@ describe('native Feishu groups', () => {
       h.member({ senderUnionId: 'on_another', senderOpenId: 'ou_another' })
     await h.router.handleInboundMessage(anotherMember())
     expect(h.sendUserMessage).toHaveBeenCalledTimes(2)
+    const keys = h.sendUserMessage.mock.calls.map(([turn]) => turn.origin?.collaboratorKey)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBeTruthy()
+    expect(keys[0]).not.toBe(keys[1])
     expect(h.connectorRepo.nativeAccess.revoke('feishu', grant!.id, second.createTimeMs)).toBe(true)
     await h.router.handleInboundMessage(anotherMember())
     expect(h.sendUserMessage).toHaveBeenCalledTimes(2)

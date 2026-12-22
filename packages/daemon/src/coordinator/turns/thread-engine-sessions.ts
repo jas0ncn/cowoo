@@ -26,6 +26,9 @@ function fingerprint(input: AgentTurnInput, grant: TurnGrant) {
         origin?.externalChatId,
         origin?.nativeGroupBotId,
         origin?.senderTrustTier,
+        origin?.senderTrustTier === 'collaborator'
+          ? (origin.collaboratorKey ?? grant.caller.sourceMessageId)
+          : undefined,
         grant.browser,
         input.permissionMode,
         input.engine,

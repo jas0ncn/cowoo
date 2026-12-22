@@ -163,3 +163,41 @@ it('retires only the selected engine and lets an active turn finish before closi
   await pool.clear()
   expect(closed).toEqual(['idle', 'active', 'other'])
 })
+
+it('rotates the process and bearer across Feishu collaborators sharing a display name and topic', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const connect = (id: string, collaboratorKey?: string) =>
+    pool.checkout(
+      input,
+      {
+        ...grant(id),
+        origin: {
+          provider: 'feishu',
+          externalChatId: 'group',
+          nativeGroupBotId: 'bot',
+          senderTrustTier: 'collaborator',
+          senderDisplayName: 'Rui',
+          collaboratorKey
+        }
+      },
+      credentials
+    )
+  const first = await connect('1', 'a'.repeat(64))
+  const close = vi.fn()
+  first.resource = { close }
+  await pool.release('1', 'saved')
+  expect(await connect('2', 'a'.repeat(64))).toBe(first)
+  await pool.release('2', 'saved')
+  const second = await connect('3', 'b'.repeat(64))
+  expect(close).toHaveBeenCalledOnce()
+  expect(credentials.resolve(first.credentials.token)).toBeNull()
+  expect(credentials.resolve(second.credentials.token)?.caller.sourceMessageId).toBe('3')
+  await pool.release('3')
+
+  const missing = await connect('4')
+  missing.resource = { close }
+  await pool.release('4', 'saved')
+  expect(await connect('5')).not.toBe(missing)
+  await pool.release('5')
+})

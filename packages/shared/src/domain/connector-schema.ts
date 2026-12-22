@@ -209,6 +209,7 @@ export const MessageOriginSchema = z.object({
   externalMessageId: z.string().min(1).optional(),
   externalChatId: z.string().min(1).optional(),
   senderTrustTier: z.enum(['owner', 'collaborator']).optional(),
+  collaboratorKey: z.string().length(64).optional(),
   senderDisplayName: z.string().max(120).optional(),
   nativeGroupBotId: z.string().min(1).optional()
 })

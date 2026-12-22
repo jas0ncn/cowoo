@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { nativeGroupSender } from './connector-native-group-access-store.js'
 import { appendChiefGuidance } from './connector-message-routing.js'
 import type { NormalizedInboundMessage } from '@cowoo/connector'
 import { isThreadArchived, type Agent, type MessageOrigin, type Thread } from '@cowoo/shared'
@@ -157,6 +159,16 @@ export function createInboundTurnDispatcher(
       )
         return
     }
+    const collaborator =
+      native?.senderTrustTier === 'collaborator' ? nativeGroupSender(msg) : undefined
+    const collaboratorKey =
+      collaborator &&
+      createHash('sha256')
+        .update(
+          JSON.stringify([msg.receivingBotId, msg.chatId, collaborator.type, collaborator.id])
+        )
+        .digest('hex')
+
     deps.turnRunner.sendUserMessage({
       threadId: thread.id,
       targetAgentId: targetId,
@@ -167,7 +179,8 @@ export function createInboundTurnDispatcher(
         provider: msg.provider,
         externalMessageId: msg.messageId,
         externalChatId: msg.chatId,
-        ...native
+        ...native,
+        ...(collaboratorKey && { collaboratorKey })
       },
       ...(contextHintByAgentId.size > 0
         ? { connectorContextHintByAgentId: contextHintByAgentId }
