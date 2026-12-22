@@ -132,6 +132,7 @@ export function registerThreadLifecycleRoutes(
         )
       }
       if (outcome.changed) {
+        await turnRunner.closeIdleSessions?.(threadId)
         broadcast({ kind: 'thread_updated', thread: outcome.thread })
         void deps.distillationCoordinator?.onThreadArchived(outcome.thread.id)
       }
@@ -187,6 +188,7 @@ export function registerThreadLifecycleRoutes(
       const deleteSnapshot = deps.connectorManager?.captureThreadDeletionSnapshot(thread.id) ?? null
       if (!repository.deleteTaskThread(thread.id))
         return c.json({ error: 'Thread is currently busy and cannot be deleted.' }, 409)
+      await turnRunner.closeIdleSessions?.(threadId)
       if (deleteSnapshot && deps.connectorManager) {
         void deps.connectorManager.finalizeThreadDeleted(deleteSnapshot).catch(() => undefined)
       }

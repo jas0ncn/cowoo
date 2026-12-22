@@ -1,3 +1,4 @@
+import type { ThreadEngineSessions } from './thread-engine-sessions.js'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import {
   applyLiveTurnEvent,
@@ -44,6 +45,7 @@ export interface TurnFinishDetail {
 
 export async function runStreamingAgentTurn(context: {
   readonly deps: ThreadTurnRunnerDeps
+  readonly sessions?: ThreadEngineSessions
   readonly adapters: Record<TransportKind, AgentEngineAdapter>
   readonly activeTurns: ActiveAgentTurns
   readonly interactionRegistry: PendingInteractionRegistry
@@ -57,6 +59,7 @@ export async function runStreamingAgentTurn(context: {
   const { thread, agent } = params
   let message: Message = { ...params.agentMessage, steps: [...params.agentMessage.steps] }
   const abortController = new AbortController()
+  let reusableId: string | undefined
   let checkpoint: { sid: string; tid: string } | undefined
   let handoff: TurnHandoffCoordinator | undefined
   let record: ActiveTurnRecord | undefined
@@ -91,7 +94,12 @@ export async function runStreamingAgentTurn(context: {
     activeTurns.set(message.id, record)
     onRunning(thread.id)
     releaseEngine = deps.acquireEngineUse?.(agent.engine)
-    const baseInput = await buildThreadTurnInput(deps, params, abortController.signal)
+    const baseInput = await buildThreadTurnInput(
+      deps,
+      params,
+      abortController.signal,
+      context.sessions
+    )
     abortController.signal.throwIfAborted()
 
     if (agent.engine === 'pi' && !baseInput.resumeHandle) {
@@ -171,6 +179,7 @@ export async function runStreamingAgentTurn(context: {
         .prepare('UPDATE messages SET turn_model = ? WHERE id = ?')
         .run(turnInput.model, message.id)
     }
+    context.sessions?.activate(message.id)
     record.input = turnInput
     record.engineStarted = true
     turnHandoff.markInjected()
@@ -257,6 +266,7 @@ export async function runStreamingAgentTurn(context: {
       message.status = 'done'
       message.completedAt = Date.now()
     }
+    if (message.status === 'done') reusableId = sessionId
   } catch (error) {
     message.status = abortController.signal.aborted ? 'aborted' : 'error'
     if (!abortController.signal.aborted) {
@@ -271,6 +281,10 @@ export async function runStreamingAgentTurn(context: {
         // Best-effort wait so turn finalization always clears active state.
       }
     }
+    await context.sessions?.release(
+      message.id,
+      abortController.signal.aborted ? undefined : reusableId
+    )
     abortController.abort()
     releaseEngine?.()
     message.steps = []

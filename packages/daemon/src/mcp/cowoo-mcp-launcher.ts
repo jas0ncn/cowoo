@@ -43,8 +43,7 @@ export function buildCowooMcpStdioSpec(endpoint: CowooMcpEndpoint): EngineMcpStd
       COWOO_DAEMON_TOKEN: endpoint.bearerToken,
       COWOO_PROJECT_ID: endpoint.projectId,
       COWOO_THREAD_ID: endpoint.threadId,
-      COWOO_AGENT_ID: endpoint.agentId,
-      COWOO_MESSAGE_ID: endpoint.sourceMessageId
+      COWOO_AGENT_ID: endpoint.agentId
     }
   }
 }

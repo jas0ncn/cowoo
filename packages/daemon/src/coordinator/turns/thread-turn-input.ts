@@ -1,3 +1,4 @@
+import type { ThreadEngineSessions } from './thread-engine-sessions.js'
 import type { MessageOrigin } from '@cowoo/shared'
 import {
   currentAgentPermission,
@@ -179,7 +180,8 @@ export async function buildThreadTurnPrompt(
 export async function buildThreadTurnInput(
   deps: ThreadTurnRunnerDeps,
   params: ThreadTurnRequest,
-  signal: AbortSignal
+  signal: AbortSignal,
+  sessions?: ThreadEngineSessions
 ): Promise<AgentTurnInput> {
   const { project, thread, teammates, agent, origin } = params
   const native = deps.db
@@ -281,26 +283,7 @@ export async function buildThreadTurnInput(
   }
   const browserMcpEnabled =
     !collaborator && (deps.browserStore?.getSettings().agentMcpEnabled ?? true)
-  let bearerToken = deps.daemonToken
-  if (deps.turnMcpCredentials) {
-    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, {
-      permissionMode,
-      origin: params.origin
-    })
-  } else if (agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
-    throw new Error('This turn requires scoped Cowoo MCP credentials.')
-  }
-
-  const agentEnv = buildAgentCliEnv(deps.paths, {
-    daemonUrl: deps.getDaemonUrl(),
-    turnToken: bearerToken !== deps.daemonToken ? bearerToken : undefined,
-    projectId: caller.projectId,
-    threadId: caller.threadId,
-    agentId: caller.agentId,
-    baseEnv: extraEnv
-  })
-
-  return {
+  const input: AgentTurnInput = {
     turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
     engine: agent.engine,
     cwd,
@@ -326,14 +309,44 @@ export async function buildThreadTurnInput(
     ...currentAgentTurnModel(deps, effectiveAgent, params.reasoning),
     executableOverride: configuredEngineExecutable(engineCli),
     extraArgs,
-    env: agentEnv,
+    env: extraEnv,
     permissionMode,
+    signal
+  }
+  const grant = { caller, browser: browserMcpEnabled, permissionMode, origin: params.origin }
+  const reusable = ['pi', 'opencode', 'claude', 'codex'].includes(agent.engine)
+  const session =
+    reusable && deps.turnMcpCredentials
+      ? await sessions?.checkout(input, grant, deps.turnMcpCredentials)
+      : undefined
+
+  let bearerToken = deps.daemonToken
+  if (session) {
+    bearerToken = session.credentials.token
+  } else if (deps.turnMcpCredentials) {
+    bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, grant)
+  } else if (agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
+    throw new Error('This turn requires scoped Cowoo MCP credentials.')
+  }
+
+  const agentEnv = buildAgentCliEnv(deps.paths, {
+    daemonUrl: deps.getDaemonUrl(),
+    turnToken: bearerToken !== deps.daemonToken ? bearerToken : undefined,
+    projectId: caller.projectId,
+    threadId: caller.threadId,
+    agentId: caller.agentId,
+    baseEnv: extraEnv
+  })
+
+  return {
+    ...input,
+    session,
+    env: agentEnv,
     mcpServers: buildCowooMcpStdioSpecs({
       url: deps.getDaemonUrl(),
       bearerToken,
       ...caller,
       browserMcpEnabled
-    }),
-    signal
+    })
   }
 }

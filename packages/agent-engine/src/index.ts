@@ -8,6 +8,7 @@ export type {
   AgentTurnInput,
   EngineNodeExecutableResolver,
   EngineMcpStdioSpec,
+  EngineSession,
   SessionHandle,
   SteerTurnResult
 } from './engine-adapter-contract.js'

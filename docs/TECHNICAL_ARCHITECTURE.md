@@ -260,6 +260,8 @@ Task threads start unnamed. Cowoo instructs the first addressed agent to summari
 - **CLI Auto-Discovery**: `cowoo-daemon` probes local `PATH` on demand to report availability and versions for `claude`, `codex`, and `agy`.
 - **Shared Repo Instructions Preserved**: Repository `CLAUDE.md` and `AGENTS.md` files stay intact so all roles follow project conventions; only per-cwd/global native auto-memory is disabled to avoid cross-role contamination.
 
+The daemon leases a process per thread and agent for interactive turns. Reuse requires the saved native session, matching workspace, engine configuration, permissions and connector trust domain. Forks and cancellations discard the process. Up to three idle processes survive for ten minutes. Archiving or deleting a task thread and stopping the runner release idle processes. The daemon persists only the native handle, so an eviction resumes through the existing cold path.
+
 ### 3.3 Built-in Cowoo MCP Server
 
 A session bearer identifies one project, thread and agent. Only the active turn has a grant. The daemon binds its message ID, origin, browser access and permission mode at turn start and removes the grant on completion or cancellation. Idle and revoked tokens cannot authenticate. The CLI keeps the existing `COWOO_TURN_TOKEN` environment variable for compatibility. Processes inheriting the same bearer share access during subsequent active turns in that session.

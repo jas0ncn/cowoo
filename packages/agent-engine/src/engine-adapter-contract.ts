@@ -37,7 +37,13 @@ export interface EngineMcpStdioSpec {
   readonly alwaysAutoApproveTools?: readonly string[]
 }
 
+export interface EngineSession {
+  resource?: { close(): void | Promise<void> }
+  invalidate(): void
+}
+
 export interface AgentTurnInput {
+  readonly session?: EngineSession
   readonly turnKey?: string
   readonly engine: EngineKind
   readonly workspaceMountPaths?: readonly string[]
