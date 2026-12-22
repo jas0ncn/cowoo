@@ -1,3 +1,4 @@
+import { ClaudeQuerySession, resolveClaudeExecutable } from './claude-query-session.js'
 import { engineMentionInput } from '../engine-mention-input.js'
 import { buildClaudeIsolationEnv, buildClaudeUserMessage } from '../engine-image-blocks.js'
 export { buildClaudeIsolationEnv }
@@ -23,7 +24,6 @@ import type {
   SteerTurnResult
 } from '../engine-adapter-contract.js'
 import { ClaudeUserStream } from './claude-user-stream.js'
-import { resolveCliExecutable } from '../resolve-cli-executable.js'
 import { engineProcessEnvironment } from '../engine-executable-command.js'
 import { createEngineTurnDiagnostics, type EngineLogWriter } from '../engine-turn-diagnostics.js'
 import {
@@ -97,24 +97,17 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
     return message && !turn.input.signal.aborted ? turn.stream.steer(message) : 'rejected'
   }
 
-  private async resolveClaudeExecutable(overridePath?: string, env?: Record<string, string>) {
-    const trimmed = overridePath?.trim()
-    if (trimmed && process.platform !== 'win32') return trimmed
-    const path = await resolveCliExecutable('claude', trimmed, env)
-    if (!path) throw new Error('The configured Claude Code executable could not be resolved.')
-    return path
-  }
-
   async *runTurn(input: AgentTurnInput): AsyncIterable<UnifiedAgentEvent> {
     const diagnostics = createEngineTurnDiagnostics(input, this.transport, this.log)
+    const lease = input.session
+    const warm = lease?.resource instanceof ClaudeQuerySession ? lease.resource : undefined
     diagnostics.mark('resolve_cli')
-    const executable = await this.resolveClaudeExecutable(
-      input.executableOverride,
-      input.env
-    ).catch((error) => {
-      diagnostics.failed(error, 'executable_not_found')
-      throw error
-    })
+    const executable =
+      warm?.executable ??
+      (await resolveClaudeExecutable(input.executableOverride, input.env).catch((error) => {
+        diagnostics.failed(error, 'executable_not_found')
+        throw error
+      }))
     diagnostics.mark('cli_resolved')
 
     diagnostics.mark('load_sdk')
@@ -126,7 +119,9 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
     )
     const channel = new AsyncEventChannel<UnifiedAgentEvent>()
 
-    const abortController = new AbortController()
+    const runtime = warm ?? (lease ? new ClaudeQuerySession(lease, executable) : undefined)
+    if (lease && runtime) lease.resource = runtime
+    const abortController = runtime?.controller ?? new AbortController()
     const onAbort = () => abortController.abort(input.signal.reason)
     if (input.signal.aborted) abortController.abort(input.signal.reason)
     else input.signal.addEventListener('abort', onAbort, { once: true })
@@ -284,9 +279,11 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
           abortController.abort()
         })
         diagnostics.mark('session_open')
-        sdkStream = query({ prompt: userStream.messages, options })
+        const responses = runtime
+          ? runtime.run(query, options, userStream)
+          : (sdkStream = query({ prompt: userStream.messages, options }))
 
-        for await (const sdkMsg of sdkStream) {
+        for await (const sdkMsg of responses) {
           const rawMsg = sdkMsg as Record<string, unknown>
           const finalResult = userStream.observe(rawMsg)
           if (finalResult && input.turnKey) this.activeTurns.delete(input.turnKey)
@@ -325,6 +322,7 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
             if (evt.type !== 'session_init' && evt.type !== 'session_title') producedOutput = true
             channel.push(evt)
           }
+          if (runtime && finalResult) break
         }
         if (
           userStream.hasPendingSteer &&

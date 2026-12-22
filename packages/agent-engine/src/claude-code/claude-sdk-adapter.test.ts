@@ -243,3 +243,66 @@ describe('ClaudeSdkAdapter normalization & isolation', () => {
     ).toBe(false)
   })
 })
+
+it('keeps one Claude query while routing questions to the current turn only', async () => {
+  const session: import('../engine-adapter-contract.js').EngineSession = { invalidate: vi.fn() }
+  const adapter = new ClaudeSdkAdapter()
+  const close = vi.fn()
+  const prompts: string[] = []
+  query.mockReset().mockImplementation(({ prompt, options }) => {
+    async function* respond() {
+      for await (const item of prompt) {
+        prompts.push(item.message.content)
+        yield {
+          type: 'system',
+          subtype: 'init',
+          session_id: 'session',
+          user_message_uuids: [item.uuid]
+        }
+        if (prompts.length === 2) {
+          const answer = await options.canUseTool('Write', { file_path: 'out' }, {})
+          expect(answer.behavior).toBe('allow')
+        }
+        yield { type: 'result', session_id: 'session', user_message_uuid: item.uuid }
+      }
+    }
+    return Object.assign(respond(), { close })
+  })
+  const controller = new AbortController()
+  const input = {
+    session,
+    engine: 'claude' as const,
+    cwd: '/workspace',
+    executableOverride: '/mock/claude',
+    systemContext: '',
+    prompt: 'one',
+    signal: controller.signal
+  }
+  try {
+    const first = await Array.fromAsync(adapter.runTurn(input))
+    expect(first.at(-1)?.type).toBe('turn_complete')
+    controller.abort()
+    const events = []
+    for await (const event of adapter.runTurn({
+      ...input,
+      prompt: 'two',
+      signal: new AbortController().signal,
+      resumeHandle: { engine: 'claude', transport: 'claude-sdk', nativeSessionId: 'session' }
+    })) {
+      events.push(event.type)
+      if (event.type === 'permission_request')
+        await adapter.respondInteraction(event.requestId, {
+          kind: 'approval',
+          decision: 'allow_once'
+        })
+    }
+    expect(events).toContain('permission_request')
+    expect(events.at(-1)).toBe('turn_complete')
+    expect(prompts).toEqual(['one', 'two'])
+    expect(query).toHaveBeenCalledOnce()
+    expect(close).not.toHaveBeenCalled()
+  } finally {
+    await session.resource?.close()
+  }
+  expect(close).toHaveBeenCalledOnce()
+})
