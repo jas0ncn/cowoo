@@ -76,6 +76,23 @@ export function appendComposerImageFiles(draftKey: string, incoming: readonly Fi
   })
 }
 
+export async function hydrateComposerDraftAttachments(
+  draftKey: string,
+  getTranslate: () => TranslateFn,
+  isCancelled: () => boolean
+): Promise<void> {
+  if (hydratedKeys.has(draftKey)) return
+  const stored = await readStoredDraftAttachments(draftKey)
+  if (isCancelled() || hydratedKeys.has(draftKey)) return
+  hydratedKeys.add(draftKey)
+  if (dirtyKeys.has(draftKey) || stored.length === 0) return
+  const restored = fromStoredDraftAttachments(stored)
+  useComposerAttachmentsStore.getState().setItems(draftKey, restored)
+  if (restored.some(isPendingFolderAttachment)) {
+    void revalidatePendingFolders(draftKey, getTranslate())
+  }
+}
+
 export function useComposerAttachments(draftKey: string) {
   const { t } = useTranslation()
   const items = useComposerAttachmentsStore(
@@ -94,18 +111,12 @@ export function useComposerAttachments(draftKey: string) {
   translateRef.current = translate
 
   useEffect(() => {
-    if (hydratedKeys.has(draftKey)) return
     let cancelled = false
-    void readStoredDraftAttachments(draftKey).then((stored) => {
-      if (cancelled) return
-      hydratedKeys.add(draftKey)
-      if (dirtyKeys.has(draftKey) || stored.length === 0) return
-      const restored = fromStoredDraftAttachments(stored)
-      useComposerAttachmentsStore.getState().setItems(draftKey, restored)
-      if (restored.some(isPendingFolderAttachment)) {
-        void revalidatePendingFolders(draftKey, translateRef.current)
-      }
-    })
+    void hydrateComposerDraftAttachments(
+      draftKey,
+      () => translateRef.current,
+      () => cancelled
+    )
     return () => {
       cancelled = true
     }

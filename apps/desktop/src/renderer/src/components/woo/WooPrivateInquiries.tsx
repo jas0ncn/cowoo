@@ -1,6 +1,6 @@
 import type { Message, PrivateInquiryRecord, PrivateInquirySummary } from '@cowoo/shared'
 import { WOO_THREAD_ID, formatThreadLink } from '@cowoo/shared'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConversationThreadLink } from '@/components/thread/ConversationThreadLink'
 import { Button } from '@/components/ui/button'
@@ -34,15 +34,29 @@ export function WooPrivateInquiries() {
     (item) => item.coordinationId === record?.coordinationId
   )?.requestMessageId
 
+  const mountedRef = useRef(true)
+  const refreshSeqRef = useRef(0)
+  const openSeqRef = useRef(0)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   const refresh = useCallback(
     (isCancelled?: () => boolean) => {
       if (!daemon) return
+      const seq = (refreshSeqRef.current += 1)
       void daemonFetch<{ inquiries: PrivateInquirySummary[] }>(daemon, '/api/woo/private-inquiries')
         .then((r) => {
-          if (!isCancelled?.()) setItems(r.inquiries)
+          if (mountedRef.current && !isCancelled?.() && seq === refreshSeqRef.current) {
+            setItems(r.inquiries)
+          }
         })
         .catch(() => {
-          if (!isCancelled?.()) setItems([])
+          if (mountedRef.current && !isCancelled?.() && seq === refreshSeqRef.current) {
+            setItems([])
+          }
         })
     },
     [daemon]
@@ -59,24 +73,30 @@ export function WooPrivateInquiries() {
 
   const open = (item: PrivateInquirySummary) => {
     if (!daemon) return
+    const seq = (openSeqRef.current += 1)
     void daemonFetch<PrivateInquiryRecord>(
       daemon,
       `/api/woo/private-inquiries/${item.coordinationId}`
     )
-      .then(setRecord)
+      .then((next) => {
+        if (mountedRef.current && seq === openSeqRef.current) setRecord(next)
+      })
       .catch(() => undefined)
   }
 
   // Replies go only to Woo: quote the original request in the Woo composer.
   const replyAboutThis = async () => {
-    if (!daemon || !requestId) return
+    if (!daemon || !requestId || !record) return
+    const activeId = record.coordinationId
     try {
       const { message } = await daemonFetch<{ message: Message }>(
         daemon,
         `/api/woo/messages/${requestId}`
       )
       setComposerQuote(draftKey, quoteMessage(message))
-      setRecord(undefined)
+      if (mountedRef.current) {
+        setRecord((current) => (current?.coordinationId === activeId ? undefined : current))
+      }
     } catch {
       // Leave dialog open on transient daemon errors.
     }
@@ -84,11 +104,13 @@ export function WooPrivateInquiries() {
 
   const cancel = async () => {
     if (!daemon || !record) return
+    const activeId = record.coordinationId
     try {
-      await daemonFetch(daemon, `/api/woo/private-inquiries/${record.coordinationId}/cancel`, {
+      await daemonFetch(daemon, `/api/woo/private-inquiries/${activeId}/cancel`, {
         method: 'POST'
       })
-      setRecord(undefined)
+      if (!mountedRef.current) return
+      setRecord((current) => (current?.coordinationId === activeId ? undefined : current))
       refresh()
     } catch {
       // Leave dialog open on transient daemon errors.
@@ -114,7 +136,15 @@ export function WooPrivateInquiries() {
           </span>
         </Button>
       ))}
-      <Dialog open={Boolean(record)} onOpenChange={(next) => !next && setRecord(undefined)}>
+      <Dialog
+        open={Boolean(record)}
+        onOpenChange={(next) => {
+          if (!next) {
+            openSeqRef.current += 1
+            setRecord(undefined)
+          }
+        }}
+      >
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>{t('woo.inquiries.title', 'Verification records')}</DialogTitle>
