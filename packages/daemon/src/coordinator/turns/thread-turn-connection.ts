@@ -1,5 +1,11 @@
-import type { AgentTurnInput } from '@cowoo/agent-engine'
-import type { ThreadTurnRequest } from './thread-turn-input.js'
+import { isDeepStrictEqual } from 'node:util'
+import { configuredEngineExecutable, resolveThreadAgent } from '@cowoo/shared'
+import {
+  currentAgentPermission,
+  currentAgentTurnModel
+} from '../../agents/agent-engine-preferences.js'
+import { splitCliArgs, type AgentTurnInput } from '@cowoo/agent-engine'
+import { enabledEngineSettings, type ThreadTurnRequest } from './thread-turn-input.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import type { ThreadEngineSessions } from './thread-engine-sessions.js'
 import { buildAgentCliEnv } from '../../cli/cowoo-cli-launcher.js'
@@ -8,12 +14,28 @@ import { buildCowooMcpStdioSpecs } from '../../mcp/cowoo-mcp-launcher.js'
 export async function connectThreadTurn(
   deps: ThreadTurnRunnerDeps,
   params: ThreadTurnRequest,
-  input: AgentTurnInput,
+  prepared: AgentTurnInput,
   sessions?: ThreadEngineSessions
 ): Promise<AgentTurnInput> {
   const { project, thread, agent } = params
-  const { signal, env: extraEnv, permissionMode } = input
+  const { signal } = prepared
   const collaborator = params.origin?.senderTrustTier === 'collaborator'
+  const engineCli = enabledEngineSettings(deps, agent.engine)
+  const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
+  const extraArgs =
+    !collaborator && engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
+
+  const effectiveAgent = resolveThreadAgent(agent, thread)
+  const permissionMode = collaborator ? 'ask' : currentAgentPermission(deps, effectiveAgent)
+
+  const input = {
+    ...prepared,
+    ...currentAgentTurnModel(deps, effectiveAgent, params.reasoning),
+    executableOverride: configuredEngineExecutable(engineCli),
+    extraArgs,
+    env: extraEnv,
+    permissionMode
+  }
   const caller = {
     projectId: project.id,
     threadId: thread.id,
@@ -25,7 +47,7 @@ export async function connectThreadTurn(
   const grant = {
     caller,
     browser: browserMcpEnabled,
-    permissionMode: permissionMode ?? 'ask',
+    permissionMode,
     origin: params.origin
   }
   const reusable = ['pi', 'opencode', 'claude', 'codex'].includes(agent.engine)
@@ -33,6 +55,12 @@ export async function connectThreadTurn(
     reusable && deps.turnMcpCredentials
       ? await sessions?.checkout(input, grant, deps.turnMcpCredentials)
       : undefined
+
+  // Checkout may have waited for an incompatible process to exit.
+  if (session && !isDeepStrictEqual(engineCli, deps.engineSettingsStore?.get(agent.engine))) {
+    await sessions?.release(caller.sourceMessageId)
+    return connectThreadTurn(deps, params, prepared, sessions)
+  }
 
   let bearerToken = deps.daemonToken
   if (session) {

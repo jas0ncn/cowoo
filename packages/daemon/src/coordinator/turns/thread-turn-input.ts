@@ -1,15 +1,9 @@
 import type { MessageOrigin } from '@cowoo/shared'
-import {
-  currentAgentPermission,
-  currentAgentTurnModel
-} from '../../agents/agent-engine-preferences.js'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  configuredEngineExecutable,
   engineDisplayName,
-  resolveThreadAgent,
   type Agent,
   type DiffQuoteReference,
   type ScreenCaptureContext,
@@ -19,11 +13,7 @@ import {
   type Message
 } from '@cowoo/shared'
 import { DEFAULT_THREAD_TITLE, openingRequestForTitle } from '../../chat/threads/thread-title.js'
-import {
-  splitCliArgs,
-  type AgentTurnImageAttachment,
-  type AgentTurnInput
-} from '@cowoo/agent-engine'
+import { type AgentTurnImageAttachment, type AgentTurnInput } from '@cowoo/agent-engine'
 import { threadAttachmentsDir, threadNotesDir } from '../../paths/cowoo-paths.js'
 import { collectThreadGitChangedPaths } from '../../workspace/thread-git-review.js'
 import { fileWorkspace } from '../../workspace/thread-workspace.js'
@@ -176,6 +166,16 @@ export async function buildThreadTurnPrompt(
   })
 }
 
+export function enabledEngineSettings(deps: ThreadTurnRunnerDeps, engine: Agent['engine']) {
+  const settings = deps.engineSettingsStore?.get(engine)
+  if (settings && !settings.enabled) {
+    throw new Error(
+      `Engine "${engineDisplayName(engine)}" is disabled in Settings > Agent Engines.`
+    )
+  }
+  return settings
+}
+
 export async function buildThreadTurnInput(
   deps: ThreadTurnRunnerDeps,
   params: ThreadTurnRequest,
@@ -196,7 +196,8 @@ export async function buildThreadTurnInput(
       native.trust_tier !== origin?.senderTrustTier)
   )
     throw new Error('The Feishu group turn does not match its session.')
-  const engineCli = deps.engineSettingsStore?.get(agent.engine)
+  // Reject disabled engines before workspace setup or legacy Pi consent.
+  enabledEngineSettings(deps, agent.engine)
   const { root: cwd, mounts } = await fileWorkspace(deps.paths, project, thread)
   let inheritedInstructions
   if (thread.workspaceMode === 'worktree') {
@@ -260,18 +261,6 @@ export async function buildThreadTurnInput(
     typeof checkpoint.sid === 'string'
       ? { tid: checkpoint.tid, sid: checkpoint.sid }
       : undefined
-  const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
-  const extraArgs =
-    !collaborator && engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
-
-  if (engineCli && !engineCli.enabled) {
-    throw new Error(
-      `Engine "${engineDisplayName(agent.engine)}" is disabled in Settings > Agent Engines.`
-    )
-  }
-
-  const effectiveAgent = resolveThreadAgent(agent, thread)
-  const permissionMode = collaborator ? 'ask' : currentAgentPermission(deps, effectiveAgent)
 
   return {
     turnKey: `${thread.id}:${agent.id}:${params.agentMessage.id}`,
@@ -296,11 +285,6 @@ export async function buildThreadTurnInput(
     }),
     forkSession: forkAt ? true : params.forkSession,
     forkAt: forkAt?.tid,
-    ...currentAgentTurnModel(deps, effectiveAgent, params.reasoning),
-    executableOverride: configuredEngineExecutable(engineCli),
-    extraArgs,
-    env: extraEnv,
-    permissionMode,
     signal
   }
 }

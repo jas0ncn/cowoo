@@ -1,3 +1,4 @@
+import { EngineSettingsStore } from '../../settings/engine-settings-store.js'
 import * as snapshots from '../../workspace/git-change-attribution-tracker.js'
 import { connectThreadTurn } from './thread-turn-connection.js'
 import { ConnectorRepository } from '../../connectors/connector-repository.js'
@@ -1618,3 +1619,83 @@ it.each(['codex', 'claude'] as const)(
     }
   }
 )
+
+it('uses the latest launch settings and honors disablement during workspace preparation', async () => {
+  const { db, repository, project, agentB, deps } = setupHarness()
+  const settings = new EngineSettingsStore(deps.paths)
+  await settings.update('codex', { executableOverride: '/old/codex' })
+  const runner = new ThreadTurnRunner({
+    ...deps,
+    engineSettingsStore: settings,
+    turnMcpCredentials: new TurnMcpCredentials()
+  })
+  const thread = repository.createThread({ projectId: project.id, title: 'Settings' })
+  const close = vi.fn()
+  const adapter = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* (input) {
+      if (input.session) input.session.resource ??= { close }
+      markTurnReplied(runner, input)
+      yield { type: 'session_init', nativeSessionId: 'saved' }
+      yield { type: 'turn_complete' }
+    })
+  const snapshot = vi.spyOn(snapshots, 'captureWorkspaceGitSnapshot')
+  const send = async () => {
+    const { agentMessage } = runner.sendUserMessage({
+      threadId: thread.id,
+      targetAgentId: agentB.id,
+      content: '@BE continue'
+    })
+    await vi.waitFor(() => expect(runner.hasActiveTurnsInThread(thread.id)).toBe(false))
+    return agentMessage!.id
+  }
+  try {
+    snapshot.mockImplementationOnce(async () => {
+      await settings.update('codex', {
+        executableOverride: '/new/codex',
+        env: { PROFILE: 'new' },
+        extraArgs: '--profile new'
+      })
+      await runner.closeIdleSessions({ engine: 'codex' })
+      return { repos: [] }
+    })
+    await send()
+    const first = adapter.mock.calls[0]![0]
+    expect(first).toMatchObject({
+      executableOverride: '/new/codex',
+      env: { PROFILE: 'new' },
+      extraArgs: ['--profile', 'new']
+    })
+    await send()
+    expect(first.session).toBeDefined()
+    expect(adapter.mock.calls[1]![0].session).toBe(first.session)
+
+    await settings.update('codex', { executableOverride: '/intermediate/codex' })
+    close.mockImplementationOnce(async () => {
+      await settings.update('codex', { executableOverride: '/latest/codex' })
+    })
+    await send()
+    expect(adapter.mock.calls[2]![0].executableOverride).toBe('/latest/codex')
+    expect(adapter.mock.calls[2]![0].session).not.toBe(first.session)
+
+    snapshot.mockImplementationOnce(async () => {
+      await settings.update('codex', { enabled: false })
+      await runner.closeIdleSessions({ engine: 'codex' })
+      return { repos: [] }
+    })
+    const id = await send()
+    expect(adapter).toHaveBeenCalledTimes(3)
+    expect(close).toHaveBeenCalledTimes(2)
+    expect(
+      db.db.prepare('SELECT status, content FROM messages WHERE id = ?').get(id)
+    ).toMatchObject({
+      status: 'error',
+      content: expect.stringContaining('disabled')
+    })
+  } finally {
+    await runner.stop()
+    snapshot.mockRestore()
+    adapter.mockRestore()
+    db.close()
+  }
+})
