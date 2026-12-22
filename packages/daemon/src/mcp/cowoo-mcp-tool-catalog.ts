@@ -117,7 +117,7 @@ export const BASE_COWOO_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
   {
     name: COWOO_MCP_TOOL_NAMES.sendMessage,
     description:
-      'Publish Markdown in the current thread, or pass thread_id to publish in another task thread in this project when the user explicitly asks. Only the first @Name or <mention>@Name</mention> wakes a teammate in a task thread. Native final text is not delivered.',
+      'Publish Markdown in the current thread, or pass thread_id to publish in another task thread in this project when the user explicitly asks. Only the first @Name or <mention>@Name</mention> wakes a teammate in a task thread. Native final text is not delivered to the user, so end the turn with a brief non-empty native note (e.g. "Done.") after publishing.',
     inputSchema: z.toJSONSchema(PublishMessageInput)
   },
   {

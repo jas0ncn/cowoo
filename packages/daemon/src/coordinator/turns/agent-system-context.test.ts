@@ -229,4 +229,23 @@ describe('agent-system-context', () => {
     expect(noRepoCtx).not.toContain('--subdir')
     expect(noRepoCtx).not.toContain('cowoo project subdirs')
   })
+
+  it('distinguishes skipping send_message from returning an empty native completion', async () => {
+    const { memoryStore, project, lead, specialist, thread } = createContextFixtures()
+    for (const targetThread of [thread, { ...thread, directAgentId: specialist.id }]) {
+      const context = await buildAgentSystemContext(
+        memoryStore,
+        project,
+        specialist,
+        [lead, specialist],
+        { cwd: '/tmp/ws', mounts: [], mode: 'local' },
+        targetThread
+      )
+
+      expect(context).not.toContain('finish silently')
+      expect(context).toContain('skip send_message')
+      expect(context).toContain('brief non-empty native closing response')
+      expect(context).toContain('instead of an empty completion')
+    }
+  })
 })
