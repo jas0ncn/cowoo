@@ -320,7 +320,10 @@ ipcMain.handle('cowoo:open-external-url', async (_event, rawUrl: unknown) => {
   }
 })
 
-ipcMain.handle('cowoo:inspect-local-files', (_event, paths: unknown) => inspectLocalFiles(paths))
+ipcMain.handle('cowoo:inspect-local-files', (event, paths: unknown) => {
+  if (event.senderFrame !== mainWindow?.webContents.mainFrame) return []
+  return inspectLocalFiles(paths)
+})
 
 registerBrowserIpc(browserViewManager, browserPolicyController)
 

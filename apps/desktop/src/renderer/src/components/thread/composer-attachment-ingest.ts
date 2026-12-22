@@ -8,6 +8,12 @@ import {
 } from '@cowoo/shared'
 import type { LocalFileInspection } from '@/types/desktop-bridge'
 import type { ComposerNotice, PendingComposerAttachment } from '@/state/composer-attachments-store'
+import {
+  canAttachLocalFolders,
+  inspectPaths,
+  validateDroppedDirectory
+} from './composer-folder-ingest'
+export { inspectPaths }
 
 const ALLOWED_IMAGE_SET = new Set<string>(ALLOWED_IMAGE_MIME_TYPES)
 
@@ -75,10 +81,7 @@ export function extractDroppedFiles(dataTransfer: DataTransfer | null): DroppedF
 }
 
 export function extractClipboardFiles(data: DataTransfer | null): DroppedFileCandidate[] {
-  if (!data) return []
-  const candidates = extractDroppedFiles(data)
-  if (candidates.length > 0) return candidates
-  return []
+  return data ? extractDroppedFiles(data) : []
 }
 
 function mb(bytes: number): number {
@@ -89,23 +92,34 @@ export function validateCandidates(params: {
   readonly current: readonly PendingComposerAttachment[]
   readonly incoming: readonly DroppedFileCandidate[]
   readonly inspections: ReadonlyMap<string, LocalFileInspection>
+  readonly allowFolders?: boolean
+  readonly platform?: string
 }): IngestResult {
   const accepted: PendingComposerAttachment[] = []
   const skips: IngestSkip[] = []
   const existingKeys = new Set(params.current.map((item) => item.dedupKey))
+  const allowFolders = params.allowFolders ?? canAttachLocalFolders()
   let imageCount = params.current.filter((item) => item.kind === 'image').length
   let totalBytes = params.current.reduce((sum, item) => sum + item.size, 0)
-  let totalCount = params.current.length
+  const totalCount = params.current.length
 
   for (const candidate of params.incoming) {
     const name = candidate.file.name || 'file'
-    if (candidate.isDirectoryEntry) {
-      skips.push({ name, reasonKey: 'attachments.errFolder' })
-      continue
-    }
     const inspection = candidate.localPath ? params.inspections.get(candidate.localPath) : undefined
-    if (inspection?.kind === 'directory') {
-      skips.push({ name, reasonKey: 'attachments.errFolder' })
+    const dirResult = validateDroppedDirectory({
+      name,
+      localPath: candidate.localPath,
+      isDirectoryEntry: candidate.isDirectoryEntry,
+      inspection,
+      allowFolders,
+      existingKeys,
+      currentCount: totalCount,
+      acceptedCount: accepted.length,
+      platform: params.platform
+    })
+    if (dirResult.handled) {
+      if (dirResult.accepted) accepted.push(dirResult.accepted)
+      if (dirResult.skip) skips.push(dirResult.skip)
       continue
     }
     if (inspection?.kind === 'special' || inspection?.kind === 'unreadable') {
@@ -128,7 +142,7 @@ export function validateCandidates(params: {
       continue
     }
     const key = dedupKeyFor(candidate.file, candidate.localPath)
-    if (existingKeys.has(key) || accepted.some((item) => item.dedupKey === key)) {
+    if (existingKeys.has(key)) {
       skips.push({ name, reasonKey: 'attachments.noticeDuplicate', params: { name } })
       continue
     }
@@ -161,6 +175,7 @@ export function validateCandidates(params: {
       ? (normalizeImageMime(candidate.file.type) ?? 'image/png')
       : candidate.file.type || 'application/octet-stream'
     const parentDir = inspection?.kind === 'file' ? inspection.parentDir : undefined
+    existingKeys.add(key)
     accepted.push({
       localId: crypto.randomUUID(),
       kind: image ? 'image' : 'file',
@@ -180,6 +195,11 @@ export function validateCandidates(params: {
   return { accepted, skips }
 }
 
+const DUPLICATE_REASON_KEYS = new Set([
+  'attachments.noticeDuplicate',
+  'attachments.noticeDuplicateFolder'
+])
+
 export function buildIngestNotice(
   t: TranslateFn,
   acceptedCount: number,
@@ -188,7 +208,7 @@ export function buildIngestNotice(
   if (skips.length === 0) return null
   const details = skips.map((skip) => t(skip.reasonKey, skip.reasonKey, skip.params))
   if (acceptedCount === 0) {
-    const allDupes = skips.every((s) => s.reasonKey === 'attachments.noticeDuplicate')
+    const allDupes = skips.every((s) => DUPLICATE_REASON_KEYS.has(s.reasonKey))
     if (allDupes) {
       return {
         level: 'info',
@@ -205,20 +225,13 @@ export function buildIngestNotice(
     level: 'warning',
     summary: t(
       'attachments.noticePartialSummary',
-      'Added {{added}} file(s); skipped {{skipped}}:',
-      { count: acceptedCount, added: acceptedCount, skipped: skips.length }
+      'Added {{added}} item(s); skipped {{skipped}}:',
+      {
+        count: acceptedCount,
+        added: acceptedCount,
+        skipped: skips.length
+      }
     ),
     details
   }
-}
-
-export async function inspectPaths(
-  paths: readonly string[]
-): Promise<ReadonlyMap<string, LocalFileInspection>> {
-  const unique = [...new Set(paths.filter(Boolean))]
-  if (unique.length === 0 || !window.cowooDesktop?.inspectLocalFiles) {
-    return new Map()
-  }
-  const results = await window.cowooDesktop.inspectLocalFiles(unique)
-  return new Map(results.map((item) => [item.path, item]))
 }

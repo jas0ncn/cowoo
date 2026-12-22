@@ -8,7 +8,7 @@ export interface ComposerNotice {
   readonly details?: readonly string[]
 }
 
-export interface PendingComposerAttachment {
+export interface PendingComposerFileAttachment {
   readonly localId: string
   readonly kind: 'image' | 'file'
   readonly file: Blob
@@ -20,6 +20,33 @@ export interface PendingComposerAttachment {
   readonly sourceHint?: string
   readonly localPath?: string
   readonly parentDir?: string
+}
+
+export interface PendingComposerFolderAttachment {
+  readonly localId: string
+  readonly kind: 'folder'
+  readonly name: string
+  readonly path: string
+  readonly size: 0
+  readonly previewUrl: null
+  readonly dedupKey: string
+  readonly entryCount?: number
+  readonly entryCountTruncated?: boolean
+  readonly parentDir?: string
+  readonly sourceHint?: string
+  readonly isSymlink?: boolean
+  readonly resolvedPath?: string
+  readonly invalid?: boolean
+}
+
+export type PendingComposerAttachment =
+  | PendingComposerFileAttachment
+  | PendingComposerFolderAttachment
+
+export function isPendingFolderAttachment(
+  item: PendingComposerAttachment
+): item is PendingComposerFolderAttachment {
+  return item.kind === 'folder'
 }
 
 interface ComposerAttachmentsState {

@@ -1,5 +1,8 @@
-import type { DaemonRuntimeInfo, MessageAttachment } from '@cowoo/shared'
-import type { PendingComposerAttachment } from '@/state/composer-attachments-store'
+import type { DaemonRuntimeInfo, MessageAttachment, MessageFolderAttachment } from '@cowoo/shared'
+import {
+  isPendingFolderAttachment,
+  type PendingComposerAttachment
+} from '@/state/composer-attachments-store'
 import { hasDuplicateBasename } from './file-attachment-meta'
 
 export async function deleteAttachmentOrphans(
@@ -8,6 +11,7 @@ export async function deleteAttachmentOrphans(
   ids: readonly string[],
   signal?: AbortSignal
 ): Promise<void> {
+  if (ids.length === 0) return
   await Promise.all(
     ids.map((id) =>
       fetch(`http://${daemon.host}:${daemon.port}/api/threads/${threadId}/attachments/${id}`, {
@@ -26,9 +30,32 @@ export async function uploadComposerAttachments(
   signal?: AbortSignal
 ): Promise<MessageAttachment[]> {
   if (pending.length === 0) return []
-  const uploaded: MessageAttachment[] = []
+  const results: MessageAttachment[] = []
+  const uploadedFileIds: string[] = []
   try {
     for (const item of pending) {
+      if (isPendingFolderAttachment(item)) {
+        const sourceHint =
+          item.parentDir && hasDuplicateBasename(pending, item.name)
+            ? item.parentDir
+            : item.sourceHint
+        const folderAttachment: MessageFolderAttachment = {
+          id: crypto.randomUUID(),
+          kind: 'folder',
+          name: item.name,
+          path: item.path,
+          ...(item.entryCount != null ? { entryCount: item.entryCount } : {}),
+          ...(item.entryCountTruncated != null
+            ? { entryCountTruncated: item.entryCountTruncated }
+            : {}),
+          ...(sourceHint ? { sourceHint } : {}),
+          ...(item.isSymlink ? { isSymlink: true } : {}),
+          ...(item.resolvedPath ? { resolvedPath: item.resolvedPath } : {})
+        }
+        results.push(folderAttachment)
+        continue
+      }
+
       const params = new URLSearchParams({ name: item.name })
       if (item.parentDir && hasDuplicateBasename(pending, item.name)) {
         params.set('sourceHint', item.parentDir)
@@ -50,16 +77,19 @@ export async function uploadComposerAttachments(
         throw new Error(payload?.error || `Attachment upload failed (${response.status})`)
       }
       const payload = (await response.json()) as { attachment: MessageAttachment }
-      uploaded.push(payload.attachment)
+      results.push(payload.attachment)
+      uploadedFileIds.push(payload.attachment.id)
     }
-    return uploaded
+    return results
   } catch (error) {
-    await deleteAttachmentOrphans(
-      daemon,
-      threadId,
-      uploaded.map((item) => item.id),
-      signal ? AbortSignal.timeout(1500) : undefined
-    )
+    if (uploadedFileIds.length > 0) {
+      await deleteAttachmentOrphans(
+        daemon,
+        threadId,
+        uploadedFileIds,
+        signal ? AbortSignal.timeout(1500) : undefined
+      )
+    }
     throw error
   }
 }

@@ -2,7 +2,7 @@ const DB_NAME = 'cowoo.draft-images'
 const STORE_NAME = 'drafts'
 const DB_VERSION = 1
 
-export interface StoredDraftAttachment {
+export interface StoredDraftFileAttachment {
   readonly localId: string
   readonly name: string
   readonly mimeType: string
@@ -11,7 +11,25 @@ export interface StoredDraftAttachment {
   readonly kind?: 'image' | 'file'
   readonly dedupKey?: string
   readonly sourceHint?: string
+  readonly localPath?: string
+  readonly parentDir?: string
 }
+
+export interface StoredDraftFolderAttachment {
+  readonly localId: string
+  readonly kind: 'folder'
+  readonly name: string
+  readonly path: string
+  readonly dedupKey: string
+  readonly entryCount?: number
+  readonly entryCountTruncated?: boolean
+  readonly parentDir?: string
+  readonly sourceHint?: string
+  readonly isSymlink?: boolean
+  readonly resolvedPath?: string
+}
+
+export type StoredDraftAttachment = StoredDraftFileAttachment | StoredDraftFolderAttachment
 
 let dbPromise: Promise<IDBDatabase | null> | null = null
 

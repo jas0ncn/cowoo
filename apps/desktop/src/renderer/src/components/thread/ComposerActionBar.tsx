@@ -1,7 +1,8 @@
 import type { Agent, AgentPermissionMode } from '@cowoo/shared'
-import { ArrowUp, Loader2, Paperclip, Square } from 'lucide-react'
-import { memo, useRef } from 'react'
+import { ArrowUp, Loader2, Square } from 'lucide-react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ComposerAttachMenu } from './ComposerAttachMenu'
 import { MentionedAgentModelMenu } from './MentionedAgentModelMenu'
 import { PermissionMenu } from './PermissionMenu'
 import { ComposerModelPicker } from './ComposerModelPicker'
@@ -18,6 +19,7 @@ interface ComposerActionBarProps {
   readonly isAborting: boolean
   readonly isSubmitting?: boolean
   onPickFiles(files: readonly File[]): void
+  onPickFolders(paths: readonly string[]): void
   onChangeModel(agent: Agent, model: string | null): void
   onSend(): void
   onAbort(): void
@@ -31,6 +33,7 @@ export const ComposerActionBar = memo(function ComposerActionBar({
   isAborting,
   isSubmitting = false,
   onPickFiles,
+  onPickFolders,
   onChangeModel,
   savingOptions,
   onPermission,
@@ -38,40 +41,16 @@ export const ComposerActionBar = memo(function ComposerActionBar({
   onAbort
 }: ComposerActionBarProps) {
   const { t } = useTranslation()
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const firstAgent = pickerAgents[0]
 
   return (
     <div className="mt-2.5 flex items-center justify-between gap-3 pt-1">
       <div className="flex min-w-0 items-center gap-2">
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(event) => {
-            const files = Array.from(event.currentTarget.files ?? [])
-            if (files.length > 0) onPickFiles(files)
-            event.currentTarget.value = ''
-          }}
+        <ComposerAttachMenu
+          disabled={isSubmitting}
+          onPickFiles={onPickFiles}
+          onPickFolders={onPickFolders}
         />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={isSubmitting}
-              aria-label={t('attachments.attachFiles', 'Attach files')}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => fileInputRef.current?.click()}
-              className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
-            >
-              <Paperclip className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">{t('attachments.attachFiles', 'Attach files')}</TooltipContent>
-        </Tooltip>
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-3">

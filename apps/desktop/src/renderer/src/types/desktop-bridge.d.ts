@@ -20,6 +20,7 @@ import type {
   DesktopNotificationPayload,
   FileManagerOpenRequest,
   FileManagerOpenResult,
+  LocalFileInspection,
   LocalHtmlBrowserOpenRequest,
   LocalHtmlBrowserOpenResult,
   NotificationClick,
@@ -32,20 +33,7 @@ import type {
   UsageSettings
 } from '@cowoo/shared'
 
-export type LocalFileInspection =
-  | {
-      readonly path: string
-      readonly kind: 'file'
-      readonly size: number
-      readonly parentDir: string
-    }
-  | { readonly path: string; readonly kind: 'directory' }
-  | { readonly path: string; readonly kind: 'special' }
-  | {
-      readonly path: string
-      readonly kind: 'unreadable'
-      readonly reason: 'not_found' | 'permission'
-    }
+export type { LocalFileInspection }
 
 export interface StayAwakeState {
   readonly enabled: boolean

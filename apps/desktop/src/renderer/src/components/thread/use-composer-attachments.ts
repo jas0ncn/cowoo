@@ -3,37 +3,35 @@ import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   EMPTY_ATTACHMENTS,
+  isPendingFolderAttachment,
   useComposerAttachmentsStore,
   type PendingComposerAttachment
 } from '@/state/composer-attachments-store'
 import {
   readStoredDraftAttachments,
-  writeStoredDraftAttachments,
-  type StoredDraftAttachment
+  writeStoredDraftAttachments
 } from '@/state/composer-draft-attachments'
 import {
   buildIngestNotice,
   extractClipboardFiles,
   inspectPaths,
   validateCandidates,
-  type DroppedFileCandidate
+  type DroppedFileCandidate,
+  type TranslateFn
 } from './composer-attachment-ingest'
 import { uploadComposerAttachments } from './composer-attachment-upload'
+import {
+  appendComposerFolderPaths,
+  fromStoredDraftAttachments,
+  revalidatePendingFolders,
+  toStoredDraftAttachments
+} from './composer-draft-attachment-sync'
 
 const hydratedKeys = new Set<string>()
 const dirtyKeys = new Set<string>()
 
-function toStored(items: readonly PendingComposerAttachment[]): StoredDraftAttachment[] {
-  return items.map(({ localId, name, mimeType, size, file, kind, dedupKey, sourceHint }) => ({
-    localId,
-    name,
-    mimeType,
-    size,
-    file,
-    kind,
-    dedupKey,
-    sourceHint
-  }))
+function markDirty(draftKey: string): void {
+  dirtyKeys.add(draftKey)
 }
 
 function asCandidates(incoming: readonly File[] | readonly DroppedFileCandidate[]) {
@@ -49,7 +47,7 @@ function asCandidates(incoming: readonly File[] | readonly DroppedFileCandidate[
 export async function appendComposerAttachmentFiles(
   draftKey: string,
   incoming: readonly File[] | readonly DroppedFileCandidate[],
-  translate: (key: string, defaultValue: string, params?: Record<string, unknown>) => string
+  translate: TranslateFn
 ): Promise<void> {
   const candidates = asCandidates(incoming)
   if (candidates.length === 0) return
@@ -60,7 +58,7 @@ export async function appendComposerAttachmentFiles(
     dirtyKeys.add(draftKey)
     const next = [...current, ...accepted]
     useComposerAttachmentsStore.getState().setItems(draftKey, next)
-    void writeStoredDraftAttachments(draftKey, toStored(next))
+    void writeStoredDraftAttachments(draftKey, toStoredDraftAttachments(next))
   }
   useComposerAttachmentsStore
     .getState()
@@ -87,35 +85,27 @@ export function useComposerAttachments(draftKey: string) {
     Boolean(state.submittingByDraft[draftKey])
   )
 
+  const translate = useCallback<TranslateFn>(
+    (key, defaultValue, params) => t(key, { defaultValue, ...params }),
+    [t]
+  )
+
   useEffect(() => {
     if (hydratedKeys.has(draftKey)) return
     hydratedKeys.add(draftKey)
     let cancelled = false
     void readStoredDraftAttachments(draftKey).then((stored) => {
       if (cancelled || dirtyKeys.has(draftKey) || stored.length === 0) return
-      const restored: PendingComposerAttachment[] = stored.map((item) => ({
-        localId: item.localId,
-        kind: item.kind === 'file' ? 'file' : 'image',
-        file: item.file,
-        previewUrl: item.kind === 'file' ? null : URL.createObjectURL(item.file),
-        name: item.name,
-        mimeType: item.mimeType,
-        size: item.size,
-        dedupKey: item.dedupKey ?? `blob:${item.name}:${item.size}:restored`,
-        sourceHint: item.sourceHint
-      }))
+      const restored = fromStoredDraftAttachments(stored)
       useComposerAttachmentsStore.getState().setItems(draftKey, restored)
+      if (restored.some(isPendingFolderAttachment)) {
+        void revalidatePendingFolders(draftKey, translate)
+      }
     })
     return () => {
       cancelled = true
     }
-  }, [draftKey])
-
-  const translate = useCallback(
-    (key: string, defaultValue: string, params?: Record<string, unknown>) =>
-      t(key, { defaultValue, ...params }),
-    [t]
-  )
+  }, [draftKey, translate])
 
   const addFiles = useCallback(
     (incoming: readonly File[]) => {
@@ -131,6 +121,18 @@ export function useComposerAttachments(draftKey: string) {
     [draftKey, translate]
   )
 
+  const addFolderPaths = useCallback(
+    (paths: readonly string[]) => {
+      void appendComposerFolderPaths(draftKey, paths, translate, markDirty)
+    },
+    [draftKey, translate]
+  )
+
+  const revalidateFolders = useCallback(
+    () => revalidatePendingFolders(draftKey, translate),
+    [draftKey, translate]
+  )
+
   const removeAttachment = useCallback(
     (localId: string) => {
       dirtyKeys.add(draftKey)
@@ -139,7 +141,15 @@ export function useComposerAttachments(draftKey: string) {
       if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl)
       const next = prev.filter((item) => item.localId !== localId)
       useComposerAttachmentsStore.getState().setItems(draftKey, next)
-      void writeStoredDraftAttachments(draftKey, toStored(next))
+      void writeStoredDraftAttachments(draftKey, toStoredDraftAttachments(next))
+      if (
+        target &&
+        isPendingFolderAttachment(target) &&
+        target.invalid &&
+        !next.some((item) => isPendingFolderAttachment(item) && item.invalid)
+      ) {
+        useComposerAttachmentsStore.getState().setNotice(draftKey, null)
+      }
     },
     [draftKey]
   )
@@ -155,7 +165,7 @@ export function useComposerAttachments(draftKey: string) {
       }
       const next = prev.filter((item) => !sentIds.has(item.localId))
       useComposerAttachmentsStore.getState().setItems(draftKey, next)
-      void writeStoredDraftAttachments(draftKey, toStored(next))
+      void writeStoredDraftAttachments(draftKey, toStoredDraftAttachments(next))
       useComposerAttachmentsStore.getState().setNotice(draftKey, null)
     },
     [draftKey]
@@ -174,12 +184,17 @@ export function useComposerAttachments(draftKey: string) {
     []
   )
 
+  const hasInvalidFolders = items.some((item) => isPendingFolderAttachment(item) && item.invalid)
+
   return {
     items,
+    hasInvalidFolders,
     notice,
     isSubmitting,
     addFiles,
     addCandidates,
+    addFolderPaths,
+    revalidateFolders,
     removeAttachment,
     clearAttachments,
     dismissNotice,

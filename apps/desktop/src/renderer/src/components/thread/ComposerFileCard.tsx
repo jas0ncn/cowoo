@@ -2,7 +2,10 @@ import { FileCode2, X } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { PendingComposerAttachment } from '@/state/composer-attachments-store'
+import type {
+  PendingComposerAttachment,
+  PendingComposerFileAttachment
+} from '@/state/composer-attachments-store'
 import {
   fileAttachmentIcon,
   fileTypeBadge,
@@ -17,7 +20,7 @@ export const ComposerFileCard = memo(function ComposerFileCard({
   submitting,
   onRemove
 }: {
-  readonly item: PendingComposerAttachment
+  readonly item: PendingComposerFileAttachment
   readonly items: readonly PendingComposerAttachment[]
   readonly submitting: boolean
   onRemove(localId: string): void

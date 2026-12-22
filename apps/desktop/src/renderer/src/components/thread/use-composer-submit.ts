@@ -1,8 +1,15 @@
-import type { Agent, DaemonRuntimeInfo, MessageAttachment, Thread } from '@cowoo/shared'
+import {
+  isFolderAttachment,
+  type Agent,
+  type DaemonRuntimeInfo,
+  type MessageAttachment,
+  type Thread
+} from '@cowoo/shared'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLatestCallback } from '@/lib/use-latest-callback'
 import {
+  isPendingFolderAttachment,
   useComposerAttachmentsStore,
   type PendingComposerAttachment
 } from '@/state/composer-attachments-store'
@@ -35,6 +42,7 @@ export function useComposerSubmit(params: {
     items: readonly PendingComposerAttachment[]
   ): Promise<MessageAttachment[]>
   clearAttachments(sent: readonly PendingComposerAttachment[]): void
+  revalidateFolders?(): Promise<boolean>
   onResetPicker(): void
   onError(message: string): void
 }) {
@@ -45,6 +53,19 @@ export function useComposerSubmit(params: {
   )
 
   const submit = useLatestCallback(async () => {
+    const hasInvalidFolders = params.attachments.some(
+      (item) => isPendingFolderAttachment(item) && item.invalid
+    )
+    if (hasInvalidFolders) {
+      useComposerAttachmentsStore.getState().setNotice(params.draftKey, {
+        level: 'error',
+        summary: t(
+          'attachments.errInvalidFoldersBeforeSend',
+          'Remove unavailable folders before sending.'
+        )
+      })
+      return
+    }
     const trimmed = params.draft.trim()
     const daemon = useWorkspaceStore.getState().daemon
     const primary = params.recipients[0]
@@ -65,7 +86,7 @@ export function useComposerSubmit(params: {
     let taskThread: Thread | undefined
     let createdForSend = false
     let uploading = false
-    let uploadedIds: string[] = []
+    let uploadedFileIds: string[] = []
     try {
       const quote = useComposerQuotes.getState().drafts[params.draftKey]
       const diffRefs = useComposerDiffRefsStore.getState().refsByDraft[params.draftKey] ?? []
@@ -82,7 +103,7 @@ export function useComposerSubmit(params: {
       }
       uploading = true
       const uploaded = await params.uploadAll(daemon, threadId, params.attachments)
-      uploadedIds = uploaded.map((item) => item.id)
+      uploadedFileIds = uploaded.filter((item) => !isFolderAttachment(item)).map((item) => item.id)
       uploading = false
       const messageId = await useThreadMessagesStore
         .getState()
@@ -112,16 +133,23 @@ export function useComposerSubmit(params: {
         )
         if (taskThread) useWorkspaceStore.getState().finishTaskThreadDraft(taskThread)
       } else {
-        if (uploadedIds.length > 0) await deleteAttachmentOrphans(daemon, threadId, uploadedIds)
-        if (taskThread)
-          params.onError(
-            useThreadMessagesStore.getState().errorByThread[threadId] ??
-              t('workspace.error', 'Error')
-          )
+        if (uploadedFileIds.length > 0) {
+          await deleteAttachmentOrphans(daemon, threadId, uploadedFileIds)
+        }
+        const errText = useThreadMessagesStore.getState().errorByThread[threadId] ?? ''
+        if (
+          params.attachments.some(isPendingFolderAttachment) &&
+          /no longer available on disk|is not readable on disk|is not a directory/i.test(errText)
+        ) {
+          void params.revalidateFolders?.()
+        }
+        if (taskThread) {
+          params.onError(errText || t('workspace.error', 'Error'))
+        }
       }
     } catch (error) {
-      if (uploadedIds.length > 0 && threadId) {
-        await deleteAttachmentOrphans(daemon, threadId, uploadedIds)
+      if (uploadedFileIds.length > 0 && threadId) {
+        await deleteAttachmentOrphans(daemon, threadId, uploadedFileIds)
       }
       if (!uploading) {
         params.onError(error instanceof Error ? error.message : t('workspace.error', 'Error'))

@@ -1,10 +1,11 @@
 import {
   displayStructuredAgentMentions,
+  isFolderAttachment,
   isImageAttachment,
   type Agent,
   type MessageAttachment
 } from '@cowoo/shared'
-import { CornerDownRight, Image, Paperclip, X } from 'lucide-react'
+import { CornerDownRight, Folder, Image, Paperclip, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
@@ -13,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { EMPTY_QUEUE, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { renderTextWithMentions } from './AgentMentionText'
+import { formatQueueMultiAttachmentLabel } from './composer-folder-ingest'
 import { splitFileName } from './file-attachment-meta'
 
 interface ComposerQueueDockProps {
@@ -32,41 +34,33 @@ function QueueAttachmentPill({
   const { t } = useTranslation()
   if (attachments.length === 0) return null
   const allImages = attachments.every(isImageAttachment)
-  const Icon = allImages ? Image : Paperclip
+  const allFolders = attachments.every(isFolderAttachment)
+  const Icon = allImages ? Image : allFolders ? Folder : Paperclip
   const first = attachments[0]!
-  const { stem, ext } = splitFileName(first.name)
-  let label: React.ReactNode
-  if (!hasContent) {
-    label =
-      attachments.length === 1 ? (
-        <span className="flex min-w-0 items-baseline">
-          <span className="truncate">{stem}</span>
-          <span className="shrink-0">{ext}</span>
-        </span>
+  const { stem, ext } = isFolderAttachment(first)
+    ? { stem: first.name, ext: '' }
+    : splitFileName(first.name)
+  const multiLabel = formatQueueMultiAttachmentLabel(attachments, hasContent, (key, opts) =>
+    t(key, opts)
+  )
+  const label: React.ReactNode = multiLabel ?? (
+    <span className={`flex min-w-0 items-baseline ${hasContent ? 'max-w-[120px]' : ''}`}>
+      <span className="truncate">{stem}</span>
+      {attachments.length === 1 ? (
+        ext && <span className="shrink-0">{ext}</span>
       ) : (
-        <span className="flex min-w-0 items-baseline">
-          <span className="truncate">{stem}</span>
-          <span className="shrink-0">
-            {ext} +{attachments.length - 1}
-          </span>
+        <span className="shrink-0">
+          {ext} +{attachments.length - 1}
         </span>
-      )
-  } else if (attachments.length === 1) {
-    label = (
-      <span className="flex max-w-[120px] min-w-0 items-baseline">
-        <span className="truncate">{stem}</span>
-        <span className="shrink-0">{ext}</span>
-      </span>
-    )
-  } else {
-    label = t('attachments.queueCount', {
-      count: attachments.length,
-      defaultValue: '{{count}} files'
-    })
-  }
-  const names = attachments.map((item) => item.name)
-  const shown = names.slice(0, 5)
-  const rest = names.length - shown.length
+      )}
+    </span>
+  )
+  const entries = attachments.map((item) => ({
+    id: item.id,
+    label: isFolderAttachment(item) ? `${item.name}/` : item.name
+  }))
+  const shown = entries.slice(0, 5)
+  const rest = entries.length - shown.length
 
   return (
     <Tooltip>
@@ -78,9 +72,9 @@ function QueueAttachmentPill({
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-64">
         <ul className="space-y-0.5">
-          {shown.map((name) => (
-            <li key={name} className="break-all">
-              {name}
+          {shown.map((entry) => (
+            <li key={entry.id} className="break-all">
+              {entry.label}
             </li>
           ))}
           {rest > 0 && <li>{t('attachments.andMore', 'and {{count}} more', { count: rest })}</li>}

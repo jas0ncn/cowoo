@@ -52,12 +52,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   const preferred = useDefaultComposerAgent(projectId, threadId, agents, directAgent)
   const draft = useComposerDraft(draftKey, preferred.mention)
   const [sendError, setSendError] = useState('')
-  const { savingOptions, onChangeModel, onPermission } = useComposerAgentOptions(
-    projectId,
-    threadId,
-    directAgent,
-    setSendError
-  )
+  const agentOpts = useComposerAgentOptions(projectId, threadId, directAgent, setSendError)
   const attachments = useComposerAttachments(draftKey)
   const { picker, recipients, pickerAgents, activeTarget, hasMention } = useComposerRouting({
     agents,
@@ -78,16 +73,13 @@ export const ThreadComposer = memo(function ThreadComposer({
     onChange: (text) => writeComposerDraft(draftKey, text),
     onNotice: setSendError
   })
-  const { isRunning, isAborting, escapeAbortArmed, handleAbort } = useThreadAbort({
-    projectId,
-    threadId,
-    pickerOpen: picker.pickerOpen
-  })
+  const abort = useThreadAbort({ projectId, threadId, pickerOpen: picker.pickerOpen })
   const hasDraftContent =
     (directAgent ? draft.trim() : stripLeadingAgentMentions(draft, agents)).length > 0
   const canSend =
     !isSending &&
-    !savingOptions &&
+    !agentOpts.savingOptions &&
+    !attachments.hasInvalidFolders &&
     recipients.length > 0 &&
     (hasDraftContent || attachments.items.length > 0 || hasReferences)
   const { submit: handleSubmit, isSubmitting } = useComposerSubmit({
@@ -102,6 +94,7 @@ export const ThreadComposer = memo(function ThreadComposer({
     canSend,
     uploadAll: attachments.uploadAll,
     clearAttachments: attachments.clearAttachments,
+    revalidateFolders: attachments.revalidateFolders,
     onResetPicker: picker.resetMentionPicker,
     onError: setSendError
   })
@@ -145,7 +138,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           />
         )}
         <ComposerStatusBanners
-          escapeAbortArmed={escapeAbortArmed}
+          escapeAbortArmed={abort.escapeAbortArmed}
           notice={attachments.notice}
           error={sendError || errorMessage}
           onDismiss={handleDismiss}
@@ -204,16 +197,17 @@ export const ThreadComposer = memo(function ThreadComposer({
           <ComposerActionBar
             draftKey={draftKey}
             pickerAgents={pickerAgents}
-            savingOptions={savingOptions}
+            savingOptions={agentOpts.savingOptions}
             canSend={canSend && !isSubmitting}
-            isRunning={isRunning}
-            isAborting={isAborting}
+            isRunning={abort.isRunning}
+            isAborting={abort.isAborting}
             isSubmitting={isSubmitting}
             onPickFiles={attachments.addFiles}
-            onChangeModel={onChangeModel}
-            onPermission={onPermission}
+            onPickFolders={attachments.addFolderPaths}
+            onChangeModel={agentOpts.onChangeModel}
+            onPermission={agentOpts.onPermission}
             onSend={handleSubmit}
-            onAbort={handleAbort}
+            onAbort={abort.handleAbort}
           />
         </div>
       </div>

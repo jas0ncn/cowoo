@@ -18,6 +18,7 @@ const finishTaskThreadDraft = vi.fn()
 const discardEmptyTaskDraftThread = vi.fn(async () => undefined)
 
 vi.mock('@/state/composer-attachments-store', () => ({
+  isPendingFolderAttachment: (item: { kind?: string }) => item.kind === 'folder',
   useComposerAttachmentsStore: Object.assign(
     (selector: (state: typeof storeState) => unknown) => selector(storeState),
     {
@@ -224,3 +225,102 @@ it.each(['sent', 'rejected', 'upload-failed'] as const)(
     expect(readEditedComposerDraft(draftKey)).toBe(outcome === 'sent' ? null : draft)
   }
 )
+
+it('blocks submission when an invalid folder attachment is present', async () => {
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  const uploadAll = vi.fn(async () => [])
+  const { submit } = useComposerSubmit({
+    projectId: 'project',
+    threadId: 'thread-invalid',
+    draftKey: 'draft-invalid',
+    draft: 'hello',
+    recipients: [{ id: 'agent' } as Agent],
+    attachments: [
+      {
+        localId: 'dir-1',
+        kind: 'folder',
+        name: 'gone',
+        path: '/tmp/gone',
+        size: 0,
+        previewUrl: null,
+        dedupKey: 'folder:/tmp/gone',
+        invalid: true
+      }
+    ],
+    canSend: false,
+    uploadAll,
+    clearAttachments: vi.fn(),
+    onResetPicker: vi.fn(),
+    onError: vi.fn()
+  })
+
+  await submit()
+  expect(uploadAll).not.toHaveBeenCalled()
+  expect(fetchMock).not.toHaveBeenCalled()
+  expect(setNotice).toHaveBeenCalledWith(
+    'draft-invalid',
+    expect.objectContaining({ level: 'error' })
+  )
+})
+
+it('skips DELETE orphan cleanup for folder IDs and revalidates folders on 422 disk error', async () => {
+  const calls: Array<{ url: string; method?: string }> = []
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), method: init?.method })
+    if (init?.method === 'POST') {
+      return Response.json(
+        { error: 'Folder "logs" is no longer available on disk.' },
+        { status: 422 }
+      )
+    }
+    return Response.json({ ok: true }, { status: 200 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const revalidateFolders = vi.fn(async () => true)
+  const { submit } = useComposerSubmit({
+    projectId: 'project',
+    threadId: 'thread-422',
+    draftKey: 'draft-422',
+    draft: '',
+    recipients: [{ id: 'agent' } as Agent],
+    attachments: [
+      {
+        localId: 'dir-1',
+        kind: 'folder',
+        name: 'logs',
+        path: '/tmp/logs',
+        size: 0,
+        previewUrl: null,
+        dedupKey: 'folder:/tmp/logs'
+      }
+    ],
+    canSend: true,
+    uploadAll: async () => [
+      {
+        id: 'folder-id-1',
+        kind: 'folder',
+        name: 'logs',
+        path: '/tmp/logs'
+      },
+      {
+        id: 'file-id-1',
+        kind: 'file',
+        name: 'a.txt',
+        mimeType: 'text/plain',
+        size: 5
+      }
+    ],
+    clearAttachments: vi.fn(),
+    revalidateFolders,
+    onResetPicker: vi.fn(),
+    onError: vi.fn()
+  })
+
+  await submit()
+  const deleteCalls = calls.filter((call) => call.method === 'DELETE')
+  expect(deleteCalls).toHaveLength(1)
+  expect(deleteCalls[0]?.url).toContain('/attachments/file-id-1')
+  expect(deleteCalls[0]?.url).not.toContain('folder-id-1')
+  expect(revalidateFolders).toHaveBeenCalledTimes(1)
+})

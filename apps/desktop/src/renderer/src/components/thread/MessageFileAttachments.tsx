@@ -1,4 +1,5 @@
 import {
+  isFolderAttachment,
   isImageAttachment,
   isLocalHtmlFilePath,
   MAX_PREVIEWABLE_TEXT_BYTES,
@@ -21,6 +22,7 @@ import {
   splitFileName
 } from './file-attachment-meta'
 import { MessageFileCardActions } from './MessageFileCardActions'
+import { MessageFolderCard } from './MessageFolderCard'
 
 type AttachmentMeta = { id: string; path: string; size: number }
 
@@ -190,20 +192,22 @@ export const MessageFileAttachments = memo(function MessageFileAttachments({
   readonly threadId: string
   readonly attachments: readonly MessageAttachment[]
 }) {
-  const files = attachments.filter(
-    (item): item is MessageFileAttachment => !isImageAttachment(item)
-  )
-  if (files.length === 0) return null
+  const nonImages = attachments.filter((item) => !isImageAttachment(item))
+  if (nonImages.length === 0) return null
   return (
     <div className="flex flex-wrap gap-2">
-      {files.map((attachment) => (
-        <MessageFileCard
-          key={attachment.id}
-          projectId={projectId}
-          threadId={threadId}
-          attachment={attachment}
-        />
-      ))}
+      {nonImages.map((attachment) =>
+        isFolderAttachment(attachment) ? (
+          <MessageFolderCard key={attachment.id} attachment={attachment} />
+        ) : (
+          <MessageFileCard
+            key={attachment.id}
+            projectId={projectId}
+            threadId={threadId}
+            attachment={attachment}
+          />
+        )
+      )}
     </div>
   )
 })

@@ -2,8 +2,12 @@ import { X } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImagePreviewer } from '@/components/files/ImagePreviewer'
-import type { PendingComposerAttachment } from '@/state/composer-attachments-store'
+import {
+  isPendingFolderAttachment,
+  type PendingComposerAttachment
+} from '@/state/composer-attachments-store'
 import { ComposerFileCard } from './ComposerFileCard'
+import { ComposerFolderCard } from './ComposerFolderCard'
 
 interface PreviewTarget {
   readonly url: string
@@ -27,7 +31,7 @@ export const ComposerAttachmentStrip = memo(function ComposerAttachmentStrip({
     {}
   )
   const images = items.filter((item) => item.kind === 'image' && item.previewUrl)
-  const files = items.filter((item) => item.kind === 'file')
+  const nonImages = items.filter((item) => item.kind !== 'image')
   if (items.length === 0) return null
 
   return (
@@ -84,17 +88,27 @@ export const ComposerAttachmentStrip = memo(function ComposerAttachmentStrip({
             ))}
           </div>
         )}
-        {files.length > 0 && (
+        {nonImages.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            {files.map((item) => (
-              <ComposerFileCard
-                key={item.localId}
-                item={item}
-                items={items}
-                submitting={submitting}
-                onRemove={onRemove}
-              />
-            ))}
+            {nonImages.map((item) =>
+              isPendingFolderAttachment(item) ? (
+                <ComposerFolderCard
+                  key={item.localId}
+                  item={item}
+                  items={items}
+                  submitting={submitting}
+                  onRemove={onRemove}
+                />
+              ) : (
+                <ComposerFileCard
+                  key={item.localId}
+                  item={item}
+                  items={items}
+                  submitting={submitting}
+                  onRemove={onRemove}
+                />
+              )
+            )}
           </div>
         )}
       </div>
