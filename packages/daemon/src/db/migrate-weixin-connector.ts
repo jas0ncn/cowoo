@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS weixin_connector_sessions (
 
 export function migrateWeixinConnector(db: DatabaseSync): void {
   withTransaction(db, () => {
-    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 52').get()) return
+    // Woo previews also recorded v52, so the marker alone cannot prove these tables exist.
     db.exec(WEIXIN_CONNECTOR_SCHEMA_V52_SQL)
     db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (52, ?)').run(
       Date.now()

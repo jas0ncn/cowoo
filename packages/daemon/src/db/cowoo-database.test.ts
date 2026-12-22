@@ -3,8 +3,26 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CowooDatabase } from './cowoo-database.js'
+import { migrateWeixinConnector } from './migrate-weixin-connector.js'
 
 describe('CowooDatabase', () => {
+  it('repairs missing Weixin tables even when a Woo preview already recorded v52', () => {
+    const database = new CowooDatabase(':memory:')
+    const { db } = database
+    try {
+      const marker = db.prepare('SELECT applied_at FROM schema_migrations WHERE version = 52')
+      const before = marker.get()
+      expect(before).toBeDefined()
+      db.exec('DROP TABLE weixin_connector_account; DROP TABLE weixin_connector_sessions')
+      migrateWeixinConnector(db)
+      expect(db.prepare('SELECT * FROM weixin_connector_account').all()).toEqual([])
+      expect(db.prepare('SELECT * FROM weixin_connector_sessions').all()).toEqual([])
+      expect(marker.get()).toEqual(before)
+    } finally {
+      database.close()
+    }
+  })
+
   it('separates Woo preview slots from mainline handoffs and Weixin on upgrade', () => {
     const root = mkdtempSync(join(tmpdir(), 'cowoo-woo-slots-'))
     const path = join(root, 'existing.db')
