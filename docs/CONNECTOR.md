@@ -85,7 +85,7 @@ Collaborator turns run in Ask mode with browser access disabled. Codex can run c
 
 The Owner can use `/status`, `/stop`, and `/clear` on the current bot conversation. `/clear` clears the Owner and collaborator engine resume handles for the current bot conversation. Feishu keeps the messages already sent to the group.
 
-**Enhanced Group Context** lists the group history permission for each bot. QR setup requests the tenant scope `im:message.group_msg` and verification treats it as optional. If it is missing, copy the batch import JSON from Settings, grant the permission on Feishu Open Platform, publish the app, and re-check. Agents can then use `cowoo channel history` and `cowoo channel search` in the current group, with topic scope as the default where applicable (`cowoo channel message` is not yet exposed as a CLI command). Feishu may restrict pre-join history, confidential groups, and external groups. Triggering messages, quotes, and supported forwards remain available through their existing permissions.
+**Enhanced Group Context** lists the group history permission for each bot. QR setup requests the tenant scope `im:message.group_msg` and verification treats it as optional. If it is missing, copy the batch import JSON from Settings, grant the permission on Feishu Open Platform, publish the app, and re-check. Agents can then use `cowoo channel history`, `cowoo channel message <id>`, and `cowoo channel search` in the current group, with topic scope as the default where applicable. Feishu may restrict pre-join history, confidential groups, and external groups. Triggering messages, quotes, and supported forwards remain available through their existing permissions.
 
 ## WeChat Remote Connector (ClawBot / iLink)
 
