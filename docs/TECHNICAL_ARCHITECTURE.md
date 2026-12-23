@@ -962,3 +962,7 @@ Patrol, asynchronous reports and scheduled briefings each start with fresh engin
 A local project Lead can report a new material dependency from an active task through the existing scoped `cowoo woo report` operation. Woo checks source eligibility again before review. Duplicate reports stay suppressed for seven days after handling. Reports can trigger a review only when daily review is enabled. The Lead does not wait for a response or start new work on its own.
 
 Unsolicited patrol updates remain visible in the Woo conversation. The daemon marks the `message_updated` event with optional `quiet: true` from 22:00 to 08:00 local time and for an hour after the last audible patrol update in that daemon process. The desktop skips system notifications for these events. Requested reminders, briefings and direct replies are independent.
+
+### Woo initiative and interruption budget
+
+Migration 62 stores one timestamp in `woo_attention`. Private patrol and report updates share the same atomic desktop alert budget across daemon restarts. Quiet mode keeps these messages in chat. Balanced (also the default for older settings) allows one alert per hour and active allows one per half hour. All three respect local quiet hours from 22:00 to 08:00. Explicit reminder and briefing subscriptions are independent. With daily review enabled, active mode also checks the journal watermark after 30 minutes of inactivity between reviews. Empty ranges do not start an engine.

@@ -12,6 +12,7 @@ export const WooSettingsSchema = z.strictObject({
     .string()
     .min(1)
     .refine((path) => !path.includes('\0')),
+  initiative: z.enum(['quiet', 'balanced', 'active']).optional(),
   dailyReviewEnabled: z.boolean(),
   dailyReviewTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   feishuOwner: WooDirectOwnerSchema.nullable().optional()

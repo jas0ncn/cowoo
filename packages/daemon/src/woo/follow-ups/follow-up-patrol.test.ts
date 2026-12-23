@@ -7,7 +7,12 @@ const local = (y: number, mo: number, d: number, h = 0, mi = 0): number =>
   new Date(y, mo - 1, d, h, mi).getTime()
 
 function setup(
-  opts: { due?: number; changes?: () => WorkChange[]; failReads?: { n: number } } = {}
+  opts: {
+    active?: boolean
+    due?: number
+    changes?: () => WorkChange[]
+    failReads?: { n: number }
+  } = {}
 ) {
   const clock = { t: local(2026, 3, 2, 10) }
   const storage = new InMemoryFollowUpStateStorage()
@@ -25,7 +30,11 @@ function setup(
   const seq = { n: 5 }
   const patrol = new FollowUpPatrol({
     storage,
-    settings: async () => ({ enabled: true, schedule: '0 9 * * *' }),
+    settings: async () => ({
+      enabled: true,
+      initiative: opts.active ? 'active' : 'balanced',
+      schedule: '0 9 * * *'
+    }),
     readFollowUps: async () =>
       opts.due ? [{ id: 'x', title: 'X', dueAt: opts.due, dueKey: 'x/' + opts.due }] : [],
     upperBound: () => seq.n,
@@ -46,6 +55,20 @@ function setup(
 }
 
 describe('FollowUpPatrol', () => {
+  it('coalesces new work in active mode without polling an idle model', async () => {
+    const t = setup({ active: true, changes: () => [{ ref: 'event', projectId: 'p' }] })
+    await t.patrol.tick()
+    t.clock.t += 29 * 60000
+    expect(await t.patrol.tick()).toBeNull()
+    t.clock.t += 60000
+    await t.patrol.tick()
+    t.clock.t += 3600000
+    expect(await t.patrol.tick()).toBeNull()
+    expect(t.reviews).toHaveLength(1)
+    t.seq.n++
+    await t.patrol.tick()
+    expect(t.reviews).toHaveLength(2)
+  })
   it('ends without reviewing when nothing changed and nothing is due', async () => {
     const t = setup()
     await t.patrol.tick() // initializes

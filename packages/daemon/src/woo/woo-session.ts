@@ -1,10 +1,12 @@
+import type { InternalWooRunResult } from './follow-ups/follow-up-reviewer.js'
+import { broadcastWooUpdate } from './woo-attention.js'
 import { linkedReportPlans } from './planner/patrol-actions.js'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   WOO_AGENT_ID,
   WOO_THREAD_ID,
-  type Agent,
+  type WooSettings,
   type WooReport,
   type WooSession,
   type DaemonWsEvent,
@@ -26,9 +28,10 @@ import { rowToMessage, withTransaction, type MessageRow } from '../db/row-mapper
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 
-export type WooRuntimeSettings = Pick<Agent, 'model' | 'permissionMode' | 'reasoning'> & {
-  readonly engine: Agent['engine'] | null
-}
+export type WooRuntimeSettings = Pick<
+  WooSettings,
+  'engine' | 'model' | 'permissionMode' | 'reasoning' | 'initiative'
+>
 
 interface WooTurnRow {
   id: string
@@ -39,12 +42,6 @@ interface WooTurnRow {
 }
 
 class WooTurnClaimLost extends Error {}
-
-export interface InternalWooRunResult {
-  readonly messageId: string
-  readonly status: string
-  readonly text: string
-}
 
 export class WooSessionService {
   private readonly internalRuns = new Map<
@@ -231,16 +228,22 @@ export class WooSessionService {
 
   publishReportUpdate(responseMessageId: string, content: string): string {
     const internal = this.internalRuns.get(responseMessageId)
+    const { initiative } = this.getSettings()
     if (internal) {
       if (!this.runner.canUseTurnConversation(WOO_THREAD_ID, WOO_AGENT_ID, responseMessageId)) {
         throw new Error('This patrol is no longer active.')
       }
-      return publishPatrolUpdate(this.db, internal.notificationId, content, this.broadcast)
+      return publishPatrolUpdate(
+        this.db,
+        internal.notificationId,
+        content,
+        this.broadcast,
+        initiative
+      )
     }
     const update = storeWooReportUpdate(this.db, responseMessageId, content)
     if (update.message) {
-      this.broadcast({ kind: 'message_created', message: update.message })
-      this.broadcast({ kind: 'message_updated', message: update.message })
+      broadcastWooUpdate(this.db, update.message, this.broadcast, initiative)
     }
     return update.id
   }

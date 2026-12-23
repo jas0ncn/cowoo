@@ -1,3 +1,10 @@
+import {
+  Select,
+  SelectTrigger,
+  SelectContent,
+  SelectItem,
+  SelectValue
+} from '@/components/ui/select'
 import { WooPreferenceSettings } from './onboarding/WooPreferenceSettings'
 import type { WooSettings } from '@cowoo/shared'
 import { useState } from 'react'
@@ -88,6 +95,29 @@ export function WooSettingsSection() {
             </p>
           </SettingsGroup>
           <SettingsGroup title={t('woo.dailyReview', 'Daily review')}>
+            <SettingsRow
+              label={t('woo.initiative')}
+              description={t('woo.initiativeHint')}
+              control={
+                <Select
+                  value={draft.initiative ?? 'balanced'}
+                  onValueChange={(value) =>
+                    update({ initiative: value as WooSettings['initiative'] })
+                  }
+                >
+                  <SelectTrigger aria-label={t('woo.initiative')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['quiet', 'balanced', 'active'] as const).map((mode) => (
+                      <SelectItem key={mode} value={mode}>
+                        {t('woo.initiativeMode.' + mode)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              }
+            />
             <SettingsRow
               label={t('woo.dailyReview', 'Daily review')}
               control={

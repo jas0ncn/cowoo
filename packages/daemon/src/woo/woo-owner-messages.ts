@@ -1,9 +1,11 @@
+import { broadcastWooUpdate } from './woo-attention.js'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   WOO_AGENT_ID,
   WOO_THREAD_ID,
   type WooSession,
+  type WooSettings,
   type Message,
   type MessageOrigin,
   type SendWooMessageInput
@@ -171,28 +173,16 @@ export function isWooInternalResponse(db: DatabaseSync, messageId: string): bool
   )
 }
 
-const lastPatrolAlert = new WeakMap<DatabaseSync, number>()
-
 export function publishPatrolUpdate(
   db: DatabaseSync,
   id: string,
   content: string,
-  broadcast: (e: import('@cowoo/shared').DaemonWsEvent) => void
+  broadcast: (e: import('@cowoo/shared').DaemonWsEvent) => void,
+  initiative?: WooSettings['initiative']
 ) {
   if (db.prepare('SELECT 1 FROM messages WHERE id=? AND thread_id=?').get(id, WOO_THREAD_ID))
     return id
   const message = storeWooPatrolUpdate(db, content, id)
-  // Throttle only unsolicited desktop alerts. Keep the complete conversation available.
-  const hour = new Date(message.createdAt).getHours()
-  const previous = lastPatrolAlert.get(db)
-  const quiet =
-    hour < 8 ||
-    hour >= 22 ||
-    (previous !== undefined &&
-      message.createdAt >= previous &&
-      message.createdAt - previous < 3600000)
-  if (!quiet) lastPatrolAlert.set(db, message.createdAt)
-  broadcast({ kind: 'message_created', message })
-  broadcast({ kind: 'message_updated', message, ...(quiet && { quiet: true as const }) })
+  broadcastWooUpdate(db, message, broadcast, initiative)
   return message.id
 }

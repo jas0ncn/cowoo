@@ -41,7 +41,11 @@ export function createPatrolSettingsReader(
 ): () => Promise<PatrolSettings> {
   return async () => {
     const s = store.get()
-    return { enabled: s.dailyReviewEnabled, schedule: dailyTimeToCron(s.dailyReviewTime) }
+    return {
+      enabled: s.dailyReviewEnabled,
+      ...(s.initiative && { initiative: s.initiative }),
+      schedule: dailyTimeToCron(s.dailyReviewTime)
+    }
   }
 }
 

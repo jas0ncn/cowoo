@@ -44,9 +44,7 @@ function migrateMessageQuotes(db: DatabaseSync): void {
   })
 }
 
-// Versions 60 (migrateWooSession) and 61 (migrateWooWork) are already registered above;
-// any new migration appended below MUST start at version 62.
-export const LATEST_SCHEMA_VERSION = 61
+export const LATEST_SCHEMA_VERSION = 62
 
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)
@@ -145,5 +143,12 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
     db.exec(`ALTER TABLE woo_preferences ADD COLUMN look_back_state TEXT NOT NULL DEFAULT 'idle';
  UPDATE woo_preferences SET look_back_state='completed' WHERE is_woo_look_back=1;`)
     db.prepare('INSERT INTO schema_migrations VALUES (59, ?)').run(Date.now())
+  })
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=62').get()) return
+    db.exec(
+      'CREATE TABLE woo_attention(id INTEGER PRIMARY KEY CHECK(id=1), alerted_at INTEGER NOT NULL)'
+    )
+    db.prepare('INSERT INTO schema_migrations VALUES (62, ?)').run(Date.now())
   })
 }

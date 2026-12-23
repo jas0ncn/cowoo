@@ -22,27 +22,17 @@ const FIRST_RUN_LOOKBACK = 1000
 const MIN_REPORT_RUN_INTERVAL_MS = 10 * 60_000
 
 export interface PatrolSettings {
+  readonly initiative?: import('@cowoo/shared').WooSettings['initiative']
   readonly enabled: boolean
   /** 5-field cron in local time; default `0 9 * * *`. */
   readonly schedule: string
 }
 
-export interface WorkChange {
-  /** Message, handoff or thread link: a stable reference for evidence. */
-  readonly ref: string
-  readonly projectId: string
-  /** Source record as returned by the reader, for the reviewer to inspect. */
-  readonly detail?: unknown
-}
-
-/** Incremental reader over woo_work_changes; pages by sequence within a frozen range. */
-export interface WorkChangeReader {
-  readPage(
-    range: FollowUpRange
-  ): Promise<{ changes: readonly WorkChange[]; nextAfter: number; done: boolean }>
-}
+import type { WorkChange, WorkChangeReader } from './follow-up-state.js'
+export type { WorkChange, WorkChangeReader }
 
 export interface PatrolReviewInput {
+  readonly initiative?: PatrolSettings['initiative']
   readonly notificationId: string
   readonly range: FollowUpRange
   readonly now: number
@@ -148,8 +138,17 @@ export class FollowUpPatrol {
     })
   }
 
+  private activityWake(settings: PatrolSettings, state: FollowUpState) {
+    if (settings.initiative !== 'active' || this.deps.upperBound() <= state.checkedThrough)
+      return Infinity
+    return (state.checkedAt ?? state.enabledAt) + 30 * 60000
+  }
+
   private async computeWakeAt(settings: PatrolSettings, state: FollowUpState): Promise<number> {
-    const times = [computeNextCronRun(settings.schedule, state.checkedAt ?? state.enabledAt)]
+    const times = [
+      this.activityWake(settings, state),
+      computeNextCronRun(settings.schedule, state.checkedAt ?? state.enabledAt)
+    ]
     if (state.failure) return state.failure.nextRetryAt
     if (state.learningRetry && this.deps.observe) times.push(state.learningRetry.retryAt)
     if (
@@ -247,7 +246,14 @@ export class FollowUpPatrol {
     const reportsReady =
       pendingReports.length > 0 && now >= (state.runs.at(-1)?.at ?? 0) + MIN_REPORT_RUN_INTERVAL_MS
     const slotDue = computeNextCronRun(settings.schedule, state.checkedAt ?? state.enabledAt) <= now
-    if (!slotDue && !state.failure && !state.pending && due.length === 0 && !reportsReady)
+    if (
+      !slotDue &&
+      now < this.activityWake(settings, state) &&
+      !state.failure &&
+      !state.pending &&
+      due.length === 0 &&
+      !reportsReady
+    )
       return null
 
     // Reuse the frozen range after a failure so nothing falls between two ranges.
@@ -302,7 +308,7 @@ export class FollowUpPatrol {
           notificationId: batch.notificationId,
           range,
           now,
-
+          initiative: settings.initiative,
           dueItems: due,
           changes,
           reports: pendingReports,

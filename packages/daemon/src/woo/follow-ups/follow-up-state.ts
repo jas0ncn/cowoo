@@ -111,3 +111,18 @@ export class JsonFileFollowUpStateStorage implements FollowUpStateStorage {
     await atomicWriteText(this.path, JSON.stringify(state))
   }
 }
+
+export interface WorkChange {
+  /** Message, handoff or thread link: a stable reference for evidence. */
+  readonly ref: string
+  readonly projectId: string
+  /** Source record as returned by the reader, for the reviewer to inspect. */
+  readonly detail?: unknown
+}
+
+/** Incremental reader over woo_work_changes; pages by sequence within a frozen range. */
+export interface WorkChangeReader {
+  readPage(
+    range: FollowUpRange
+  ): Promise<{ changes: readonly WorkChange[]; nextAfter: number; done: boolean }>
+}
