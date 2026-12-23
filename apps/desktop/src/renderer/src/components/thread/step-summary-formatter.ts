@@ -1,4 +1,4 @@
-import { summarizeTurnSteps, type TurnActivity } from '@cowoo/shared'
+import { isCommandTool, summarizeTurnSteps, toolCommand, type TurnActivity } from '@cowoo/shared'
 import type { TFunction } from 'i18next'
 import type { MessageStep } from '@cowoo/shared'
 import { describeCowooToolStep } from './cowoo-tool-step-label'
@@ -12,7 +12,6 @@ function shortenPath(raw: string): string {
 }
 
 function readStringField(input: unknown, keys: readonly string[]): string | null {
-  // Codex passes shell commands as a bare string rather than an object.
   if (typeof input === 'string') return input.trim() || null
   if (Array.isArray(input))
     input = input.find((entry) => typeof entry?.path === 'string' && entry.path.trim())
@@ -106,8 +105,8 @@ export function describeToolStep(step: ToolStep, t: TFunction): ToolStepDescript
       ? { kind: 'search', verb: t('trace.toolSearched'), target: `"${pattern.slice(0, 36)}"` }
       : { kind: 'search', verb: t('trace.toolSearchedCodebase') }
   }
-  if (lower === 'bash' || lower === 'shell' || lower === 'run_command') {
-    const cmd = readStringField(step.input, ['command', 'cmd'])
+  if (isCommandTool(lower)) {
+    const cmd = toolCommand(step.input)
     return cmd
       ? { kind: 'command', verb: t('trace.toolRan'), target: cmd.replace(/\s+/g, ' ').slice(0, 48) }
       : { kind: 'command', verb: t('trace.toolRanCommand') }

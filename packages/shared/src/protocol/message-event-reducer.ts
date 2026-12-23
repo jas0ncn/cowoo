@@ -1,5 +1,6 @@
 import type { Message, MessageStep } from '../domain/message-schema.js'
 import type { UnifiedAgentEvent } from './unified-agent-event.js'
+import { isCommandTool, toolCommand } from '../domain/tool-command.js'
 
 /** Pure reducer shared by daemon persistence and desktop streaming store so both stay identical. */
 export function applyUnifiedAgentEventToMessage(
@@ -50,13 +51,20 @@ export function applyUnifiedAgentEventToMessage(
     case 'tool_end':
       return {
         ...message,
-        steps: message.steps.map((step) =>
-          step.kind === 'tool' && step.toolCallId === event.toolCallId
-            ? event.type === 'tool_update'
-              ? { ...step, input: event.input }
-              : { ...step, status: event.status, output: event.output, finishedAt: nowMs }
-            : step
-        )
+        steps: message.steps.map((step) => {
+          if (step.kind !== 'tool' || step.toolCallId !== event.toolCallId) {
+            return step
+          }
+          if (event.type === 'tool_end') {
+            return { ...step, status: event.status, output: event.output, finishedAt: nowMs }
+          }
+
+          // ACP can send locations alone after supplying the command.
+          if (isCommandTool(step.name) && !toolCommand(event.input) && toolCommand(step.input)) {
+            return step
+          }
+          return { ...step, input: event.input }
+        })
       }
 
     case 'turn_complete':

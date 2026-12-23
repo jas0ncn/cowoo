@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest'
 import { normalizeAcpSessionUpdate, parseAcpUsageUpdate } from './acp-event-normalizer.js'
 
 describe('normalizeAcpSessionUpdate', () => {
+  it('recognizes command input behind an ACP execution title', () => {
+    const rawInput = { command: ['git', 'status'] }
+    const update = {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'c',
+      title: 'Inspect changes',
+      kind: 'execute',
+      rawInput
+    }
+    expect(normalizeAcpSessionUpdate({ update })).toEqual([
+      { type: 'tool_start', toolCallId: 'c', name: 'shell', input: rawInput }
+    ])
+  })
+
   it('receives native session names and ignores metadata-only updates', () => {
     const update = { sessionUpdate: 'session_info_update', title: 'Fix startup' }
     expect(normalizeAcpSessionUpdate({ update })).toEqual([

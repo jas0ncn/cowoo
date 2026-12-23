@@ -3,6 +3,17 @@ import { buildCodexLaunchArgs } from './codex-launch-args.js'
 import { normalizeCodexNotification, parseCodexTokenUsage } from './codex-event-normalizer.js'
 
 describe('CodexAppServerAdapter normalization & isolation', () => {
+  it('fills in a command first supplied on completion', () => {
+    const item = { id: 'c', type: 'commandExecution' }
+    expect(normalizeCodexNotification('item/started', { item })[0]).toMatchObject({ name: 'shell' })
+    expect(
+      normalizeCodexNotification('item/completed', { item: { ...item, command: 'git status' } })
+    ).toEqual([
+      { type: 'tool_update', toolCallId: 'c', input: 'git status' },
+      { type: 'tool_end', toolCallId: 'c', status: 'ok' }
+    ])
+  })
+
   it('receives native thread names', () => {
     expect(
       normalizeCodexNotification('thread/name/updated', {

@@ -40,6 +40,7 @@ export * from './domain/markdown-code.js'
 export * from './domain/structured-agent-mention.js'
 
 export * from './domain/turn-activity.js'
+export * from './domain/tool-command.js'
 export * from './protocol/live-turn-activity.js'
 export * from './domain/thread-conversation.js'
 export * from './domain/thread-artifact-schema.js'

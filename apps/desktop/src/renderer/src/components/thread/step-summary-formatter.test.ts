@@ -74,3 +74,22 @@ it('splits tool labels into verb and target and counts edit lines', async () => 
   expect(toolStepLineDelta(patch)).toEqual({ added: 3, removed: 1 })
   expect(toolStepLineDelta({ ...step, name: 'Read', input: { file_path: 'a.ts' } })).toBeNull()
 })
+it('shows command inputs across Codex, Claude Code, OpenCode, Pi and ACP', async () => {
+  const i18n = createInstance()
+  await i18n.init({ lng: 'en', resources: { en: { translation: catalog } } })
+  const step = { kind: 'tool', toolCallId: 't', status: 'ok', startedAt: 0 } as const
+  for (const [name, input] of [
+    ['shell', 'pnpm test'],
+    ['Bash', { command: 'pnpm test', description: 'Run tests' }],
+    ['shell', { command: ['pnpm', 'test'] }],
+    ['bash', { command: 'pnpm test', timeout: 30 }],
+    ['execute', { command: 'pnpm', args: ['test'] }],
+    ['run_command', { arguments: '{"cmd":"pnpm test"}' }],
+    ['exec_command', { input: { commandLine: 'pnpm test' } }]
+  ] as const) {
+    expect(describeToolStep({ ...step, name, input }, i18n.t).target).toBe('pnpm test')
+  }
+  expect(
+    describeToolStep({ ...step, name: 'shell', input: [{ path: 'a' }] }, i18n.t).target
+  ).toBeUndefined()
+})

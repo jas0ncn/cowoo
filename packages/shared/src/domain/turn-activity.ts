@@ -1,4 +1,5 @@
 import type { MessageStep, TurnActivity } from './message-schema.js'
+import { isCommandTool } from './tool-command.js'
 
 export function createTurnActivity(): TurnActivity {
   return { explored: 0, edits: 0, commands: 0, memoryUpdated: false, memoryFailed: false, other: 0 }
@@ -19,7 +20,7 @@ export function recordTurnTool(
     activity.explored++
   } else if (['edit', 'write', 'multiedit', 'filechange'].includes(tool)) {
     activity.edits++
-  } else if (['bash', 'shell', 'run_command'].includes(tool)) {
+  } else if (isCommandTool(tool)) {
     activity.commands++
   } else {
     activity.other++

@@ -70,7 +70,7 @@ export function normalizeCodexNotification(method: string, params: unknown): Uni
     const name =
       typeof item['tool'] === 'string'
         ? item['tool']
-        : typeof item['command'] === 'string'
+        : itemType === 'commandExecution' || typeof item['command'] === 'string'
           ? 'shell'
           : itemType || 'tool'
     return [
@@ -78,7 +78,10 @@ export function normalizeCodexNotification(method: string, params: unknown): Uni
         type: 'tool_start',
         toolCallId: itemId,
         name,
-        input: item['arguments'] ?? item['command'] ?? item['changes']
+        input:
+          itemType === 'commandExecution'
+            ? (item['command'] ?? item['arguments'])
+            : (item['arguments'] ?? item['command'] ?? item['changes'])
       }
     ]
   }
@@ -113,7 +116,12 @@ export function normalizeCodexNotification(method: string, params: unknown): Uni
           : typeof error?.message === 'string'
             ? error.message
             : undefined
+    const updates: UnifiedAgentEvent[] = []
+    if (itemType === 'commandExecution' && item['command']) {
+      updates.push({ type: 'tool_update', toolCallId: itemId, input: item['command'] })
+    }
     return [
+      ...updates,
       {
         type: 'tool_end',
         toolCallId: itemId,

@@ -19,6 +19,21 @@ function baseAgentMessage(): Message {
 }
 
 describe('applyUnifiedAgentEventToMessage', () => {
+  it('keeps late OpenCode shell input across location-only updates', () => {
+    let message = baseAgentMessage()
+    const toolCallId = 'shell-1'
+    for (const event of [
+      { type: 'tool_start', toolCallId, name: 'shell' },
+      { type: 'tool_update', toolCallId, input: { command: 'git status' } },
+      { type: 'tool_update', toolCallId, input: [{ path: 'repo' }] },
+      { type: 'tool_end', toolCallId, status: 'ok' }
+    ] as const) {
+      message = applyUnifiedAgentEventToMessage(message, event)
+    }
+
+    expect(message.steps[0]).toMatchObject({ input: { command: 'git status' }, status: 'ok' })
+  })
+
   it('coalesces adjacent thinking_delta chunks into a single thinking step', () => {
     let msg = baseAgentMessage()
     msg = applyUnifiedAgentEventToMessage(

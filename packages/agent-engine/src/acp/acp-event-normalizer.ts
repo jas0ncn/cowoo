@@ -1,4 +1,4 @@
-import type { TokenUsage, UnifiedAgentEvent } from '@cowoo/shared'
+import { isCommandTool, toolCommand, type TokenUsage, type UnifiedAgentEvent } from '@cowoo/shared'
 
 /** Reads the ACP `usage_update` session update (current context `used` / window `size`). */
 export function parseAcpUsageUpdate(params: unknown): TokenUsage | null {
@@ -87,7 +87,7 @@ export function normalizeAcpSessionUpdate(params: unknown): UnifiedAgentEvent[] 
 
   if (kind === 'tool_call') {
     const toolCallId = typeof update['toolCallId'] === 'string' ? update['toolCallId'] : ''
-    const name =
+    const title =
       typeof update['title'] === 'string'
         ? update['title']
         : typeof update['kind'] === 'string'
@@ -96,12 +96,15 @@ export function normalizeAcpSessionUpdate(params: unknown): UnifiedAgentEvent[] 
     if (!toolCallId) {
       return []
     }
+    const input = toolInput(update)
+    const name =
+      update['kind'] === 'execute' && !isCommandTool(title) && toolCommand(input) ? 'shell' : title
     return [
       {
         type: 'tool_start',
         toolCallId,
         name,
-        input: toolInput(update)
+        input
       }
     ]
   }
