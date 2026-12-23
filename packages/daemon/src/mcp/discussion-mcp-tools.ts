@@ -210,7 +210,7 @@ export function executeDiscussionMcpTool(
 
   const activeDiscussion = getActiveDiscussion(deps.db, caller.threadId)
   if (!activeDiscussion) {
-    throw new Error('No active discussion in this thread. Call start_discussion first.')
+    throw new Error('No active discussion in this thread. Run `cowoo discussion start` first.')
   }
 
   if (toolName === DISCUSSION_MCP_TOOL_NAMES.sendToPeer) {

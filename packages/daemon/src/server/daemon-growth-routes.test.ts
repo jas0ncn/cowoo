@@ -375,7 +375,7 @@ describe('daemon growth HTTP routes and turn wiring', () => {
       },
       new AbortController().signal
     )
-    expect(input.prompt).toContain('read_agent_skill("checkout-sop")')
+    expect(input.prompt).toContain('cowoo skill read checkout-sop')
   })
 
   it('wires growthContext, matchedSkillSlugs, local skill mention tracking, /distill command, and archive flush', async () => {
@@ -459,7 +459,7 @@ describe('daemon growth HTTP routes and turn wiring', () => {
 
     expect(turnInput.systemContext).toContain('order-svc/src/checkout/')
     expect(turnInput.systemContext).toContain('Your Personal Cowoo Skills')
-    expect(turnInput.prompt).toContain('read_agent_skill("checkout-sop")')
+    expect(turnInput.prompt).toContain('cowoo skill read checkout-sop')
 
     // Complete 2 agent turns so archive triggers substantive distillation flush
     insertMessageRow(h.db.db, { ...agentMessage, status: 'done', completedAt: 5000 })

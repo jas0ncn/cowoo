@@ -33,15 +33,15 @@ export function buildLearnPrompt(
   // The Domain Map is a project-level asset maintained by the project manager only.
   const domainMapStep = isProjectManager
     ? incremental
-      ? `Call \`read_domain_map\` to inspect the existing project \`DOMAIN_MAP.md\`, verify any stale or moved entries${missingPaths.length > 0 ? ` (especially: ${missingPaths.map((path) => `\`${path}\``).join(', ')})` : ''}, and call \`write_domain_map\` to refresh only the outdated sections while preserving accurate knowledge.`
-      : 'Call `read_domain_map` and then call `write_domain_map` to populate or refresh the shared project `DOMAIN_MAP.md` with cross-repo layout, entry paths (using repository-relative paths in backticks), build/test commands, and domain-to-agent ownership.'
+      ? `Run \`cowoo domain-map read\` to inspect the existing project \`DOMAIN_MAP.md\`, verify any stale or moved entries${missingPaths.length > 0 ? ` (especially: ${missingPaths.map((path) => `\`${path}\``).join(', ')})` : ''}, and run \`cowoo domain-map write\` (content via \`--stdin\`) to refresh only the outdated sections while preserving accurate knowledge.`
+      : 'Run `cowoo domain-map read` and then `cowoo domain-map write` (content via `--stdin`) to populate or refresh the shared project `DOMAIN_MAP.md` with cross-repo layout, entry paths (using repository-relative paths in backticks), build/test commands, and domain-to-agent ownership.'
     : null
 
   const identityStep =
-    'Call the Cowoo MCP tool `update_identity` with a concise 1-line `scope_summary` (<= 160 chars) and a clear `identity_md` containing both `Ownership & Conventions` and an explicit `Out-of-Scope & Handoff Boundaries` section specifying which directories, domains, or changes must be handed off via `send_message` (`<mention>@Teammate</mention>`) rather than edited directly. If the intended role is unclear, ask the user before assigning yourself ownership.'
+    'Run `cowoo agent update-identity --summary "<one-line roster summary>"` (identity Markdown via `--stdin` or `--file`) with a concise 1-line roster summary (<= 160 chars) and a clear identity Markdown containing both `Ownership & Conventions` and an explicit `Out-of-Scope & Handoff Boundaries` section specifying which directories, domains, or changes must be handed off via `send_message` (`<mention>@Teammate</mention>`) rather than edited directly. If the intended role is unclear, ask the user before assigning yourself ownership.'
 
   const memoryStep =
-    'Call the Cowoo MCP tool `write_memory` with `topic="index"` to keep `MEMORY.md` a concise index (under 100 lines) of verified, reusable paths, commands, and architecture notes, moving deep-dive details into topic notes (such as `pitfalls`, `decisions`, or `<topic>`). Use repository-relative paths so notes work across thread workspaces. Do not record commit hashes or commit/push status.'
+    'Run `cowoo memory write index` (content via `--stdin` or `--file`) to keep `MEMORY.md` a concise index (under 100 lines) of verified, reusable paths, commands, and architecture notes, moving deep-dive details into topic notes (such as `pitfalls`, `decisions`, or `<topic>`). Use repository-relative paths so notes work across thread workspaces. Do not record commit hashes or commit/push status.'
 
   const replyStep =
     'Reply with a brief summary of your role, handoff boundaries, and what you learned so the user can review or refine it.'

@@ -13,10 +13,10 @@ export function buildPeerTurnPrompt(input: {
     '',
     '---',
     'You are inside an active internal discussion.',
-    '- Use `send_to_peer` to reply or bring in another teammate (invisible to the user timeline).',
-    '- Use `read_discussion` if you need earlier peer messages from this discussion.',
+    '- Reply or bring in another teammate with `cowoo discussion send --to "<Agent Name>" "<message>"` (invisible to the user timeline).',
+    '- Run `cowoo discussion read` if you need earlier peer messages from this discussion.',
     '- Use `send_message` ONLY when you need to ask the user a question or share an urgent update directly with the user.',
-    '- Once the work is done and a conclusion is ready, any member may call `close_discussion` with the final user-facing summary.'
+    '- Once the work is done and a conclusion is ready, any member may run `cowoo discussion close "<final summary>"` with the final user-facing summary.'
   ].join('\n')
 }
 
@@ -28,7 +28,7 @@ export function buildPeerSteerPrompt(input: {
 }): string {
   return [
     `Incoming internal discussion message from ${input.fromName} (topic: "${input.topic}"; participants: ${input.participantNames.join(', ')}).`,
-    'Apply corrections and additional context to the relevant task without a separate acknowledgment. Continue the discussion via send_to_peer; use send_message only for user-facing updates, and call close_discussion when the final summary is ready. Continue any outstanding work unless the new message replaces it.',
+    'Apply corrections and additional context to the relevant task without a separate acknowledgment. Continue the discussion via `cowoo discussion send --to "<Agent Name>" "<message>"`; use send_message only for user-facing updates, and run `cowoo discussion close "<final summary>"` when the final summary is ready. Continue any outstanding work unless the new message replaces it.',
     '',
     input.content
   ].join('\n')
@@ -45,10 +45,10 @@ export function buildHeartbeatPrompt(input: {
     `Participants: ${input.participantNames.join(', ')}`,
     '',
     'All teammates in this open internal discussion have stopped and no peer messages are queued, yet the discussion is still open.',
-    'Please call `read_discussion` to review the latest peer messages and current progress, then either:',
-    '1. Continue the discussion via `send_to_peer` if follow-up work is still needed,',
+    'Please run `cowoo discussion read` to review the latest peer messages and current progress, then either:',
+    '1. Continue the discussion via `cowoo discussion send --to "<Agent Name>" "<message>"` if follow-up work is still needed,',
     '2. Ask the user for clarification or unblock via `send_message` if human input is needed, or',
-    '3. Call `close_discussion` with the final user-facing summary if the task is complete.'
+    '3. Run `cowoo discussion close "<final summary>"` with the final user-facing summary if the task is complete.'
   ].join('\n')
 }
 
@@ -61,6 +61,6 @@ export function buildWrapUpPrompt(input: {
     `Participants: ${input.participantNames.join(', ')}`,
     '',
     'The user asked to conclude this internal discussion now.',
-    'Please call `read_discussion` if needed to review recent peer messages, then immediately call `close_discussion` with a clear final summary for the user.'
+    'Please run `cowoo discussion read` if needed to review recent peer messages, then immediately run `cowoo discussion close "<final summary>"` with a clear final summary for the user.'
   ].join('\n')
 }

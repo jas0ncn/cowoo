@@ -147,7 +147,7 @@ it.each(['turn', 'message', 'selection'] as const)(
 )
 
 describe('buildThreadTurnInput thread title prompt', () => {
-  it('appends set_thread_title instruction only for the first triggered agent on the opening message', async () => {
+  it('appends thread title instruction only for the first triggered agent on the opening message', async () => {
     const { db, repository, project, agentA, agentB, deps } = setupHarness()
     try {
       const thread = repository.createThread({
@@ -180,7 +180,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
         signal
       )
       expect(turnA.prompt).toContain(userMsg.content)
-      expect(turnA.prompt).toContain('set_thread_title')
+      expect(turnA.prompt).toContain('cowoo thread title')
       expect(turnA.prompt).toContain('other mentioned agents ("BE")')
       expect(turnA.systemContext).toContain(
         'Keep absolute workspace, checkout, and repository paths out of durable memory'
@@ -202,7 +202,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
       )
       expect(turnB.prompt).toContain(userMsg.content)
       expect(turnB.prompt).toContain('other mentioned agents ("FE")')
-      expect(turnB.prompt).not.toContain('set_thread_title')
+      expect(turnB.prompt).not.toContain('cowoo thread title')
 
       const followUp = await buildThreadTurnInput(
         deps,
@@ -223,7 +223,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
     }
   })
 
-  it('does not append set_thread_title instruction for direct chat threads', async () => {
+  it('does not append thread title instruction for direct chat threads', async () => {
     const { db, repository, project, agentA, deps } = setupHarness()
     try {
       const directThread = repository.getOrCreateDirectThread(project.id, agentA.id)!
@@ -244,7 +244,7 @@ describe('buildThreadTurnInput thread title prompt', () => {
         new AbortController().signal
       )
       expect(turn.prompt).toBe(userMsg.content)
-      expect(turn.prompt).not.toContain('set_thread_title')
+      expect(turn.prompt).not.toContain('cowoo thread title')
       expect(turn.systemContext).toContain(
         'Record repository-relative paths and name the repository when needed.'
       )
@@ -739,7 +739,7 @@ it('auto-nudges a discussion-woken agent that finishes without using a reply too
     await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(2))
     expect(prompts[0]).toContain('Please reply with your findings.')
     expect(prompts[1]).toContain('Internal Discussion Completion Check')
-    expect(prompts[1]).toContain('ended without calling `send_to_peer`')
+    expect(prompts[1]).toContain('ended without sending a peer message (`cowoo discussion send`)')
   } finally {
     await runner.stop()
     adapter.mockRestore()
@@ -1133,7 +1133,7 @@ it('guides agents to name worktrees on demand for unmounted repositories in the 
     // Worker directly @-mentioned in an unprovisioned worktree task thread also receives worktree guidance.
     const workerTask = (await build(agentA, taskThread)).systemContext
     expect(workerTask).toContain('Workspace Isolation (Worktree Mode)')
-    expect(workerTask).toContain('setup_thread_worktree')
+    expect(workerTask).toContain('cowoo worktree setup')
 
     const partiallyProvisioned = (
       await build(agentA, {
@@ -1149,7 +1149,7 @@ it('guides agents to name worktrees on demand for unmounted repositories in the 
     ).systemContext
     expect(partiallyProvisioned).toContain('Git repositories available to mount: frontend.')
     expect(partiallyProvisioned).toContain(
-      'Use separate calls when repositories need different names.'
+      'Run separate commands when repositories need different names.'
     )
 
     // Direct chats use the local project workspace even when the project defaults to Worktree.

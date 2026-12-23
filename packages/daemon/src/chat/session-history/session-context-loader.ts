@@ -92,12 +92,12 @@ export function formatReferencedSessionBlock(page: SessionTranscriptPage): strin
   const recentDialogue = formatTurnsAsDialogue(recentTurns)
   const truncatedRecent =
     recentDialogue.length > INLINE_SESSION_CHAR_THRESHOLD
-      ? `${recentDialogue.slice(0, INLINE_SESSION_CHAR_THRESHOLD)}\n[summary truncated; call read_session_context for full turns]`
+      ? `${recentDialogue.slice(0, INLINE_SESSION_CHAR_THRESHOLD)}\n[summary truncated; run \`cowoo session read "${summary.sessionKey}"\` for full turns]`
       : recentDialogue
 
   return [
     `<referenced_session ${headerAttrs} mode="summary">`,
-    `Showing latest ${recentTurns.length} of ${totalTurns} turns. Use Cowoo MCP read_session_context(session_ref="${summary.sessionKey}") or search_session_context(session_ref="${summary.sessionKey}", query="...") to inspect earlier turns on demand.`,
+    `Showing latest ${recentTurns.length} of ${totalTurns} turns. Run \`cowoo session read "${summary.sessionKey}"\` or \`cowoo session search "${summary.sessionKey}" "<query>"\` to inspect earlier turns on demand.`,
     '',
     truncatedRecent,
     '</referenced_session>'
@@ -252,7 +252,7 @@ export class SessionContextService {
       }
     }
     if (ref.source === 'cowoo' && ref.sessionId === caller.threadId) {
-      return { ok: false, text: 'Cannot read the active thread itself via read_session_context.' }
+      return { ok: false, text: 'Cannot read the active thread itself via `cowoo session read`.' }
     }
     const allowed = await this.isSessionAuthorized(caller, ref)
     if (!allowed) {
@@ -312,7 +312,7 @@ export class SessionContextService {
     if (ref.source === 'cowoo' && ref.sessionId === caller.threadId) {
       return {
         ok: false,
-        text: 'Cannot search the active thread itself via search_session_context.'
+        text: 'Cannot search the active thread itself via `cowoo session search`.'
       }
     }
     const allowed = await this.isSessionAuthorized(caller, ref)

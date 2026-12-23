@@ -242,7 +242,7 @@ export async function buildAttachmentPromptContext(
     const previewSlice = trimUtf8Boundary(bytes.subarray(0, previewLen))
     const previewText = decodeUtf8OrNull(previewSlice) ?? ''
     const n = previewSlice.byteLength
-    const guidance = `Showing first ${n} of ${attachment.size} bytes. Prefer Cowoo MCP \`search_thread_attachment(attachment_id="${attachment.id}", query="...")\` or \`read_thread_attachment(attachment_id="${attachment.id}", start_line=1, max_lines=200)\` to inspect the rest (read-only and pre-authorized without shell or file permission prompts). Only fall back to reading \`${attachment.path}\` directly if Cowoo MCP tools are unavailable.`
+    const guidance = `Showing first ${n} of ${attachment.size} bytes. Prefer \`cowoo attachment search ${attachment.id} "<query>"\` or \`cowoo attachment read ${attachment.id} --start-line 1 --max-lines 200\` to inspect the rest (read-only and pre-authorized without shell or file permission prompts). Only fall back to reading \`${attachment.path}\` directly if the \`cowoo\` CLI is unavailable.`
     blocks.push(
       [
         openTag(attachment, 'preview', { preview_bytes: n }),

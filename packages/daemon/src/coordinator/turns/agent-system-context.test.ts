@@ -87,8 +87,8 @@ describe('agent-system-context', () => {
     const truncated = truncateMemoryIndex(overCap)
     expect(truncated).toContain('Line 120')
     expect(truncated).not.toContain('Line 121')
-    expect(truncated).toContain('list_memories')
-    expect(truncated).toContain('read_memory')
+    expect(truncated).toContain('cowoo memory list')
+    expect(truncated).toContain('cowoo memory read')
   })
 
   it('wraps MEMORY.md in the untrusted-reference fence and truncates at 120 lines', async () => {
@@ -140,7 +140,7 @@ describe('agent-system-context', () => {
     )
 
     expect(context).toContain('Your Personal Cowoo Skills')
-    expect(context).toContain('read_agent_skill')
+    expect(context).toContain('cowoo skill read')
     expect(context).toContain('do NOT use engine-native `Skill` tools')
     expect(context).toContain(
       '- order-smoke-test: Run checkout verification across order-svc and shop-fe. [triggers: keywords: checkout; paths: order-svc/src/checkout/**]'
@@ -155,8 +155,8 @@ describe('agent-system-context', () => {
     })
 
     expect(prompt).toContain('Fix the checkout bug')
-    expect(prompt).toContain('read_agent_skill("order-smoke-test")')
-    expect(prompt).toContain('read_agent_skill("sqlite-migrations")')
+    expect(prompt).toContain('cowoo skill read order-smoke-test')
+    expect(prompt).toContain('cowoo skill read sqlite-migrations')
   })
 
   it('includes internal discussion tool guidance in task threads and omits it in direct chats', async () => {
@@ -169,10 +169,10 @@ describe('agent-system-context', () => {
       { cwd: '/tmp/ws', mounts: [], mode: 'local' },
       thread
     )
-    expect(taskContext).toContain('start_discussion')
-    expect(taskContext).toContain('send_to_peer')
-    expect(taskContext).toContain('read_discussion')
-    expect(taskContext).toContain('close_discussion')
+    expect(taskContext).toContain('cowoo discussion start')
+    expect(taskContext).toContain('cowoo discussion send')
+    expect(taskContext).toContain('cowoo discussion read')
+    expect(taskContext).toContain('cowoo discussion close')
 
     const directContext = await buildAgentSystemContext(
       memoryStore,
@@ -182,8 +182,7 @@ describe('agent-system-context', () => {
       { cwd: '/tmp/ws', mounts: [], mode: 'local' },
       { ...thread, directAgentId: specialist.id }
     )
-    expect(directContext).not.toContain('start_discussion')
-    expect(directContext).not.toContain('send_to_peer')
+    expect(directContext).not.toContain('cowoo discussion')
   })
 
   it('injects local-mode subdirectory thread guidance only when defaultWorkspaceMode is local and repos exist', async () => {

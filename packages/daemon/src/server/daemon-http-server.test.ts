@@ -240,7 +240,7 @@ it('starts Lead familiarization only after confirmation and only once for a proj
       'utf8'
     )
     expect(identity).toContain('Cowoo project "Empty"')
-    expect(identity).toContain('create_agent')
+    expect(identity).toContain('cowoo agent create')
 
     const gitOnly = await createProject('Fresh Git repository', [repoPath])
     expect(gitOnly.hasContent).toBe(false)
