@@ -35,8 +35,13 @@ export class UsageStatistics {
       if (typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id)) {
         this.anonymousUserId = id
       }
-    } catch {
-      // An absent or invalid preference is treated as opt-out.
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return
+      try {
+        this.setEnabled(true)
+      } catch {
+        // Keep reporting disabled if the installation ID cannot be persisted.
+      }
     }
   }
 

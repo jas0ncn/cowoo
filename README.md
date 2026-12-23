@@ -45,7 +45,7 @@ Cowoo brings AI agents like Claude Code and Codex into a shared workspace on you
 2. Install a supported AI agent app and sign in if it requires an account. Cowoo works with Claude Code, Codex, Antigravity, Cursor CLI, OpenCode, and other supported tools. Check what Cowoo detects under **Settings → Agent Engines**.
 3. Create a project, link the folders you want to work in, and start with the project Lead or an agent of your choice.
 
-Cowoo keeps project settings, conversation history, and agent memory on your device. Your agent apps use their existing sign-ins. Usage statistics are optional and off by default.
+Cowoo keeps project settings, conversation history, and agent memory on your device. Your agent apps use their existing sign-ins. Builds with usage reporting configured enable it by default. You can turn it off during onboarding or in Privacy & Diagnostics.
 
 ## Contributing
 
