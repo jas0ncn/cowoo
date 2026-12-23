@@ -51,7 +51,7 @@ export function WooSidebar({
             onValueChange={(value) => change(value === 'about' ? 'about' : 'plans')}
             className="flex h-full flex-col"
           >
-            <div className="titlebar-drag flex shrink-0 items-center gap-1 px-1.5">
+            <div className="titlebar-drag flex shrink-0 items-center gap-1 pr-1.5">
               <Tabs.List
                 aria-label={t('sidebar.tools')}
                 className="flex min-w-0 flex-1 items-center gap-1"
@@ -67,7 +67,7 @@ export function WooSidebar({
                       variant="ghost"
                       size="sm"
                       title={label}
-                      className="titlebar-no-drag min-w-0 shrink gap-1.5 px-2 text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+                      className="titlebar-no-drag min-w-0 shrink gap-1.5 px-3 text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
                     >
                       <Icon />
                       <span className="truncate">{label}</span>
