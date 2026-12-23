@@ -75,7 +75,7 @@ function GuidePages() {
         className={cn(
           'grid w-[min(47rem,calc(100vw-2rem))] max-w-none overflow-hidden p-0 motion-reduce:animate-none',
           page === 'permissions'
-            ? 'max-h-[min(33rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto]'
+            ? 'top-1/2 w-[min(51rem,calc(100vw-2rem))] max-h-[calc(100dvh-1rem)] -translate-y-1/2 overflow-y-auto grid-rows-[auto_auto_auto] [@media(max-height:660px)]:[&>div:first-child]:py-2 [@media(max-height:660px)]:[&>div:last-child]:py-2'
             : 'h-[min(33rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_7rem_auto]'
         )}
       >

@@ -1,23 +1,13 @@
-import { Check, ExternalLink, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowRight, MousePointerClick, GripVertical, ToggleRight } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   UsageStatisticsRow,
   type useUsageStatistics
 } from '@/components/settings/UsageStatisticsRow'
-import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { cn } from '@/lib/class-names'
-import { WelcomeScreenSnapPermissions } from './WelcomeScreenSnapPermissions'
+import { WelcomeMacPermissions } from './WelcomeMacPermissions'
 import { NotificationPermissionRow } from './NotificationPermissionRow'
-
-interface RecommendedPermission {
-  title: string
-  description: string
-  settingsPath: string
-  check?: () => Promise<boolean>
-  openSettings?: () => Promise<void>
-}
 
 export function WelcomePermissions({
   isMac,
@@ -31,117 +21,44 @@ export function WelcomePermissions({
   const { t } = useTranslation()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
-  const browser = window.cowooDesktop?.browser
-  const fullDiskAccess: RecommendedPermission = {
-    title: t('welcome.fullDiskAccessTitle', 'Full Disk Access'),
-    description: t(
-      'welcome.fullDiskAccessDescription',
-      'Allows Cowoo to import local Chrome cookies and access protected workspace folders.'
-    ),
-    settingsPath: t('welcome.fullDiskAccessHint', 'Privacy & Security → Full Disk Access → Cowoo'),
-    check: browser?.checkMacFullDiskAccess,
-    openSettings: browser?.openMacPrivacySettings
-  }
 
   return (
-    <div className="min-h-0 overflow-y-auto px-7 pt-2 pb-5">
+    <div className="px-7 pb-1">
       <DialogTitle ref={heading} tabIndex={-1} className="text-xl tracking-tight outline-none">
         {t('welcome.permissionsTitle', 'Recommended permissions')}
       </DialogTitle>
-      <DialogDescription className="mt-2 text-sm leading-relaxed">
+      <DialogDescription className="mt-1 text-sm leading-snug">
         {t(
           'welcome.permissionsBody',
           'These options are optional. You can continue now and change them later in settings.'
         )}
       </DialogDescription>
-      <ul className="mt-5 divide-y divide-border rounded-xl border border-border bg-card">
+      {isMac && (
+        <ol className="mt-3 grid grid-cols-[1fr_1.55fr_1.25fr] items-center rounded-xl bg-brand-soft px-4 py-3 [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:py-2 text-[13px] font-medium text-brand-text">
+          {[
+            { icon: MousePointerClick, label: t('welcome.permissionOpen') },
+            { icon: GripVertical, label: t('welcome.permissionDrag') },
+            { icon: ToggleRight, label: t('welcome.permissionToggle') }
+          ].map(({ icon: Icon, label }, index) => (
+            <li key={label} className="flex items-center justify-center gap-2">
+              {index > 0 && (
+                <ArrowRight aria-hidden className="mr-auto size-4 shrink-0 opacity-50" />
+              )}
+              <Icon aria-hidden className="size-5 shrink-0" />
+              <span className="mr-auto">{label}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:[&>li:not(:last-child)]:py-1.5">
         <NotificationPermissionRow />
-        {isMac && <PermissionRow permission={fullDiskAccess} />}
-        {isMac && showScreenSnap && <WelcomeScreenSnapPermissions />}
+        {isMac && <WelcomeMacPermissions showScreenSnap={showScreenSnap} />}
         {usage.settings?.available && (
-          <li className="px-4 py-1.5">
+          <li className="px-4">
             <UsageStatisticsRow {...usage} />
           </li>
         )}
       </ul>
     </div>
-  )
-}
-
-function PermissionRow({ permission }: { permission: RecommendedPermission }) {
-  const { t } = useTranslation()
-  const { title, description, settingsPath, check, openSettings } = permission
-  const [granted, setGranted] = useState<boolean | null>(null)
-  const [checking, setChecking] = useState(false)
-  const checkInProgress = useRef(false)
-
-  const checkAccess = useCallback(async () => {
-    if (!check || checkInProgress.current) return
-    checkInProgress.current = true
-    setChecking(true)
-    try {
-      setGranted(await check())
-    } catch {
-      setGranted(null)
-    } finally {
-      checkInProgress.current = false
-      setChecking(false)
-    }
-  }, [check])
-
-  useEffect(() => {
-    void checkAccess()
-    const onFocus = () => void checkAccess()
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [checkAccess])
-
-  return (
-    <li className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3 p-4">
-      <div className="min-w-0 flex-[1_1_16rem] space-y-1.5">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-          {granted !== null && (
-            <span
-              role="status"
-              className={cn(
-                'inline-flex items-center gap-1 text-xs',
-                granted ? 'text-status-ready' : 'text-muted-foreground'
-              )}
-            >
-              {granted && <Check aria-hidden="true" className="size-3.5" />}
-              {granted
-                ? t('welcome.permissionGranted', 'Granted')
-                : t('welcome.permissionNeeded', 'Not granted')}
-            </span>
-          )}
-        </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
-        <p className="text-xs text-muted-foreground">{settingsPath}</p>
-      </div>
-      <div className="flex max-w-full flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant={granted === false ? 'default' : 'outline'}
-          disabled={!openSettings}
-          onClick={() => void openSettings?.()}
-        >
-          <ExternalLink aria-hidden="true" className="size-3.5" />
-          {t('browserSettings.openPrivacySettings', 'Open System Settings')}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!check || checking}
-          onClick={() => void checkAccess()}
-        >
-          <RefreshCw
-            aria-hidden="true"
-            className={cn('size-3.5', checking && 'motion-safe:animate-spin')}
-          />
-          {t('welcome.recheckPermission', 'Check again')}
-        </Button>
-      </div>
-    </li>
   )
 }

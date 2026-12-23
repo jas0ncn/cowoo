@@ -195,8 +195,9 @@ Cowoo stays visually calm and focused with a three-region desktop layout:
 On macOS Desktop, the fifth welcome page demonstrates Screen Snap with the
 configured shortcut. It shows a user selecting an error card, asking a question
 and reading the reply in a mini window. The sixth page offers optional
-Accessibility and Screen Recording permissions. Each opens the corresponding
-system permission guide. Skipping or finishing onboarding also dismisses the
+Full Disk Access, Accessibility and Screen Recording permissions. Each opens
+the matching System Settings pane alongside a floating guide. The user can drag
+the app into the permission list and enable it there. Skipping or finishing onboarding also dismisses the
 introduction permanently.
 
 Existing users who have never tried Screen Snap see the same demonstration
