@@ -35,5 +35,25 @@ export const CHANNEL_COMMANDS: readonly CliCommandSpec[] = [
       path: `/api/threads/${requireStr(targetThread(ctx), '--thread')}/channel-history/search`,
       query: { query: requireStr(ctx.positionals[0], '<query>'), limit: flagStr(ctx, 'limit') }
     })
+  },
+  {
+    domain: 'channel',
+    verb: 'message',
+    capabilityId: 'channel.message',
+    summary: 'Read one message from the active native Feishu group history.',
+    usage: 'cowoo channel message <messageId> [--download-attachments]',
+    flags: {
+      'download-attachments': {
+        type: 'boolean',
+        description: 'Download attachments referenced by the message.'
+      }
+    },
+    buildRequest: (ctx) => ({
+      method: 'GET',
+      path: `/api/threads/${requireStr(targetThread(ctx), '--thread')}/channel-history/messages/${encodeURIComponent(requireStr(ctx.positionals[0], '<messageId>'))}`,
+      query: {
+        downloadAttachments: ctx.flags['download-attachments'] ? 'true' : undefined
+      }
+    })
   }
 ]

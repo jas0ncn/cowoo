@@ -346,4 +346,220 @@ describe('@cowoo/cli', () => {
     expect(projectSubdirsHelp).not.toContain('project list')
     expect(projectSubdirsHelp).toContain('--query <value>')
   })
+
+  it('builds automation create and update requests with run-context, thread, prompt, and enable flags', async () => {
+    const captured: Array<{ url: string; method?: string; body?: string }> = []
+    const mockFetch: typeof fetch = async (input, init) => {
+      captured.push({
+        url: String(input),
+        method: init?.method,
+        body: typeof init?.body === 'string' ? init.body : undefined
+      })
+      return new Response(JSON.stringify({ automation: { id: 'auto-1' } }), { status: 201 })
+    }
+
+    let stdout = ''
+    const createCode = await runCowooCli(
+      [
+        'automation',
+        'create',
+        '--name',
+        'Review changes',
+        '--schedule',
+        '@hourly',
+        '--agent',
+        'agent-1',
+        '--run-context',
+        'fixed_thread',
+        '--thread',
+        'current',
+        '--disabled',
+        'Summarize new review comments.',
+        '--json'
+      ],
+      {
+        stdout: (text) => {
+          stdout += text
+        },
+        stderr: () => {}
+      },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: mockFetch
+      }
+    )
+    expect(createCode).toBe(CLI_EXIT_CODES.ok)
+    expect(JSON.parse(stdout)).toEqual({ automation: { id: 'auto-1' } })
+    expect(captured[0]?.url).toBe('http://127.0.0.1:1234/api/automations')
+    expect(captured[0]?.method).toBe('POST')
+    expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual({
+      name: 'Review changes',
+      prompt: 'Summarize new review comments.',
+      schedule: '@hourly',
+      agentId: 'agent-1',
+      runContext: 'fixed_thread',
+      threadId: 'current',
+      enabled: false
+    })
+
+    let updateStdout = ''
+    const updateCode = await runCowooCli(
+      ['automation', 'update', 'auto-1', '--schedule', '0 9 * * *', '--enable', '--stdin', '--json'],
+      {
+        stdin: 'Updated review prompt.',
+        stdout: (text) => {
+          updateStdout += text
+        },
+        stderr: () => {}
+      },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: mockFetch
+      }
+    )
+    expect(updateCode).toBe(CLI_EXIT_CODES.ok)
+    expect(updateStdout).toContain('auto-1')
+    expect(captured[1]?.url).toBe('http://127.0.0.1:1234/api/automations/auto-1')
+    expect(captured[1]?.method).toBe('PATCH')
+    expect(JSON.parse(captured[1]?.body ?? '{}')).toEqual({
+      schedule: '0 9 * * *',
+      enabled: true,
+      prompt: 'Updated review prompt.'
+    })
+
+    const usageErrors: Array<[string[], string]> = [
+      [['automation', 'create', '--name', 'X', '--schedule', '@hourly', '--agent', 'a'], 'Provide automation instructions'],
+      [['automation', 'update', 'auto-1'], 'Provide at least one field'],
+      [['automation', 'update', 'auto-1', '--enable', '--disable'], 'Use only one of'],
+      [['automation', 'update', 'auto-1', '--run-context', 'thread'], '--run-context must be']
+    ]
+    for (const [args, message] of usageErrors) {
+      let stderr = ''
+      const code = await runCowooCli(
+        args,
+        {
+          stdout: () => {},
+          stderr: (text) => {
+            stderr += text
+          }
+        },
+        {
+          connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+          fetchImpl: failFetch
+        }
+      )
+      expect(code).toBe(CLI_EXIT_CODES.usage)
+      expect(stderr).toContain(message)
+    }
+  })
+
+  it('builds connector configure, pairing, channel connect, and binding manage requests', async () => {
+    const captured: Array<{ url: string; method?: string; body?: string }> = []
+    const mockFetch: typeof fetch = async (input, init) => {
+      captured.push({
+        url: String(input),
+        method: init?.method,
+        body: typeof init?.body === 'string' ? init.body : undefined
+      })
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }
+    const run = (args: string[], mode: 'agent_turn' | 'master' = 'agent_turn') =>
+      runCowooCli(
+        [...args, '--json'],
+        { stdout: () => {}, stderr: () => {} },
+        {
+          connection: { baseUrl: 'http://127.0.0.1:1234', token: 'tok', mode },
+          fetchImpl: mockFetch
+        }
+      )
+
+    expect(
+      await run([
+        'connector',
+        'configure-bot',
+        '--scope',
+        'agent',
+        '--agent-name',
+        'FE',
+        '--default-project',
+        'p1'
+      ])
+    ).toBe(CLI_EXIT_CODES.ok)
+    expect(captured[0]).toMatchObject({
+      url: 'http://127.0.0.1:1234/api/connectors/feishu/auth-sessions',
+      method: 'POST'
+    })
+    expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual({
+      scope: 'agent',
+      agentName: 'FE',
+      defaultProjectId: 'p1'
+    })
+
+    expect(await run(['connector', 'pair'])).toBe(CLI_EXIT_CODES.ok)
+    expect(captured[1]).toMatchObject({
+      url: 'http://127.0.0.1:1234/api/connectors/feishu/pairing',
+      method: 'POST'
+    })
+
+    expect(
+      await run(['connector', 'connect-project', '--group-name', 'Growth'])
+    ).toBe(CLI_EXIT_CODES.ok)
+    expect(captured[2]).toMatchObject({
+      url: 'http://127.0.0.1:1234/api/connectors/feishu/projects/current/connect',
+      method: 'POST'
+    })
+    expect(JSON.parse(captured[2]?.body ?? '{}')).toEqual({ groupName: 'Growth' })
+
+    expect(
+      await run(['connector', 'connect-project', '--project', 'p1'], 'master')
+    ).toBe(CLI_EXIT_CODES.ok)
+    expect(captured[3]?.url).toBe(
+      'http://127.0.0.1:1234/api/connectors/feishu/projects/p1/connect'
+    )
+
+    expect(await run(['connector', 'connect-thread'])).toBe(CLI_EXIT_CODES.ok)
+    expect(captured[4]).toMatchObject({
+      url: 'http://127.0.0.1:1234/api/connectors/feishu/threads/current/connect',
+      method: 'POST'
+    })
+
+    expect(await run(['connector', 'manage', 'pause', '--binding', 'b1'])).toBe(CLI_EXIT_CODES.ok)
+    expect(captured[5]).toMatchObject({
+      url: 'http://127.0.0.1:1234/api/connectors/bindings/b1',
+      method: 'PATCH'
+    })
+    expect(JSON.parse(captured[5]?.body ?? '{}')).toEqual({ action: 'pause' })
+
+    expect(
+      await run(['connector', 'manage', 'disconnect', '--binding', 'b1', '--provider', 'feishu'])
+    ).toBe(CLI_EXIT_CODES.ok)
+    expect(captured[6]).toMatchObject({
+      url: 'http://127.0.0.1:1234/api/connectors/bindings/b1?provider=feishu',
+      method: 'DELETE'
+    })
+
+    expect(await run(['connector', 'manage', 'pause'])).toBe(CLI_EXIT_CODES.usage)
+    expect(await run(['connector', 'manage', 'invalid', '--binding', 'b1'])).toBe(
+      CLI_EXIT_CODES.usage
+    )
+  })
+
+  it('builds channel message requests with optional attachment downloads', async () => {
+    const capturedUrls: string[] = []
+    const code = await runCowooCli(
+      ['channel', 'message', 'om_123', '--download-attachments', '--json'],
+      { stdout: () => {}, stderr: () => {} },
+      {
+        connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn-tok', mode: 'agent_turn' },
+        fetchImpl: async (input) => {
+          capturedUrls.push(String(input))
+          return new Response(JSON.stringify({ ok: true }), { status: 200 })
+        }
+      }
+    )
+    expect(code).toBe(CLI_EXIT_CODES.ok)
+    expect(capturedUrls[0]).toBe(
+      'http://127.0.0.1:1234/api/threads/current/channel-history/messages/om_123?downloadAttachments=true'
+    )
+  })
 })
