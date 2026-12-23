@@ -775,6 +775,13 @@
     "composerGroup": "Composer",
     "connectorsNav": "ตัวเชื่อมต่อ"
   },
+  "releaseNotes": {
+    "description": "การเปลี่ยนแปลงสำคัญในการอัปเดตนี้",
+    "showFullNotes": "แสดงบันทึกประจำรุ่นทั้งหมด",
+    "hideFullNotes": "ซ่อนบันทึกประจำรุ่นทั้งหมด",
+    "dismiss": "รับทราบ",
+    "viewCurrent": "ดูบันทึกประจำรุ่น"
+  },
   "updates": {
     "windowsSignatureUnverified": "ไม่สามารถตรวจสอบลายเซ็นของโปรแกรมติดตั้ง Windows ได้",
     "windowsDaemonRunning": "Cowoo ไม่สามารถหยุดบริการเบื้องหลังได้อย่างสมบูรณ์ ปิดหน้าต่าง Cowoo อื่นแล้วลองอีกครั้ง",

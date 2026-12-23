@@ -27,6 +27,7 @@ import type {
   NotificationPermissionStatus,
   PickedBrowserElement,
   RecordBrowserHistoryInput,
+  ReleaseNotesState,
   SupportedUiLocale,
   UiLanguage,
   UsageEvent,
@@ -59,6 +60,10 @@ export interface CowooDesktopBridge {
   dismissUpdatePrompt(): Promise<void>
   downloadUpdate(): Promise<void>
   installUpdate(): Promise<void>
+  getReleaseNotesState(): Promise<ReleaseNotesState>
+  markMainWindowReady(): Promise<void>
+  markReleaseNotesShown(): Promise<boolean>
+  skipPendingReleaseNotes(): Promise<void>
   downloadImage(url: string): Promise<void>
   openExternalUrl(url: string): Promise<void>
   getFilePath(file: File): string

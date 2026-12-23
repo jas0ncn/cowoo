@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Arch } from 'electron-builder'
 import { buildMacScreenHelper } from './build-mac-screen-helper.mjs'
+import { stageReleaseNotesResource } from './release-notes-resource.mjs'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const desktopDir = resolve(scriptDir, '..')
@@ -31,6 +32,15 @@ export default async function afterPack(context) {
     recursive: true,
     verbatimSymlinks: true
   })
+
+  const releaseNotes = stageReleaseNotesResource({
+    desktopDir,
+    resourcesDir,
+    version: context.packager.appInfo.version
+  })
+  if (releaseNotes) {
+    console.log(`[after-pack] embedded release notes into ${releaseNotes}`)
+  }
 
   if (context.electronPlatformName === 'win32') {
     const uninstallCommands = readdirSync(context.appOutDir, { withFileTypes: true })

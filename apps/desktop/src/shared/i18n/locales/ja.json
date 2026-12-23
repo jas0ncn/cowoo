@@ -775,6 +775,13 @@
     "composerGroup": "Composer",
     "connectorsNav": "コネクタ"
   },
+  "releaseNotes": {
+    "description": "このアップデートの主な変更点です。",
+    "showFullNotes": "更新内容の全文を表示",
+    "hideFullNotes": "更新内容の全文を隠す",
+    "dismiss": "完了",
+    "viewCurrent": "更新内容を表示"
+  },
   "updates": {
     "windowsSignatureUnverified": "Windows インストーラーの署名を検証できませんでした。",
     "windowsDaemonRunning": "Cowoo のバックグラウンドサービスを正常に停止できませんでした。他の Cowoo ウィンドウを閉じてから、もう一度お試しください。",

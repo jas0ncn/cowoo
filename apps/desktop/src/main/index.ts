@@ -32,6 +32,8 @@ import { registerAppMenu } from './menu/register-app-menu.js'
 import { registerNotificationIpc } from './notifications/register-notification-ipc.js'
 import { registerStayAwakeIpc, StayAwakeController } from './stay-awake-controller.js'
 import { AppUpdaterController } from './updater/app-updater.js'
+import { registerReleaseNotesIpc } from './updater/register-release-notes-ipc.js'
+import { ReleaseNotesController } from './updater/release-notes-controller.js'
 import { UsageStatistics } from './usage-statistics.js'
 
 import { bootstrapScreenSnap } from './screen-snap/screen-snap-bootstrap.js'
@@ -117,6 +119,10 @@ const updater = new AppUpdaterController({
   onBeforeInstall: quitHandler.beforeInstall,
   onInstallFailure: quitHandler.onInstallFailure
 })
+const releaseNotes = new ReleaseNotesController({
+  stateFile: join(app.getPath('userData'), 'update-state.json')
+})
+registerReleaseNotesIpc(releaseNotes, () => mainWindow)
 
 function applyAppMenu(): void {
   registerAppMenu({

@@ -11,6 +11,8 @@ import { FileManagerErrorToast } from '@/components/files/FileManagerErrorToast'
 import { GrowthOverlays } from '@/components/growth/GrowthOverlays'
 import { ThreadArchiveToast } from '@/components/sidebar/ThreadArchiveToast'
 import { AppUpdateDialog } from '@/components/settings/AppUpdateDialog'
+import { ReleaseNotesDialog } from '@/components/settings/ReleaseNotesDialog'
+import { ReleaseNotesStartupGate } from '@/components/settings/ReleaseNotesStartupGate'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WorkspacePage } from '@/pages/WorkspacePage'
 import { useUiShellStore } from '@/state/ui-shell-store'
@@ -58,6 +60,8 @@ export function App() {
       <WelcomeGuide />
       {isScreenSnapGuideSupported() && <ScreenSnapSpotlightDialog />}
       <AppUpdateDialog />
+      <ReleaseNotesStartupGate />
+      <ReleaseNotesDialog />
       <FileManagerErrorToast />
       <ThreadArchiveToast />
       <GrowthOverlays />

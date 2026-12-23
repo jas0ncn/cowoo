@@ -17,6 +17,7 @@
     "build:libs": "pnpm --filter @cowoo/shared --filter @cowoo/connector --filter @cowoo/agent-engine --filter @cowoo/cli run build",
     "build": "pnpm build:libs && pnpm --filter @cowoo/daemon build && pnpm --filter @cowoo/desktop build",
     "bump": "node scripts/bump-version.mjs",
+    "release-notes": "node scripts/summarize-release-notes.mjs",
     "dist:mac": "pnpm build && pnpm --filter @cowoo/desktop dist:mac",
     "dist:win": "pnpm build && pnpm --filter @cowoo/desktop dist:win",
     "publish:r2": "node --env-file-if-exists=.env scripts/publish-mac-r2-local.mjs",

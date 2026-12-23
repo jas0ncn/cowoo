@@ -27,6 +27,7 @@ import type {
   NotificationPermissionStatus,
   PickedBrowserElement,
   RecordBrowserHistoryInput,
+  ReleaseNotesState,
   SupportedUiLocale,
   UiLanguage,
   UsageEvent,
@@ -63,6 +64,10 @@ export interface CowooDesktopBridge {
   dismissUpdatePrompt(): Promise<void>
   downloadUpdate(): Promise<void>
   installUpdate(): Promise<void>
+  getReleaseNotesState(): Promise<ReleaseNotesState>
+  markMainWindowReady(): Promise<void>
+  markReleaseNotesShown(): Promise<boolean>
+  skipPendingReleaseNotes(): Promise<void>
   downloadImage(url: string): Promise<void>
   openExternalUrl(url: string): Promise<void>
   getFilePath(file: File): string
@@ -148,6 +153,10 @@ const bridge: CowooDesktopBridge = {
   dismissUpdatePrompt: () => ipcRenderer.invoke('cowoo:dismiss-update-prompt'),
   downloadUpdate: () => ipcRenderer.invoke('cowoo:download-update'),
   installUpdate: () => ipcRenderer.invoke('cowoo:install-update'),
+  getReleaseNotesState: () => ipcRenderer.invoke('cowoo:get-release-notes-state'),
+  markMainWindowReady: () => ipcRenderer.invoke('cowoo:mark-release-notes-ready'),
+  markReleaseNotesShown: () => ipcRenderer.invoke('cowoo:mark-release-notes-shown'),
+  skipPendingReleaseNotes: () => ipcRenderer.invoke('cowoo:skip-release-notes'),
   downloadImage: (url) => ipcRenderer.invoke('cowoo:download-image', url),
   openExternalUrl: (url) => ipcRenderer.invoke('cowoo:open-external-url', url),
   getFilePath: (file) => {

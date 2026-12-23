@@ -799,6 +799,13 @@
     "composerGroup": "Composer",
     "connectorsNav": "Коннекторы"
   },
+  "releaseNotes": {
+    "description": "Ключевые изменения в этом обновлении.",
+    "showFullNotes": "Показать полные примечания к выпуску",
+    "hideFullNotes": "Скрыть полные примечания к выпуску",
+    "dismiss": "Понятно",
+    "viewCurrent": "Посмотреть примечания к выпуску"
+  },
   "updates": {
     "windowsSignatureUnverified": "Не удалось проверить подпись установщика Windows.",
     "windowsDaemonRunning": "Cowoo не удалось корректно остановить фоновую службу. Закройте другие окна Cowoo и повторите попытку.",

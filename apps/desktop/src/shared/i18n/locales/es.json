@@ -787,6 +787,13 @@
     "composerGroup": "Composer",
     "connectorsNav": "Conectores"
   },
+  "releaseNotes": {
+    "description": "Cambios principales de esta actualización.",
+    "showFullNotes": "Mostrar notas de la versión completas",
+    "hideFullNotes": "Ocultar notas de la versión completas",
+    "dismiss": "Entendido",
+    "viewCurrent": "Ver notas de la versión"
+  },
   "updates": {
     "windowsSignatureUnverified": "No se pudo verificar la firma del instalador de Windows.",
     "windowsDaemonRunning": "Cowoo no pudo detener correctamente su servicio en segundo plano. Cierra las demás ventanas de Cowoo y vuelve a intentarlo.",

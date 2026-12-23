@@ -775,6 +775,13 @@
     "composerGroup": "輸入框",
     "connectorsNav": "連接器"
   },
+  "releaseNotes": {
+    "description": "本次更新的主要變更。",
+    "showFullNotes": "展開完整更新說明",
+    "hideFullNotes": "收起完整更新說明",
+    "dismiss": "知道了",
+    "viewCurrent": "檢視更新說明"
+  },
   "updates": {
     "windowsSignatureUnverified": "無法驗證 Windows 安裝程式的簽章。",
     "windowsDaemonRunning": "Cowoo 未能正常關閉背景服務。請關閉其他 Cowoo 視窗後再試一次。",
