@@ -79,16 +79,10 @@ export class FollowUpService {
       reviewer: createPatrolReviewer(
         deps.runner,
         (input) => ({
-          linked: deps.followUps
-            .list('follow_up', undefined, 0, 100)
-            .filter(
-              (item) =>
-                item.status !== 'paused' &&
-                (item.snoozedUntil ?? 0) <= input.now &&
-                (input.changes.some((change) => change.projectId === item.projectId) ||
-                  input.reports.some((report) => report.projectId === item.projectId))
-            )
-            .slice(0, 20),
+          linked: deps.followUps.linkedTo(
+            [...new Set([...input.changes, ...input.reports].map((x) => x.projectId))],
+            input.now
+          ),
           ...input,
           reports: input.reports.filter(isReportCurrent),
           changes: input.changes.filter(({ ref }) => !isWooWorkReportSuperseded(deps.db, ref))

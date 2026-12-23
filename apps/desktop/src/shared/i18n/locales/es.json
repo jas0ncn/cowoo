@@ -889,6 +889,12 @@
     "worktreeRequiresGit": "El modo Worktree requiere que cada carpeta sea un repositorio Git."
   },
   "wooPlan": {
+    "today": "Hoy",
+    "overdue": "Vencidas",
+    "dueToday": "Vencen hoy",
+    "checking": "Woo revisa hoy",
+    "clearToday": "Hoy no tienes nada pendiente.",
+    "allPlans": "Todos los seguimientos",
     "active": "Activo",
     "asked": "Progreso solicitado",
     "briefing": "Resumen",
@@ -966,7 +972,9 @@
     "newProjects": "Se aplica a los proyectos que Woo cree en el futuro.",
     "dailyReview": "Revisión diaria",
     "initiative": "Iniciativa",
-    "initiativeMode": { "quiet": "Silenciosa", "balanced": "Moderada", "active": "Activa" },
+    "initiativeQuiet": "Silenciosa",
+    "initiativeBalanced": "Moderada",
+    "initiativeActive": "Activa",
     "initiativeHint": "Silenciosa solo actualiza el chat. Moderada avisa como máximo una vez por hora. Activa busca cambios cada 30 minutos si la revisión diaria está habilitada. Los recordatorios se mantienen.",
     "reviewTime": "Hora local",
     "feishu": "Feishu",

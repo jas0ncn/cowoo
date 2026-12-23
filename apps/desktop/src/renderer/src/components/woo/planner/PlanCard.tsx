@@ -10,7 +10,15 @@ import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { PlanEditor } from './PlanEditor'
 import { historyFor, planAction, refreshWooPlans } from './plan-client'
 
-export function PlanCard({ item, inline = false }: { item: WooPlan; inline?: boolean }) {
+export function PlanCard({
+  item,
+  inline = false,
+  today = false
+}: {
+  item: WooPlan
+  inline?: boolean
+  today?: boolean
+}) {
   const { t, i18n } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -20,7 +28,11 @@ export function PlanCard({ item, inline = false }: { item: WooPlan; inline?: boo
   const paused = item.status === 'paused'
   const closed = ['completed', 'cancelled'].includes(item.status)
   const Icon = item.kind === 'briefing' ? Newspaper : item.kind === 'reminder' ? Bell : Target
-  const at = item.snoozedUntil ?? item.nextCheckAt ?? item.dueAt
+  const midnight = new Date().setHours(24, 0, 0, 0)
+  const at =
+    today && item.dueAt !== null && item.dueAt < midnight
+      ? item.dueAt
+      : (item.snoozedUntil ?? item.nextCheckAt ?? item.dueAt)
   const date = (ms: number) =>
     new Date(ms).toLocaleString(i18n.language, {
       month: 'short',
@@ -99,6 +111,11 @@ export function PlanCard({ item, inline = false }: { item: WooPlan; inline?: boo
           )}
         />
       </button>
+      {today && !expanded && item.lastProgress && (
+        <p className="mt-2 line-clamp-2 pl-9 leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+          {item.lastProgress}
+        </p>
+      )}
       {expanded && (
         <div className="mt-2 space-y-2 [overflow-wrap:anywhere]">
           {item.description && (

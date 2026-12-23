@@ -877,6 +877,12 @@
     "worktreeRequiresGit": "Mode Worktree mewajibkan setiap folder berupa repositori Git."
   },
   "wooPlan": {
+    "today": "Hari ini",
+    "overdue": "Terlambat",
+    "dueToday": "Jatuh tempo hari ini",
+    "checking": "Ditinjau Woo hari ini",
+    "clearToday": "Belum ada yang perlu ditangani hari ini.",
+    "allPlans": "Semua tindak lanjut",
     "active": "Aktif",
     "asked": "Progres ditanyakan",
     "briefing": "Ringkasan",
@@ -954,7 +960,9 @@
     "newProjects": "Berlaku untuk proyek yang dibuat Woo di masa mendatang.",
     "dailyReview": "Peninjauan harian",
     "initiative": "Inisiatif",
-    "initiativeMode": { "quiet": "Senyap", "balanced": "Seimbang", "active": "Aktif" },
+    "initiativeQuiet": "Senyap",
+    "initiativeBalanced": "Seimbang",
+    "initiativeActive": "Aktif",
     "initiativeHint": "Senyap hanya memperbarui obrolan. Seimbang memberi maksimal satu notifikasi per jam. Aktif memeriksa perubahan tiap 30 menit bila tinjauan harian aktif. Pengingat terjadwal tetap berjalan.",
     "reviewTime": "Waktu setempat",
     "feishu": "Feishu",

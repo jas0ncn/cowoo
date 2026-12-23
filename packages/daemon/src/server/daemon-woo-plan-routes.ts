@@ -1,3 +1,4 @@
+import { todayPlans } from '../woo/planner/today-plans.js'
 import { z } from 'zod'
 import type { Hono } from 'hono'
 import { WOO_PLAN_OPERATIONS } from '@cowoo/shared'
@@ -35,6 +36,7 @@ export function registerPlanRoutes(app: Hono, store: PlanStore, changed: () => v
       )
       .all()
     return c.json({
+      ...(offset === 0 && { today: todayPlans(store) }),
       items: rows.slice(0, 50),
       closed,
       unread,

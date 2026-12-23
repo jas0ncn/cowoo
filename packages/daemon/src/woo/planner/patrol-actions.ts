@@ -156,8 +156,7 @@ export async function runPatrolAction(
       plan.lastProgress = data.progress
       plan.lastCheckAt = now
       plan.snoozedUntil = null
-      plan.nextCheckAt =
-        item.dueAt && item.dueAt > now ? Math.min(item.dueAt, data.nextCheckAt) : data.nextCheckAt
+      plan.nextCheckAt = data.nextCheckAt
       plan.status = 'active'
       return data.progress
     })

@@ -877,6 +877,12 @@
     "worktreeRequiresGit": "Worktree mode requires every folder to be a Git repository."
   },
   "wooPlan": {
+    "today": "Today",
+    "overdue": "Overdue",
+    "dueToday": "Due today",
+    "checking": "Woo is checking",
+    "clearToday": "Nothing needs your attention today.",
+    "allPlans": "All follow-ups",
     "active": "Active",
     "asked": "Asked for progress",
     "briefing": "Briefing",
@@ -954,7 +960,9 @@
     "newProjects": "Applies to projects Woo creates in the future.",
     "dailyReview": "Daily review",
     "initiative": "Initiative",
-    "initiativeMode": { "quiet": "Quiet", "balanced": "Balanced", "active": "Active" },
+    "initiativeQuiet": "Quiet",
+    "initiativeBalanced": "Balanced",
+    "initiativeActive": "Active",
     "initiativeHint": "Quiet keeps updates in chat. Balanced limits alerts to one per hour. Active also checks for changes every 30 minutes when daily review is on. Scheduled reminders stay on.",
     "reviewTime": "Local time",
     "feishu": "Feishu",

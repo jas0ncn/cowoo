@@ -1,5 +1,6 @@
+import { WooToday } from './planner/WooToday'
 import { WooReviewStatus } from './WooReviewStatus'
-import { CalendarCheck2, ContactRound, PanelRightClose } from 'lucide-react'
+import { Sun, CalendarCheck2, ContactRound, PanelRightClose } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { RightSidebarHandle } from '@/app-shell/RightSidebarHandle'
@@ -10,16 +11,16 @@ import { Button } from '../ui/button'
 import { PlanPanel } from './planner/PlanPanel'
 import { usePlans } from './planner/plan-client'
 
-type Panel = 'plans' | 'about' | null
+export type WooPanel = 'today' | 'plans' | 'about' | null
 
 export function WooSidebar({
   panel,
   focus,
   change
 }: {
-  panel: Panel
+  panel: WooPanel
   focus?: { id: string }
-  change: (panel: Panel) => void
+  change: (panel: WooPanel) => void
 }) {
   const { t } = useTranslation()
   const sizing = useSidebarResize('woo')
@@ -48,8 +49,10 @@ export function WooSidebar({
         <>
           <Tabs.Root
             value={panel}
-            onValueChange={(value) => change(value === 'about' ? 'about' : 'plans')}
-            className="flex h-full flex-col"
+            onValueChange={(value) =>
+              change(value === 'today' ? 'today' : value === 'about' ? 'about' : 'plans')
+            }
+            className="@container flex h-full flex-col"
           >
             <div className="titlebar-drag flex shrink-0 items-center gap-1 pr-1.5">
               <Tabs.List
@@ -58,6 +61,7 @@ export function WooSidebar({
               >
                 {(
                   [
+                    ['today', Sun, t('wooPlan.today')],
                     ['plans', CalendarCheck2, t('woo.followUps')],
                     ['about', ContactRound, t('woo.aboutMe')]
                   ] as const
@@ -67,9 +71,9 @@ export function WooSidebar({
                       variant="ghost"
                       size="sm"
                       title={label}
-                      className="titlebar-no-drag min-w-0 shrink gap-1.5 px-3 text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+                      className="titlebar-no-drag min-w-0 shrink gap-1 px-2 text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
                     >
-                      <Icon />
+                      <Icon className="hidden @[370px]:block" />
                       <span className="truncate">{label}</span>
                       {value === 'plans' && unread > 0 && (
                         <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
@@ -89,6 +93,12 @@ export function WooSidebar({
                 <PanelRightClose />
               </Button>
             </div>
+            <Tabs.Content
+              value="today"
+              className="workspace-panel flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+            >
+              <WooToday showAll={() => change('plans')} />
+            </Tabs.Content>
             <Tabs.Content
               value="plans"
               forceMount

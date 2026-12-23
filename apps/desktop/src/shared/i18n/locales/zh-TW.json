@@ -877,6 +877,12 @@
     "worktreeRequiresGit": "Worktree 模式下每個資料夾都必須是 Git 儲存庫。"
   },
   "wooPlan": {
+    "today": "今日",
+    "overdue": "已逾期",
+    "dueToday": "今天到期",
+    "checking": "Woo 今天跟進",
+    "clearToday": "今天暫時沒有需要你處理的事。",
+    "allPlans": "全部跟進事項",
     "active": "進行中",
     "asked": "已詢問進度",
     "briefing": "定期摘要",
@@ -954,7 +960,9 @@
     "newProjects": "僅適用於 Woo 日後建立的專案。",
     "dailyReview": "每日巡查",
     "initiative": "主動程度",
-    "initiativeMode": { "quiet": "安靜", "balanced": "適中", "active": "積極" },
+    "initiativeQuiet": "安靜",
+    "initiativeBalanced": "適中",
+    "initiativeActive": "積極",
     "initiativeHint": "安靜時只在對話中更新。適中時每小時最多提醒一次。積極時，開啟每日巡查後每半小時檢查一次新進度。定時提醒不受影響。",
     "reviewTime": "當地時間",
     "feishu": "飛書",

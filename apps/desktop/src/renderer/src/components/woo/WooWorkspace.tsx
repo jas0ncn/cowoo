@@ -1,4 +1,4 @@
-import { WooSidebar } from './WooSidebar'
+import { WooSidebar, type WooPanel } from './WooSidebar'
 import { usePlans } from './planner/plan-client'
 import { CalendarCheck2 } from 'lucide-react'
 import { WOO_THREAD_ID, type WooSettings } from '@cowoo/shared'
@@ -28,9 +28,10 @@ export function WooWorkspace() {
   const settingsOpen = useUiShellStore((s) => s.settingsOpen)
   const sidebarOpen = useUiShellStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiShellStore((s) => s.setSidebarOpen)
-  const [panel, setPanel] = useState<'plans' | 'about' | null>(null)
+  const [panel, setPanel] = useState<WooPanel>(null)
   const [focus, focusMemory] = useState<{ id: string }>()
 
+  const today = usePlans((s) => s.today?.items.length ?? 0)
   const count = usePlans((s) => s.items.length)
   const unread = usePlans((s) => s.unread.length)
   const empty = useThreadMessagesStore((s) => s.messagesByThread[WOO_THREAD_ID]?.length === 0)
@@ -100,7 +101,7 @@ export function WooWorkspace() {
                   aria-label={t('woo.followUps', 'Follow-ups')}
                   title={t('woo.followUps')}
                   aria-controls="woo-sidebar"
-                  onClick={() => setPanel('plans')}
+                  onClick={() => setPanel(today && !unread ? 'today' : 'plans')}
                 >
                   <CalendarCheck2 />
                   <span className="hidden @sm:inline">{t('woo.followUps', 'Follow-ups')}</span>

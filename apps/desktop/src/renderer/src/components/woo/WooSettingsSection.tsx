@@ -111,7 +111,15 @@ export function WooSettingsSection() {
                   <SelectContent>
                     {(['quiet', 'balanced', 'active'] as const).map((mode) => (
                       <SelectItem key={mode} value={mode}>
-                        {t('woo.initiativeMode.' + mode)}
+                        {t(
+                          (
+                            {
+                              quiet: 'woo.initiativeQuiet',
+                              balanced: 'woo.initiativeBalanced',
+                              active: 'woo.initiativeActive'
+                            } as const
+                          )[mode]
+                        )}
                       </SelectItem>
                     ))}
                   </SelectContent>

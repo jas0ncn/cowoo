@@ -877,6 +877,12 @@
     "worktreeRequiresGit": "Worktree モードではすべてのフォルダが Git リポジトリである必要があります。"
   },
   "wooPlan": {
+    "today": "今日",
+    "overdue": "期限超過",
+    "dueToday": "本日期限",
+    "checking": "Woo が今日確認",
+    "clearToday": "今日対応が必要な項目はありません。",
+    "allPlans": "すべてのフォローアップ",
     "active": "進行中",
     "asked": "進捗を確認中",
     "briefing": "定期レポート",
@@ -954,7 +960,9 @@
     "newProjects": "今後 Woo が作るプロジェクトに適用されます。",
     "dailyReview": "毎日の確認",
     "initiative": "積極性",
-    "initiativeMode": { "quiet": "静か", "balanced": "標準", "active": "積極的" },
+    "initiativeQuiet": "静か",
+    "initiativeBalanced": "標準",
+    "initiativeActive": "積極的",
     "initiativeHint": "静かではチャットのみ、標準では通知は毎時1回まで。積極的では毎日の確認が有効な場合、30分ごとに進捗を確認します。予約したリマインダーは変わりません。",
     "reviewTime": "現地時刻",
     "feishu": "Feishu",

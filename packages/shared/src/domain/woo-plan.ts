@@ -104,6 +104,7 @@ export const WooPlanVerbs = [
 ] as const
 export type WooPlanVerb = (typeof WooPlanVerbs)[number]
 export const WooPlanSnapshotSchema = z.object({
+  today: z.object({ items: z.array(WooPlanSchema), more: z.boolean() }).optional(),
   items: z.array(WooPlanSchema),
   closed: z.array(WooPlanSchema),
   unread: z.array(z.string()),

@@ -1,3 +1,4 @@
+import { activePlanScope } from '../planner/plan-scope.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { WooSettingsStore } from '../../settings/woo-settings-store.js'
 import { getWooWorkUpperBound, readWooWorkChanges } from '../woo-work-changes.js'
@@ -61,7 +62,7 @@ export function createFollowUpsReader(store: PlanStore) {
   return async (): Promise<FollowUpItem[]> =>
     store.db
       .prepare(
-        `SELECT id,wake_at FROM woo_plans WHERE kind='follow_up' AND status IN ('active','waiting') AND wake_at IS NOT NULL ORDER BY wake_at LIMIT 100`
+        `SELECT id,wake_at FROM woo_plans WHERE kind='follow_up' AND status IN ('active','waiting') AND wake_at IS NOT NULL AND ${activePlanScope} ORDER BY wake_at LIMIT 100`
       )
       .all()
       .map((row) => {

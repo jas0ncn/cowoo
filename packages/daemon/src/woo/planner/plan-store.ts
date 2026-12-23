@@ -1,3 +1,4 @@
+import { activePlanScope } from './plan-scope.js'
 import { randomUUID } from 'node:crypto'
 import {
   WooPlanSchema,
@@ -32,6 +33,16 @@ export class PlanStore {
    AND CASE WHEN $status IS NULL THEN status NOT IN ('completed','cancelled') ELSE status=$status END
    ORDER BY wake_at NULLS LAST,id LIMIT $limit OFFSET $offset`)
       .all({ kind: kind ?? null, status: status ?? null, limit, offset })
+      .map(decode)
+  }
+  linkedTo(projectIds: string[], now: number) {
+    if (!projectIds.length) return []
+    return this.db
+      .prepare(`SELECT data FROM woo_plans WHERE kind='follow_up' AND status IN ('active','waiting')
+      AND json_extract(data,'$.projectId') IN (SELECT value FROM json_each(?))
+      AND coalesce(json_extract(data,'$.snoozedUntil'),0)<=? AND ${activePlanScope}
+      ORDER BY wake_at NULLS LAST,id LIMIT 20`)
+      .all(JSON.stringify(projectIds), now)
       .map(decode)
   }
   history(id: string) {
@@ -110,6 +121,7 @@ export class PlanStore {
       if (item.kind === 'follow_up' && !item.nextCheckAt && item.source !== 'dispatch') {
         item.nextCheckAt = Math.min(item.dueAt ?? Infinity, this.now() + 86400000)
       }
+      limitAutomaticCheck(item, now)
       this.validate(item)
       this.db
         .prepare('INSERT INTO woo_plans(id,creation_key,input_json,data) VALUES(?,?,?,?)')
@@ -140,6 +152,8 @@ export class PlanStore {
       if (closed(item) && !repeatAlert) throw new Error('Item already closed.')
       const detail = apply(item)
       item.updatedAt = this.now()
+      if (['reviewed', 'inquiry', 'progress'].includes(action))
+        limitAutomaticCheck(item, item.updatedAt)
       item.revision++
       WooPlanSchema.parse(item)
       this.db.prepare('UPDATE woo_plans SET data=? WHERE id=?').run(JSON.stringify(item), id)
@@ -181,5 +195,16 @@ export class PlanStore {
       }
       return String(until ?? item.status)
     })
+  }
+}
+
+function limitAutomaticCheck(item: WooPlan, now: number) {
+  if (
+    item.kind === 'follow_up' &&
+    item.dueAt !== null &&
+    item.dueAt > now &&
+    item.nextCheckAt !== null
+  ) {
+    item.nextCheckAt = Math.min(item.nextCheckAt, item.dueAt)
   }
 }

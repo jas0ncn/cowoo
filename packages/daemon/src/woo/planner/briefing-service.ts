@@ -1,3 +1,4 @@
+import { activePlanScope } from './plan-scope.js'
 import { randomUUID } from 'node:crypto'
 import type { DaemonWsEvent, Message, WooPlan } from '@cowoo/shared'
 import type { PatrolTurnRunner } from '../follow-ups/follow-up-reviewer.js'
@@ -39,13 +40,7 @@ export function briefingPreview(store: PlanStore, item: WooPlan) {
     AND json_extract(data,'$.notifyPolicy')<>'silent'
     AND coalesce(json_extract(data,'$.snoozedUntil'),0)<=$now
     AND ($project IS NULL OR json_extract(data,'$.projectId')=$project)
-    AND (json_extract(data,'$.projectId') IS NULL OR EXISTS (
-      SELECT 1 FROM projects WHERE id=json_extract(woo_plans.data,'$.projectId') AND archived_at IS NULL))
-    AND (json_extract(data,'$.threadId') IS NULL OR EXISTS (
-      SELECT 1 FROM threads t WHERE t.id=json_extract(woo_plans.data,'$.threadId')
-      AND t.project_id=json_extract(woo_plans.data,'$.projectId') AND t.hidden=0 AND t.direct_agent_id IS NULL
-      AND t.archived_at IS NULL AND t.status<>'archived'
-      AND NOT EXISTS(SELECT 1 FROM connector_native_sessions n WHERE n.thread_id=t.id)))
+    AND ${activePlanScope}
     AND ($initial OR json_extract(data,'$.dueAt') BETWEEN $since AND $now + 86400000
       OR EXISTS(SELECT 1 FROM woo_plan_events e WHERE e.plan_id=woo_plans.id AND e.at>$since
       AND e.action IN ('created','updated','progress','inquiry','resume')))

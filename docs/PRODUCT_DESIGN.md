@@ -303,3 +303,12 @@ Changing a reminder schedule updates its due time. Snoozing defers a single deli
 The Woo sidebar separates private entries, shared entries, suggestions, archives and identity. It links to personal preferences in settings. Suggestions require confirmation before recall. A user can inspect sources, edit an entry, pin it or set an expiry. Sharing previews the audience before approval. Saving an edit withdraws existing grants. Archiving allows restoration. Forgetting removes the stored memory and prevents its automatic recreation. Original conversations and historical source files remain separate.
 
 A successful Woo correction or explicit save can show a short-lived undo action in chat. Pending and ignored requests do not generate success messages. Agent owners can manage sharing or transfer Markdown entries in a JSON bundle from the Agent editor.
+
+### Woo today
+
+The Today tab separates overdue deadlines, items due before the next local
+midnight, and work Woo will check on the owner's behalf. A missed automated
+check is not a missed user deadline. The first page of `GET /api/woo/items`
+includes up to twelve prioritized entries selected independently of pagination.
+Snoozed, paused and silent items stay out of this view. All follow-ups remain
+accessible from the neighboring tab.
