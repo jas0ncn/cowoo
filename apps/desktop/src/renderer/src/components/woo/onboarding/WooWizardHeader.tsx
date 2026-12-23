@@ -5,12 +5,14 @@ import { saveLookBack } from './woo-preference-client'
 
 export function WooWizardHeader({
   daemon,
+  decided,
   saving,
   setSaving,
   dismiss,
   failed
 }: {
   daemon: DaemonRuntimeInfo
+  decided: boolean
   saving: boolean
   setSaving: (value: boolean) => void
   dismiss: () => void
@@ -26,7 +28,7 @@ export function WooWizardHeader({
         onClick={async () => {
           setSaving(true)
           try {
-            await saveLookBack(daemon, false)
+            if (!decided) await saveLookBack(daemon, false)
             dismiss()
           } catch {
             failed()

@@ -1,8 +1,8 @@
+import { WooPermissionStep } from './WooPermissionStep'
 import { WooLookBackChoice } from './WooLookBackChoice'
 import { WooWizardHeader } from './WooWizardHeader'
 import { cn } from '@/lib/class-names'
 import type { WooSettings, DaemonRuntimeInfo, WooPreferenceSnapshot } from '@cowoo/shared'
-import { ArrowRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import { daemonFetch, DaemonRequestError } from '@/lib/daemon-client'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { WooStepProgress } from './WooStepProgress'
+import { WooWizardActions } from './WooWizardActions'
 import { useWooStep } from './use-woo-step'
 import { WooEntrance } from './WooEntrance'
 import { WooEnginePicker } from './WooEnginePicker'
@@ -27,6 +27,7 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
   const [saved, setSaved] = useState<WooSettings>()
   const [selection, setSelection] = useState<WooSettings>()
   const { step, goTo, panel, arriving, moving } = useWooStep()
+  const [permissions, setPermissions] = useState(false)
   const [lookBack, setLookBack] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -80,11 +81,16 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
         void goTo(step + 1)
         return
       }
-      if (runtime && runtime !== saved)
+      if (runtime && runtime !== saved) {
         await daemonFetch(daemon, runtimePath, { method: 'PUT', body: JSON.stringify(runtime) })
-      if (profile.lookBack === null) await saveLookBack(daemon, lookBack)
-      useWorkspaceStore.getState().openWoo()
-      dismiss()
+        setSaved(runtime)
+        setSelection(undefined)
+      }
+      if (profile.lookBack === null) {
+        await saveLookBack(daemon, lookBack)
+        setProfile({ ...profile, lookBack })
+      }
+      setPermissions(true)
     } catch (e) {
       setError(e instanceof DaemonRequestError && e.status === 409 ? 'conflict' : 'saveError')
     } finally {
@@ -93,6 +99,16 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
   }
 
   if (hidden) return null
+  if (permissions)
+    return (
+      <WooPermissionStep
+        back={() => setPermissions(false)}
+        finish={() => {
+          useWorkspaceStore.getState().openWoo()
+          dismiss()
+        }}
+      />
+    )
   const reload = error === 'conflict' || error === 'loadError'
   return (
     <Dialog open>
@@ -108,6 +124,7 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
         <DialogDescription className="sr-only">{t('wooSetup.intro')}</DialogDescription>
         <WooWizardHeader
           daemon={daemon}
+          decided={profile?.lookBack != null}
           saving={saving}
           setSaving={setSaving}
           dismiss={dismiss}
@@ -180,37 +197,16 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
               )}
             </div>
           )}
-          <div
-            className={
-              intro
-                ? 'woo-actions mt-8 flex justify-center'
-                : 'woo-actions mt-7 grid grid-cols-[1fr_auto_1fr] items-center [&>button:first-child]:justify-self-start [&>button:last-child]:justify-self-end'
-            }
-          >
-            {!intro && (
-              <>
-                <Button
-                  variant="ghost"
-                  disabled={saving || moving}
-                  onClick={() => {
-                    void goTo(step - 1)
-                    setError('')
-                  }}
-                >
-                  {t('welcome.back')}
-                </Button>
-                <WooStepProgress step={step} />
-              </>
-            )}
-            <Button
-              className="h-10 rounded-full px-6"
-              disabled={saving || moving || !saved || reload}
-              onClick={() => void next()}
-            >
-              {t(intro ? 'wooSetup.start' : last ? 'wooSetup.finish' : 'welcome.next')}
-              <ArrowRight />
-            </Button>
-          </div>
+          <WooWizardActions
+            step={step}
+            disabled={saving || moving}
+            blocked={!saved || reload}
+            next={next}
+            back={() => {
+              void goTo(step - 1)
+              setError('')
+            }}
+          />
         </div>
       </DialogContent>
     </Dialog>

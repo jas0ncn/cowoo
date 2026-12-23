@@ -10,7 +10,6 @@ import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { cn } from '@/lib/class-names'
 import { WelcomePermissions } from './WelcomePermissions'
-import { useUsageStatistics } from '@/components/settings/UsageStatisticsRow'
 import { WelcomeScene } from './WelcomeScene'
 import { formatScreenSnapShortcut } from '../screen-snap/screen-snap-shortcut-label'
 import { useScreenSnapSettings } from '../screen-snap/use-screen-snap-settings'
@@ -26,8 +25,6 @@ export function WelcomeGuide() {
 
 function GuidePages() {
   const { t } = useTranslation()
-  const usage = useUsageStatistics()
-  const isMac = window.cowooDesktop?.platform === 'darwin'
   const showScreenSnap = isScreenSnapGuideSupported()
   const guidePages = welcomePages(showScreenSnap)
   const [preferences] = useScreenSnapSettings(showScreenSnap && 'once')
@@ -89,11 +86,7 @@ function GuidePages() {
           </Button>
         </div>
         {page === 'permissions' ? (
-          <WelcomePermissions
-            isMac={isMac || showScreenSnap}
-            showScreenSnap={showScreenSnap}
-            usage={usage}
-          />
+          <WelcomePermissions />
         ) : (
           <>
             <div className="min-h-0 px-7">

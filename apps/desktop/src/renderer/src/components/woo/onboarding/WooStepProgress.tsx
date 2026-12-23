@@ -3,7 +3,7 @@ import { preferencePages } from './WooPreferenceFields'
 export function WooStepProgress({ step }: { step: number }) {
   return (
     <div aria-hidden className="flex gap-1">
-      {Array.from({ length: preferencePages.length + 1 }, (_, i) => (
+      {Array.from({ length: preferencePages.length + 2 }, (_, i) => (
         <span
           key={i}
           className={

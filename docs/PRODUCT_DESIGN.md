@@ -192,7 +192,11 @@ Cowoo stays visually calm and focused with a three-region desktop layout:
 
 ## Screen Snap & Ask
 
-On macOS Desktop, the fifth welcome page demonstrates Screen Snap with the
+Woo setup opens Permissions & Privacy after saving the engine and look-back choice.
+Users can continue without granting access and revisit the controls under Settings
+→ Privacy & Diagnostics. The permission list is shared with the welcome tour.
+
+On macOS Desktop, the fifth page of the welcome tour demonstrates Screen Snap with the
 configured shortcut. It shows a user selecting an error card, asking a question
 and reading the reply in a mini window. The sixth page offers optional
 Full Disk Access, Accessibility and Screen Recording permissions. Each opens
