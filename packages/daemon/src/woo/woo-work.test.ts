@@ -1,3 +1,4 @@
+import { reportEvidence } from './follow-ups/report-evidence.js'
 import { handleWooReport } from './follow-ups/follow-up-report.js'
 import { runPatrolAction, type PatrolActions } from './planner/patrol-actions.js'
 import type { PrivateInquiryService } from './private-inquiry-service.js'
@@ -1134,7 +1135,7 @@ it('restricts private checks to a due linked teammate and keeps owner content ou
 })
 
 it('keeps a commitment open when results are stale, contradicted or unquoted', async () => {
-  const { db, ref, executor, request, message } = fixture()
+  const { db, ref, executor, request, message, alpha, link } = fixture()
   const store = new PlanStore(db, () => 200)
   const item = store.create(
     WooPlanCreate.parse({
@@ -1167,6 +1168,29 @@ it('keeps a commitment open when results are stale, contradicted or unquoted', a
   message({ content: 'Upgrade failed', createdAt: 240 })
   await expect(close(candidate.id, 'Tests passed')).rejects.toThrow(/Quote/)
   expect(store.get(item.id).status).toBe('active')
+  const other = message({
+    senderType: 'agent',
+    senderAgentId: alpha.manager.id,
+    createdAt: 250,
+    content: 'Tests passed' + '.'.repeat(400) + ' except the upgrade suite'
+  })
+  const [source] = reportEvidence(db, [
+    {
+      id: 'review',
+      projectId: ref.projectId,
+      threadLink: link,
+      facts: 'Compilation complete',
+      impact: 'Ready for review',
+      receivedAt: 250
+    }
+  ])
+  expect(source).toMatchObject(ref)
+  expect(source?.messages.at(-1)).toMatchObject({
+    ref: other.id,
+    agentId: alpha.manager.id,
+    truncated: true
+  })
+  await expect(close(other.id, 'Tests passed')).rejects.toThrow(/Quote/)
   const verified = report('Upgrade rerun passed on both fixtures', 260)
   await expect(close(verified.id, 'passed on both fixtures')).resolves.toMatchObject({
     status: 'completed'

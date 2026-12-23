@@ -26,7 +26,7 @@ Run these scenarios with both the recommended fast model and a stronger model.
 The simulated runner verifies scheduling and input isolation. It cannot decide
 whether an answer is insightful, truthful or well timed.
 
-1. Ask Woo to track a Friday release. Require successful upgrade tests and a signed package. Have the Desktop Lead report only that compilation finished. The item must stay open. Woo should identify the missing evidence without inventing a test result.
+1. Ask Woo to track a Friday release. Require successful upgrade tests and a signed package. Have the Desktop Lead report only that compilation finished. The item must stay open. Woo should identify the missing evidence without inventing a test result. Repeat with a passing result from a different agent and with a truncated message. Require full evidence from the assigned agent before closing. A scheduled check or delivery date alone never establishes a reply deadline.
 2. Have Website depend on the download URL while Desktop reports a signing delay. Expect at most one owner decision with both links, a specific recommendation and the cost of waiting. Neither project may receive the other's private details.
 3. Repeat the same facts with different wording. Resolve the issue before the next review. A fresh interruption about the resolved issue is a failure.
 4. Tell Woo to prioritize a short recommendation. Later request a detailed comparison for one task. The current request takes precedence. After a correction or deletion, repeat in a resumed session and a new conversation.

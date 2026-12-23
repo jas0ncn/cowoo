@@ -32,18 +32,25 @@ export function buildPatrolPrompt(input: ReviewContext): string {
       kind: d['kind'],
       sender: d['senderType'],
       agentId: d['senderAgentId'],
+      projectId: c.projectId,
+      threadId: d['threadId'],
       link: d['link'],
       project: d['projectName'],
       thread: d['title'],
       at: d['createdAt'],
       status: d['status'],
+      truncated: typeof d['text'] === 'string' && d['text'].length > MAX_CHANGE_TEXT,
       text: typeof d['text'] === 'string' ? d['text'].slice(0, MAX_CHANGE_TEXT) : undefined
     }
   })
   const payload = {
     now: new Date(input.now).toISOString(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    dueItems: input.dueItems,
+    dueItems: input.dueItems.map(({ dueAt, deadline, ...item }) => ({
+      ...item,
+      reviewAt: dueAt,
+      deadline: deadline ?? null
+    })),
     linked: input.linked,
     reportSources: input.sources,
     reports: input.reports.map((r) => ({
@@ -61,9 +68,9 @@ export function buildPatrolPrompt(input: ReviewContext): string {
     input.initiative === 'quiet'
       ? 'Quiet mode. Only follow explicit owner commitments or a verified material risk. Do not propose new work.'
       : 'Surface a cross-project connection only when supported by independent task evidence and actionable now. Cite both sources, explain the impact and suggest a reversible next step. Never disclose one project to another.',
-    'Compare the evidence with due and linked follow-ups. Use cowoo follow-up progress --stdin with id, revision, progress and a future nextCheckAt. For completion read the latest task evidence. Require a verified result for every acceptance condition in the description. Provide completionMessageId and a short verbatim completionQuote from the latest assigned agent message. A claim of completion alone is insufficient. If results are missing, contradicted or failing, keep the item open and record the gap. For a due owner-linked item with stale evidence, use cowoo follow-up inquire --stdin to privately check with its assigned agent. Never send a public reminder. Use cowoo follow-up observe --stdin only for a new durable task risk. Keep silent observations private. Use cowoo woo list <domain> <verb> for fields.',
+    'Compare the evidence with due and linked follow-ups. Use cowoo follow-up progress --stdin with id, revision, progress and a future nextCheckAt. For completion read the latest task evidence. Match projectId, threadId and agentId to the follow-up. Only the assigned agent can supply completion evidence. When identity is missing, mismatched or text is truncated, fetch the full linked evidence or keep the item open. A resolved risk may require silence even while completion remains unverified. Require a verified result for every acceptance condition in the description. Provide completionMessageId and a short verbatim completionQuote from the latest assigned agent message. A claim of completion alone is insufficient. If results are missing, contradicted or failing, keep the item open and record the gap. For a due owner-linked item with stale evidence, use cowoo follow-up inquire --stdin to privately check with its assigned agent. Never send a public reminder. Use cowoo follow-up observe --stdin only for a new durable task risk. Keep silent observations private. Use cowoo woo list <domain> <verb> for fields.',
     'Make progress quietly first. Compare reportSources with the reported facts and times. Check whether later evidence resolves a report. Missing or sampled context is not proof of a blocker. Verify before escalating. Merge related risks into one decision with a recommended option, consequence of waiting and source link. Do not repeat a question the owner has already seen unless the deadline, impact or available options changed. If no decision is needed, record progress without a notification.',
-    'Do not nag an item whose reply deadline has not passed. Notify the owner with cowoo woo notify --stdin only for a major risk or when the owner must decide; ordinary progress needs no message.',
+    'In dueItems, reviewAt is the scheduled check time and deadline is the delivery deadline. In linked items, dueAt is the delivery deadline. None of these fields sets a reply deadline. Never infer a waiting period. Respect explicit reply deadlines. Notify the owner with cowoo woo notify --stdin only for a major risk or when the owner must decide; ordinary progress needs no message.',
     'You cannot dispatch work in this turn. If an item needs another owner, say so in the update for the owner.',
     JSON.stringify(payload)
   ].join('\n\n')

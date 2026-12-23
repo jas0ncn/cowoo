@@ -125,6 +125,11 @@ describe('C11 end-to-end regressions (simulated engine, isolated data)', () => {
     t.clock.t = Date.parse('2026-03-02T09:05:00Z')
     expect((await t.service.patrol.tick())?.outcome).toBe('completed')
     const payload = modelCalls.mock.calls[0]![0]
+    expect(payload.dueItems[0]).toMatchObject({
+      reviewAt: Date.parse('2026-03-02T09:00Z'),
+      deadline: null
+    })
+    expect(payload.dueItems[0]).not.toHaveProperty('dueAt')
     const messages = payload.changedWork.filter((c: { kind: string }) => c.kind === 'message')
     // Direct-chat activity carries metadata only, never text.
     expect(

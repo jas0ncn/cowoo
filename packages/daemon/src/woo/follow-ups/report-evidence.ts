@@ -19,6 +19,8 @@ export function reportEvidence(db: DatabaseSync, reports: readonly FollowUpRepor
     })
     if (!thread || thread.archived) continue
     sources.push({
+      projectId: thread.projectId,
+      threadId: thread.threadId,
       link: thread.link,
       project: thread.projectName,
       status: thread.status,
@@ -28,6 +30,8 @@ export function reportEvidence(db: DatabaseSync, reports: readonly FollowUpRepor
           ref: m.messageId,
           at: m.createdAt,
           sender: m.senderType,
+          agentId: m.senderAgentId,
+          truncated: m.text.length > 400,
           text: m.text.slice(0, 400)
         }))
     })

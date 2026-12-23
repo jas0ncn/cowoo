@@ -54,6 +54,7 @@ export interface FollowUpItem {
   id: string
   title: string
   dueAt: number
+  deadline?: number | null
   dueKey: string
   description?: string
   revision?: number
