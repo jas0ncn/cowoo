@@ -6,6 +6,9 @@ import {
   type MemoryExposureContext
 } from './memory-context-types.js'
 
+const priority = (item: MemoryView) =>
+  'shared' in item ? 2 : item.source === 'inferred' || item.source === 'distilled' ? 1 : 0
+
 // Only complete statements are useful here. Cutting off a qualifier can invert a preference.
 export function workingPortrait(
   items: readonly MemoryView[],
@@ -18,7 +21,12 @@ export function workingPortrait(
   let tokens = 0
   let dropped = 0
   let sharedCount = 0
-  for (const item of items) {
+  const ordered = items.toSorted(
+    (a, b) =>
+      priority(a) - priority(b) ||
+      ('updatedAt' in b ? b.updatedAt : 0) - ('updatedAt' in a ? a.updatedAt : 0)
+  )
+  for (const item of ordered) {
     const context = contexts.get(item.id)
     const shared = 'shared' in item
     const topic = shared && context?.workingTopic
@@ -35,11 +43,11 @@ export function workingPortrait(
       continue
     const normalized = content.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ')
     if (seen.has(normalized)) continue
-    const projectId = context?.projectId
+    const projectId = context?.projectId ?? (!shared ? item.projectId : undefined)
     const row = JSON.stringify({
       basis: shared
         ? 'shared observation'
-        : item.source === 'inferred'
+        : item.source === 'inferred' || item.source === 'distilled'
           ? 'learned pattern'
           : 'owner record',
       scope: projectId ? 'project only: ' + projectId : 'general',

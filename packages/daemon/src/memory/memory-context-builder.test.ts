@@ -358,3 +358,39 @@ it('builds an owner-only working portrait across topics and drops revoked or for
     store.stillVisible({ role: 'woo', projectId: 'a' }, { id: shared.id, revision: grant.revision })
   ).toBe(false)
 })
+
+it('retires stale inferred habits from new and resumed Woo contexts without deleting records', async () => {
+  const { store, desktop, woo, db, at } = f
+  const habit = store.apply(desktop, 'habit', {
+    action: 'create',
+    source: 'inferred',
+    candidate: true,
+    evidence: [
+      { messageId: 'm', at: 50, scene: 'scene', threadId: 't', author: 'user', trust: 'owner' }
+    ],
+    draft: draft('Notes', 'Include a release summary.', {
+      key: 'summary',
+      kind: 'preference',
+      form: 'fact'
+    })
+  })
+  const record = store.apply(woo, 'approve', {
+    action: 'confirm',
+    id: habit.id,
+    revision: habit.revision
+  })
+  const build = async (now: number) => {
+    at(now)
+    return buildMemoryContext({
+      db,
+      reader: store,
+      audience: { kind: 'woo-owner' },
+      taskText: 'release',
+      now
+    })
+  }
+  expect((await build(200)).section).toContain('Include a release summary.')
+  expect((await build(100 + 90 * 86400000)).section).not.toBeTruthy()
+  expect(store.stillVisible(woo, record)).toBe(false)
+  expect(store.get(desktop, record.id)).toBeTruthy()
+})

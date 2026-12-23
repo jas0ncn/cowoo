@@ -1,3 +1,4 @@
+import { currentWooPreference } from './memory-reader.js'
 import type { MemoryView } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { memoryPolicyForAudience, type MemoryAudience } from './memory-audience.js'
@@ -234,7 +235,10 @@ export function selectMemoryLayers(input: {
     input.audience.kind === 'woo-owner' && input.db
       ? collectOwnerCandidates(input.reader, input.db, terms, input.now)
       : collectForAudience(input.reader, input.audience, input.taskText, input.projectIds)
-  const visible = collected.items
+  // Old inferences should not silently steer new decisions. Keep the source available for explicit lookup.
+  const visible = collected.items.filter(
+    (item) => input.audience.kind !== 'woo-owner' || currentWooPreference(item, input.now)
+  )
   const ownPinned: MemoryView[] = []
   const ownRelevant: MemoryView[] = []
   const shared: MemoryView[] = []

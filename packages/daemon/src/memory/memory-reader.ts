@@ -9,6 +9,16 @@ import {
   type MemorySubject
 } from '@cowoo/shared'
 
+export function currentWooPreference(item: MemoryView, now: number) {
+  return (
+    'shared' in item ||
+    item.pinned ||
+    item.source !== 'inferred' ||
+    (item.kind !== 'preference' && item.kind !== 'constraint') ||
+    now - item.updatedAt < 90 * 86400000
+  )
+}
+
 export const localOwner = { ownerType: 'user', ownerId: 'local' } as const
 // Construct only from authenticated daemon context. No wire schema accepts a reader.
 export type MemoryReader =
@@ -179,6 +189,7 @@ export class MemoryReaderStore {
     const item = this.get(actor, exposure.id)
     if (
       item?.revision === exposure.revision &&
+      (actor.role !== 'woo' || currentWooPreference(item, this.now())) &&
       ('shared' in item || item.status === 'active') &&
       (item.expiresAt === null || item.expiresAt > this.now())
     ) {

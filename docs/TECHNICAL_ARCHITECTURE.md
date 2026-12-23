@@ -974,3 +974,13 @@ older result. The model evaluates the agreed conditions in the description.
 The daemon verifies provenance and freshness, not the truth of the claim.
 Lead reports require a visible active task at both ends. Whitespace-only
 changes to facts or impact do not create another report.
+
+Woo ranks explicit owner preferences ahead of learned patterns and shared
+observations. Unpinned inferred preferences and constraints leave automatic
+owner recall 90 days after the last update. Existing exposed sessions are
+rechecked against the same horizon. Source records remain available to review.
+
+Recurring briefings skip empty subsequent occurrences unless delivery is set to
+always. The schedule still advances. A project filter applies before the
+follow-up limit. Snoozed, silent and archived work is excluded. The private
+briefing may suggest a connection between projects only with two cited threads.

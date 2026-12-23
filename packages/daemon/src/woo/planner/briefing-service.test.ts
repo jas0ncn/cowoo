@@ -72,3 +72,48 @@ it('recovers the retry count after restart and sends a fallback once', async () 
     database.close()
   }
 })
+
+it.each(['important', 'always'] as const)(
+  'advances an empty recurring %s digest after restart',
+  async (notifyPolicy) => {
+    const db = new CowooDatabase(':memory:')
+    let now = 10000
+    const store = new PlanStore(db.db, () => now)
+    const item = store.create(
+      WooPlanCreate.parse({
+        kind: 'briefing',
+        operationKey: 'daily',
+        title: 'Daily',
+        recurrence: 'daily',
+        notifyPolicy,
+        dueAt: 100
+      }),
+      'owner',
+      null
+    )
+    const runInternal = vi.fn(async () => ({
+      status: 'done',
+      messageId: 'turn',
+      text: 'First digest'
+    }))
+    const send = vi.fn()
+    try {
+      for (let i = 0; i < 2; i++) {
+        const service = new BriefingService(store, { runInternal }, send)
+        service.start()
+        try {
+          await service.tick()
+        } finally {
+          service.stop()
+        }
+        const next = store.get(item.id).dueAt!
+        expect(next).toBeGreaterThan(now)
+        now = next
+      }
+      expect(runInternal).toHaveBeenCalledTimes(notifyPolicy === 'always' ? 2 : 1)
+      expect(send).toHaveBeenCalledTimes(notifyPolicy === 'always' ? 4 : 2)
+    } finally {
+      db.close()
+    }
+  }
+)
