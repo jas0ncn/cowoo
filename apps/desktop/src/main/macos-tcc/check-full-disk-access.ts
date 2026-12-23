@@ -1,18 +1,34 @@
-import { readdirSync } from 'node:fs'
+import { opendirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { defaultChromeUserDataDir } from '../browser/chrome-cookie-importer.js'
 
-export function checkMacFullDiskAccess() {
-  if (process.platform !== 'darwin') return true
-  for (const dir of [defaultChromeUserDataDir(), join(homedir(), 'Library', 'Safari')]) {
+function probeDirectory(path: string) {
+  const dir = opendirSync(path, { bufferSize: 1 })
+  try {
+    dir.readSync()
+  } finally {
+    dir.closeSync()
+  }
+}
+
+export function canReadProtectedDirectories(paths: string[], probe = probeDirectory) {
+  let confirmed = false
+  for (const path of paths) {
     try {
-      readdirSync(dir)
-      return true
+      probe(path)
+      confirmed = true
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException | null)?.code
-      if (code === 'EPERM' || code === 'EACCES') return false
+      if ((error as NodeJS.ErrnoException | null)?.code !== 'ENOENT') return false
     }
   }
-  return true
+  return confirmed
+}
+
+export function checkMacFullDiskAccess() {
+  if (process.platform !== 'darwin') return true
+  return canReadProtectedDirectories([
+    join(homedir(), 'Library', 'Safari'),
+    defaultChromeUserDataDir()
+  ])
 }

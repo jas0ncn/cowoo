@@ -33,7 +33,8 @@ export class TccPermissionGuide {
   }
 
   async open(kind: TccPermissionKind, resume?: () => void) {
-    if (process.platform !== 'darwin' || !this.bundle) return
+    if (process.platform !== 'darwin') return
+    if (!this.bundle) return this.openSettings(kind)
     this.close(false)
     const revision = this.revision
     const { displayName } = this.bundle

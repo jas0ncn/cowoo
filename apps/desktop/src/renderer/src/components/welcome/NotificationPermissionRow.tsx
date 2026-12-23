@@ -15,12 +15,18 @@ export function NotificationPermissionRow() {
   const [busy, setBusy] = useState(false)
   const inProgress = useRef(false)
 
-  const readStatus = useCallback(async () => {
+  const readStatus = useCallback(async (request = false) => {
     if (inProgress.current) return
     inProgress.current = true
     setBusy(true)
     try {
-      setStatus((await window.cowooDesktop?.getNotificationPermission()) ?? 'unsupported')
+      const desktop = window.cowooDesktop
+      const result = request
+        ? await desktop?.requestNotificationPermission()
+        : await desktop?.getNotificationPermission()
+      setStatus(result ?? 'unsupported')
+    } catch {
+      setStatus('unsupported')
     } finally {
       inProgress.current = false
       setBusy(false)
@@ -34,15 +40,9 @@ export function NotificationPermissionRow() {
     return () => window.removeEventListener('focus', onFocus)
   }, [readStatus])
 
-  async function handleToggle(next: boolean) {
+  function handleToggle(next: boolean) {
     setEnabled(next)
-    if (!next) return
-    setBusy(true)
-    try {
-      setStatus((await window.cowooDesktop?.requestNotificationPermission()) ?? 'unsupported')
-    } finally {
-      setBusy(false)
-    }
+    if (next && status !== 'granted') void readStatus(true)
   }
 
   const label = t('welcome.notificationsTitle', 'Desktop Notifications')
@@ -64,8 +64,8 @@ export function NotificationPermissionRow() {
       <div className="flex max-w-full flex-wrap items-center gap-2">
         <Switch
           aria-label={label}
-          checked={enabled}
-          disabled={busy || status === 'unsupported'}
+          checked={enabled && status === 'granted'}
+          disabled={busy || !status || status === 'unsupported'}
           onCheckedChange={(next) => void handleToggle(next)}
         />
         <Button
