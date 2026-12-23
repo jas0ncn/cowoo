@@ -71,7 +71,7 @@ export const AgentAvatar = memo(function AgentAvatar({
   const style = {
     '--body-x': avatarColorPosition(tone),
     '--body-y': (AVATAR_SHAPES.indexOf(shape) * 100) / (AVATAR_SHAPES.length - 1) + '%',
-    '--left': activity === 'idle' ? left : center,
+    '--left': activity === 'idle' ? left : thinking ? center + 5 : center,
     '--center': center,
     '--top': working ? 10 + top * 0.5 : thinking ? top - 6 : top,
     '--angle': working ? 0 : thinking ? -7 : angle,
@@ -120,6 +120,19 @@ export const AgentAvatar = memo(function AgentAvatar({
           </span>
         </span>
       </span>
+      {thinking && (
+        <svg className="jelly-thought" viewBox="0 0 32 32">
+          <g fill="white" stroke="#c0c8d3" strokeWidth="0.62">
+            <path d="M23 6.4 C18.6 6.4 18.5 .5 22.4 .1 C23 -3.4 28 -4.1 29.6 -1.4 C32 -2.1 33.8 -.4 33.6 1.2 C36.7 3 35 7 31.9 6.5 Q30 8.1 27.8 6.9 Q25 8.4 23 6.4Z" />
+            <circle cx="21.3" cy="8.6" r="1.18" />
+          </g>
+          <g className="jelly-thought-dots" fill="#303749">
+            <circle cx="24.2" cy="2.5" r="1" />
+            <circle cx="27.5" cy="2.5" r="1" />
+            <circle cx="30.8" cy="2.5" r="1" />
+          </g>
+        </svg>
+      )}
       {working && (
         <span className="jelly-keyboard">
           {[0, 0.87, 0.36, 1.29, 0.57, 1.07, 0.17, 0.72].map((delay) => (
