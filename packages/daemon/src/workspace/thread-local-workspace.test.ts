@@ -333,6 +333,19 @@ describe('thread-local-workspace', () => {
       )
     ).rejects.toThrow(/escapes/i)
 
+    const nestedEscapeDir = join(escapedLink, 'nested-new-dir')
+    await expect(
+      ensureLocalThreadWorkspaceAsync(
+        paths,
+        'thread-escape-mkdir',
+        nestedEscapeDir,
+        'nested-new-dir',
+        true,
+        projectRoot
+      )
+    ).rejects.toThrow(/escapes/i)
+    expect(existsSync(join(outside, 'nested-new-dir'))).toBe(false)
+
     const sharedDir = join(paths.rootDir, 'threads', 'concurrent', 'workspace')
     await expect(
       Promise.all([

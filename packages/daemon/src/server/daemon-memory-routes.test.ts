@@ -450,6 +450,27 @@ it('rejects restoring archived topics from agent_turn, avoids partial identity w
     ).toBe(true)
 
     await req(agentToken, 'agents/me/memory/topics/bad..slug', undefined, 400, 'GET')
+
+    // PUT /memory pre-checks tracking before persisting so blocked turns never partially write.
+    const beforeBlockedPut = await req(master, `agents/${agent.agentId}/memory`)
+    releaseMemoryTurnPolicy([agent.threadId, agent.agentId, agent.sourceMessageId].join(':'))
+    await req(
+      agentToken,
+      'agents/me/memory',
+      {
+        identityMd: 'Blocked identity',
+        memoryIndexMd: 'Blocked index',
+        scopeSummary: 'Blocked scope'
+      },
+      403,
+      'PUT'
+    )
+    const afterBlockedPut = await req(master, `agents/${agent.agentId}/memory`)
+    expect(afterBlockedPut.identityMd).toBe(beforeBlockedPut.identityMd)
+    expect(afterBlockedPut.memoryIndexMd).toBe(beforeBlockedPut.memoryIndexMd)
+    expect((afterBlockedPut.agent as { scopeSummary?: string }).scopeSummary).toBe(
+      (beforeBlockedPut.agent as { scopeSummary?: string }).scopeSummary
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

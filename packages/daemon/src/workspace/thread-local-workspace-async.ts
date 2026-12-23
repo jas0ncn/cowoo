@@ -133,6 +133,41 @@ export async function planThreadCreateLocalSubpathAsync(
   )
 }
 
+async function assertTargetAncestorWithinRoot(
+  projectRoot: string,
+  targetAbsPath: string
+): Promise<void> {
+  const canonicalRoot = await realpath(resolve(projectRoot))
+  const resolvedTarget = resolve(targetAbsPath)
+  let probe = resolvedTarget
+  while (!(await pathExists(probe))) {
+    try {
+      const probeStat = await lstat(probe)
+      if (probeStat.isSymbolicLink()) {
+        throw new Error('Target path is a broken symbolic link.')
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+        throw error
+      }
+    }
+    const parent = dirname(probe)
+    if (parent === probe) break
+    probe = parent
+  }
+  if (!(await pathExists(probe))) {
+    throw new Error('Target folder escapes the current project directory.')
+  }
+  const canonicalProbe = await realpath(probe)
+  if (
+    !isWithinRoot(canonicalRoot, canonicalProbe) ||
+    !isWithinRoot(canonicalRoot, resolve(canonicalProbe, relative(probe, resolvedTarget)))
+  ) {
+    throw new Error('Target folder escapes the current project directory.')
+  }
+}
+
 export async function resolveLocalThreadSubpathAsync(
   projectRoot: string,
   rawPath: string,
@@ -140,6 +175,7 @@ export async function resolveLocalThreadSubpathAsync(
 ): Promise<string | undefined> {
   const planned = await planLocalThreadSubpathAsync(projectRoot, rawPath, mode)
   if (planned.createDir) {
+    await assertTargetAncestorWithinRoot(projectRoot, planned.createDir)
     await mkdir(planned.createDir, { recursive: true })
     const canonicalRoot = await realpath(resolve(projectRoot))
     const canonicalCreated = await realpath(planned.createDir)
@@ -160,6 +196,9 @@ export async function ensureLocalThreadWorkspaceAsync(
   createTarget = false,
   projectRoot?: string
 ): Promise<string> {
+  if (projectRoot) {
+    await assertTargetAncestorWithinRoot(projectRoot, targetAbsPath)
+  }
   if (createTarget) {
     await mkdir(targetAbsPath, { recursive: true })
   }

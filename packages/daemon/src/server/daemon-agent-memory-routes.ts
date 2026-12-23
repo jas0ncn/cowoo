@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { AgentMemoryExposureRecord, AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { MemoryError } from '../memory/memory-reader.js'
-import { trackMemoryRead } from '../memory/memory-session-policy.js'
+import { assertCanTrackMemoryRead, trackMemoryRead } from '../memory/memory-session-policy.js'
 import { readJsonBody, resolveAgentIdParam } from './daemon-route-helpers.js'
 
 const UpdateAgentMemoryBodySchema = z.object({
@@ -118,7 +118,25 @@ export function registerAgentMemoryRoutes(
     if (!parsed.success) {
       return c.json({ error: parsed.error.flatten() }, 400)
     }
-    const allowRestore = c.get('principal')?.kind !== 'agent_turn'
+    const principal = c.get('principal')
+    const allowRestore = principal?.kind !== 'agent_turn'
+    if (principal?.kind === 'agent_turn') {
+      const turnKey = [
+        principal.grant.caller.threadId,
+        principal.grant.caller.agentId,
+        principal.grant.caller.sourceMessageId
+      ].join(':')
+      try {
+        if (parsed.data.memoryIndexMd !== undefined) {
+          assertCanTrackMemoryRead(turnKey, [], 1)
+        } else {
+          const existingIndex = memoryStore.readMemoryIndexRecord(agent)
+          if (existingIndex) assertCanTrackMemoryRead(turnKey, [existingIndex])
+        }
+      } catch (error) {
+        return respondMemoryError(c, error)
+      }
+    }
     try {
       await mutateAssets(async () => {
         if (parsed.data.memoryIndexMd !== undefined) {

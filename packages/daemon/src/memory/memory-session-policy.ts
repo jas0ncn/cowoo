@@ -127,6 +127,20 @@ function serializeTracking<T>(pending: PendingMemoryTurn, task: () => Promise<T>
   return result
 }
 
+export function assertCanTrackMemoryRead(
+  turnKey: string,
+  records: readonly MemoryExposureRecord[],
+  pendingNewExposures = 0
+): void {
+  if (!records.length && pendingNewExposures <= 0) return
+  const pending = pendingTurns.get(turnKey)
+  if (!pending?.commitSession) throw new MemoryError('forbidden')
+  const merged = mergeExposureRecords(pending.exposures, records)
+  if (merged.length + pendingNewExposures > MAX_TRACKED_MEMORY_EXPOSURES) {
+    throw new MemoryError('conflict')
+  }
+}
+
 export async function trackMemoryRead(turnKey: string, records: readonly MemoryExposureRecord[]) {
   if (!records.length) return
   const pending = pendingTurns.get(turnKey)
