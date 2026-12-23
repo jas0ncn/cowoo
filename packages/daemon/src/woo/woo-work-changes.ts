@@ -51,6 +51,7 @@ export function readWooWorkChanges(
     WHERE c.sequence > $after AND c.sequence <= $through
       AND ($projectId IS NULL OR p.id = $projectId)
       AND p.id <> $storage AND t.hidden = 0
+      AND p.archived_at IS NULL AND t.archived_at IS NULL AND t.status <> 'archived'
       AND NOT EXISTS (SELECT 1 FROM connector_native_sessions n WHERE n.thread_id = t.id)
       AND ((c.kind = 'direct_activity' AND t.direct_agent_id IS NOT NULL AND m.id IS NOT NULL)
         OR (c.kind = 'message' AND t.direct_agent_id IS NULL AND m.turn_anchor = 0 AND m.status = 'done')

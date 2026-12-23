@@ -214,7 +214,7 @@ export const WOO_OPERATIONS = [
     'follow-up progress',
     'plans/follow-up/progress',
     'mutate',
-    'Record verified progress on a linked active follow-up.'
+    'Record progress. To close, supply completionMessageId and completionQuote from the latest verified result by the assigned agent.'
   ),
   operation(
     'woo_check_progress',

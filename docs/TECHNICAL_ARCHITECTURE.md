@@ -966,3 +966,11 @@ Unsolicited patrol updates remain visible in the Woo conversation. The daemon ma
 ### Woo initiative and interruption budget
 
 Migration 62 stores one timestamp in `woo_attention`. Private patrol and report updates share the same atomic desktop alert budget across daemon restarts. Quiet mode keeps these messages in chat. Balanced (also the default for older settings) allows one alert per hour and active allows one per half hour. All three respect local quiet hours from 22:00 to 08:00. Explicit reminder and briefing subscriptions are independent. With daily review enabled, active mode also checks the journal watermark after 30 minutes of inactivity between reviews. Empty ranges do not start an engine.
+
+Woo patrol and report turns close a follow-up via `follow-up progress` only with a
+`completionMessageId` and a verbatim `completionQuote` from the newest visible
+assigned-agent result since creation or edit. A later contradiction blocks the
+older result. The model evaluates the agreed conditions in the description.
+The daemon verifies provenance and freshness, not the truth of the claim.
+Lead reports require a visible active task at both ends. Whitespace-only
+changes to facts or impact do not create another report.

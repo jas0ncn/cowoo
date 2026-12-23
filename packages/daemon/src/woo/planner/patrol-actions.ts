@@ -11,6 +11,7 @@ import type { WooRole } from '../woo-access.js'
 
 const empty = z.strictObject({})
 const progress = WooPlanRevision.extend({
+  completionQuote: z.string().trim().min(1).max(500).optional(),
   completionMessageId: z.string().min(1).optional(),
   progress: z.string().trim().min(1).max(1000),
   nextCheckAt: z.number().int().positive()
@@ -110,23 +111,37 @@ export async function runPatrolAction(
   if (name === 'woo_track_progress') {
     const data = progress.parse(args)
     if (data.completionMessageId) {
-      const evidence =
-        item.projectId &&
-        item.threadId &&
-        readWooThreadEvidence(store.db, {
-          projectId: item.projectId,
-          threadId: item.threadId,
-          messageId: data.completionMessageId,
-          limit: 1
-        })?.messages[0]
+      const thread =
+        item.projectId && item.threadId
+          ? readWooThreadEvidence(store.db, {
+              projectId: item.projectId,
+              threadId: item.threadId,
+              limit: 1
+            })
+          : null
+      const evidence = thread?.messages[0]
       if (
+        !thread ||
+        thread.archived ||
         !evidence ||
+        evidence.messageId !== data.completionMessageId ||
         evidence.senderType !== 'agent' ||
         !item.agentId ||
         evidence.senderAgentId !== item.agentId ||
-        evidence.createdAt < item.createdAt
+        evidence.createdAt <
+          Number(
+            store.db
+              .prepare(
+                "SELECT at FROM woo_plan_events WHERE plan_id=? AND action IN ('created','updated') ORDER BY revision DESC LIMIT 1"
+              )
+              .get(id)?.at ?? item.updatedAt
+          ) ||
+        !data.completionQuote ||
+        !evidence.text.includes(data.completionQuote)
       )
-        throw new Error('Completion requires new evidence from the assigned agent.')
+        throw new Error(
+          'Quote the latest verified result from the assigned agent, or keep the follow-up open.'
+        )
       store.change(id, revision, 'completed', (plan) => {
         plan.status = 'completed'
         plan.lastProgress = data.progress
@@ -135,12 +150,14 @@ export async function runPatrolAction(
       })
       return { id, status: 'completed' }
     }
+    if (data.completionQuote) throw new Error('Missing completionMessageId.')
     if (data.nextCheckAt < now + 60000) throw new Error('Choose a future review time.')
     const result = store.change(id, revision, 'progress', (plan) => {
       plan.lastProgress = data.progress
       plan.lastCheckAt = now
       plan.snoozedUntil = null
-      plan.nextCheckAt = data.nextCheckAt
+      plan.nextCheckAt =
+        item.dueAt && item.dueAt > now ? Math.min(item.dueAt, data.nextCheckAt) : data.nextCheckAt
       plan.status = 'active'
       return data.progress
     })

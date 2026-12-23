@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { parseThreadLink } from '@cowoo/shared'
+import { formatThreadLink, parseThreadLink } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isProjectManager } from '../../mcp/cowoo-mcp-caller.js'
@@ -56,7 +56,10 @@ export async function handleWooReport(
   args: unknown
 ): Promise<CowooMcpToolResult> {
   if (caller.projectId === WOO_STORAGE_PROJECT_ID) return text('Woo cannot report to itself.', true)
-  if (!isProjectManager(db, caller))
+  if (
+    !isProjectManager(db, caller) ||
+    !activeReportThread(db, caller.projectId, formatThreadLink(caller.projectId, caller.threadId))
+  )
     return text('Only the project coordinator may report to Woo.', true)
   const input = ReportInput.safeParse(args)
   if (!input.success) return text('Provide threadLink, facts and impact.', true)
@@ -73,8 +76,8 @@ export async function handleWooReport(
       JSON.stringify([
         caller.projectId,
         link.threadId,
-        input.data.facts,
-        input.data.impact,
+        input.data.facts.replace(/\s+/gu, ' '),
+        input.data.impact.replace(/\s+/gu, ' '),
         ...(wooRequestId ? [wooRequestId] : [])
       ])
     )

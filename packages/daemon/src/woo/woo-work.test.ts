@@ -1,3 +1,4 @@
+import { handleWooReport } from './follow-ups/follow-up-report.js'
 import { runPatrolAction, type PatrolActions } from './planner/patrol-actions.js'
 import type { PrivateInquiryService } from './private-inquiry-service.js'
 import { PlanStore } from './planner/plan-store.js'
@@ -1130,4 +1131,77 @@ it('restricts private checks to a due linked teammate and keeps owner content ou
   expect(JSON.stringify(ask.mock.calls)).not.toContain(item.title)
   await expect(check(2)).rejects.toThrow()
   expect(ask).toHaveBeenCalledTimes(1)
+})
+
+it('keeps a commitment open when results are stale, contradicted or unquoted', async () => {
+  const { db, ref, executor, request, message } = fixture()
+  const store = new PlanStore(db, () => 200)
+  const item = store.create(
+    WooPlanCreate.parse({
+      ...ref,
+      agentId: executor.id,
+      title: 'Release',
+      description: 'Migration tests must pass',
+      kind: 'follow_up',
+      operationKey: 'release-review'
+    }),
+    'owner',
+    request.id
+  )
+  const report = (content: string, createdAt: number) =>
+    message({ senderType: 'agent', senderAgentId: executor.id, content, createdAt })
+  const close = (completionMessageId: string, completionQuote?: string) =>
+    runPatrolAction({ store } as PatrolActions, undefined, 'patrol', 'turn', 'woo_track_progress', {
+      id: item.id,
+      revision: 1,
+      progress: 'Verified',
+      nextCheckAt: 100000,
+      completionMessageId,
+      completionQuote
+    })
+  const stale = report('Tests passed', 120)
+  await expect(close(stale.id, 'Tests passed')).rejects.toThrow(/Quote/)
+  const candidate = report('Tests passed', 230)
+  await expect(close(candidate.id)).rejects.toThrow(/Quote/)
+  await expect(close(candidate.id, 'invented evidence')).rejects.toThrow(/Quote/)
+  message({ content: 'Upgrade failed', createdAt: 240 })
+  await expect(close(candidate.id, 'Tests passed')).rejects.toThrow(/Quote/)
+  expect(store.get(item.id).status).toBe('active')
+  const verified = report('Upgrade rerun passed on both fixtures', 260)
+  await expect(close(verified.id, 'passed on both fixtures')).resolves.toMatchObject({
+    status: 'completed'
+  })
+})
+
+it('collapses formatting retries and rejects direct or archived lead sources', async () => {
+  const { db, ref, alpha, request, link, message } = fixture()
+  const report = vi
+    .fn<(report: { id: string }) => Promise<'accepted'>>()
+    .mockResolvedValue('accepted')
+  const submit = (threadId: string, facts: string) =>
+    handleWooReport(
+      db,
+      { report },
+      {
+        projectId: ref.projectId,
+        threadId,
+        agentId: alpha.manager.id,
+        sourceMessageId: request.id
+      },
+      { threadLink: link, facts, impact: 'Release blocked' }
+    )
+  await submit(ref.threadId, 'Build failed')
+  await submit(ref.threadId, 'Build  failed')
+  await submit(ref.threadId, 'Build recovered')
+  expect(report.mock.calls[0]![0].id).toEqual(report.mock.calls[1]![0].id)
+  expect(report.mock.calls[2]![0].id).not.toEqual(report.mock.calls[1]![0].id)
+  expect((await submit(alpha.thread.id, 'Private')).isError).toBe(true)
+  const after = getWooWorkUpperBound(db)
+  message()
+  db.prepare("UPDATE threads SET status='archived' WHERE id=?").run(ref.threadId)
+  expect((await submit(ref.threadId, 'Archived')).isError).toBe(true)
+  expect(report).toHaveBeenCalledTimes(3)
+  expect(
+    readWooWorkChanges(db, { after, through: getWooWorkUpperBound(db), limit: 5 }).changes
+  ).toEqual([])
 })
