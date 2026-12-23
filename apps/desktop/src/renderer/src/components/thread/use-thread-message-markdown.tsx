@@ -2,7 +2,8 @@ import { parseThreadLink, structuredAgentMentions, type Agent, type Message } fr
 import { Children, isValidElement, memo, useCallback, useMemo, type ReactNode } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { isInlineCodeFilePath } from '@/components/files/message-link-target'
+import { isInlineCodeFilePath, messageLinkTarget } from '@/components/files/message-link-target'
+import { WorkspaceImage } from '@/components/files/WorkspaceImage'
 import { WorkspaceLink, linkMessageText, markdownLinkUrl } from '@/components/files/WorkspaceLink'
 import {
   CHAT_CODE_BLOCK_MAX_LINES,
@@ -83,6 +84,13 @@ export function useThreadMessageMarkdown(
       em: ({ children }) => <em>{decorate(children)}</em>,
       li: ({ children }) => <li>{decorate(children)}</li>,
       pre: userMarkdown?.pre ?? ChatCodeBlock,
+      img: ({ node: _node, src, alt, ...props }) => {
+        if (typeof src === 'string' && /^file:/i.test(src)) {
+          return <WorkspaceImage inline workspace={workspace} src={src} alt={alt} />
+        }
+
+        return src ? <img {...props} src={src} alt={alt} /> : alt
+      },
       a: ({ href, children }) => {
         if (href && parseThreadLink(href))
           return <ConversationThreadLink href={href}>{children}</ConversationThreadLink>
@@ -117,14 +125,19 @@ export function useThreadMessageMarkdown(
   }, [workspace, renderText, userMarkdown, agentsByLowerName, message.threadId])
 
   const transformUrl = useCallback(
-    (url: string, key: string) =>
-      key === 'href' &&
-      (userMarkdown?.references.has(url) ||
-        url.startsWith('cowoo-mention:') ||
-        parseThreadLink(url))
+    (url: string, key: string) => {
+      if (message.senderType === 'agent' && key === 'src' && /^file:/i.test(url)) {
+        return messageLinkTarget(url)?.kind === 'file' ? url : ''
+      }
+
+      return key === 'href' &&
+        (userMarkdown?.references.has(url) ||
+          url.startsWith('cowoo-mention:') ||
+          parseThreadLink(url))
         ? url
-        : markdownLinkUrl(url, key),
-    [userMarkdown]
+        : markdownLinkUrl(url, key)
+    },
+    [message.senderType, userMarkdown]
   )
   const renderReply = useCallback(
     (text: string, id = message.id) => {

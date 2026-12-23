@@ -62,11 +62,13 @@ export function FileUnavailable({
 
 export function WorkspaceImage({
   src,
+  inline = false,
   sourceFile,
   workspace,
   alt = ''
 }: {
   src: string
+  inline?: boolean
   sourceFile?: string
   workspace: BrowserWorkspace
   alt?: string
@@ -108,7 +110,7 @@ export function WorkspaceImage({
     }
   }, [daemon, path, projectId, threadId])
   if (failed || !target)
-    return sourceFile ? (
+    return inline || sourceFile ? (
       <span className="inline-block rounded border border-border px-2 py-1 text-xs text-muted-foreground">
         {t('files.unavailable')} {alt}
       </span>
