@@ -55,11 +55,17 @@ interface TestHarness {
   pendingHandoffs: HandoffEvent[]
   hasActiveTurn: boolean
   manager: WeixinConnectorManager
-  createManager(nowFn?: () => number): WeixinConnectorManager
+  createManager(
+    nowFn?: () => number,
+    options?: { readonly staleTokenPauseMs?: number }
+  ): WeixinConnectorManager
   cleanup(): Promise<void>
 }
 
-async function createHarness(nowFn?: () => number): Promise<TestHarness> {
+async function createHarness(
+  nowFn?: () => number,
+  options?: { readonly staleTokenPauseMs?: number }
+): Promise<TestHarness> {
   const dir = mkdtempSync(join(tmpdir(), 'cowoo-weixin-daemon-test-'))
   const paths = resolveCowooPaths(dir)
   const database = new CowooDatabase(paths.dbFile)
@@ -92,7 +98,10 @@ async function createHarness(nowFn?: () => number): Promise<TestHarness> {
     pendingHandoffs: [],
     hasActiveTurn: false,
     manager: null as unknown as WeixinConnectorManager,
-    createManager(customNow?: () => number) {
+    createManager(
+      customNow?: () => number,
+      customOptions?: { readonly staleTokenPauseMs?: number }
+    ) {
       const client = new WeixinHttpClient({ baseUrl: mock.baseUrl })
       return new WeixinConnectorManager({
         db: database.db,
@@ -102,6 +111,7 @@ async function createHarness(nowFn?: () => number): Promise<TestHarness> {
         client,
         broadcast: (ev) => events.push(ev),
         now: customNow ?? nowFn,
+        staleTokenPauseMs: customOptions?.staleTokenPauseMs ?? options?.staleTokenPauseMs,
         turnRunner: {
           sendUserMessage: (input) => {
             sentUserMessages.push(input as unknown as Record<string, unknown>)
@@ -837,5 +847,91 @@ describe('WeixinConnectorManager daemon integration', () => {
     activeHarness.manager = activeHarness.createManager(() => fakeNow)
     activeHarness.manager.start()
     await waitFor(() => activeHarness!.manager.getOverview().status === 'connected')
+  })
+
+  it('auto-recovers in-process after stale-token cooldown expires without restart', async () => {
+    activeHarness = await createHarness(undefined, { staleTokenPauseMs: 80 })
+    const { project } = activeHarness.repository.createProjectWithManager({
+      name: 'cowoo',
+      repoPaths: [],
+      defaultWorkspaceMode: 'local'
+    })
+    await connectViaQr(activeHarness)
+    await activeHarness.manager.updateSettings({ defaultProjectId: project.id })
+
+    // Prime context_token via an inbound message so outbound sendDirectReply hits sendmessage.
+    activeHarness.mock.pushInboundMessage(
+      JSON.stringify({
+        message_id: 'msg-prime-cooldown',
+        from_user_id: 'owner_mock@im.wechat',
+        context_token: 'ctx-prime-cooldown',
+        item_list: [{ type: 1, text_item: { text: 'prime context' } }]
+      })
+    )
+    await waitFor(() => activeHarness!.sentUserMessages.some((m) => m.content === 'prime context'))
+
+    activeHarness.mock.setForcedError({ endpoint: 'sendmessage', errcode: -14, errmsg: 'stale' })
+    expect(await activeHarness.manager.outbound.sendDirectReply('trigger cooldown')).toBe(false)
+    expect(activeHarness.manager.getOverview().status).toBe('paused_reauth')
+
+    activeHarness.mock.setForcedError(null)
+    await waitFor(() => activeHarness!.manager.getOverview().status === 'connected', 2_000)
+  })
+
+  it('does not leak an orphan poller when disposed or paused while token decrypt is in flight', async () => {
+    activeHarness = await createHarness()
+    await connectViaQr(activeHarness)
+    await activeHarness.manager.updateSettings({ enabled: false })
+    await new Promise((r) => setTimeout(r, 40))
+
+    const realDecrypt = activeHarness.secretStore.decrypt.bind(activeHarness.secretStore)
+    const decryptDeferred = Promise.withResolvers<string>()
+    const decryptSpy = vi
+      .spyOn(activeHarness.secretStore, 'decrypt')
+      .mockReturnValueOnce(decryptDeferred.promise)
+      .mockImplementation(realDecrypt)
+
+    const pollsBeforeDispose = activeHarness.mock.requests.filter((r) =>
+      r.url.includes('/getupdates')
+    ).length
+    const starting = activeHarness.manager.updateSettings({ enabled: true })
+    await waitFor(() => decryptSpy.mock.calls.length === 1, 1_000)
+
+    await activeHarness.manager.dispose()
+    decryptDeferred.resolve(
+      await realDecrypt(activeHarness.manager.weixinRepo.getAccount()!.tokenCiphertext)
+    )
+    await starting
+    await new Promise((r) => setTimeout(r, 150))
+
+    const pollsAfterDispose = activeHarness.mock.requests.filter((r) =>
+      r.url.includes('/getupdates')
+    ).length
+    expect(pollsAfterDispose).toBe(pollsBeforeDispose)
+
+    // Also verify pause during slow decrypt prevents starting a poller on a fresh manager.
+    activeHarness.manager = activeHarness.createManager()
+    const pauseDecryptDeferred = Promise.withResolvers<string>()
+    decryptSpy.mockReset()
+    decryptSpy.mockReturnValueOnce(pauseDecryptDeferred.promise).mockImplementation(realDecrypt)
+
+    const pollsBeforePause = activeHarness.mock.requests.filter((r) =>
+      r.url.includes('/getupdates')
+    ).length
+    activeHarness.manager.start()
+    await waitFor(() => decryptSpy.mock.calls.length === 1, 1_000)
+
+    await activeHarness.manager.triggerStaleTokenPause()
+    pauseDecryptDeferred.resolve(
+      await realDecrypt(activeHarness.manager.weixinRepo.getAccount()!.tokenCiphertext)
+    )
+    await new Promise((r) => setTimeout(r, 150))
+
+    expect(activeHarness.manager.getOverview().status).toBe('paused_reauth')
+    const pollsAfterPause = activeHarness.mock.requests.filter((r) =>
+      r.url.includes('/getupdates')
+    ).length
+    expect(pollsAfterPause).toBe(pollsBeforePause)
+    decryptSpy.mockRestore()
   })
 })
