@@ -1,4 +1,4 @@
-import type { Message, PrivateInquiryRecord, PrivateInquirySummary } from '@cowoo/shared'
+import type { PrivateInquiryRecord, PrivateInquirySummary } from '@cowoo/shared'
 import { WOO_THREAD_ID, formatThreadLink } from '@cowoo/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,9 +13,9 @@ import {
 } from '@/components/ui/dialog'
 import { daemonFetch } from '@/lib/daemon-client'
 import { composerDraftKey } from '@/state/composer-drafts'
-import { setComposerQuote, quoteMessage } from '@/state/composer-quotes'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { runCancelInquiry, runReplyAboutInquiry } from './woo-private-inquiry-actions'
 
 const draftKey = composerDraftKey('', WOO_THREAD_ID)
 
@@ -24,6 +24,7 @@ export function WooPrivateInquiries() {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const [items, setItems] = useState<PrivateInquirySummary[]>([])
   const [record, setRecord] = useState<PrivateInquiryRecord>()
+  const [busy, setBusy] = useState(false)
   const lastReply = useThreadMessagesStore(
     (s) =>
       s.messagesByThread[WOO_THREAD_ID]?.findLast(
@@ -35,6 +36,9 @@ export function WooPrivateInquiries() {
   )?.requestMessageId
 
   const mountedRef = useRef(true)
+  const activeIdRef = useRef<string | undefined>(undefined)
+  activeIdRef.current = record?.coordinationId
+  const busyRef = useRef(false)
   const refreshSeqRef = useRef(0)
   const openSeqRef = useRef(0)
   useEffect(() => {
@@ -84,38 +88,35 @@ export function WooPrivateInquiries() {
       .catch(() => undefined)
   }
 
-  // Replies go only to Woo: quote the original request in the Woo composer.
-  const replyAboutThis = async () => {
-    if (!daemon || !requestId || !record) return
-    const activeId = record.coordinationId
-    try {
-      const { message } = await daemonFetch<{ message: Message }>(
-        daemon,
-        `/api/woo/messages/${requestId}`
-      )
-      setComposerQuote(draftKey, quoteMessage(message))
-      if (mountedRef.current) {
-        setRecord((current) => (current?.coordinationId === activeId ? undefined : current))
-      }
-    } catch {
-      // Leave dialog open on transient daemon errors.
-    }
+  const closeIfActive = (expectedId: string) => {
+    setRecord((current) => (current?.coordinationId === expectedId ? undefined : current))
   }
 
-  const cancel = async () => {
-    if (!daemon || !record) return
-    const activeId = record.coordinationId
-    try {
-      await daemonFetch(daemon, `/api/woo/private-inquiries/${activeId}/cancel`, {
-        method: 'POST'
-      })
-      if (!mountedRef.current) return
-      setRecord((current) => (current?.coordinationId === activeId ? undefined : current))
-      refresh()
-    } catch {
-      // Leave dialog open on transient daemon errors.
-    }
-  }
+  // Replies go only to Woo: quote the original request in the Woo composer.
+  const replyAboutThis = () =>
+    runReplyAboutInquiry({
+      daemon,
+      activeId: record?.coordinationId,
+      requestId,
+      draftKey,
+      mountedRef,
+      activeIdRef,
+      busyRef,
+      setBusy,
+      closeIfActive
+    })
+
+  const cancel = () =>
+    runCancelInquiry({
+      daemon,
+      activeId: record?.coordinationId,
+      mountedRef,
+      activeIdRef,
+      busyRef,
+      setBusy,
+      closeIfActive,
+      refresh
+    })
 
   return (
     <div className="flex min-h-0 flex-col gap-1 overflow-y-auto p-3 pt-0">
@@ -141,6 +142,7 @@ export function WooPrivateInquiries() {
         onOpenChange={(next) => {
           if (!next) {
             openSeqRef.current += 1
+            activeIdRef.current = undefined
             setRecord(undefined)
           }
         }}
@@ -188,12 +190,12 @@ export function WooPrivateInquiries() {
           </ol>
           <div className="flex justify-end gap-2">
             {record?.state === 'active' && (
-              <Button variant="outline" onClick={() => void cancel()}>
+              <Button variant="outline" disabled={busy} onClick={() => void cancel()}>
                 {t('woo.inquiries.cancel', 'Cancel inquiry')}
               </Button>
             )}
             {requestId && (
-              <Button onClick={() => void replyAboutThis()}>
+              <Button disabled={busy} onClick={() => void replyAboutThis()}>
                 {t('woo.inquiries.reply', 'Reply about this')}
               </Button>
             )}
