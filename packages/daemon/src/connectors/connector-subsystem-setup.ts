@@ -36,7 +36,20 @@ export function createConnectorSubsystems(deps: {
     weixinManager,
     registerRoutes(app) {
       registerWeixinConnectorRoutes(app, weixinManager)
-      registerConnectorRoutes(app, connectorManager, weixinManager)
+      registerConnectorRoutes(app, connectorManager, weixinManager, {
+        db: deps.db,
+        repository: deps.repository,
+        requestConnectorApproval: ({ caller, title, action, detail, options }) =>
+          deps.turnRunner.requestLocalApproval({
+            threadId: caller.threadId,
+            messageId: caller.sourceMessageId,
+            agentId: caller.agentId,
+            title,
+            action,
+            ...(detail !== undefined ? { detail } : {}),
+            ...(options ? { options } : {})
+          })
+      })
     },
     handleDaemonEvent(event) {
       connectorManager.handleDaemonEvent(event)

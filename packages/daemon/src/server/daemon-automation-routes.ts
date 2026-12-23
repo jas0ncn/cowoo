@@ -4,9 +4,23 @@ import {
   type DaemonWsEvent
 } from '@cowoo/shared'
 import type { Hono } from 'hono'
+import {
+  resolveAutomationCreateRunContext,
+  resolveAutomationUpdateRunContext
+} from '../automations/automation-run-context.js'
 import type { AutomationScheduler } from '../automations/automation-scheduler.js'
 import type { AutomationStore } from '../automations/automation-store.js'
 import { readJsonBody } from './daemon-route-helpers.js'
+
+function resolveAutomationThreadId(
+  threadId: string | null | undefined,
+  callerThreadId: string
+): string | null | undefined {
+  if (threadId === 'current') {
+    return callerThreadId
+  }
+  return threadId
+}
 
 export function registerAutomationRoutes(
   app: Hono,
@@ -41,7 +55,18 @@ export function registerAutomationRoutes(
     )
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      const automation = store.create(parsed.data)
+      const caller = principal?.kind === 'agent_turn' ? principal.grant.caller : null
+      const automation = caller
+        ? store.create({
+            ...parsed.data,
+            ...resolveAutomationCreateRunContext(
+              parsed.data.runContext,
+              resolveAutomationThreadId(parsed.data.threadId, caller.threadId),
+              caller.threadId
+            ),
+            createdBy: 'agent' as const
+          })
+        : store.create(parsed.data)
       broadcast({ kind: 'automation_updated', automation })
       return c.json({ automation }, 201)
     } catch (error) {
@@ -52,18 +77,31 @@ export function registerAutomationRoutes(
   app.patch('/api/automations/:automationId', async (c) => {
     const automationId = c.req.param('automationId')
     const principal = c.get('principal')
-    if (principal?.kind === 'agent_turn') {
-      const existing = store.get(automationId)
-      if (!existing || existing.projectId !== principal.grant.caller.projectId) {
-        return c.json({ error: 'Automation not found' }, 404)
-      }
+    const existing = store.get(automationId)
+    if (
+      principal?.kind === 'agent_turn' &&
+      (!existing || existing.projectId !== principal.grant.caller.projectId)
+    ) {
+      return c.json({ error: 'Automation not found' }, 404)
     }
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
     const parsed = UpdateAutomationInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      const automation = store.update(automationId, parsed.data)
+      const caller = principal?.kind === 'agent_turn' ? principal.grant.caller : null
+      const automation =
+        caller && existing
+          ? store.update(automationId, {
+              ...parsed.data,
+              ...resolveAutomationUpdateRunContext(
+                existing,
+                parsed.data.runContext,
+                resolveAutomationThreadId(parsed.data.threadId, caller.threadId),
+                caller.threadId
+              )
+            })
+          : store.update(automationId, parsed.data)
       if (!automation) return c.json({ error: 'Automation not found' }, 404)
       broadcast({ kind: 'automation_updated', automation })
       return c.json({ automation })
