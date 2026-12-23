@@ -18,8 +18,10 @@ function setup(
   const storage = new InMemoryFollowUpStateStorage()
   const reviews: string[][] = []
   const sent: string[] = []
+  const received: string[][] = []
   const reviewer: PatrolReviewer = {
     async review(input) {
+      received.push(input.reports.map((r) => r.id))
       reviews.push(input.dueItems.map((i) => i.id))
       for (const i of input.dueItems)
         if (await input.claimAction(`nudge:${i.dueKey}`)) sent.push(i.id)
@@ -51,7 +53,7 @@ function setup(
     reviewer,
     now: () => clock.t
   })
-  return { clock, patrol, reviews, sent, storage, reads, seq }
+  return { clock, patrol, reviews, received, sent, storage, reads, seq }
 }
 
 describe('FollowUpPatrol', () => {
@@ -286,4 +288,25 @@ it('keeps a recovered observation cursor when the next batch is due in the same 
   await patrol.tick()
   expect(seen).toEqual(['5', '5', '10'])
   expect((await storage.load())?.learningRetry).toBeUndefined()
+})
+
+it('drains a burst of lead reports in bounded batches without losing pending sources', async () => {
+  const t = setup()
+  for (let i = 0; i < 25; i++) {
+    const id = String(i + 100)
+    await t.patrol.report({
+      id,
+      projectId: id,
+      threadLink: 'thread/' + id,
+      facts: 'blocked',
+      impact: 'release'
+    })
+  }
+  for (let i = 0; i < 3; i++) {
+    await t.patrol.tick()
+    expect(await t.patrol.tick()).toBeNull()
+    t.clock.t += 600000
+  }
+  expect(t.received.map((ids) => ids.length)).toEqual([12, 12, 1])
+  expect(new Set(t.received.flat()).size).toBe(25)
 })

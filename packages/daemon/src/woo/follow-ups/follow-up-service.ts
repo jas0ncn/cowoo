@@ -1,3 +1,4 @@
+import { reportEvidence } from './report-evidence.js'
 import { activeReportThread } from './follow-up-report.js'
 import { MemoryStore } from '../../memory/memory-store.js'
 import { CandidateObservations } from '../candidate-observations.js'
@@ -78,15 +79,22 @@ export class FollowUpService {
       isReportCurrent,
       reviewer: createPatrolReviewer(
         deps.runner,
-        (input) => ({
-          linked: deps.followUps.linkedTo(
-            [...new Set([...input.changes, ...input.reports].map((x) => x.projectId))],
-            input.now
-          ),
-          ...input,
-          reports: input.reports.filter(isReportCurrent),
-          changes: input.changes.filter(({ ref }) => !isWooWorkReportSuperseded(deps.db, ref))
-        }),
+        (input) => {
+          const reports = input.reports.filter(isReportCurrent)
+          const changes = input.changes.filter(
+            ({ ref }) => !isWooWorkReportSuperseded(deps.db, ref)
+          )
+          return {
+            ...input,
+            reports,
+            changes,
+            sources: reportEvidence(deps.db, reports),
+            linked: deps.followUps.linkedTo(
+              [...new Set([...changes, ...reports].map((x) => x.projectId))],
+              input.now
+            )
+          }
+        },
         (items) => {
           for (const due of items) {
             const item = deps.followUps.get(due.id)

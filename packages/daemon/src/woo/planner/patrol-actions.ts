@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { PlanStore } from './plan-store.js'
 import type { FollowUpPatrol } from '../follow-ups/follow-up-patrol.js'
 import type { PrivateInquiryService } from '../private-inquiry-service.js'
-import { getWooWorkReplacement } from '../woo-work-goals.js'
+import { currentWorkEvidence, getWooWorkReplacement } from '../woo-work-goals.js'
 import { readWooDispatchReceipt } from '../woo-work-dispatch.js'
 import { getWooDispatchTarget, readWooThreadEvidence } from '../woo-work.js'
 import type { WooRole } from '../woo-access.js'
@@ -124,6 +124,7 @@ export async function runPatrolAction(
         !thread ||
         thread.archived ||
         !evidence ||
+        !currentWorkEvidence(store.db, evidence) ||
         evidence.messageId !== data.completionMessageId ||
         evidence.senderType !== 'agent' ||
         !item.agentId ||

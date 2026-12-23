@@ -3,7 +3,10 @@ import { computeNextCronRun } from '../../automations/cron-schedule.js'
 import type { FollowUpItem } from './follow-up-adapters.js'
 import {
   MAX_RUN_HISTORY,
+  MAX_REPORTS_PER_REVIEW,
   emptyFollowUpState,
+  type WorkChange,
+  type WorkChangeReader,
   type FollowUpRange,
   type FollowUpReport,
   type FollowUpRunRecord,
@@ -28,7 +31,6 @@ export interface PatrolSettings {
   readonly schedule: string
 }
 
-import type { WorkChange, WorkChangeReader } from './follow-up-state.js'
 export type { WorkChange, WorkChangeReader }
 
 export interface PatrolReviewInput {
@@ -271,7 +273,7 @@ export class FollowUpPatrol {
     const batch = state.batch ?? {
       notificationId: randomUUID(),
       dueKeys: due.map((item) => item.dueKey!),
-      reportIds: pendingReports.map((report) => report.id)
+      reportIds: pendingReports.slice(0, MAX_REPORTS_PER_REVIEW).map((report) => report.id)
     }
     due = due.filter((item) => batch.dueKeys.includes(item.dueKey!))
     pendingReports = pendingReports.filter((report) => batch.reportIds.includes(report.id))

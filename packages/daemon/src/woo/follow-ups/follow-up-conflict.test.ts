@@ -9,7 +9,7 @@ import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
 import { resolveCowooPaths } from '../../paths/cowoo-paths.js'
 import { PlanStore } from '../planner/plan-store.js'
-import { WooPlanCreate } from '@cowoo/shared'
+import { WooPlanCreate, formatThreadLink } from '@cowoo/shared'
 
 import { FollowUpService } from './follow-up-service.js'
 import { InMemoryFollowUpStateStorage } from './follow-up-state.js'
@@ -175,4 +175,38 @@ describe('C11 end-to-end regressions (simulated engine, isolated data)', () => {
     expect(t.prompts).toHaveLength(1)
     t.database.close()
   })
+})
+
+it('rechecks both sides of a delayed dependency once after sleep without replaying old work', async () => {
+  const t = await setup()
+  try {
+    await t.service.patrol.tick()
+    t.say(t.a, 'Website needs a signed build.')
+    t.say(t.b, 'Build uploaded. Signing still pending.')
+    t.clock.t += 86400000
+    await t.service.patrol.tick()
+    expect(t.prompts).toHaveLength(1)
+    const reports = [t.a, t.b].map((x) => ({
+      id: x.project.id,
+      threadLink: formatThreadLink(x.project.id, x.thread.id),
+      projectId: x.project.id,
+      facts: 'Signing is pending',
+      impact: 'Download unavailable'
+    }))
+    for (const report of reports) expect(await t.service.patrol.report(report)).toBe('accepted')
+    t.clock.t += 3 * 86400000
+    await t.service.patrol.tick()
+    const payload = JSON.parse(t.prompts[1]!.split('\n\n').at(-1)!)
+    expect(payload.changedWork).toEqual([])
+    expect(payload.reportSources.map((s: { link: string }) => s.link).toSorted()).toEqual(
+      reports.map((r) => r.threadLink).toSorted()
+    )
+    expect(JSON.stringify(payload.reportSources)).toContain('Build uploaded')
+    for (const report of reports) expect(await t.service.patrol.report(report)).toBe('duplicate')
+    t.clock.t += 86400000
+    expect((await t.service.patrol.tick())?.outcome).toBe('skipped_no_work')
+    expect(t.prompts).toHaveLength(2)
+  } finally {
+    t.database.close()
+  }
 })

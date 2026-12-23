@@ -7,6 +7,8 @@ export interface FollowUpRange {
   readonly through: number
 }
 
+export const MAX_REPORTS_PER_REVIEW = 12
+
 export interface FollowUpReport {
   readonly id: string
   readonly projectId: string

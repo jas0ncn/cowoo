@@ -1,3 +1,4 @@
+import { currentWorkEvidence } from '../woo-work-goals.js'
 import { activePlanScope } from './plan-scope.js'
 import { randomUUID } from 'node:crypto'
 import type { DaemonWsEvent, Message, WooPlan } from '@cowoo/shared'
@@ -30,7 +31,7 @@ export function briefingPreview(store: PlanStore, item: WooPlan) {
       status: evidence?.status,
       link: row.link,
       messages: evidence?.messages
-        .filter((m) => m.createdAt >= since)
+        .filter((m) => m.createdAt >= since && currentWorkEvidence(store.db, m))
         .map((m) => ({ at: m.createdAt, text: m.text.slice(0, 400) }))
     }
   })

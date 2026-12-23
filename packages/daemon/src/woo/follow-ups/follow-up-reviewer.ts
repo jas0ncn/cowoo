@@ -1,3 +1,4 @@
+import type { reportEvidence } from './report-evidence.js'
 import type { WooPlan } from '@cowoo/shared'
 import type { PatrolReviewer, PatrolReviewInput } from './follow-up-patrol.js'
 
@@ -19,7 +20,11 @@ export interface PatrolTurnRunner {
 }
 
 /** All inputs are data from project records; the prompt says so and grants no new authority. */
-export function buildPatrolPrompt(input: PatrolReviewInput & { linked?: WooPlan[] }): string {
+type ReviewContext = PatrolReviewInput & {
+  linked?: WooPlan[]
+  sources?: ReturnType<typeof reportEvidence>
+}
+export function buildPatrolPrompt(input: ReviewContext): string {
   const changes = input.changes.map((c) => {
     const d = (c.detail ?? {}) as Record<string, unknown>
     return {
@@ -40,8 +45,10 @@ export function buildPatrolPrompt(input: PatrolReviewInput & { linked?: WooPlan[
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     dueItems: input.dueItems,
     linked: input.linked,
+    reportSources: input.sources,
     reports: input.reports.map((r) => ({
       id: r.id,
+      receivedAt: r.receivedAt,
       project: r.projectId,
       link: r.threadLink,
       facts: r.facts,
@@ -55,7 +62,7 @@ export function buildPatrolPrompt(input: PatrolReviewInput & { linked?: WooPlan[
       ? 'Quiet mode. Only follow explicit owner commitments or a verified material risk. Do not propose new work.'
       : 'Surface a cross-project connection only when supported by independent task evidence and actionable now. Cite both sources, explain the impact and suggest a reversible next step. Never disclose one project to another.',
     'Compare the evidence with due and linked follow-ups. Use cowoo follow-up progress --stdin with id, revision, progress and a future nextCheckAt. For completion read the latest task evidence. Require a verified result for every acceptance condition in the description. Provide completionMessageId and a short verbatim completionQuote from the latest assigned agent message. A claim of completion alone is insufficient. If results are missing, contradicted or failing, keep the item open and record the gap. For a due owner-linked item with stale evidence, use cowoo follow-up inquire --stdin to privately check with its assigned agent. Never send a public reminder. Use cowoo follow-up observe --stdin only for a new durable task risk. Keep silent observations private. Use cowoo woo list <domain> <verb> for fields.',
-    'Make progress quietly first. Check whether later evidence resolves a report. Merge related risks into one decision with a recommended option, consequence of waiting and source link. Do not repeat a question the owner has already seen unless the deadline, impact or available options changed. If no decision is needed, record progress without a notification.',
+    'Make progress quietly first. Compare reportSources with the reported facts and times. Check whether later evidence resolves a report. Missing or sampled context is not proof of a blocker. Verify before escalating. Merge related risks into one decision with a recommended option, consequence of waiting and source link. Do not repeat a question the owner has already seen unless the deadline, impact or available options changed. If no decision is needed, record progress without a notification.',
     'Do not nag an item whose reply deadline has not passed. Notify the owner with cowoo woo notify --stdin only for a major risk or when the owner must decide; ordinary progress needs no message.',
     'You cannot dispatch work in this turn. If an item needs another owner, say so in the update for the owner.',
     JSON.stringify(payload)
@@ -64,7 +71,7 @@ export function buildPatrolPrompt(input: PatrolReviewInput & { linked?: WooPlan[
 
 export function createPatrolReviewer(
   runner: PatrolTurnRunner,
-  current: (input: PatrolReviewInput) => PatrolReviewInput = (input) => input,
+  current: (input: PatrolReviewInput) => ReviewContext = (input) => input,
   afterReview?: (items: PatrolReviewInput['dueItems']) => void
 ): PatrolReviewer {
   return {

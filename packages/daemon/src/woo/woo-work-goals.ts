@@ -1,3 +1,4 @@
+import { WOO_AGENT_ID } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { wooWorkOperation } from './woo-work-operation.js'
 
@@ -54,4 +55,12 @@ export function getWooWorkReportRequest(db: DatabaseSync, messageId: string): st
 export function isWooWorkReportSuperseded(db: DatabaseSync, messageId: string): boolean {
   const request = getWooWorkReportRequest(db, messageId)
   return request !== null && getWooWorkReplacement(db, request) !== null
+}
+
+// A dispatch is an instruction, never evidence that the work was performed.
+export function currentWorkEvidence(
+  db: DatabaseSync,
+  message: { senderAgentId: string | null; messageId: string }
+) {
+  return message.senderAgentId !== WOO_AGENT_ID && !isWooWorkReportSuperseded(db, message.messageId)
 }

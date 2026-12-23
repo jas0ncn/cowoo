@@ -984,3 +984,9 @@ Recurring briefings skip empty subsequent occurrences unless delivery is set to
 always. The schedule still advances. A project filter applies before the
 follow-up limit. Snoozed, silent and archived work is excluded. The private
 briefing may suggest a connection between projects only with two cited threads.
+
+Each new patrol batch freezes up to twelve Lead reports. Remaining reports
+stay pending for later reviews. For delayed reports, the daemon rechecks the
+linked tasks and includes up to two recent messages per distinct visible task
+in the private review, independently of the incremental journal checkpoint.
+This lookup neither advances the checkpoint nor sends messages to projects.
