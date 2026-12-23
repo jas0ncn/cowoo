@@ -62,6 +62,7 @@ function policy() {
     now: () => 100
   } as const
 }
+let approvals: string[]
 beforeEach(async () => {
   f = memoryFixture()
   const { db } = f
@@ -80,7 +81,14 @@ beforeEach(async () => {
   signal = new AbortController()
   credentials = new TurnCredentials()
   configureDaemonMiddleware(app, master, credentials)
-  setupCliPolicyAndContext(app, { db })
+  approvals = []
+  setupCliPolicyAndContext(app, {
+    db,
+    requestLocalApproval: async ({ action }) => {
+      approvals.push(action)
+      return 'allow_once'
+    }
+  })
   registerMemoryRoutes(app, { db, memoryStore, repository, memories: f.store, broadcast: () => {} })
 })
 afterEach(() => {
@@ -474,4 +482,31 @@ it('rejects restoring archived topics from agent_turn, avoids partial identity w
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+it('only prompts for eligible owner facts while preserving ask-mode approval', async () => {
+  const user = credentials.issue(woo, false, signal.signal, { permissionMode: 'ask' })
+  const learn = { draft, operationId: 'learn' }
+  const message = f.db.prepare("UPDATE messages SET content=? WHERE id='request'")
+  message.run('Check tomorrow. Also remember I enjoy tea.')
+  await api(user, 'memories', { operationId: 'invalid' }, 400)
+  for (const operationId of ['a', 'b']) {
+    expect(await api(user, 'memories', { ...learn, operationId })).toMatchObject({
+      status: 'ignored',
+      reason: 'unsupported_or_temporary'
+    })
+  }
+  const { preferences, revision } = readWooPreferences(f.db)
+  await api(
+    user,
+    'profile',
+    { preferences: { ...preferences, tone: 'direct' }, revision, operationId: 'fallback' },
+    403,
+    'PUT'
+  )
+  expect(approvals).toEqual([])
+  expect(f.db.prepare('SELECT count(*) AS n FROM memories').get()).toEqual({ n: 0 })
+  message.run('Remember I enjoy tea')
+  expect(await api(user, 'memories', learn)).toMatchObject({ status: 'recorded' })
+  expect(approvals).toEqual(['memory.learn'])
 })

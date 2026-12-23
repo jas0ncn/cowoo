@@ -31,6 +31,29 @@ const titleFor = (text: string) => Array.from(text.trim()).slice(0, 100).join(''
 export const ownerFactKey = (content: string) => digest('owner-fact', normalizeFact(content))
 const clearProfileField = /^(?:name|workStyle|temperament|replyFormat|tone|about)$/i
 
+export function inspectWooLearning(db: DatabaseSync, responseId: string, body: unknown) {
+  const { draft, messageIds, operationId } = MemoryLearnSchema.parse(body)
+  const current = ownerRequest(db, responseId)
+  const content = draft.content.trim()
+  if (
+    draft.projectId ||
+    draft.pinned ||
+    draft.form !== 'fact' ||
+    content.length > 2000 ||
+    unsafeMemory(draft.title)
+  )
+    return ignored('invalid_fact')
+  if (
+    profileIntent(current.text) ||
+    profileIntent(content) ||
+    clearProfileField.test(draft.key ?? '')
+  )
+    return ignored('use_profile')
+  const intent = learningIntent(current.text, content)
+  if (intent === 'reject') return ignored('unsupported_or_temporary')
+  return { draft, messageIds, operationId, current, content, intent }
+}
+
 export class WooMemoryLearning {
   private undoState?: {
     id: string
@@ -51,25 +74,9 @@ export class WooMemoryLearning {
     return this.store.explain(woo, id)
   }
   learn(responseId: string, body: unknown) {
-    const { draft, messageIds, operationId } = MemoryLearnSchema.parse(body)
-    const current = ownerRequest(this.db, responseId)
-    const content = draft.content.trim()
-    if (
-      draft.projectId ||
-      draft.pinned ||
-      draft.form !== 'fact' ||
-      content.length > 2000 ||
-      unsafeMemory(draft.title)
-    )
-      return ignored('invalid_fact')
-    if (
-      profileIntent(current.text) ||
-      profileIntent(content) ||
-      clearProfileField.test(draft.key ?? '')
-    )
-      return ignored('use_profile')
-    const intent = learningIntent(current.text, content)
-    if (intent === 'reject') return ignored('unsupported_or_temporary')
+    const request = inspectWooLearning(this.db, responseId, body)
+    if ('status' in request) return request
+    const { draft, messageIds, operationId, current, content, intent } = request
     const evidence = this.evidence(current, content, messageIds)
     if (intent === 'candidate') {
       if (
