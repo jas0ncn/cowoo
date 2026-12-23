@@ -1,6 +1,6 @@
 # Cowoo CLI & Isomorphic First-Class REST Architecture Design
 
-> **Status**: Implemented (Phases 1–3 complete on `feat/cowoo-cli`; Desktop UI button for `/api/settings/cli/install` can be wired in a follow-up PR)
+> **Status**: Implemented; the agent CLI gap list in §4.3 remains (Desktop UI button for `/api/settings/cli/install` can be wired in a follow-up PR)
 > **Target Stage**: Phase 1 — Agent-Turn Token Reduction & First-Class REST Convergence
 > **Base Commit**: `main` (`2cd5bbc4`)
 
@@ -195,19 +195,19 @@ Every capability below is categorized against `main` as:
 | **Session** | `[New]` | `GET /api/threads/:threadId/session-context` | `cowoo session read <ref>` | Reads authorized referenced session (`?sessionRef=&mode=&startTurn=&limit=&includeToolOutput=`). |
 | **Session** | `[New]` | `GET /api/threads/:threadId/session-context/search` | `cowoo session search <ref> <query>` | Searches authorized referenced session (`?sessionRef=&query=&limit=`). |
 | **Automation** | `[Reuse]` | `GET /api/automations` | `cowoo automation list` | `agent_turn` defaults to `caller.projectId` unless `--all-projects` is passed. |
-| **Automation** | `[Extend]` | `POST /api/automations` | `cowoo automation create` | Enforce `caller.projectId` ownership, `fixed_thread` binding validation, and block `collaborator`. |
-| **Automation** | `[Extend]` | `PATCH /api/automations/:automationId` | `cowoo automation update <id>` | Enforce project scoping and rebind rules for `agent_turn`; block `collaborator`. |
+| **Automation** | `[Extend]` | `POST /api/automations` | _Not implemented_ | Enforce `caller.projectId` ownership, `fixed_thread` binding validation, and block `collaborator`. |
+| **Automation** | `[Extend]` | `PATCH /api/automations/:automationId` | _Not implemented_ | Enforce project scoping and rebind rules for `agent_turn`; block `collaborator`. |
 | **Automation** | `[Extend]` | `DELETE /api/automations/:automationId` | `cowoo automation delete <id>` | Enforce project scoping for `agent_turn`; block `collaborator`. |
 | **Automation** | `[Reuse]` | `POST /api/automations/:automationId/run` | `cowoo automation run <id>` | Operator or authorized non-collaborator trigger (`master` or project-scoped `agent_turn`). |
 | **Connector** | `[Reuse]` | `GET /api/connectors` | `cowoo connector list` | Read-only summary; never returns secrets. |
 | **Connector** | `[New]` | `GET /api/connectors/:provider/setup-guide` | `cowoo connector guide` | Returns provider setup instructions, permissions, and Batch Import JSON. |
-| **Connector** | `[Extend]` | `POST /api/connectors/:provider/auth-sessions` | `cowoo connector configure-bot` | `agent_turn` requires local (non-remote) active human turn + `requestLocalApproval`, opening QR card without `app_secret`. |
-| **Connector** | `[Extend]` | `POST /api/connectors/:provider/pairing` | `cowoo connector pair` | `agent_turn` requires local active human turn + `requestLocalApproval`. |
-| **Connector** | `[Extend]` | `POST /api/connectors/:provider/projects/:projectId/connect` | `cowoo connector connect-project` | Coordinator + local active human turn + `requestLocalApproval` for `agent_turn`. |
-| **Connector** | `[Extend]` | `POST /api/connectors/:provider/threads/:threadId/connect` | `cowoo connector connect-thread` | Local active human turn + `requestLocalApproval` for `agent_turn`. |
-| **Connector** | `[Extend]` | `PATCH /api/connectors/bindings/:bindingId`, `DELETE /api/connectors/bindings/:bindingId` | `cowoo connector manage` | Supports pause/resume/disconnect with project scoping + local approval for `agent_turn`. |
+| **Connector** | `[Extend]` | `POST /api/connectors/:provider/auth-sessions` | _Not implemented_ | `agent_turn` requires local (non-remote) active human turn + `requestLocalApproval`, opening QR card without `app_secret`. |
+| **Connector** | `[Extend]` | `POST /api/connectors/:provider/pairing` | _Not implemented_ | `agent_turn` requires local active human turn + `requestLocalApproval`. |
+| **Connector** | `[Extend]` | `POST /api/connectors/:provider/projects/:projectId/connect` | _Not implemented_ | Coordinator + local active human turn + `requestLocalApproval` for `agent_turn`. |
+| **Connector** | `[Extend]` | `POST /api/connectors/:provider/threads/:threadId/connect` | _Not implemented_ | Local active human turn + `requestLocalApproval` for `agent_turn`. |
+| **Connector** | `[Extend]` | `PATCH /api/connectors/bindings/:bindingId`, `DELETE /api/connectors/bindings/:bindingId` | _Not implemented_ | Supports pause/resume/disconnect with project scoping + local approval for `agent_turn`. |
 | **Channel** | `[New]` | `GET /api/threads/:threadId/channel-history` | `cowoo channel history` | Native group turns with `origin.nativeGroupBotId` only. |
-| **Channel** | `[New]` | `GET /api/threads/:threadId/channel-history/messages/:messageId` | `cowoo channel message <id>` | Native group turns with `origin.nativeGroupBotId` only. |
+| **Channel** | `[New]` | `GET /api/threads/:threadId/channel-history/messages/:messageId` | _Not implemented_ | Native group turns with `origin.nativeGroupBotId` only. |
 | **Channel** | `[New]` | `GET /api/threads/:threadId/channel-history/search` | `cowoo channel search <query>` | Native group turns with `origin.nativeGroupBotId` only. |
 | **Browser** | `[New]` | `GET /api/browser/tabs` | `cowoo browser tabs` | Dispatches via `BrowserCommandBridge`; blocked if `!principal.browserEnabled` or `collaborator`. |
 | **Browser** | `[New]` | `POST /api/browser/open` | `cowoo browser open <url>` | Enforces `resolveBrowserSitePermission` + `requestLocalApproval` for `agent_turn`. |
@@ -225,6 +225,16 @@ Adding future capabilities (for example, Chief Agent workflows or new project su
 3. Registering a subcommand spec in `packages/cli/src/commands/`.
 
 **Zero new MCP tools are added.** Both Shell CLI users and sandboxed MCP-bridged agents immediately gain the new command via `cowoo <domain> --help`.
+
+### 4.3 Known CLI Gaps (REST routes exist, CLI commands missing)
+
+The default-deny `agent_turn` route allowlist and the first-class REST routes exist for the following capabilities, but `packages/cli` has no matching command yet:
+
+- **Automations**: `POST /api/automations` (`automation.create`) and `PATCH /api/automations/:automationId` (`automation.update`). Only `cowoo automation list`, `delete`, and `run` exist. The REST create route also lacks the former MCP tool defaults: `fixed_thread` requires an explicit `threadId`, and `agentId` must be supplied explicitly.
+- **Connectors**: `POST /api/connectors/:provider/auth-sessions` (`connector.configure_bot`), `POST /api/connectors/:provider/pairing` (`connector.pair`), `POST /api/connectors/:provider/projects/:projectId/connect` (`connector.connect_project`), `POST /api/connectors/:provider/threads/:threadId/connect` (`connector.connect_thread`), and `PATCH`/`DELETE /api/connectors/bindings/:bindingId` (`connector.manage_binding`, `connector.disconnect_binding`). Only `cowoo connector list` and `cowoo connector guide` exist.
+- **Native group history**: `GET /api/threads/:threadId/channel-history/messages/:messageId` (`channel.message`). Only `cowoo channel history` and `cowoo channel search` exist.
+
+Because the O(1) MCP shim exposes only `send_message` and `cowoo`, agents cannot reach these routes until their CLI commands are added.
 
 ---
 
@@ -342,5 +352,5 @@ Replace verbose per-tool MCP instructions in `packages/daemon/src/coordinator/tu
 - **Principal & Scope Isolation**: Spoofed `:projectId` / `:threadId` / `:agentId` under `agent_turn` returns `403`; `COWOO_TURN_TOKEN` never falls back to `daemon.json`; the active grant auto-revokes on `AbortSignal`.
 - **Hidden Feishu Thread Guard**: `master` receives `404` on `/api/threads/:threadId/*`; scoped `agent_turn` can call allowlisted routes (`/publications`, `/channel-history/*`, `/attachments/*`) and gets `403` on blocked routes (`/worktrees`, `/discussions/*`, `PATCH /api/threads/:threadId`).
 - **Trust-Tier & `ask` Approval Parity**: `collaborator` gets `403` on mutating endpoints; `ask` mode triggers `requestLocalApproval` server-side for mutating endpoints except `POST /api/threads/:threadId/publications`.
-- **Domain Parity**: Idempotency via `Idempotency-Key`, atomic `close_discussion`, `withAssetMutation` + `recordHotPathAssetRevision` on memory/growth writes, attachment 32 KB / 16 KB byte caps, and remote-origin block on sensitive connector mutations.
+- **Domain Parity**: Idempotency via `Idempotency-Key`, atomic `cowoo discussion close`, `withAssetMutation` + `recordHotPathAssetRevision` on memory/growth writes, attachment 32 KB / 16 KB byte caps, and remote-origin block on sensitive connector mutations.
 - **CLI & MCP Parity**: Same `args` / `stdin` executed via CLI binary and via MCP `cowoo({ args, stdin })` produce identical HTTP requests, exit codes, and outputs.
