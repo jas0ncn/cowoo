@@ -53,7 +53,7 @@ function setup(
     reviewer,
     now: () => clock.t
   })
-  return { clock, patrol, reviews, received, sent, storage, reads, seq }
+  return { clock, patrol, reviewer, reviews, received, sent, storage, reads, seq }
 }
 
 describe('FollowUpPatrol', () => {
@@ -123,6 +123,21 @@ describe('FollowUpPatrol', () => {
     t.clock.t = local(2026, 3, 2, 12, 10)
     await t.patrol.tick()
     expect(sent).toEqual(['x', 'x'])
+  })
+
+  it('waits a full backoff after a slow engine failure, even with a queued heartbeat', async () => {
+    const t = setup({ due: 1 })
+    let calls = 0
+    t.reviewer.review = async () => {
+      calls++
+      t.clock.t += 12 * 60_000
+      throw new Error('Engine timed out')
+    }
+    const [first, heartbeat] = await Promise.all([t.patrol.tick(), t.patrol.tick()])
+    expect(first?.outcome).toBe('failed')
+    expect(heartbeat).toBeNull()
+    expect(calls).toBe(1)
+    expect(await t.patrol.nextWakeAt()).toBe(t.clock.t + 5 * 60_000)
   })
 
   it('retries failures with the same frozen range and backoff, without losing changes', async () => {

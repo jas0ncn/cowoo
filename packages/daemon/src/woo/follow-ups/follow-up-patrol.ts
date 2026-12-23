@@ -378,7 +378,7 @@ export class FollowUpPatrol {
       }
       await this.deps.storage.save({
         ...latest,
-        failure: { attempts, nextRetryAt: now + delay, error: message },
+        failure: { attempts, nextRetryAt: this.deps.now() + delay, error: message },
         runs: [...latest.runs, record].slice(-MAX_RUN_HISTORY)
       })
       return record
