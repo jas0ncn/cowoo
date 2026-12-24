@@ -110,7 +110,10 @@ function filterManifest(
   let changed = false
   const sections = manifest.sections.flatMap((section) => {
     const items = section.items.flatMap((item) => {
-      const valid = item.sources.every((source) => active.get(source.id)?.hash === source.hash)
+      const valid = item.sources.every((source) => {
+        const current = active.get(source.id)
+        return current?.hash === source.hash && current.revision === source.revision
+      })
       if (!valid) {
         changed = true
         return []
@@ -162,6 +165,20 @@ export function readEffectiveUserProfile(
     generatedAt: row.generatedAt,
     updatedAt: row.updatedAt
   }
+}
+
+// Metadata-only writes may advance a reference without changing the distilled fact.
+export function advanceProfileReference(db: DatabaseSync, id: string, now: number): void {
+  const manifest = parseUserProfileManifest(readUserProfileRow(db).manifestJson)
+  const refs = manifest.sections
+    .flatMap((s) => s.items.flatMap((i) => i.sources))
+    .filter((r) => r.id === id)
+  if (!refs.length) return
+  const current = activeGeneralProfileSourceMap(db, now, [id]).get(id)
+  if (!current || refs.some((r) => r.hash !== current.hash || r.revision + 1 !== current.revision))
+    return
+  for (const ref of refs) ref.revision = current.revision
+  db.prepare('UPDATE user_profile SET manifest_json=? WHERE id=1').run(JSON.stringify(manifest))
 }
 
 export function reconcileUserProfileSources(db: DatabaseSync, now: number): boolean {

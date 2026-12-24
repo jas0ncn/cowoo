@@ -304,6 +304,9 @@ describe('user profile distillation', () => {
         100
       )
     expect(readEffectiveUserProfile(f.db, 150)?.markdown).toContain('small, reviewed steps')
+    f.db.prepare("UPDATE memories SET data=json_set(data,'$.revision',3) WHERE id=?").run(second.id)
+    expect(readEffectiveUserProfile(f.db, 150)).toBeNull()
+    f.db.prepare("UPDATE memories SET data=json_set(data,'$.revision',1) WHERE id=?").run(second.id)
     f.store.apply(f.desktop, 'correct-second', {
       action: 'update',
       id: second.id,
@@ -422,7 +425,8 @@ describe('user profile distillation', () => {
     })
     expect(service.view().revision).toBe(2)
     expect(service.history().items.map((item) => item.reason)).toEqual(['reconciled', 'distilled'])
-    expect(service.revision(1)?.markdown).toContain('Keep the tone practical')
+    expect(service.revision(1)?.markdown).not.toContain('Keep the tone practical')
+    expect(JSON.stringify(service.revision(1))).not.toContain(memory.id)
     expect(service.revision(2)?.markdown).not.toContain('Keep the tone practical')
     await vi.waitFor(() => expect(service.view().pending).toBe(false))
     service.stop()

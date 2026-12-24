@@ -6,7 +6,12 @@ import {
   type UserProfileRevision,
   type UserProfileRevisionReason
 } from '@cowoo/shared'
-import { parseUserProfileManifest } from './user-profile-renderer.js'
+import {
+  hashText,
+  orderedManifest,
+  renderUserProfileMarkdown,
+  parseUserProfileManifest
+} from './user-profile-renderer.js'
 import type { UserProfileRow } from './user-profile-store.js'
 
 export const USER_PROFILE_HISTORY_LIMIT = 30
@@ -93,4 +98,35 @@ export function readUserProfileRevision(
     generatedAt: nullableNumber(row['generated_at']),
     updatedAt: nullableNumber(row['updated_at'])
   })
+}
+
+// History is bounded to 30 snapshots. Preserve historical basics and unrelated items.
+export function scrubForgottenProfileHistory(db: DatabaseSync, forgottenId?: string): void {
+  const forgotten = db.prepare("SELECT 1 FROM memories WHERE id=? AND status='forgotten'")
+  const update = db.prepare(
+    'UPDATE user_profile_revisions SET markdown=?,manifest_json=?,content_hash=? WHERE revision=?'
+  )
+  for (const row of db
+    .prepare('SELECT revision,markdown,manifest_json FROM user_profile_revisions')
+    .all()) {
+    const original = parseUserProfileManifest(String(row.manifest_json))
+    let changed = false
+    const clean = orderedManifest({
+      sections: original.sections.map((section) => ({
+        ...section,
+        items: section.items.filter((item) => {
+          const remove = item.sources.some((source) =>
+            forgottenId ? source.id === forgottenId : !!forgotten.get(source.id)
+          )
+          if (remove) changed = true
+          return !remove
+        })
+      }))
+    })
+    if (!changed) continue
+    const basics = String(row.markdown).match(/^# User Profile\n\n## Basics\n(?:- [^\n]*\n)+/)?.[0]
+    const body = renderUserProfileMarkdown(null, clean)
+    const markdown = basics ? basics + body.replace(/^# User Profile\n/, '') : body
+    update.run(markdown, JSON.stringify(clean), hashText(markdown), row.revision)
+  }
 }

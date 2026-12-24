@@ -8,6 +8,7 @@ import type {
 import { wooPreferences } from '../woo/woo-preferences.js'
 import type { MemoryMutation } from './memory-store.js'
 import {
+  advanceProfileReference,
   clearUserProfileDirty,
   markUserProfileDirty,
   markUserProfileFailure,
@@ -20,7 +21,11 @@ import {
   userProfileDueAt,
   writeGeneratedUserProfile
 } from './user-profile-store.js'
-import { readUserProfileHistory, readUserProfileRevision } from './user-profile-history.js'
+import {
+  scrubForgottenProfileHistory,
+  readUserProfileHistory,
+  readUserProfileRevision
+} from './user-profile-history.js'
 import {
   USER_PROFILE_DEBOUNCE_MS,
   USER_PROFILE_MAINTENANCE_MS,
@@ -81,6 +86,7 @@ export class UserProfileService {
   start(): void {
     if (!this.stopped) return
     this.stopped = false
+    scrubForgottenProfileHistory(this.db)
     this.bootstrap()
     this.schedule()
   }
@@ -129,8 +135,11 @@ export class UserProfileService {
     const { action, record } = mutation
     if (record.ownerType !== 'user' || record.ownerId !== 'local') return
     if (record.projectId !== undefined) return
-    if (action === 'grant' || action === 'revoke') return
+    if (action === 'forget') scrubForgottenProfileHistory(this.db, record.id)
     const now = this.now()
+    if (action === 'grant' || action === 'revoke' || action === 'update')
+      advanceProfileReference(this.db, record.id, now)
+    if (action === 'grant' || action === 'revoke') return
     if (action === 'create' || action === 'confirm' || action === 'restore') {
       if (record.status !== 'active') return
       markUserProfileDirty(this.db, now)
