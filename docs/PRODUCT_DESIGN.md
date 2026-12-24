@@ -300,7 +300,9 @@ Changing a reminder schedule updates its due time. Snoozing defers a single deli
 
 ### Reviewing Woo memory
 
-The Woo sidebar separates private entries, shared entries, suggestions, archives and identity. It links to personal preferences in settings. Suggestions require confirmation before recall. A user can inspect sources, edit an entry, pin it or set an expiry. Sharing previews the audience before approval. Saving an edit withdraws existing grants. Archiving allows restoration. Forgetting removes the stored memory and prevents its automatic recreation. Original conversations and historical source files remain separate.
+The Woo sidebar separates private entries, shared entries, suggestions, archives, the generated Profile and identity. It links to personal preferences in settings. Suggestions require confirmation before recall. A user can inspect sources, edit an entry, pin it or set an expiry. Sharing previews the audience before approval. Saving an edit withdraws existing grants. Archiving allows restoration. Forgetting removes the stored memory and prevents its automatic recreation. Original conversations and historical source files remain separate.
+
+The generated Profile is a single private, owner-only summary maintained in SQLite from general private memories and structured Woo preferences. It refreshes after a four-hour quiet period, on manual Regenerate, or immediately after a cited memory is forgotten, corrected or archived. Large memory sets are distilled in batches and merged automatically. The Profile tab is read-only: it shows the Markdown, revision, update state including map/reduce progress, last error, source titles per entry, and a history list that diffs any saved revision against the current summary. Structured preferences stay editable in settings.
 
 A successful Woo correction or explicit save can show a short-lived undo action in chat. Pending and ignored requests do not generate success messages. Agent owners can manage sharing or transfer Markdown entries in a JSON bundle from the Agent editor.
 
