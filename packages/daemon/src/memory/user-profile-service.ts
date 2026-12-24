@@ -61,6 +61,7 @@ export class UserProfileService {
   private readonly maintenanceMs: number
   private readonly changed?: () => void
   private modelProvider: () => ProfileReviewModel | undefined
+  private maintenanceAt?: number
   private running = false
   private stopped = true
   private failures = 0
@@ -148,6 +149,10 @@ export class UserProfileService {
     }
     if (action === 'update' && record.status !== 'active') return
     if (reconcileUserProfileSources(this.db, now)) this.schedule()
+    else if (action === 'update') {
+      markUserProfileDirty(this.db, now)
+      this.schedule()
+    }
   }
 
   private bootstrap(): void {
@@ -155,7 +160,7 @@ export class UserProfileService {
     reconcileUserProfileSources(this.db, now)
     const row = readUserProfileRow(this.db)
     const snapshot = profileInputSnapshot(this.db, now)
-    if (!row.inputHash && snapshot.memories.length > 0) {
+    if (!row.inputHash && row.nextAttemptAt === null && snapshot.memories.length > 0) {
       markUserProfileForce(this.db, now)
     } else if (!row.markdown.trim() && snapshot.memories.length === 0) {
       syncStructuredUserProfile(this.db, now)
@@ -169,22 +174,20 @@ export class UserProfileService {
     const now = this.now()
     const row = readUserProfileRow(this.db)
     const due = userProfileDueAt(row, this.debounceMs)
-    if (due !== null) {
-      const delay = Math.max(0, due - now)
-      this.timer = setTimeout(() => void this.wake(), delay)
-      this.timer.unref?.()
-      return
-    }
-    if (parseUserProfileManifest(row.manifestJson).sections.length > 0) {
-      this.timer = setTimeout(() => void this.wake(), this.maintenanceMs)
-      this.timer.unref?.()
-    }
+    if (parseUserProfileManifest(row.manifestJson).sections.length) {
+      this.maintenanceAt ??= now + this.maintenanceMs
+    } else this.maintenanceAt = undefined
+    const next = Math.min(due ?? Infinity, this.maintenanceAt ?? Infinity)
+    if (!Number.isFinite(next)) return
+    this.timer = setTimeout(() => void this.wake(), Math.max(0, next - now))
+    this.timer.unref?.()
   }
 
   private async wake(): Promise<void> {
     this.timer = undefined
     if (this.stopped || this.running) return
     const now = this.now()
+    this.maintenanceAt = undefined
     if (reconcileUserProfileSources(this.db, now)) {
       this.changed?.()
       this.schedule()
@@ -204,6 +207,9 @@ export class UserProfileService {
     this.running = true
     const controller = new AbortController()
     this.controller = controller
+    const timeout = () => controller.abort(new UserProfileDistillError('model_timeout'))
+    const deadline = setTimeout(timeout, 900_000)
+    deadline.unref?.()
     try {
       const startedAt = this.now()
       this.runningSince = startedAt
@@ -240,7 +246,23 @@ export class UserProfileService {
       const manifest = await distillUserProfile({
         snapshot,
         preferences,
-        model,
+        model: async (prompt, signal) => {
+          signal.throwIfAborted()
+          const timer = setTimeout(timeout, 120_000)
+          timer.unref?.()
+          const cancelled = Promise.withResolvers<never>()
+          const abort = () => cancelled.reject(signal.reason)
+          signal.addEventListener('abort', abort, { once: true })
+          try {
+            return await Promise.race([
+              cancelled.promise,
+              Promise.resolve().then(() => model(prompt, signal))
+            ])
+          } finally {
+            clearTimeout(timer)
+            signal.removeEventListener('abort', abort)
+          }
+        },
         signal: controller.signal,
         onProgress: (progress) => {
           this.progress = progress
@@ -248,10 +270,14 @@ export class UserProfileService {
       })
       if (controller.signal.aborted) return
       const latest = profileInputSnapshot(this.db, this.now())
-      if (latest.inputHash !== snapshot.inputHash || this.memories.epoch() !== epoch) {
-        this.schedule()
-        return
-      }
+      if (latest.inputHash !== snapshot.inputHash)
+        throw new UserProfileDistillError('input_changed')
+      const revisions = new Map(latest.memories.map((m) => [m.id, m.revision]))
+      for (const section of manifest.sections)
+        for (const item of section.items)
+          for (const ref of item.sources) {
+            ref.revision = revisions.get(ref.id)!
+          }
       writeGeneratedUserProfile(this.db, {
         manifest,
         inputHash: snapshot.inputHash,
@@ -262,12 +288,22 @@ export class UserProfileService {
       this.failures = 0
       this.changed?.()
     } catch (error) {
-      if (controller.signal.aborted || this.stopped) return
+      if (
+        this.stopped ||
+        (controller.signal.aborted &&
+          !(controller.signal.reason instanceof UserProfileDistillError))
+      )
+        return
       this.failures = Math.min(this.failures + 1, 8)
       const delay = Math.min(this.debounceMs, 60_000 * 2 ** (this.failures - 1))
-      markUserProfileFailure(this.db, errorCode(error), this.now() + delay)
+      markUserProfileFailure(
+        this.db,
+        errorCode(controller.signal.reason ?? error),
+        this.now() + delay
+      )
       this.changed?.()
     } finally {
+      clearTimeout(deadline)
       this.running = false
       this.controller = undefined
       this.runningSince = null

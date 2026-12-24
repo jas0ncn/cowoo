@@ -150,12 +150,14 @@ export function profileInputSnapshot(db: DatabaseSync, now: number): ProfileInpu
   const inputHash = hashText(
     JSON.stringify({
       version: 1,
-      memories: memories.map((item) => ({
-        id: item.id,
-        hash: item.hash,
-        kind: item.kind,
-        pinned: item.pinned
-      }))
+      memories: memories
+        .toSorted((a, b) => a.id.localeCompare(b.id))
+        .map((item) => ({
+          id: item.id,
+          hash: item.hash,
+          kind: item.kind,
+          pinned: item.pinned
+        }))
     })
   )
   return { memories, batches: partitionProfileBatches(memories), inputHash }

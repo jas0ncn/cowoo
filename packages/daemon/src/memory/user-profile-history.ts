@@ -127,6 +127,6 @@ export function scrubForgottenProfileHistory(db: DatabaseSync, forgottenId?: str
     const basics = String(row.markdown).match(/^# User Profile\n\n## Basics\n(?:- [^\n]*\n)+/)?.[0]
     const body = renderUserProfileMarkdown(null, clean)
     const markdown = basics ? basics + body.replace(/^# User Profile\n/, '') : body
-    update.run(markdown, JSON.stringify(clean), hashText(markdown), row.revision)
+    update.run(markdown, JSON.stringify(clean), hashText(markdown), Number(row.revision))
   }
 }

@@ -62,6 +62,63 @@ function serviceWith(
 }
 
 describe('user profile distillation', () => {
+  it('ignores unrelated activity and schedules uncited corrections', async () => {
+    const m = addUserMemory('first', 'First', 'Prefer diagrams')
+    const model = vi.fn(async () => {
+      f.store.apply(f.a, 'agent', {
+        action: 'create',
+        source: 'manual',
+        draft: draft('Agent', 'Review diffs', { projectId: 'a' })
+      })
+      return { sections: [] }
+    })
+    const { service } = serviceWith(
+      () => model,
+      () => 100
+    )
+    service.start()
+    await vi.waitFor(() => expect(service.view().pending).toBe(false))
+    expect(model).toHaveBeenCalledTimes(1)
+    f.store.apply(f.desktop, 'edit', {
+      action: 'update',
+      id: m.id,
+      revision: 1,
+      patch: { content: 'Prefer examples' }
+    })
+    expect(service.view().dueAt).toBe(100 + 14400000)
+    service.stop()
+  })
+  it('aborts a stalled model and retries after backoff', async () => {
+    vi.useFakeTimers({ now: 100 })
+    addUserMemory('m', 'One', 'Prefer examples')
+    const model = vi
+      .fn(async (_prompt: string, _signal: AbortSignal): Promise<unknown> => ({ sections: [] }))
+      .mockImplementationOnce(() => new Promise(() => {}))
+    const { service } = serviceWith(() => model, Date.now)
+    service.start()
+    await vi.advanceTimersByTimeAsync(120001)
+    expect(service.view()).toMatchObject({ running: false, lastError: 'model_timeout' })
+    expect(model.mock.calls[0]![1].aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(service.view()).toMatchObject({ pending: false, lastError: null })
+    service.stop()
+  })
+  it('maintains expiry while a later debounce is pending', async () => {
+    vi.useFakeTimers({ now: 100 })
+    const m = addUserMemory('m', 'One', 'Prefer examples', { expiresAt: 500 })
+    const { service } = serviceWith(
+      () => async () => ({
+        sections: [{ id: 'other', items: [{ text: 'Prefer examples', sources: [m.id] }] }]
+      }),
+      Date.now
+    )
+    service.start()
+    await vi.advanceTimersByTimeAsync(10)
+    addUserMemory('other', 'Other', 'Prefer short reviews')
+    await vi.advanceTimersByTimeAsync(3600000)
+    expect(readUserProfileRow(f.db).markdown).toBe('')
+    service.stop()
+  })
   it('distills only general active user memories and renders deterministic preferences', async () => {
     const general = addUserMemory('general', 'Review style', 'Review plans before implementation')
     addUserMemory('project', 'Project habit', 'PROJECT_SENTINEL use project workflow', {
