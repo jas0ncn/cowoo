@@ -43,6 +43,7 @@ export interface EngineSession {
 }
 
 export interface AgentTurnInput {
+  readonly inferenceOnly?: boolean
   readonly session?: EngineSession
   readonly turnKey?: string
   readonly engine: EngineKind

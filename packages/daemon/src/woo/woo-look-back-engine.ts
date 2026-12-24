@@ -31,7 +31,11 @@ const LOOK_BACK_SYSTEM =
 function createReviewModel(
   deps: ReviewEngineDeps,
   settings: WooSettings,
-  options: { readonly systemContext: string; readonly maxOutputChars: number }
+  options: {
+    readonly systemContext: string
+    readonly maxOutputChars: number
+    readonly inferenceOnly?: boolean
+  }
 ): ReviewModel | undefined {
   const { engine, model, reasoning } = settings
   if (!engine) return
@@ -52,6 +56,7 @@ function createReviewModel(
       let output = ''
       let complete = false
       const stream = adapter.runTurn({
+        inferenceOnly: options.inferenceOnly,
         turnKey: 'woo-review:' + randomUUID(),
         cwd,
         engine,
@@ -63,8 +68,9 @@ function createReviewModel(
         systemContext: options.systemContext,
         executableOverride: configuredEngineExecutable(cli),
         env: cli?.env,
-        extraArgs: cli?.extraArgs ? splitCliArgs(cli.extraArgs) : undefined,
-        ...(engine === 'pi' ? { nativeSessionDirectory: cwd } : {})
+        extraArgs:
+          !options.inferenceOnly && cli?.extraArgs ? splitCliArgs(cli.extraArgs) : undefined,
+        ...(!options.inferenceOnly && engine === 'pi' ? { nativeSessionDirectory: cwd } : {})
       })
       iterator = stream[Symbol.asyncIterator]()
       while (true) {
@@ -116,7 +122,9 @@ export function profileReviewModel(
   deps: ReviewEngineDeps,
   settings: WooSettings
 ): ReviewModel | undefined {
+  if (!settings.engine || !['claude', 'codex', 'pi', 'opencode'].includes(settings.engine)) return
   return createReviewModel(deps, settings, {
+    inferenceOnly: true,
     systemContext: PROFILE_MODEL_SYSTEM,
     maxOutputChars: 16000
   })

@@ -162,7 +162,7 @@ export class PiRpcAdapter implements AgentEngineAdapter {
       if (input.forkSession) throw new Error('Pi session forks are unavailable.')
 
       const cwd = await realpath(input.cwd)
-      const ask = mode === 'ask'
+      const ask = mode === 'ask' && !input.inferenceOnly
       let directory = runtime.directory
       let previous: ReturnType<typeof readPiSessionHandle> | undefined
       if (!warm) {
@@ -212,6 +212,7 @@ export class PiRpcAdapter implements AgentEngineAdapter {
             ? await preparePiMcp(temp, specs, ask, Boolean(lease))
             : undefined)
         const args = [...PI_RPC_ARGS, ...(input.extraArgs ?? [])]
+        if (input.inferenceOnly) args.push('--no-tools', '--no-skills')
         if (directory) args.push('--session-dir', directory)
         else args.push('--no-session')
         if (previous) args.push('--session', previous.path)

@@ -57,6 +57,10 @@ export async function distillUserProfile(
     onProgress?.({ phase: 'map', completed: 1, total: 1 })
     return buildUserProfileManifest(output, snapshot.memories, preferences)
   }
+  const memoriesById = new Map(snapshot.memories.map((memory) => [memory.id, memory]))
+  function mergeSources(group: ProfileMergeItem[]) {
+    return [...new Set(group.flatMap((item) => item.sources))].map((id) => memoriesById.get(id)!)
+  }
   const candidates: ProfileMergeItem[] = []
   for (const [index, batch] of batches.entries()) {
     signal.throwIfAborted()
@@ -68,13 +72,14 @@ export async function distillUserProfile(
     onProgress?.({ phase: 'map', completed: index + 1, total: batches.length })
   }
   for (let round = 0; round < 8; round++) {
+    if (!candidates.length) return { sections: [] }
     const groups = splitMergeGroups(candidates)
     if (groups.length === 1) {
       onProgress?.({ phase: 'reduce', completed: 0, total: 1 })
       const output = await model(buildUserProfileMergePrompt(groups[0]!), signal)
       signal.throwIfAborted()
       onProgress?.({ phase: 'reduce', completed: 1, total: 1 })
-      return buildUserProfileManifest(output, snapshot.memories, preferences)
+      return buildUserProfileManifest(output, mergeSources(groups[0]!), preferences)
     }
     const next: ProfileMergeItem[] = []
     for (const [index, group] of groups.entries()) {
@@ -82,12 +87,13 @@ export async function distillUserProfile(
       onProgress?.({ phase: 'reduce', completed: index, total: groups.length })
       const output = await model(buildUserProfileMergePrompt(group), signal)
       signal.throwIfAborted()
-      const partial = buildUserProfileManifest(output, snapshot.memories, null, {
+      const partial = buildUserProfileManifest(output, mergeSources(group), null, {
         intermediate: true
       })
       next.push(...manifestCandidateItems(partial))
       onProgress?.({ phase: 'reduce', completed: index + 1, total: groups.length })
     }
+    if (!next.length) return { sections: [] }
     candidates.splice(0, candidates.length, ...next)
   }
   throw new UserProfileDistillError('merge_failed')

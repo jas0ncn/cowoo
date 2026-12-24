@@ -15,7 +15,22 @@ export class CodexSession extends JsonRpcSession {
       mcpSpecs,
       autoApprovePermissions:
         input.permissionMode === 'auto' || input.permissionMode === 'full-access',
-      extraArgs: input.extraArgs
+      extraArgs: input.inferenceOnly
+        ? [
+            '-c',
+            'mcp_servers={}',
+            '-c',
+            'features.shell_tool=false',
+            '-c',
+            'features.unified_exec=false',
+            '-c',
+            'features.multi_agent=false',
+            '-c',
+            'features.apps=false',
+            '-c',
+            'web_search="disabled"'
+          ]
+        : input.extraArgs
     })
 
     const defaultCommand = enginePreset(input.engine).command ?? 'codex'
@@ -42,6 +57,7 @@ export class CodexSession extends JsonRpcSession {
 export function codexWorkspaceOptions(input: AgentTurnInput) {
   return {
     cwd: input.cwd,
+    ...(input.inferenceOnly ? { ephemeral: true, environments: [] } : {}),
     approvalPolicy: input.permissionMode === 'full-access' ? 'never' : 'on-request',
     ...(input.permissionMode !== 'full-access' && {
       approvalsReviewer: input.permissionMode === 'auto' ? 'auto_review' : 'user'

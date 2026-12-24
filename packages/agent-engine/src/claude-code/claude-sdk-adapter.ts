@@ -165,7 +165,8 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
       includePartialMessages: true,
       abortController,
       mcpServersDelivery: 'argv',
-      settingSources: ['user', 'project', 'local'],
+      settingSources: input.inferenceOnly ? [] : ['user', 'project', 'local'],
+      ...(input.inferenceOnly ? { tools: [], strictMcpServers: true, persistSession: false } : {}),
       permissionMode:
         input.permissionMode === 'auto'
           ? 'auto'
@@ -198,6 +199,8 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
         : {}),
       ...(mcpServers ? { mcpServers } : {}),
       canUseTool: async (toolName, toolInput, context) => {
+        if (input.inferenceOnly)
+          return { behavior: 'deny', message: 'Tools are unavailable during private inference.' }
         if (
           input.readonlyAttachmentDir &&
           isAttachmentWriteTool(toolName) &&

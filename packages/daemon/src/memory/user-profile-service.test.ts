@@ -373,6 +373,32 @@ describe('user profile distillation', () => {
     expect(readEffectiveUserProfile(f.db, 150)).toBeNull()
   })
 
+  it('accepts empty batches and rejects a dropped citation during reduction', async () => {
+    for (let i = 0; i < 8; i++) addUserMemory('m' + i, 'Note', 'Note ' + i + ' ' + 'x'.repeat(1700))
+    const batches = profileInputSnapshot(f.db, 100).batches
+    const empty = { sections: [] }
+    const item = (id: string) => ({
+      sections: [{ id: 'other', items: [{ text: 'Prefer diagrams', sources: [id] }] }]
+    })
+    const model = vi.fn(async (): Promise<unknown> => empty)
+    const { service } = serviceWith(
+      () => model,
+      () => 100
+    )
+    service.start()
+    await vi.waitFor(() => expect(service.view().pending).toBe(false))
+    expect(model).toHaveBeenCalledTimes(2)
+    expect(service.view().lastError).toBeNull()
+    model
+      .mockResolvedValueOnce(item(batches[0]![0]!.id))
+      .mockResolvedValueOnce(empty)
+      .mockResolvedValueOnce(item(batches[0]![1]!.id))
+    service.refreshNow()
+    await vi.waitFor(() => expect(service.view().lastError).toBe('invalid_source'))
+    expect(service.view().markdown).toBe('')
+    service.stop()
+  })
+
   it('batches large inputs, reports progress, merges partial profiles and keeps revision history', async () => {
     const now = 100
     for (let index = 0; index < 8; index++) {

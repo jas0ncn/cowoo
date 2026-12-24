@@ -54,8 +54,16 @@ export class AcpSession extends JsonRpcSession {
       {
         cwd: input.cwd,
         nodeExecutable,
-        env:
-          input.engine === 'antigravity'
+        env: input.inferenceOnly
+          ? {
+              ...input.env,
+              OPENCODE_PERMISSION: JSON.stringify({ '*': 'deny' }),
+              OPENCODE_CONFIG_CONTENT: JSON.stringify({
+                permission: { '*': 'deny' },
+                tools: { '*': false }
+              })
+            }
+          : input.engine === 'antigravity'
             ? { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...input.env }
             : input.env
       }
