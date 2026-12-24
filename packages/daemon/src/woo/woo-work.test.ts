@@ -1,3 +1,4 @@
+import { briefingPreview, BriefingService } from './planner/briefing-service.js'
 import { reportEvidence } from './follow-ups/report-evidence.js'
 import { handleWooReport } from './follow-ups/follow-up-report.js'
 import { runPatrolAction, type PatrolActions } from './planner/patrol-actions.js'
@@ -1228,4 +1229,61 @@ it('collapses formatting retries and rejects direct or archived lead sources', a
   expect(
     readWooWorkChanges(db, { after, through: getWooWorkUpperBound(db), limit: 5 }).changes
   ).toEqual([])
+})
+
+it('grounds briefings in linked evidence and cancels delivery if the project is archived during generation', async () => {
+  const { db, ref, link, executor, message } = fixture()
+  const store = new PlanStore(db, () => 5000)
+  const create = (kind: 'briefing' | 'follow_up') =>
+    store.create(
+      WooPlanCreate.parse({
+        kind,
+        title: 'Release',
+        operationKey: kind,
+        dueAt: 100,
+        projectId: ref.projectId,
+        ...(kind === 'follow_up' ? { threadId: ref.threadId, agentId: executor.id } : {})
+      }),
+      'owner',
+      null
+    )
+  const item = create('briefing')
+  create('follow_up')
+  message({
+    senderType: 'agent',
+    senderAgentId: executor.id,
+    content: 'Ready' + '.'.repeat(400) + ' except for signing',
+    createdAt: 5100
+  })
+  const snapshot = briefingPreview(store, item)
+  expect(snapshot.followUps).toMatchObject([{ link }])
+  expect(snapshot.threads.find((x) => x.link === link)?.messages).toContainEqual(
+    expect.objectContaining({ agentId: executor.id, truncated: true })
+  )
+  const runInternal = vi.fn(async () => {
+    db.prepare('UPDATE projects SET archived_at=5001 WHERE id=?').run(ref.projectId)
+    return { status: 'done', messageId: 'test', text: 'Stale digest' }
+  })
+  const send = vi.fn()
+  const service = new BriefingService(store, { runInternal }, send)
+  service.start()
+  try {
+    await service.tick()
+    await service.tick()
+    expect(send).not.toHaveBeenCalled()
+    expect(runInternal).toHaveBeenCalledTimes(1)
+    expect(store.get(item.id).status).toBe('active')
+    db.prepare('UPDATE projects SET archived_at=NULL WHERE id=?').run(ref.projectId)
+    runInternal.mockResolvedValueOnce({
+      status: 'done',
+      messageId: 'restored',
+      text: 'Current digest'
+    })
+    await service.tick()
+    expect(runInternal).toHaveBeenCalledTimes(2)
+    expect(store.get(item.id).status).toBe('completed')
+    expect(send).toHaveBeenCalledTimes(2)
+  } finally {
+    service.stop()
+  }
 })
