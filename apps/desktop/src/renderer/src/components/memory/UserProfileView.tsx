@@ -1,20 +1,23 @@
 import type { UserProfileView as ProfileView } from '@cowoo/shared'
-import { LoaderCircle, RefreshCw } from 'lucide-react'
-import Markdown from 'react-markdown'
+import { BookOpen, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { invalidateMemories, useMemoryAction, useMemoryQuery } from './memory-client'
+import { useMemoryAction, useMemoryQuery } from './memory-client'
 import { UserProfileHistory } from './UserProfileHistory'
 
-export function UserProfileView() {
+function refreshAfter(data: ProfileView) {
+  if (data.running) return 2000
+  if (!data.pending || data.dueAt === null) return null
+  return Math.max(1000, Math.min(60000, data.dueAt - Date.now() + 250))
+}
+
+export function UserProfileView({ onSource }: { onSource: (id: string) => void }) {
   const { t } = useTranslation()
-  const { data, error } = useMemoryQuery<ProfileView>('/api/owner/profile')
+  const { data, error } = useMemoryQuery<ProfileView>('/api/owner/profile', refreshAfter)
   const { run, busy, error: actionError } = useMemoryAction()
   const running = busy || data?.running
-  const sourceTitles = new Map(
-    (data?.sources ?? []).map((source) => [source.id, source.title || source.id])
-  )
-  const items = data?.manifest.sections.flatMap((section) => section.items) ?? []
+  const sourceTitles = new Map((data?.sources ?? []).map((source) => [source.id, source.title]))
+  const prefs = data?.preferences
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 text-xs">
       <div className="flex items-center justify-between gap-2 pb-2">
@@ -23,7 +26,7 @@ export function UserProfileView() {
           size="xs"
           variant="outline"
           disabled={!!running}
-          onClick={() => void run('/api/owner/profile/refresh', {}, invalidateMemories)}
+          onClick={() => void run('/api/owner/profile/refresh', {})}
         >
           {running ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
           {t('recall.profileRefresh')}
@@ -32,17 +35,22 @@ export function UserProfileView() {
       <p role="status" className="pb-3 text-muted-foreground">
         {running
           ? data?.progress
-            ? t('recall.profileRunningProgress', {
-                done: data.progress.completed,
-                total: data.progress.total
-              })
+            ? t(
+                data.progress.phase === 'map'
+                  ? 'recall.profileRunningProgress'
+                  : 'recall.profileMerging',
+                {
+                  done: data.progress.completed,
+                  total: data.progress.total
+                }
+              )
             : t('recall.profileRunning')
           : data?.lastError
             ? t('recall.profileFailed')
             : data?.pending
               ? t('recall.profilePending')
               : data?.updatedAt
-                ? `${t('recall.profileUpdated')} · ${new Date(data.updatedAt).toLocaleString()}`
+                ? `v${data.revision} · ${t('recall.profileUpdated')} · ${new Date(data.updatedAt).toLocaleString()}`
                 : ''}
       </p>
       {(error || actionError) && (
@@ -54,25 +62,53 @@ export function UserProfileView() {
       {data && !data.markdown.trim() && (
         <p className="py-10 text-center text-muted-foreground">{t('recall.profileEmpty')}</p>
       )}
-      {data && data.markdown.trim() && (
-        <div className="text-xs leading-relaxed [&_h1]:mb-2 [&_h1]:text-sm [&_h1]:font-semibold [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ul]:space-y-1">
-          <Markdown>{data.markdown}</Markdown>
-        </div>
+      {prefs && (
+        <section className="mb-4 space-y-1.5 rounded-xl bg-muted/50 p-3 leading-relaxed [overflow-wrap:anywhere]">
+          <h3 className="font-medium">{prefs.name || t('wooSetup.preferences')}</h3>
+          <p className="text-muted-foreground">
+            {[prefs.workStyle, prefs.temperament, prefs.replyFormat, prefs.tone]
+              .map((value) => t('wooSetup.' + value))
+              .join(' · ')}
+          </p>
+          {prefs.about && <p className="whitespace-pre-wrap">{prefs.about}</p>}
+        </section>
       )}
-      {data && items.length > 0 && (
-        <section className="mt-4 space-y-2 border-t border-border/60 pt-3 text-muted-foreground">
-          <h3 className="font-medium">{t('recall.profileSources')}</h3>
-          {items.map((item, index) => (
-            <div key={index} className="space-y-0.5">
-              <p className="text-foreground">{item.text}</p>
-              <p className="truncate text-[11px]">
-                {item.sources.map((source) => sourceTitles.get(source.id) ?? source.id).join(' · ')}
-              </p>
+      {data?.manifest.sections.map((section) => (
+        <section key={section.id} className="mb-5 space-y-2 px-1">
+          <h3 className="font-semibold">
+            {t('recall.profileSection_' + (section.id === 'other' ? 'otherTitle' : section.id))}
+          </h3>
+          {section.items.map((item) => (
+            <div key={item.text} className="space-y-1">
+              <p className="leading-relaxed [overflow-wrap:anywhere]">{item.text}</p>
+              <div className="flex flex-wrap gap-1">
+                {item.sources.map((source) => (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    key={source.id}
+                    className="max-w-full bg-muted/40"
+                    onClick={() => onSource(source.id)}
+                  >
+                    <BookOpen className="size-3" />
+                    <span className="truncate">
+                      {sourceTitles.get(source.id) || t('recall.profileSources')}
+                    </span>
+                  </Button>
+                ))}
+              </div>
             </div>
           ))}
         </section>
+      ))}
+      {data && (
+        <details className="mt-4 border-t border-border/60 pt-3">
+          <summary className="cursor-pointer text-muted-foreground">
+            {t('recall.profileHistory')}
+          </summary>
+          <UserProfileHistory current={data} />
+        </details>
       )}
-      {data && <UserProfileHistory current={data} />}
     </div>
   )
 }

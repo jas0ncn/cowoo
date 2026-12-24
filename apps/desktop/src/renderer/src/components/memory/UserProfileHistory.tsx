@@ -18,8 +18,7 @@ export function UserProfileHistory({ current }: { current: ProfileView }) {
   const items = data?.items ?? []
   const diff = detail.data ? diffProfileLines(detail.data.markdown, current.markdown) : []
   return (
-    <section className="mt-4 space-y-2 border-t border-border/60 pt-3 text-muted-foreground">
-      <h3 className="font-medium">{t('recall.profileHistory')}</h3>
+    <section className="mt-2 space-y-2 text-muted-foreground">
       {items.length === 0 ? (
         <p>{t('recall.profileHistoryEmpty')}</p>
       ) : (
@@ -48,7 +47,7 @@ export function UserProfileHistory({ current }: { current: ProfileView }) {
                   key={index}
                   className={
                     line.kind === 'added'
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-brand-text'
                       : line.kind === 'removed'
                         ? 'text-destructive'
                         : 'text-muted-foreground'

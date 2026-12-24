@@ -16,8 +16,9 @@ export function subscribe(listener: () => void) {
 }
 export const memoryBase = (agent?: string) =>
   '/api/owner/' + (agent ? 'agents/' + encodeURIComponent(agent) + '/' : '') + 'memories'
-export function useMemoryQuery<T>(path: string | null) {
+export function useMemoryQuery<T>(path: string | null, refreshAfter?: (data: T) => number | null) {
   const daemon = useWorkspaceStore((s) => s.daemon)
+  const [tick, refresh] = useState(0)
   const version = useSyncExternalStore(subscribe, () => epoch)
   const [snapshot, set] = useState<{
     path: string
@@ -37,7 +38,14 @@ export function useMemoryQuery<T>(path: string | null) {
         if (!signal.aborted) set({ path, daemon, error: true })
       })
     return () => controller.abort()
-  }, [path, daemon, version])
+  }, [path, daemon, version, tick])
+  useEffect(() => {
+    if (!refreshAfter || snapshot?.path !== path || snapshot.daemon !== daemon) return
+    const delay = snapshot.error ? 5000 : snapshot.data ? refreshAfter(snapshot.data) : null
+    if (delay === null) return
+    const timer = setTimeout(() => refresh((n) => n + 1), delay)
+    return () => clearTimeout(timer)
+  }, [snapshot, path, daemon, refreshAfter])
   return snapshot && snapshot.daemon === daemon && snapshot.path === path
     ? snapshot
     : { error: !daemon, data: undefined }

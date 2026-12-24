@@ -5,7 +5,7 @@ import { Pin, Plus, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from '../ui/select'
+import { MemoryCategory } from './MemoryCategory'
 
 import { MemoryDetails } from './MemoryDetails'
 import { MemoryEditor } from './MemoryEditor'
@@ -50,7 +50,6 @@ export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: st
   }, [proposals.data])
   const { data: report } = useMemoryQuery<Report>(memoryBase() + '/import-report')
   const failed = agent ? report?.failures.filter((f) => f.agentId === agent) : []
-  if (profile) return <UserProfileView />
   if (id)
     return (
       <MemoryDetails
@@ -96,24 +95,8 @@ export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: st
         </div>
       )}
       <div className="flex items-center gap-2 px-3 py-3">
-        {!agent && (
-          <Select value={tab} onValueChange={changeTab}>
-            <SelectTrigger
-              className="min-w-0 max-w-full shrink gap-1.5 text-xs"
-              aria-label={t('recall.manage')}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {['profile', 'private', 'shared', 'review', 'archived'].map((k) => (
-                <SelectItem key={k} value={k}>
-                  {t('recall.' + (k === 'profile' ? 'profileTab' : k))}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        {!review && (
+        {!agent && <MemoryCategory tab={tab} changeTab={changeTab} />}
+        {!review && !profile && (
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <Input
               type="search"
@@ -140,80 +123,84 @@ export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: st
           </div>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {!agent && (
-          <p className="px-1 pb-3 text-xs leading-relaxed text-muted-foreground">
-            {t('wooHints.' + tab)}
-          </p>
-        )}
-        {((!agent && report?.ownerImportFailed) || !!failed?.length) && (
-          <div role="alert" className="break-words text-destructive">
-            {t('recall.importFailed')}
-            {failed?.map((f) => (
-              <p key={f.source}>
-                {f.source} · {f.reason}
-              </p>
+      {profile ? (
+        <UserProfileView onSource={select} />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          {!agent && (
+            <p className="px-1 pb-3 text-xs leading-relaxed text-muted-foreground">
+              {t('wooHints.' + tab)}
+            </p>
+          )}
+          {((!agent && report?.ownerImportFailed) || !!failed?.length) && (
+            <div role="alert" className="break-words text-destructive">
+              {t('recall.importFailed')}
+              {failed?.map((f) => (
+                <p key={f.source}>
+                  {f.source} · {f.reason}
+                </p>
+              ))}
+            </div>
+          )}
+          {proposals.data
+            ?.filter((p) => p.expiresAt > Date.now())
+            .map((p, i) => (
+              <Button key={p.proposalId} size="xs" variant="link" onClick={() => select(p.id)}>
+                {t('recall.pending')} {i + 1} →
+              </Button>
             ))}
+          {(error || proposals.error) && (
+            <p role="alert">
+              {t('recall.failed')}{' '}
+              <Button size="xs" variant="link" onClick={invalidateMemories}>
+                {t('woo.retry')}
+              </Button>
+            </p>
+          )}
+          {!error && !data && <p className="p-4 text-muted-foreground">{t('common.loading')}</p>}
+          {data?.items.length === 0 && (
+            <p className="py-10 text-center text-muted-foreground">
+              {query.trim() ? t('woo.noResults') : t('recall.empty')}
+            </p>
+          )}
+          {data?.items.map((item) =>
+            'shared' in item ? null : (
+              <button
+                key={item.id}
+                onClick={() => select(item.id)}
+                className="block w-full cursor-pointer space-y-1 rounded-lg p-2.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="flex items-center gap-1 font-medium">
+                  {item.pinned && <Pin className="size-3 shrink-0" />}
+                  <span className="truncate">
+                    {review && item.source === 'manual' ? t('recall.imported') : item.title}
+                  </span>
+                </span>
+                <span className="line-clamp-3 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+                  {item.content}
+                </span>
+                {item.expiresAt !== null && (
+                  <span className="text-muted-foreground">
+                    {t('recall.expiry')} · {new Date(item.expiresAt).toLocaleDateString()}
+                  </span>
+                )}
+              </button>
+            )
+          )}
+          <div className="flex justify-center gap-2">
+            {offset > 0 && (
+              <Button size="xs" variant="outline" onClick={() => page(offset - 15)}>
+                ← {t('recall.prev')}
+              </Button>
+            )}
+            {data?.nextOffset != null && (
+              <Button size="xs" variant="outline" onClick={() => page(data.nextOffset!)}>
+                {t('recall.next')} →
+              </Button>
+            )}
           </div>
-        )}
-        {proposals.data
-          ?.filter((p) => p.expiresAt > Date.now())
-          .map((p, i) => (
-            <Button key={p.proposalId} size="xs" variant="link" onClick={() => select(p.id)}>
-              {t('recall.pending')} {i + 1} →
-            </Button>
-          ))}
-        {(error || proposals.error) && (
-          <p role="alert">
-            {t('recall.failed')}{' '}
-            <Button size="xs" variant="link" onClick={invalidateMemories}>
-              {t('woo.retry')}
-            </Button>
-          </p>
-        )}
-        {!error && !data && <p className="p-4 text-muted-foreground">{t('common.loading')}</p>}
-        {data?.items.length === 0 && (
-          <p className="py-10 text-center text-muted-foreground">
-            {query.trim() ? t('woo.noResults') : t('recall.empty')}
-          </p>
-        )}
-        {data?.items.map((item) =>
-          'shared' in item ? null : (
-            <button
-              key={item.id}
-              onClick={() => select(item.id)}
-              className="block w-full cursor-pointer space-y-1 rounded-lg p-2.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="flex items-center gap-1 font-medium">
-                {item.pinned && <Pin className="size-3 shrink-0" />}
-                <span className="truncate">
-                  {review && item.source === 'manual' ? t('recall.imported') : item.title}
-                </span>
-              </span>
-              <span className="line-clamp-3 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-                {item.content}
-              </span>
-              {item.expiresAt !== null && (
-                <span className="text-muted-foreground">
-                  {t('recall.expiry')} · {new Date(item.expiresAt).toLocaleDateString()}
-                </span>
-              )}
-            </button>
-          )
-        )}
-        <div className="flex justify-center gap-2">
-          {offset > 0 && (
-            <Button size="xs" variant="outline" onClick={() => page(offset - 15)}>
-              ← {t('recall.prev')}
-            </Button>
-          )}
-          {data?.nextOffset != null && (
-            <Button size="xs" variant="outline" onClick={() => page(data.nextOffset!)}>
-              {t('recall.next')} →
-            </Button>
-          )}
         </div>
-      </div>
+      )}
       {create && <MemoryEditor close={() => add(false)} />}
     </div>
   )
