@@ -9,6 +9,7 @@ import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from '.
 
 import { MemoryDetails } from './MemoryDetails'
 import { MemoryEditor } from './MemoryEditor'
+import { UserProfileView } from './UserProfileView'
 import { invalidateMemories, memoryBase, useMemoryQuery } from './memory-client'
 
 type Report = {
@@ -30,14 +31,15 @@ export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: st
     search('')
   }
   const review = tab === 'review'
+  const profile = !agent && tab === 'profile'
   const params = new URLSearchParams({ offset: String(offset), limit: '15' })
-  if (!review) {
+  if (!review && !profile) {
     if (tab === 'archived') params.set('status', 'archived')
     else params.set('visibility', tab)
     if (query.trim()) params.set('query', query.trim())
   }
   const { data, error } = useMemoryQuery<MemoryPage>(
-    id ? null : (review ? '/api/memories/candidates' : base) + '?' + params
+    id || profile ? null : (review ? '/api/memories/candidates' : base) + '?' + params
   )
   const proposals = useMemoryQuery<MemoryProposal[]>(base + '/proposals')
   useEffect(() => {
@@ -48,6 +50,7 @@ export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: st
   }, [proposals.data])
   const { data: report } = useMemoryQuery<Report>(memoryBase() + '/import-report')
   const failed = agent ? report?.failures.filter((f) => f.agentId === agent) : []
+  if (profile) return <UserProfileView />
   if (id)
     return (
       <MemoryDetails
@@ -102,9 +105,9 @@ export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: st
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {['private', 'shared', 'review', 'archived'].map((k) => (
+              {['profile', 'private', 'shared', 'review', 'archived'].map((k) => (
                 <SelectItem key={k} value={k}>
-                  {t('recall.' + k)}
+                  {t('recall.' + (k === 'profile' ? 'profileTab' : k))}
                 </SelectItem>
               ))}
             </SelectContent>
