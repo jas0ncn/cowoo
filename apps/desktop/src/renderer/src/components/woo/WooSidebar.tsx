@@ -5,6 +5,7 @@ import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { RightSidebarHandle } from '@/app-shell/RightSidebarHandle'
 import { MIN_RIGHT_WIDTH, useSidebarResize } from '@/app-shell/use-sidebar-resize'
+import { cn } from '@/lib/class-names'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { MemoryPanel } from '../memory/MemoryPanel'
 import { Button } from '../ui/button'
@@ -61,11 +62,21 @@ export function WooSidebar({
               >
                 {(
                   [
-                    ['today', Sun, t('wooPlan.today')],
-                    ['plans', CalendarCheck2, t('woo.followUps')],
-                    ['about', ContactRound, t('woo.aboutMe')]
+                    ['today', Sun, t('wooPlan.today'), 'text-orange-600 dark:text-amber-400'],
+                    [
+                      'plans',
+                      CalendarCheck2,
+                      t('woo.followUps'),
+                      'text-blue-600 dark:text-blue-400'
+                    ],
+                    [
+                      'about',
+                      ContactRound,
+                      t('woo.aboutMe'),
+                      'text-violet-600 dark:text-violet-400'
+                    ]
                   ] as const
-                ).map(([value, Icon, label]) => (
+                ).map(([value, Icon, label, iconColor]) => (
                   <Tabs.Trigger key={value} value={value} asChild autoFocus={panel === value}>
                     <Button
                       variant="ghost"
@@ -73,7 +84,7 @@ export function WooSidebar({
                       title={label}
                       className="titlebar-no-drag min-w-0 shrink gap-1 px-2 text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
                     >
-                      <Icon className="hidden @[370px]:block" />
+                      <Icon className={cn('hidden @[370px]:block', iconColor)} />
                       <span className="truncate">{label}</span>
                       {value === 'plans' && unread > 0 && (
                         <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
