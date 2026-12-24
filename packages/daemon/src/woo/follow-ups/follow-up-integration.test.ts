@@ -8,6 +8,7 @@ import { migrateWooWork } from '../../db/migrate-woo-work.js'
 import { PlanStore } from '../planner/plan-store.js'
 import { WooPlanCreate } from '@cowoo/shared'
 import {
+  retainScheduledChecks,
   createFollowUpsReader,
   createWorkChangeReader,
   readUpperBound
@@ -87,4 +88,35 @@ describe('patrol over real woo services (isolated data)', () => {
     expect(reviews[1]!.changes.map((c) => c.ref)).toEqual(['m2'])
     database.close()
   })
+})
+
+it('keeps checks beyond the first hundred reachable and retires obsolete receipts', async () => {
+  const database = new CowooDatabase(':memory:')
+  try {
+    const store = new PlanStore(database.db, () => 100)
+    const items = Array.from({ length: 101 }, (_, i) =>
+      store.create(
+        WooPlanCreate.parse({
+          kind: 'follow_up',
+          title: 'Task ' + i,
+          operationKey: 'item-' + i,
+          nextCheckAt: 200 + i
+        }),
+        'owner',
+        null
+      )
+    )
+    const read = createFollowUpsReader(store)
+    const first = await read()
+    expect(first).toHaveLength(100)
+    const handled = Object.fromEntries(first.map((i) => [i.dueKey, 400]))
+    expect((await read(handled)).map((i) => i.id)).toEqual([items[100]!.id])
+    const changed = items[0]!
+    store.edit({ id: changed.id, revision: changed.revision, changes: { nextCheckAt: 500 } })
+    const retained = retainScheduledChecks(store, handled)
+    expect(Object.keys(retained)).toHaveLength(99)
+    expect((await read(retained)).map((i) => i.id)).toEqual([items[100]!.id, changed.id])
+  } finally {
+    database.close()
+  }
 })

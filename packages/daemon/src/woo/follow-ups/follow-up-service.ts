@@ -10,6 +10,7 @@ import type { WooSettingsStore } from '../../settings/woo-settings-store.js'
 import { getWooWorkReplacement, isWooWorkReportSuperseded } from '../woo-work-goals.js'
 import type { PlanStore } from '../planner/plan-store.js'
 import {
+  retainScheduledChecks,
   createFollowUpsReader,
   createPatrolSettingsReader,
   createWorkChangeReader,
@@ -73,6 +74,7 @@ export class FollowUpService {
         new JsonFileFollowUpStateStorage(join(wooPrivateDir(deps.paths), 'follow-up-state.json')),
       settings: createPatrolSettingsReader(deps.settings),
       readFollowUps: createFollowUpsReader(deps.followUps),
+      retainChecks: (handled) => retainScheduledChecks(deps.followUps, handled),
       upperBound: readUpperBound(deps.db),
       changes: createWorkChangeReader(deps.db),
       observe: (changes) => observations.review(changes),

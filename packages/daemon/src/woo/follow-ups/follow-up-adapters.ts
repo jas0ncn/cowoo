@@ -60,14 +60,16 @@ export interface FollowUpItem {
   revision?: number
 }
 export function createFollowUpsReader(store: PlanStore) {
-  return async (): Promise<FollowUpItem[]> =>
+  return async (handled: Readonly<Record<string, number>> = {}): Promise<FollowUpItem[]> =>
     store.db
       .prepare(
-        `SELECT id,wake_at FROM woo_plans WHERE kind='follow_up' AND status IN ('active','waiting') AND wake_at IS NOT NULL AND ${activePlanScope} ORDER BY wake_at LIMIT 100`
+        `SELECT id,wake_at,data FROM woo_plans WHERE kind='follow_up' AND status IN ('active','waiting') AND wake_at IS NOT NULL AND ${activePlanScope}
+        AND id || '/' || wake_at NOT IN (SELECT key FROM json_each(?))
+        ORDER BY wake_at,id LIMIT 100`
       )
-      .all()
+      .all(JSON.stringify(handled))
       .map((row) => {
-        const item = store.get(String(row.id))
+        const item = JSON.parse(String(row.data)) as ReturnType<PlanStore['get']>
         return {
           ...item,
           deadline: item.dueAt,
@@ -75,4 +77,15 @@ export function createFollowUpsReader(store: PlanStore) {
           dueKey: item.id + '/' + row.wake_at
         }
       })
+}
+
+// Only an unchanged wake time can match a previously handled review after restart.
+export function retainScheduledChecks(store: PlanStore, handled: Readonly<Record<string, number>>) {
+  const rows = store.db
+    .prepare(`SELECT j.key,j.value FROM json_each(?) j
+ JOIN woo_plans p ON p.id=substr(j.key,1,instr(j.key,'/')-1)
+ WHERE p.kind='follow_up' AND p.status IN ('active','waiting','paused')
+ AND j.key=p.id || '/' || p.wake_at`)
+    .all(JSON.stringify(handled))
+  return Object.fromEntries(rows.map((row) => [String(row.key), Number(row.value)]))
 }

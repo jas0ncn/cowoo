@@ -3,6 +3,7 @@ import { computeNextCronRun } from '../../automations/cron-schedule.js'
 import type { FollowUpItem } from './follow-up-adapters.js'
 import {
   MAX_RUN_HISTORY,
+  retainedPatrolReceipts,
   MAX_REPORTS_PER_REVIEW,
   emptyFollowUpState,
   type WorkChange,
@@ -54,7 +55,8 @@ export interface PatrolReviewer {
 export interface FollowUpPatrolDeps {
   readonly storage: FollowUpStateStorage
   readonly settings: () => Promise<PatrolSettings>
-  readonly readFollowUps: () => Promise<FollowUpItem[]>
+  readonly readFollowUps: (handled: FollowUpState['handledDue']) => Promise<FollowUpItem[]>
+  readonly retainChecks?: (handled: FollowUpState['handledDue']) => FollowUpState['handledDue']
   /** Current database sequence upper bound; frozen at the start of a check. */
   readonly upperBound: () => number
   readonly changes: WorkChangeReader
@@ -162,7 +164,7 @@ export class FollowUpPatrol {
       times.push(Math.max(this.deps.now(), lastRun + MIN_REPORT_RUN_INTERVAL_MS))
     }
     if (state.pending && !state.failure) times.push(this.deps.now())
-    for (const i of await this.deps.readFollowUps()) {
+    for (const i of await this.deps.readFollowUps(state.handledDue)) {
       if (i.dueAt !== null && i.dueKey && !state.handledDue[i.dueKey]) {
         times.push(Math.max(i.dueAt, state.replyDeadlines[i.id] ?? 0))
       }
@@ -234,7 +236,7 @@ export class FollowUpPatrol {
       state = { ...state, learningRetry: await this.learn(state.learningRetry) }
       await this.deps.storage.save(state)
     }
-    let due = (await this.deps.readFollowUps()).filter(
+    let due = (await this.deps.readFollowUps(state.handledDue)).filter(
       (i) =>
         i.dueAt !== null &&
         i.dueAt <= now &&
@@ -358,7 +360,8 @@ export class FollowUpPatrol {
             ? { after: range.through, through: pending.through }
             : null,
         failure: null,
-        handledDue,
+        handledDue: this.deps.retainChecks?.(handledDue) ?? handledDue,
+        ...retainedPatrolReceipts(latest, now),
         reports,
         runs: [...latest.runs, record].slice(-MAX_RUN_HISTORY)
       })

@@ -43,6 +43,7 @@ export function buildPatrolPrompt(input: ReviewContext): string {
       text: typeof d['text'] === 'string' ? d['text'].slice(0, MAX_CHANGE_TEXT) : undefined
     }
   })
+  const dueIds = new Set(input.dueItems.map((item) => item.id))
   const payload = {
     now: new Date(input.now).toISOString(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -51,7 +52,7 @@ export function buildPatrolPrompt(input: ReviewContext): string {
       reviewAt: dueAt,
       deadline: deadline ?? null
     })),
-    linked: input.linked,
+    linked: input.linked?.filter((item) => !dueIds.has(item.id)),
     reportSources: input.sources,
     reports: input.reports.map((r) => ({
       id: r.id,
@@ -93,8 +94,6 @@ export function createPatrolReviewer(
         throw new Error(`Patrol turn ${started ?? ''} ended as ${result.status}`)
       }
       afterReview?.(input.dueItems)
-      // Claimed only after the turn really finished, so a failed turn is retried, not skipped.
-      for (const i of input.dueItems) if (i.dueKey) await input.claimAction(`reviewed:${i.dueKey}`)
       return { summary: result.text.trim().slice(0, 500) || 'Patrol completed' }
     }
   }

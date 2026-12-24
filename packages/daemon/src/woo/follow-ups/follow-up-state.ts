@@ -128,3 +128,15 @@ export interface WorkChangeReader {
     range: FollowUpRange
   ): Promise<{ changes: readonly WorkChange[]; nextAfter: number; done: boolean }>
 }
+
+// Old reviewed markers duplicate handledDue. Preserve receipts for externally visible actions.
+export function retainedPatrolReceipts(latest: FollowUpState, now: number) {
+  return {
+    actions: Object.fromEntries(
+      Object.entries(latest.actions).filter(([key]) => !key.startsWith('reviewed:'))
+    ),
+    replyDeadlines: Object.fromEntries(
+      Object.entries(latest.replyDeadlines).filter(([, until]) => until > now)
+    )
+  }
+}
