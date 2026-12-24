@@ -3,7 +3,8 @@ import type { MemoryAudience } from './memory-audience.js'
 import type { MemoryReaderStore } from './memory-reader.js'
 
 export const MEMORY_CONTEXT_BUDGETS = {
-  profile: 900,
+  // Up to 4,000 profile characters plus later edits to basics and owner guidance.
+  profile: 6000,
   pinned: 800,
   relevant: 1200,
   shared: 800

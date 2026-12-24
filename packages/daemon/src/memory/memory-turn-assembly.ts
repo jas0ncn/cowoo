@@ -125,7 +125,11 @@ export async function assembleTurnMemoryContext(
   })
   const now = clock()
   const { userProfileSection, profileVersion, profileFingerprint, profileExposures } =
-    await readTurnProfile(input.db, input.origin, input.woo, { audience, now })
+    await readTurnProfile(input.db, input.origin, input.woo, {
+      audience,
+      now,
+      prompt: input.prompt
+    })
   const memoryReader = input.memoryReader ?? new MemoryReaderStore(input.db, clock)
   const memoryResult = await buildMemoryContext({
     reader: memoryReader,
@@ -193,7 +197,9 @@ export async function assembleTurnMemoryContext(
     agent: input.agent,
     audience,
     actor: policy.actor,
-    exposures: [...profileExposures, ...memoryResult.exposures],
+    exposures: memoryResult.metrics.layers.profile.count
+      ? [...profileExposures, ...memoryResult.exposures]
+      : memoryResult.exposures,
     memoryEpoch: memoryResult.memoryEpoch,
     profileVersion,
     ...(profileFingerprint ? { profileFingerprint } : {}),

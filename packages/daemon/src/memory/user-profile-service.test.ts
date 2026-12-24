@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readWooPreferences } from '../woo/woo-preferences.js'
 import { readTurnProfile } from '../woo/user-profile-injection.js'
+import { buildMemoryContext } from './memory-context-builder.js'
 import { memoryFixture } from './memory-fixture.test-support.js'
 import { UserProfileService } from './user-profile-service.js'
 import {
@@ -373,6 +374,53 @@ describe('user profile distillation', () => {
     expect(readEffectiveUserProfile(f.db, 150)).toBeNull()
   })
 
+  it('rejects stale preference snapshots and injects a long owner introduction intact', async () => {
+    const memory = addUserMemory('one', 'One', 'Prefer examples')
+    const about = '\u4e2d'.repeat(1500)
+    const model = vi.fn(async () => {
+      f.db.prepare('UPDATE woo_preferences SET preferences_json=?,revision=1').run(
+        JSON.stringify({
+          name: 'Alex',
+          about,
+          workStyle: 'builder',
+          temperament: 'curious',
+          tone: 'direct',
+          replyFormat: 'summary'
+        })
+      )
+      return {
+        sections: [{ id: 'other', items: [{ text: 'Prefer examples', sources: [memory.id] }] }]
+      }
+    })
+    const { service } = serviceWith(
+      () => model,
+      () => 100
+    )
+    service.start()
+    await vi.waitFor(() => expect(service.view().lastError).toBe('input_changed'))
+    expect(service.view().manifest.sections).toEqual([])
+    service.refreshNow()
+    await vi.waitFor(() => expect(service.view().pending).toBe(false))
+    const audience = { kind: 'woo-owner' } as const
+    const profile = await readTurnProfile(f.db, undefined, true, {
+      audience,
+      now: 100,
+      prompt: about
+    })
+    const result = await buildMemoryContext({
+      reader: f.store,
+      audience,
+      taskText: '',
+      profileSection: profile.userProfileSection,
+      now: 100
+    })
+    expect(result.section).toContain(about)
+    expect(result.section).toContain('Prefer examples')
+    expect(result.section).toContain('zh-CN:')
+    expect(result.section?.match(/^(?:ko|th|ru):/gm)?.length ?? 0).toBeLessThan(2)
+    expect(result.metrics.layers.profile.count).toBe(1)
+    service.stop()
+  })
   it('accepts empty batches and rejects a dropped citation during reduction', async () => {
     for (let i = 0; i < 8; i++) addUserMemory('m' + i, 'Note', 'Note ' + i + ' ' + 'x'.repeat(1700))
     const batches = profileInputSnapshot(f.db, 100).batches

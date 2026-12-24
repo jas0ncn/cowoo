@@ -270,7 +270,10 @@ export class UserProfileService {
       })
       if (controller.signal.aborted) return
       const latest = profileInputSnapshot(this.db, this.now())
-      if (latest.inputHash !== snapshot.inputHash)
+      if (
+        latest.inputHash !== snapshot.inputHash ||
+        JSON.stringify(wooPreferences(this.db)) !== JSON.stringify(preferences)
+      )
         throw new UserProfileDistillError('input_changed')
       const revisions = new Map(latest.memories.map((m) => [m.id, m.revision]))
       for (const section of manifest.sections)

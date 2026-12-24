@@ -15,7 +15,7 @@ export async function readTurnProfile(
   db: DatabaseSync,
   origin: MessageOrigin | undefined,
   woo: boolean,
-  options?: { readonly audience?: MemoryAudience; readonly now?: number }
+  options?: { readonly audience?: MemoryAudience; readonly now?: number; readonly prompt?: string }
 ) {
   const audience = options?.audience ?? deriveLegacyProfileAudience(origin, woo)
   const policy = memoryPolicyForAudience(audience)
@@ -24,7 +24,9 @@ export async function readTurnProfile(
   const effective =
     audience.kind === 'woo-owner' ? readEffectiveUserProfile(db, options?.now ?? Date.now()) : null
   const profileSection = formatDistilledProfile(effective?.markdown ?? null)
-  const personal = preferences ? wooPreferenceContext(db, { includeValues: !effective }) : null
+  const personal = preferences
+    ? wooPreferenceContext(db, { includeValues: !effective, prompt: options?.prompt })
+    : null
   const userProfileSection = [profileSection, personal].filter(Boolean).join('\n\n') || null
   const structuredVersion = preferences ? `prefs:${preferences.revision}` : 'prefs:-'
   const profileVersion = ownerSession

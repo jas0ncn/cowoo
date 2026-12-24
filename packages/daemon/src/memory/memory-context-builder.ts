@@ -8,7 +8,6 @@ import {
   MEMORY_CONTEXT_BUDGETS,
   MEMORY_REFERENCE_PREAMBLE,
   estimateMemoryTokens,
-  truncateToTokens,
   type MemoryContextInput,
   type MemoryContextLayer,
   type MemoryContextMetrics,
@@ -62,15 +61,7 @@ export async function buildMemoryContext(input: MemoryContextInput): Promise<Mem
       chunks.push(profileText)
       metrics.profile = { count: 1, tokens, truncated: 0, dropped: 0 }
     } else {
-      const body = truncateToTokens(profileText, Math.max(1, budgets.profile - 12))
-      const rendered = `${body}\n[Profile truncated to fit the context budget.]`
-      chunks.push(rendered)
-      metrics.profile = {
-        count: 1,
-        tokens: estimateMemoryTokens(rendered),
-        truncated: 1,
-        dropped: 0
-      }
+      metrics.profile = { count: 0, tokens: 0, truncated: 0, dropped: 1 }
     }
   }
 
