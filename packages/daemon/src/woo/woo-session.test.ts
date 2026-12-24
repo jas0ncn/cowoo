@@ -276,3 +276,41 @@ it('aborts an active Woo owner turn, reconciles orphaned turns, and retires loca
     await rm(root, { recursive: true, force: true })
   }
 })
+
+it('bounds stalled background turns and clears timers on completion and shutdown', async () => {
+  const database = new CowooDatabase(':memory:')
+  const runner = {
+    hasActiveTurnsInThread: () => false,
+    startStreamingAgentMessage: vi
+      .fn()
+      .mockReturnValueOnce({ id: 'stuck' })
+      .mockReturnValueOnce({ id: 'finished' })
+      .mockReturnValueOnce({ id: 'shutdown' }),
+    abortTurn: vi.fn()
+  }
+  const woo = new WooSessionService(
+    database.db,
+    resolveCowooPaths('/unused'),
+    runner as unknown as ThreadTurnRunner,
+    broadcast,
+    () => ({ engine: 'claude', model: null, permissionMode: 'ask', reasoning: null })
+  )
+  vi.useFakeTimers()
+  try {
+    const stuck = woo.runInternal('Check', () => {}, 'a')
+    await vi.advanceTimersByTimeAsync(300000)
+    expect(await stuck).toMatchObject({ status: 'timeout' })
+    expect(runner.abortTurn).toHaveBeenCalledWith(WOO_THREAD_ID, 'stuck')
+    const finished = woo.runInternal('Review', () => {}, 'b')
+    woo.turnFinished('finished')
+    await finished
+    const shutdown = woo.runInternal('Digest', () => {}, 'c', 'briefing')
+    woo.dispose()
+    expect(await shutdown).toMatchObject({ status: 'aborted' })
+    await vi.advanceTimersByTimeAsync(300000)
+    expect(runner.abortTurn).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.useRealTimers()
+    database.close()
+  }
+})

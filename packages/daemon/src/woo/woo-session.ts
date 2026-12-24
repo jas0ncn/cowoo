@@ -1,3 +1,4 @@
+import { WooInternalRuns } from './woo-internal-runs.js'
 import type { InternalWooRunResult } from './follow-ups/follow-up-reviewer.js'
 import { broadcastWooUpdate } from './woo-attention.js'
 import { linkedReportPlans } from './planner/patrol-actions.js'
@@ -44,10 +45,7 @@ interface WooTurnRow {
 class WooTurnClaimLost extends Error {}
 
 export class WooSessionService {
-  private readonly internalRuns = new Map<
-    string,
-    { resolve: (result: InternalWooRunResult) => void; notificationId: string }
-  >()
+  private readonly internalRuns = new WooInternalRuns()
 
   constructor(
     private readonly db: DatabaseSync,
@@ -191,7 +189,9 @@ export class WooSessionService {
           wooInternalReport: true,
           createdAt: Date.now()
         })
-        this.internalRuns.set(message.id, { resolve, notificationId })
+        this.internalRuns.track(message.id, notificationId, resolve, () =>
+          this.runner.abortTurn(WOO_THREAD_ID, message.id)
+        )
         onStarted(message.id)
       } catch (error) {
         reject(error)
@@ -201,10 +201,7 @@ export class WooSessionService {
 
   /** Daemon shutdown: waiters would never be notified, so fail them. */
   dispose(): void {
-    for (const [messageId, run] of this.internalRuns) {
-      run.resolve({ messageId, status: 'aborted', text: '' })
-    }
-    this.internalRuns.clear()
+    this.internalRuns.dispose()
   }
 
   private get inquiries() {
@@ -262,9 +259,8 @@ export class WooSessionService {
   }
 
   turnFinished(messageId: string): void {
-    const internal = this.internalRuns.get(messageId)
+    const internal = this.internalRuns.take(messageId)
     if (internal) {
-      this.internalRuns.delete(messageId)
       const row = this.db
         .prepare('SELECT status, content FROM messages WHERE id = ?')
         .get(messageId) as { status: string; content: string } | undefined
