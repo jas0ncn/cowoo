@@ -775,6 +775,13 @@
     "composerGroup": "Composer",
     "connectorsNav": "Konektor"
   },
+  "releaseNotes": {
+    "description": "Perubahan utama dalam pembaruan ini.",
+    "showFullNotes": "Tampilkan catatan rilis lengkap",
+    "hideFullNotes": "Sembunyikan catatan rilis lengkap",
+    "dismiss": "Mengerti",
+    "viewCurrent": "Lihat catatan rilis"
+  },
   "updates": {
     "windowsSignatureUnverified": "Tanda tangan penginstal Windows tidak dapat diverifikasi.",
     "windowsDaemonRunning": "Cowoo tidak dapat menghentikan layanan latar belakangnya dengan benar. Tutup jendela Cowoo lain dan coba lagi.",

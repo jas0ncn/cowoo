@@ -13,6 +13,7 @@ function subscribe() {
 
 const getUpdateState = async () =>
   createInitialAppUpdateState(import.meta.env.VITE_COWOO_VERSION || '0.0.1')
+const getReleaseNotesState = async () => ({ current: null, pending: null })
 const getUsageSettings = async () => ({ available: false, enabled: false })
 const getNotificationPermission = async () => 'unsupported' as const
 
@@ -65,6 +66,10 @@ export function installWebDesktopShimIfNeeded(): void {
     dismissUpdatePrompt: asyncNoop,
     downloadUpdate: asyncNoop,
     installUpdate: asyncNoop,
+    getReleaseNotesState,
+    markMainWindowReady: asyncNoop,
+    markReleaseNotesShown: async () => false,
+    skipPendingReleaseNotes: asyncNoop,
     downloadImage: asyncNoop,
     showNotification: asyncNoop
   }

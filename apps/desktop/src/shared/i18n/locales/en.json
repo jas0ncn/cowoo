@@ -775,6 +775,13 @@
     "composerGroup": "Composer",
     "connectorsNav": "Connectors"
   },
+  "releaseNotes": {
+    "description": "Key changes in this update.",
+    "showFullNotes": "Show full release notes",
+    "hideFullNotes": "Hide full release notes",
+    "dismiss": "Got it",
+    "viewCurrent": "View release notes"
+  },
   "updates": {
     "windowsSignatureUnverified": "The Windows installer signature could not be verified.",
     "windowsDaemonRunning": "Cowoo could not shut down its background service cleanly. Close any other Cowoo windows and try again.",

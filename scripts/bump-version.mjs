@@ -6,6 +6,12 @@ import {
   formatChangelogSection,
   prependChangelogSection
 } from './release-changelog.mjs'
+import {
+  collectReleaseContext,
+  releaseNotesPath,
+  summarizeReleaseNotes,
+  writeReleaseNotesFile
+} from './summarize-release-notes.mjs'
 
 const VERSION_FILES = [
   'package.json',
@@ -52,17 +58,8 @@ function main() {
     throw new Error(`Tag ${nextTag} already exists.`)
   }
 
-  const range = previousTag ? `${previousTag}..HEAD` : 'HEAD'
-  const logOutput = git(['log', range, '--pretty=format:%H\t%s'])
-  const commits = logOutput
-    ? logOutput
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => {
-          const [hash, ...subjectParts] = line.split('\t')
-          return { hash, subject: subjectParts.join('\t') }
-        })
-    : []
+  const repoRoot = process.cwd()
+  const { commits, diffSummary } = collectReleaseContext({ repoRoot, previousTag, head: 'HEAD' })
 
   const date = new Date().toISOString().slice(0, 10)
   const section = formatChangelogSection({
@@ -72,8 +69,25 @@ function main() {
     commits
   })
 
+  const nextNotesPath = releaseNotesPath(nextVersion)
+  const summary = summarizeReleaseNotes({
+    version: nextVersion,
+    previousTag: previousTag || null,
+    commits,
+    diffSummary,
+    repoRoot,
+    engine: process.env.COWOO_RELEASE_SUMMARY_ENGINE || 'auto'
+  })
+  if (summary.source === 'fallback' && summary.failures.length) {
+    process.stderr.write(`Release notes fallback: ${summary.failures.join('; ')}\n`)
+  }
+
   if (dryRun) {
-    process.stdout.write(`[dry-run] ${baseVersion} -> ${nextVersion} (${nextTag})\n\n${section}\n`)
+    process.stdout.write(
+      `[dry-run] ${baseVersion} -> ${nextVersion} (${nextTag})\n\n${section}\n\n` +
+        `Release notes (${summary.source}) -> ${nextNotesPath}:\n` +
+        `${JSON.stringify(summary.releaseNotes, null, 2)}\n`
+    )
     return
   }
 
@@ -85,12 +99,15 @@ function main() {
   }
 
   prependChangelogSection(resolve('CHANGELOG.md'), section)
+  const notesPath = writeReleaseNotesFile(repoRoot, nextVersion, summary.releaseNotes)
 
-  git(['add', 'CHANGELOG.md', ...VERSION_FILES])
+  git(['add', 'CHANGELOG.md', notesPath, ...VERSION_FILES])
   git(['commit', '-m', `chore(release): ${nextTag}`])
   git(['tag', '-a', nextTag, '-m', nextTag])
 
-  process.stdout.write(`Created release commit and tag ${nextTag} (${commits.length} commits).\n`)
+  process.stdout.write(
+    `Created release commit and tag ${nextTag} (${commits.length} commits, release notes: ${summary.source}).\n`
+  )
   if (push) {
     git(['push', 'origin', 'HEAD', nextTag])
     process.stdout.write(`Pushed HEAD and tag ${nextTag} to origin.\n`)

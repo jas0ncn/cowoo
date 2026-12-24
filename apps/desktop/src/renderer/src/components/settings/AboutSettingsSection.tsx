@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import cowooLogo from '@/assets/cowoo-logo.webp'
 import { Button } from '@/components/ui/button'
+import { useReleaseNotesStore } from '@/state/release-notes-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { AppUpdateRow } from './AppUpdateRow'
 import { SettingsGroup, SettingsRow, SettingsSection } from './SettingsGroup'
@@ -8,6 +9,9 @@ import { SettingsGroup, SettingsRow, SettingsSection } from './SettingsGroup'
 export function AboutSettingsSection() {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage || i18n.language || 'en'
+  const releaseNotesStatus = useReleaseNotesStore((s) => s.status)
+  const currentReleaseNotes = useReleaseNotesStore((s) => s.currentNotes)
+  const openReleaseNotes = useReleaseNotesStore((s) => s.openCurrent)
   const buildTimeLabel = (() => {
     const raw = import.meta.env.VITE_COWOO_BUILD_TIME
     const parsed = new Date(raw)
@@ -32,13 +36,28 @@ export function AboutSettingsSection() {
         <SettingsRow
           label={t('settings.aboutCurrentVersion', 'Current Version')}
           control={
-            <div className="text-right py-1">
+            <div className="flex flex-col items-end py-1 text-right">
               <div className="text-sm font-medium text-foreground">
                 v{import.meta.env.VITE_COWOO_VERSION}-{import.meta.env.VITE_COWOO_COMMIT}
               </div>
               <div className="text-xs mt-0.5 tabular-nums text-muted-foreground">
                 {buildTimeLabel}
               </div>
+              {releaseNotesStatus === 'ready' &&
+                (currentReleaseNotes ? (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="mt-0.5 h-auto px-0 py-0 text-xs"
+                    onClick={openReleaseNotes}
+                  >
+                    {t('releaseNotes.viewCurrent', 'View release notes')}
+                  </Button>
+                ) : (
+                  <span className="mt-0.5 text-xs text-muted-foreground">
+                    {t('updates.noReleaseNotes', 'Release notes are unavailable for this version.')}
+                  </span>
+                ))}
             </div>
           }
         />

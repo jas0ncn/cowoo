@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAppUpdateStore } from '@/state/app-update-store'
 import { useIsBrowserOccluded } from '@/state/browser-occlusion'
 import { useGrowthEventsStore } from '@/state/growth-events-store'
+import { useReleaseNotesStore } from '@/state/release-notes-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import {
@@ -31,9 +32,10 @@ export function useScreenSnapIntroGate() {
     )
   )
   const updating = useAppUpdateStore((s) => s.update.showUpdatePrompt)
+  const releaseNotesOpen = useReleaseNotesStore((s) => s.dialog !== null)
   const diff = useGrowthEventsStore((s) => s.diffDialogEventId !== null)
   const occluded = useIsBrowserOccluded()
-  const blocked = shellBusy || updating || diff
+  const blocked = shellBusy || updating || releaseNotesOpen || diff
   const open = Boolean(value) && !dismissed
   const eligible = canStartIntro({
     supported: isScreenSnapGuideSupported(),

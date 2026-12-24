@@ -16,6 +16,19 @@ const SECTION_ORDER = [
 
 const CONVENTIONAL_RE = /^([a-z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/
 
+export function parseConventionalCommit(subject) {
+  const match = subject.trim().match(CONVENTIONAL_RE)
+  if (!match) return null
+
+  const [, type, scope, breaking, summary] = match
+  return {
+    type,
+    scope: scope ?? null,
+    breaking: breaking === '!',
+    summary: summary.trim()
+  }
+}
+
 export function bumpSemver(current, kindOrVersion) {
   const clean = current.replace(/^v/, '').trim()
   if (/^\d+\.\d+\.\d+$/.test(kindOrVersion.replace(/^v/, ''))) {
@@ -44,11 +57,11 @@ export function formatChangelogSection({ version, date, previousTag, commits }) 
   for (const commit of commits) {
     const subject = commit.subject.trim()
     if (!subject || /^chore\(release\):/i.test(subject)) continue
-    const match = subject.match(CONVENTIONAL_RE)
+    const parsed = parseConventionalCommit(subject)
     const shortHash = commit.hash.slice(0, 7)
-    if (match) {
-      const [, rawType, scope, , summary] = match
-      const bucket = groups.has(rawType) ? rawType : 'other'
+    if (parsed) {
+      const { type, scope, summary } = parsed
+      const bucket = groups.has(type) ? type : 'other'
       const prefix = scope ? `**${scope}:** ` : ''
       groups.get(bucket).push(`- ${prefix}${summary} (${shortHash})`)
     } else {
