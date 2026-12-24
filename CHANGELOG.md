@@ -2,6 +2,32 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v0.17.3] - 2026-12-24
+
+Changes since `v0.17.2`:
+
+### Features
+
+- **release:** add localized post-update release notes (f68b624)
+- **daemon:** support agent defaults for new CLI commands (8430dd6)
+- **cli:** add automation, connector, and channel message commands (9ec8703)
+- **desktop:** show a thought cloud on thinking agent avatars (428820e)
+
+### Bug Fixes
+
+- **desktop:** preserve and display command inputs across agent engines (4116a52)
+- **desktop:** preview local file images in agent messages (f736703)
+- **daemon:** align agent prompts with cowoo CLI commands (7dd01f3)
+
+### Documentation
+
+- document completed CLI command coverage (39dd80b)
+- sync prompt and architecture docs with CLI bridge (7df094b)
+
+### Other Changes
+
+- Merge pull request #19 from jas0ncn/feat/post-update-release-notes (0f8c811)
+
 ## [v0.17.2] - 2026-12-22
 
 Changes since `v0.17.1`:

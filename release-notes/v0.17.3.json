@@ -1,0 +1,77 @@
+{
+  "version": "0.17.3",
+  "locales": {
+    "en": {
+      "highlights": [
+        "Read release notes in your app language after updating.",
+        "A thought bubble appears on an agent’s avatar while it’s thinking.",
+        "Preview local images directly in agent messages."
+      ],
+      "fullNotes": "### Features\n\n- Read release notes in your app language after updating.\n- A thought bubble appears on an agent’s avatar while it’s thinking.\n- The Cowoo CLI adds commands for automations, connectors, and channel messages. These commands support agent defaults.\n\n### Bug Fixes\n\n- Command inputs are preserved and displayed across agent engines.\n- Preview local images directly in agent messages.\n- The instructions agents receive now match the available Cowoo CLI commands."
+    },
+    "es": {
+      "highlights": [
+        "Tras actualizar, puedes leer las notas de la versión en el idioma de la aplicación.",
+        "Aparece una burbuja de pensamiento sobre el avatar del agente mientras piensa.",
+        "Puedes previsualizar imágenes locales directamente en los mensajes de los agentes."
+      ],
+      "fullNotes": "### Novedades\n\n- Tras actualizar, puedes leer las notas de la versión en el idioma de la aplicación.\n- Aparece una burbuja de pensamiento sobre el avatar del agente mientras piensa.\n- La CLI de Cowoo incorpora comandos para automatizaciones, conectores y mensajes de canal. Estos comandos admiten valores predeterminados para los agentes.\n\n### Correcciones\n\n- Se conserva y se muestra lo que se introduce en los comandos en los distintos motores de agentes.\n- Puedes previsualizar imágenes locales directamente en los mensajes de los agentes.\n- Las instrucciones que reciben los agentes ya coinciden con los comandos disponibles en la CLI de Cowoo."
+    },
+    "id": {
+      "highlights": [
+        "Setelah memperbarui Cowoo, Anda dapat membaca catatan rilis dalam bahasa aplikasi.",
+        "Gelembung pikiran muncul di avatar agen saat agen sedang berpikir.",
+        "Lihat pratinjau gambar lokal langsung di pesan agen."
+      ],
+      "fullNotes": "### Fitur baru\n\n- Setelah memperbarui Cowoo, Anda dapat membaca catatan rilis dalam bahasa aplikasi.\n- Gelembung pikiran muncul di avatar agen saat agen sedang berpikir.\n- CLI Cowoo menambahkan perintah untuk otomatisasi, konektor, dan pesan kanal. Perintah baru ini mendukung nilai bawaan untuk agen.\n\n### Perbaikan bug\n\n- Input perintah dipertahankan dan ditampilkan di berbagai mesin agen.\n- Lihat pratinjau gambar lokal langsung di pesan agen.\n- Petunjuk yang diterima agen kini sesuai dengan perintah yang tersedia di CLI Cowoo."
+    },
+    "ja": {
+      "highlights": [
+        "アップデート後に、アプリの表示言語でリリースノートを確認できます。",
+        "エージェントが考えている間は、アバターに吹き出しが表示されます。",
+        "エージェントのメッセージ内で、ローカル画像を直接プレビューできます。"
+      ],
+      "fullNotes": "### 新機能\n\n- アップデート後に、アプリの表示言語でリリースノートを確認できます。\n- エージェントが考えている間は、アバターに吹き出しが表示されます。\n- Cowoo CLI に、自動化、コネクター、チャンネルメッセージ用のコマンドを追加しました。これらのコマンドはエージェントのデフォルト値に対応しています。\n\n### 不具合の修正\n\n- 各エージェントエンジンで、コマンドの入力内容を保持して表示するようにしました。\n- エージェントのメッセージ内で、ローカル画像を直接プレビューできます。\n- エージェントへの指示を、利用可能な Cowoo CLI コマンドに合わせました。"
+    },
+    "ko": {
+      "highlights": [
+        "업데이트 후 앱의 표시 언어로 릴리스 노트를 볼 수 있습니다.",
+        "에이전트가 생각하는 동안 아바타에 생각 풍선이 나타납니다.",
+        "에이전트 메시지에서 로컬 이미지를 바로 미리 볼 수 있습니다."
+      ],
+      "fullNotes": "### 새 기능\n\n- 업데이트 후 앱의 표시 언어로 릴리스 노트를 볼 수 있습니다.\n- 에이전트가 생각하는 동안 아바타에 생각 풍선이 나타납니다.\n- Cowoo CLI에 자동화, 커넥터, 채널 메시지용 명령이 추가되었습니다. 새 명령은 에이전트 기본값을 지원합니다.\n\n### 버그 수정\n\n- 여러 에이전트 엔진에서 명령 입력 내용이 유지되고 표시됩니다.\n- 에이전트 메시지에서 로컬 이미지를 바로 미리 볼 수 있습니다.\n- 에이전트에 전달되는 지침을 사용 가능한 Cowoo CLI 명령에 맞췄습니다."
+    },
+    "ru": {
+      "highlights": [
+        "После обновления заметки о выпуске доступны на языке приложения.",
+        "Когда агент размышляет, над его аватаром появляется облачко мысли.",
+        "Локальные изображения можно просматривать прямо в сообщениях агентов."
+      ],
+      "fullNotes": "### Новые возможности\n\n- После обновления заметки о выпуске доступны на языке приложения.\n- Когда агент размышляет, над его аватаром появляется облачко мысли.\n- В Cowoo CLI появились команды для автоматизаций, коннекторов и сообщений в каналах. Эти команды поддерживают значения по умолчанию для агентов.\n\n### Исправления\n\n- Входные данные команд сохраняются и отображаются при работе с разными движками агентов.\n- Локальные изображения можно просматривать прямо в сообщениях агентов.\n- Инструкции для агентов теперь соответствуют доступным командам Cowoo CLI."
+    },
+    "th": {
+      "highlights": [
+        "หลังอัปเดต คุณสามารถอ่านบันทึกประจำรุ่นในภาษาที่ใช้ในแอปได้",
+        "ขณะที่เอเจนต์กำลังคิด จะมีกรอบความคิดปรากฏบนอวตาร",
+        "ดูตัวอย่างรูปภาพจากไฟล์ในเครื่องได้โดยตรงในข้อความของเอเจนต์"
+      ],
+      "fullNotes": "### ฟีเจอร์ใหม่\n\n- หลังอัปเดต คุณสามารถอ่านบันทึกประจำรุ่นในภาษาที่ใช้ในแอปได้\n- ขณะที่เอเจนต์กำลังคิด จะมีกรอบความคิดปรากฏบนอวตาร\n- Cowoo CLI เพิ่มคำสั่งสำหรับระบบอัตโนมัติ ตัวเชื่อมต่อ และข้อความในช่อง คำสั่งใหม่รองรับค่าเริ่มต้นสำหรับเอเจนต์\n\n### แก้ไขข้อบกพร่อง\n\n- ข้อมูลที่ป้อนให้คำสั่งจะถูกเก็บและแสดงให้เห็นเมื่อใช้เอนจินเอเจนต์ต่าง ๆ\n- ดูตัวอย่างรูปภาพจากไฟล์ในเครื่องได้โดยตรงในข้อความของเอเจนต์\n- คำแนะนำที่เอเจนต์ได้รับตรงกับคำสั่งที่มีใน Cowoo CLI แล้ว"
+    },
+    "zh-CN": {
+      "highlights": [
+        "更新后，可以用应用的显示语言查看更新说明。",
+        "智能体思考时，头像上会显示思考气泡。",
+        "可以直接在智能体消息中预览本地图片。"
+      ],
+      "fullNotes": "### 新功能\n\n- 更新后，可以用应用的显示语言查看更新说明。\n- 智能体思考时，头像上会显示思考气泡。\n- Cowoo CLI 新增自动化、连接器和频道消息相关命令。这些命令支持智能体默认值。\n\n### 问题修复\n\n- 使用不同智能体引擎时，命令的输入内容都会保留并显示。\n- 可以直接在智能体消息中预览本地图片。\n- 智能体收到的指引现已与 Cowoo CLI 中可用的命令一致。"
+    },
+    "zh-TW": {
+      "highlights": [
+        "更新後，可以用應用程式的顯示語言查看更新說明。",
+        "代理程式思考時，頭像上會顯示思考泡泡。",
+        "可以直接在代理程式的訊息中預覽本機圖片。"
+      ],
+      "fullNotes": "### 新功能\n\n- 更新後，可以用應用程式的顯示語言查看更新說明。\n- 代理程式思考時，頭像上會顯示思考泡泡。\n- Cowoo CLI 新增自動化、連接器和頻道訊息相關指令。這些指令支援代理程式的預設值。\n\n### 錯誤修正\n\n- 使用不同的代理程式引擎時，指令的輸入內容都會保留並顯示。\n- 可以直接在代理程式的訊息中預覽本機圖片。\n- 代理程式收到的指引現已與 Cowoo CLI 中可用的指令一致。"
+    }
+  }
+}
