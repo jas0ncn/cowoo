@@ -243,6 +243,11 @@ export async function runStreamingAgentTurn(context: {
         )
       }
       message = applyLiveTurnEvent(message, event)
+      // Hidden turn anchors never persist their generated text. Only the scheduler may publish a briefing.
+      if (woo && params.memoryTask === 'briefing' && event.type === 'message_delta') {
+        const step = message.steps.at(-1)
+        if (step?.kind === 'text') params.onBriefingText?.(message.id, step.text)
+      }
       record.snapshot = record.steeredMessageIds.size
         ? { ...message, steeredMessageIds: [...record.steeredMessageIds] }
         : message

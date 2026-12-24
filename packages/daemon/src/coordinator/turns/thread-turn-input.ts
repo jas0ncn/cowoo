@@ -49,6 +49,7 @@ export interface ThreadTurnRequest {
   readonly teammates: readonly Agent[]
   readonly agent: Agent
   readonly wooInternalReport?: boolean
+  readonly onBriefingText?: (messageId: string, text: string) => void
   readonly humanTriggered?: boolean
   readonly forkSession?: boolean
   readonly prompt: string

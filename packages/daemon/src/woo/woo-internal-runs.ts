@@ -6,7 +6,7 @@ type ResolveRun = (result: InternalWooRunResult) => void
 export class WooInternalRuns {
   private readonly runs = new Map<
     string,
-    { resolve: ResolveRun; notificationId: string; timer: NodeJS.Timeout }
+    { resolve: ResolveRun; notificationId: string; timer: NodeJS.Timeout; briefing?: string }
   >()
 
   track(messageId: string, notificationId: string, resolve: ResolveRun, abort: () => void) {
@@ -17,6 +17,11 @@ export class WooInternalRuns {
     }, INTERNAL_TURN_TIMEOUT_MS)
     timer.unref()
     this.runs.set(messageId, { notificationId, resolve, timer })
+  }
+
+  readonly captureBriefing = (messageId: string, text: string) => {
+    const run = this.runs.get(messageId)
+    if (run) run.briefing = text.slice(0, 16000)
   }
 
   keys() {

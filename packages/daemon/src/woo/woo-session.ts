@@ -186,6 +186,7 @@ export class WooSessionService {
           teammates: [agent],
           prompt,
           memoryTask,
+          onBriefingText: this.internalRuns.captureBriefing,
           wooInternalReport: true,
           createdAt: Date.now()
         })
@@ -264,7 +265,11 @@ export class WooSessionService {
       const row = this.db
         .prepare('SELECT status, content FROM messages WHERE id = ?')
         .get(messageId) as { status: string; content: string } | undefined
-      internal.resolve({ messageId, status: row?.status ?? 'missing', text: row?.content ?? '' })
+      internal.resolve({
+        messageId,
+        status: row?.status ?? 'missing',
+        text: internal.briefing ?? row?.content ?? ''
+      })
       this.drain()
       return
     }
