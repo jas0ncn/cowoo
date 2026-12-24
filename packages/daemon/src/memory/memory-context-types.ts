@@ -3,8 +3,7 @@ import type { MemoryAudience } from './memory-audience.js'
 import type { MemoryReaderStore } from './memory-reader.js'
 
 export const MEMORY_CONTEXT_BUDGETS = {
-  profile: 500,
-  portrait: 440,
+  profile: 900,
   pinned: 800,
   relevant: 1200,
   shared: 800

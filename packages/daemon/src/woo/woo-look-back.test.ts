@@ -115,7 +115,7 @@ it('uses only related visible owner messages and retries without activating infe
   expect(store.list(desktop).items).toHaveLength(0)
 })
 
-it('recalls a shared historical note only while its original grant and revision remain valid', async () => {
+it('recalls a shared note only when relevant and while its grant remains valid', async () => {
   const { db, store } = f
   const agent = { role: 'desktop', subject: { ownerType: 'agent', ownerId: 'global' } } as const
   function note(key: string, content: string) {
@@ -139,24 +139,9 @@ it('recalls a shared historical note only while its original grant and revision 
       db,
       reader: store,
       audience: { kind: 'woo-owner' },
-      taskText: 'Hello',
+      taskText: 'backup plan',
       now: 100
     })
-  expect((await build()).section).toBeNull()
-  const run = vi.fn(async (prompt: string) => {
-    expect(prompt).not.toContain('five options')
-    return { notes: [0], threads: [] }
-  })
-  const review = new WooLookBack(
-    db,
-    store,
-    { readIdentity: async () => '' },
-    () => run,
-    () => {}
-  )
-  review.choose(true)
-  await vi.waitFor(() => expect(review.status()).toBe('completed'))
-  expect(run).toHaveBeenCalledTimes(1)
   const result = await build()
   expect(result.section).toContain('backup plan')
   expect(result.section).not.toContain('five options')

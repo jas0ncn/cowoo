@@ -297,7 +297,7 @@ describe('MemoryContextBuilder', () => {
   })
 })
 
-it('builds an owner-only working portrait across topics and drops revoked or forgotten evidence', async () => {
+it('recalls granted notes only when relevant and drops revoked or forgotten evidence', async () => {
   const { store, db, desktop } = f
   const add = (op: string, content: string, kind: 'preference' | 'constraint' = 'preference') =>
     store.apply(desktop, op, {
@@ -322,7 +322,7 @@ it('builds an owner-only working portrait across topics and drops revoked or for
       db,
       reader: store,
       audience: { kind },
-      taskText: 'Hello',
+      taskText: 'reversible rollback',
       now: 100
     })
   expect((await build()).section).not.toContain('rollback')
@@ -337,7 +337,6 @@ it('builds an owner-only working portrait across topics and drops revoked or for
   expect(result.section).toContain('reversible experiment')
   expect(result.section).toContain('Include a rollback option.')
   expect(result.section).not.toMatch(/Today only|salary|Long Long/)
-  expect(result.metrics.layers.portrait.count).toBe(2)
   expect(result.exposures).toContainEqual({
     id: shared.id,
     revision: grant.revision,

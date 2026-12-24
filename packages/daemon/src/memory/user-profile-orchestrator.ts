@@ -1,0 +1,94 @@
+import type { UserProfileManifest, UserProfileProgress, WooPreferences } from '@cowoo/shared'
+import {
+  buildUserProfileManifest,
+  manifestCandidateItems,
+  UserProfileDistillError
+} from './user-profile-output.js'
+import {
+  buildUserProfileMergePrompt,
+  buildUserProfilePrompt,
+  type ProfileMergeItem
+} from './user-profile-prompt.js'
+import { PROFILE_MERGE_MAX_CHARS, PROFILE_MERGE_MAX_ITEMS } from './user-profile-renderer.js'
+import type { ProfileInputSnapshot } from './user-profile-sources.js'
+
+export interface ProfileDistillationInput {
+  readonly snapshot: ProfileInputSnapshot
+  readonly preferences: WooPreferences | null
+  readonly model: (prompt: string, signal: AbortSignal) => Promise<unknown>
+  readonly signal: AbortSignal
+  readonly onProgress?: (progress: UserProfileProgress) => void
+}
+
+function splitMergeGroups(items: readonly ProfileMergeItem[]): ProfileMergeItem[][] {
+  const groups: ProfileMergeItem[][] = []
+  let group: ProfileMergeItem[] = []
+  let chars = 0
+  for (const item of items) {
+    if (
+      group.length > 0 &&
+      (group.length >= PROFILE_MERGE_MAX_ITEMS ||
+        chars + item.text.length > PROFILE_MERGE_MAX_CHARS)
+    ) {
+      groups.push(group)
+      group = []
+      chars = 0
+    }
+    group.push(item)
+    chars += item.text.length
+  }
+  if (group.length > 0) groups.push(group)
+  return groups
+}
+
+export async function distillUserProfile(
+  input: ProfileDistillationInput
+): Promise<UserProfileManifest> {
+  const { snapshot, preferences, model, signal, onProgress } = input
+  const batches = snapshot.batches
+  if (batches.length === 0) return { sections: [] }
+  if (batches.length === 1) {
+    onProgress?.({ phase: 'map', completed: 0, total: 1 })
+    const output = await model(
+      buildUserProfilePrompt({ preferences, memories: batches[0]! }),
+      signal
+    )
+    signal.throwIfAborted()
+    onProgress?.({ phase: 'map', completed: 1, total: 1 })
+    return buildUserProfileManifest(output, snapshot.memories, preferences)
+  }
+  const candidates: ProfileMergeItem[] = []
+  for (const [index, batch] of batches.entries()) {
+    signal.throwIfAborted()
+    onProgress?.({ phase: 'map', completed: index, total: batches.length })
+    const output = await model(buildUserProfilePrompt({ preferences, memories: batch }), signal)
+    signal.throwIfAborted()
+    const partial = buildUserProfileManifest(output, batch, null, { intermediate: true })
+    candidates.push(...manifestCandidateItems(partial))
+    onProgress?.({ phase: 'map', completed: index + 1, total: batches.length })
+  }
+  for (let round = 0; round < 8; round++) {
+    const groups = splitMergeGroups(candidates)
+    if (groups.length === 1) {
+      onProgress?.({ phase: 'reduce', completed: 0, total: 1 })
+      const output = await model(buildUserProfileMergePrompt(groups[0]!), signal)
+      signal.throwIfAborted()
+      onProgress?.({ phase: 'reduce', completed: 1, total: 1 })
+      return buildUserProfileManifest(output, snapshot.memories, preferences)
+    }
+    const next: ProfileMergeItem[] = []
+    for (const [index, group] of groups.entries()) {
+      signal.throwIfAborted()
+      onProgress?.({ phase: 'reduce', completed: index, total: groups.length })
+      const output = await model(buildUserProfileMergePrompt(group), signal)
+      signal.throwIfAborted()
+      const partial = buildUserProfileManifest(output, snapshot.memories, null, {
+        intermediate: true
+      })
+      next.push(...manifestCandidateItems(partial))
+      onProgress?.({ phase: 'reduce', completed: index + 1, total: groups.length })
+    }
+    candidates.splice(0, candidates.length, ...next)
+  }
+  throw new UserProfileDistillError('merge_failed')
+}

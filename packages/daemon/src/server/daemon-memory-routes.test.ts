@@ -198,6 +198,25 @@ it('rekeys an accepted suggestion when the owner replaces its content', async ()
   expect(edited.content).toBe('I enjoy coffee')
 })
 
+it('exposes the generated user profile only to the local owner', async () => {
+  const user = token(woo)
+  const view = await api(master, 'owner/profile')
+  expect(view).toMatchObject({
+    markdown: '',
+    revision: 0,
+    pending: false,
+    running: false,
+    sources: []
+  })
+  await api(master, 'owner/profile/refresh', { operationId: 'refresh' })
+  expect(await api(master, 'owner/profile/history')).toEqual({ items: [] })
+  await api(master, 'owner/profile/history/1', undefined, 404)
+  await api(master, 'owner/profile/history/0', undefined, 400)
+  await api(user, 'owner/profile', undefined, 403)
+  await api(user, 'owner/profile/refresh', { operationId: 'refresh' }, 403)
+  await api(user, 'owner/profile/history', undefined, 403)
+})
+
 it('checks profile intent and revisions with desktop-only undo', async () => {
   const user = token(woo)
   const initial = readWooPreferences(f.db).preferences

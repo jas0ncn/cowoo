@@ -8,9 +8,21 @@ import { importOwnerProfile } from '../woo/import-owner-profile.js'
 import { importLegacyMemories } from '../woo/import-legacy-memories.js'
 import { CandidateObservations } from '../woo/candidate-observations.js'
 import { WooMemoryLearning } from '../woo/woo-memory-learning.js'
+import { UserProfileService, type ProfileReviewModel } from '../memory/user-profile-service.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 
-export async function prepareMemoryRuntime(db: DatabaseSync, paths: CowooPaths) {
+export interface MemoryRuntimeOptions {
+  readonly profileModel?: () => ProfileReviewModel | undefined
+  readonly profileDebounceMs?: number
+  readonly profileMaintenanceMs?: number
+  readonly now?: () => number
+}
+
+export async function prepareMemoryRuntime(
+  db: DatabaseSync,
+  paths: CowooPaths,
+  options: MemoryRuntimeOptions = {}
+) {
   let publish: ((event: DaemonWsEvent) => void) | undefined
   const memories = new MemoryStore(db, Date.now, (event) => publish?.(event))
   const memoryStore = new AgentMemoryStore(paths, { db, memoryStore: memories })
@@ -24,6 +36,16 @@ export async function prepareMemoryRuntime(db: DatabaseSync, paths: CowooPaths) 
   }
   const { failures } = await importLegacyAgentMemory({ db, paths, memoryStore: memories })
   const learning = new WooMemoryLearning(db, memories)
+  const userProfile = new UserProfileService({
+    db,
+    memories,
+    model: () => options.profileModel?.(),
+    now: options.now,
+    debounceMs: options.profileDebounceMs,
+    maintenanceMs: options.profileMaintenanceMs,
+    changed: () => publish?.({ kind: 'memories_changed' })
+  })
+  memories.setMutationObserver((mutation) => userProfile.onMemoryMutation(mutation))
   return {
     memories,
     memoryStore,
@@ -31,6 +53,7 @@ export async function prepareMemoryRuntime(db: DatabaseSync, paths: CowooPaths) 
     memorySessionState: new FileMemorySessionStateStore(paths),
     observations: new CandidateObservations(db, memories, learning),
     learning,
+    userProfile,
     importReport: { ownerImportFailed, failures },
     connect(broadcast: (event: DaemonWsEvent) => void) {
       publish = broadcast

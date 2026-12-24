@@ -7,6 +7,7 @@ import {
   MemoryRevisionSchema,
   MemoryExplanationSchema,
   type MemorySubject,
+  type MemoryAction,
   type MemoryRecord,
   type MemoryReceipt
 } from '@cowoo/shared'
@@ -22,13 +23,21 @@ export type MemoryWriteOptions = {
   // B and E can couple growth/profile changes to this write. A retry skips the callback.
   atomic?: (db: DatabaseSync, receipt: Readonly<MemoryReceipt>) => undefined
 }
+export interface MemoryMutation {
+  readonly action: MemoryAction
+  readonly record: MemoryRecord
+}
 export class MemoryStore extends MemoryReaderStore {
+  private mutationObserver?: (mutation: MemoryMutation) => void
   constructor(
     db: DatabaseSync,
     now: () => number = Date.now,
     private changed?: (event: { kind: 'memories_changed' }) => void
   ) {
     super(db, now)
+  }
+  setMutationObserver(observer?: (mutation: MemoryMutation) => void): void {
+    this.mutationObserver = observer
   }
   imported(subject: MemorySubject, key: string) {
     const row = this.db
@@ -173,6 +182,7 @@ export class MemoryStore extends MemoryReaderStore {
       .run(id, revision, who, op, hash, cmd.action, at, JSON.stringify(receipt))
     if (options.atomic?.(this.db, Object.freeze(receipt)) !== undefined)
       throw new MemoryError('invalid')
+    this.mutationObserver?.({ action: cmd.action, record: item })
     changed()
     return receipt
   }

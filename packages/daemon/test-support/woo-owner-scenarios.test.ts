@@ -120,13 +120,13 @@ it('distinguishes pending profile changes from durable updates and reflects desk
         yield { type: 'turn_complete' }
       },
       async function* (input) {
-        expect(input.systemContext).toContain('"tone":"direct"')
+        expect(input.systemContext).toContain('Tone: direct')
         yield { type: 'message_delta', text: 'Direct.' }
         yield { type: 'turn_complete' }
       },
       async function* (input) {
-        expect(input.systemContext).toContain('"tone":"warm"')
-        expect(input.systemContext).not.toContain('"tone":"direct"')
+        expect(input.systemContext).toContain('Tone: warm')
+        expect(input.systemContext).not.toContain('Tone: direct')
         yield { type: 'message_delta', text: 'Warm.' }
         yield { type: 'turn_complete' }
       }

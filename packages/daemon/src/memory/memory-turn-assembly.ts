@@ -123,14 +123,10 @@ export async function assembleTurnMemoryContext(
     ...(input.internalTask ? { internalTask: input.internalTask } : {}),
     internalReport: input.internalReport
   })
-  const { userProfileSection, profileVersion, profileFingerprint } = await readTurnProfile(
-    input.db,
-    input.origin,
-    input.woo,
-    { audience }
-  )
-  const memoryReader = input.memoryReader ?? new MemoryReaderStore(input.db, clock)
   const now = clock()
+  const { userProfileSection, profileVersion, profileFingerprint, profileExposures } =
+    await readTurnProfile(input.db, input.origin, input.woo, { audience, now })
+  const memoryReader = input.memoryReader ?? new MemoryReaderStore(input.db, clock)
   const memoryResult = await buildMemoryContext({
     reader: memoryReader,
     db: input.db,
@@ -197,7 +193,7 @@ export async function assembleTurnMemoryContext(
     agent: input.agent,
     audience,
     actor: policy.actor,
-    exposures: memoryResult.exposures,
+    exposures: [...profileExposures, ...memoryResult.exposures],
     memoryEpoch: memoryResult.memoryEpoch,
     profileVersion,
     ...(profileFingerprint ? { profileFingerprint } : {}),

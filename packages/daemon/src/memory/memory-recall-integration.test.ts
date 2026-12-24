@@ -395,8 +395,8 @@ describe('unified memory recall and native session isolation', () => {
       setWooTone(world.db, 'direct')
       await startWoo(world, 'Summarize the launch plan')
       const changed = captured['claude-sdk'][2]!
-      expect(changed.systemContext).toContain('"tone":"direct"')
-      expect(changed.systemContext).not.toContain('"tone":"warm"')
+      expect(changed.systemContext).toContain('Tone: direct')
+      expect(changed.systemContext).not.toContain('Tone: warm')
       expect(changed.resumeHandle?.nativeSessionId).toBe('claude-session-1')
 
       insertMessageRow(

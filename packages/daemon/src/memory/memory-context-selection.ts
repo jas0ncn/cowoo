@@ -209,7 +209,6 @@ function updatedAt(item: MemoryView): number {
 }
 
 export interface SelectedMemoryLayers {
-  readonly portrait: readonly MemoryView[]
   readonly pinned: readonly MemoryView[]
   readonly relevant: readonly MemoryView[]
   readonly shared: readonly MemoryView[]
@@ -226,7 +225,7 @@ export function selectMemoryLayers(input: {
 }): SelectedMemoryLayers {
   const policy = memoryPolicyForAudience(input.audience)
   if (policy.actor.role === 'denied') {
-    return { portrait: [], pinned: [], relevant: [], shared: [], contexts: new Map() }
+    return { pinned: [], relevant: [], shared: [], contexts: new Map() }
   }
 
   const audienceProjectId = 'projectId' in input.audience ? input.audience.projectId : undefined
@@ -291,10 +290,6 @@ export function selectMemoryLayers(input: {
       .map(({ item }) => item)
 
   return {
-    portrait:
-      input.audience.kind === 'woo-owner' && input.db
-        ? visible.filter((item) => isActiveAt(item, input.now))
-        : [],
     pinned,
     relevant: rank(ownRelevant),
     shared: rank(shared),
@@ -390,7 +385,6 @@ export function renderMemoryLayer(input: {
 
 export function emptyLayerMetrics(): Record<MemoryContextLayer, MemoryLayerMetrics> {
   return {
-    portrait: { count: 0, tokens: 0, truncated: 0, dropped: 0 },
     profile: { count: 0, tokens: 0, truncated: 0, dropped: 0 },
     pinned: { count: 0, tokens: 0, truncated: 0, dropped: 0 },
     relevant: { count: 0, tokens: 0, truncated: 0, dropped: 0 },

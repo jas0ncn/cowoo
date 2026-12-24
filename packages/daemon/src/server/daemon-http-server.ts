@@ -160,6 +160,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   const woo = await createDaemonWooRuntime({
     observations: memory.observations,
     ...sharedRuntimeDeps,
+    userProfile: memory.userProfile,
     wooSettingsStore: await WooSettingsStore.open(paths),
     runner: turnRunner,
     getConnectorManager: () => connectors?.connectorManager ?? null
@@ -320,7 +321,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     appVersion: process.env['COWOO_DAEMON_APP_VERSION'] || 'unknown'
   })
   void ensureCowooCliLauncher(paths).catch(() => {})
-  woo.recoverDispatches()
   turnRunner.resumeConversation()
   woo.start()
   automationScheduler.start()

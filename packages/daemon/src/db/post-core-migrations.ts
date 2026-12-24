@@ -2,6 +2,7 @@ import { migrateMemory } from './migrate-memory.js'
 import { migrateWooPlans } from './migrate-woo-plans.js'
 import { migrateWooNames } from './migrate-woo-names.js'
 import { migrateWooPreferences } from './migrate-woo-preferences.js'
+import { migrateUserProfile, migrateUserProfileHistory } from './migrate-user-profile.js'
 import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
 import { migrateThreadDiscussions } from './migrate-thread-discussions.js'
 import { migrateWeixinConnector } from './migrate-weixin-connector.js'
@@ -44,7 +45,7 @@ function migrateMessageQuotes(db: DatabaseSync): void {
   })
 }
 
-export const LATEST_SCHEMA_VERSION = 62
+export const LATEST_SCHEMA_VERSION = 64
 
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)
@@ -151,4 +152,6 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
     )
     db.prepare('INSERT INTO schema_migrations VALUES (62, ?)').run(Date.now())
   })
+  migrateUserProfile(db)
+  migrateUserProfileHistory(db)
 }

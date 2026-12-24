@@ -1,5 +1,9 @@
 import { WooLookBack } from '../woo/woo-look-back.js'
-import { reviewModel, type ReviewEngineDeps } from '../woo/woo-look-back-engine.js'
+import {
+  profileReviewModel,
+  reviewModel,
+  type ReviewEngineDeps
+} from '../woo/woo-look-back-engine.js'
 import type { MemoryStore } from '../memory/memory-store.js'
 import type { CandidateObservations } from '../woo/candidate-observations.js'
 import { registerPlanRoutes } from './daemon-woo-plan-routes.js'
@@ -30,6 +34,7 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { WooSettingsStore } from '../settings/woo-settings-store.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
+import type { UserProfileService } from '../memory/user-profile-service.js'
 
 interface DaemonWooRuntimeDeps extends ReviewEngineDeps {
   readonly memoryReader: MemoryStore
@@ -38,6 +43,7 @@ interface DaemonWooRuntimeDeps extends ReviewEngineDeps {
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
   readonly observations?: CandidateObservations
+  readonly userProfile?: UserProfileService
   readonly runner: ThreadTurnRunner
   readonly wooSettingsStore: WooSettingsStore
   readonly engineSettingsStore: EngineSettingsStore
@@ -52,6 +58,7 @@ export async function createDaemonWooRuntime({
   memoryStore,
   runner,
   observations,
+  userProfile,
   wooSettingsStore,
   engineSettingsStore,
   memoryReader,
@@ -60,6 +67,12 @@ export async function createDaemonWooRuntime({
   broadcast,
   getConnectorManager
 }: DaemonWooRuntimeDeps) {
+  userProfile?.setModel(() =>
+    profileReviewModel(
+      { engineSettingsStore, acquireEngineUse, resolveNodeExecutable },
+      wooSettingsStore.get()
+    )
+  )
   const review = new WooLookBack(
     db,
     memoryReader,
@@ -181,7 +194,15 @@ export async function createDaemonWooRuntime({
       onPublicDeliveriesCommitted
     },
     registerRoutes(app: Hono): void {
-      registerWooPreferences(app, db, () => broadcast({ kind: 'memories_changed' }), review)
+      registerWooPreferences(
+        app,
+        db,
+        () => {
+          userProfile?.syncStructuredPreferences()
+          broadcast({ kind: 'memories_changed' })
+        },
+        review
+      )
       registerWooSettingsRoutes(
         app,
         wooSettingsStore,
@@ -206,8 +227,9 @@ export async function createDaemonWooRuntime({
       registerThreadAttachmentRoutes(app, { paths, db, repository, turnRunner: runner }, true)
       registerWooFileRoutes(app, new WooAgentFiles(memoryStore))
     },
-    recoverDispatches: () => recoverWooWorkDispatches(db),
     start() {
+      userProfile?.start()
+      recoverWooWorkDispatches(db)
       review.start()
       wooSession.recover()
       privateInquiries.recover()
@@ -218,6 +240,7 @@ export async function createDaemonWooRuntime({
     deliver: () => wooDirectDelivery.deliver(),
     stopDelivery: () => wooDirectDelivery.stop(),
     stop() {
+      userProfile?.stop()
       review.stop()
       briefings.stop()
       reminders.stop()

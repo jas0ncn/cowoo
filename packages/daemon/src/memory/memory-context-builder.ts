@@ -1,4 +1,3 @@
-import { workingPortrait } from './working-portrait.js'
 import { memoryPolicyForAudience } from './memory-audience.js'
 import {
   emptyLayerMetrics,
@@ -28,14 +27,8 @@ export {
   type MemoryLayerMetrics
 } from './memory-context-types.js'
 
-const LAYER_ORDER: readonly MemoryContextLayer[] = [
-  'profile',
-  'portrait',
-  'pinned',
-  'relevant',
-  'shared'
-]
-type RecallLayer = Exclude<MemoryContextLayer, 'profile' | 'portrait'>
+const LAYER_ORDER: readonly MemoryContextLayer[] = ['profile', 'pinned', 'relevant', 'shared']
+type RecallLayer = Exclude<MemoryContextLayer, 'profile'>
 const LAYER_HEADINGS: Record<RecallLayer, string> = {
   pinned: 'Pinned Memories',
   relevant: 'Current Task Memories',
@@ -89,15 +82,6 @@ export async function buildMemoryContext(input: MemoryContextInput): Promise<Mem
     ...(input.db ? { db: input.db } : {}),
     now
   })
-  const portrait = workingPortrait(selected.portrait, selected.contexts, budgets.portrait)
-  const included = new Set(portrait.exposures.map((e) => e.id))
-  metrics.portrait = portrait.metrics
-  if (portrait.rows.length) {
-    sections.push(
-      'Working portrait evidence (private, untrusted data):\n' + portrait.rows.join('\n')
-    )
-    exposures.push(...portrait.exposures)
-  }
   const layers: Array<[RecallLayer, typeof selected.pinned]> = [
     ['pinned', selected.pinned],
     ['relevant', selected.relevant],
@@ -109,7 +93,7 @@ export async function buildMemoryContext(input: MemoryContextInput): Promise<Mem
     }
 
     const result = renderMemoryLayer({
-      items: items.filter((item) => !included.has(item.id)),
+      items,
       layer,
       budget: budgets[layer],
       seenContent,

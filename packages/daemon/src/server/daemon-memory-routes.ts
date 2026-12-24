@@ -23,6 +23,10 @@ import { ProfileCorrections } from '../woo/profile-corrections.js'
 import { normalizeFact, ownerRequest } from '../woo/learning-evidence.js'
 import { readWooPreferences } from '../woo/woo-preferences.js'
 import type { MemoryRuntime } from './daemon-memory-runtime.js'
+import type { UserProfileService } from '../memory/user-profile-service.js'
+import { readUserProfileView } from '../memory/user-profile-store.js'
+import { readUserProfileHistory, readUserProfileRevision } from '../memory/user-profile-history.js'
+import { USER_PROFILE_DEBOUNCE_MS } from '../memory/user-profile-renderer.js'
 import {
   AgentMemoryStore,
   parseAgentMemoryMarkdownBundle,
@@ -42,6 +46,7 @@ type Deps = {
   importReport?: MemoryRuntime['importReport']
   learning?: WooMemoryLearning
   observations?: CandidateObservations
+  userProfile?: UserProfileService
 }
 
 function fail(c: Context, error: unknown) {
@@ -70,9 +75,16 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
   const store = deps.memories ?? new MemoryStore(db, Date.now, broadcast)
   const memoryStore = deps.memoryStore
   const learning = deps.learning ?? new WooMemoryLearning(db, store)
-  const profile = new ProfileCorrections(db, Date.now, () =>
+  const profile = new ProfileCorrections(db, Date.now, () => {
+    deps.userProfile?.syncStructuredPreferences()
     broadcast({ kind: 'memories_changed' })
-  )
+  })
+  const profileView = () =>
+    deps.userProfile?.view() ??
+    readUserProfileView(db, Date.now(), {
+      running: false,
+      debounceMs: USER_PROFILE_DEBOUNCE_MS
+    })
   const sharing = new MemorySharing(db, store)
   const candidates = deps.observations ?? new CandidateObservations(db, store, learning)
   function execute(actor: Actor, cap: MemoryCapability, body: unknown, responseId: string) {
@@ -275,6 +287,16 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
         (a, b) => (b?.expiresAt ?? 0) - (a?.expiresAt ?? 0)
       )[0] ?? null
   )
+  manage('GET', 'profile', () => profileView())
+  manage('GET', 'profile/history', () => deps.userProfile?.history() ?? readUserProfileHistory(db))
+  manage('GET', 'profile/history/:revision', (c) => {
+    const revision = Number(c.req.param('revision'))
+    if (!Number.isInteger(revision) || revision <= 0) throw new MemoryError('invalid')
+    const result = deps.userProfile?.revision(revision) ?? readUserProfileRevision(db, revision)
+    if (!result) throw new MemoryError('not_found')
+    return result
+  })
+  manage('POST', 'profile/refresh', () => deps.userProfile?.refreshNow() ?? profileView())
   manage('POST', 'profile/undo', (_c, _a, b) => profile.undo(b))
   manage('POST', 'memories/undo', (_c, _a, b) => learning.undo(b))
   for (const prefix of ['memories', 'agents/:agentId/memories']) {
