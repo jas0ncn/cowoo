@@ -5,6 +5,7 @@ import type {
   UserProfileRevision,
   UserProfileView
 } from '@cowoo/shared'
+import { globalHabitLines } from './work-habits.js'
 import { wooPreferences } from '../woo/woo-preferences.js'
 import type { MemoryMutation } from './memory-store.js'
 import {
@@ -252,7 +253,9 @@ export class UserProfileService {
       if (!model) throw new UserProfileDistillError('model_unavailable')
       const preferences = wooPreferences(this.db)
       this.activeSources = new Set(snapshot.memories.map((m) => m.id))
+      const habits = globalHabitLines(this.db, startedAt)
       const manifest = await distillUserProfile({
+        habits,
         snapshot,
         preferences,
         model: async (prompt, signal) => {
@@ -284,6 +287,7 @@ export class UserProfileService {
       const latest = profileInputSnapshot(this.db, this.now())
       if (
         latest.inputHash !== snapshot.inputHash ||
+        JSON.stringify(habits) !== JSON.stringify(globalHabitLines(this.db, this.now())) ||
         JSON.stringify(wooPreferences(this.db)) !== JSON.stringify(preferences)
       )
         throw new UserProfileDistillError('input_changed')

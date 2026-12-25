@@ -14,6 +14,7 @@ import type { ProfileInputSnapshot } from './user-profile-sources.js'
 
 export interface ProfileDistillationInput {
   readonly snapshot: ProfileInputSnapshot
+  readonly habits?: readonly string[]
   readonly preferences: WooPreferences | null
   readonly model: (prompt: string, signal: AbortSignal) => Promise<unknown>
   readonly signal: AbortSignal
@@ -50,7 +51,7 @@ export async function distillUserProfile(
   if (batches.length === 1) {
     onProgress?.({ phase: 'map', completed: 0, total: 1 })
     const output = await model(
-      buildUserProfilePrompt({ preferences, memories: batches[0]! }),
+      buildUserProfilePrompt({ habits: input.habits, preferences, memories: batches[0]! }),
       signal
     )
     signal.throwIfAborted()
@@ -65,7 +66,10 @@ export async function distillUserProfile(
   for (const [index, batch] of batches.entries()) {
     signal.throwIfAborted()
     onProgress?.({ phase: 'map', completed: index, total: batches.length })
-    const output = await model(buildUserProfilePrompt({ preferences, memories: batch }), signal)
+    const output = await model(
+      buildUserProfilePrompt({ habits: input.habits, preferences, memories: batch }),
+      signal
+    )
     signal.throwIfAborted()
     const partial = buildUserProfileManifest(output, batch, null, { intermediate: true })
     candidates.push(...manifestCandidateItems(partial))

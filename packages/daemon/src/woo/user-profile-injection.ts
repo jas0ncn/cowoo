@@ -7,6 +7,7 @@ import {
 } from '../memory/memory-audience.js'
 import type { MemoryExposure } from '../memory/memory-context-types.js'
 import { buildMemoryProfileFingerprint } from '../memory/memory-profile-fingerprint.js'
+import { globalHabitLines } from '../memory/work-habits.js'
 import { teamProfile } from '../memory/team-profile.js'
 import { hashText } from '../memory/user-profile-renderer.js'
 import { readEffectiveUserProfile } from '../memory/user-profile-store.js'
@@ -33,19 +34,24 @@ export async function readTurnProfile(
     audience.kind === 'project-agent' && !origin && !woo && audience.projectId && audience.agentId
       ? teamProfile(db, audience.projectId, audience.agentId, options?.now ?? Date.now())
       : null
-  const userProfileSection = [profileSection, personal, team].filter(Boolean).join('\n\n') || null
+  const habits =
+    audience.kind === 'woo-owner' ? globalHabitLines(db, options?.now ?? Date.now()) : []
+  const userProfileSection =
+    [profileSection, personal, team, ...habits].filter(Boolean).join('\n\n') || null
   const structuredVersion = preferences ? `prefs:${preferences.revision}` : 'prefs:-'
-  const profileVersion = team
-    ? 'team:' + hashText(team)
-    : ownerSession
-      ? `${structuredVersion}|profile:${
-          effective ? `${effective.revision}:${effective.contentHash.slice(0, 16)}` : 'absent'
-        }`
-      : null
+  const profileVersion = habits.length
+    ? 'woo:' + hashText(userProfileSection!)
+    : team
+      ? 'team:' + hashText(team)
+      : ownerSession
+        ? `${structuredVersion}|profile:${
+            effective ? `${effective.revision}:${effective.contentHash.slice(0, 16)}` : 'absent'
+          }`
+        : null
   const profileFingerprint = ownerSession
     ? buildMemoryProfileFingerprint({
         structured: preferences?.preferences ?? null,
-        sharedProfile: team ?? effective?.itemLines.join('\n') ?? null
+        sharedProfile: team ?? [...(effective?.itemLines ?? []), ...habits].join('\n')
       })
     : null
   const profileExposures: readonly MemoryExposure[] = effective?.exposures ?? []

@@ -5,6 +5,7 @@ import {
   type UserProfileProgress,
   type UserProfileView
 } from '@cowoo/shared'
+import { workHabits } from './work-habits.js'
 import { wooPreferences } from '../woo/woo-preferences.js'
 import type { MemoryExposure } from './memory-context-types.js'
 import {
@@ -323,6 +324,7 @@ export function readUserProfileView(
     progress: options.running ? (options.progress ?? null) : null,
     lastError: row.lastError,
     preferences,
+    habits: workHabits(db, now),
     sources: profileSourceSummaries(db, uniqueSourceIds(manifest))
   })
 }

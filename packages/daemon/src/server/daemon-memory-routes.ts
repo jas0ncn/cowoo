@@ -1,8 +1,9 @@
+import { fail, query } from './memory-request.js'
 import { observeUser } from '../memory/profile-observations.js'
 import { trackMemoryRead } from '../memory/memory-session-policy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Context, Hono } from 'hono'
-import { z } from 'zod'
+
 import {
   MEMORY_OPERATIONS,
   ObserveUserSchema,
@@ -49,27 +50,6 @@ type Deps = {
   learning?: WooMemoryLearning
   observations?: CandidateObservations
   userProfile?: UserProfileService
-}
-
-function fail(c: Context, error: unknown) {
-  const status =
-    error instanceof MemoryError ? error.status : error instanceof z.ZodError ? 'invalid' : null
-  if (!status) throw error
-  return c.json(
-    { status, error: status },
-    { invalid: 400, forbidden: 403, not_found: 404, conflict: 409 }[status] as 400 | 403 | 404 | 409
-  )
-}
-
-function query(c: Context) {
-  const args: Record<string, unknown> = { ...c.req.query() }
-  for (const key of ['limit', 'offset']) {
-    if (typeof args[key] === 'string') {
-      if (!/^\d+$/.test(args[key])) throw new MemoryError('invalid')
-      args[key] = Number(args[key])
-    }
-  }
-  return args
 }
 
 export function registerMemoryRoutes(app: Hono, deps: Deps) {
