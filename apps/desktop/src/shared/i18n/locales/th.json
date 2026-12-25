@@ -1792,5 +1792,33 @@
     "modelDirect": "โมเดลเปลี่ยนจาก {{from}} เป็น {{to}}",
     "engineAndModel": "เอนจินและโมเดลของ {{agent}} เปลี่ยนจาก {{fromEngine}} ({{fromModel}}) เป็น {{toEngine}} ({{toModel}})",
     "engineAndModelDirect": "เอนจินและโมเดลเปลี่ยนจาก {{fromEngine}} ({{fromModel}}) เป็น {{toEngine}} ({{toModel}})"
+  },
+  "pdfPreview": {
+    "toggleSidebar": "สลับสารบัญและภาพย่อ",
+    "prevPage": "หน้าก่อนหน้า",
+    "nextPage": "หน้าถัดไป",
+    "pageNumber": "หน้าปัจจุบัน",
+    "zoomMenu": "ตัวเลือกการซูม",
+    "fitWidth": "พอดีความกว้าง",
+    "fitPage": "พอดีหน้า",
+    "actualSize": "ขนาดจริง (100%)",
+    "find": "ค้นหาใน PDF",
+    "rotateCw": "หมุนตามเข็มนาฬิกา 90°",
+    "outline": "สารบัญ",
+    "thumbnails": "ภาพย่อ",
+    "noOutline": "เอกสารนี้ไม่มีสารบัญ",
+    "switchToThumbnails": "ดูภาพย่อ",
+    "scannedNoText": "ไฟล์ PDF นี้ดูเหมือนเป็นภาพสแกน จึงไม่สามารถค้นหาข้อความได้",
+    "passwordPrompt": "ไฟล์ PDF นี้มีการป้องกันด้วยรหัสผ่าน กรุณาใส่รหัสผ่านเพื่อดูตัวอย่าง",
+    "passwordPlaceholder": "รหัสผ่าน",
+    "showPassword": "แสดงรหัสผ่าน",
+    "hidePassword": "ซ่อนรหัสผ่าน",
+    "passwordIncorrect": "รหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง",
+    "unlock": "ปลดล็อก",
+    "oversizedHint": "ไฟล์นี้ ({{size}}) เกินขีดจำกัดการดูตัวอย่าง 50 MB กรุณาเปิดด้วยแอปเริ่มต้นของระบบ",
+    "oversizedFallback": "ไฟล์ PDF นี้เกินขีดจำกัดการดูตัวอย่าง 50 MB กรุณาเปิดด้วยแอปเริ่มต้นของระบบ",
+    "corruptHint": "ไม่สามารถอ่านไฟล์ PDF นี้ได้ ไฟล์อาจเสียหายหรือไม่รองรับ",
+    "retry": "ลองใหม่",
+    "draftExpired": "ไฟล์แนบ PDF ฉบับร่างนี้ไม่สามารถใช้งานได้แล้ว"
   }
 }

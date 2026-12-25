@@ -1792,5 +1792,33 @@
     "modelDirect": "모델이 {{from}}에서 {{to}}(으)로 전환되었습니다",
     "engineAndModel": "{{agent}}의 엔진과 모델이 {{fromEngine}}({{fromModel}})에서 {{toEngine}}({{toModel}})(으)로 전환되었습니다",
     "engineAndModelDirect": "엔진과 모델이 {{fromEngine}}({{fromModel}})에서 {{toEngine}}({{toModel}})(으)로 전환되었습니다"
+  },
+  "pdfPreview": {
+    "toggleSidebar": "개요 및 미리보기 전환",
+    "prevPage": "이전 페이지",
+    "nextPage": "다음 페이지",
+    "pageNumber": "현재 페이지",
+    "zoomMenu": "확대/축소 옵션",
+    "fitWidth": "너비에 맞춤",
+    "fitPage": "페이지에 맞춤",
+    "actualSize": "실제 크기 (100%)",
+    "find": "PDF에서 찾기",
+    "rotateCw": "시계 방향으로 90° 회전",
+    "outline": "개요",
+    "thumbnails": "썸네일",
+    "noOutline": "이 문서에는 개요가 없습니다.",
+    "switchToThumbnails": "썸네일 보기",
+    "scannedNoText": "이 PDF는 스캔된 이미지로 보이며 텍스트 검색을 지원하지 않습니다.",
+    "passwordPrompt": "이 PDF는 암호로 보호되어 있습니다. 미리 보려면 암호를 입력하세요.",
+    "passwordPlaceholder": "암호",
+    "showPassword": "암호 표시",
+    "hidePassword": "암호 숨기기",
+    "passwordIncorrect": "암호가 올바르지 않습니다. 다시 시도하세요.",
+    "unlock": "잠금 해제",
+    "oversizedHint": "이 파일({{size}})은 50 MB 인라인 미리보기 제한을 초과합니다. 기본 앱에서 열어 보세요.",
+    "oversizedFallback": "이 PDF는 50 MB 인라인 미리보기 제한을 초과합니다. 기본 앱에서 열어 보세요.",
+    "corruptHint": "이 PDF 파일을 구문 분석할 수 없습니다. 손상되었거나 지원되지 않는 형식일 수 있습니다.",
+    "retry": "다시 시도",
+    "draftExpired": "이 임시 PDF 첨부 파일은 더 이상 사용할 수 없습니다."
   }
 }

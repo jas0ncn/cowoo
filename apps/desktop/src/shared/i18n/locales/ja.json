@@ -1792,5 +1792,33 @@
     "modelDirect": "モデルが {{from}} から {{to}} に切り替わりました",
     "engineAndModel": "{{agent}} のエンジンとモデルが {{fromEngine}}（{{fromModel}}）から {{toEngine}}（{{toModel}}）に切り替わりました",
     "engineAndModelDirect": "エンジンとモデルが {{fromEngine}}（{{fromModel}}）から {{toEngine}}（{{toModel}}）に切り替わりました"
+  },
+  "pdfPreview": {
+    "toggleSidebar": "アウトラインとサムネイルを切り替え",
+    "prevPage": "前のページ",
+    "nextPage": "次のページ",
+    "pageNumber": "現在のページ",
+    "zoomMenu": "ズーム設定",
+    "fitWidth": "幅に合わせる",
+    "fitPage": "ページに合わせる",
+    "actualSize": "実際のサイズ (100%)",
+    "find": "PDF 内を検索",
+    "rotateCw": "右に 90° 回転",
+    "outline": "アウトライン",
+    "thumbnails": "サムネイル",
+    "noOutline": "このドキュメントにはアウトラインがありません。",
+    "switchToThumbnails": "サムネイルを表示",
+    "scannedNoText": "この PDF はスキャン画像のため、テキスト検索は利用できません。",
+    "passwordPrompt": "この PDF はパスワードで保護されています。プレビューするにはパスワードを入力してください。",
+    "passwordPlaceholder": "パスワード",
+    "showPassword": "パスワードを表示",
+    "hidePassword": "パスワードを隠す",
+    "passwordIncorrect": "パスワードが正しくありません。もう一度お試しください。",
+    "unlock": "ロック解除",
+    "oversizedHint": "このファイル（{{size}}）は 50 MB のインラインプレビュー上限を超えています。デフォルトアプリで開いてください。",
+    "oversizedFallback": "この PDF は 50 MB のインラインプレビュー上限を超えています。デフォルトアプリで開いてください。",
+    "corruptHint": "この PDF ファイルを解析できません。破損しているか非対応の形式の可能性があります。",
+    "retry": "再試行",
+    "draftExpired": "この下書き PDF 添付ファイルは利用できなくなりました。"
   }
 }

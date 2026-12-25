@@ -1792,5 +1792,33 @@
     "modelDirect": "模型已由 {{from}} 切換至 {{to}}",
     "engineAndModel": "{{agent}} 的引擎和模型已由 {{fromEngine}}（{{fromModel}}）切換至 {{toEngine}}（{{toModel}}）",
     "engineAndModelDirect": "引擎和模型已由 {{fromEngine}}（{{fromModel}}）切換至 {{toEngine}}（{{toModel}}）"
+  },
+  "pdfPreview": {
+    "toggleSidebar": "切換大綱與縮圖",
+    "prevPage": "上一頁",
+    "nextPage": "下一頁",
+    "pageNumber": "目前頁碼",
+    "zoomMenu": "縮放選項",
+    "fitWidth": "符合寬度",
+    "fitPage": "符合頁面",
+    "actualSize": "實際大小 (100%)",
+    "find": "在 PDF 中尋找",
+    "rotateCw": "順時針旋轉 90°",
+    "outline": "大綱",
+    "thumbnails": "縮圖",
+    "noOutline": "此文件不含目錄大綱。",
+    "switchToThumbnails": "檢視縮圖",
+    "scannedNoText": "此 PDF 為掃描影像，暫不支援文字搜尋。",
+    "passwordPrompt": "此 PDF 受密碼保護，請輸入密碼以預覽。",
+    "passwordPlaceholder": "輸入密碼",
+    "showPassword": "顯示密碼",
+    "hidePassword": "隱藏密碼",
+    "passwordIncorrect": "密碼不正確，請重試。",
+    "unlock": "解鎖",
+    "oversizedHint": "檔案（{{size}}）超過 50 MB 內嵌預覽上限，建議使用系統預設應用程式開啟。",
+    "oversizedFallback": "此 PDF 超過 50 MB 內嵌預覽上限，建議使用系統預設應用程式開啟。",
+    "corruptHint": "無法解析此 PDF 檔案，檔案可能已損毀或格式不受支援。",
+    "retry": "重試",
+    "draftExpired": "此草稿 PDF 附件已失效。"
   }
 }

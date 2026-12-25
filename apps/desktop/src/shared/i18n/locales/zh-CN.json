@@ -1792,5 +1792,33 @@
     "modelDirect": "模型已由 {{from}} 切换至 {{to}}",
     "engineAndModel": "{{agent}} 的引擎和模型已由 {{fromEngine}}（{{fromModel}}）切换至 {{toEngine}}（{{toModel}}）",
     "engineAndModelDirect": "引擎和模型已由 {{fromEngine}}（{{fromModel}}）切换至 {{toEngine}}（{{toModel}}）"
+  },
+  "pdfPreview": {
+    "toggleSidebar": "切换大纲与缩略图",
+    "prevPage": "上一页",
+    "nextPage": "下一页",
+    "pageNumber": "当前页码",
+    "zoomMenu": "缩放选项",
+    "fitWidth": "适应宽度",
+    "fitPage": "适应页面",
+    "actualSize": "实际大小 (100%)",
+    "find": "在 PDF 中查找",
+    "rotateCw": "顺时针旋转 90°",
+    "outline": "大纲",
+    "thumbnails": "缩略图",
+    "noOutline": "此文档不包含目录大纲。",
+    "switchToThumbnails": "查看缩略图",
+    "scannedNoText": "此 PDF 为扫描图像，暂不支持文本查找。",
+    "passwordPrompt": "此 PDF 受密码保护，请输入密码以预览。",
+    "passwordPlaceholder": "输入密码",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
+    "passwordIncorrect": "密码不正确，请重试。",
+    "unlock": "解锁",
+    "oversizedHint": "文件（{{size}}）超过 50 MB 内联预览上限，建议使用系统默认应用查看。",
+    "oversizedFallback": "此 PDF 超过 50 MB 内联预览上限，建议使用系统默认应用查看。",
+    "corruptHint": "无法解析此 PDF 文件，文件可能已损坏或格式不受支持。",
+    "retry": "重试",
+    "draftExpired": "此草稿 PDF 附件已失效。"
   }
 }

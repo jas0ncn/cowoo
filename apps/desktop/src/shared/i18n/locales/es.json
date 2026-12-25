@@ -1809,5 +1809,33 @@
     "modelDirect": "El modelo cambió de {{from}} a {{to}}",
     "engineAndModel": "El motor y el modelo de {{agent}} cambiaron de {{fromEngine}} ({{fromModel}}) a {{toEngine}} ({{toModel}})",
     "engineAndModelDirect": "El motor y el modelo cambiaron de {{fromEngine}} ({{fromModel}}) a {{toEngine}} ({{toModel}})"
+  },
+  "pdfPreview": {
+    "toggleSidebar": "Alternar esquema y miniaturas",
+    "prevPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "pageNumber": "Página actual",
+    "zoomMenu": "Opciones de zoom",
+    "fitWidth": "Ajustar al ancho",
+    "fitPage": "Ajustar a la página",
+    "actualSize": "Tamaño real (100%)",
+    "find": "Buscar en el PDF",
+    "rotateCw": "Girar 90° a la derecha",
+    "outline": "Esquema",
+    "thumbnails": "Miniaturas",
+    "noOutline": "Este documento no tiene esquema.",
+    "switchToThumbnails": "Ver miniaturas",
+    "scannedNoText": "Este PDF parece ser una imagen escaneada; la búsqueda de texto no está disponible.",
+    "passwordPrompt": "Este PDF está protegido con contraseña. Introdúcela para previsualizar.",
+    "passwordPlaceholder": "Contraseña",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "passwordIncorrect": "Contraseña incorrecta. Inténtalo de nuevo.",
+    "unlock": "Desbloquear",
+    "oversizedHint": "Este archivo ({{size}}) supera el límite de 50 MB para vista previa integrada. Ábrelo en tu aplicación predeterminada.",
+    "oversizedFallback": "Este PDF supera el límite de 50 MB para vista previa integrada. Ábrelo en tu aplicación predeterminada.",
+    "corruptHint": "No se puede analizar este archivo PDF. Puede estar dañado o no ser compatible.",
+    "retry": "Reintentar",
+    "draftExpired": "Este borrador de PDF adjunto ya no está disponible."
   }
 }

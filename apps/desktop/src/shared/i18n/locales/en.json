@@ -1792,5 +1792,33 @@
     "modelDirect": "Model switched from {{from}} to {{to}}",
     "engineAndModel": "{{agent}}'s engine and model switched from {{fromEngine}} ({{fromModel}}) to {{toEngine}} ({{toModel}})",
     "engineAndModelDirect": "Engine and model switched from {{fromEngine}} ({{fromModel}}) to {{toEngine}} ({{toModel}})"
+  },
+  "pdfPreview": {
+    "toggleSidebar": "Toggle outline & thumbnails",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "pageNumber": "Current page",
+    "zoomMenu": "Zoom options",
+    "fitWidth": "Fit width",
+    "fitPage": "Fit page",
+    "actualSize": "Actual size (100%)",
+    "find": "Search in PDF",
+    "rotateCw": "Rotate clockwise 90°",
+    "outline": "Outline",
+    "thumbnails": "Thumbnails",
+    "noOutline": "This document has no outline.",
+    "switchToThumbnails": "View thumbnails",
+    "scannedNoText": "This PDF appears to be a scanned image; text search is unavailable.",
+    "passwordPrompt": "This PDF is password-protected. Enter the password to preview.",
+    "passwordPlaceholder": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "passwordIncorrect": "Incorrect password. Please try again.",
+    "unlock": "Unlock",
+    "oversizedHint": "This file ({{size}}) exceeds the 50 MB inline preview limit. Open it in your default app instead.",
+    "oversizedFallback": "This PDF exceeds the 50 MB inline preview limit. Open it in your default app instead.",
+    "corruptHint": "Unable to parse this PDF file. It may be corrupted or unsupported.",
+    "retry": "Retry",
+    "draftExpired": "This draft PDF attachment is no longer available."
   }
 }

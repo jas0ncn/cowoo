@@ -1792,5 +1792,33 @@
     "modelDirect": "Model beralih dari {{from}} ke {{to}}",
     "engineAndModel": "Mesin dan model {{agent}} beralih dari {{fromEngine}} ({{fromModel}}) ke {{toEngine}} ({{toModel}})",
     "engineAndModelDirect": "Mesin dan model beralih dari {{fromEngine}} ({{fromModel}}) ke {{toEngine}} ({{toModel}})"
+  },
+  "pdfPreview": {
+    "toggleSidebar": "Tampilkan kerangka & gambar mini",
+    "prevPage": "Halaman sebelumnya",
+    "nextPage": "Halaman berikutnya",
+    "pageNumber": "Halaman saat ini",
+    "zoomMenu": "Opsi zoom",
+    "fitWidth": "Sesuaikan lebar",
+    "fitPage": "Sesuaikan halaman",
+    "actualSize": "Ukuran asli (100%)",
+    "find": "Cari di PDF",
+    "rotateCw": "Putar 90° searah jarum jam",
+    "outline": "Kerangka",
+    "thumbnails": "Gambar mini",
+    "noOutline": "Dokumen ini tidak memiliki kerangka.",
+    "switchToThumbnails": "Lihat gambar mini",
+    "scannedNoText": "PDF ini tampak seperti gambar pindaian; pencarian teks tidak tersedia.",
+    "passwordPrompt": "PDF ini dilindungi kata sandi. Masukkan kata sandi untuk pratinjau.",
+    "passwordPlaceholder": "Kata sandi",
+    "showPassword": "Tampilkan kata sandi",
+    "hidePassword": "Sembunyikan kata sandi",
+    "passwordIncorrect": "Kata sandi salah. Silakan coba lagi.",
+    "unlock": "Buka kunci",
+    "oversizedHint": "File ini ({{size}}) melebihi batas pratinjau sebaris 50 MB. Buka di aplikasi default Anda.",
+    "oversizedFallback": "PDF ini melebihi batas pratinjau sebaris 50 MB. Buka di aplikasi default Anda.",
+    "corruptHint": "Tidak dapat memproses file PDF ini. File mungkin rusak atau tidak didukung.",
+    "retry": "Coba lagi",
+    "draftExpired": "Lampiran draf PDF ini tidak lagi tersedia."
   }
 }
