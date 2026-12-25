@@ -7,6 +7,8 @@ import {
 } from '../memory/memory-audience.js'
 import type { MemoryExposure } from '../memory/memory-context-types.js'
 import { buildMemoryProfileFingerprint } from '../memory/memory-profile-fingerprint.js'
+import { teamProfile } from '../memory/team-profile.js'
+import { hashText } from '../memory/user-profile-renderer.js'
 import { readEffectiveUserProfile } from '../memory/user-profile-store.js'
 import { wooPreferenceContext, readWooPreferences } from './woo-preferences.js'
 import type { UserProfileSnapshot } from './user-profile-store.js'
@@ -27,17 +29,23 @@ export async function readTurnProfile(
   const personal = preferences
     ? wooPreferenceContext(db, { includeValues: !effective, prompt: options?.prompt })
     : null
-  const userProfileSection = [profileSection, personal].filter(Boolean).join('\n\n') || null
+  const team =
+    audience.kind === 'project-agent' && !origin && !woo && audience.projectId && audience.agentId
+      ? teamProfile(db, audience.projectId, audience.agentId, options?.now ?? Date.now())
+      : null
+  const userProfileSection = [profileSection, personal, team].filter(Boolean).join('\n\n') || null
   const structuredVersion = preferences ? `prefs:${preferences.revision}` : 'prefs:-'
-  const profileVersion = ownerSession
-    ? `${structuredVersion}|profile:${
-        effective ? `${effective.revision}:${effective.contentHash.slice(0, 16)}` : 'absent'
-      }`
-    : null
+  const profileVersion = team
+    ? 'team:' + hashText(team)
+    : ownerSession
+      ? `${structuredVersion}|profile:${
+          effective ? `${effective.revision}:${effective.contentHash.slice(0, 16)}` : 'absent'
+        }`
+      : null
   const profileFingerprint = ownerSession
     ? buildMemoryProfileFingerprint({
         structured: preferences?.preferences ?? null,
-        sharedProfile: effective?.itemLines.join('\n') ?? null
+        sharedProfile: team ?? effective?.itemLines.join('\n') ?? null
       })
     : null
   const profileExposures: readonly MemoryExposure[] = effective?.exposures ?? []
