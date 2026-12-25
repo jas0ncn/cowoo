@@ -2036,7 +2036,8 @@
     "show_preview": "Tampilkan pratinjau awal.",
     "brief_updates": "Beri kabar singkat.",
     "detailed_updates": "Jelaskan progres dan pertimbangan secara terperinci.",
-    "report_blockers": "Segera laporkan hambatan dan langkah berikutnya."
+    "report_blockers": "Segera laporkan hambatan dan langkah berikutnya.",
+    "add": "Tambah ingatan pribadi"
   },
   "recall": {
     "workingPreference": "Tandai sebagai preferensi kerja untuk Woo",
@@ -2073,10 +2074,10 @@
     "profileTitle": "Yang saya pahami tentangmu",
     "profileRefresh": "Buat ulang",
     "profileRunning": "Membuat ulang profil…",
-    "profilePending": "Pembaruan profil tertunda",
+    "profilePending": "Aku akan segera menambahkan ingatan baru.",
     "profileFailed": "Pembaruan profil gagal",
     "profileUpdated": "Diperbarui",
-    "profileEmpty": "Belum ada profil",
+    "profileEmpty": "Aku akan memperbarui ringkasan ini sambil mengenalmu.",
     "profileSources": "Sumber",
     "profileRunningProgress": "Membaca ingatan · {{done}}/{{total}}",
     "profileMerging": "Merangkum pengamatan · {{done}}/{{total}}",

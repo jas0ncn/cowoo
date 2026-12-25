@@ -2053,7 +2053,8 @@
     "show_preview": "Mostrar una vista previa inicial.",
     "brief_updates": "Dar informes breves.",
     "detailed_updates": "Explicar el progreso y las alternativas en detalle.",
-    "report_blockers": "Comunicar los bloqueos y sugerir el siguiente paso."
+    "report_blockers": "Comunicar los bloqueos y sugerir el siguiente paso.",
+    "add": "Añadir un recuerdo privado"
   },
   "recall": {
     "workingPreference": "Marcar como preferencia de trabajo para Woo",
@@ -2090,10 +2091,10 @@
     "profileTitle": "Lo que sé de ti",
     "profileRefresh": "Regenerar",
     "profileRunning": "Regenerando perfil…",
-    "profilePending": "Actualización del perfil pendiente",
+    "profilePending": "Pronto incorporaré los recuerdos nuevos.",
     "profileFailed": "No se pudo actualizar el perfil",
     "profileUpdated": "Actualizado",
-    "profileEmpty": "Aún no hay perfil",
+    "profileEmpty": "Actualizaré este resumen a medida que te conozca.",
     "profileSources": "Fuentes",
     "profileRunningProgress": "Leyendo recuerdos · {{done}}/{{total}}",
     "profileMerging": "Organizando observaciones · {{done}}/{{total}}",

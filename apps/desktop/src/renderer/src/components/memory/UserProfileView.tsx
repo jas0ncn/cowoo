@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { UserProfileView as ProfileView } from '@cowoo/shared'
 import { BookOpen, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -13,47 +14,47 @@ function refreshAfter(data: ProfileView) {
 }
 
 export function UserProfileView({ onSource }: { onSource: (id: string) => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { data, error } = useMemoryQuery<ProfileView>('/api/owner/profile', refreshAfter)
   const { run, busy, error: actionError } = useMemoryAction()
+  const [history, showHistory] = useState(false)
   const running = busy || data?.running
   const sourceTitles = new Map((data?.sources ?? []).map((source) => [source.id, source.title]))
   const prefs = data?.preferences
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 text-xs">
       <div className="flex items-center justify-between gap-2 pb-2">
-        <h2 className="text-sm font-semibold">{t('recall.profileTitle')}</h2>
+        <p role="status" className="min-w-0 text-[11px] text-muted-foreground">
+          {running
+            ? data?.progress
+              ? t(
+                  data.progress.phase === 'map'
+                    ? 'recall.profileRunningProgress'
+                    : 'recall.profileMerging',
+                  {
+                    done: data.progress.completed,
+                    total: data.progress.total
+                  }
+                )
+              : t('recall.profileRunning')
+            : data?.lastError
+              ? t('recall.profileFailed')
+              : data?.pending
+                ? t('recall.profilePending')
+                : data?.updatedAt
+                  ? `${t('recall.profileUpdated')} · ${new Date(data.updatedAt).toLocaleString(i18n.resolvedLanguage, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+                  : ''}
+        </p>
         <Button
           size="xs"
-          variant="outline"
-          disabled={!!running}
+          variant="ghost"
+          disabled={!!running || !data}
           onClick={() => void run('/api/owner/profile/refresh', {})}
         >
           {running ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
           {t('recall.profileRefresh')}
         </Button>
       </div>
-      <p role="status" className="pb-3 text-muted-foreground">
-        {running
-          ? data?.progress
-            ? t(
-                data.progress.phase === 'map'
-                  ? 'recall.profileRunningProgress'
-                  : 'recall.profileMerging',
-                {
-                  done: data.progress.completed,
-                  total: data.progress.total
-                }
-              )
-            : t('recall.profileRunning')
-          : data?.lastError
-            ? t('recall.profileFailed')
-            : data?.pending
-              ? t('recall.profilePending')
-              : data?.updatedAt
-                ? `v${data.revision} · ${t('recall.profileUpdated')} · ${new Date(data.updatedAt).toLocaleString()}`
-                : ''}
-      </p>
       {(error || actionError) && (
         <p role="alert" className="pb-3 text-destructive">
           {t('recall.profileFailed')}
@@ -113,11 +114,14 @@ export function UserProfileView({ onSource }: { onSource: (id: string) => void }
         </section>
       ))}
       {data && (
-        <details className="mt-4 border-t border-border/60 pt-3">
+        <details
+          onToggle={(e) => showHistory(e.currentTarget.open)}
+          className="mt-4 border-t border-border/60 pt-3"
+        >
           <summary className="cursor-pointer text-muted-foreground">
             {t('recall.profileHistory')}
           </summary>
-          <UserProfileHistory current={data} />
+          {history && <UserProfileHistory current={data} />}
         </details>
       )}
     </div>

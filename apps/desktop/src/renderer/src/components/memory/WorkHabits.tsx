@@ -36,12 +36,21 @@ export function ProfileSharing({ subject, profile, value, habit }: Props) {
     <div className="flex min-w-0 flex-wrap items-center gap-1">
       <Select disabled={busy} value={habit?.projectId || pending ? '' : value} onValueChange={save}>
         <SelectTrigger
-          className="h-6 w-fit max-w-full gap-1 border-0 bg-transparent px-1 text-[11px] text-muted-foreground hover:bg-accent"
+          className="h-6 w-fit min-w-0 max-w-full gap-1 border-0 bg-transparent px-1 text-[11px] text-muted-foreground hover:bg-accent data-[placeholder]:text-brand-text [&>span]:truncate"
           aria-label={t('recall.audience')}
         >
           <Eye className="size-3 shrink-0" />
           <SelectValue
-            placeholder={habit?.projectId ? project || t('habits.project') : t('habits.confirm')}
+            placeholder={
+              habit?.projectId
+                ? [
+                    project,
+                    habit.visibility === 'lead' ? t('connectors.projectLead') : t('habits.project')
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : t('habits.confirm')
+            }
           />
         </SelectTrigger>
         <SelectContent>
@@ -53,7 +62,13 @@ export function ProfileSharing({ subject, profile, value, habit }: Props) {
         </SelectContent>
       </Select>
       {habit && !forget && (
-        <Button disabled={busy} variant="ghost" size="xs" onClick={() => ask(true)}>
+        <Button
+          disabled={busy}
+          className="ml-auto text-muted-foreground hover:text-destructive"
+          variant="ghost"
+          size="xs"
+          onClick={() => ask(true)}
+        >
           {t('recall.forget')}
         </Button>
       )}
@@ -81,7 +96,7 @@ export function WorkHabits({ profile }: { profile: UserProfileView }) {
   const { t } = useTranslation()
   return (
     <>
-      {(['shared', 'woo', 'pending'] as const).map((group) => {
+      {(['pending', 'shared', 'woo'] as const).map((group) => {
         const rows = profile.habits.filter(
           (h) => group === (h.visibility !== 'woo' ? 'shared' : h.confirmed ? 'woo' : 'pending')
         )
@@ -94,7 +109,10 @@ export function WorkHabits({ profile }: { profile: UserProfileView }) {
               {t('habits.' + group)}
             </h3>
             {rows.map((h) => (
-              <div className="space-y-1" key={h.habit}>
+              <div
+                className="space-y-1.5 border-b border-border/50 pb-2 last:border-0"
+                key={h.habit}
+              >
                 <p className="leading-relaxed">{t('habits.' + h.habit)}</p>
                 {!!h.evidence.length && (
                   <details className="text-[11px] text-muted-foreground">

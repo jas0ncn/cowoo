@@ -11,7 +11,7 @@ export function MemoryCategory({
   return (
     <Select value={tab} onValueChange={changeTab}>
       <SelectTrigger
-        className="min-w-0 max-w-full shrink gap-1.5 text-xs"
+        className="min-w-0 max-w-full shrink gap-1.5 bg-transparent px-1 text-sm font-semibold [&>span]:truncate"
         aria-label={t('recall.manage')}
       >
         <SelectValue />
@@ -19,7 +19,7 @@ export function MemoryCategory({
       <SelectContent>
         {['profile', 'private', 'shared', 'review', 'archived'].map((k) => (
           <SelectItem key={k} value={k}>
-            {t('recall.' + (k === 'profile' ? 'profileTab' : k))}
+            {t('recall.' + (k === 'profile' ? 'profileTitle' : k))}
           </SelectItem>
         ))}
       </SelectContent>

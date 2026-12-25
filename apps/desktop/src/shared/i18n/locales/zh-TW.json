@@ -2036,7 +2036,8 @@
     "show_preview": "製作介面時，先展示初步效果。",
     "brief_updates": "簡短回報進度。",
     "detailed_updates": "詳細說明進度和取捨。",
-    "report_blockers": "遇到阻礙及時告知，並建議下一步。"
+    "report_blockers": "遇到阻礙及時告知，並建議下一步。",
+    "add": "新增私人記憶"
   },
   "recall": {
     "workingPreference": "標記為工作偏好，供 Woo 參考",
@@ -2073,10 +2074,10 @@
     "profileTitle": "我對你的了解",
     "profileRefresh": "重新產生",
     "profileRunning": "正在重新產生畫像…",
-    "profilePending": "等待重新整理畫像",
+    "profilePending": "有了新的記憶，我會稍後整理到這裡。",
     "profileFailed": "畫像重新整理失敗",
     "profileUpdated": "已更新",
-    "profileEmpty": "還沒有畫像",
+    "profileEmpty": "等我更了解你，就會在這裡寫下我的發現。",
     "profileSources": "來源",
     "profileRunningProgress": "正在閱讀記憶 · {{done}}/{{total}}",
     "profileMerging": "正在整理共同點 · {{done}}/{{total}}",

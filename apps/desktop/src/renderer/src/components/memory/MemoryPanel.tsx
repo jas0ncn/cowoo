@@ -18,7 +18,7 @@ type Report = {
 }
 export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: string } }) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState('private')
+  const [tab, setTab] = useState(agent ? 'private' : 'profile')
   const [query, search] = useState('')
   const [offset, page] = useState(0)
   const [create, add] = useState(false)
@@ -65,19 +65,6 @@ export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: st
     )
   return (
     <div className="flex min-h-0 flex-1 flex-col text-xs">
-      {!agent && (
-        <div className="flex items-center justify-between gap-2 px-4 pt-4">
-          <h2 className="text-sm font-semibold">{t('woo.remembered')}</h2>
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => useUiShellStore.getState().openSettings('woo')}
-          >
-            <Settings2 />
-            {t('wooSetup.preferences')}
-          </Button>
-        </div>
-      )}
       {agent && (
         <div className="flex flex-wrap gap-0.5 px-2 pt-3">
           {['private', 'shared', 'archived'].map((k) => (
@@ -94,35 +81,59 @@ export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: st
           ))}
         </div>
       )}
-      <div className="flex items-center gap-2 px-3 py-3">
-        {!agent && <MemoryCategory tab={tab} changeTab={changeTab} />}
-        {!review && !profile && (
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Input
-              type="search"
-              maxLength={128}
-              className="h-7.5 min-w-0 text-xs"
-              value={query}
-              placeholder={t('recall.search')}
-              aria-label={t('recall.search')}
-              onChange={(e) => {
-                search(e.target.value)
-                page(0)
-              }}
-            />
-            {!agent && tab === 'private' && (
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label={t('common.add')}
-                onClick={() => add(true)}
-              >
-                <Plus />
-              </Button>
-            )}
-          </div>
+      {!agent && (
+        <div className="flex items-center gap-1 px-3 py-3">
+          <MemoryCategory tab={tab} changeTab={changeTab} />
+          <div className="flex-1" />
+          {(profile || tab === 'private') && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t('habits.add')}
+              title={t('habits.add')}
+              onClick={() => add(true)}
+            >
+              <Plus />
+            </Button>
+          )}
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('wooSetup.preferences')}
+            title={t('wooSetup.preferences')}
+            onClick={() => useUiShellStore.getState().openSettings('woo')}
+          >
+            <Settings2 />
+          </Button>
+        </div>
+      )}
+      {profile &&
+        (report?.ownerImportFailed || proposals.data?.some((p) => p.expiresAt > Date.now())) && (
+          <Button
+            className="mx-3 mb-2"
+            variant="outline"
+            size="xs"
+            onClick={() => changeTab('private')}
+          >
+            {t(report?.ownerImportFailed ? 'recall.importFailed' : 'recall.pending')} →
+          </Button>
         )}
-      </div>
+      {!review && !profile && (
+        <div className="mx-3 mb-3 flex min-w-0 items-center gap-2">
+          <Input
+            type="search"
+            maxLength={128}
+            className="h-7.5 min-w-0 text-xs"
+            value={query}
+            placeholder={t('recall.search')}
+            aria-label={t('recall.search')}
+            onChange={(e) => {
+              search(e.target.value)
+              page(0)
+            }}
+          />
+        </div>
+      )}
       {profile ? (
         <UserProfileView onSource={select} />
       ) : (

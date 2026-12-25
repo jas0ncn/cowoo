@@ -2036,7 +2036,8 @@
     "show_preview": "화면 작업은 미리보기를 먼저 보여줍니다.",
     "brief_updates": "진행 상황을 간단히 보고합니다.",
     "detailed_updates": "진행 상황과 선택 이유를 자세히 설명합니다.",
-    "report_blockers": "문제와 다음 단계를 바로 알립니다."
+    "report_blockers": "문제와 다음 단계를 바로 알립니다.",
+    "add": "개인 기억 추가"
   },
   "recall": {
     "workingPreference": "Woo가 참고할 업무 선호로 표시",
@@ -2073,10 +2074,10 @@
     "profileTitle": "제가 이해한 당신",
     "profileRefresh": "다시 생성",
     "profileRunning": "프로필 재생성 중…",
-    "profilePending": "프로필 업데이트 대기 중",
+    "profilePending": "새 기억을 곧 반영할게요.",
     "profileFailed": "프로필 업데이트 실패",
     "profileUpdated": "업데이트됨",
-    "profileEmpty": "아직 프로필이 없습니다",
+    "profileEmpty": "당신을 알아 가면서 이 내용을 업데이트할게요.",
     "profileSources": "출처",
     "profileRunningProgress": "기억 읽는 중 · {{done}}/{{total}}",
     "profileMerging": "공통점 정리 중 · {{done}}/{{total}}",
