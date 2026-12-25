@@ -856,6 +856,12 @@ Open items live in SQLite. `follow-up-state.json` in `<root>/woo/` stores only c
 - After import the SQLite owner profile and memory store are authoritative. Legacy profile files and the learning ledger have no live write path. Only `/api/woo/files/identity` remains in the Woo file editor.
 - Sharing requires desktop approval for a specific memory revision and project or global audience. Editing invalidates grants. A global grant still permits access when a narrower grant is revoked.
 
+### Private About me letter
+
+The master-only GET route at `/api/owner/profile/letter?locale=...` starts a background render on demand. The isolated review model receives the UI locale, structured style fields, filtered profile lines and eligible global habits. It never receives raw thread bodies, recent titles, the structured name or the free-form introduction through this route. Three recent local tasks from the last fourteen days are selected separately. Hidden, archived, direct and connector conversations are excluded. Generated prose stays out of durable memory and agent prompts. The daemon coalesces reads, caches the current rendering in memory for up to a day, cancels obsolete work and falls back to localized text while unavailable. A sixty-second deadline and backoff bound failed attempts.
+
+Owner-only POST `/api/owner/profile/feedback` validates a short correction against the displayed revision, stores a pinned private preference and requests an immediate distillation. The existing confirmation route also schedules a fresh profile. The owner visibility operation accepts `dismiss` only for pending habits. It deletes current evidence without a permanent suppression marker.
+
 ### User Profile distillation (migrations 63–65)
 
 Migration 65 adds local evidence references in `profile_observations` and owner decisions in `profile_choices`. An observation contains a controlled habit, a message reference and digest, the reporting agent and evidence time. No message body is copied. Profile items carry server-computed provenance, confidence, visibility and evidence time. Legacy items default to Woo only with unknown confidence. The model cannot set sharing policy.

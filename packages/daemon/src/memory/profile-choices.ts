@@ -50,6 +50,11 @@ export function chooseVisibility(db: DatabaseSync, view: UserProfileView, body: 
       !view.manifest.sections.some((s) => s.items.some((i) => i.subject === subject)))
   )
     throw new MemoryError('conflict')
+  if (visibility === 'dismiss') {
+    if (!habit || habit.confirmed || habit.visibility !== 'woo') throw new MemoryError('conflict')
+    db.prepare('DELETE FROM profile_observations WHERE habit=?').run(habit.habit)
+    return
+  }
   if (!habit && visibility === 'forgotten') throw new MemoryError('invalid')
   withTransaction(db, () => {
     const save = db.prepare(

@@ -614,3 +614,106 @@ it('checks the request independently of structured agent names and rejects negat
   await submit('<mention>@Local</mention> \u522b\u5206\u522b\u63d0\u4ea4', 400)
   await submit('<mention>@Local</mention> \u8bf7\u5206\u522b\u63d0\u4ea4', 200)
 })
+
+it('limits the personal letter and its corrections to the owner and excludes hidden or stale work', async () => {
+  const path = 'owner/profile/letter?locale=en'
+  const feedback = 'owner/profile/feedback'
+  const body = {
+    content: 'I prefer small batches only for commits.',
+    title: 'How we work',
+    revision: 0,
+    operationId: 'correct-letter'
+  }
+  await api(token(agent), path, undefined, 403)
+  await api(token(woo), feedback, body, 403)
+  const now = Date.now()
+  f.db.prepare("UPDATE threads SET last_user_message_at=? WHERE id='project'").run(now)
+  expect((await api(master, path)).recent).toEqual([])
+  f.db.prepare("UPDATE messages SET created_at=? WHERE id='user'").run(now)
+  expect((await api(master, path)).recent).toMatchObject([{ threadId: 'project', title: 'T' }])
+  f.db.exec("UPDATE threads SET hidden=1 WHERE id='project'")
+  expect((await api(master, path)).recent).toEqual([])
+  await api(master, feedback, { ...body, revision: 3 }, 409)
+  await api(master, feedback, { ...body, content: 'My password is a secret' }, 400)
+  const response = await api(master, feedback, body)
+  expect(response.id).toBeTruthy()
+  expect(await api(master, 'owner/memories/' + response.id + '/entry')).toMatchObject({
+    pinned: true,
+    kind: 'preference',
+    content: body.content
+  })
+  f.db.exec(
+    "UPDATE threads SET hidden=0 WHERE id='project'; UPDATE messages SET created_at=1 WHERE id='user'"
+  )
+  await api(token(agent), 'memories/' + response.id, undefined, 404)
+})
+it('dismisses a pending observation without blocking future evidence', async () => {
+  const member = token(agent)
+  f.db
+    .prepare("UPDATE messages SET content='Please run tests',created_at=? WHERE id='user'")
+    .run(Date.now() - 20)
+  f.db.prepare("UPDATE messages SET created_at=? WHERE id='response'").run(Date.now())
+  const observe = () => api(member, 'memories/observe-user', { habit: 'verify_changes' })
+  await observe()
+  const profile = await api(master, 'owner/profile')
+  await api(master, 'owner/profile/visibility', {
+    operationId: 'no',
+    visibility: 'dismiss',
+    revision: profile.revision,
+    sharingVersion: profile.sharingVersion,
+    subject: 'habit:verify_changes'
+  })
+  expect((await api(master, 'owner/profile')).habits).toEqual([])
+  expect(
+    f.db.prepare("SELECT 1 FROM profile_choices WHERE subject='habit:verify_changes'").get()
+  ).toBeUndefined()
+})
+
+it('rebuilds the letter from private paragraph corrections and drops it after forgetting', async () => {
+  const { UserProfileService } = await import('../memory/user-profile-service.js')
+  const { vi } = await import('vitest')
+  const content = 'Use small batches only for code commits.'
+  const model = vi.fn(async (prompt: string) => {
+    const data = JSON.parse(prompt.split('\n\n').at(-1)!)
+    expect(data.memories[0]).toMatchObject({ content, pinned: true, source: 'manual' })
+    return {
+      sections: [{ id: 'work_style', items: [{ text: content, sources: [data.memories[0].id] }] }]
+    }
+  })
+  const service = new UserProfileService({ db: f.db, memories: f.store, model: () => model })
+  service.letter.model = () => async (prompt) => {
+    expect(prompt).toContain(content)
+    return { portrait: 'You prefer small commits.', collaboration: 'I will keep commits focused.' }
+  }
+  f.store.setMutationObserver((m) => service.onMemoryMutation(m))
+  const { registerProfileRoutes } = await import('./daemon-profile-routes.js')
+  const handlers = new Map<string, Parameters<Parameters<typeof registerProfileRoutes>[0]>[2]>()
+  registerProfileRoutes(
+    (method, path, run) => {
+      handlers.set(method + path, run)
+    },
+    f.db,
+    f.store,
+    () => {},
+    service
+  )
+  service.start()
+  try {
+    const c = { req: { query: () => 'en' } } as never
+    const receipt = handlers.get('POSTprofile/feedback')!(c, f.desktop, {
+      content,
+      operationId: 'write',
+      title: 'Working together',
+      revision: service.view().revision
+    }) as { id: string }
+    await vi.waitFor(() => expect(service.view().markdown).toContain(content))
+    const read = () => handlers.get('GETprofile/letter')!(c, f.desktop, undefined)
+    await vi.waitFor(() =>
+      expect(read()).toMatchObject({ letter: { portrait: 'You prefer small commits.' } })
+    )
+    f.store.apply(f.desktop, 'remove', { action: 'forget', id: receipt.id, revision: 1 })
+    expect(read()).toMatchObject({ letter: null })
+  } finally {
+    service.stop()
+  }
+})

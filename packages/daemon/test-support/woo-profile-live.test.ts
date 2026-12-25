@@ -26,6 +26,45 @@ for (const engine of ['claude', 'codex', 'opencode', 'pi'] as const) {
     )
   }
   it.runIf(enabled.includes(engine))(
+    'writes a short private letter once per snapshot with ' + engine,
+    async () => {
+      const f = memoryFixture()
+      const model = vi.fn(configured(reviewModel)!)
+      const service = new UserProfileService({
+        db: f.db,
+        memories: f.store,
+        model: () => undefined
+      })
+      service.letter.model = () => model
+      try {
+        f.db.prepare('UPDATE woo_preferences SET preferences_json=?').run(
+          JSON.stringify({
+            name: 'Alex',
+            about: 'PRIVATE_INTRO',
+            workStyle: 'builder',
+            temperament: 'curious',
+            replyFormat: 'summary',
+            tone: 'warm'
+          })
+        )
+        const read = () => service.letter.read(f.db, service.view(), 'zh-CN', Date.now())
+        expect(read().composing).toBe(true)
+        await vi.waitFor(() => expect(read().composing).toBe(false), {
+          timeout: 65000,
+          interval: 250
+        })
+        expect(read().letter?.portrait).toMatch(/\p{Script=Han}/u)
+        expect(read().letter?.collaboration).toMatch(/\p{Script=Han}/u)
+        expect(model).toHaveBeenCalledOnce()
+        expect(model.mock.calls[0]![0]).not.toContain('PRIVATE_INTRO')
+      } finally {
+        service.stop()
+        f.database.close()
+      }
+    },
+    70000
+  )
+  it.runIf(enabled.includes(engine))(
     'reviews synthetic history privately and proposes a grounded habit with ' + engine,
     async () => {
       const f = memoryFixture()

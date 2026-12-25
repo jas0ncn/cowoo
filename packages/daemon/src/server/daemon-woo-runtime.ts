@@ -73,6 +73,12 @@ export async function createDaemonWooRuntime({
       wooSettingsStore.get()
     )
   )
+  if (userProfile)
+    userProfile.letter.model = () =>
+      reviewModel(
+        { engineSettingsStore, acquireEngineUse, resolveNodeExecutable },
+        wooSettingsStore.get()
+      )
   const review = new WooLookBack(
     db,
     memoryReader,
@@ -208,6 +214,7 @@ export async function createDaemonWooRuntime({
         wooSettingsStore,
         engineSettingsStore,
         (engineChanged) => {
+          if (engineChanged) userProfile?.letter.clear()
           if (engineChanged) void runner.closeIdleSessions({ threadId: WOO_THREAD_ID })
           review.start()
           wooSession.drain()

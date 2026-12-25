@@ -5,6 +5,7 @@ import type {
   UserProfileRevision,
   UserProfileView
 } from '@cowoo/shared'
+import { WooLetterWriter } from './woo-letter.js'
 import { globalHabitLines } from './work-habits.js'
 import { wooPreferences } from '../woo/woo-preferences.js'
 import type { MemoryMutation } from './memory-store.js'
@@ -55,6 +56,7 @@ function errorCode(error: unknown): string {
 }
 
 export class UserProfileService {
+  readonly letter = new WooLetterWriter()
   private readonly db: DatabaseSync
   private readonly memories: { epoch(): number }
   private readonly now: () => number
@@ -95,6 +97,7 @@ export class UserProfileService {
   }
 
   stop(): void {
+    this.letter.clear()
     this.stopped = true
     if (this.timer) clearTimeout(this.timer)
     this.timer = undefined
@@ -131,6 +134,7 @@ export class UserProfileService {
   }
 
   syncStructuredPreferences(): void {
+    this.letter.clear()
     syncStructuredUserProfile(this.db, this.now())
   }
 
@@ -138,6 +142,7 @@ export class UserProfileService {
     const { action, record } = mutation
     if (record.ownerType !== 'user' || record.ownerId !== 'local') return
     if (record.projectId !== undefined) return
+    if (action === 'forget' || action === 'archive' || action === 'update') this.letter.clear()
     // Stop before another batch can send withdrawn evidence to the model.
     if (
       (action === 'forget' || action === 'archive' || action === 'update') &&

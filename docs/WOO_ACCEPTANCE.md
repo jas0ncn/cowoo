@@ -48,7 +48,7 @@ each selected CLI uses its own login and can incur provider charges. Set
 `COWOO_PROFILE_LIVE` to a comma-separated subset of `claude,codex,pi,opencode`.
 Optionally set `COWOO_PROFILE_MODEL_OPENCODE` or the corresponding uppercase engine
 variable to a locally configured model. Run `pnpm exec vitest run woo-profile-live`.
-Each selected engine performs two initial review calls and one profile distillation.
+Each selected engine performs one private letter generation, two initial review calls and one profile distillation. Repeated reads of the same letter must reuse one model call.
 Four synthetic threads should yield a pending checklist suggestion without activating
 it. Verify the private profile remains private until the owner grants the exact line.
 The project turn must receive no source access. Forgetting the source removes the

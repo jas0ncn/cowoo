@@ -148,5 +148,39 @@ export const ProfileChoiceSchema = z.strictObject({
   operationId: id,
   subject: id,
   revision: z.int().nonnegative(),
-  visibility: z.enum(['team', 'lead', 'woo', 'forgotten'])
+  visibility: z.enum(['team', 'lead', 'woo', 'forgotten', 'dismiss'])
+})
+
+export const WooLetterLocaleSchema = z.enum([
+  'en',
+  'es',
+  'id',
+  'ja',
+  'ko',
+  'ru',
+  'th',
+  'zh-CN',
+  'zh-TW'
+])
+const paragraph = z
+  .string()
+  .trim()
+  .min(1)
+  .max(360)
+  .regex(/^[^\r\n]+$/)
+export const WooLetterSchema = z.strictObject({ portrait: paragraph, collaboration: paragraph })
+export type WooLetter = z.infer<typeof WooLetterSchema>
+export const WooLetterViewSchema = z.strictObject({
+  letter: WooLetterSchema.nullable(),
+  composing: z.boolean(),
+  recent: z
+    .array(z.strictObject({ projectId: id, threadId: id, title: z.string(), project: z.string() }))
+    .max(3)
+})
+export type WooLetterView = z.infer<typeof WooLetterViewSchema>
+export const WooFeedbackSchema = z.strictObject({
+  operationId: id,
+  content: z.string().trim().min(1).max(500),
+  title: z.string().trim().min(1).max(100),
+  revision: z.int().nonnegative()
 })

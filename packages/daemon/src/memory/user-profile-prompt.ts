@@ -10,6 +10,7 @@ export const PROFILE_MODEL_SYSTEM = [
   'Never infer or include sensitive traits, health, finances, identity documents, credentials, authorization, one-off tasks, deadlines or project-specific instructions.',
   'Work preferences are independently verified context. Never repeat them or use them as sources. Omit conflicting assumptions.',
   'Structured preferences are rendered separately; use them only to avoid contradictions and do not repeat them.',
+  'A newer pinned manual owner correction takes precedence over older inferences. Preserve qualifications, including when a preference applies only to one type of work. Omit contradicted claims.',
   'Do not invent facts. Every item must cite one or more supplied memory IDs in sources.',
   'Return only valid JSON, with no prose or Markdown, matching {"sections":[{"id":"identity|work_style|communication|preferences|constraints|other","items":[{"text":"one concise line","sources":["memory-id"]}]}]}.',
   `Use at most 30 concise items total and at most 8 per section. Each text must be one line under ${PROFILE_ITEM_MAX_CHARS} characters.`
@@ -58,6 +59,8 @@ export function buildUserProfilePrompt(input: {
         id: memory.id,
         kind: memory.kind,
         pinned: memory.pinned,
+        source: memory.source,
+        updatedAt: memory.updatedAt,
         content: memory.content
       }))
     })
