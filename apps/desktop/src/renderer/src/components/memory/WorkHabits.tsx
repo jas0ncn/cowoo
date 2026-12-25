@@ -14,14 +14,23 @@ import { useWorkspaceStore } from '@/state/workspace-store'
 import { EvidenceLinks } from './EvidenceLinks'
 import { useMemoryAction } from './memory-client'
 
-type Props = { subject: string; revision: number; value: ProfileVisibility; habit?: WorkHabitView }
-export function ProfileSharing({ subject, revision, value, habit }: Props) {
+type Props = {
+  subject: string
+  profile: UserProfileView
+  value: ProfileVisibility
+  habit?: WorkHabitView
+}
+export function ProfileSharing({ subject, profile, value, habit }: Props) {
   const { t } = useTranslation()
   const { busy, error, run } = useMemoryAction()
   const [forget, ask] = useState(false)
   const project = useWorkspaceStore((s) => s.projects.find((p) => p.id === habit?.projectId)?.name)
   const save = (visibility: string) =>
-    void run('/api/owner/profile/visibility', { revision, subject, visibility }, () => ask(false))
+    void run(
+      '/api/owner/profile/visibility',
+      { revision: profile.revision, sharingVersion: profile.sharingVersion, subject, visibility },
+      () => ask(false)
+    )
   const pending = habit && !habit.confirmed && habit.visibility === 'woo'
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -97,7 +106,7 @@ export function WorkHabits({ profile }: { profile: UserProfileView }) {
                 )}
                 <ProfileSharing
                   subject={'habit:' + h.habit}
-                  revision={profile.revision}
+                  profile={profile}
                   value={h.visibility}
                   habit={h}
                 />

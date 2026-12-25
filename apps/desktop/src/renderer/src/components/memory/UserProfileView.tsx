@@ -71,11 +71,7 @@ export function UserProfileView({ onSource }: { onSource: (id: string) => void }
               .map((value) => t('wooSetup.' + value))
               .join(' · ')}
           </p>
-          <ProfileSharing
-            subject="settings"
-            revision={data.revision}
-            value={data.settingsVisibility}
-          />
+          <ProfileSharing subject="settings" profile={data} value={data.settingsVisibility} />
           {prefs.about && (
             <div className="border-t border-border/60 pt-2">
               <span className="text-muted-foreground">{t('habits.woo')}</span>
@@ -95,11 +91,7 @@ export function UserProfileView({ onSource }: { onSource: (id: string) => void }
               <p className="leading-relaxed [overflow-wrap:anywhere]">{item.text}</p>
               <div className="flex flex-wrap items-center gap-1">
                 {item.subject && (
-                  <ProfileSharing
-                    subject={item.subject}
-                    revision={data.revision}
-                    value={item.visibility}
-                  />
+                  <ProfileSharing subject={item.subject} profile={data} value={item.visibility} />
                 )}
                 {item.sources.map((source) => (
                   <Button

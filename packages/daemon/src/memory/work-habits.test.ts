@@ -33,10 +33,18 @@ it('requires independent evidence, limits single-project habits and drops change
     expect(teamProfile(db, 'a', 'global', 100)).toContain('independently reviewable')
     expect(teamProfile(db, 'b', 'global', 100)).toBeNull()
     expect(globalHabitLines(db, 100)).toEqual([])
+    add('b', '<mention>@Worker</mention> PREFER SMALL COMMITS!')
+    expect(workHabits(db, 100)[0]).toMatchObject({
+      projects: 1,
+      projectId: 'a',
+      observations: 3,
+      lastConfirmedAt: 4
+    })
+    expect(teamProfile(db, 'b', 'global', 100)).toBeNull()
     add('b', 'I prefer small commits for reviews')
     expect(globalHabitLines(db, 100)).toHaveLength(1)
     expect(teamProfile(db, 'b', 'global', 100)).toContain('independently reviewable')
-    db.exec("UPDATE messages SET content='Changed' WHERE id='u5'")
+    db.exec("UPDATE messages SET content='Changed' WHERE id='u6'")
     expect(teamProfile(db, 'b', 'global', 100)).toBeNull()
     add('b', 'Keep it short', 'brief_updates')
     add('a', 'I prefer detailed updates', 'detailed_updates')

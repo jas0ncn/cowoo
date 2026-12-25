@@ -441,6 +441,7 @@ describe('user profile distillation', () => {
     const view = () => applyChoices(f.db, fallbackProfile(f.db))
     const choice = {
       operationId: 'share',
+      sharingVersion: view().sharingVersion,
       subject: view().manifest.sections[0]!.items[0]!.subject,
       revision: 1,
       visibility: 'team'

@@ -37,9 +37,10 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
  JOIN projects p ON p.id=t.project_id
  WHERE o.observed_at BETWEEN ? AND ? AND m.status='done' AND m.sender_type='user'
  AND m.origin_json IS NULL AND m.quote_json IS NULL AND t.hidden=0 AND t.archived_at IS NULL
- AND p.archived_at IS NULL AND length(m.content)<=2000 ORDER BY o.observed_at DESC LIMIT 512`)
+ AND p.archived_at IS NULL AND length(m.content)<=2000 ORDER BY o.observed_at DESC,o.rowid DESC LIMIT 512`)
     .all(now - 90 * 86400000, now)
-  for (const row of rows) {
+  // Keep attribution with the first independent request, even when another project repeats it.
+  for (const row of rows.toReversed()) {
     const parsed = WorkHabitSchema.safeParse(row.habit)
     if (!parsed.success || hashText(String(row.content)) !== row.evidence_hash) continue
     const group = groups.get(parsed.data) ?? {
@@ -53,20 +54,22 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
       .normalize('NFKC')
       .toLowerCase()
       .replace(/[\s\p{P}]+/gu, '')
-    if (group.threads.has(String(row.thread_id)) || group.texts.has(text)) continue
-    group.threads.add(String(row.thread_id))
+    if (group.texts.has(text)) continue
     group.texts.add(text)
+    if (group.threads.has(String(row.thread_id))) continue
+    group.latest = Number(row.observed_at)
+    group.threads.add(String(row.thread_id))
     group.projects.add(String(row.project_id))
-    if (group.evidence.length < 5)
-      group.evidence.push({
-        threadId: String(row.thread_id),
-        projectId: String(row.project_id),
-        messageId: String(row.id),
-        scene: String(row.thread_id),
-        author: 'user',
-        trust: 'owner',
-        at: Number(row.observed_at)
-      })
+    if (group.evidence.length === 5) group.evidence.pop()
+    group.evidence.unshift({
+      threadId: String(row.thread_id),
+      projectId: String(row.project_id),
+      messageId: String(row.id),
+      scene: String(row.thread_id),
+      author: 'user',
+      trust: 'owner',
+      at: Number(row.observed_at)
+    })
     groups.set(parsed.data, group)
   }
   const choices = new Map(

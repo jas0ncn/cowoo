@@ -61,6 +61,7 @@ for (const engine of ['claude', 'codex', 'opencode', 'pi'] as const) {
         expect((await local()).userProfileSection).toBeNull()
         chooseVisibility(f.db, shared, {
           operationId: 'share',
+          sharingVersion: shared.sharingVersion,
           subject: item.subject,
           revision: view.revision,
           visibility: 'team'

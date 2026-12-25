@@ -29,13 +29,22 @@ export function applyChoices(db: DatabaseSync, view: UserProfileView) {
       item.visibility = ProfileVisibilitySchema.parse(profileChoice(db, item.subject) ?? 'woo')
     }
   }
+  // Sharing and evidence can change independently of the distilled revision.
+  view.sharingVersion = hashText(
+    JSON.stringify([
+      view.settingsVisibility,
+      view.habits,
+      view.manifest.sections.flatMap((s) => s.items.map((i) => [i.subject, i.visibility]))
+    ])
+  )
   return view
 }
 export function chooseVisibility(db: DatabaseSync, view: UserProfileView, body: unknown) {
-  const { subject, visibility, revision } = ProfileChoiceSchema.parse(body)
+  const { subject, visibility, revision, sharingVersion } = ProfileChoiceSchema.parse(body)
   const habit = view.habits.find((h) => 'habit:' + h.habit === subject)
   if (
     revision !== view.revision ||
+    sharingVersion !== view.sharingVersion ||
     (!habit &&
       subject !== 'settings' &&
       !view.manifest.sections.some((s) => s.items.some((i) => i.subject === subject)))

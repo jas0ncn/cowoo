@@ -135,6 +135,7 @@ export const UserProfileSourceSchema = z.strictObject({
 export type UserProfileSource = z.infer<typeof UserProfileSourceSchema>
 
 export const UserProfileViewSchema = UserProfileSnapshotSchema.extend({
+  sharingVersion: hash.optional(),
   settingsVisibility: ProfileVisibilitySchema.default('team'),
   habits: z.array(WorkHabitViewSchema).default([]),
   preferences: WooPreferencesSchema.nullable(),
@@ -143,6 +144,7 @@ export const UserProfileViewSchema = UserProfileSnapshotSchema.extend({
 export type UserProfileView = z.infer<typeof UserProfileViewSchema>
 
 export const ProfileChoiceSchema = z.strictObject({
+  sharingVersion: hash,
   operationId: id,
   subject: id,
   revision: z.int().nonnegative(),
