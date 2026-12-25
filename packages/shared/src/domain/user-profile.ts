@@ -23,7 +23,33 @@ export const UserProfileSourceRefSchema = z.strictObject({
 })
 export type UserProfileSourceRef = z.infer<typeof UserProfileSourceRefSchema>
 
-export const UserProfileItemSchema = z.strictObject({
+export const ProfileVisibilitySchema = z.enum(['woo', 'lead', 'team'])
+export type ProfileVisibility = z.infer<typeof ProfileVisibilitySchema>
+export const WorkHabitSchema = z.enum([
+  'small_commits',
+  'verify_changes',
+  'plan_first',
+  'show_preview',
+  'brief_updates',
+  'detailed_updates',
+  'report_blockers'
+])
+export type WorkHabit = z.infer<typeof WorkHabitSchema>
+export const ProfileProvenanceSchema = z.strictObject({
+  visibility: ProfileVisibilitySchema.default('woo'),
+  origin: z.enum(['observed', 'explicit', 'setting']).default('observed'),
+  confidence: z.number().min(0).max(1).default(0),
+  lastConfirmedAt: z.int().nonnegative().nullable().default(null)
+})
+export const WorkHabitViewSchema = ProfileProvenanceSchema.extend({
+  habit: WorkHabitSchema,
+  projects: z.int().nonnegative(),
+  observations: z.int().nonnegative(),
+  confirmed: z.boolean(),
+  projectId: id.optional()
+})
+export type WorkHabitView = z.infer<typeof WorkHabitViewSchema>
+export const UserProfileItemSchema = ProfileProvenanceSchema.extend({
   text: z
     .string()
     .trim()
@@ -106,6 +132,7 @@ export const UserProfileSourceSchema = z.strictObject({
 export type UserProfileSource = z.infer<typeof UserProfileSourceSchema>
 
 export const UserProfileViewSchema = UserProfileSnapshotSchema.extend({
+  habits: z.array(WorkHabitViewSchema).default([]),
   preferences: WooPreferencesSchema.nullable(),
   sources: z.array(UserProfileSourceSchema)
 })

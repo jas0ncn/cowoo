@@ -856,7 +856,9 @@ Open items live in SQLite. `follow-up-state.json` in `<root>/woo/` stores only c
 - After import the SQLite owner profile and memory store are authoritative. Legacy profile files and the learning ledger have no live write path. Only `/api/woo/files/identity` remains in the Woo file editor.
 - Sharing requires desktop approval for a specific memory revision and project or global audience. Editing invalidates grants. A global grant still permits access when a narrower grant is revoked.
 
-### User Profile distillation (migrations 63 and 64)
+### User Profile distillation (migrations 63–65)
+
+Migration 65 adds local evidence references in `profile_observations` and owner decisions in `profile_choices`. An observation contains a controlled habit, a message reference and digest, the reporting agent and evidence time. No message body is copied. Profile items carry server-computed provenance, confidence, visibility and evidence time. Legacy items default to Woo only with unknown confidence. The model cannot set sharing policy.
 
 Migration 63 adds the singleton `user_profile` row. Its Markdown, manifest, revision, content hash, input hash, source epoch, timestamps, debounce/force state and last error live in SQLite. The table never has more than `id=1`. Migration 64 adds `user_profile_revisions`, which stores the latest 30 saved snapshots with reason (`preferences`, `reconciled`, `distilled`) and backfills the current profile on upgrade. USER Profile is a materialized derived cache of `memories` and structured `WooPreferences`, not a new source of truth. It is never read back as distillation input.
 

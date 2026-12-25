@@ -56,3 +56,24 @@ export function migrateUserProfileHistory(db: DatabaseSync) {
     db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (64, ?)').run(Date.now())
   })
 }
+
+export function migrateWorkHabits(db: DatabaseSync) {
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=65').get()) return
+    db.exec(`CREATE TABLE profile_observations (
+    message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    habit TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    evidence_hash TEXT NOT NULL,
+    observed_at INTEGER NOT NULL,
+    PRIMARY KEY(message_id,habit)
+  );
+  CREATE INDEX profile_observations_recent ON profile_observations(observed_at DESC);
+  CREATE TABLE profile_choices (
+    subject TEXT PRIMARY KEY,
+    visibility TEXT NOT NULL CHECK(visibility IN ('woo','lead','team','forgotten')),
+    updated_at INTEGER NOT NULL
+  );`)
+    db.prepare('INSERT INTO schema_migrations VALUES(65,?)').run(Date.now())
+  })
+}

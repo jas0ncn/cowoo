@@ -245,6 +245,12 @@ describe('user profile distillation', () => {
     expect(prompts[0]).not.toContain('AGENT_SENTINEL')
     const view = service.view()
     expect(view.preferences?.tone).toBe('direct')
+    expect(view.manifest.sections[0]?.items[0]).toMatchObject({
+      visibility: 'woo',
+      origin: 'explicit',
+      confidence: 1,
+      lastConfirmedAt: 100
+    })
     expect(view.markdown).toContain('# User Profile')
     expect(view.markdown).toContain('## Basics')
     expect(view.markdown).toContain('- Tone: direct')

@@ -2,7 +2,11 @@ import { migrateMemory } from './migrate-memory.js'
 import { migrateWooPlans } from './migrate-woo-plans.js'
 import { migrateWooNames } from './migrate-woo-names.js'
 import { migrateWooPreferences } from './migrate-woo-preferences.js'
-import { migrateUserProfile, migrateUserProfileHistory } from './migrate-user-profile.js'
+import {
+  migrateWorkHabits,
+  migrateUserProfile,
+  migrateUserProfileHistory
+} from './migrate-user-profile.js'
 import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
 import { migrateThreadDiscussions } from './migrate-thread-discussions.js'
 import { migrateWeixinConnector } from './migrate-weixin-connector.js'
@@ -154,4 +158,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   })
   migrateUserProfile(db)
   migrateUserProfileHistory(db)
+  migrateWorkHabits(db)
 }

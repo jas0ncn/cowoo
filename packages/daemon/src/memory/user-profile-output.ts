@@ -65,7 +65,17 @@ export function buildUserProfileManifest(
       totalItems++
       if (totalItems > PROFILE_MAX_ITEMS) throw new UserProfileDistillError('over_limit')
       seenTexts.add(key)
-      return [{ text: item.text.trim(), sources: [...sources.values()] }]
+      const evidence = [...sources.keys()].map((id) => byId.get(id)!)
+      const explicit = evidence.every((m) => m.source === 'manual' || m.source === 'explicit')
+      return [
+        {
+          text: item.text.trim(),
+          sources: [...sources.values()],
+          origin: explicit ? 'explicit' : 'observed',
+          confidence: explicit ? 1 : Math.min(0.85, 0.4 + 0.1 * evidence.length),
+          lastConfirmedAt: Math.max(...evidence.map((m) => m.updatedAt))
+        }
+      ]
     })
     return items.length > 0 ? [{ id: section.id, items }] : []
   })
