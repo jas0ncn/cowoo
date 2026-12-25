@@ -84,6 +84,9 @@ function isToolTab(value: unknown): value is PersistedToolTab {
       value.workspacePath === null ||
       typeof value.workspacePath === 'string') &&
     (!('displayName' in value) || typeof value.displayName === 'string') &&
+    (!('attachmentId' in value) ||
+      (typeof value.attachmentId === 'string' && value.attachmentId.length > 0)) &&
+    !('draftAttachment' in value) &&
     (!('pinned' in value) || value.pinned === true) &&
     !('dirty' in value)
   )
@@ -147,7 +150,9 @@ export function restoreRightSidebar(storage: Storage): RightSidebar {
 export function saveRightSidebar(storage: Storage, { rightSidebarOpen, sessions }: RightSidebar) {
   const savedSessions = Object.fromEntries(
     Object.entries(sessions).map(([scope, { toolTabs, activeToolTab }]) => {
-      const tabs = toolTabs.filter((tab) => tab.kind !== 'agent')
+      const tabs = toolTabs.filter(
+        (tab) => tab.kind !== 'agent' && !(tab.kind === 'file' && tab.draftAttachment)
+      )
       return [
         scope,
         {

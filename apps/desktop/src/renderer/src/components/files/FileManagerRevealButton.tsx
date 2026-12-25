@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
+import { daemonFetch } from '@/lib/daemon-client'
+import { useWorkspaceStore } from '@/state/workspace-store'
 import {
   fileManagerActionLabel,
   isDesktopFileManagerAvailable,
@@ -19,11 +21,13 @@ export function FileManagerRevealButton({
   file,
   workspace,
   address,
+  attachmentId,
   missing = false
 }: {
   file: FileLocation
   workspace: BrowserWorkspace
   address: string
+  attachmentId?: string
   missing?: boolean
 }) {
   const { t } = useTranslation()
@@ -74,13 +78,37 @@ export function FileManagerRevealButton({
   }
 
   async function handleReveal() {
-    const result = await openInFileManager({
-      workspace,
-      path: targetPath,
-      displayPath: address,
-      mode,
-      localPath: file.localPath
-    })
+    let result: { ok: boolean }
+    if (attachmentId && workspace.threadId) {
+      const daemon = useWorkspaceStore.getState().daemon
+      if (!daemon) {
+        result = { ok: false }
+      } else {
+        try {
+          const meta = await daemonFetch<{ path: string }>(
+            daemon,
+            `/api/threads/${encodeURIComponent(workspace.threadId)}/attachments/${encodeURIComponent(attachmentId)}/meta`
+          )
+          result = await openInFileManager({
+            workspace,
+            path: meta.path,
+            displayPath: address,
+            mode: 'reveal',
+            localPath: meta.path
+          })
+        } catch {
+          result = { ok: false }
+        }
+      }
+    } else {
+      result = await openInFileManager({
+        workspace,
+        path: targetPath,
+        displayPath: address,
+        mode,
+        localPath: file.localPath
+      })
+    }
     if (!result.ok) {
       if (errorTimerRef.current !== null) clearTimeout(errorTimerRef.current)
       setRevealError(true)

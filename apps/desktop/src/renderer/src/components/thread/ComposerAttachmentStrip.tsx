@@ -17,10 +17,16 @@ interface PreviewTarget {
 }
 
 export const ComposerAttachmentStrip = memo(function ComposerAttachmentStrip({
+  projectId,
+  threadId,
+  draftKey,
   items,
   submitting = false,
   onRemove
 }: {
+  readonly projectId?: string
+  readonly threadId?: string
+  readonly draftKey?: string
   readonly items: readonly PendingComposerAttachment[]
   readonly submitting?: boolean
   onRemove(localId: string): void
@@ -102,6 +108,9 @@ export const ComposerAttachmentStrip = memo(function ComposerAttachmentStrip({
               ) : (
                 <ComposerFileCard
                   key={item.localId}
+                  projectId={projectId}
+                  threadId={threadId}
+                  draftKey={draftKey}
                   item={item}
                   items={items}
                   submitting={submitting}

@@ -158,6 +158,13 @@
   --shadow-ink: 40 38 49;
   --floating-shadow:
     0 18px 52px -12px rgb(var(--shadow-ink) / 13%), 0 4px 12px -4px rgb(var(--shadow-ink) / 9%);
+  --pdf-canvas: var(--secondary);
+  --pdf-paper-bg: #ffffff;
+  --pdf-paper-filter: none;
+  --pdf-paper-shadow:
+    0 1px 3px rgb(var(--shadow-ink) / 10%), 0 4px 14px -4px rgb(var(--shadow-ink) / 10%);
+  --pdf-find-match: rgb(250 204 21 / 38%);
+  --pdf-find-active: rgb(245 158 11 / 62%);
 }
 
 :root.dark {
@@ -189,6 +196,12 @@
   --destructive: oklch(0.63 0.22 25);
   --shadow-ink: 0 0 0;
   --floating-shadow: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 2px 10px -2px rgb(0 0 0 / 32%);
+  --pdf-canvas: #161619;
+  --pdf-paper-bg: #ffffff;
+  --pdf-paper-filter: brightness(0.95);
+  --pdf-paper-shadow: 0 2px 8px rgb(0 0 0 / 46%), 0 8px 24px -6px rgb(0 0 0 / 44%);
+  --pdf-find-match: rgb(250 204 21 / 42%);
+  --pdf-find-active: rgb(245 158 11 / 72%);
 }
 
 @layer base {

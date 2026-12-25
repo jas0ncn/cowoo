@@ -1,4 +1,4 @@
-import { supportsDefaultAppOpen, type FileLocation } from '@cowoo/shared'
+import { isPdfFilePath, supportsDefaultAppOpen, type FileLocation } from '@cowoo/shared'
 import { ExternalLink } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,30 +7,44 @@ import type { BrowserWorkspace } from './use-workspace-file-request'
 
 export function FileDefaultAppButton({
   file,
-  workspace
+  workspace,
+  attachmentId,
+  variant = 'outline'
 }: {
-  file: FileLocation
-  workspace: BrowserWorkspace
+  readonly file: FileLocation
+  readonly workspace: BrowserWorkspace
+  readonly attachmentId?: string
+  readonly variant?: 'default' | 'outline'
 }) {
   const { t } = useTranslation()
   const [status, setStatus] = useState<'idle' | 'opening' | 'error'>('idle')
   const open = window.cowooDesktop?.openFileInDefaultApp
+  const isAttachment = Boolean(attachmentId && workspace.threadId)
   const path = file.localPath
-  if (!open || !path || !file.workspacePath || file.isDirectory || !supportsDefaultAppOpen(path))
-    return null
+  const allowedFile =
+    Boolean(path) &&
+    !file.isDirectory &&
+    supportsDefaultAppOpen(path!) &&
+    (Boolean(file.workspacePath) || isPdfFilePath(path!))
+
+  if (!open || (!isAttachment && !allowedFile)) return null
+
   return (
     <>
       <Button
-        variant="outline"
+        variant={variant}
         size="sm"
         disabled={status === 'opening'}
         onClick={() => {
           setStatus('opening')
-          void open({
-            path,
-            projectId: workspace.projectId,
-            threadId: workspace.threadId ?? undefined
-          }).then(
+          const request = isAttachment
+            ? { threadId: workspace.threadId!, attachmentId: attachmentId! }
+            : {
+                path: path!,
+                projectId: workspace.projectId,
+                threadId: workspace.threadId ?? undefined
+              }
+          void open(request).then(
             (result) => setStatus(result.ok ? 'idle' : 'error'),
             () => setStatus('error')
           )

@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand'
+import { deleteFileTabViewState } from '@/components/files/file-tab-view-state'
 import type { UiShellState } from './ui-shell-store'
 import { currentSidebarKey } from './sidebar-context'
 import {
@@ -153,6 +154,7 @@ export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsSt
         const tab = s.toolTabs.find((t) => toolTabId(t) === id)
         if (!tab) return s
         if (tab.kind === 'browser') void window.cowooDesktop?.browser?.closeTab(tab.tabId)
+        if (tab.kind === 'file') deleteFileTabViewState(id)
         return closeToolTab(s, id)
       }),
     removeSidebarSessions(projectId, threadId) {
@@ -160,8 +162,10 @@ export const createSidebarTabs: StateCreator<UiShellState, [], [], SidebarTabsSt
       for (const [key, session] of Object.entries(sessions)) {
         const [project, thread] = JSON.parse(key)
         if (project !== projectId || (threadId !== undefined && thread !== threadId)) continue
-        for (const tab of session.toolTabs)
+        for (const tab of session.toolTabs) {
           if (tab.kind === 'browser') void window.cowooDesktop?.browser?.closeTab(tab.tabId)
+          if (tab.kind === 'file') deleteFileTabViewState(toolTabId(tab))
+        }
         delete sessions[key]
       }
       set({ sessions })

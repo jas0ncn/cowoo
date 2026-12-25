@@ -1,3 +1,4 @@
+import { isPdfAttachment } from '@cowoo/shared'
 import { FileCode2, X } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +7,7 @@ import type {
   PendingComposerAttachment,
   PendingComposerFileAttachment
 } from '@/state/composer-attachments-store'
+import { useUiShellStore } from '@/state/ui-shell-store'
 import {
   fileAttachmentIcon,
   fileTypeBadge,
@@ -15,11 +17,17 @@ import {
 } from './file-attachment-meta'
 
 export const ComposerFileCard = memo(function ComposerFileCard({
+  projectId,
+  threadId,
+  draftKey,
   item,
   items,
   submitting,
   onRemove
 }: {
+  readonly projectId?: string
+  readonly threadId?: string
+  readonly draftKey?: string
   readonly item: PendingComposerFileAttachment
   readonly items: readonly PendingComposerAttachment[]
   readonly submitting: boolean
@@ -36,11 +44,43 @@ export const ComposerFileCard = memo(function ComposerFileCard({
     item.mimeType.startsWith('text/') || item.kind === 'file'
       ? item.mimeType || 'file'
       : item.mimeType
+  const canPreviewPdf =
+    !submitting && Boolean(projectId && draftKey) && isPdfAttachment(item.name, item.mimeType)
+
+  const openDraftPdf = () => {
+    if (!canPreviewPdf || !projectId || !draftKey) return
+    useUiShellStore.getState().openTool({
+      kind: 'file',
+      projectId,
+      threadId: threadId || null,
+      path: `draft-pdf://${draftKey}/${item.localId}`,
+      workspacePath: null,
+      displayName: item.name,
+      draftAttachment: { draftKey, localId: item.localId }
+    })
+  }
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="group relative flex h-11 min-w-[152px] max-w-[228px] items-center gap-2 rounded-xl border border-border bg-muted/45 py-1.5 pr-1.5 pl-2 transition hover:bg-muted/70">
+        <div
+          role={canPreviewPdf ? 'button' : undefined}
+          tabIndex={canPreviewPdf ? 0 : undefined}
+          onClick={canPreviewPdf ? openDraftPdf : undefined}
+          onKeyDown={
+            canPreviewPdf
+              ? (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    openDraftPdf()
+                  }
+                }
+              : undefined
+          }
+          className={`group relative flex h-11 min-w-[152px] max-w-[228px] items-center gap-2 rounded-xl border border-border bg-muted/45 py-1.5 pr-1.5 pl-2 transition hover:bg-muted/70 ${
+            canPreviewPdf ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-ring' : ''
+          }`}
+        >
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-card">
             <Icon
               className={`size-3.5 ${Icon === FileCode2 ? 'text-brand-text' : 'text-muted-foreground'}`}
@@ -59,7 +99,10 @@ export const ComposerFileCard = memo(function ComposerFileCard({
             <button
               type="button"
               aria-label={t('attachments.removeFile', 'Remove {{name}}', { name: item.name })}
-              onClick={() => onRemove(item.localId)}
+              onClick={(event) => {
+                event.stopPropagation()
+                onRemove(item.localId)
+              }}
               className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X className="size-3" />

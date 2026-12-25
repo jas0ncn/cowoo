@@ -11,6 +11,11 @@ import { lazy, memo, Suspense, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileAddressBar } from './FileAddressBar'
 import { FileDocument } from './FileDocument'
+import {
+  AttachmentPdfTabPanel,
+  DraftPdfTabPanel,
+  WorkspacePdfPreviewBody
+} from './WorkspacePdfTabPanel'
 import { WorkspaceImage, FileUnavailable } from './WorkspaceImage'
 import {
   fileManagerActionLabel,
@@ -38,6 +43,16 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
   tab: WorkspaceFileTab
   scope: string
 }) {
+  if (tab.draftAttachment) {
+    return <DraftPdfTabPanel tab={tab} scope={scope} />
+  }
+  if (tab.attachmentId && tab.threadId) {
+    return <AttachmentPdfTabPanel tab={tab} />
+  }
+  return <WorkspaceRegularFilePanel tab={tab} scope={scope} />
+})
+
+function WorkspaceRegularFilePanel({ tab, scope }: { tab: WorkspaceFileTab; scope: string }) {
   const viewStateRef = useRef<FileTabViewState | null>(null)
   const { t } = useTranslation()
   const openInFileManager = useOpenInFileManager()
@@ -110,6 +125,8 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
         </FileAddressBar>
         {!result ? (
           <p className="p-3 text-xs text-muted-foreground">{t('files.loading')}</p>
+        ) : file?.kind === 'pdf' ? (
+          <WorkspacePdfPreviewBody tab={tab} file={file} reloadToken={reloadToken} />
         ) : file?.kind === 'video' ? (
           <Suspense
             fallback={<p className="p-3 text-xs text-muted-foreground">{t('files.loading')}</p>}
@@ -200,4 +217,4 @@ export const WorkspaceFilePanel = memo(function WorkspaceFilePanel({
       viewStateRef={viewStateRef}
     />
   )
-})
+}

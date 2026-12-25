@@ -9,6 +9,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { FileDefaultAppIconButton } from './FileDefaultAppIconButton'
 import { FileExternalBrowserButton } from './FileExternalBrowserButton'
 import { FileManagerRevealButton } from './FileManagerRevealButton'
 import { FILE_TREE_CONTEXT_MENU_SLOT } from './FileTreeRowContextMenu'
@@ -26,6 +27,9 @@ export function FileAddressBar({
   file,
   workspace,
   displayName,
+  attachmentId,
+  hideCopyPath = false,
+  hideShellActions = false,
   missing = false,
   dirty = false,
   children
@@ -33,6 +37,9 @@ export function FileAddressBar({
   file: FileLocation
   workspace: BrowserWorkspace
   displayName?: string
+  attachmentId?: string
+  hideCopyPath?: boolean
+  hideShellActions?: boolean
   missing?: boolean
   dirty?: boolean
   children?: ReactNode
@@ -41,6 +48,7 @@ export function FileAddressBar({
   const relative = file.workspacePath
   const address = relative ? displayWorkspacePath(relative) : file.path
   const label = !relative && displayName ? displayName : address
+  const navLabel = !relative && displayName ? displayName : address
   const parts = relative ? relative.split('/') : []
   const [directory, setDirectory] = useState<string | null>(null)
   const [copied, setCopied] = useState<'idle' | 'ok' | 'error'>('idle')
@@ -48,8 +56,8 @@ export function FileAddressBar({
   return (
     <header className="flex h-9 shrink-0 items-center gap-1 px-2">
       <nav
-        aria-label={address}
-        title={address}
+        aria-label={navLabel}
+        title={navLabel}
         className="scroll-fade-right flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap text-[13px] [scrollbar-width:none]"
       >
         {relative ? (
@@ -118,38 +126,53 @@ export function FileAddressBar({
       </nav>
       {children}
       <FileChatActions file={file} workspace={workspace} missing={missing} />
-      <FileExternalBrowserButton
-        file={file}
-        workspace={workspace}
-        address={address}
-        displayName={displayName}
-        missing={missing}
-        dirty={dirty}
-      />
-      <FileManagerRevealButton
-        file={file}
-        workspace={workspace}
-        address={address}
-        missing={missing}
-      />
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="shrink-0"
-        title={t('files.copyPath')}
-        aria-label={t('files.copyPath')}
-        onBlur={() => setCopied('idle')}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(address)
-            setCopied('ok')
-          } catch {
-            setCopied('error')
-          }
-        }}
-      >
-        {copied === 'ok' ? <Check /> : copied === 'error' ? <X /> : <Copy />}
-      </Button>
+      {!hideShellActions && (
+        <>
+          <FileExternalBrowserButton
+            file={file}
+            workspace={workspace}
+            address={address}
+            displayName={displayName}
+            missing={missing}
+            dirty={dirty}
+          />
+          <FileDefaultAppIconButton
+            file={file}
+            workspace={workspace}
+            address={navLabel}
+            displayName={displayName}
+            attachmentId={attachmentId}
+            missing={missing}
+          />
+          <FileManagerRevealButton
+            file={file}
+            workspace={workspace}
+            address={navLabel}
+            attachmentId={attachmentId}
+            missing={missing}
+          />
+        </>
+      )}
+      {!hideCopyPath && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          title={t('files.copyPath')}
+          aria-label={t('files.copyPath')}
+          onBlur={() => setCopied('idle')}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(address)
+              setCopied('ok')
+            } catch {
+              setCopied('error')
+            }
+          }}
+        >
+          {copied === 'ok' ? <Check /> : copied === 'error' ? <X /> : <Copy />}
+        </Button>
+      )}
     </header>
   )
 }

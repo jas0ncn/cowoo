@@ -11,6 +11,8 @@ export type WorkspaceFileTab = {
   lineRequest?: number
   workspacePath?: string | null
   displayName?: string
+  attachmentId?: string
+  draftAttachment?: { readonly draftKey: string; readonly localId: string }
   dirty?: boolean
   pinned?: true
 }

@@ -1,4 +1,4 @@
-import { FolderOpen, Globe } from 'lucide-react'
+import { ExternalLink, FolderOpen, Globe } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatFileSize } from './file-attachment-meta'
@@ -21,8 +21,11 @@ export function MessageFileCardActions({
   previewable,
   isHtml,
   canOpenInBrowser,
+  canOpenDefaultApp = false,
+  canReveal = true,
   revealLabel,
   onOpenInBrowser,
+  onOpenDefaultApp,
   onRevealOnly
 }: {
   readonly name: string
@@ -30,14 +33,19 @@ export function MessageFileCardActions({
   readonly previewable: boolean
   readonly isHtml: boolean
   readonly canOpenInBrowser: boolean
+  readonly canOpenDefaultApp?: boolean
+  readonly canReveal?: boolean
   readonly revealLabel: string
   readonly onOpenInBrowser: (event: React.MouseEvent | React.KeyboardEvent) => void
+  readonly onOpenDefaultApp?: (event: React.MouseEvent | React.KeyboardEvent) => void
   readonly onRevealOnly: (event: React.MouseEvent | React.KeyboardEvent) => void
 }) {
   const { t } = useTranslation()
   const openBrowserLabel = t('htmlPreview.openInBrowser', 'Open in browser')
+  const openDefaultAppLabel = t('artifacts.openDefaultApp', 'Open in default app')
 
   if (previewable) {
+    if (!canOpenInBrowser && !canOpenDefaultApp && !canReveal) return null
     return (
       <div className="flex shrink-0 items-center gap-0.5">
         {canOpenInBrowser && (
@@ -57,24 +65,45 @@ export function MessageFileCardActions({
             <TooltipContent side="top">{openBrowserLabel}</TooltipContent>
           </Tooltip>
         )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              role="button"
-              tabIndex={0}
-              aria-label={revealLabel}
-              onClick={onRevealOnly}
-              onKeyDown={handleKey(onRevealOnly)}
-              className={HOVER_ACTION_CLASS}
-            >
-              <FolderOpen className="size-3.5" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="top">{revealLabel}</TooltipContent>
-        </Tooltip>
+        {canOpenDefaultApp && onOpenDefaultApp && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={openDefaultAppLabel}
+                onClick={onOpenDefaultApp}
+                onKeyDown={handleKey(onOpenDefaultApp)}
+                className={HOVER_ACTION_CLASS}
+              >
+                <ExternalLink className="size-3.5" />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top">{openDefaultAppLabel}</TooltipContent>
+          </Tooltip>
+        )}
+        {canReveal && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={revealLabel}
+                onClick={onRevealOnly}
+                onKeyDown={handleKey(onRevealOnly)}
+                className={HOVER_ACTION_CLASS}
+              >
+                <FolderOpen className="size-3.5" />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top">{revealLabel}</TooltipContent>
+          </Tooltip>
+        )}
       </div>
     )
   }
+
+  if (!canReveal) return null
 
   if (isHtml) {
     return (

@@ -1,5 +1,10 @@
-import { displayWorkspacePath, isLocalHtmlFilePath, type WorkspaceFileEntry } from '@cowoo/shared'
-import { Copy, FolderOpen, Globe } from 'lucide-react'
+import {
+  displayWorkspacePath,
+  isLocalHtmlFilePath,
+  isPdfFilePath,
+  type WorkspaceFileEntry
+} from '@cowoo/shared'
+import { Copy, ExternalLink, FolderOpen, Globe } from 'lucide-react'
 import { ContextMenu } from 'radix-ui'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +14,7 @@ import {
   resolveFileManagerMode
 } from './file-manager-labels'
 import { isDesktopHtmlBrowserAvailable } from './html-browser-labels'
+import { isDesktopDefaultAppAvailable, useOpenInDefaultApp } from './use-open-in-default-app'
 import { useOpenHtmlInBrowser } from './use-open-html-in-browser'
 import { useOpenInFileManager } from './use-open-in-file-manager'
 import type { BrowserWorkspace } from './use-workspace-file-request'
@@ -32,9 +38,12 @@ export function FileTreeRowContextMenu({
   const { t } = useTranslation()
   const openInFileManager = useOpenInFileManager()
   const openHtmlInBrowser = useOpenHtmlInBrowser()
+  const openInDefaultApp = useOpenInDefaultApp()
   const desktopAvailable = isDesktopFileManagerAvailable()
   const canOpenHtmlInBrowser =
     !entry.directory && isLocalHtmlFilePath(entry.name) && isDesktopHtmlBrowserAvailable()
+  const canOpenPdfDefaultApp =
+    !entry.directory && isPdfFilePath(entry.name) && isDesktopDefaultAppAvailable()
   const mode = resolveFileManagerMode(entry.name, entry.directory)
   const displayPath = displayWorkspacePath(entry.path)
 
@@ -45,7 +54,7 @@ export function FileTreeRowContextMenu({
         <ContextMenu.Content
           data-slot={FILE_TREE_CONTEXT_MENU_SLOT}
           collisionPadding={8}
-          className="z-50 min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
+          className="z-50 min-w-[168px] w-max max-w-[260px] rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
         >
           {canOpenHtmlInBrowser && (
             <ContextMenu.Item
@@ -62,6 +71,25 @@ export function FileTreeRowContextMenu({
               <Globe className="size-3.5 shrink-0" />
               <span className="whitespace-nowrap">
                 {t('htmlPreview.openInBrowser', 'Open in browser')}
+              </span>
+            </ContextMenu.Item>
+          )}
+          {canOpenPdfDefaultApp && (
+            <ContextMenu.Item
+              className={MENU_ITEM_CLASS}
+              onSelect={() => {
+                onActionComplete?.()
+                void openInDefaultApp({
+                  kind: 'file',
+                  workspace,
+                  path: entry.path,
+                  displayPath
+                })
+              }}
+            >
+              <ExternalLink className="size-3.5 shrink-0" />
+              <span className="whitespace-nowrap">
+                {t('artifacts.openDefaultApp', 'Open in default app')}
               </span>
             </ContextMenu.Item>
           )}

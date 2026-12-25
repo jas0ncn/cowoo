@@ -20,6 +20,7 @@ import {
   type TranslateFn
 } from './composer-attachment-ingest'
 import { uploadComposerAttachments } from './composer-attachment-upload'
+import { closeDraftPdfTabs } from './close-draft-pdf-tabs'
 import {
   appendComposerFolderPaths,
   fromStoredDraftAttachments,
@@ -139,6 +140,7 @@ export function useComposerAttachments(draftKey: string) {
       const prev = useComposerAttachmentsStore.getState().itemsByDraft[draftKey] ?? []
       const target = prev.find((item) => item.localId === localId)
       if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl)
+      closeDraftPdfTabs(draftKey, new Set([localId]))
       const next = prev.filter((item) => item.localId !== localId)
       useComposerAttachmentsStore.getState().setItems(draftKey, next)
       void writeStoredDraftAttachments(draftKey, toStoredDraftAttachments(next))
@@ -163,6 +165,7 @@ export function useComposerAttachments(draftKey: string) {
       for (const item of prev) {
         if (sentIds.has(item.localId) && item.previewUrl) URL.revokeObjectURL(item.previewUrl)
       }
+      closeDraftPdfTabs(draftKey, sentIds)
       const next = prev.filter((item) => !sentIds.has(item.localId))
       useComposerAttachmentsStore.getState().setItems(draftKey, next)
       void writeStoredDraftAttachments(draftKey, toStoredDraftAttachments(next))

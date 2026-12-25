@@ -172,6 +172,9 @@ export const ThreadComposer = memo(function ThreadComposer({
             hidden={isSubmitting}
           />
           <ComposerAttachmentStrip
+            projectId={projectId}
+            threadId={threadId}
+            draftKey={draftKey}
             items={attachments.items}
             submitting={isSubmitting}
             onRemove={attachments.removeAttachment}
