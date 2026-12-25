@@ -174,6 +174,42 @@ describe('thread attachment HTTP routes', () => {
     }
   })
 
+  it('supports HEAD and Range streaming for PDF attachments and rejects unknown threads', async () => {
+    const { app, database, paths, thread } = setup()
+    try {
+      const pdfBytes = new TextEncoder().encode('%PDF-1.4\nhello world\n%%EOF\n')
+      const saved = await saveThreadAttachment(paths, thread.id, {
+        name: 'spec.pdf',
+        mimeType: 'application/pdf',
+        bytes: pdfBytes
+      })
+      const unknownThread = await app.request(
+        `/api/threads/nonexistent-thread/attachments/${saved.id}`
+      )
+      expect(unknownThread.status).toBe(404)
+
+      const head = await app.request(`/api/threads/${thread.id}/attachments/${saved.id}`, {
+        method: 'HEAD'
+      })
+      expect(head.status).toBe(200)
+      expect(head.headers.get('accept-ranges')).toBe('bytes')
+      expect(head.headers.get('content-length')).toBe(String(pdfBytes.byteLength))
+      expect(head.headers.get('content-disposition')).toBe('attachment')
+      expect(await head.text()).toBe('')
+
+      const partial = await app.request(`/api/threads/${thread.id}/attachments/${saved.id}`, {
+        headers: { Range: 'bytes=0-7' }
+      })
+      expect(partial.status).toBe(206)
+      expect(partial.headers.get('content-range')).toBe(`bytes 0-7/${pdfBytes.byteLength}`)
+      expect(partial.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(partial.headers.get('content-security-policy')).toContain('sandbox')
+      expect(await partial.text()).toBe('%PDF-1.4')
+    } finally {
+      database.close()
+    }
+  })
+
   it('rejects oversized Content-Length before buffering', async () => {
     const { app, database, thread } = setup()
     try {

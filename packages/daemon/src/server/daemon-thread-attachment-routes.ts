@@ -5,9 +5,10 @@ import { rm } from 'node:fs/promises'
 import type { ProjectRepository } from '../db/project-repository.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
+import { streamRegularFileRange } from '../workspace/file-range-stream.js'
 import {
   MAX_FILE_ATTACHMENT_BYTES,
-  readThreadAttachment,
+  openThreadAttachment,
   resolveThreadAttachmentPath,
   SAFE_ATTACHMENT_ID,
   saveThreadAttachment,
@@ -87,24 +88,32 @@ export function registerThreadAttachmentRoutes(
     }
   })
 
-  app.get('/api/threads/:threadId/attachments/:attachmentId', async (c) => {
+  app.on(['GET', 'HEAD'], '/api/threads/:threadId/attachments/:attachmentId', async (c) => {
     const threadId = c.req.param('threadId')
     const attachmentId = c.req.param('attachmentId')
+    if (!repository.getThreadById(threadId)) {
+      return c.json({ error: 'Thread not found' }, 404)
+    }
     if (!SAFE_ATTACHMENT_ID.test(attachmentId)) {
       return c.json({ error: 'Invalid attachment id' }, 400)
     }
     try {
-      const { bytes, mimeType, isImage } = await readThreadAttachment(paths, threadId, attachmentId)
-      const headers: Record<string, string> = {
-        'Content-Type': mimeType,
-        'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; sandbox",
-        'Cache-Control': 'private, max-age=31536000, immutable'
-      }
-      if (!isImage) {
-        headers['Content-Disposition'] = 'attachment'
-      }
-      return c.body(new Uint8Array(bytes), 200, headers)
+      const { handle, size, mimeType, isImage } = await openThreadAttachment(
+        paths,
+        threadId,
+        attachmentId
+      )
+      return await streamRegularFileRange({
+        handle,
+        size,
+        maxBytes: MAX_FILE_ATTACHMENT_BYTES,
+        mimeType,
+        request: c.req.raw,
+        extraHeaders: {
+          'Cache-Control': 'private, max-age=31536000, immutable',
+          ...(isImage ? {} : { 'Content-Disposition': 'attachment' })
+        }
+      })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         return c.json({ error: 'Attachment not found' }, 404)

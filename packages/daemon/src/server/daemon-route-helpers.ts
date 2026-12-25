@@ -43,8 +43,10 @@ export function configureDaemonMiddleware(
         }
         return ''
       },
-      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key']
+      allowMethods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', 'Range'],
+      exposeHeaders: ['Accept-Ranges', 'Content-Length', 'Content-Range', 'Content-Encoding'],
+      maxAge: 600
     })
   )
 

@@ -28,6 +28,7 @@ import {
 } from 'node:fs/promises'
 import { dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import {
+  MAX_PDF_PREVIEW_BYTES,
   THREAD_WORKSPACE_TREE_PREFIX,
   type FileBrowserPreview,
   type SaveFileInput,
@@ -228,8 +229,16 @@ export async function previewFile(
       playable: info.size <= maxVideoPreviewBytes
     }
   }
-  if (/^\.(?:pdf|docx?|pptx?|xlsx?|rtf)$/.test(extension))
-    return { ...location, kind: 'unsupported' }
+  if (info.isFile() && extension === '.pdf') {
+    return {
+      ...location,
+      kind: 'pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: info.size,
+      previewable: info.size <= MAX_PDF_PREVIEW_BYTES
+    }
+  }
+  if (/^\.(?:docx?|pptx?|xlsx?|rtf)$/.test(extension)) return { ...location, kind: 'unsupported' }
   if (info.isFile() && extension === '.svg') {
     if (info.size > maxImagePreviewBytes) return { ...location, kind: 'unsupported' }
     if (info.size > maxPreviewBytes) {

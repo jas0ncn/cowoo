@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { mkdir, open, writeFile } from 'node:fs/promises'
+import { mkdir, open, realpath, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, join, resolve, sep } from 'node:path'
 import {
   isFileAttachment,
@@ -14,6 +14,8 @@ import {
   type MessageImageMimeType
 } from '@cowoo/shared'
 import { threadAttachmentsDir, type CowooPaths } from '../paths/cowoo-paths.js'
+import { openCanonicalRegularFile } from './file-range-stream.js'
+import { isWithinRoot } from './project-directory.js'
 import {
   cleanAttachmentName,
   cleanSourceHint,
@@ -199,17 +201,51 @@ export async function readThreadAttachment(
   }
 }
 
+export async function openThreadAttachment(
+  paths: CowooPaths,
+  threadId: string,
+  attachmentId: string
+): Promise<{
+  readonly handle: FileHandle
+  readonly size: number
+  readonly mimeType: string
+  readonly isImage: boolean
+}> {
+  assertSafeAttachmentId(attachmentId)
+  const dir = await realpath(threadAttachmentsDir(paths, threadId))
+  const filePath = resolve(join(dir, attachmentId))
+  if (!isWithinRoot(dir, filePath)) {
+    throw new Error('Invalid attachment id')
+  }
+  const { handle, info } = await openCanonicalRegularFile(filePath)
+  const ext = extensionOf(attachmentId)
+  const imageMime = ext ? EXT_TO_IMAGE_MIME[ext] : undefined
+  if (imageMime) {
+    return { handle, size: info.size, mimeType: imageMime, isImage: true }
+  }
+  const mimeType = (ext && EXT_TO_MIME[ext]) || 'application/octet-stream'
+  return { handle, size: info.size, mimeType, isImage: false }
+}
+
 export async function statThreadAttachment(
   paths: CowooPaths,
   threadId: string,
   attachmentId: string
 ): Promise<{ readonly id: string; readonly path: string; readonly size: number }> {
   const filePath = resolveThreadAttachmentPath(paths, threadId, attachmentId)
-  const file = await open(filePath, constants.O_RDONLY | constants.O_NONBLOCK)
+  const canonicalPath = await realpath(filePath)
+  const dir = await realpath(threadAttachmentsDir(paths, threadId))
+  if (!isWithinRoot(dir, canonicalPath)) {
+    throw new Error('Invalid attachment id')
+  }
+  const file = await open(
+    canonicalPath,
+    constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW
+  )
   try {
     const info = await file.stat()
     if (!info.isFile()) throw Object.assign(new Error('Attachment not found'), { code: 'ENOENT' })
-    return { id: attachmentId, path: filePath, size: info.size }
+    return { id: attachmentId, path: canonicalPath, size: info.size }
   } finally {
     await file.close()
   }

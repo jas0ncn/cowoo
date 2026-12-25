@@ -1,10 +1,17 @@
 import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
-import { MediaTicketStore, openWorkspaceRegularFile } from '../workspace/media-ticket-store.js'
+import {
+  openCanonicalRegularFile,
+  openWorkspaceRegularFile,
+  streamRegularFileRange
+} from '../workspace/file-range-stream.js'
+import { MediaTicketStore } from '../workspace/media-ticket-store.js'
 import { isHiddenThread } from '../connectors/connector-native-group-visibility.js'
 import { listSkillCatalog, readSkillDocument } from '../workspace/skill-catalog.js'
 import { searchWorkspaceMentions } from '../workspace/workspace-mention-search.js'
 import {
+  isPdfFilePath,
   isThreadArchived,
+  MAX_PDF_PREVIEW_BYTES,
   SaveFileInputSchema,
   supportsDefaultAppOpen,
   UpdateSkillEnabledInputSchema,
@@ -23,10 +30,10 @@ import {
   fileWorkspace,
   listWorkspaceDirectory,
   previewFile,
-  resolveWorkspaceFileCanonicalPath,
   resolveWorkspaceFileTargetPath,
   resolveWorkspaceWatchPath
 } from '../workspace/workspace-file-browser.js'
+import { canonicalFilePath, resolveFilePath } from '../workspace/workspace-file-paths.js'
 import type { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
 import { getWorkspaceFileBlame } from '../workspace/workspace-file-blame.js'
 import { recordHumanFileSaveAttribution } from '../workspace/git-change-attribution-tracker.js'
@@ -116,6 +123,45 @@ export function registerFileBrowserRoutes(
     mediaTickets.serve(c.req.param('ticket'), c.req.raw)
   )
 
+  app.on(['GET', 'HEAD'], '/api/projects/:projectId/files/pdf', async (c) => {
+    const project = repository.getProjectById(c.req.param('projectId'))
+    const threadId = c.req.query('threadId')
+    const thread = threadId ? repository.getThreadById(threadId) : null
+    if (
+      !project ||
+      (threadId && (thread?.projectId !== project.id || (db && isHiddenThread(db, threadId))))
+    ) {
+      return c.json({ error: 'Workspace not found' }, 404)
+    }
+    const path = c.req.query('path') ?? ''
+    if (!path) {
+      return c.json({ error: 'Invalid file request' }, 400)
+    }
+    try {
+      const workspace = await fileWorkspace(paths, project, thread)
+      const resolved = await resolveFilePath(workspace, path)
+      const canonical = await canonicalFilePath(workspace, resolved)
+      if (!isPdfFilePath(canonical)) {
+        return c.json({ error: 'Unsupported PDF file' }, 400)
+      }
+      const { handle, info } = resolved.scoped
+        ? await openWorkspaceRegularFile(workspace, canonical)
+        : await openCanonicalRegularFile(canonical)
+      return await streamRegularFileRange({
+        handle,
+        size: info.size,
+        maxBytes: MAX_PDF_PREVIEW_BYTES,
+        mimeType: 'application/pdf',
+        request: c.req.raw
+      })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return c.json({ error: 'File not found' }, 404)
+      }
+      return c.json({ error: error instanceof Error ? error.message : 'PDF unavailable' }, 400)
+    }
+  })
+
   app.on(['GET', 'PUT'], '/api/projects/:projectId/files/:operation', async (c) => {
     const project = repository.getProjectById(c.req.param('projectId'))
     const threadId = c.req.query('threadId')
@@ -189,11 +235,21 @@ export function registerFileBrowserRoutes(
         return c.json({ localPath: await resolveWorkspaceFileTargetPath(workspace, path) })
       }
       if (c.req.param('operation') === 'default-app-target' && path) {
-        const canonical = await resolveWorkspaceFileCanonicalPath(workspace, path)
-        if (!supportsDefaultAppOpen(path) || !supportsDefaultAppOpen(canonical))
+        const resolved = await resolveFilePath(workspace, path)
+        const canonical = await canonicalFilePath(workspace, resolved)
+        if (!supportsDefaultAppOpen(path) || !supportsDefaultAppOpen(canonical)) {
           return c.json({ error: 'Unsupported file' }, 400)
-        const { handle } = await openWorkspaceRegularFile(workspace, canonical)
-        await handle.close()
+        }
+        if (resolved.scoped) {
+          const { handle } = await openWorkspaceRegularFile(workspace, canonical)
+          await handle.close()
+        } else {
+          if (!isPdfFilePath(path) || !isPdfFilePath(canonical)) {
+            return c.json({ error: 'File outside workspace' }, 400)
+          }
+          const { handle } = await openCanonicalRegularFile(canonical)
+          await handle.close()
+        }
         return c.json({ localPath: canonical })
       }
       if (c.req.param('operation') === 'preview' && path) {
