@@ -1,3 +1,4 @@
+import type { UserProfileView } from '@cowoo/shared'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { daemonFetch, DaemonRequestError } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
@@ -76,4 +77,14 @@ export function useMemoryAction() {
     }
   }
   return { run, error, busy }
+}
+
+function profileRefreshDelay(data: UserProfileView) {
+  if (data.running) return 2000
+  if (!data.pending || data.dueAt === null) return null
+  return Math.max(1000, Math.min(60000, data.dueAt - Date.now() + 250))
+}
+
+export function useOwnerProfile() {
+  return useMemoryQuery<UserProfileView>('/api/owner/profile', profileRefreshDelay)
 }

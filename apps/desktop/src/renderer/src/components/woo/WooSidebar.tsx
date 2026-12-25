@@ -7,7 +7,7 @@ import { RightSidebarHandle } from '@/app-shell/RightSidebarHandle'
 import { MIN_RIGHT_WIDTH, useSidebarResize } from '@/app-shell/use-sidebar-resize'
 import { cn } from '@/lib/class-names'
 import { useWorkspaceStore } from '@/state/workspace-store'
-import { MemoryPanel } from '../memory/MemoryPanel'
+import { WooAbout } from './WooAbout'
 import { Button } from '../ui/button'
 import { PlanPanel } from './planner/PlanPanel'
 import { usePlans } from './planner/plan-client'
@@ -121,7 +121,7 @@ export function WooSidebar({
               value="about"
               className="workspace-panel flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
             >
-              <MemoryPanel key={daemon?.instanceId ?? daemon?.startedAt} focus={focus} />
+              <WooAbout key={daemon?.instanceId ?? daemon?.startedAt} focus={focus} />
               <WooReviewStatus />
             </Tabs.Content>
           </Tabs.Root>

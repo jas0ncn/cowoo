@@ -18,7 +18,7 @@ type Report = {
 }
 export function MemoryPanel({ agent, focus }: { agent?: string; focus?: { id: string } }) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState(agent ? 'private' : 'profile')
+  const [tab, setTab] = useState('private')
   const [query, search] = useState('')
   const [offset, page] = useState(0)
   const [create, add] = useState(false)

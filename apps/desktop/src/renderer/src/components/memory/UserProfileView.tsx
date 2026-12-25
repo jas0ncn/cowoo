@@ -1,25 +1,16 @@
 import { useState } from 'react'
-import type { MemoryPage, UserProfileView as ProfileView } from '@cowoo/shared'
 import { BookOpen, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { useMemoryAction, useMemoryQuery } from './memory-client'
+import { useMemoryAction, useOwnerProfile } from './memory-client'
 import { ProfileSharing, WorkHabits } from './WorkHabits'
 import { UserProfileHistory } from './UserProfileHistory'
 
-function refreshAfter(data: ProfileView) {
-  if (data.running) return 2000
-  if (!data.pending || data.dueAt === null) return null
-  return Math.max(1000, Math.min(60000, data.dueAt - Date.now() + 250))
-}
-
 export function UserProfileView({ onSource }: { onSource: (id: string) => void }) {
   const { t, i18n } = useTranslation()
-  const { data, error } = useMemoryQuery<ProfileView>('/api/owner/profile', refreshAfter)
+  const { data, error } = useOwnerProfile()
   const { run, busy, error: actionError } = useMemoryAction()
   const [history, showHistory] = useState(false)
-  const candidates = useMemoryQuery<MemoryPage>('/api/memories/candidates?limit=1')
-  const suggestion = candidates.data?.items[0]
   const running = busy || data?.running
   const sourceTitles = new Map((data?.sources ?? []).map((source) => [source.id, source.title]))
   const prefs = data?.preferences
@@ -63,22 +54,7 @@ export function UserProfileView({ onSource }: { onSource: (id: string) => void }
         </p>
       )}
       {!data && !error && <p className="p-4 text-muted-foreground">{t('common.loading')}</p>}
-      {suggestion && !('shared' in suggestion) && (
-        <button
-          type="button"
-          onClick={() => onSource(suggestion.id)}
-          className="mb-4 block w-full cursor-pointer rounded-xl bg-accent/60 p-3 text-left leading-relaxed hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="flex justify-between gap-2 font-medium text-brand-text">
-            {t('habits.check')}
-            <span aria-hidden>→</span>
-          </span>
-          <span className="mt-1 line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {suggestion.content}
-          </span>
-        </button>
-      )}
-      {!suggestion && data && !data.habits.length && !data.markdown.trim() && (
+      {data && !data.habits.length && !data.markdown.trim() && (
         <p className="py-10 text-center text-muted-foreground">{t('recall.profileEmpty')}</p>
       )}
       {prefs && (

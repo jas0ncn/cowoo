@@ -2103,5 +2103,28 @@
     "imported": "Imported memory",
     "importFailed": "Could not import legacy notes",
     "replace": "Importing replaces matching entries."
+  },
+  "letter": {
+    "title": "How I see you",
+    "greeting": "{{name}}, ",
+    "recent": "What’s keeping you busy",
+    "together": "When we work together",
+    "discovery": "Something I noticed",
+    "yes": "That’s right",
+    "no": "Not quite",
+    "thanks": "Thanks for telling me. I’ll set that thought aside.",
+    "all": "View all memories",
+    "writing": "Putting my thoughts together…",
+    "correct": "Correct me",
+    "prompt": "Tell me what works better for you…",
+    "tell": "Tell Woo",
+    "start": "We’ve just met. I’ll get to know you as we work together.",
+    "planner": "You like to know where you’re headed before starting.",
+    "builder": "You like to try things out and adjust as you go.",
+    "explorer": "You like to explore a few possibilities before picking a direction.",
+    "summary": "I’ll lead with the conclusion and add the details you need to decide.",
+    "steps": "I’ll lay out the steps so you can see where to start.",
+    "detail": "I’ll explain my reasoning and the tradeoffs between options.",
+    "listen": "You can always tell me what would make working together easier."
   }
 }
