@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { WorkHabit } from '@cowoo/shared'
+import { messageAgentMentions, type WorkHabit } from '@cowoo/shared'
 import type { TurnCallerContext } from '../auth/turn-credentials.js'
 import { sensitiveFact, temporary, unsafeMemory } from '../woo/learning-evidence.js'
 import { MemoryError } from './memory-reader.js'
@@ -20,16 +20,22 @@ const patterns: Record<WorkHabit, RegExp> = {
   report_blockers:
     /\b(?:report|flag) blockers\b|\u9047\u5230\u963b\u585e.{0,4}(?:\u544a\u8bc9\u6211|\u6c47\u62a5)/iu
 }
-export function observationText(raw: string) {
-  return raw.replace(/<mention>@[^<>\n]+<\/?mention>/gu, ' ').trim()
+export function observationText(raw: string, recipient: string) {
+  if (!raw.includes('@')) return raw.trim()
+  let text = raw
+  for (const mention of messageAgentMentions(raw, [recipient]).toReversed()) {
+    if (mention.name.toLowerCase() !== recipient.toLowerCase()) continue
+    text = text.slice(0, mention.index) + ' ' + text.slice(mention.index + mention.length)
+  }
+  return text.trim()
 }
 
 export function observeUser(db: DatabaseSync, caller: TurnCallerContext, habit: WorkHabit) {
   const row = db
-    .prepare(`SELECT u.id,u.content,u.created_at,u.sender_type,u.status,u.turn_anchor,u.origin_json,u.quote_json
- FROM messages m JOIN threads t ON m.thread_id=t.id JOIN messages u ON u.thread_id=t.id
+    .prepare(`SELECT a.name recipient,u.id,u.content,u.created_at,u.sender_type,u.status,u.turn_anchor,u.origin_json,u.quote_json
+ FROM messages m JOIN agents a ON a.id=m.sender_agent_id JOIN threads t ON m.thread_id=t.id JOIN messages u ON u.thread_id=t.id
  WHERE m.id=? AND m.thread_id=? AND m.sender_type='agent' AND m.sender_agent_id=? AND m.status='streaming'
- AND t.project_id=? AND t.hidden=0 AND t.archived_at IS NULL AND u.rowid<m.rowid AND u.created_at<=m.created_at
+ AND t.project_id=? AND t.hidden=0 AND t.archived_at IS NULL AND t.status<>'archived' AND u.rowid<m.rowid AND u.created_at<=m.created_at
  ORDER BY u.rowid DESC LIMIT 1`)
     .get(caller.sourceMessageId, caller.threadId, caller.agentId, caller.projectId)
   if (
@@ -42,13 +48,13 @@ export function observeUser(db: DatabaseSync, caller: TurnCallerContext, habit: 
   )
     throw new MemoryError('forbidden')
   const raw = String(row.content)
-  const text = observationText(raw)
+  if (raw.length > 2000) throw new MemoryError('invalid')
+  const text = observationText(raw, String(row.recipient))
   if (
-    raw.length > 2000 ||
     unsafeMemory(text) ||
     sensitiveFact(text) ||
     temporary(text) ||
-    /[?>\uFF1F\x60"]|\b(?:no|not|never|avoid|don't|stop|without|instead of|skip)\b|[\u4e0d\u65e0\u6ca1]|(?<!\u5206)\u522b/iu.test(
+    /[?>\uFF1F\x60"]|\b(?:no|not|never|avoid|don['\u2019]t|dislike|hate|stop|without|instead of|skip)\b|[\u4e0d\u65e0\u6ca1]|(?<!\u5206)\u522b/iu.test(
       text
     ) ||
     !patterns[habit].test(text)

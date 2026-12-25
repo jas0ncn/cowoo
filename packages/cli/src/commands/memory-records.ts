@@ -56,7 +56,8 @@ export const MEMORY_RECORD_COMMANDS: readonly CliCommandSpec[] = [
         const id = ctx.positionals[0]
         if (mutation) {
           const body = await argumentsObject({ ...ctx, positionals: [] })
-          if (ctx.flags['idempotency-key']) {
+          // Observations deduplicate by authenticated source message and habit.
+          if (capabilityId !== 'memory.observe-user' && ctx.flags['idempotency-key']) {
             if (
               body.operationId !== undefined &&
               body.operationId !== ctx.flags['idempotency-key']

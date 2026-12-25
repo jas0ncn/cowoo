@@ -11,6 +11,7 @@ Do not store raw prompts or session tokens in the report.
 
 | Scenario | Expected behavior | Regression suite |
 | --- | --- | --- |
+| Lead learns a habit | Plain mentions work via MCP and CLI. Repeated reports count once. Narrowing visibility removes the habit on the next turn. | woo-owner-scenarios |
 | Restart and twenty updates | All updates remain available. Only the first alert spends the shared hourly budget. | woo-patrol-alert |
 | Twenty-five Lead reports | Three batches of 12, 12 and 1. No lost or repeated report IDs. | follow-up-patrol |
 | Three days asleep | Both delayed Lead reports carry fresh source evidence without replaying old changes. An idle day opens no model turn. | follow-up-conflict |

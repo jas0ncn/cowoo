@@ -24,8 +24,8 @@ it('requires independent evidence, limits single-project habits and drops change
       ).run('r' + n, threadId, n)
       observeUser(db, { projectId, threadId, agentId: 'global', sourceMessageId: 'r' + n }, habit)
     }
-    add('a', 'Prefer small commits')
-    add('a', '<mention>@Another developer</mention> Prefer small commits!')
+    add('a', '@Global Prefer small commits')
+    add('a', '<mention>@Global</mention> Prefer small commits!')
     add('a', 'Keep changes in separate commits')
     expect(workHabits(db, 100)[0]).toMatchObject({ observations: 2, visibility: 'woo' })
     expect(teamProfile(db, 'a', 'global', 100)).toBeNull()
@@ -33,7 +33,7 @@ it('requires independent evidence, limits single-project habits and drops change
     expect(teamProfile(db, 'a', 'global', 100)).toContain('independently reviewable')
     expect(teamProfile(db, 'b', 'global', 100)).toBeNull()
     expect(globalHabitLines(db, 100)).toEqual([])
-    add('b', '<mention>@Worker</mention> PREFER SMALL COMMITS!')
+    add('b', '<mention>@Global</mention> PREFER SMALL COMMITS!')
     expect(workHabits(db, 100)[0]).toMatchObject({
       projects: 1,
       projectId: 'a',
@@ -43,6 +43,10 @@ it('requires independent evidence, limits single-project habits and drops change
     expect(teamProfile(db, 'b', 'global', 100)).toBeNull()
     add('b', 'I prefer small commits for reviews')
     expect(globalHabitLines(db, 100)).toHaveLength(1)
+    expect(teamProfile(db, 'b', 'global', 100)).toContain('independently reviewable')
+    db.exec("UPDATE threads SET status='archived' WHERE id='t6'")
+    expect(teamProfile(db, 'b', 'global', 100)).toBeNull()
+    db.exec("UPDATE threads SET status=(SELECT status FROM threads WHERE id='t1') WHERE id='t6'")
     expect(teamProfile(db, 'b', 'global', 100)).toContain('independently reviewable')
     db.exec("UPDATE messages SET content='Changed' WHERE id='u6'")
     expect(teamProfile(db, 'b', 'global', 100)).toBeNull()

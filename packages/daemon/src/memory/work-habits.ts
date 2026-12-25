@@ -32,17 +32,19 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
     }
   >()
   const rows = db
-    .prepare(`SELECT m.id,o.habit,o.observed_at,o.evidence_hash,m.content,m.thread_id,t.project_id
- FROM profile_observations o JOIN messages m ON m.id=o.message_id JOIN threads t ON t.id=m.thread_id
+    .prepare(`SELECT a.name recipient,m.id,o.habit,o.observed_at,o.evidence_hash,m.content,m.thread_id,t.project_id
+ FROM profile_observations o JOIN agents a ON a.id=o.agent_id JOIN messages m ON m.id=o.message_id JOIN threads t ON t.id=m.thread_id
  JOIN projects p ON p.id=t.project_id
  WHERE o.observed_at BETWEEN ? AND ? AND m.status='done' AND m.sender_type='user'
- AND m.origin_json IS NULL AND m.quote_json IS NULL AND t.hidden=0 AND t.archived_at IS NULL
+ AND m.origin_json IS NULL AND m.quote_json IS NULL AND t.hidden=0 AND t.archived_at IS NULL AND t.status<>'archived' AND m.turn_anchor=0
  AND p.archived_at IS NULL AND length(m.content)<=2000 ORDER BY o.observed_at DESC,o.rowid DESC LIMIT 512`)
     .all(now - 90 * 86400000, now)
   // Keep attribution with the first independent request, even when another project repeats it.
   for (const row of rows.toReversed()) {
     const parsed = WorkHabitSchema.safeParse(row.habit)
     if (!parsed.success || hashText(String(row.content)) !== row.evidence_hash) continue
+    const request = observationText(String(row.content), String(row.recipient))
+    if (request.includes('@')) continue
     const group = groups.get(parsed.data) ?? {
       threads: new Set<string>(),
       projects: new Set<string>(),
@@ -50,7 +52,7 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
       evidence: [] as WorkHabitView['evidence'],
       latest: Number(row.observed_at)
     }
-    const text = observationText(String(row.content))
+    const text = request
       .normalize('NFKC')
       .toLowerCase()
       .replace(/[\s\p{P}]+/gu, '')

@@ -606,6 +606,10 @@ it('checks the request independently of structured agent names and rejects negat
     f.db.prepare('UPDATE messages SET content=? WHERE id=?').run(text, 'user')
     await api(member, 'memories/observe-user', { habit: 'small_commits' }, status)
   }
+  await submit('@Local I prefer small commits for owner@example.org', 400)
+  await submit('@Unknown I prefer small commits', 400)
+  await submit('<mention>@Unknown</mention> I prefer small commits', 400)
+  await submit('@Local I don\u2019t like small commits', 400)
   await submit('<mention>@Small Commits</mention> Review files', 400)
   await submit('<mention>@Local</mention> \u522b\u5206\u522b\u63d0\u4ea4', 400)
   await submit('<mention>@Local</mention> \u8bf7\u5206\u522b\u63d0\u4ea4', 200)

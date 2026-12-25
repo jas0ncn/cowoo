@@ -445,3 +445,66 @@ it('keeps Woo warm across owner messages with fresh time and active-turn credent
   })
   expect(close).toHaveBeenCalledOnce()
 })
+
+it('learns a plain addressed request via the MCP bridge and respects withdrawal on the next Lead turn', async () => {
+  await withRunningDaemon(async (harness) => {
+    const { request, waitForMessage } = harness
+    const { project, manager } = await createProject(harness, 'Team habits')
+    const { thread } = await request(
+      '/api/projects/' + project.id + '/threads',
+      'POST',
+      { title: 'Release' },
+      201
+    )
+    const path = '/api/threads/' + thread.id + '/messages'
+    const send = async (content: string, reply: string) => {
+      await request(
+        path,
+        'POST',
+        { content: '@' + manager.name + ' ' + content, targetAgentId: manager.id },
+        201
+      )
+      await waitForMessage(path, reply)
+    }
+    const habitLine = 'independently reviewable commits'
+    const run = scriptAcceptanceEngine(
+      async function* (input) {
+        expect(input.systemContext).toContain('memory observe-user')
+        for (const flags of [[], ['--idempotency-key', 'duplicate']]) {
+          expect(
+            await command(input, ['memory', 'observe-user', ...flags], { habit: 'small_commits' })
+          ).toEqual({ status: 'received' })
+        }
+        await tool(input, 'send_message', { text: 'Noted.' })
+        yield { type: 'turn_complete' }
+      },
+      async function* (input) {
+        expect(input.systemContext).toContain(habitLine)
+        await tool(input, 'send_message', { text: 'Applied.' })
+        yield { type: 'turn_complete' }
+      },
+      async function* (input) {
+        expect(input.systemContext).not.toContain(habitLine)
+        await tool(input, 'send_message', { text: 'Withdrawn.' })
+        yield { type: 'turn_complete' }
+      }
+    )
+    await send('I always prefer small commits for releases.', 'Noted.')
+    const choose = async (visibility: string) => {
+      const view = await request('/api/owner/profile')
+      expect(view.habits).toMatchObject([{ habit: 'small_commits', observations: 1 }])
+      await request('/api/owner/profile/visibility', 'POST', {
+        operationId: visibility,
+        revision: view.revision,
+        sharingVersion: view.sharingVersion,
+        subject: 'habit:small_commits',
+        visibility
+      })
+    }
+    await choose('lead')
+    await send('Start review.', 'Applied.')
+    await choose('woo')
+    await send('Review again.', 'Withdrawn.')
+    expect(run).toHaveBeenCalledTimes(3)
+  })
+}, 20000)
