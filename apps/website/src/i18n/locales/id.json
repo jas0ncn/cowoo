@@ -176,11 +176,6 @@
   "windows.installation": "Penginstal ini belum ditandatangani dan dapat memicu peringatan Windows SmartScreen. Pembaruan pratinjau harus dipasang secara manual.",
   "windows.download": "Unduh untuk Windows",
   "windows.source": "Kode sumber build ini",
-  "windows.policy.title": "Kebijakan penandatanganan kode",
-  "windows.policy.status": "Cowoo sedang mengajukan penandatanganan kode gratis melalui SignPath.io dengan sertifikat dari SignPath Foundation.",
-  "windows.policy.approvals": "Pengelola repositori meninjau perubahan. Setiap rilis yang ditandatangani akan memerlukan persetujuan manual dari pengelola proyek yang ditunjuk.",
-  "windows.policy.privacy": "Pratinjau Windows menyimpan pengaturan proyek, percakapan, dan memori agen di perangkat Anda. Statistik penggunaan dinonaktifkan dalam build ini. Agen AI dan layanan lain yang Anda sambungkan mengikuti kebijakan privasi masing-masing.",
-  "windows.policy.terms": "Ketentuan SignPath Foundation",
 
   "final.title": "Bentuk tim untuk proyek Anda.",
   "final.github": "Beri bintang di GitHub",

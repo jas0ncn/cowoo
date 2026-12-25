@@ -176,11 +176,6 @@
   "windows.installation": "このインストーラーは未署名のため、Windows SmartScreen の警告が表示される場合があります。更新するには手動でインストールしてください。",
   "windows.download": "Windows 版をダウンロード",
   "windows.source": "このビルドのソースコード",
-  "windows.policy.title": "コード署名ポリシー",
-  "windows.policy.status": "Cowoo は SignPath Foundation の証明書を使った SignPath.io の無料コード署名に申請しています。",
-  "windows.policy.approvals": "リポジトリのメンテナーが変更をレビューします。署名するリリースには、指定されたメンテナーの手動承認が必要になります。",
-  "windows.policy.privacy": "Windows プレビュー版では、プロジェクト設定、会話、エージェントの記憶を端末内に保存します。このビルドでは利用統計を無効にしています。接続する AI エージェントや他のサービスには、それぞれのプライバシーポリシーが適用されます。",
-  "windows.policy.terms": "SignPath Foundation の規約",
 
   "final.title": "プロジェクトに、チームを。",
   "final.github": "GitHub でスターを付ける",

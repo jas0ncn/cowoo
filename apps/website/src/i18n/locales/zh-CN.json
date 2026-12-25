@@ -176,11 +176,6 @@
   "windows.installation": "安装包尚未签名，Windows 可能会显示 SmartScreen 提示。预览版需手动安装新版本。",
   "windows.download": "下载 Windows 版",
   "windows.source": "此构建的源代码",
-  "windows.policy.title": "代码签名政策",
-  "windows.policy.status": "Cowoo 正在申请 SignPath.io 的免费代码签名，证书将由 SignPath Foundation 提供。",
-  "windows.policy.approvals": "仓库维护者负责审查改动。每次签名发布都将由指定的项目维护者手动审批。",
-  "windows.policy.privacy": "Windows 预览版将项目设置、对话和智能体记忆保存在你的设备上。此构建关闭了用量统计。你连接的 AI 智能体和其他服务适用各自的隐私政策。",
-  "windows.policy.terms": "SignPath Foundation 条款",
 
   "final.title": "给你的项目配一支团队。",
   "final.github": "在 GitHub 上点 Star",

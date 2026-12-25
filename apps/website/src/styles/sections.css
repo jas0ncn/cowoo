@@ -594,7 +594,7 @@ html.js .nav:not(.scrolled) {
 }
 footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
   gap: 16px;
   max-width: var(--page-max);
@@ -610,12 +610,6 @@ footer .brand {
 footer .brand img {
   width: 48px;
   height: auto;
-}
-footer a {
-  text-align: right;
-}
-footer a:hover {
-  color: var(--foreground);
 }
 
 /* 404 */

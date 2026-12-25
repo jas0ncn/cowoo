@@ -176,11 +176,6 @@
   "windows.installation": "This installer is unsigned and may trigger a Windows SmartScreen warning. This preview updates by manual installation.",
   "windows.download": "Download for Windows",
   "windows.source": "Source code for this build",
-  "windows.policy.title": "Code signing policy",
-  "windows.policy.status": "Cowoo is applying for free code signing through SignPath.io with a certificate from SignPath Foundation.",
-  "windows.policy.approvals": "Repository maintainers review changes. Each signed release will require manual approval by a designated project maintainer.",
-  "windows.policy.privacy": "The Windows preview stores project settings, conversations, and agent memory on your device. Usage statistics are disabled in this build. AI agents and other services you connect follow their own privacy policies.",
-  "windows.policy.terms": "SignPath Foundation terms",
 
   "final.title": "Give your project a team.",
   "final.github": "Star on GitHub",

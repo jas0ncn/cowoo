@@ -22,7 +22,7 @@ export const LOCALES = [
 ] as const satisfies readonly LocaleInfo[]
 
 export type LocaleCode = (typeof LOCALES)[number]['code']
-export type InfoPagePath = 'download' | 'code-signing'
+export type InfoPagePath = 'download'
 
 export const DEFAULT_LOCALE: LocaleCode = 'en'
 

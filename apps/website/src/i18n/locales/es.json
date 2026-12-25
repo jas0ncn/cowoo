@@ -176,11 +176,6 @@
   "windows.installation": "El instalador no está firmado y puede activar un aviso de Windows SmartScreen. Las actualizaciones de esta vista previa se instalan manualmente.",
   "windows.download": "Descargar para Windows",
   "windows.source": "Código fuente de esta compilación",
-  "windows.policy.title": "Política de firma de código",
-  "windows.policy.status": "Cowoo está solicitando la firma de código gratuita a través de SignPath.io con un certificado de SignPath Foundation.",
-  "windows.policy.approvals": "Los responsables del repositorio revisan los cambios. Cada versión firmada requerirá la aprobación manual de un responsable designado del proyecto.",
-  "windows.policy.privacy": "La vista previa de Windows guarda la configuración de los proyectos, las conversaciones y la memoria de los agentes en tu dispositivo. Esta compilación tiene las estadísticas de uso desactivadas. Los agentes de IA y otros servicios que conectes se rigen por sus propias políticas de privacidad.",
-  "windows.policy.terms": "Condiciones de SignPath Foundation",
 
   "final.title": "Dale a tu proyecto un equipo.",
   "final.github": "Dar una estrella en GitHub",

@@ -1,18 +1,15 @@
 ---
-import CodeSigningPolicy from '../components/CodeSigningPolicy.astro'
 import Downloads from '../components/Downloads.astro'
 import { LOCALES, localePath } from '../i18n/config'
 
 export function getStaticPaths() {
-  return LOCALES.flatMap(({ code }) =>
-    (['download', 'code-signing'] as const).map((page) => ({
-      params: { info: localePath(code, page).slice(1, -1) },
-      props: { locale: code, page }
-    }))
-  )
+  return LOCALES.map(({ code }) => ({
+    params: { info: localePath(code, 'download').slice(1, -1) },
+    props: { locale: code }
+  }))
 }
 
-const { locale, page } = Astro.props
+const { locale } = Astro.props
 ---
 
-{page === 'download' ? <Downloads locale={locale} /> : <CodeSigningPolicy locale={locale} />}
+<Downloads locale={locale} />
