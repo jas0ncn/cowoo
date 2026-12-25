@@ -48,6 +48,17 @@ export type FileArtifactPreviewKind = z.infer<typeof FileArtifactPreviewKindSche
 export const ImagePreviewFallbackReasonSchema = z.enum(['exceeds_text_limit'])
 export type ImagePreviewFallbackReason = z.infer<typeof ImagePreviewFallbackReasonSchema>
 
+export const MAX_PDF_PREVIEW_BYTES = 50 * 1024 * 1024
+export const PDF_FILE_EXT_RE = /\.pdf$/i
+
+export function isPdfFilePath(path: string): boolean {
+  return PDF_FILE_EXT_RE.test(path)
+}
+
+export function isPdfAttachment(name: string, mimeType?: string): boolean {
+  return isPdfFilePath(name) || mimeType?.split(';')[0]?.trim().toLowerCase() === 'application/pdf'
+}
+
 export const FileBrowserPreviewSchema = z.union([
   FilePreviewSchema,
   FileLocationSchema.extend({
@@ -59,6 +70,12 @@ export const FileBrowserPreviewSchema = z.union([
     mimeType: z.string(),
     sizeBytes: z.number().int().nonnegative(),
     playable: z.boolean()
+  }),
+  FileLocationSchema.extend({
+    kind: z.literal('pdf'),
+    mimeType: z.literal('application/pdf'),
+    sizeBytes: z.number().int().nonnegative(),
+    previewable: z.boolean()
   }),
   FileLocationSchema.extend({ kind: z.literal('unsupported') })
 ])
@@ -163,11 +180,17 @@ export const MediaTicketResponseSchema = z.object({
 })
 export type MediaTicketResponse = z.infer<typeof MediaTicketResponseSchema>
 
-export const DefaultAppOpenRequestSchema = z.object({
-  path: z.string().min(1),
-  projectId: z.string().min(1),
-  threadId: z.string().optional()
-})
+export const DefaultAppOpenRequestSchema = z.union([
+  z.object({
+    path: z.string().min(1),
+    projectId: z.string().min(1),
+    threadId: z.string().optional()
+  }),
+  z.object({
+    attachmentId: z.string().min(1),
+    threadId: z.string().min(1)
+  })
+])
 export type DefaultAppOpenRequest = z.infer<typeof DefaultAppOpenRequestSchema>
 
 export const DefaultAppOpenResultSchema = z.discriminatedUnion('ok', [

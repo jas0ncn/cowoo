@@ -31,6 +31,7 @@ export const UsageEventSchema = z.discriminatedUnion('name', [
     name: z.literal('file_preview_finished'),
     file_type: z.enum([
       'video',
+      'pdf',
       'text',
       ...FileArtifactPreviewKindSchema.options,
       'image',
