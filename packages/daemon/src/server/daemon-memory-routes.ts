@@ -1,9 +1,11 @@
+import { observeUser } from '../memory/profile-observations.js'
 import { trackMemoryRead } from '../memory/memory-session-policy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Context, Hono } from 'hono'
 import { z } from 'zod'
 import {
   MEMORY_OPERATIONS,
+  ObserveUserSchema,
   MemoryCorrectSchema,
   MemoryLearnSchema,
   MemoryQuerySchema,
@@ -87,7 +89,12 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
     })
   const sharing = new MemorySharing(db, store)
   const candidates = deps.observations ?? new CandidateObservations(db, store, learning)
-  function execute(actor: Actor, cap: MemoryCapability, body: unknown, responseId: string) {
+  function execute(
+    actor: Actor,
+    cap: Exclude<MemoryCapability, 'memory.observe-user'>,
+    body: unknown,
+    responseId: string
+  ) {
     switch (cap) {
       case 'profile.get': {
         const { preferences, revision } = readWooPreferences(db)
@@ -210,6 +217,13 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
         }
         const actor = actorFor(c, db, cap)
         const principal = c.get('principal')
+        if (cap === 'memory.observe-user') {
+          if (principal?.kind !== 'agent_turn' || actor.role !== 'agent')
+            throw new MemoryError('forbidden')
+          if (observeUser(db, principal.grant.caller, ObserveUserSchema.parse(raw).habit))
+            broadcast({ kind: 'memories_changed' })
+          return c.json({ status: 'received' })
+        }
         const result = execute(
           actor,
           cap,

@@ -7,18 +7,16 @@ import { estimateMemoryTokens } from './memory-context-types.js'
 it('projects only permitted collaboration settings and invalidates removed lines', async () => {
   const f = memoryFixture()
   try {
-    f.db
-      .prepare('UPDATE woo_preferences SET preferences_json=?')
-      .run(
-        JSON.stringify({
-          name: 'Alex',
-          about: 'PRIVATE_SENTINEL',
-          workStyle: 'builder',
-          temperament: 'curious',
-          replyFormat: 'steps',
-          tone: 'warm'
-        })
-      )
+    f.db.prepare('UPDATE woo_preferences SET preferences_json=?').run(
+      JSON.stringify({
+        name: 'Alex',
+        about: 'PRIVATE_SENTINEL',
+        workStyle: 'builder',
+        temperament: 'curious',
+        replyFormat: 'steps',
+        tone: 'warm'
+      })
+    )
     f.db.exec("UPDATE projects SET manager_agent_id='local' WHERE id='a'")
     const read = (agentId: string) =>
       readTurnProfile(f.db, undefined, false, {

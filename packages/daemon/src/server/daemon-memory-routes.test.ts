@@ -529,3 +529,23 @@ it('only prompts for eligible owner facts while preserving ask-mode approval', a
   expect(await api(user, 'memories', learn)).toMatchObject({ status: 'recorded' })
   expect(approvals).toEqual(['memory.learn'])
 })
+
+it('binds observations to local work requests without exposing prior evidence', async () => {
+  const path = 'memories/observe-user'
+  const input = { habit: 'small_commits' }
+  const member = token(agent)
+  await api(master, path, input, 403)
+  await api(token(woo), path, input, 403)
+  await api(token(agent, true), path, input, 403)
+  await api(member, path, { ...input, projectId: 'b' }, 400)
+  await api(member, path, input, 400)
+  f.db.exec("UPDATE messages SET content='Do not use small commits' WHERE id='user'")
+  await api(member, path, input, 400)
+  f.db.exec("UPDATE messages SET content='I prefer small commits' WHERE id='user'")
+  await api(member, path, input)
+  await api(member, path, input)
+  const rows = f.db.prepare('SELECT * FROM profile_observations').all()
+  expect(rows).toHaveLength(1)
+  expect(rows[0]).toMatchObject({ message_id: 'user', agent_id: 'local' })
+  expect(JSON.stringify(rows)).not.toContain('I prefer')
+})

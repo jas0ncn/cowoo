@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { WorkHabitSchema } from './user-profile.js'
 import {
   MemoryQuerySchema,
   MemoryRevisionSchema,
@@ -11,7 +12,16 @@ import {
 const page = MemoryQuerySchema.pick({ limit: true, offset: true })
 const byId = MemoryRevisionSchema.pick({ id: true })
 const empty = z.strictObject({})
+export const ObserveUserSchema = z.strictObject({ habit: WorkHabitSchema })
 export const MEMORY_OPERATIONS = [
+  [
+    'memory.observe-user',
+    'POST',
+    '/api/memories/observe-user',
+    ObserveUserSchema,
+    'agent',
+    'Suggest a supported work habit from this local owner request. Send only the habit key.'
+  ],
   ['memory.list', 'GET', '/api/memories', page, 'both', 'List visible memories.'],
   [
     'memory.search',

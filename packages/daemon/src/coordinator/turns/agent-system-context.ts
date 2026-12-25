@@ -121,6 +121,10 @@ export async function buildAgentSystemContext(
     }
   }
 
+  if (growthContext?.localLeadTurn)
+    sections.push(
+      'For a clear recurring owner work preference in the current local request, use cowoo memory observe-user --stdin with {"habit":"small_commits"}. Supported keys include small_commits, verify_changes, plan_first, show_preview, brief_updates, detailed_updates and report_blockers. Never report a one-off task, quote or sensitive detail. Do not interrupt the owner for observations.'
+    )
   if (agent.id === project.managerAgentId) {
     sections.push(
       'As the project coordinator, focus on planning, staffing, and routing work. Leave implementation and testing to specialist agents. ' +
