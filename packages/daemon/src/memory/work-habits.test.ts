@@ -25,7 +25,7 @@ it('requires independent evidence, limits single-project habits and drops change
       observeUser(db, { projectId, threadId, agentId: 'global', sourceMessageId: 'r' + n }, habit)
     }
     add('a', 'Prefer small commits')
-    add('a', 'Prefer small commits!')
+    add('a', '<mention>@Another developer</mention> Prefer small commits!')
     add('a', 'Keep changes in separate commits')
     expect(workHabits(db, 100)[0]).toMatchObject({ observations: 2, visibility: 'woo' })
     expect(teamProfile(db, 'a', 'global', 100)).toBeNull()

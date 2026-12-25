@@ -907,6 +907,46 @@ describe('unified memory recall and native session isolation', () => {
     }
   })
 
+  it('discards a project session after an owner withdraws a previously shared habit', async () => {
+    const { captured, attachWorld } = installFakeEngines()
+    const world = createWorld()
+    attachWorld(world)
+    try {
+      const projectId = world.repository.createProjectWithManager({
+        name: 'Delivery',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      }).project.id
+      const agent = world.repository.createAgent(
+        CreateAgentInputSchema.parse({
+          scope: 'project',
+          projectId,
+          name: 'Developer',
+          engine: 'claude'
+        })
+      )
+      const thread = world.repository.createThread({ projectId, workspaceMode: 'local' })
+      setWooPreferences(world.db, 'PRIVATE_ABOUT')
+      world.db.exec("INSERT INTO profile_choices VALUES('habit:small_commits','team',1)")
+      await sendProject(world, thread.id, agent, 'Review release')
+      const first = captured['claude-sdk'][0]!
+      expect(first.systemContext).toContain('independently reviewable commits')
+      expect(first.systemContext).not.toContain('PRIVATE_ABOUT')
+      await sendProject(world, thread.id, agent, 'Check documentation')
+      expect(captured['claude-sdk'][1]!.resumeHandle).toBeDefined()
+      world.db.exec(
+        "UPDATE profile_choices SET visibility='woo' WHERE subject='habit:small_commits'"
+      )
+      await sendProject(world, thread.id, agent, 'Check release')
+      const next = captured['claude-sdk'][2]!
+      expect(next.resumeHandle).toBeUndefined()
+      expect(next.forkSession).toBeFalsy()
+      expect(next.systemContext).not.toContain('independently reviewable commits')
+    } finally {
+      await world.close()
+    }
+  })
+
   it('D3 allows a safe unchanged fork and inherits parent exposures into the branch session', async () => {
     const { captured, attachWorld } = installFakeEngines()
     const world = createWorld()

@@ -49,7 +49,7 @@ function migrateMessageQuotes(db: DatabaseSync): void {
   })
 }
 
-export const LATEST_SCHEMA_VERSION = 64
+export const LATEST_SCHEMA_VERSION = 65
 
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)

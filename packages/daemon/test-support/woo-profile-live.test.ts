@@ -1,5 +1,6 @@
 import { createDefaultEngineCliSettings } from '@cowoo/shared'
 import { expect, it, vi } from 'vitest'
+import { applyChoices, chooseVisibility } from '../src/memory/profile-choices.js'
 import { memoryFixture } from '../src/memory/memory-fixture.test-support.js'
 import { UserProfileService } from '../src/memory/user-profile-service.js'
 import { profileReviewModel } from '../src/woo/woo-look-back-engine.js'
@@ -51,8 +52,24 @@ for (const engine of ['claude', 'codex', 'opencode', 'pi'] as const) {
         const read = () =>
           readTurnProfile(f.db, undefined, true, { audience: { kind: 'woo-owner' } })
         expect((await read()).profileExposures).toEqual([{ id: source.id, revision: 1 }])
+        const local = () =>
+          readTurnProfile(f.db, undefined, false, {
+            audience: { kind: 'project-agent', projectId: 'a', agentId: 'local' }
+          })
+        const shared = applyChoices(f.db, view)
+        const item = shared.manifest.sections.flatMap((section) => section.items)[0]!
+        expect((await local()).userProfileSection).toBeNull()
+        chooseVisibility(f.db, shared, {
+          operationId: 'share',
+          subject: item.subject,
+          revision: view.revision,
+          visibility: 'team'
+        })
+        expect((await local()).userProfileSection).toContain(item.text)
+        expect((await local()).profileExposures).toEqual([])
         f.store.apply(f.desktop, 'forget', { action: 'forget', id: source.id, revision: 1 })
         expect((await read()).profileExposures).toEqual([])
+        expect((await local()).userProfileSection).toBeNull()
         expect(service.revision(view.revision)?.markdown).toBe('')
       } finally {
         service.stop()

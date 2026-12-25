@@ -591,3 +591,22 @@ it('never falls back to operator capabilities for empty or rejected turn credent
     expect(output).toBe('')
   }
 })
+
+it('sends only the structured observation under the active turn token', async () => {
+  const body = { habit: 'verify_changes' }
+  const code = await runCowooCli(
+    ['memory', 'observe-user', '--stdin', '--json'],
+    { stdin: JSON.stringify(body), stdout: () => {}, stderr: () => {} },
+    {
+      connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn', mode: 'agent_turn' },
+      fetchImpl: async (input, init) => {
+        expect(String(input)).toBe('http://127.0.0.1:1234/api/memories/observe-user')
+        expect(init?.method).toBe('POST')
+        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer turn')
+        expect(JSON.parse(String(init?.body))).toEqual(body)
+        return Response.json({ status: 'received' })
+      }
+    }
+  )
+  expect(code).toBe(CLI_EXIT_CODES.ok)
+})

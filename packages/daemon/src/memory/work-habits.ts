@@ -6,6 +6,7 @@ import {
   type WorkHabitView
 } from '@cowoo/shared'
 import { wooPreferences } from '../woo/woo-preferences.js'
+import { observationText } from './profile-observations.js'
 import { hashText } from './user-profile-renderer.js'
 
 export const habits: Record<WorkHabit, string> = {
@@ -48,7 +49,7 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
       evidence: [] as WorkHabitView['evidence'],
       latest: Number(row.observed_at)
     }
-    const text = String(row.content)
+    const text = observationText(String(row.content))
       .normalize('NFKC')
       .toLowerCase()
       .replace(/[\s\p{P}]+/gu, '')

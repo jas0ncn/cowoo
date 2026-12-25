@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyChoices, chooseVisibility, fallbackProfile } from './profile-choices.js'
+import { teamProfile } from './team-profile.js'
 import { readWooPreferences } from '../woo/woo-preferences.js'
 import { readTurnProfile } from '../woo/user-profile-injection.js'
 import { buildMemoryContext } from './memory-context-builder.js'
@@ -436,8 +438,32 @@ describe('user profile distillation', () => {
         100
       )
     expect(readEffectiveUserProfile(f.db, 150)?.markdown).toContain('small, reviewed steps')
+    const view = () => applyChoices(f.db, fallbackProfile(f.db))
+    const choice = {
+      operationId: 'share',
+      subject: view().manifest.sections[0]!.items[0]!.subject,
+      revision: 1,
+      visibility: 'team'
+    }
+    const team = () => teamProfile(f.db, 'a', 'local', 150)
+    expect(team()).toBeNull()
+    chooseVisibility(f.db, view(), choice)
+    expect(team()).toContain('small, reviewed steps')
+    expect(team()).not.toContain('Keep reviews short')
+    f.db.exec(
+      "UPDATE user_profile SET manifest_json=replace(manifest_json,'small, reviewed steps','larger batches')"
+    )
+    expect(team()).toBeNull()
+    expect(() => chooseVisibility(f.db, view(), choice)).toThrow()
+    f.db.exec(
+      "UPDATE user_profile SET manifest_json=replace(manifest_json,'larger batches','small, reviewed steps')"
+    )
+    expect(team()).toContain('small, reviewed steps')
     f.db.prepare("UPDATE memories SET data=json_set(data,'$.revision',3) WHERE id=?").run(second.id)
     expect(readEffectiveUserProfile(f.db, 150)).toBeNull()
+    expect(view().manifest.sections.flatMap((section) => section.items)).toEqual([])
+    expect(() => chooseVisibility(f.db, view(), choice)).toThrow()
+    expect(team()).toBeNull()
     f.db.prepare("UPDATE memories SET data=json_set(data,'$.revision',1) WHERE id=?").run(second.id)
     f.store.apply(f.desktop, 'correct-second', {
       action: 'update',

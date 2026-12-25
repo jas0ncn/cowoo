@@ -20,9 +20,13 @@ const patterns: Record<WorkHabit, RegExp> = {
   report_blockers:
     /\b(?:report|flag) blockers\b|\u9047\u5230\u963b\u585e.{0,4}(?:\u544a\u8bc9\u6211|\u6c47\u62a5)/iu
 }
+export function observationText(raw: string) {
+  return raw.replace(/<mention>@[^<>\n]+<\/?mention>/gu, ' ').trim()
+}
+
 export function observeUser(db: DatabaseSync, caller: TurnCallerContext, habit: WorkHabit) {
   const row = db
-    .prepare(`SELECT u.id,u.content,u.created_at,u.sender_type,u.status,u.origin_json,u.quote_json
+    .prepare(`SELECT u.id,u.content,u.created_at,u.sender_type,u.status,u.turn_anchor,u.origin_json,u.quote_json
  FROM messages m JOIN threads t ON m.thread_id=t.id JOIN messages u ON u.thread_id=t.id
  WHERE m.id=? AND m.thread_id=? AND m.sender_type='agent' AND m.sender_agent_id=? AND m.status='streaming'
  AND t.project_id=? AND t.hidden=0 AND t.archived_at IS NULL AND u.rowid<m.rowid AND u.created_at<=m.created_at
@@ -32,17 +36,19 @@ export function observeUser(db: DatabaseSync, caller: TurnCallerContext, habit: 
     !row ||
     row.sender_type !== 'user' ||
     row.status !== 'done' ||
+    row.turn_anchor !== 0 ||
     row.origin_json !== null ||
     row.quote_json !== null
   )
     throw new MemoryError('forbidden')
-  const text = String(row.content)
+  const raw = String(row.content)
+  const text = observationText(raw)
   if (
-    text.length > 2000 ||
+    raw.length > 2000 ||
     unsafeMemory(text) ||
     sensitiveFact(text) ||
     temporary(text) ||
-    /[?>\uFF1F\x60"]|\b(?:no|not|never|avoid|don't|stop|without|instead of|skip)\b|[\u4e0d\u522b\u65e0\u6ca1]/iu.test(
+    /[?>\uFF1F\x60"]|\b(?:no|not|never|avoid|don't|stop|without|instead of|skip)\b|[\u4e0d\u65e0\u6ca1]|(?<!\u5206)\u522b/iu.test(
       text
     ) ||
     !patterns[habit].test(text)
@@ -55,7 +61,7 @@ export function observeUser(db: DatabaseSync, caller: TurnCallerContext, habit: 
       String(row.id),
       habit,
       caller.agentId,
-      hashText(text),
+      hashText(raw),
       Number(row.created_at),
       'habit:' + habit
     )

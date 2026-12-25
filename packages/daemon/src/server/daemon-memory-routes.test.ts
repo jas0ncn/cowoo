@@ -577,3 +577,14 @@ it('restricts profile decisions to the owner and honors permanent habit dismissa
   await observe()
   expect((await profile()).habits).toEqual([])
 })
+
+it('checks the request independently of structured agent names and rejects negation', async () => {
+  const member = token(agent)
+  const submit = async (text: string, status: number) => {
+    f.db.prepare('UPDATE messages SET content=? WHERE id=?').run(text, 'user')
+    await api(member, 'memories/observe-user', { habit: 'small_commits' }, status)
+  }
+  await submit('<mention>@Small Commits</mention> Review files', 400)
+  await submit('<mention>@Local</mention> \u522b\u5206\u522b\u63d0\u4ea4', 400)
+  await submit('<mention>@Local</mention> \u8bf7\u5206\u522b\u63d0\u4ea4', 200)
+})
