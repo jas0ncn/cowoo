@@ -17,6 +17,10 @@ import {
   profileInputSnapshot
 } from './user-profile-sources.js'
 
+const diagramOutput = (id: string) => ({
+  sections: [{ id: 'other', items: [{ text: 'Prefer diagrams', sources: [id] }] }]
+})
+
 let f: ReturnType<typeof memoryFixture>
 
 beforeEach(() => {
@@ -89,6 +93,70 @@ describe('user profile distillation', () => {
     expect(service.view().dueAt).toBe(100 + 14400000)
     service.stop()
   })
+  it('aborts pending batches on forget before sending the withdrawn source', async () => {
+    for (let i = 0; i < 8; i++) addUserMemory('m' + i, 'Note', 'Note ' + i + ' ' + 'x'.repeat(1700))
+    const withdrawn = profileInputSnapshot(f.db, 100).batches[1]![0]!
+    const model = vi
+      .fn(async (_prompt: string, _signal: AbortSignal): Promise<unknown> => ({ sections: [] }))
+      .mockImplementationOnce(() => new Promise(() => {}))
+    const { service } = serviceWith(
+      () => model,
+      () => 100
+    )
+    service.start()
+    await vi.waitFor(() => expect(model).toHaveBeenCalledTimes(1))
+    f.store.apply(f.desktop, 'withdraw', {
+      action: 'forget',
+      id: withdrawn.id,
+      revision: withdrawn.revision
+    })
+    expect(model.mock.calls[0]![1].aborted).toBe(true)
+    await vi.waitFor(() => expect(service.view().pending).toBe(false))
+    for (const [prompt] of model.mock.calls) expect(prompt).not.toContain(withdrawn.id)
+    service.stop()
+  })
+
+  it('keeps a week of idle maintenance silent across restart and prunes history', async () => {
+    vi.useFakeTimers({ now: 100 })
+    const memory = addUserMemory('one', 'One', 'Prefer diagrams')
+    let calls = 0
+    const model = vi.fn(async () => {
+      calls++
+      return {
+        sections: [
+          { id: 'other', items: [{ text: 'Use diagrams ' + calls, sources: [memory.id] }] }
+        ]
+      }
+    })
+    const { service } = serviceWith(() => model, Date.now)
+    service.start()
+    await vi.advanceTimersByTimeAsync(20)
+    for (let i = 0; i < 35; i++) {
+      service.refreshNow()
+      await vi.advanceTimersByTimeAsync(10)
+    }
+    expect(service.history().items).toHaveLength(30)
+    expect(service.revision(6)).toBeNull()
+    addUserMemory('two', 'Two', 'Keep feedback actionable')
+    await vi.advanceTimersByTimeAsync(3600000)
+    service.stop()
+    const restart = serviceWith(() => model, Date.now).service
+    restart.start()
+    await vi.advanceTimersByTimeAsync(3 * 3600000 - 1)
+    expect(model).toHaveBeenCalledTimes(36)
+    await vi.advanceTimersByTimeAsync(7 * 86400000)
+    expect(model).toHaveBeenCalledTimes(37)
+    expect(restart.view().pending).toBe(false)
+    f.store.apply(f.desktop, 'forget', { action: 'forget', id: memory.id, revision: 1 })
+    for (const row of restart.history().items) {
+      const saved = restart.revision(row.revision)!
+      expect(saved.markdown).not.toContain('Use diagrams')
+      expect(saved.contentHash).toBe(hashText(saved.markdown))
+    }
+    restart.stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('aborts a stalled model and retries after backoff', async () => {
     vi.useFakeTimers({ now: 100 })
     addUserMemory('m', 'One', 'Prefer examples')
@@ -425,9 +493,6 @@ describe('user profile distillation', () => {
     for (let i = 0; i < 8; i++) addUserMemory('m' + i, 'Note', 'Note ' + i + ' ' + 'x'.repeat(1700))
     const batches = profileInputSnapshot(f.db, 100).batches
     const empty = { sections: [] }
-    const item = (id: string) => ({
-      sections: [{ id: 'other', items: [{ text: 'Prefer diagrams', sources: [id] }] }]
-    })
     const model = vi.fn(async (): Promise<unknown> => empty)
     const { service } = serviceWith(
       () => model,
@@ -438,9 +503,9 @@ describe('user profile distillation', () => {
     expect(model).toHaveBeenCalledTimes(2)
     expect(service.view().lastError).toBeNull()
     model
-      .mockResolvedValueOnce(item(batches[0]![0]!.id))
+      .mockResolvedValueOnce(diagramOutput(batches[0]![0]!.id))
       .mockResolvedValueOnce(empty)
-      .mockResolvedValueOnce(item(batches[0]![1]!.id))
+      .mockResolvedValueOnce(diagramOutput(batches[0]![1]!.id))
     service.refreshNow()
     await vi.waitFor(() => expect(service.view().lastError).toBe('invalid_source'))
     expect(service.view().markdown).toBe('')

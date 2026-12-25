@@ -1,9 +1,14 @@
-import { ClaudeQuerySession, resolveClaudeExecutable } from './claude-query-session.js'
+import {
+  ClaudeQuerySession,
+  resolveClaudeExecutable,
+  privateInferenceOptions
+} from './claude-query-session.js'
 import { engineMentionInput } from '../engine-mention-input.js'
 import { buildClaudeIsolationEnv, buildClaudeUserMessage } from '../engine-image-blocks.js'
 export { buildClaudeIsolationEnv }
 import { randomUUID } from 'node:crypto'
-import { isAbsolute, resolve, sep } from 'node:path'
+import { toolTargetsReadonlyAttachmentDir } from './claude-attachment-path.js'
+export { toolTargetsReadonlyAttachmentDir }
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import type { InteractionResponseInput, UnifiedAgentEvent } from '@cowoo/shared'
 import { AsyncEventChannel } from '../async-event-channel.js'
@@ -35,37 +40,6 @@ import {
 } from '../engine-interaction-normalizer.js'
 
 const ATTACHMENT_WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
-
-function isAttachmentWriteTool(toolName: string): boolean {
-  return ATTACHMENT_WRITE_TOOLS.has(toolName)
-}
-
-function extractToolTargetPath(toolInput: unknown): string | null {
-  if (!toolInput || typeof toolInput !== 'object') return null
-  const record = toolInput as Record<string, unknown>
-  for (const key of ['file_path', 'path', 'notebook_path'] as const) {
-    const value = record[key]
-    if (typeof value === 'string' && value.trim()) return value
-  }
-  return null
-}
-
-function isPathInsideDir(targetPath: string, dir: string): boolean {
-  const resolvedTarget = resolve(targetPath)
-  const resolvedDir = resolve(dir)
-  return resolvedTarget === resolvedDir || resolvedTarget.startsWith(`${resolvedDir}${sep}`)
-}
-
-export function toolTargetsReadonlyAttachmentDir(
-  toolInput: unknown,
-  cwd: string,
-  readonlyAttachmentDir: string
-): boolean {
-  const rawPath = extractToolTargetPath(toolInput)
-  if (!rawPath) return false
-  const absolute = isAbsolute(rawPath) ? rawPath : resolve(cwd, rawPath)
-  return isPathInsideDir(absolute, readonlyAttachmentDir)
-}
 
 export class ClaudeSdkAdapter implements AgentEngineAdapter {
   readonly transport = 'claude-sdk' as const
@@ -165,8 +139,9 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
       includePartialMessages: true,
       abortController,
       mcpServersDelivery: 'argv',
-      settingSources: input.inferenceOnly ? [] : ['user', 'project', 'local'],
-      ...(input.inferenceOnly ? { tools: [], strictMcpServers: true, persistSession: false } : {}),
+      ...(input.inferenceOnly
+        ? privateInferenceOptions()
+        : { settingSources: ['user', 'project', 'local'] as Options['settingSources'] }),
       permissionMode:
         input.permissionMode === 'auto'
           ? 'auto'
@@ -203,7 +178,7 @@ export class ClaudeSdkAdapter implements AgentEngineAdapter {
           return { behavior: 'deny', message: 'Tools are unavailable during private inference.' }
         if (
           input.readonlyAttachmentDir &&
-          isAttachmentWriteTool(toolName) &&
+          ATTACHMENT_WRITE_TOOLS.has(toolName) &&
           toolTargetsReadonlyAttachmentDir(toolInput, input.cwd, input.readonlyAttachmentDir)
         ) {
           return {

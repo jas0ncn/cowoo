@@ -49,7 +49,6 @@ export function buildUserProfileManifest(
     const items = section.items.flatMap((item) => {
       if (!safeItemText(item.text)) throw new UserProfileDistillError('unsafe_content')
       const key = item.text.trim().toLowerCase().replace(/\s+/g, ' ')
-      if (seenTexts.has(key)) return []
       const sources = new Map<string, { id: string; revision: number; hash: string }>()
       for (const sourceId of item.sources) {
         const memory = byId.get(sourceId)
@@ -62,6 +61,7 @@ export function buildUserProfileManifest(
       }
       if (sources.size === 0 || sources.size > 5)
         throw new UserProfileDistillError('invalid_source')
+      if (seenTexts.has(key)) return []
       totalItems++
       if (totalItems > PROFILE_MAX_ITEMS) throw new UserProfileDistillError('over_limit')
       seenTexts.add(key)

@@ -35,3 +35,22 @@ whether an answer is insightful, truthful or well timed.
 A release candidate needs live evidence for all five scenarios and an overnight
 idle run on a packaged client. Check that explicit reminders still arrive in
 quiet mode. Never treat a green unit suite as evidence of model behavior.
+
+## Profile distillation
+
+Run `pnpm exec vitest run user-profile-service` for deterministic tests. A simulated week
+covers restart during debounce, idle maintenance, retention and timer cleanup. The tests
+also withdraw a source while an earlier map call is stalled.
+
+The live suite uses synthetic evidence in an in-memory database. It is opt-in because
+each selected CLI uses its own login and can incur provider charges. Set
+`COWOO_PROFILE_LIVE` to a comma-separated subset of `claude,codex,pi,opencode`.
+Optionally set `COWOO_PROFILE_MODEL_OPENCODE` or the corresponding uppercase engine
+variable to a locally configured model. Run `pnpm exec vitest run woo-profile-live`.
+Expect one model call per engine, an owner-only exposure and immediate removal from
+both the current profile and revision history on forget.
+
+For a multi-batch check, supply eight distinct general work preferences of about
+1,700 characters each. Verify two map calls and one reduce call. Every final citation
+must appear in the inputs to the merge. Inspect the Profile view during generation,
+open a source, return, and switch to Private without closing the sidebar.

@@ -18,6 +18,16 @@ export async function resolveClaudeExecutable(overridePath?: string, env?: Recor
   return path
 }
 
+export function privateInferenceOptions(): Partial<Options> {
+  return {
+    settingSources: ['user'],
+    settings: { disableAllHooks: true },
+    tools: [],
+    strictMcpConfig: true,
+    persistSession: false
+  }
+}
+
 export class ClaudeQuerySession {
   readonly controller = new AbortController()
   private readonly messages = new AsyncEventChannel<SDKUserMessage>()

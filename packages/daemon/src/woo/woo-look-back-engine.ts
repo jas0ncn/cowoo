@@ -18,7 +18,7 @@ import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { PROFILE_MODEL_SYSTEM } from '../memory/user-profile-prompt.js'
 
 export interface ReviewEngineDeps {
-  engineSettingsStore: EngineSettingsStore
+  engineSettingsStore: Pick<EngineSettingsStore, 'get'>
   resolveNodeExecutable?: EngineNodeExecutableResolver
   acquireEngineUse?: (engine: EngineKind) => () => void
 }

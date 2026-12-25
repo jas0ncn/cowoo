@@ -69,6 +69,7 @@ export class UserProfileService {
   private progress: UserProfileProgress | null = null
   private timer?: ReturnType<typeof setTimeout>
   private controller?: AbortController
+  private activeSources?: Set<string>
 
   constructor(options: UserProfileServiceOptions) {
     this.db = options.db
@@ -136,6 +137,13 @@ export class UserProfileService {
     const { action, record } = mutation
     if (record.ownerType !== 'user' || record.ownerId !== 'local') return
     if (record.projectId !== undefined) return
+    // Stop before another batch can send withdrawn evidence to the model.
+    if (
+      (action === 'forget' || action === 'archive' || action === 'update') &&
+      this.activeSources?.has(record.id)
+    ) {
+      this.controller?.abort()
+    }
     if (action === 'forget') scrubForgottenProfileHistory(this.db, record.id)
     const now = this.now()
     if (action === 'grant' || action === 'revoke' || action === 'update')
@@ -243,6 +251,7 @@ export class UserProfileService {
       const model = this.modelProvider()
       if (!model) throw new UserProfileDistillError('model_unavailable')
       const preferences = wooPreferences(this.db)
+      this.activeSources = new Set(snapshot.memories.map((m) => m.id))
       const manifest = await distillUserProfile({
         snapshot,
         preferences,
@@ -256,7 +265,10 @@ export class UserProfileService {
           try {
             return await Promise.race([
               cancelled.promise,
-              Promise.resolve().then(() => model(prompt, signal))
+              Promise.resolve().then(() => {
+                signal.throwIfAborted()
+                return model(prompt, signal)
+              })
             ])
           } finally {
             clearTimeout(timer)
@@ -308,6 +320,7 @@ export class UserProfileService {
     } finally {
       clearTimeout(deadline)
       this.running = false
+      this.activeSources = undefined
       this.controller = undefined
       this.runningSince = null
       this.progress = null
