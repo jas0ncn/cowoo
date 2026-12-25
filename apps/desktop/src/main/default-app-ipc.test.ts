@@ -59,7 +59,38 @@ it('only opens daemon-approved regular documents or media for the main frame', a
     await expect(
       open({ senderFrame: mainFrame }, { projectId: 'p', path: file })
     ).resolves.toMatchObject({ code: 'permission_denied' })
-    expect(openPath).toHaveBeenCalledTimes(3)
+
+    // Attachment union arm: happy path, non-mainFrame rejection, bundle/symlink rejection.
+    const attachmentPdf = join(root, 'attach-123.pdf')
+    await writeFile(attachmentPdf, '%PDF-1.4')
+    await expect(
+      open({ senderFrame: {} }, { threadId: 't1', attachmentId: 'attach-123.pdf' })
+    ).resolves.toMatchObject({ code: 'permission_denied' })
+
+    fetchStub.mockResolvedValueOnce(
+      Response.json({ id: 'attach-123.pdf', path: attachmentPdf, size: 8 })
+    )
+    openPath.mockResolvedValueOnce('')
+    await expect(
+      open({ senderFrame: mainFrame }, { threadId: 't1', attachmentId: 'attach-123.pdf' })
+    ).resolves.toEqual({ ok: true })
+    expect(openPath).toHaveBeenLastCalledWith(attachmentPdf)
+
+    const bundleDir = join(root, 'Evil.app')
+    await mkdir(bundleDir)
+    const bundlePdf = join(bundleDir, 'doc.pdf')
+    await writeFile(bundlePdf, '%PDF-1.4')
+    fetchStub.mockResolvedValueOnce(Response.json({ id: 'evil.pdf', path: bundlePdf, size: 8 }))
+    await expect(
+      open({ senderFrame: mainFrame }, { threadId: 't1', attachmentId: 'evil.pdf' })
+    ).resolves.toMatchObject({ code: 'unsupported_file_type' })
+
+    fetchStub.mockResolvedValueOnce(Response.json({ id: 'link.pdf', path: symlinkPath, size: 8 }))
+    await expect(
+      open({ senderFrame: mainFrame }, { threadId: 't1', attachmentId: 'link.pdf' })
+    ).resolves.toMatchObject({ code: 'invalid_path' })
+
+    expect(openPath).toHaveBeenCalledTimes(4)
   } finally {
     vi.unstubAllGlobals()
     await rm(temporary, { recursive: true, force: true })

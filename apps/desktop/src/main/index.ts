@@ -30,6 +30,7 @@ import { inspectLocalFiles } from './inspect-local-files.js'
 import { windowCloseShortcut } from './menu/close-tab-shortcut.js'
 import { registerAppMenu } from './menu/register-app-menu.js'
 import { registerNotificationIpc } from './notifications/register-notification-ipc.js'
+import { registerPdfAssetProtocol, registerPdfAssetScheme } from './pdf-asset-protocol.js'
 import { registerStayAwakeIpc, StayAwakeController } from './stay-awake-controller.js'
 import { AppUpdaterController } from './updater/app-updater.js'
 import { registerReleaseNotesIpc } from './updater/register-release-notes-ipc.js'
@@ -67,6 +68,7 @@ try {
   await exitForWindowsDataError(error)
 }
 configureBrowserWebAuthn()
+registerPdfAssetScheme()
 
 const supervisor = new DaemonSupervisor()
 const startupAt = performance.now()
@@ -334,6 +336,7 @@ ipcMain.handle('cowoo:inspect-local-files', (event, paths: unknown) => {
 registerBrowserIpc(browserViewManager, browserPolicyController)
 
 void app.whenReady().then(async () => {
+  registerPdfAssetProtocol()
   applyAppMenu()
   const browserSession = browserViewManager.getSession()
   browserPolicyController.attach(browserSession)
