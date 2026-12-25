@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MemoryEvidenceSchema } from './memory.js'
 import { WooPreferencesSchema } from './woo-preferences.js'
 
 export const USER_PROFILE_SECTION_IDS = [
@@ -46,10 +47,12 @@ export const WorkHabitViewSchema = ProfileProvenanceSchema.extend({
   projects: z.int().nonnegative(),
   observations: z.int().nonnegative(),
   confirmed: z.boolean(),
+  evidence: z.array(MemoryEvidenceSchema).max(5).default([]),
   projectId: id.optional()
 })
 export type WorkHabitView = z.infer<typeof WorkHabitViewSchema>
 export const UserProfileItemSchema = ProfileProvenanceSchema.extend({
+  subject: id.optional(),
   text: z
     .string()
     .trim()
@@ -132,8 +135,16 @@ export const UserProfileSourceSchema = z.strictObject({
 export type UserProfileSource = z.infer<typeof UserProfileSourceSchema>
 
 export const UserProfileViewSchema = UserProfileSnapshotSchema.extend({
+  settingsVisibility: ProfileVisibilitySchema.default('team'),
   habits: z.array(WorkHabitViewSchema).default([]),
   preferences: WooPreferencesSchema.nullable(),
   sources: z.array(UserProfileSourceSchema)
 })
 export type UserProfileView = z.infer<typeof UserProfileViewSchema>
+
+export const ProfileChoiceSchema = z.strictObject({
+  operationId: id,
+  subject: id,
+  revision: z.int().nonnegative(),
+  visibility: z.enum(['team', 'lead', 'woo', 'forgotten'])
+})

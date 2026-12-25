@@ -3,6 +3,7 @@ import { BookOpen, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useMemoryAction, useMemoryQuery } from './memory-client'
+import { ProfileSharing, WorkHabits } from './WorkHabits'
 import { UserProfileHistory } from './UserProfileHistory'
 
 function refreshAfter(data: ProfileView) {
@@ -59,7 +60,7 @@ export function UserProfileView({ onSource }: { onSource: (id: string) => void }
         </p>
       )}
       {!data && !error && <p className="p-4 text-muted-foreground">{t('common.loading')}</p>}
-      {data && !data.markdown.trim() && (
+      {data && !data.habits.length && !data.markdown.trim() && (
         <p className="py-10 text-center text-muted-foreground">{t('recall.profileEmpty')}</p>
       )}
       {prefs && (
@@ -70,9 +71,20 @@ export function UserProfileView({ onSource }: { onSource: (id: string) => void }
               .map((value) => t('wooSetup.' + value))
               .join(' · ')}
           </p>
-          {prefs.about && <p className="whitespace-pre-wrap">{prefs.about}</p>}
+          <ProfileSharing
+            subject="settings"
+            revision={data.revision}
+            value={data.settingsVisibility}
+          />
+          {prefs.about && (
+            <div className="border-t border-border/60 pt-2">
+              <span className="text-muted-foreground">{t('habits.woo')}</span>
+              <p className="whitespace-pre-wrap">{prefs.about}</p>
+            </div>
+          )}
         </section>
       )}
+      {data && <WorkHabits profile={data} />}
       {data?.manifest.sections.map((section) => (
         <section key={section.id} className="mb-5 space-y-2 px-1">
           <h3 className="font-semibold">
@@ -81,7 +93,14 @@ export function UserProfileView({ onSource }: { onSource: (id: string) => void }
           {section.items.map((item) => (
             <div key={item.text} className="space-y-1">
               <p className="leading-relaxed [overflow-wrap:anywhere]">{item.text}</p>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap items-center gap-1">
+                {item.subject && (
+                  <ProfileSharing
+                    subject={item.subject}
+                    revision={data.revision}
+                    value={item.visibility}
+                  />
+                )}
                 {item.sources.map((source) => (
                   <Button
                     size="xs"

@@ -1984,7 +1984,7 @@
     "about": "還有什麼想讓我知道的嗎？",
     "suggestion": "根據本機帳號名稱猜的，你可以修改或留空。",
     "aboutHint": "選填，例如你的角色、近期目標，或需要我留意的事…",
-    "private": "這些偏好只會提供給 Woo，隨時可以在設定裡修改。",
+    "private": "預設與團隊分享稱呼和工作偏好。自我介紹僅 Woo 可見，可在個人檔案調整分享範圍。",
     "preferences": "你的個人偏好",
     "loadError": "無法載入設定，請重試。",
     "saveError": "儲存失敗，請檢查填寫內容，避免包含金鑰等憑證。",
@@ -2019,6 +2019,24 @@
     "directHint": "簡潔不繞彎",
     "playful": "活潑",
     "playfulHint": "偶爾開個玩笑"
+  },
+  "habits": {
+    "woo": "僅 Woo",
+    "lead": "Woo 和各專案 Lead",
+    "team": "所有專案成員",
+    "shared": "團隊如何與你協作",
+    "pending": "Woo 最近發現",
+    "confirm": "確認並選擇可見範圍",
+    "project": "僅此專案",
+    "basis": "來自 {{projects}} 個專案 · {{observations}} 次觀察",
+    "suppress": "忘記後將不再自動學習這項習慣，原對話會保留。",
+    "small_commits": "需要提交程式碼時，拆成便於審閱的小批次。",
+    "verify_changes": "完成後主動驗證，簡要說明結果。",
+    "plan_first": "重要設計決策先討論再動手。",
+    "show_preview": "製作介面時，先展示初步效果。",
+    "brief_updates": "簡短回報進度。",
+    "detailed_updates": "詳細說明進度和取捨。",
+    "report_blockers": "遇到阻礙及時告知，並建議下一步。"
   },
   "recall": {
     "workingPreference": "標記為工作偏好，供 Woo 參考",

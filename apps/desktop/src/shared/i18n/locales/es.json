@@ -2001,7 +2001,7 @@
     "about": "¿Algo más que deba saber?",
     "suggestion": "Sugerencia de tu cuenta local. Puedes cambiarla o borrarla.",
     "aboutHint": "Opcional. Tu rol, objetivos o prioridades…",
-    "private": "Solo Woo recibe estas preferencias. Puedes cambiarlas en Ajustes.",
+    "private": "El equipo ve tu nombre y preferencias de trabajo de forma predeterminada. Solo Woo ve tu presentación. Puedes cambiarlo en Perfil.",
     "preferences": "Tus preferencias",
     "loadError": "No se pudieron cargar los ajustes.",
     "saveError": "No se pudo guardar. Revisa los datos y elimina las credenciales.",
@@ -2036,6 +2036,24 @@
     "directHint": "Sin rodeos",
     "playful": "Alegre",
     "playfulHint": "Con humor"
+  },
+  "habits": {
+    "woo": "Solo Woo",
+    "lead": "Woo y líderes",
+    "team": "Todos los proyectos",
+    "shared": "Cómo colaboramos",
+    "pending": "Lo que Woo ha observado",
+    "confirm": "Confirmar y elegir visibilidad",
+    "project": "Solo este proyecto",
+    "basis": "Proyectos {{projects}} · Observaciones {{observations}}",
+    "suppress": "¿Olvidar este hábito y dejar de aprenderlo automáticamente? Se conservarán los chats.",
+    "small_commits": "Dividir los commits solicitados en cambios fáciles de revisar.",
+    "verify_changes": "Verificar el trabajo y resumir los resultados.",
+    "plan_first": "Consultar primero las decisiones de diseño importantes.",
+    "show_preview": "Mostrar una vista previa inicial.",
+    "brief_updates": "Dar informes breves.",
+    "detailed_updates": "Explicar el progreso y las alternativas en detalle.",
+    "report_blockers": "Comunicar los bloqueos y sugerir el siguiente paso."
   },
   "recall": {
     "workingPreference": "Marcar como preferencia de trabajo para Woo",

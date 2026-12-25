@@ -22,10 +22,16 @@ export const habits: Record<WorkHabit, string> = {
 export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
   const groups = new Map<
     WorkHabit,
-    { threads: Set<string>; projects: Set<string>; texts: Set<string>; latest: number }
+    {
+      threads: Set<string>
+      projects: Set<string>
+      texts: Set<string>
+      latest: number
+      evidence: WorkHabitView['evidence']
+    }
   >()
   const rows = db
-    .prepare(`SELECT o.habit,o.observed_at,o.evidence_hash,m.content,m.thread_id,t.project_id
+    .prepare(`SELECT m.id,o.habit,o.observed_at,o.evidence_hash,m.content,m.thread_id,t.project_id
  FROM profile_observations o JOIN messages m ON m.id=o.message_id JOIN threads t ON t.id=m.thread_id
  JOIN projects p ON p.id=t.project_id
  WHERE o.observed_at BETWEEN ? AND ? AND m.status='done' AND m.sender_type='user'
@@ -39,6 +45,7 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
       threads: new Set<string>(),
       projects: new Set<string>(),
       texts: new Set<string>(),
+      evidence: [] as WorkHabitView['evidence'],
       latest: Number(row.observed_at)
     }
     const text = String(row.content)
@@ -49,6 +56,16 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
     group.threads.add(String(row.thread_id))
     group.texts.add(text)
     group.projects.add(String(row.project_id))
+    if (group.evidence.length < 5)
+      group.evidence.push({
+        threadId: String(row.thread_id),
+        projectId: String(row.project_id),
+        messageId: String(row.id),
+        scene: String(row.thread_id),
+        author: 'user',
+        trust: 'owner',
+        at: Number(row.observed_at)
+      })
     groups.set(parsed.data, group)
   }
   const choices = new Map(
@@ -76,7 +93,8 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
     const conflict =
       opposite &&
       (groups.has(opposite) ||
-        choices.has('habit:' + opposite) ||
+        (choices.has('habit:' + opposite) &&
+          choices.get('habit:' + opposite)?.visibility !== 'forgotten') ||
         (habit === 'brief_updates' ? reply === 'detail' : reply === 'summary'))
     const confirmed = !!choice
     const confidence = confirmed
@@ -94,6 +112,7 @@ export function workHabits(db: DatabaseSync, now: number): WorkHabitView[] {
     result.push({
       habit,
       observations,
+      evidence: group?.evidence ?? [],
       projects,
       confirmed,
       visibility,

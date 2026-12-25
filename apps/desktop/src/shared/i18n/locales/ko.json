@@ -1984,7 +1984,7 @@
     "about": "더 알려 주실 게 있나요?",
     "suggestion": "이 기기의 계정 이름을 참고했어요. 바꾸거나 비워 두셔도 돼요.",
     "aboutHint": "선택 사항. 역할, 목표, 기억할 점 등…",
-    "private": "Woo만 이 정보를 받습니다. 설정에서 언제든 바꿀 수 있어요.",
+    "private": "이름과 작업 방식은 기본적으로 팀에 공유됩니다. 자기소개는 Woo만 볼 수 있습니다. 프로필에서 공개 범위를 변경하세요.",
     "preferences": "내 선호 사항",
     "loadError": "설정을 불러오지 못했습니다.",
     "saveError": "저장하지 못했습니다. 입력 내용에 인증 정보가 없는지 확인하세요.",
@@ -2019,6 +2019,24 @@
     "directHint": "짧고 명확하게",
     "playful": "유쾌하게",
     "playfulHint": "가벼운 농담과 함께"
+  },
+  "habits": {
+    "woo": "Woo만",
+    "lead": "Woo와 프로젝트 리드",
+    "team": "모든 프로젝트 구성원",
+    "shared": "팀과 협업하는 방식",
+    "pending": "Woo가 발견한 점",
+    "confirm": "확인하고 공개 범위 선택",
+    "project": "이 프로젝트만",
+    "basis": "프로젝트 {{projects}}개 · 관찰 {{observations}}회",
+    "suppress": "이 습관을 잊고 자동 학습을 중단할까요? 대화는 유지됩니다.",
+    "small_commits": "커밋을 요청받으면 검토하기 쉽게 나눕니다.",
+    "verify_changes": "작업을 검증하고 결과를 요약합니다.",
+    "plan_first": "중요한 설계는 먼저 논의합니다.",
+    "show_preview": "화면 작업은 미리보기를 먼저 보여줍니다.",
+    "brief_updates": "진행 상황을 간단히 보고합니다.",
+    "detailed_updates": "진행 상황과 선택 이유를 자세히 설명합니다.",
+    "report_blockers": "문제와 다음 단계를 바로 알립니다."
   },
   "recall": {
     "workingPreference": "Woo가 참고할 업무 선호로 표시",

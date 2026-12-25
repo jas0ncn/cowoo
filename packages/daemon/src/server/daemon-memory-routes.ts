@@ -1,3 +1,4 @@
+import { applyChoices, chooseVisibility, fallbackProfile } from '../memory/profile-choices.js'
 import { fail, query } from './memory-request.js'
 import { observeUser } from '../memory/profile-observations.js'
 import { trackMemoryRead } from '../memory/memory-session-policy.js'
@@ -27,9 +28,9 @@ import { normalizeFact, ownerRequest } from '../woo/learning-evidence.js'
 import { readWooPreferences } from '../woo/woo-preferences.js'
 import type { MemoryRuntime } from './daemon-memory-runtime.js'
 import type { UserProfileService } from '../memory/user-profile-service.js'
-import { readUserProfileView } from '../memory/user-profile-store.js'
+
 import { readUserProfileHistory, readUserProfileRevision } from '../memory/user-profile-history.js'
-import { USER_PROFILE_DEBOUNCE_MS } from '../memory/user-profile-renderer.js'
+
 import {
   AgentMemoryStore,
   parseAgentMemoryMarkdownBundle,
@@ -61,12 +62,7 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
     deps.userProfile?.syncStructuredPreferences()
     broadcast({ kind: 'memories_changed' })
   })
-  const profileView = () =>
-    deps.userProfile?.view() ??
-    readUserProfileView(db, Date.now(), {
-      running: false,
-      debounceMs: USER_PROFILE_DEBOUNCE_MS
-    })
+  const profileView = () => deps.userProfile?.view() ?? fallbackProfile(db)
   const sharing = new MemorySharing(db, store)
   const candidates = deps.observations ?? new CandidateObservations(db, store, learning)
   function execute(
@@ -281,7 +277,13 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
         (a, b) => (b?.expiresAt ?? 0) - (a?.expiresAt ?? 0)
       )[0] ?? null
   )
-  manage('GET', 'profile', () => profileView())
+  const ownerView = () => applyChoices(db, profileView())
+  manage('GET', 'profile', ownerView)
+  manage('POST', 'profile/visibility', (_c, _a, body) => {
+    chooseVisibility(db, ownerView(), body)
+    broadcast({ kind: 'memories_changed' })
+    return { status: 'updated' }
+  })
   manage('GET', 'profile/history', () => deps.userProfile?.history() ?? readUserProfileHistory(db))
   manage('GET', 'profile/history/:revision', (c) => {
     const revision = Number(c.req.param('revision'))
@@ -290,7 +292,9 @@ export function registerMemoryRoutes(app: Hono, deps: Deps) {
     if (!result) throw new MemoryError('not_found')
     return result
   })
-  manage('POST', 'profile/refresh', () => deps.userProfile?.refreshNow() ?? profileView())
+  manage('POST', 'profile/refresh', () =>
+    applyChoices(db, deps.userProfile?.refreshNow() ?? profileView())
+  )
   manage('POST', 'profile/undo', (_c, _a, b) => profile.undo(b))
   manage('POST', 'memories/undo', (_c, _a, b) => learning.undo(b))
   for (const prefix of ['memories', 'agents/:agentId/memories']) {

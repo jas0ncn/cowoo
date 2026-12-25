@@ -1984,7 +1984,7 @@
     "about": "ほかに伝えておきたいことは？",
     "suggestion": "端末のアカウント名から推測しました。変更や削除ができます。",
     "aboutHint": "任意。役割や目標、気にかけてほしいことなど…",
-    "private": "この情報は Woo にのみ渡されます。設定でいつでも変更できます。",
+    "private": "呼び名と仕事の好みは初期設定でチームに共有されます。自己紹介は Woo のみが閲覧できます。プロフィールで共有範囲を変更できます。",
     "preferences": "あなたの好み",
     "loadError": "設定を読み込めませんでした。",
     "saveError": "保存できませんでした。認証情報を含めずに入力してください。",
@@ -2019,6 +2019,24 @@
     "directHint": "短く簡潔に",
     "playful": "楽しく",
     "playfulHint": "ユーモアを少し"
+  },
+  "habits": {
+    "woo": "Woo のみ",
+    "lead": "Woo と各リード",
+    "team": "全プロジェクトのメンバー",
+    "shared": "チームとの進め方",
+    "pending": "Woo が気づいたこと",
+    "confirm": "確認して共有範囲を選択",
+    "project": "このプロジェクトのみ",
+    "basis": "{{projects}} 件のプロジェクト · {{observations}} 回の観察",
+    "suppress": "この習慣を忘れ、今後は自動学習しませんか？会話は残ります。",
+    "small_commits": "コミットを依頼されたらレビューしやすい単位に分ける。",
+    "verify_changes": "作業後に検証して結果を簡潔に報告する。",
+    "plan_first": "重要な設計は先に相談する。",
+    "show_preview": "画面の試作を早めに見せる。",
+    "brief_updates": "進捗は簡潔に伝える。",
+    "detailed_updates": "進捗と判断の理由を詳しく伝える。",
+    "report_blockers": "問題と次の一手を早めに伝える。"
   },
   "recall": {
     "workingPreference": "Woo が参考にする仕事の好みとして登録",

@@ -1984,7 +1984,7 @@
     "about": "Ada hal lain yang perlu saya tahu?",
     "suggestion": "Saran dari akun lokal. Ubah atau kosongkan jika mau.",
     "aboutHint": "Opsional. Peran, tujuan, atau hal penting lainnya…",
-    "private": "Hanya Woo yang menerima preferensi ini. Ubah kapan saja di Pengaturan.",
+    "private": "Tim dapat melihat nama dan preferensi kerja secara default. Hanya Woo yang melihat perkenalanmu. Atur di Profil.",
     "preferences": "Preferensi Anda",
     "loadError": "Gagal memuat pengaturan.",
     "saveError": "Gagal menyimpan. Periksa isian dan hapus kredensial.",
@@ -2019,6 +2019,24 @@
     "directHint": "Singkat dan jelas",
     "playful": "Ceria",
     "playfulHint": "Sedikit humor"
+  },
+  "habits": {
+    "woo": "Hanya Woo",
+    "lead": "Woo dan pemimpin proyek",
+    "team": "Semua proyek",
+    "shared": "Cara tim bekerja denganmu",
+    "pending": "Temuan Woo",
+    "confirm": "Konfirmasi dan pilih akses",
+    "project": "Proyek ini saja",
+    "basis": "{{projects}} proyek · {{observations}} pengamatan",
+    "suppress": "Lupakan kebiasaan ini dan hentikan pembelajaran otomatisnya? Percakapan tetap tersimpan.",
+    "small_commits": "Pisahkan commit yang diminta agar mudah ditinjau.",
+    "verify_changes": "Verifikasi pekerjaan dan rangkum hasilnya.",
+    "plan_first": "Diskusikan keputusan desain penting terlebih dahulu.",
+    "show_preview": "Tampilkan pratinjau awal.",
+    "brief_updates": "Beri kabar singkat.",
+    "detailed_updates": "Jelaskan progres dan pertimbangan secara terperinci.",
+    "report_blockers": "Segera laporkan hambatan dan langkah berikutnya."
   },
   "recall": {
     "workingPreference": "Tandai sebagai preferensi kerja untuk Woo",

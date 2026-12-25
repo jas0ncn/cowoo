@@ -308,7 +308,7 @@ export function readUserProfileView(
 ): UserProfileView {
   const row = readUserProfileRow(db)
   const effective = readEffectiveUserProfile(db, now)
-  const manifest = effective?.manifest ?? parseUserProfileManifest(row.manifestJson)
+  const manifest = effective?.manifest ?? EMPTY_USER_PROFILE_MANIFEST
   const preferences = wooPreferences(db)
   return UserProfileViewSchema.parse({
     markdown: effective?.markdown ?? '',

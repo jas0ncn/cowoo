@@ -549,3 +549,31 @@ it('binds observations to local work requests without exposing prior evidence', 
   expect(rows[0]).toMatchObject({ message_id: 'user', agent_id: 'local' })
   expect(JSON.stringify(rows)).not.toContain('I prefer')
 })
+
+it('restricts profile decisions to the owner and honors permanent habit dismissal', async () => {
+  const path = 'owner/profile/visibility'
+  const input = { operationId: 'owner', subject: 'settings', visibility: 'lead', revision: 0 }
+  const member = token(agent)
+  await api(member, path, input, 403)
+  await api(master, path, input)
+  expect((await api(master, 'owner/profile')).settingsVisibility).toBe('lead')
+  await api(master, path, { ...input, revision: 1 }, 409)
+  f.db
+    .prepare("UPDATE messages SET content='I prefer small commits',created_at=? WHERE id='user'")
+    .run(Date.now() - 10)
+  f.db.prepare("UPDATE messages SET created_at=? WHERE id='response'").run(Date.now())
+  const observe = () => api(member, 'memories/observe-user', { habit: 'small_commits' })
+  await observe()
+  const profile = () => api(master, 'owner/profile')
+  expect((await profile()).habits[0]).toMatchObject({
+    visibility: 'woo',
+    confirmed: false,
+    evidence: [{ messageId: 'user' }]
+  })
+  const habit = { ...input, subject: 'habit:small_commits', visibility: 'team' }
+  await api(master, path, habit)
+  expect((await profile()).habits[0]).toMatchObject({ visibility: 'team', confirmed: true })
+  await api(master, path, { ...habit, visibility: 'forgotten' })
+  await observe()
+  expect((await profile()).habits).toEqual([])
+})

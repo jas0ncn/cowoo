@@ -1984,7 +1984,7 @@
     "about": "Anything else I should know?",
     "suggestion": "Suggested from your local account. Edit it or leave it blank.",
     "aboutHint": "Optional — your role, goals or things to keep in mind…",
-    "private": "Only Woo receives these preferences. Edit them anytime in Settings.",
+    "private": "Your team sees your preferred name and work settings by default. Only Woo sees your introduction. Change visibility in Profile.",
     "preferences": "Your preferences",
     "loadError": "Could not load your settings.",
     "saveError": "Could not save. Check your entries and remove any credentials.",
@@ -2019,6 +2019,24 @@
     "directHint": "Keep it brief",
     "playful": "Playful",
     "playfulHint": "Add a little humor"
+  },
+  "habits": {
+    "woo": "Only Woo",
+    "lead": "Woo and Leads",
+    "team": "All projects",
+    "shared": "How we work together",
+    "pending": "What Woo noticed",
+    "confirm": "Confirm and choose who can see this",
+    "project": "This project",
+    "basis": "Projects {{projects}} · Observations {{observations}}",
+    "suppress": "Forget this habit and stop learning it automatically? Chats will remain.",
+    "small_commits": "Split requested commits into small, reviewable changes.",
+    "verify_changes": "Verify the work and summarize the checks.",
+    "plan_first": "Discuss important design choices first.",
+    "show_preview": "Show an early preview for visual work.",
+    "brief_updates": "Keep updates brief.",
+    "detailed_updates": "Explain progress and tradeoffs in detail.",
+    "report_blockers": "Flag blockers promptly with a next step."
   },
   "recall": {
     "workingPreference": "Mark as a work preference for Woo",

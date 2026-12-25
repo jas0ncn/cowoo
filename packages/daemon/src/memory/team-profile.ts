@@ -1,23 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { UserProfileItem } from '@cowoo/shared'
+import { profileChoice, itemSubject } from './profile-choices.js'
 import { workHabits, habits } from './work-habits.js'
 import { wooPreferences } from '../woo/woo-preferences.js'
 import { validProject, validAgent } from './memory-reader.js'
 import { estimateMemoryTokens } from './memory-context-types.js'
-import { hashText } from './user-profile-renderer.js'
+
 import { readEffectiveUserProfile } from './user-profile-store.js'
 
-// Consent applies to exactly the approved text and source content.
-export function itemSubject(item: UserProfileItem) {
-  return (
-    'item:' +
-    hashText(JSON.stringify([item.text, item.sources.map((s) => [s.id, s.hash]).toSorted()]))
-  )
-}
-export function profileChoice(db: DatabaseSync, subject: string) {
-  return db.prepare('SELECT visibility FROM profile_choices WHERE subject=?').get(subject)
-    ?.visibility
-}
 export function teamProfile(db: DatabaseSync, project: string, agent: string, now: number) {
   if (!validProject(db, project) || !validAgent(db, agent, project)) return null
   const lead =
