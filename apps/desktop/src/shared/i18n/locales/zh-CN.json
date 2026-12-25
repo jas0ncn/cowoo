@@ -2037,7 +2037,9 @@
     "brief_updates": "简短汇报进度。",
     "detailed_updates": "详细说明进展和取舍。",
     "report_blockers": "遇到阻碍及时告知，并建议下一步。",
-    "add": "添加私人记忆"
+    "add": "添加私人记忆",
+    "check": "我理解得对吗？",
+    "waiting": "要回顾过去的工作，请选择 Claude Code、Codex、OpenCode 或 Pi。"
   },
   "recall": {
     "workingPreference": "标记为工作偏好，让 Woo 参考",

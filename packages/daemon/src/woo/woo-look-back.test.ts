@@ -78,8 +78,13 @@ it('uses only related visible owner messages and retries without activating infe
   const run = vi
     .fn()
     .mockRejectedValueOnce(Error('interrupted'))
-    .mockResolvedValueOnce({ threads: [0, 1, 2, 3, 4], notes: [] })
-    .mockResolvedValueOnce({ patterns: [{ text: 'I prefer short reviews', sources: [0, 1, 2] }] })
+    .mockResolvedValueOnce({ threads: [0, 1, 2, 3, 4, 99], notes: [42] })
+    .mockResolvedValueOnce({
+      patterns: [
+        { text: 'Do not retain this invalid inference', sources: [0, 1, 2, 99] },
+        { text: 'I prefer short reviews', sources: [0, 1, 2] }
+      ]
+    })
   const job = new WooLookBack(
     db,
     store,
@@ -178,6 +183,15 @@ it('resumes interrupted reviews once and ignores late results after shutdown', a
   await vi.waitFor(() => expect(first).toHaveBeenCalledOnce())
   job.stop()
   const run = vi.fn(async () => ({ notes: [], threads: [] }))
+  const pending = new WooLookBack(
+    f.db,
+    f.store,
+    roles,
+    () => undefined,
+    () => {}
+  )
+  pending.start()
+  expect(pending.status()).toBe('pending')
   const resumed = new WooLookBack(
     f.db,
     f.store,
@@ -258,12 +272,20 @@ it('skips disabled engines and aborts/closes the adapter stream on early interru
         autoApprove: true
       })
     }
+    expect(
+      reviewModel(
+        { engineSettingsStore: enabledStore as never },
+        { engine: 'antigravity', model: null, permissionMode: 'ask', reasoning: null }
+      )
+    ).toBeUndefined()
     const run = reviewModel(
       { engineSettingsStore: enabledStore as never },
       { engine: 'claude', model: null, permissionMode: 'ask', reasoning: null }
     )
     expect(run).toBeDefined()
     await expect(run!('review', new AbortController().signal)).rejects.toThrow('Review interrupted')
+    expect(spy.mock.calls[0]![0].inferenceOnly).toBe(true)
+    expect(spy.mock.calls[0]![0].extraArgs).toBeUndefined()
     expect(sawAbort).toBe(true)
     expect(streamClosed).toBe(true)
   } finally {

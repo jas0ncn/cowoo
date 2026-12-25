@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import {
   agentEngine,
   createEngineAdapters,
-  splitCliArgs,
   type EngineNodeExecutableResolver
 } from '@cowoo/agent-engine'
 import {
@@ -34,11 +33,10 @@ function createReviewModel(
   options: {
     readonly systemContext: string
     readonly maxOutputChars: number
-    readonly inferenceOnly?: boolean
   }
 ): ReviewModel | undefined {
   const { engine, model, reasoning } = settings
-  if (!engine) return
+  if (!engine || !['claude', 'codex', 'pi', 'opencode'].includes(engine)) return
   const cli = deps.engineSettingsStore.get(engine)
   if (!cli?.enabled) return
   const adapter = createEngineAdapters({ resolveNodeExecutable: deps.resolveNodeExecutable })[
@@ -56,7 +54,7 @@ function createReviewModel(
       let output = ''
       let complete = false
       const stream = adapter.runTurn({
-        inferenceOnly: options.inferenceOnly,
+        inferenceOnly: true,
         turnKey: 'woo-review:' + randomUUID(),
         cwd,
         engine,
@@ -67,10 +65,7 @@ function createReviewModel(
         permissionMode: 'ask',
         systemContext: options.systemContext,
         executableOverride: configuredEngineExecutable(cli),
-        env: cli?.env,
-        extraArgs:
-          !options.inferenceOnly && cli?.extraArgs ? splitCliArgs(cli.extraArgs) : undefined,
-        ...(!options.inferenceOnly && engine === 'pi' ? { nativeSessionDirectory: cwd } : {})
+        env: cli.env
       })
       iterator = stream[Symbol.asyncIterator]()
       while (true) {
@@ -122,9 +117,7 @@ export function profileReviewModel(
   deps: ReviewEngineDeps,
   settings: WooSettings
 ): ReviewModel | undefined {
-  if (!settings.engine || !['claude', 'codex', 'pi', 'opencode'].includes(settings.engine)) return
   return createReviewModel(deps, settings, {
-    inferenceOnly: true,
     systemContext: PROFILE_MODEL_SYSTEM,
     maxOutputChars: 16000
   })

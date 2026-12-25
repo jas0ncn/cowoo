@@ -2037,7 +2037,9 @@
     "brief_updates": "Keep updates brief.",
     "detailed_updates": "Explain progress and tradeoffs in detail.",
     "report_blockers": "Flag blockers promptly with a next step.",
-    "add": "Add a private memory"
+    "add": "Add a private memory",
+    "check": "Did I get this right?",
+    "waiting": "To review past work, choose Claude Code, Codex, OpenCode or Pi."
   },
   "recall": {
     "workingPreference": "Mark as a work preference for Woo",

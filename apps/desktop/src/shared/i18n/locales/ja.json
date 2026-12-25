@@ -2037,7 +2037,9 @@
     "brief_updates": "進捗は簡潔に伝える。",
     "detailed_updates": "進捗と判断の理由を詳しく伝える。",
     "report_blockers": "問題と次の一手を早めに伝える。",
-    "add": "個人用の記憶を追加"
+    "add": "個人用の記憶を追加",
+    "check": "この理解で合っていますか？",
+    "waiting": "過去の作業を振り返るには Claude Code、Codex、OpenCode、Pi のいずれかを選んでください。"
   },
   "recall": {
     "workingPreference": "Woo が参考にする仕事の好みとして登録",

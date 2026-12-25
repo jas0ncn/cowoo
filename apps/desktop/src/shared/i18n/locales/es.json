@@ -2054,7 +2054,9 @@
     "brief_updates": "Dar informes breves.",
     "detailed_updates": "Explicar el progreso y las alternativas en detalle.",
     "report_blockers": "Comunicar los bloqueos y sugerir el siguiente paso.",
-    "add": "Añadir un recuerdo privado"
+    "add": "Añadir un recuerdo privado",
+    "check": "¿Lo entendí bien?",
+    "waiting": "Para revisar el trabajo anterior, elige Claude Code, Codex, OpenCode o Pi."
   },
   "recall": {
     "workingPreference": "Marcar como preferencia de trabajo para Woo",

@@ -2037,7 +2037,9 @@
     "brief_updates": "진행 상황을 간단히 보고합니다.",
     "detailed_updates": "진행 상황과 선택 이유를 자세히 설명합니다.",
     "report_blockers": "문제와 다음 단계를 바로 알립니다.",
-    "add": "개인 기억 추가"
+    "add": "개인 기억 추가",
+    "check": "제가 제대로 이해했나요?",
+    "waiting": "이전 작업을 검토하려면 Claude Code, Codex, OpenCode 또는 Pi를 선택하세요."
   },
   "recall": {
     "workingPreference": "Woo가 참고할 업무 선호로 표시",

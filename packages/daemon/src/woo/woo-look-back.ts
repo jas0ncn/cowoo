@@ -66,7 +66,10 @@ export class WooLookBack {
       this.setStatus('failed')
       return
     }
-    if (!run) return
+    if (!run) {
+      if (status === 'running') this.setStatus('pending')
+      return
+    }
     const controller = (this.controller = new AbortController())
     this.setStatus('running')
     setImmediate(() => {
@@ -92,7 +95,7 @@ export class WooLookBack {
     this.stopped = true
     this.controller?.abort()
   }
-  private setStatus(status: 'running' | 'failed') {
+  private setStatus(status: 'pending' | 'running' | 'failed') {
     this.db.prepare('UPDATE woo_preferences SET look_back_state=? WHERE id=1').run(status)
     this.changed()
   }
@@ -120,7 +123,11 @@ export class WooLookBack {
           )
         : { threads: [], notes: [] }
     signal.throwIfAborted()
-    const ids = [...new Set(selected.threads)].map((i) => String(threads[i]!.id))
+    if (epoch !== this.store.epoch()) throw Error('Memory changed during review')
+    const ids = [...new Set(selected.threads)].flatMap((i) =>
+      threads[i] ? [String(threads[i].id)] : []
+    )
+    if (selected.threads.length && !ids.length) throw Error('Invalid thread selection')
     const messages = ids.flatMap((id) => evidenceFor(this.db, id))
     const scenes = messages.map(({ text, evidence }) => ({
       text,
@@ -147,11 +154,13 @@ export class WooLookBack {
       this.db.exec('DELETE FROM woo_look_back_sources')
       const save = this.db.prepare('INSERT INTO woo_look_back_sources VALUES (?,?)')
       for (const i of new Set(selected.notes)) {
-        const note = notes[i]!
+        const note = notes[i]
+        if (!note) continue
         save.run(note.id!, note.revision!)
       }
       for (const { text, sources } of patterns) {
         if (!safeText(text) || temporary(text) || profileIntent(text)) continue
+        if (sources.some((i) => !messages[i])) continue
         const evidence = [...new Set(sources)].map((i) => messages[i]!.evidence)
         if (new Set(evidence.map((e) => e.scene)).size < 3) continue
         const key = ownerFactKey(text)
