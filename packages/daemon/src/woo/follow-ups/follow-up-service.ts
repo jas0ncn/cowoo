@@ -100,10 +100,22 @@ export class FollowUpService {
         (items) => {
           for (const due of items) {
             const item = deps.followUps.get(due.id)
-            if (item.revision !== due.revision || item.status === 'paused') continue
+            if (item.status !== 'active' && item.status !== 'waiting') continue
+            const edited = item.revision !== due.revision
+            // A concurrent metadata edit must neither replay this alert nor lose the next check.
+            if (
+              edited &&
+              ((item.snoozedUntil ?? item.nextCheckAt) !== due.dueAt ||
+                item.dueAt !== due.deadline ||
+                item.projectId !== due.projectId ||
+                item.threadId !== due.threadId ||
+                item.agentId !== due.agentId ||
+                item.dispatchId !== due.dispatchId)
+            )
+              continue
             deps.followUps.change(item.id, item.revision, 'reviewed', (plan) => {
               plan.snoozedUntil = null
-              plan.lastCheckAt = this.now()
+              if (!edited) plan.lastCheckAt = this.now()
               plan.nextCheckAt = this.now() + 86400000
               return 'Scheduled the next review.'
             })

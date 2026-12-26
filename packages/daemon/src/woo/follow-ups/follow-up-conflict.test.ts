@@ -178,6 +178,12 @@ describe('C11 end-to-end regressions (simulated engine, isolated data)', () => {
     t.clock.t = Date.parse('2026-03-02T15:00:00Z')
     expect(await t.service.patrol.tick()).toBeNull()
     expect(t.prompts).toHaveLength(1)
+    t.setModel(noModelAction)
+    t.clock.t += 86400000
+    expect((await t.service.patrol.tick())?.outcome).toBe('completed')
+    expect(JSON.parse(t.prompts[1]!.split('\n\n').at(-1)!).dueItems).toMatchObject([
+      { description: 'Owner decided Thursday' }
+    ])
     t.database.close()
   })
 })

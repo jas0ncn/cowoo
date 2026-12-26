@@ -109,6 +109,8 @@ it('keeps checks beyond the first hundred reachable and retires obsolete receipt
     const read = createFollowUpsReader(store)
     const first = await read()
     expect(first).toHaveLength(100)
+    const waiting = Object.fromEntries(first.map((i) => [i.id, 900]))
+    expect((await read({}, waiting))[0]?.id).toBe(items[100]!.id)
     const handled = Object.fromEntries(first.map((i) => [i.dueKey, 400]))
     expect((await read(handled)).map((i) => i.id)).toEqual([items[100]!.id])
     const changed = items[0]!
@@ -116,6 +118,31 @@ it('keeps checks beyond the first hundred reachable and retires obsolete receipt
     const retained = retainScheduledChecks(store, handled)
     expect(Object.keys(retained)).toHaveLength(99)
     expect((await read(retained)).map((i) => i.id)).toEqual([items[100]!.id, changed.id])
+  } finally {
+    database.close()
+  }
+})
+
+it('keeps an edit at the same wake time visible after an older patrol finishes', async () => {
+  const database = new CowooDatabase(':memory:')
+  try {
+    const store = new PlanStore(database.db, () => 100)
+    const item = store.create(
+      WooPlanCreate.parse({
+        kind: 'follow_up',
+        title: 'Test',
+        operationKey: 'same-time',
+        nextCheckAt: 100
+      }),
+      'owner',
+      null
+    )
+    const read = createFollowUpsReader(store)
+    const [snapshot] = await read()
+    store.edit({ id: item.id, revision: 1, changes: { description: 'New acceptance criteria' } })
+    const receipts = { [snapshot!.dueKey]: 101 }
+    expect(retainScheduledChecks(store, receipts)).toEqual({})
+    expect(await read(receipts)).toMatchObject([{ id: item.id, revision: 2, dueAt: 100 }])
   } finally {
     database.close()
   }
