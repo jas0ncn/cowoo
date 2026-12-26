@@ -1,8 +1,7 @@
-import { WooSidebar, type WooPanel } from './WooSidebar'
+import { WooSidebar, wooPanels, type WooPanel } from './WooSidebar'
 import { usePlans } from './planner/plan-client'
-import { CalendarCheck2 } from 'lucide-react'
 import { WOO_THREAD_ID, type WooSettings } from '@cowoo/shared'
-import { ContactRound, PanelLeft, Settings2 } from 'lucide-react'
+import { PanelLeft, Settings2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InteractionBannerDock } from '@/components/thread/InteractionBannerDock'
@@ -31,7 +30,6 @@ export function WooWorkspace() {
   const [panel, setPanel] = useState<WooPanel>(null)
   const [focus, focusMemory] = useState<{ id: string }>()
 
-  const today = usePlans((s) => s.today?.items.length ?? 0)
   const count = usePlans((s) => s.items.length)
   const unread = usePlans((s) => s.unread.length)
   const empty = useThreadMessagesStore((s) => s.messagesByThread[WOO_THREAD_ID]?.length === 0)
@@ -92,45 +90,36 @@ export function WooWorkspace() {
             <WooAvatar className="titlebar-no-drag size-6" />
             <span className="truncate text-[13px] font-medium">{t('woo.name', 'Woo')}</span>
           </div>
-          <div className="titlebar-no-drag flex items-center gap-1">
-            {!panel && (
-              <>
+          <div className="titlebar-no-drag flex min-w-0 items-center gap-1">
+            {!panel &&
+              wooPanels.map(([value, Icon, label, iconColor]) => (
                 <Button
+                  key={value}
                   variant="ghost"
                   size="sm"
-                  aria-label={t('woo.followUps', 'Follow-ups')}
-                  title={t('woo.followUps')}
+                  className="min-w-7 shrink gap-1 px-1.5 @sm:px-2"
+                  aria-label={t(label)}
+                  title={t(label)}
                   aria-controls="woo-sidebar"
-                  onClick={() => setPanel(today && !unread ? 'today' : 'plans')}
-                >
-                  <CalendarCheck2 />
-                  <span className="hidden @sm:inline">{t('woo.followUps', 'Follow-ups')}</span>
-                  {unread > 0 ? (
-                    <span className="size-1.5 rounded-full bg-amber-400" />
-                  ) : (
-                    count > 0 && (
-                      <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums">
-                        {count}
-                      </span>
-                    )
-                  )}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-controls="woo-sidebar"
-                  title={t('woo.aboutMe')}
-                  aria-label={t('woo.aboutMe')}
                   onClick={() => {
                     focusMemory(undefined)
-                    setPanel('about')
+                    setPanel(value)
                   }}
                 >
-                  <ContactRound />
-                  <span className="hidden @sm:inline">{t('woo.aboutMe')}</span>
+                  <Icon className={iconColor} />
+                  <span className="hidden max-w-28 truncate @sm:inline">{t(label)}</span>
+                  {value === 'plans' &&
+                    (unread > 0 ? (
+                      <span className="size-1.5 rounded-full bg-amber-400" />
+                    ) : (
+                      count > 0 && (
+                        <span className="hidden rounded-full bg-muted px-1.5 text-[11px] tabular-nums @sm:inline">
+                          {count}
+                        </span>
+                      )
+                    ))}
                 </Button>
-              </>
-            )}
+              ))}
             <Button
               variant="ghost"
               size="icon-sm"

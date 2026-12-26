@@ -5,14 +5,19 @@ import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { RightSidebarHandle } from '@/app-shell/RightSidebarHandle'
 import { MIN_RIGHT_WIDTH, useSidebarResize } from '@/app-shell/use-sidebar-resize'
-import { cn } from '@/lib/class-names'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { WooAbout } from './WooAbout'
 import { Button } from '../ui/button'
 import { PlanPanel } from './planner/PlanPanel'
 import { usePlans } from './planner/plan-client'
 
-export type WooPanel = 'today' | 'plans' | 'about' | null
+export const wooPanels = [
+  ['today', Sun, 'wooPlan.today', 'text-orange-600 dark:text-amber-400'],
+  ['plans', CalendarCheck2, 'woo.followUps', 'text-blue-600 dark:text-blue-400'],
+  ['about', ContactRound, 'woo.aboutMe', 'text-violet-600 dark:text-violet-400']
+] as const
+
+export type WooPanel = (typeof wooPanels)[number][0] | null
 
 export function WooSidebar({
   panel,
@@ -60,32 +65,17 @@ export function WooSidebar({
                 aria-label={t('sidebar.tools')}
                 className="flex min-w-0 flex-1 items-center gap-1"
               >
-                {(
-                  [
-                    ['today', Sun, t('wooPlan.today'), 'text-orange-600 dark:text-amber-400'],
-                    [
-                      'plans',
-                      CalendarCheck2,
-                      t('woo.followUps'),
-                      'text-blue-600 dark:text-blue-400'
-                    ],
-                    [
-                      'about',
-                      ContactRound,
-                      t('woo.aboutMe'),
-                      'text-violet-600 dark:text-violet-400'
-                    ]
-                  ] as const
-                ).map(([value, Icon, label, iconColor]) => (
+                {wooPanels.map(([value, Icon, label, iconColor]) => (
                   <Tabs.Trigger key={value} value={value} asChild autoFocus={panel === value}>
                     <Button
                       variant="ghost"
                       size="sm"
-                      title={label}
+                      title={t(label)}
+                      aria-label={t(label)}
                       className="titlebar-no-drag min-w-0 shrink gap-1 px-2 text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
                     >
-                      <Icon className={cn('hidden @[370px]:block', iconColor)} />
-                      <span className="truncate">{label}</span>
+                      <Icon className={iconColor} />
+                      <span className="hidden truncate @[280px]:inline">{t(label)}</span>
                       {value === 'plans' && unread > 0 && (
                         <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
                       )}
