@@ -18,3 +18,8 @@ export const WooSettingsSchema = z.strictObject({
   feishuOwner: WooDirectOwnerSchema.nullable().optional()
 })
 export type WooSettings = z.infer<typeof WooSettingsSchema>
+
+// Review, profile distillation and letters require tool-free inference.
+export function supportsWooReview(engine: WooSettings['engine']) {
+  return engine === 'claude' || engine === 'codex' || engine === 'pi' || engine === 'opencode'
+}

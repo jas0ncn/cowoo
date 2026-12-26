@@ -2021,6 +2021,7 @@
     "playfulHint": "Sedikit humor"
   },
   "habits": {
+    "reviewEngine": "Mesin ini bisa digunakan untuk mengobrol. Untuk meninjau pekerjaan sebelumnya dan memperbarui profil Anda, pilih Claude Code, Codex, OpenCode, atau Pi.",
     "woo": "Hanya Woo",
     "lead": "Woo dan pemimpin proyek",
     "team": "Semua proyek",

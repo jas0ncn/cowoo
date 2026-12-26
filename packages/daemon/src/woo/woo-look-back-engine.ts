@@ -9,6 +9,7 @@ import {
 } from '@cowoo/agent-engine'
 import {
   configuredEngineExecutable,
+  supportsWooReview,
   type EngineKind,
   type UnifiedAgentEvent,
   type WooSettings
@@ -36,7 +37,7 @@ function createReviewModel(
   }
 ): ReviewModel | undefined {
   const { engine, model, reasoning } = settings
-  if (!engine || !['claude', 'codex', 'pi', 'opencode'].includes(engine)) return
+  if (!engine || !supportsWooReview(engine)) return
   const cli = deps.engineSettingsStore.get(engine)
   if (!cli?.enabled) return
   const adapter = createEngineAdapters({ resolveNodeExecutable: deps.resolveNodeExecutable })[

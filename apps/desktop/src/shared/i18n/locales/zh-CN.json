@@ -2021,6 +2021,7 @@
     "playfulHint": "偶尔开个玩笑"
   },
   "habits": {
+    "reviewEngine": "当前引擎可以聊天。要让 Woo 回顾过去的工作、更新对你的了解，请选择 Claude Code、Codex、OpenCode 或 Pi。",
     "woo": "仅 Woo",
     "lead": "Woo 和各项目 Lead",
     "team": "所有项目成员",

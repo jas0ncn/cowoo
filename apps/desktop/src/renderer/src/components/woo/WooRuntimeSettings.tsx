@@ -1,6 +1,11 @@
 import { enabledEngines, wooEngineDefaults } from './onboarding/woo-models'
 import { WooModelTiers } from './onboarding/WooEnginePicker'
-import { agentPermissionModes, defaultAgentPermission, type WooSettings } from '@cowoo/shared'
+import {
+  supportsWooReview,
+  agentPermissionModes,
+  defaultAgentPermission,
+  type WooSettings
+} from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 import { AgentRuntimeFields } from '@/components/agents/AgentRuntimeFields'
 import { modelReasoningControl } from '@/components/agents/model-reasoning'
@@ -65,6 +70,11 @@ export function WooRuntimeSettings({
               mode: t(`permissions.${defaultPermission}`),
               defaultValue: 'Engine default ({{mode}})'
             })}
+          </p>
+        )}
+        {engine && !unavailable && !supportsWooReview(engine) && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {t('habits.reviewEngine')}
           </p>
         )}
         {unavailable && (

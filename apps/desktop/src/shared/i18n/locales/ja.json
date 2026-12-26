@@ -2021,6 +2021,7 @@
     "playfulHint": "ユーモアを少し"
   },
   "habits": {
+    "reviewEngine": "このエンジンでチャットできます。過去の作業を振り返り、プロフィールを更新するには、Claude Code、Codex、OpenCode、Pi のいずれかを選択してください。",
     "woo": "Woo のみ",
     "lead": "Woo と各リード",
     "team": "全プロジェクトのメンバー",

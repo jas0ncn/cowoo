@@ -36,7 +36,7 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
   const cliSettings = useEngineSettingsStore((s) => s.engineSettings)
   const catalogs = useEngineSettingsStore((s) => s.modelCatalogs)
   const engines = enabledEngines(probes, cliSettings)
-  const runtime = chooseWooRuntime(selection, saved, engines, catalogs)
+  const runtime = chooseWooRuntime(selection, saved, engines, catalogs, profile?.lookBack !== false)
   const intro = step < 0
   const fields = preferencePages[step]
   const last = step === preferencePages.length
@@ -176,7 +176,11 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
                 />
               )}
               {last && profile.lookBack === null && (
-                <WooLookBackChoice checked={lookBack} onChange={setLookBack} />
+                <WooLookBackChoice
+                  engine={runtime?.engine}
+                  checked={lookBack}
+                  onChange={setLookBack}
+                />
               )}
             </fieldset>
           )}

@@ -2038,6 +2038,7 @@
     "playfulHint": "Con humor"
   },
   "habits": {
+    "reviewEngine": "Puedes chatear con este motor. Para revisar trabajos anteriores y actualizar tu perfil, elige Claude Code, Codex, OpenCode o Pi.",
     "woo": "Solo Woo",
     "lead": "Woo y líderes",
     "team": "Todos los proyectos",

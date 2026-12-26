@@ -48,6 +48,11 @@ it('defaults new Woo engines to full access and preserves explicit permissions o
   const catalogs = { deepseek_harness: catalog }
   const runtime = chooseWooRuntime(undefined, saved, probes, catalogs)!
   expect(runtime).toMatchObject({ engine: 'deepseek_harness', permissionMode: 'full-access' })
+  const preferred = chooseWooRuntime(undefined, saved, probes, catalogs, true)
+  expect(preferred?.engine).toBe('claude')
+  expect(chooseWooRuntime(runtime, saved, probes, catalogs, true)).toBe(runtime)
+  expect(chooseWooRuntime(undefined, runtime, probes, catalogs, true)).toBe(runtime)
+  expect(chooseWooRuntime(undefined, saved, probes.slice(1), catalogs, true)).toEqual(runtime)
   expect(wooEngineDefaults('opencode').permissionMode).toBe('full-access')
   const stale = { ...runtime, model: 'removed', permissionMode: 'ask' as const }
   expect(chooseWooRuntime(undefined, stale, probes, catalogs)).toMatchObject({

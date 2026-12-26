@@ -2021,6 +2021,7 @@
     "playfulHint": "Add a little humor"
   },
   "habits": {
+    "reviewEngine": "You can chat with this engine. To review past work and update your profile, choose Claude Code, Codex, OpenCode or Pi.",
     "woo": "Only Woo",
     "lead": "Woo and Leads",
     "team": "All projects",

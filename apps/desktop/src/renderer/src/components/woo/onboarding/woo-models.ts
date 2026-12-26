@@ -5,7 +5,7 @@ import type {
   EngineProbeStatus,
   AllEngineCliSettings
 } from '@cowoo/shared'
-import { agentPermissionModes } from '@cowoo/shared'
+import { agentPermissionModes, supportsWooReview } from '@cowoo/shared'
 
 type Catalogs = Partial<Record<EngineKind, EngineModelCatalog>>
 export function enabledEngines(probes: EngineProbeStatus[], settings: AllEngineCliSettings) {
@@ -71,12 +71,14 @@ export function chooseWooRuntime(
   selection: WooSettings | undefined,
   saved: WooSettings | undefined,
   engines: EngineProbeStatus[],
-  catalogs: Catalogs
+  catalogs: Catalogs,
+  preferReview = false
 ): WooSettings | undefined {
   if (!saved) return
   if (selection && wooReady(selection, engines, catalogs)) return selection
   if (wooReady(saved, engines, catalogs)) return saved
-  const pick = recommendWoo(engines, catalogs)
+  const compatible = preferReview ? engines.filter((p) => supportsWooReview(p.engine)) : []
+  const pick = recommendWoo(compatible.length ? compatible : engines, catalogs)
   if (pick)
     return {
       ...saved,

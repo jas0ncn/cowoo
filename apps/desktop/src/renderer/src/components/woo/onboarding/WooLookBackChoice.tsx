@@ -1,8 +1,11 @@
+import { supportsWooReview, type EngineKind } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 export function WooLookBackChoice({
+  engine,
   checked,
   onChange
 }: {
+  engine: EngineKind | null | undefined
   checked: boolean
   onChange: (enabled: boolean) => void
 }) {
@@ -15,7 +18,14 @@ export function WooLookBackChoice({
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />
-      {t('wooSetup.lookBack')}
+      <span>
+        {t('wooSetup.lookBack')}
+        {checked && engine && !supportsWooReview(engine) && (
+          <span role="status" className="mt-1 block text-foreground">
+            {t('habits.reviewEngine')}
+          </span>
+        )}
+      </span>
     </label>
   )
 }
