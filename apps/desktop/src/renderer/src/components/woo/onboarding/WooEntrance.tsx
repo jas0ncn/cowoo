@@ -1,21 +1,8 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WooAvatar } from '../WooAvatar'
-import star from '../woo-star.svg'
+import { flyWooStar } from './woo-flight'
 import './woo-entrance.css'
-
-const flight = {
-  dur: '2.1s',
-  calcMode: 'spline',
-  keyTimes: '0;1',
-  keySplines: '0.17 0.6 0.58 1',
-  fill: 'freeze'
-}
-
-function arrivalPath() {
-  const start = -window.innerWidth / 2 - 20
-  return `M ${start} 56 C ${start * 0.62} -96 ${start * 0.28} -48 0 -48 A 118 56 0 0 1 0 64 A 118 56 0 0 1 0 -48`
-}
 
 export function WooEntrance({
   arriving,
@@ -27,36 +14,36 @@ export function WooEntrance({
   question: string
 }) {
   const { t } = useTranslation()
-  // Keep the flight continuous if the window resizes during the introduction.
-  const [path] = useState(arrivalPath)
+  const landing = useRef<HTMLDivElement>(null)
+  const trail = useRef<SVGPathElement>(null)
+  useLayoutEffect(() => {
+    const star = landing.current?.querySelector<HTMLElement>('.woo-star')
+    if (!star || !trail.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return
+    return flyWooStar(trail.current, star)
+  }, [arriving])
   return (
     <div className={arriving ? 'woo-arrival text-center' : 'text-center'}>
       <div className="relative mx-auto flex w-fit items-center justify-center">
         {arriving && (
           <svg
             aria-hidden
-            className="woo-trail pointer-events-none absolute overflow-visible"
+            className="woo-trail pointer-events-none absolute top-[13%] -translate-y-1/2 overflow-visible"
             width="360"
             height="200"
             viewBox="-180 -100 360 200"
           >
             <path
-              d={path}
+              ref={trail}
               fill="none"
               stroke="currentColor"
               strokeWidth="2.5"
               strokeLinecap="round"
-              pathLength="1"
-              strokeDasharray="0.057 1"
-            >
-              <animate {...flight} attributeName="stroke-dashoffset" values="0.057;-0.943" />
-            </path>
-            <image href={star} x="-16" y="-16" width="32" height="32">
-              <animateMotion {...flight} path={path} keyPoints="0;1" />
-            </image>
+              strokeDasharray="0 10000"
+            />
           </svg>
         )}
-        <div className="woo-landing relative flex">
+        <div ref={landing} className="woo-landing relative flex">
           <WooAvatar className={intro ? 'size-32' : 'size-20'} />
         </div>
       </div>
