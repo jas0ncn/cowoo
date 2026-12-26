@@ -61,7 +61,9 @@ async function setup() {
   const service = new FollowUpService({
     db,
     paths,
-    settings: { get: () => ({ dailyReviewEnabled: true, dailyReviewTime: '09:00' }) as never },
+    settings: {
+      get: () => ({ engine: 'claude', dailyReviewEnabled: true, dailyReviewTime: '09:00' }) as never
+    },
     followUps: store,
     storage: new InMemoryFollowUpStateStorage(),
     now: () => clock.t,

@@ -44,7 +44,7 @@ export function createPatrolSettingsReader(
   return async () => {
     const s = store.get()
     return {
-      enabled: s.dailyReviewEnabled,
+      enabled: s.dailyReviewEnabled && Boolean(s.engine),
       ...(s.initiative && { initiative: s.initiative }),
       schedule: dailyTimeToCron(s.dailyReviewTime)
     }

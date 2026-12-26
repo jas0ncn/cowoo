@@ -84,6 +84,7 @@ describe('patrol through the daemon entry (isolated data directory)', () => {
         })
         const failed = await status()
         expect(failed.failure.attempts).toBe(1)
+        expect(prompts).toHaveLength(1)
         expect(failed.lastRun.range).toBeTruthy()
 
         // Move the clock past the backoff, then nudge a reschedule through settings.

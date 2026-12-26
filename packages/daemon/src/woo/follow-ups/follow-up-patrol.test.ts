@@ -92,7 +92,7 @@ describe('FollowUpPatrol', () => {
   })
 
   it('reminds a due item once and not before its reply deadline', async () => {
-    const due = Date.parse('2026-03-02T16:00:00+08:00')
+    const due = local(2026, 3, 2, 16)
     const t = setup({ due })
     await t.patrol.tick()
     expect(await t.patrol.nextWakeAt()).toBeLessThanOrEqual(due)
