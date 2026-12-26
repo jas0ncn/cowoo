@@ -47,14 +47,29 @@ for (const engine of ['claude', 'codex', 'opencode', 'pi'] as const) {
             tone: 'warm'
           })
         )
-        const read = () => service.letter.read(f.db, service.view(), 'zh-CN', Date.now())
+        const view = service.view()
+        view.manifest.sections = [
+          {
+            id: 'preferences',
+            items: [
+              {
+                text: 'Show a prototype before polishing the design.',
+                sources: [{ id: 'preview', revision: 1, hash: 'a'.repeat(64) }],
+                origin: 'explicit',
+                confidence: 1,
+                visibility: 'woo',
+                lastConfirmedAt: null
+              }
+            ]
+          }
+        ]
+        const read = () => service.letter.read(f.db, view, 'zh-CN', Date.now())
         expect(read().composing).toBe(true)
         await vi.waitFor(() => expect(read().composing).toBe(false), {
           timeout: 65000,
           interval: 250
         })
-        expect(read().letter?.portrait).toMatch(/\p{Script=Han}/u)
-        expect(read().letter?.collaboration).toMatch(/\p{Script=Han}/u)
+        expect(read().letter?.opening).toMatch(/\p{Script=Han}/u)
         expect(model).toHaveBeenCalledOnce()
         expect(model.mock.calls[0]![0]).not.toContain('PRIVATE_INTRO')
       } finally {

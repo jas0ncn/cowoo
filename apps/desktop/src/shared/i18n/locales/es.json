@@ -2122,10 +2122,10 @@
     "replace": "Se reemplazarán las entradas coincidentes."
   },
   "letter": {
-    "title": "Cómo te veo",
+    "hello": "¡Qué gusto verte!",
+    "remembered": "Lo que recuerdo",
     "greeting": "{{name}}, ",
     "recent": "En qué estás trabajando",
-    "together": "Cuando trabajamos juntos",
     "discovery": "Algo que he notado",
     "yes": "Así es",
     "no": "No exactamente",
@@ -2134,14 +2134,6 @@
     "writing": "Organizando mis ideas…",
     "correct": "Corrígeme",
     "prompt": "Cuéntame qué te funciona mejor…",
-    "tell": "Decírselo a Woo",
-    "start": "Acabamos de conocernos. Aprenderé de ti mientras trabajamos.",
-    "planner": "Te gusta tener claro el rumbo antes de empezar.",
-    "builder": "Te gusta probar y ajustar sobre la marcha.",
-    "explorer": "Te gusta explorar varias posibilidades antes de elegir.",
-    "summary": "Empezaré por la conclusión y añadiré lo necesario para decidir.",
-    "steps": "Te mostraré los pasos para que sepas por dónde empezar.",
-    "detail": "Te explicaré los motivos y las ventajas de cada opción.",
-    "listen": "Siempre puedes decirme cómo facilitarte el trabajo."
+    "tell": "Decírselo a Woo"
   }
 }

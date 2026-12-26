@@ -2105,10 +2105,10 @@
     "replace": "Entri yang cocok akan diganti."
   },
   "letter": {
-    "title": "Kamu di mataku",
+    "hello": "Senang bertemu denganmu.",
+    "remembered": "Yang kuingat",
     "greeting": "{{name}}, ",
     "recent": "Kesibukan belakangan ini",
-    "together": "Saat kita bekerja sama",
     "discovery": "Yang baru kusadari",
     "yes": "Betul",
     "no": "Kurang tepat",
@@ -2117,14 +2117,6 @@
     "writing": "Merangkum yang kupelajari…",
     "correct": "Koreksi aku",
     "prompt": "Ceritakan cara yang lebih cocok untukmu…",
-    "tell": "Beri tahu Woo",
-    "start": "Kita baru berkenalan. Aku akan mengenalmu sambil bekerja bersama.",
-    "planner": "Kamu suka menentukan arah sebelum mulai.",
-    "builder": "Kamu suka langsung mencoba dan menyesuaikan sambil jalan.",
-    "explorer": "Kamu suka menjajaki beberapa kemungkinan sebelum memilih.",
-    "summary": "Aku akan memberi kesimpulan dulu, lalu detail yang kamu perlukan.",
-    "steps": "Aku akan merinci langkah agar kamu tahu harus mulai dari mana.",
-    "detail": "Aku akan menjelaskan alasan dan konsekuensi tiap pilihan.",
-    "listen": "Kamu bisa memberitahuku cara bekerja yang lebih nyaman."
+    "tell": "Beri tahu Woo"
   }
 }

@@ -27,7 +27,7 @@ export function WooAbout({ focus }: { focus?: { id: string } }) {
         onClick={() => show(false)}
       >
         <ArrowLeft />
-        {t('letter.title')}
+        {t('woo.aboutMe')}
       </Button>
       <MemoryPanel focus={focus} />
     </>
@@ -42,17 +42,21 @@ function Letter({ manage }: { manage: () => void }) {
     refresh
   )
   const prefs = profile?.preferences
-  const summary = profile?.manifest.sections.flatMap((section) => section.items)[0]?.text
-  const portrait = data?.letter?.portrait || summary || t('letter.' + (prefs?.workStyle ?? 'start'))
-  const collaboration =
-    data?.letter?.collaboration || t('letter.' + (prefs?.replyFormat ?? 'listen'))
+  const memories = [
+    ...new Set([
+      ...(profile?.manifest.sections.flatMap((section) => section.items.map((item) => item.text)) ??
+        []),
+      ...(profile?.habits
+        .filter((habit) => habit.confirmed && !habit.projectId)
+        .map((habit) => t('habits.' + habit.habit)) ?? [])
+    ])
+  ].slice(0, 5)
   const busy = data?.composing || profile?.running
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-1 text-[13px] leading-6 [overflow-wrap:anywhere]">
         <header className="flex flex-col items-center gap-2 pt-4 pb-4">
           <WooAvatar className="size-16" activity={busy ? 'thinking' : 'idle'} />
-          <h2 className="text-base font-semibold">{t('letter.title')}</h2>
         </header>
         {error ? (
           <p role="alert">{t('recall.failed')}</p>
@@ -60,9 +64,10 @@ function Letter({ manage }: { manage: () => void }) {
           <p role="status">{t('common.loading')}</p>
         ) : (
           <>
-            <Passage profile={profile} heading={t('letter.title')} intro>
-              {(prefs?.name ? t('letter.greeting', { name: prefs.name }) : '') + portrait}
-            </Passage>
+            <p className="text-center">
+              {prefs?.name && t('letter.greeting', { name: prefs.name })}
+              {data?.letter?.opening || t('letter.hello')}
+            </p>
             {!!data?.recent.length && (
               <section className="mt-5">
                 <h3 className="mb-1 font-semibold">{t('letter.recent')}</h3>
@@ -82,9 +87,7 @@ function Letter({ manage }: { manage: () => void }) {
                 ))}
               </section>
             )}
-            <Passage profile={profile} heading={t('letter.together')}>
-              {collaboration}
-            </Passage>
+            {memories.length > 0 && <Remembered profile={profile} memories={memories} />}
             <WooDiscovery profile={profile} />
             {busy && (
               <p role="status" className="mt-4 text-xs text-muted-foreground">
@@ -106,26 +109,16 @@ function Letter({ manage }: { manage: () => void }) {
     </>
   )
 }
-function Passage({
-  heading,
-  profile,
-  intro,
-  children
-}: {
-  heading: string
-  profile: UserProfileView
-  intro?: boolean
-  children: string
-}) {
+function Remembered({ profile, memories }: { profile: UserProfileView; memories: string[] }) {
   const { t } = useTranslation()
+  const heading = t('letter.remembered')
   const [draft, edit] = useState<string>()
   const [saved, ack] = useState(false)
   const { busy, error, run } = useMemoryAction()
   return (
-    <section className={intro ? 'group relative' : 'group relative mt-5'}>
-      {!intro && <h3 className="mb-1 font-semibold">{heading}</h3>}
-      <p>
-        {children}
+    <section className="group mt-5">
+      <div className="mb-1 flex items-center justify-between">
+        <h3 className="font-semibold">{heading}</h3>
         {draft === undefined && (
           <Button
             aria-label={t('letter.correct') + ' · ' + heading}
@@ -141,7 +134,12 @@ function Passage({
             <PencilLine className="size-3.5" />
           </Button>
         )}
-      </p>
+      </div>
+      <ul className="list-disc space-y-1 pl-4 marker:text-brand-text/50">
+        {memories.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
       {draft !== undefined && (
         <div className="mt-2">
           <textarea

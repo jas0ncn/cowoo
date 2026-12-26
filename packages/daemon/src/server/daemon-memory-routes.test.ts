@@ -683,7 +683,7 @@ it('rebuilds the letter from private paragraph corrections and drops it after fo
   const service = new UserProfileService({ db: f.db, memories: f.store, model: () => model })
   service.letter.model = () => async (prompt) => {
     expect(prompt).toContain(content)
-    return { portrait: 'You prefer small commits.', collaboration: 'I will keep commits focused.' }
+    return { opening: 'I noted the detail about commits.' }
   }
   f.store.setMutationObserver((m) => service.onMemoryMutation(m))
   const { registerProfileRoutes } = await import('./daemon-profile-routes.js')
@@ -709,7 +709,7 @@ it('rebuilds the letter from private paragraph corrections and drops it after fo
     await vi.waitFor(() => expect(service.view().markdown).toContain(content))
     const read = () => handlers.get('GETprofile/letter')!(c, f.desktop, undefined)
     await vi.waitFor(() =>
-      expect(read()).toMatchObject({ letter: { portrait: 'You prefer small commits.' } })
+      expect(read()).toMatchObject({ letter: { opening: 'I noted the detail about commits.' } })
     )
     f.store.apply(f.desktop, 'remove', { action: 'forget', id: receipt.id, revision: 1 })
     expect(read()).toMatchObject({ letter: null })

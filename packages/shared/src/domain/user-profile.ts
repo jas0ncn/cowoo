@@ -168,7 +168,7 @@ const paragraph = z
   .min(1)
   .max(360)
   .regex(/^[^\r\n]+$/)
-export const WooLetterSchema = z.strictObject({ portrait: paragraph, collaboration: paragraph })
+export const WooLetterSchema = z.strictObject({ opening: paragraph.max(180) })
 export type WooLetter = z.infer<typeof WooLetterSchema>
 export const WooLetterViewSchema = z.strictObject({
   letter: WooLetterSchema.nullable(),
