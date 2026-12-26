@@ -8,17 +8,22 @@ import type { DatabaseSync } from 'node:sqlite'
 import { WOO_STORAGE_PROJECT_ID } from './woo-identity.js'
 import { activeWork, workThreads } from './woo-work.js'
 
-export function overviewWooWork(db: DatabaseSync, input: WooWorkOverview) {
+export function overviewWooWork(
+  db: DatabaseSync,
+  input: WooWorkOverview,
+  threadId: string | null = null
+) {
   const { projectId, status, since, limit, offset } = input
   const params = {
     storage: WOO_STORAGE_PROJECT_ID,
     projectId: projectId ?? null,
+    threadId,
     status: status ?? null,
     since: since ?? 0
   }
   const filter = `${workThreads} AND ${activeWork} AND t.direct_agent_id IS NULL
     AND ($projectId IS NULL OR p.id = $projectId) AND ($status IS NULL OR t.status = $status)
-    AND t.updated_at >= $since`
+    AND ($threadId IS NULL OR t.id = $threadId) AND t.updated_at >= $since`
   const totals = db
     .prepare(`SELECT count(*) AS threads, count(DISTINCT p.id) AS projects,
     count(*) FILTER (WHERE t.status='running') AS running,

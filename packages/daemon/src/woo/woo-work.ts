@@ -239,6 +239,8 @@ export function readWooThreadEvidence(
   input: {
     projectId: string
     threadId: string
+    senderAgentId?: string | null
+    replyTo?: string | null
     messageId?: string
     before?: string
     includeDirect?: boolean
@@ -256,11 +258,15 @@ export function readWooThreadEvidence(
     m.sender_type AS senderType, m.sender_agent_id AS senderAgentId,
     m.reply_to_message_id AS replyTo, m.created_at AS createdAt, m.rowid AS sequence
     FROM messages m WHERE m.thread_id = $threadId AND ${visibleMessage}
+    AND ($sender IS NULL OR m.sender_agent_id = $sender)
+    AND ($reply IS NULL OR m.reply_to_message_id = $reply)
     AND ($messageId IS NULL OR m.id = $messageId)
     AND (m.created_at, m.rowid) < ($beforeTime, $beforeSequence)
     ORDER BY m.created_at DESC, m.rowid DESC LIMIT $limit`)
     .all({
       threadId: row.id,
+      sender: input.senderAgentId ?? null,
+      reply: input.replyTo ?? null,
       messageId: input.messageId ?? null,
       beforeTime: cursor ? Number(cursor[2]) : Number.MAX_SAFE_INTEGER,
       beforeSequence: cursor ? Number(cursor[3]) : Number.MAX_SAFE_INTEGER,

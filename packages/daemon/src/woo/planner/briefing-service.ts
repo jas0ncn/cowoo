@@ -14,16 +14,22 @@ export function briefingPreview(store: PlanStore, item: WooPlan) {
   const now = store.now()
   const interval = item.recurrence === 'weekly' ? 7 : item.recurrence === 'monthly' ? 31 : 1
   const since = item.lastCheckAt ?? now - interval * 86400000
-  const overview = overviewWooWork(store.db, {
-    projectId: item.projectId ?? undefined,
-    limit: 12,
-    offset: 0,
-    since
-  })
+  const overview = overviewWooWork(
+    store.db,
+    {
+      projectId: item.projectId ?? undefined,
+      limit: 12,
+      offset: 0,
+      since
+    },
+    item.threadId
+  )
   const threads = overview.threads.map((row) => {
     const evidence = readWooThreadEvidence(store.db, {
       projectId: String(row.projectId),
       threadId: String(row.threadId),
+      senderAgentId: item.agentId,
+      replyTo: item.dispatchId,
       limit: 3
     })
     return {
@@ -48,12 +54,23 @@ export function briefingPreview(store: PlanStore, item: WooPlan) {
     AND json_extract(data,'$.notifyPolicy')<>'silent'
     AND coalesce(json_extract(data,'$.snoozedUntil'),0)<=$now
     AND ($project IS NULL OR json_extract(data,'$.projectId')=$project)
+    AND ($thread IS NULL OR json_extract(data,'$.threadId')=$thread)
+    AND ($agent IS NULL OR json_extract(data,'$.agentId')=$agent)
+    AND ($dispatch IS NULL OR json_extract(data,'$.dispatchId')=$dispatch)
     AND ${activePlanScope}
     AND ($initial OR json_extract(data,'$.dueAt') BETWEEN $since AND $now + 86400000
       OR EXISTS(SELECT 1 FROM woo_plan_events e WHERE e.plan_id=woo_plans.id AND e.at>$since
       AND e.action IN ('created','updated','progress','inquiry','resume')))
     ORDER BY json_extract(data,'$.priority')='high' DESC,json_extract(data,'$.dueAt') NULLS LAST,id LIMIT 15`)
-    .all({ now, since, project: item.projectId, initial: Number(item.lastCheckAt === null) })
+    .all({
+      now,
+      since,
+      project: item.projectId,
+      thread: item.threadId,
+      agent: item.agentId,
+      dispatch: item.dispatchId,
+      initial: Number(item.lastCheckAt === null)
+    })
     .map((row) => JSON.parse(String(row.data)) as WooPlan)
     .map((x) => ({
       title: x.title,

@@ -1,8 +1,9 @@
+import { memoryFixture } from '../../memory/memory-fixture.test-support.js'
 import { WooPlanCreate } from '@cowoo/shared'
 import { it, expect, vi } from 'vitest'
 import { CowooDatabase } from '../../db/cowoo-database.js'
 import { PlanStore } from './plan-store.js'
-import { BriefingService } from './briefing-service.js'
+import { BriefingService, briefingPreview } from './briefing-service.js'
 
 it('drops stale briefing output and delivers only once after resuming', async () => {
   const database = new CowooDatabase(':memory:')
@@ -117,3 +118,54 @@ it.each(['important', 'always'] as const)(
     }
   }
 )
+
+it('scopes totals, evidence and follow-ups before briefing limits', () => {
+  const { database, db } = memoryFixture()
+  try {
+    const store = new PlanStore(db, () => 100)
+    for (let i = 0; i < 18; i++) {
+      const threadId = 'task' + i
+      db.prepare(
+        "INSERT INTO threads(id,project_id,title,created_at,updated_at) VALUES(?,'a',?,1,?)"
+      ).run(threadId, threadId, i + 1)
+      store.create(
+        WooPlanCreate.parse({
+          kind: 'follow_up',
+          projectId: 'a',
+          threadId,
+          agentId: 'local',
+          title: threadId,
+          operationKey: threadId,
+          priority: i ? 'high' : 'normal'
+        }),
+        'owner',
+        null
+      )
+    }
+    for (let i = 0; i < 5; i++) {
+      db.prepare(
+        "INSERT INTO messages(id,thread_id,sender_type,sender_agent_id,created_at,content,status) VALUES(?,'task0','agent',?,?,?,'done')"
+      ).run('m' + i, i ? 'global' : 'local', i + 1, 'message' + i)
+    }
+    const item = store.create(
+      WooPlanCreate.parse({
+        kind: 'briefing',
+        title: 'Focus',
+        operationKey: 'focus',
+        dueAt: 100,
+        projectId: 'a',
+        threadId: 'task0',
+        agentId: 'local'
+      }),
+      'owner',
+      null
+    )
+    expect(briefingPreview(store, item)).toMatchObject({
+      totals: { threads: 1 },
+      threads: [{ title: 'task0', messages: [{ text: 'message0' }] }],
+      followUps: [{ title: 'task0' }]
+    })
+  } finally {
+    database.close()
+  }
+})
