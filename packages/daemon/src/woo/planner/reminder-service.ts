@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DaemonWsEvent, Message, WooPlan } from '@cowoo/shared'
 import { storeWooPatrolUpdate } from '../woo-owner-messages.js'
+import { activePlanScope, audiblePlan } from './plan-scope.js'
 import { nextOccurrence } from './plan-clock.js'
 import type { PlanStore } from './plan-store.js'
 
@@ -45,11 +46,12 @@ export class ReminderService {
   reschedule() {
     if (this.stopped) return
     clearTimeout(this.timer)
+    // Restoring an archived task does not emit a plan change.
     const row = this.store.db
       .prepare(
-        "SELECT min(wake_at) AS wake FROM woo_plans WHERE kind='reminder' AND status='active'"
+        `SELECT min(CASE WHEN ${activePlanScope} THEN wake_at ELSE ? END) AS wake FROM woo_plans WHERE kind='reminder' AND ${audiblePlan}`
       )
-      .get()
+      .get(this.store.now() + 30000)
     if (typeof row?.wake !== 'number') return
     this.timer = setTimeout(
       () => {
@@ -71,7 +73,7 @@ export class ReminderService {
     const now = this.store.now()
     const rows = this.store.db
       .prepare(
-        "SELECT data,wake_at FROM woo_plans WHERE kind='reminder' AND status='active' AND wake_at<=? ORDER BY wake_at LIMIT 30"
+        `SELECT data,wake_at FROM woo_plans WHERE kind='reminder' AND ${audiblePlan} AND wake_at<=? AND ${activePlanScope} ORDER BY wake_at LIMIT 30`
       )
       .all(now)
     for (const row of rows) {

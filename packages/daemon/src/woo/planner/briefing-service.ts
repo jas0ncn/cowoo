@@ -1,6 +1,6 @@
 import { formatThreadLink } from '@cowoo/shared'
 import { currentWorkEvidence } from '../woo-work-goals.js'
-import { activePlanScope } from './plan-scope.js'
+import { activePlanScope, audiblePlan } from './plan-scope.js'
 import { randomUUID } from 'node:crypto'
 import type { DaemonWsEvent, Message, WooPlan } from '@cowoo/shared'
 import type { PatrolTurnRunner } from '../follow-ups/follow-up-reviewer.js'
@@ -92,7 +92,7 @@ export function briefingPreview(store: PlanStore, item: WooPlan) {
   }
 }
 
-const activeBriefing = `kind='briefing' AND status='active'`
+const activeBriefing = `kind='briefing' AND ${audiblePlan}`
 const eligible = `${activeBriefing} AND ${activePlanScope}`
 export class BriefingService {
   private timer?: ReturnType<typeof setTimeout>
