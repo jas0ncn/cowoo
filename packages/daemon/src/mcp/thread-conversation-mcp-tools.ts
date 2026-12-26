@@ -37,13 +37,13 @@ export const PublishMessageInput = z.strictObject({
     )
 })
 
-export function executeThreadConversationTool(
+export async function executeThreadConversationTool(
   deps: CowooMcpExecutorDeps,
   caller: CowooMcpCallerContext,
   tool: string,
   args: unknown,
   invocationId?: string
-): CowooMcpToolResult | undefined {
+): Promise<CowooMcpToolResult | undefined> {
   const names = COWOO_MCP_TOOL_NAMES
   if (
     tool !== names.sendMessage &&
@@ -91,7 +91,7 @@ export function executeThreadConversationTool(
 
   let result: object
   if (tool === names.createThread) {
-    result = createAgentThread(deps, caller, args, invocationId)
+    result = await createAgentThread(deps, caller, args, invocationId)
   } else if (tool === names.sendMessage) {
     const publication = PublishMessageInput.parse(args)
     const destinationId = publication.thread_id ?? caller.threadId

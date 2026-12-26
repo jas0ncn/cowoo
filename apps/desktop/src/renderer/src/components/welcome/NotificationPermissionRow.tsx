@@ -15,12 +15,18 @@ export function NotificationPermissionRow() {
   const [busy, setBusy] = useState(false)
   const inProgress = useRef(false)
 
-  const readStatus = useCallback(async () => {
+  const readStatus = useCallback(async (request = false) => {
     if (inProgress.current) return
     inProgress.current = true
     setBusy(true)
     try {
-      setStatus((await window.cowooDesktop?.getNotificationPermission()) ?? 'unsupported')
+      const desktop = window.cowooDesktop
+      const result = request
+        ? await desktop?.requestNotificationPermission()
+        : await desktop?.getNotificationPermission()
+      setStatus(result ?? 'unsupported')
+    } catch {
+      setStatus('unsupported')
     } finally {
       inProgress.current = false
       setBusy(false)
@@ -34,27 +40,21 @@ export function NotificationPermissionRow() {
     return () => window.removeEventListener('focus', onFocus)
   }, [readStatus])
 
-  async function handleToggle(next: boolean) {
+  function handleToggle(next: boolean) {
     setEnabled(next)
-    if (!next) return
-    setBusy(true)
-    try {
-      setStatus((await window.cowooDesktop?.requestNotificationPermission()) ?? 'unsupported')
-    } finally {
-      setBusy(false)
-    }
+    if (next && status !== 'granted') void readStatus(true)
   }
 
   const label = t('welcome.notificationsTitle', 'Desktop Notifications')
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3 p-4">
-      <div className="min-w-0 flex-[1_1_16rem] space-y-1.5">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+      <div className="min-w-0 flex-[1_1_16rem] space-y-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <h3 className="text-sm font-semibold text-foreground">{label}</h3>
           {status && <StatusBadge status={status} />}
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-snug text-muted-foreground">
           {t(
             'welcome.notificationsDescription',
             'Get native alerts when an agent finishes, needs approval, asks a question, or an automation completes.'
@@ -64,16 +64,22 @@ export function NotificationPermissionRow() {
       <div className="flex max-w-full flex-wrap items-center gap-2">
         <Switch
           aria-label={label}
-          checked={enabled}
-          disabled={busy || status === 'unsupported'}
+          checked={enabled && status === 'granted'}
+          disabled={busy || !status || status === 'unsupported'}
           onCheckedChange={(next) => void handleToggle(next)}
         />
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void readStatus()}>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label={t('welcome.recheckPermission')}
+          title={t('welcome.recheckPermission')}
+          disabled={busy}
+          onClick={() => void readStatus()}
+        >
           <RefreshCw
             aria-hidden="true"
             className={cn('size-3.5', busy && 'motion-safe:animate-spin')}
           />
-          {t('welcome.recheckPermission', 'Check again')}
         </Button>
       </div>
     </li>

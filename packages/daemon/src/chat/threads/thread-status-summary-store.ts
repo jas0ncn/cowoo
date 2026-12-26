@@ -1,4 +1,9 @@
-import { THREAD_COMPLETION_CAP, type ThreadStatus, type ThreadStatusSummary } from '@cowoo/shared'
+import {
+  WOO_THREAD_ID,
+  THREAD_COMPLETION_CAP,
+  type ThreadStatus,
+  type ThreadStatusSummary
+} from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { COUNTABLE_AGENT_COMPLETION_SQL } from './thread-listing-sql.js'
 
@@ -30,7 +35,7 @@ export function listThreadStatusSummaries(
        FROM threads t
        JOIN projects p ON p.id = t.project_id
        LEFT JOIN agents a ON a.id = t.direct_agent_id
-       WHERE t.hidden = 0 AND p.archived_at IS NULL
+       WHERE (t.hidden = 0 AND p.archived_at IS NULL
          AND t.archived_at IS NULL
          AND t.status != 'archived'
          AND (
@@ -46,9 +51,9 @@ export function listThreadStatusSummaries(
                )
              )
            )
-         )`
+         )) OR t.id = ?`
     )
-    .all() as unknown as ActiveThreadRow[]
+    .all(WOO_THREAD_ID) as unknown as ActiveThreadRow[]
 
   if (threads.length === 0) return []
 
@@ -74,6 +79,7 @@ export function listThreadStatusSummaries(
      FROM messages m
      WHERE m.thread_id = ?
        AND ${COUNTABLE_AGENT_COMPLETION_SQL}
+       AND (m.thread_id != ? OR m.turn_anchor = 0)
        AND m.completed_at >= ?
      ORDER BY m.completed_at DESC, m.id DESC
      LIMIT ?`
@@ -82,6 +88,7 @@ export function listThreadStatusSummaries(
   return threads.map((row) => {
     const completions = completionsStmt.all(
       row.thread_id,
+      WOO_THREAD_ID,
       since,
       limit
     ) as unknown as CompletionRow[]

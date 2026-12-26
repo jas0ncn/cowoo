@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { WeixinConnectionStatus } from '@cowoo/shared'
 import {
   WeixinApiError,
@@ -31,9 +32,11 @@ export class WeixinLongPoller {
   private readonly defaultPollTimeoutMs: number
   private readonly baseRetryDelayMs: number
   private cursor: string
+  private readonly callbackContext = new AsyncLocalStorage<boolean>()
   private stopController: AbortController | null = null
   private loopPromise: Promise<void> | null = null
   private stopped = false
+  private staleTokenDetected = false
 
   constructor(private readonly options: WeixinLongPollerOptions) {
     const envConfig = resolveWeixinEnvConfig()
@@ -49,30 +52,39 @@ export class WeixinLongPoller {
   start(): void {
     if (this.loopPromise) return
     this.stopped = false
+    this.staleTokenDetected = false
     this.stopController = new AbortController()
     this.loopPromise = this.run(this.stopController.signal).finally(() => {
       this.loopPromise = null
     })
   }
 
-  async stop(): Promise<void> {
+  async stop(options?: { readonly skipNotifyStop?: boolean }): Promise<void> {
     if (this.stopped && !this.loopPromise) return
     this.stopped = true
     this.stopController?.abort()
 
-    try {
-      await this.options.client.notifyStop({
-        baseUrl: this.options.baseUrl,
-        botToken: this.options.botToken,
-        signal: AbortSignal.timeout(NOTIFY_STOP_TIMEOUT_MS)
-      })
-    } catch (error) {
-      this.options.onWarning?.('notifystop_failed', error)
+    if (!this.staleTokenDetected && !options?.skipNotifyStop) {
+      try {
+        await this.options.client.notifyStop({
+          baseUrl: this.options.baseUrl,
+          botToken: this.options.botToken,
+          signal: AbortSignal.timeout(NOTIFY_STOP_TIMEOUT_MS)
+        })
+      } catch (error) {
+        this.options.onWarning?.('notifystop_failed', error)
+      }
     }
 
-    if (this.loopPromise) {
+    if (this.loopPromise && this.callbackContext.getStore() !== true) {
       await this.loopPromise
     }
+  }
+
+  private async handleStaleToken(): Promise<void> {
+    this.stopped = true
+    this.staleTokenDetected = true
+    await this.callbackContext.run(true, () => this.options.onStaleToken())
   }
 
   private async sleepCancellable(ms: number, signal: AbortSignal): Promise<void> {
@@ -100,8 +112,7 @@ export class WeixinLongPoller {
     } catch (error) {
       if (this.stopped || stopSignal.aborted) return
       if (isWeixinStaleTokenError(error)) {
-        this.stopped = true
-        await this.options.onStaleToken()
+        await this.handleStaleToken()
         return
       }
       this.options.onWarning?.('notifystart_failed', error)
@@ -127,8 +138,7 @@ export class WeixinLongPoller {
         if (this.stopped || stopSignal.aborted) return
 
         if (isWeixinStaleTokenError(res)) {
-          this.stopped = true
-          await this.options.onStaleToken()
+          await this.handleStaleToken()
           return
         }
 
@@ -151,16 +161,17 @@ export class WeixinLongPoller {
           currentTimeoutMs = res.longpolling_timeout_ms
         }
 
-        if (typeof res.get_updates_buf === 'string' && res.get_updates_buf.length > 0) {
-          this.cursor = res.get_updates_buf
-          await this.options.onCursor(res.get_updates_buf)
+        const nextCursor = res.get_updates_buf
+        if (typeof nextCursor === 'string' && nextCursor.length > 0) {
+          this.cursor = nextCursor
+          await this.callbackContext.run(true, () => this.options.onCursor(nextCursor))
         }
 
         if (res.msgs && res.msgs.length > 0) {
           for (const msg of res.msgs) {
             if (this.stopped || stopSignal.aborted) return
             try {
-              await this.options.onMessage(msg)
+              await this.callbackContext.run(true, () => this.options.onMessage(msg))
             } catch (error) {
               this.options.onWarning?.('inbound_message_failed', error)
             }
@@ -180,8 +191,7 @@ export class WeixinLongPoller {
         }
 
         if (isWeixinStaleTokenError(error)) {
-          this.stopped = true
-          await this.options.onStaleToken()
+          await this.handleStaleToken()
           return
         }
 

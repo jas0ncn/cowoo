@@ -1,3 +1,5 @@
+import { prepareWooGroup } from './connector-woo-group.js'
+import type { WooGroupRoute } from '../woo/woo-group-route.js'
 import {
   ConnectorNativeGroupService,
   removeNativeGroupAttachments
@@ -46,10 +48,12 @@ import {
 import { ConnectorSecretStore } from './connector-secret-store.js'
 import { ConnectorBotIdentityRefresh } from './connector-bot-identity-refresh.js'
 import { ConnectorStreamPool } from './connector-stream-pool.js'
+import { ConnectorWooDirect, type WooDirectBridge } from './connector-woo-direct.js'
 
 const HYGIENE_INTERVAL_MS = 24 * 60 * 60_000
 
 export interface ConnectorManagerDeps {
+  readonly wooDirect?: WooDirectBridge
   readonly db: DatabaseSync
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
@@ -69,6 +73,8 @@ export class ConnectorManager {
   private readonly channels: ConnectorChannelService
   private readonly botIdentityRefresh: ConnectorBotIdentityRefresh
   private readonly streamPool: ConnectorStreamPool
+  readonly prepareWooGroup: (route: WooGroupRoute) => ReturnType<typeof prepareWooGroup>
+  private readonly wooDirect?: ConnectorWooDirect
   private readonly providers = new Map<ConnectorProviderId, ConnectorProviderAdapter>()
   private hygieneTimer: ReturnType<typeof setInterval> | null = null
 
@@ -89,30 +95,28 @@ export class ConnectorManager {
       broadcast: deps.broadcast
     })
 
+    const transport = {
+      connectorRepo: this.connectorRepo,
+      getAdapter: (p: ConnectorProviderId) => this.providers.get(p) ?? null,
+      getBotCredentials: (bot: ConnectorBotRecord) => this.decryptBotCredentials(bot)
+    }
+    this.prepareWooGroup = (route) => prepareWooGroup(transport, route)
+    const messageDeps = { ...deps, ...transport }
+    if (deps.wooDirect) this.wooDirect = new ConnectorWooDirect(messageDeps, deps.wooDirect)
     this.inboundRouter = new ConnectorInboundRouter({
-      db: deps.db,
+      ...messageDeps,
+      wooDirect: this.wooDirect,
       getActiveTurnOrigin: (interaction) =>
         deps.turnRunner.getActiveTurn(
           interaction.threadId,
           interaction.agentId,
           interaction.messageId
         )?.origin,
-      paths: deps.paths,
-      repository: deps.repository,
-      connectorRepo: this.connectorRepo,
-      turnRunner: deps.turnRunner,
-      getAdapter: (p) => this.providers.get(p) ?? null,
-      getBotCredentials: (bot) => this.decryptBotCredentials(bot),
-      consumePairingCode: (p, code) => this.authSessions.consumePairingCode(p, code),
-      broadcast: deps.broadcast
+      consumePairingCode: (p, code) => this.authSessions.consumePairingCode(p, code)
     })
 
     this.outboundRenderer = new ConnectorOutboundRenderer({
-      db: deps.db,
-      repository: deps.repository,
-      connectorRepo: this.connectorRepo,
-      getAdapter: (p) => this.providers.get(p) ?? null,
-      getBotCredentials: (bot) => this.decryptBotCredentials(bot),
+      ...messageDeps,
       onInteractionRequested: (interaction) => {
         if (interaction.kind === 'ask_user') {
           this.inboundRouter.ensureAskUserCursor(interaction.requestId)
@@ -122,9 +126,8 @@ export class ConnectorManager {
     })
 
     this.streamPool = new ConnectorStreamPool({
-      connectorRepo: this.connectorRepo,
-      getAdapter: (p) => this.providers.get(p) ?? null,
-      decryptBotCredentials: (bot) => this.decryptBotCredentials(bot),
+      ...transport,
+      decryptBotCredentials: transport.getBotCredentials,
       onMessage: (message) => this.inboundRouter.handleInboundMessage(message),
       broadcastOverview: (p) => void this.broadcastOverview(p)
     })
@@ -137,10 +140,7 @@ export class ConnectorManager {
     })
 
     this.nativeGroups = new ConnectorNativeGroupService({
-      connectorRepo: this.connectorRepo,
-      repository: deps.repository,
-      getAdapter: (p) => this.providers.get(p) ?? null,
-      getBotCredentials: (bot) => this.decryptBotCredentials(bot),
+      ...messageDeps,
       identityCache: this.inboundRouter.identityCache,
       broadcastOverview: (p) => this.broadcastOverview(p),
       abortThread: (id) => deps.turnRunner.abortThread(id),
@@ -149,18 +149,19 @@ export class ConnectorManager {
       clearApproval: (id) => this.inboundRouter.nativeApprovals.clear(id)
     })
     this.channels = new ConnectorChannelService({
-      repository: deps.repository,
-      connectorRepo: this.connectorRepo,
+      ...messageDeps,
       listProviderIds: () => [...this.providers.keys()],
-      getAdapter: (p) => this.providers.get(p) ?? null,
       requireAdapter: (p) => this.requireAdapter(p),
-      decryptBotCredentials: (bot) => this.decryptBotCredentials(bot),
+      decryptBotCredentials: transport.getBotCredentials,
       disconnectBotStream: (botId) => this.nativeGroups.stopBot(botId),
       invalidateChatMembership: (chatId) => this.outboundRenderer.invalidateChatMembership(chatId),
       clearThreadRenderer: (threadId) => this.outboundRenderer.clearThread(threadId),
       broadcastOverview: (p) => void this.broadcastOverview(p)
     })
   }
+
+  replyToWooDirectMessage = (requestMessageId: string, responseMessageId: string) =>
+    this.wooDirect?.reply(requestMessageId, responseMessageId) ?? Promise.resolve(false)
 
   start(): void {
     this.connectorRepo.pruneOldRecords()

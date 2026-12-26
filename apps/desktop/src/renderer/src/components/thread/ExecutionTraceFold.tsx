@@ -1,3 +1,4 @@
+import { wooActivity } from '../woo/woo-activity'
 import type { MessageStep } from '@cowoo/shared'
 import { ChevronRight } from 'lucide-react'
 import { memo, useMemo, type ReactNode } from 'react'
@@ -9,6 +10,7 @@ import { buildTraceSummary } from './step-summary-formatter'
 import { ToolTraceRow } from './ToolTraceRow'
 
 interface ExecutionTraceFoldProps {
+  readonly woo?: boolean
   readonly messageId: string
   readonly steps: readonly MessageStep[]
   readonly duration: string
@@ -20,6 +22,7 @@ interface ExecutionTraceFoldProps {
 }
 
 export const ExecutionTraceFold = memo(function ExecutionTraceFold({
+  woo,
   messageId,
   renderReply,
   steps,
@@ -34,13 +37,17 @@ export const ExecutionTraceFold = memo(function ExecutionTraceFold({
   const toggleTrace = useTraceFoldStore((s) => s.toggleTrace)
 
   const trace = useMemo(() => {
+    if (woo) return []
     const latest = steps.findLastIndex((step) => step.kind === 'text')
     return steps.filter(
       (step, index) => step.kind === 'tool' || (step.kind === 'text' && index !== latest)
     )
-  }, [steps])
+  }, [steps, woo])
 
-  const summary = useMemo(() => buildTraceSummary(steps, true, t), [steps, t])
+  const summary = useMemo(
+    () => (woo ? t(wooActivity(steps)) : buildTraceSummary(steps, true, t)),
+    [steps, t, woo]
+  )
 
   const expandable = trace.length > 0
   const Header = expandable ? 'button' : 'div'

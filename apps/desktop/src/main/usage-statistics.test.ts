@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-it('requires opt-in, keeps the startup ID across launches, and rotates it after opt-out', () => {
+it('defaults to enabled, keeps the startup ID across launches, and rotates it after opt-out', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cowoo-usage-'))
   dirs.push(dir)
   const settingsFile = join(dir, 'settings.json')
@@ -20,9 +20,7 @@ it('requires opt-in, keeps the startup ID across launches, and rotates it after 
   const app = make()
   const sample = { name: 'project_created', workspace_mode: 'local', repository_count: 'one' }
   app.markReady(250)
-  app.record(sample)
-  expect(send).not.toHaveBeenCalled()
-  expect(app.setEnabled(true)).toEqual({ available: true, enabled: true })
+  expect(app.getSettings()).toEqual({ available: true, enabled: true })
   const payload = (index: number) => JSON.parse(String(send.mock.calls[index]?.[1]?.body))
   const id = payload(0).props.anonymous_user_id
   expect(id).toMatch(/^[\da-f-]{36}$/)
@@ -78,4 +76,18 @@ it('reports HTTP acceptance and rejection in development without logging payload
       expect.stringContaining(' | usage | rejected | name=project_created | status=400')
     )
   })
+})
+
+it('does not overwrite malformed preferences or report when storage is unavailable', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cowoo-usage-'))
+  dirs.push(dir)
+  const file = join(dir, 'settings.json')
+  writeFileSync(file, '{')
+  const send = vi.fn<typeof fetch>()
+  for (const path of [file, join(file, 'settings.json')]) {
+    const app = new UsageStatistics('A-US-00000000', path, systemProps, send)
+    app.markReady(250)
+    expect(app.getSettings().enabled).toBe(false)
+  }
+  expect(send).not.toHaveBeenCalled()
 })

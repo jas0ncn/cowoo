@@ -20,7 +20,7 @@ On `main`, Cowoo injects tool schemas and descriptions into every agent turn via
 - Conditional tools: `SESSION_CONTEXT_COWOO_MCP_TOOLS` (2), `THREAD_ATTACHMENT_MCP_TOOLS` (3), `CREATE_AGENT_COWOO_MCP_TOOL` (1), `NATIVE_GROUP_HISTORY_MCP_TOOLS` (3)
 - `cowoo_browser` (`BROWSER_MCP_TOOL_NAMES`, 7 tools)
 
-Every tool definition carries verbose JSON Schemas and prose descriptions (~6,000–12,000+ prompt tokens per turn), and future capabilities (such as Chief Agent workflows) continue expanding this surface linearly. Simultaneously, `cowoo-daemon` maintains two parallel HTTP surfaces—Desktop REST routes (`/api/*`) and turn-scoped MCP RPC routes (`/api/mcp/*`)—which have begun to drift in lock discipline, audit hooks, and payload naming (`camelCase` vs `snake_case`).
+Every tool definition carries verbose JSON Schemas and prose descriptions (~6,000–12,000+ prompt tokens per turn), and future capabilities (such as Woo Agent workflows) continue expanding this surface linearly. Simultaneously, `cowoo-daemon` maintains two parallel HTTP surfaces—Desktop REST routes (`/api/*`) and turn-scoped MCP RPC routes (`/api/mcp/*`)—which have begun to drift in lock discipline, audit hooks, and payload naming (`camelCase` vs `snake_case`).
 
 ### 1.2 Design Goals
 
@@ -115,7 +115,7 @@ export type DaemonPrincipal =
      - `agent_turn` whose `principal.caller.threadId === threadId` is allowed onto the native-group allowlisted thread routes (`/publications`, `/attachments/*`, `/channel-history/*`), and receives `403` on routes in the native-group blocklist (`/worktrees`, `/discussions/*`, `PATCH /api/threads/:threadId`, `/session-context/*`, `/work`).
 4. **Trust-Tier & Permission Enforcement in Daemon**:
    - **`collaborator` trust tier**: `origin?.senderTrustTier === 'collaborator'` receives `403 Forbidden` on all mutating identity, memory, domain-map, skill, automation, connector, and browser routes (matching `collaboratorBlockedTools`).
-   - **`privateInquiry` isolation**: Private inquiry turns only access their scoped inquiry routes (`reply_to_chief`, `read_source_thread` equivalents) and are denied general workspace/browser/connector mutations.
+   - **`privateInquiry` isolation**: Private inquiry turns only access their scoped inquiry routes (`reply_to_woo`, `read_source_thread` equivalents) and are denied general workspace/browser/connector mutations.
    - **`ask` permission mode**: Mutating `agent_turn` REST endpoints (excluding mandatory `POST /api/threads/:threadId/publications` and read-only endpoints) invoke `requestLocalApproval(...)` server-side when `principal.permissionMode === 'ask'` (or when the action always requires local approval, such as connector pairing/channel creation or unpermitted browser navigation). Desktop surfaces the standard approval card uniformly regardless of whether the agent used Shell CLI or the `cowoo` MCP bridge.
    - **Remote-origin & active-turn guards**: Sensitive connector routes (`auth-sessions`, `pairing`, `connect`, `bindings`) and `agent_turn` agent/thread creation verify an active human-triggered streaming turn (`turn_anchor = 1`, `status = 'streaming'`) and block remote origins where applicable.
 5. **Standard HTTP Idempotency (`Idempotency-Key`)**:
@@ -170,12 +170,12 @@ Every capability below is categorized against `main` as:
 | **Worktree** | `[Reuse]` | `POST /api/threads/:threadId/worktrees` | `cowoo worktree setup` | Already uses `withGitMutation`; allow `agent_turn` in non-direct, non-hidden worktree threads. |
 | **Agent** | `[Reuse]` | `GET /api/projects/:projectId/agents` | `cowoo agent list` | Scoped to `caller.projectId` for `agent_turn`. |
 | **Agent** | `[Extend]` | `POST /api/projects/:projectId/agents` | `cowoo agent create` | Extend to accept single or `{ agents: [...] }` batch; `agent_turn` requires coordinator + active human-triggered streaming turn. |
-| **Agent** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo agent update-identity` | Unify `withAssetMutation`, `recordHotPathAssetRevision`, and `agent_updated` WS broadcast across REST and `agent_turn`. |
-| **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory` | `cowoo memory list` / `cowoo memory read index` | `agent_turn` restricted to `:agentId === me` (`caller.agentId`). |
-| **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo memory write index` | Supports `{ memoryIndexMd }`; unified `withAssetMutation` + `recordHotPathAssetRevision`. Blocked for `collaborator`. |
+| **Agent** | `[Extend]` | `PUT /api/agents/:agentId/identity` | `cowoo agent update-identity` | Unify `withAssetMutation`, `recordHotPathAssetRevision`, and `agent_updated` WS broadcast across REST and `agent_turn`. |
+| **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory` | `cowoo memory topics` / `cowoo memory read index` | `agent_turn` restricted to `:agentId === me` (`caller.agentId`). |
+| **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory` | `cowoo memory write index` | Writes the SQLite index under the asset mutation lock. Blocked for `collaborator`. |
 | **Memory** | `[Reuse]` | `GET /api/agents/:agentId/memory/topics/:topic` | `cowoo memory read <topic>` | `agent_turn` restricted to `:agentId === me`. |
-| **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory/topics/:topic` | `cowoo memory write <topic>` | Unify `withAssetMutation` + `recordHotPathAssetRevision`. Blocked for `collaborator`. |
-| **Memory** | `[New]` | `DELETE /api/agents/:agentId/memory/topics/:topic` | `cowoo memory delete <topic>` | Unified `withAssetMutation` + `recordHotPathAssetRevision`. Blocked for `collaborator`. |
+| **Memory** | `[Extend]` | `PUT /api/agents/:agentId/memory/topics/:topic` | `cowoo memory write <topic>` | Updates a SQLite topic under the asset mutation lock. Blocked for `collaborator`. |
+| **Memory** | `[New]` | `DELETE /api/agents/:agentId/memory/topics/:topic` | `cowoo memory delete <topic>` | Archives a SQLite topic under the asset mutation lock. Blocked for `collaborator`. |
 | **Growth** | `[Reuse]` | `GET /api/projects/:projectId/domain-map` | `cowoo domain-map read` | Scoped to `caller.projectId` for `agent_turn`. |
 | **Growth** | `[Extend]` | `PUT /api/projects/:projectId/domain-map` | `cowoo domain-map write` | Trigger audited growth revision recording for `agent_turn`; blocked for `collaborator`. |
 | **Growth** | `[Reuse]` | `GET /api/agents/:agentId/skills` | `cowoo skill list` | `agent_turn` restricted to `me`. |
@@ -219,7 +219,7 @@ Every capability below is categorized against `main` as:
 
 ### 4.2 Forward Extensibility
 
-Adding future capabilities (for example, Chief Agent workflows or new project subsystems) requires:
+Adding future capabilities (for example, Woo Agent workflows or new project subsystems) requires:
 1. Defining the Zod input/output schema in `packages/shared`,
 2. Adding the first-class REST endpoint in `packages/daemon/src/server/`, and
 3. Registering a subcommand spec in `packages/cli/src/commands/`.
@@ -267,7 +267,7 @@ Following Cowoo's concrete domain naming rules (no generic `utils.ts` or `helper
 
 ### 6.1 Strictly Constant 2-Tool MCP Surface
 
-`cowoo-mcp-stdio-shim.ts` exposes **exactly two MCP tools** (plus `reply_to_chief` / `read_source_thread` only inside isolated Chief private inquiry turns until Chief routes converge onto REST):
+`cowoo-mcp-stdio-shim.ts` exposes **exactly two MCP tools**:
 
 1. **`send_message`** (dedicated hot-path tool):
    - Arguments: `{ text, reply_to?, thread_id?, wait_for_human? }`
@@ -277,6 +277,29 @@ Following Cowoo's concrete domain naming rules (no generic `utils.ts` or `helper
    - Arguments: `{ args: string[], stdin?: string }`
    - Executes `runCowooCli(args, { stdin }, connection)` directly inside the MCP shim process against the Daemon REST API.
    - When `args` invokes `browser screenshot`, requests `?format=mcp` so the MCP tool returns `{ type: 'image', data, mimeType }` natively, while Shell CLI saves and prints a PNG file path.
+
+#### Woo and private inquiries
+
+Use the active turn's CLI environment. These commands require a scoped turn and cannot be run as the desktop operator. Woo answers ordinary questions directly. To check project progress, discover actions and retrieve evidence before summarizing:
+
+```sh
+cowoo woo list --brief
+cowoo work overview --status running --limit 10
+cowoo agent match --project "<project-id>" --query "release testing"
+cowoo woo dispatches --status queued --limit 10
+cowoo woo list work search
+cowoo work search --query Release --limit 5
+cowoo woo list work evidence
+printf '%s' '{"link":"<returned-thread-link>"}' | cowoo work evidence --stdin
+```
+
+The sandbox equivalent is `{"args":["work","search","--query","Release","--limit","5"]}` on the existing `cowoo` MCP tool. For complex arguments use `--stdin` and pass a serialized JSON object in `stdin`. Inspect the destination with `cowoo woo inspect`, then use `cowoo woo dispatch` with the revision and a stable operation key. Check `cowoo woo receipt` before retrying. Provision missing resources with `cowoo project create`, `cowoo agent ensure-team` and `cowoo woo create-thread`.
+
+Use `nextOffset` as `--offset` on the next page of overview, match or dispatches. Pages reflect live state. Overview counts active task threads across the entire filter. Use `--since` with Unix milliseconds to select recently updated threads. Agent matching uses names and declared scopes. Inspect the target before dispatch even when only one candidate matches.
+
+On explicit owner request, locate the original dispatch with `cowoo woo dispatches` (filter by `--request`, `--project`, `--thread`, `--agent` or `--status`). Clarify ambiguous targets. Use `cowoo woo cancel --message "<dispatch-message-id>"` for a single queued or confirmation-pending handoff. Check the receipt for prior group delivery. Cancellation leaves published messages intact and does not interrupt active turns.
+
+Private recipients use `cowoo woo source` and `cowoo woo reply`. Internal reports can notify the owner through `cowoo woo notify`. Project managers use `cowoo woo report`. The daemon derives visibility from the active turn. Never retry a denied action with operator credentials.
 
 ### 6.2 Auto-Approval & Engine Matrix
 
@@ -344,3 +367,32 @@ Replace verbose per-tool MCP instructions in `packages/daemon/src/coordinator/tu
 - **Trust-Tier & `ask` Approval Parity**: `collaborator` gets `403` on mutating endpoints; `ask` mode triggers `requestLocalApproval` server-side for mutating endpoints except `POST /api/threads/:threadId/publications`.
 - **Domain Parity**: Idempotency via `Idempotency-Key`, atomic `cowoo discussion close`, `withAssetMutation` + `recordHotPathAssetRevision` on memory/growth writes, attachment 32 KB / 16 KB byte caps, and remote-origin block on sensitive connector mutations.
 - **CLI & MCP Parity**: Same `args` / `stdin` executed via CLI binary and via MCP `cowoo({ args, stdin })` produce identical HTTP requests, exit codes, and outputs.
+
+### Private schedules
+
+In an active owner Woo turn use `cowoo reminder create --stdin` with `{"title":"Review release","operationKey":"release","dueAt":1893492000000,"timeZone":"UTC"}`. Use `cowoo follow-up create --stdin` for progress tracking. Both domains support list, get, history, update, pause, resume, cancel, complete and snooze. Example: `cowoo reminder snooze <id> --revision 1 --until 1893495600000`. Updates accept a partial `changes` object. Inspect schemas with `cowoo woo list reminder create`. Each action uses its own POST route under `/api/woo/plans/<domain>/<verb>`.
+
+Briefings are opt-in. Use `cowoo briefing create --stdin` with the same time fields, an optional projectId and a description specifying audience-private focus. `cowoo briefing preview <id>` returns the live evidence snapshot without sending anything. `cowoo patrol status`, `patrol history` and `patrol run` inspect or request incremental review. Patrol-only `follow-up inquire` accepts an item ID and revision, never arbitrary text or recipients.
+
+### Memory and profile commands
+
+Use `cowoo memory --help` and `cowoo profile --help` to discover commands. Inspect an input with `cowoo memory schema learn` or `cowoo profile schema update`. Discovery uses GET `/api/cli/context?schema=memory.learn` and checks the same live route policy as execution. Turn commands cannot select a different owner or project. An Agent's project is implicit. The desktop operator uses a master credential for owner decisions.
+
+| Command after cowoo | Method and path under /api | Caller |
+| --- | --- | --- |
+| memory list | GET /memories | Woo owner, Agent, desktop |
+| memory search --query TEXT | GET /memories/search | Woo owner, Agent, desktop |
+| memory get ID | GET /memories/:id | Woo owner, Agent, desktop |
+| memory explain ID | GET /memories/:id/evidence | Author or owner only |
+| memory learn | POST /memories | Woo owner, Agent, desktop |
+| memory correct, forget, share | POST /memories/:id/{correct,forget,share} | Woo owner, Agent, desktop |
+| memory candidates | GET /memories/candidates | Woo owner, desktop |
+| memory confirm, dismiss, unshare | POST /memories/:id/{confirm,dismiss,unshare} | Desktop only |
+| profile get | GET /profile | Woo owner, desktop |
+| profile update | PUT /profile | Woo owner with a matching instruction |
+
+List, search and candidates accept `--limit` and `--offset`. Writes use `--stdin` or `--file PATH` with JSON. Supply operationId in the object or via `--idempotency-key`. A record mutation takes id as a positional argument or JSON field and revision in JSON. Use `--json` and check the returned status. Pending and ignored outcomes are successful requests without activation. Sharing returns a proposal for desktop review. Forgotten history cannot be used to relearn the same preference.
+
+The former Woo learning verbs are retired. The Agent index and topic adapter remains available through `memory topics`, `memory read`, `memory write` and `memory delete`. The original two-tool MCP bridge runs these commands unchanged. See `daemon-memory-routes.test.ts` for scoped CLI fixtures and `woo-learning-and-redirection.test.ts` for a running daemon with engine turns.
+
+The Agent Markdown adapter addresses the SQLite index as `index`. Inspect `cowoo memory topics`, read with `cowoo memory read <topic>` and supply the complete replacement Markdown with `cowoo memory write <topic> --stdin`. Woo uses the record commands. Use the returned revision for corrections. Sharing proposals require separate owner approval. Only the desktop can approve, import bundles or undo a recent change. These actions add no injected MCP tools.

@@ -563,3 +563,50 @@ describe('@cowoo/cli', () => {
     )
   })
 })
+
+it('never falls back to operator capabilities for empty or rejected turn credentials', async () => {
+  expect(() =>
+    resolveDaemonConnection({
+      COWOO_TURN_TOKEN: ' ',
+      COWOO_DAEMON_URL: 'http://localhost',
+      COWOO_DAEMON_TOKEN: 'operator'
+    })
+  ).toThrow(CliAuthError)
+  for (const args of [['--help'], ['project', '--help']]) {
+    let output = ''
+    const code = await runCowooCli(
+      args,
+      {
+        stdout: (s) => {
+          output += s
+        },
+        stderr: () => {}
+      },
+      {
+        connection: { baseUrl: 'http://localhost', token: 'expired', mode: 'agent_turn' },
+        fetchImpl: async () => new Response(null, { status: 403 })
+      }
+    )
+    expect(code).toBe(CLI_EXIT_CODES.unauthorized)
+    expect(output).toBe('')
+  }
+})
+
+it('sends only the structured observation under the active turn token', async () => {
+  const body = { habit: 'verify_changes' }
+  const code = await runCowooCli(
+    ['memory', 'observe-user', '--stdin', '--json'],
+    { stdin: JSON.stringify(body), stdout: () => {}, stderr: () => {} },
+    {
+      connection: { baseUrl: 'http://127.0.0.1:1234', token: 'turn', mode: 'agent_turn' },
+      fetchImpl: async (input, init) => {
+        expect(String(input)).toBe('http://127.0.0.1:1234/api/memories/observe-user')
+        expect(init?.method).toBe('POST')
+        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer turn')
+        expect(JSON.parse(String(init?.body))).toEqual(body)
+        return Response.json({ status: 'received' })
+      }
+    }
+  )
+  expect(code).toBe(CLI_EXIT_CODES.ok)
+})

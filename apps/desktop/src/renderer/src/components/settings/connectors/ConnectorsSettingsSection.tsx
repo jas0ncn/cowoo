@@ -47,28 +47,27 @@ export function ConnectorsSettingsSection() {
   const error = useConnectorsStore((s) => s.error)
 
   const [selectedChannel, setSelectedChannel] = useState<'feishu' | 'weixin'>('feishu')
-  const chiefId = feishu?.defaultBot?.id
-  const [dismissedChiefId, setDismissedChiefId] = useState(() =>
+  const wooId = feishu?.defaultBot?.id
+  const [dismissedWooId, setDismissedWooId] = useState(() =>
     localStorage.getItem(FEISHU_GUIDE_DISMISSED)
   )
   const [dismissedEmptyGuide, setDismissedEmptyGuide] = useState(
     () => localStorage.getItem(FEISHU_EMPTY_GUIDE_DISMISSED) === 'true'
   )
-  const guideExpanded =
-    Boolean(feishu) && (chiefId ? dismissedChiefId !== chiefId : !dismissedEmptyGuide)
+  const guideExpanded = Boolean(feishu) && (wooId ? dismissedWooId !== wooId : !dismissedEmptyGuide)
 
   useEffect(() => {
-    if (chiefId && dismissedEmptyGuide) {
+    if (wooId && dismissedEmptyGuide) {
       localStorage.removeItem(FEISHU_EMPTY_GUIDE_DISMISSED)
       setDismissedEmptyGuide(false)
     }
-  }, [chiefId, dismissedEmptyGuide])
+  }, [wooId, dismissedEmptyGuide])
 
   const setGuideVisibility = (expanded: boolean) => {
-    if (chiefId) {
+    if (wooId) {
       if (expanded) localStorage.removeItem(FEISHU_GUIDE_DISMISSED)
-      else localStorage.setItem(FEISHU_GUIDE_DISMISSED, chiefId)
-      setDismissedChiefId(expanded ? null : chiefId)
+      else localStorage.setItem(FEISHU_GUIDE_DISMISSED, wooId)
+      setDismissedWooId(expanded ? null : wooId)
     } else {
       if (expanded) localStorage.removeItem(FEISHU_EMPTY_GUIDE_DISMISSED)
       else localStorage.setItem(FEISHU_EMPTY_GUIDE_DISMISSED, 'true')

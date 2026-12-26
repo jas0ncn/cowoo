@@ -1,4 +1,4 @@
-import type { DaemonRuntimeInfo } from '@cowoo/shared'
+import { WOO_THREAD_ID, type DaemonRuntimeInfo } from '@cowoo/shared'
 
 export class DaemonRequestError extends Error {
   constructor(
@@ -36,6 +36,10 @@ export async function daemonFetch<T>(
 ): Promise<T> {
   const response = await daemonResponse(daemon, path, init)
   return (await response.json()) as T
+}
+
+export function conversationApiPath(threadId: string): string {
+  return threadId === WOO_THREAD_ID ? '/api/woo' : `/api/threads/${threadId}`
 }
 
 export * from './connector-api'

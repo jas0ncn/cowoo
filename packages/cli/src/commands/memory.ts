@@ -4,10 +4,10 @@ import { requireStr, targetAgent } from './command-arg-helpers.js'
 export const MEMORY_COMMANDS: readonly CliCommandSpec[] = [
   {
     domain: 'memory',
-    verb: 'list',
-    capabilityId: 'memory.list',
+    verb: 'topics',
+    capabilityId: 'memory.topics',
     summary: 'List saved memory topics and index for your agent.',
-    usage: 'cowoo memory list [--agent <id>] [--json]',
+    usage: 'cowoo memory topics [--agent <id>] [--json]',
     buildRequest: (ctx) => ({
       method: 'GET',
       path: `/api/agents/${requireStr(targetAgent(ctx), '--agent')}/memory`
@@ -17,7 +17,7 @@ export const MEMORY_COMMANDS: readonly CliCommandSpec[] = [
     domain: 'memory',
     verb: 'read',
     capabilityId: 'memory.read',
-    summary: 'Read MEMORY.md ("index") or a topic memory note.',
+    summary: 'Read the pinned index ("index") or a topic memory note.',
     usage: 'cowoo memory read <topic>',
     buildRequest: (ctx) => {
       const topic = requireStr(ctx.positionals[0], '<topic>')
@@ -34,7 +34,7 @@ export const MEMORY_COMMANDS: readonly CliCommandSpec[] = [
     domain: 'memory',
     verb: 'write',
     capabilityId: 'memory.write',
-    summary: 'Write MEMORY.md ("index") or a topic memory note.',
+    summary: 'Write the pinned index ("index") or a topic memory note.',
     usage: 'cowoo memory write <topic> (--stdin | --file <path>)',
     buildRequest: async (ctx) => {
       const topic = requireStr(ctx.positionals[0], '<topic>')

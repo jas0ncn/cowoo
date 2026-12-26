@@ -336,7 +336,11 @@ export async function executeConnectorMcpTool(
             : (manager.connectorRepo.getThreadBinding(parsed.data.provider, caller.threadId) ??
               manager.connectorRepo.getProjectBinding(parsed.data.provider, caller.projectId)))
 
-      if (!binding || binding.projectId !== caller.projectId) {
+      if (
+        !binding ||
+        binding.projectId !== caller.projectId ||
+        (binding.scope === 'thread' && binding.threadId !== caller.threadId)
+      ) {
         return textResult('No matching channel binding found for this project or thread.', true)
       }
       const label = `${parsed.data.action[0]!.toUpperCase()}${parsed.data.action.slice(1)}`

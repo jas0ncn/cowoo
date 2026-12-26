@@ -11,6 +11,7 @@ export interface TurnCallerContext {
 export interface TurnGrantOptions {
   readonly permissionMode?: AgentPermissionMode
   readonly origin?: MessageOrigin
+  readonly humanTriggered?: boolean
 }
 
 export interface TurnGrant {
@@ -18,6 +19,7 @@ export interface TurnGrant {
   readonly browser: boolean
   readonly permissionMode: AgentPermissionMode
   readonly origin?: MessageOrigin
+  readonly humanTriggered?: boolean
 }
 
 export type DaemonPrincipal =
@@ -48,7 +50,8 @@ export class TurnCredentials {
           caller: { projectId, threadId, agentId, sourceMessageId },
           browser,
           permissionMode: options?.permissionMode ?? 'auto',
-          origin: options?.origin
+          origin: options?.origin,
+          ...(options?.humanTriggered ? { humanTriggered: true } : {})
         }
         this.grants.set(token, grant)
 

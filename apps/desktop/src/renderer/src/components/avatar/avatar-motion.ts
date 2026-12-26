@@ -23,7 +23,9 @@ function update() {
   for (const { element, rect } of bounds) {
     const x = pointerX - rect.left - rect.width / 2
     const y = pointerY - rect.top - rect.height / 2
-    const reach = Math.max(100, rect.width * 3)
+    const woo = element.dataset.shape === 'woo'
+    const reach = woo ? Math.max(340, rect.width * 6) : Math.max(100, rect.width * 3)
+    const range = woo ? reach * 0.48 : rect.width
 
     if (x * x + y * y > reach * reach) {
       if (element.hasAttribute('data-tracking')) reset(element)
@@ -31,8 +33,8 @@ function update() {
     }
 
     element.toggleAttribute('data-tracking', true)
-    element.style.setProperty('--x', String(Math.tanh(x / rect.width)))
-    element.style.setProperty('--y', String(Math.tanh(y / rect.height)))
+    element.style.setProperty('--x', String(Math.tanh(x / range)))
+    element.style.setProperty('--y', String(Math.tanh(y / range)))
   }
 }
 

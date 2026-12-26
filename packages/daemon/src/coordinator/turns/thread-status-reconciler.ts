@@ -1,4 +1,9 @@
-import { isThreadArchived, type DaemonWsEvent, type ThreadStatus } from '@cowoo/shared'
+import {
+  WOO_THREAD_ID,
+  isThreadArchived,
+  type DaemonWsEvent,
+  type ThreadStatus
+} from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../../db/project-repository.js'
 import { rowToMessage, withTransaction, type MessageRow } from '../../db/row-mappers.js'
@@ -106,9 +111,11 @@ function streamingOwners(paths: CowooPaths) {
 export function listStreamingTurnIds(db: DatabaseSync, threadId: string): string[] {
   const rows = db
     .prepare(
-      "SELECT id FROM messages WHERE thread_id = ? AND turn_anchor = 1 AND status = 'streaming'"
+      `SELECT id FROM messages
+       WHERE thread_id = ? AND sender_type = 'agent' AND status = 'streaming'
+         AND (turn_anchor = 1 OR thread_id = ?)`
     )
-    .all(threadId) as { id: string }[]
+    .all(threadId, WOO_THREAD_ID) as { id: string }[]
   return rows.map(({ id }) => id)
 }
 
@@ -122,9 +129,11 @@ export function reconcileStoppedTurn(
   const result = withTransaction(db, () => {
     const row = db
       .prepare(
-        `SELECT * FROM messages WHERE thread_id = ? AND id = ? AND sender_type = 'agent' AND turn_anchor = 1`
+        `SELECT * FROM messages
+         WHERE thread_id = ? AND id = ? AND sender_type = 'agent'
+           AND (turn_anchor = 1 OR thread_id = ?)`
       )
-      .get(threadId, messageId) as
+      .get(threadId, messageId, WOO_THREAD_ID) as
       | (MessageRow & {
           streaming_owner_id: string | null
           streaming_owner_pid: number | null
@@ -141,6 +150,11 @@ export function reconcileStoppedTurn(
          streaming_owner_id = NULL, streaming_owner_pid = NULL
          WHERE thread_id = ? AND id = ? AND status = 'streaming'`
       ).run(row.completed_at, threadId, messageId)
+      if (threadId === WOO_THREAD_ID) {
+        db.prepare(
+          "UPDATE woo_turns SET state = 'finished' WHERE response_message_id = ? AND state = 'running'"
+        ).run(messageId)
+      }
     }
     db.prepare('UPDATE messages SET turn_pending = 0 WHERE turn_id = ? AND turn_pending = 1').run(
       messageId
@@ -154,6 +168,9 @@ export function reconcileStoppedTurn(
 
   broadcastSettledTurn(deps, result.message, result.publications)
   reconcileStaleRunningThreads(host, [threadId])
+  if (result.aborted && threadId === WOO_THREAD_ID) {
+    deps.onWooTurnFinished?.(messageId)
+  }
   return result.aborted
 }
 

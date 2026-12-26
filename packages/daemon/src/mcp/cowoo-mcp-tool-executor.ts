@@ -244,7 +244,7 @@ export async function executeCowooMcpTool(
     })
   }
   try {
-    const conversation = executeThreadConversationTool(
+    const conversation = await executeThreadConversationTool(
       deps,
       caller,
       toolName,

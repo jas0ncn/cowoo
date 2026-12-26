@@ -37,7 +37,10 @@ export interface WeixinConnectorManagerDeps {
   readonly client?: WeixinHttpClient
   readonly fetchImpl?: typeof fetch
   readonly now?: () => number
+  readonly staleTokenPauseMs?: number
 }
+
+const MAX_TIMEOUT_MS = 2_147_483_647
 
 export class WeixinConnectorManager {
   readonly weixinRepo: WeixinRepository
@@ -48,6 +51,8 @@ export class WeixinConnectorManager {
   readonly inbound: WeixinInboundHandler
 
   private poller: WeixinLongPoller | null = null
+  private pollerGeneration = 0
+  private cooldownTimer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
 
   constructor(private readonly deps: WeixinConnectorManagerDeps) {
@@ -124,9 +129,12 @@ export class WeixinConnectorManager {
         this.weixinRepo.updateAccountStatus('paused_reauth', { now })
         this.broadcastOverview()
       }
+      if (account.enabled) {
+        this.scheduleCooldownRecovery(account.pausedUntil)
+      }
       return
     }
-    if (account.enabled && account.status !== 'paused_reauth') {
+    if (account.enabled) {
       void this.startPollerIfEligible()
     }
   }
@@ -134,6 +142,7 @@ export class WeixinConnectorManager {
   async dispose(): Promise<void> {
     if (this.disposed) return
     this.disposed = true
+    this.clearCooldownTimer()
     this.qrSessions.dispose()
     this.outbound.dispose()
     this.inbound.dispose()
@@ -210,13 +219,16 @@ export class WeixinConnectorManager {
     )
 
     if (patch.enabled === false) {
+      this.clearCooldownTimer()
       await this.stopPoller()
       if (updated && updated.status !== 'paused_reauth') {
         this.weixinRepo.updateAccountStatus('disconnected', { lastError: null, now: this.now() })
       }
     } else if (patch.enabled === true && updated) {
       const now = this.now()
-      if (updated.pausedUntil === null || updated.pausedUntil <= now) {
+      if (updated.pausedUntil !== null && updated.pausedUntil > now) {
+        this.scheduleCooldownRecovery(updated.pausedUntil)
+      } else {
         await this.startPollerIfEligible()
       }
     }
@@ -225,6 +237,7 @@ export class WeixinConnectorManager {
   }
 
   async disconnect(): Promise<WeixinConnectorOverview> {
+    this.clearCooldownTimer()
     this.qrSessions.dispose()
     await this.stopPoller()
     this.outbound.dispose()
@@ -237,7 +250,7 @@ export class WeixinConnectorManager {
     const account = this.weixinRepo.getAccount()
     if (!account) return
     const now = this.now()
-    const pausedUntil = now + WEIXIN_STALE_TOKEN_PAUSE_MS
+    const pausedUntil = now + (this.deps.staleTokenPauseMs ?? WEIXIN_STALE_TOKEN_PAUSE_MS)
     this.weixinRepo.updateAccountStatus('paused_reauth', {
       pausedUntil,
       lastError: 'WeChat session expired (-14). Paused for 1 hour to protect your account.',
@@ -247,7 +260,10 @@ export class WeixinConnectorManager {
       botId: account.ilinkBotId,
       pausedUntil
     })
-    await this.stopPoller()
+    await this.stopPoller({ skipNotifyStop: true })
+    if (!this.disposed && account.enabled) {
+      this.scheduleCooldownRecovery(pausedUntil)
+    }
     this.broadcastOverview()
   }
 
@@ -264,17 +280,42 @@ export class WeixinConnectorManager {
     }
   }
 
-  private async stopPoller(): Promise<void> {
-    const active = this.poller
-    this.poller = null
-    if (active) {
-      await active.stop()
+  private clearCooldownTimer(): void {
+    if (this.cooldownTimer) {
+      clearTimeout(this.cooldownTimer)
+      this.cooldownTimer = null
     }
   }
 
-  private async startPollerIfEligible(): Promise<void> {
+  private scheduleCooldownRecovery(pausedUntil: number): void {
+    this.clearCooldownTimer()
     if (this.disposed) return
-    await this.stopPoller()
+    const delayMs = Math.min(Math.max(0, pausedUntil - this.now()), MAX_TIMEOUT_MS)
+    this.cooldownTimer = setTimeout(() => {
+      this.cooldownTimer = null
+      if (this.disposed) return
+      void this.startPollerIfEligible()
+    }, delayMs)
+    this.cooldownTimer.unref?.()
+  }
+
+  private async stopActivePoller(options?: { readonly skipNotifyStop?: boolean }): Promise<void> {
+    const active = this.poller
+    this.poller = null
+    if (active) await active.stop(options)
+  }
+
+  private async stopPoller(options?: { readonly skipNotifyStop?: boolean }): Promise<void> {
+    this.pollerGeneration += 1
+    await this.stopActivePoller(options)
+  }
+
+  private async startPollerIfEligible(): Promise<void> {
+    const generation = ++this.pollerGeneration
+    if (this.disposed) return
+    this.clearCooldownTimer()
+    await this.stopActivePoller()
+    if (this.disposed || this.pollerGeneration !== generation) return
 
     const account = this.weixinRepo.getAccount()
     if (!account || !account.enabled) return
@@ -282,11 +323,22 @@ export class WeixinConnectorManager {
     const now = this.now()
     if (account.pausedUntil !== null && account.pausedUntil > now) {
       this.weixinRepo.updateAccountStatus('paused_reauth', { now })
+      this.scheduleCooldownRecovery(account.pausedUntil)
       this.broadcastOverview()
       return
     }
+    if (account.status === 'paused_reauth') {
+      this.weixinRepo.updateAccountStatus('reconnecting', {
+        pausedUntil: null,
+        lastError: null,
+        now
+      })
+    }
 
     const botToken = await this.decryptActiveToken()
+    if (this.disposed || this.pollerGeneration !== generation) return
+    const latest = this.weixinRepo.getAccount()
+    if (!latest || !latest.enabled || latest.status === 'paused_reauth') return
     if (!botToken) {
       this.weixinRepo.updateAccountStatus('error', {
         lastError: 'Unable to decrypt saved WeChat credentials. Please reconnect.',
@@ -299,9 +351,9 @@ export class WeixinConnectorManager {
     const envConfig = resolveWeixinEnvConfig()
     const poller = new WeixinLongPoller({
       client: this.client,
-      baseUrl: account.baseUrl,
+      baseUrl: latest.baseUrl,
       botToken,
-      initialCursor: account.getUpdatesBuf,
+      initialCursor: latest.getUpdatesBuf,
       pollTimeoutMs: envConfig.pollTimeoutMs,
       retryDelayMs: envConfig.retryDelayMs,
       onMessage: (msg) => this.inbound.handleMessage(msg),

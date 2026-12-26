@@ -1,6 +1,8 @@
+import { confirmLegacyPiSession } from './legacy-pi-consent.js'
 import { connectThreadTurn } from './thread-turn-connection.js'
 import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import {
+  WOO_THREAD_ID,
   applyLiveTurnEvent,
   resolveThreadAgent,
   usageDuration,
@@ -16,10 +18,12 @@ import {
 } from '../../workspace/git-change-attribution-tracker.js'
 import {
   eventToPendingInteraction,
+  deniedResponse,
   type PendingInteractionRegistry
 } from './pending-interaction-registry.js'
 import { describeAgentTurnModel } from './agent-switch-notice.js'
 import { TurnHandoffCoordinator } from './agent-turn-handoff-controller.js'
+import * as memorySession from '../../memory/memory-session-policy.js'
 import {
   buildThreadTurnInput,
   enrichTurnInputWithSessionContext,
@@ -56,6 +60,7 @@ export async function runStreamingAgentTurn(context: {
   const { deps, adapters, activeTurns, interactionRegistry, params, onRunning, onFinished } =
     context
   const { thread, agent } = params
+  const woo = thread.id === WOO_THREAD_ID
   let message: Message = { ...params.agentMessage, steps: [...params.agentMessage.steps] }
   const abortController = new AbortController()
   let reusableId: string | undefined
@@ -97,45 +102,18 @@ export async function runStreamingAgentTurn(context: {
     abortController.signal.throwIfAborted()
 
     if (agent.engine === 'pi' && !baseInput.resumeHandle) {
-      const legacy = deps.db
-        .prepare(
-          'SELECT 1 FROM legacy_pi_sessions WHERE thread_id = ? AND agent_id = ? AND consent_at IS NULL'
-        )
-        .get(thread.id, agent.id)
-      if (legacy) {
-        const decision = await interactionRegistry.requestLocalApproval(
-          {
-            threadId: thread.id,
-            messageId: message.id,
-            agentId: agent.id,
-            title: 'Start a new Pi session',
-            action: 'start_pi_rpc_session',
-            detail:
-              "Start an independent Pi session with recent messages from this agent's conversation. Cowoo keeps the original ACP session reference.",
-            options: [
-              { id: 'allow_once', label: 'Start new session', kind: 'allow_once' },
-              { id: 'deny', label: 'Cancel', kind: 'deny' }
-            ],
-            signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(120_000)])
-          },
-          (interaction) => deps.broadcast({ kind: 'interaction_requested', interaction })
-        )
-
-        abortController.signal.throwIfAborted()
-        if (decision !== 'allow_once')
-          throw new Error('A new Pi session requires your confirmation.')
-        deps.db
-          .prepare(
-            'UPDATE legacy_pi_sessions SET consent_at = ? WHERE thread_id = ? AND agent_id = ?'
-          )
-          .run(Date.now(), thread.id, agent.id)
-      }
+      await confirmLegacyPiSession(deps, params, interactionRegistry, abortController.signal)
     }
-
     const enrichedInput =
-      deps.sessionContextService && !params.origin?.nativeGroupBotId
+      !woo && deps.sessionContextService && !params.origin?.nativeGroupBotId
         ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
         : baseInput
+    if (enrichedInput.resumeHandle) {
+      await memorySession.trackResumedSessionBeforeEngine(
+        enrichedInput.turnKey,
+        enrichedInput.resumeHandle
+      )
+    }
     const effectiveAgent = resolveThreadAgent(agent, thread)
     const selectedModel = describeAgentTurnModel(deps.paths, agent.engine, effectiveAgent.model)
     const turnHandoff = (handoff = new TurnHandoffCoordinator(
@@ -143,8 +121,8 @@ export async function runStreamingAgentTurn(context: {
       params,
       message.id,
       selectedModel,
-      Boolean(enrichedInput.resumeHandle),
-      enrichedInput.prompt
+      enrichedInput,
+      woo || Boolean(params.memoryTask) || memorySession.memoryTurnReplayFloor(turnKey) !== null
     ))
     const prepared = { ...enrichedInput, prompt: turnHandoff.prompt }
 
@@ -206,8 +184,13 @@ export async function runStreamingAgentTurn(context: {
         if (updated) deps.broadcast({ kind: 'thread_updated', thread: updated })
         continue
       }
-      if (event.type === 'session_init') sessionId = event.nativeSessionId
-      turnHandoff.onEvent(event)
+      let persistSessionHandle = true
+      if (event.type === 'session_init') {
+        sessionId = event.nativeSessionId
+        persistSessionHandle = memorySession.memoryTurnCommitsSession(turnInput.turnKey)
+        await memorySession.trackNativeSession(turnInput.turnKey, event.nativeSessionId)
+      }
+      turnHandoff.onEvent(event, { persistSessionHandle })
       if (event.type === 'turn_complete' && event.nativeTurnId && sessionId)
         checkpoint = { sid: sessionId, tid: event.nativeTurnId }
       const pendingInteraction = eventToPendingInteraction(event, {
@@ -215,7 +198,15 @@ export async function runStreamingAgentTurn(context: {
         messageId: message.id,
         agentId: agent.id
       })
-      if (pendingInteraction) {
+      if (pendingInteraction && deps.isPrivateInquiryThread?.(thread.id)) {
+        // Hidden session: nobody can answer, and writes are out of scope for verification.
+        interactionRegistry.register(pendingInteraction, agent.transport)
+        const { requestId } = pendingInteraction
+        const response = deniedResponse(pendingInteraction)
+        const entry = interactionRegistry.take(requestId)
+        if (entry && !interactionRegistry.resolveLocal(requestId, response))
+          void adapters[entry.transport].respondInteraction(requestId, response)
+      } else if (pendingInteraction) {
         interactionRegistry.register(pendingInteraction, agent.transport)
         deps.broadcast({ kind: 'interaction_requested', interaction: pendingInteraction })
       }
@@ -252,6 +243,11 @@ export async function runStreamingAgentTurn(context: {
         )
       }
       message = applyLiveTurnEvent(message, event)
+      // Hidden turn anchors never persist their generated text. Only the scheduler may publish a briefing.
+      if (woo && params.memoryTask === 'briefing' && event.type === 'message_delta') {
+        const step = message.steps.at(-1)
+        if (step?.kind === 'text') params.onBriefingText?.(message.id, step.text)
+      }
       record.snapshot = record.steeredMessageIds.size
         ? { ...message, steeredMessageIds: [...record.steeredMessageIds] }
         : message
@@ -271,6 +267,7 @@ export async function runStreamingAgentTurn(context: {
     }
     message.completedAt = Date.now()
   } finally {
+    memorySession.releaseMemoryTurnPolicy(turnKey)
     if (record?.steering) {
       try {
         await record.steering.done
@@ -339,7 +336,8 @@ export async function runStreamingAgentTurn(context: {
         ).map(rowToMessage)
         await deps.artifactService?.onTurnFinish(artifactTurn, publicMessages).catch(() => {})
       }
-      recordPostTurnDistillation(deps, params, message)
+      if (!woo && !deps.isPrivateInquiryThread?.(thread.id))
+        recordPostTurnDistillation(deps, params, message)
       const firstPublication = deps.db
         .prepare('SELECT min(created_at) AS time FROM messages WHERE turn_id = ? AND thread_id = ?')
         .get(message.id, message.threadId) as { time: number | null }

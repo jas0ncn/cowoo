@@ -8,7 +8,7 @@ export const MessageFileAttachments = memo(function MessageFileAttachments({
   threadId,
   attachments
 }: {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly threadId: string
   readonly attachments: readonly MessageAttachment[]
 }) {

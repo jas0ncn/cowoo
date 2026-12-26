@@ -7,19 +7,19 @@ describe('learn-prompt', () => {
 
     expect(prompt).toContain('[Cowoo /learn task for "Backend"]')
     expect(prompt).toContain('Out-of-Scope & Handoff Boundaries')
-    expect(prompt).toContain('cowoo agent update-identity')
-    expect(prompt).toContain('cowoo memory write')
-    expect(prompt).not.toContain('domain_map')
-    expect(prompt).toContain('2. Run `cowoo agent update-identity')
+    expect(prompt).toContain('cowoo agent update-identity --summary "<summary>" --stdin')
+    expect(prompt).toContain('cowoo memory write index')
+    expect(prompt).not.toContain('domain-map')
+    expect(prompt).toContain('2. Run `cowoo agent update-identity --summary "<summary>" --stdin`')
   })
 
-  it('instructs project managers to populate DOMAIN_MAP.md via cowoo domain-map', () => {
+  it('instructs project managers to populate DOMAIN_MAP.md via cowoo domain-map write --stdin', () => {
     const prompt = buildLearnPrompt('Lead', 'Map the project repos', {
       isProjectManager: true
     })
 
     expect(prompt).toContain('cowoo domain-map read')
-    expect(prompt).toContain('cowoo domain-map write')
+    expect(prompt).toContain('cowoo domain-map write --stdin')
     expect(prompt).toContain('DOMAIN_MAP.md')
     expect(prompt).toContain('Out-of-Scope & Handoff Boundaries')
   })
@@ -35,7 +35,7 @@ describe('learn-prompt', () => {
     expect(prompt).toContain('order-svc/src/legacy-cart.ts')
     expect(prompt).toContain('shop-fe/src/old-checkout/')
     expect(prompt).toContain('cowoo domain-map read')
-    expect(prompt).toContain('cowoo domain-map write')
+    expect(prompt).toContain('cowoo domain-map write --stdin')
   })
 
   it('extracts /learn commands with optional mentions and focus', () => {

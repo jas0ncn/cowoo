@@ -41,3 +41,27 @@ export function idempotencyHeader(ctx: CliCommandContext): Record<string, string
   const key = flagStr(ctx, 'idempotency-key') ?? ctx.defaultIdempotencyKey
   return key ? { 'Idempotency-Key': key } : undefined
 }
+
+export async function argumentsObject(ctx: CliCommandContext): Promise<Record<string, unknown>> {
+  if (ctx.positionals.length || (ctx.flags['stdin'] && ctx.flags['file'])) {
+    throw new CliUsageError('Pass a JSON object using --stdin or --file.')
+  }
+
+  const text = await ctx.readBodyText()
+  if (text === undefined) {
+    return {}
+  }
+
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw new CliUsageError('Expected JSON arguments.')
+  }
+
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new CliUsageError('Expected a JSON object.')
+  }
+
+  return value as Record<string, unknown>
+}

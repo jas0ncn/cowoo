@@ -2,6 +2,10 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { GrowthAssetStore, type AgentGrowthStoreOptions } from './growth-asset-store.js'
 import {
+  scrubForgottenMemoryGrowthRevisions,
+  type ForgottenMemoryAssetKind
+} from './agent-growth-forgetting.js'
+import {
   GrowthEventStore,
   type RecordGrowthEventInput,
   type RecordAssetRevisionInput
@@ -85,6 +89,18 @@ export class AgentGrowthStore extends GrowthEventStore {
     return this.withAssetMutation(() => this.applyPendingAssetChanges(input))
   }
 
+  async invalidateForgottenMemoryAsset(
+    agentId: string,
+    assetKind: ForgottenMemoryAssetKind,
+    assetKey: string
+  ): Promise<void> {
+    await this.withAssetMutation(async () => {
+      withTransaction(this.db, () => {
+        scrubForgottenMemoryGrowthRevisions(this.db, agentId, assetKind, assetKey)
+      })
+    })
+  }
+
   private async applyPendingAssetChanges(
     input: RecordGrowthEventInput,
     finish?: (pending: AgentGrowthEvent) => void
@@ -100,12 +116,18 @@ export class AgentGrowthStore extends GrowthEventStore {
     const pending = this.insertGrowthEvent(input, true)
     const revisions = this.listRevisionsForEvent(pending.id)
     const attempted: AgentAssetRevision[] = []
+    const source = input.kind === 'distilled' || input.kind === 'memory_gc' ? 'distilled' : 'manual'
+
     try {
       for (const revision of revisions) {
-        await this.assets.requireUnchangedAsset(revision)
+        const checked = await this.assets.requireUnchangedAsset(revision)
         attempted.push(revision)
-        await this.assets.writeAssetRevision(revision)
+        await this.assets.writeAssetRevision(revision, {
+          source,
+          expectedRevision: checked ? checked.revision : undefined
+        })
       }
+
       if (finish) {
         withTransaction(this.db, () => {
           finish(pending)
@@ -116,6 +138,7 @@ export class AgentGrowthStore extends GrowthEventStore {
           .prepare('UPDATE agent_growth_events SET apply_owner_pid = NULL WHERE id = ?')
           .run(pending.id)
       }
+
       return pending
     } catch (error) {
       try {
@@ -125,6 +148,7 @@ export class AgentGrowthStore extends GrowthEventStore {
           cause: rollbackError
         })
       }
+
       throw error
     }
   }
@@ -139,8 +163,12 @@ export class AgentGrowthStore extends GrowthEventStore {
       'UPDATE agent_growth_events SET apply_owner_pid = ? WHERE id = ? AND apply_owner_pid = ?'
     )
     for (const { id, apply_owner_pid: owner } of pending) {
-      if (!processHasExited(owner)) continue
-      if (claim.run(process.pid, id, owner).changes === 0) continue
+      if (!processHasExited(owner)) {
+        continue
+      }
+      if (claim.run(process.pid, id, owner).changes === 0) {
+        continue
+      }
       await this.rollbackAssetChanges(id, this.listRevisionsForEvent(id))
     }
   }
@@ -150,12 +178,25 @@ export class AgentGrowthStore extends GrowthEventStore {
     revisions: readonly AgentAssetRevision[]
   ): Promise<void> {
     const errors: unknown[] = []
+
     for (const revision of revisions.toReversed()) {
       try {
-        const current = await this.assets.readCurrentAssetContent(revision)
-        if (current === revision.afterContent && current !== revision.beforeContent) {
-          await this.assets.writeAssetContent(revision, revision.beforeContent)
+        if (await this.assets.isMemoryAssetForgotten(revision)) {
+          continue
         }
+
+        const snapshot = await this.assets.readMemoryAssetSnapshot(revision)
+        const current = snapshot
+          ? snapshot.content
+          : await this.assets.readCurrentAssetContent(revision)
+        if (current === revision.afterContent && current !== revision.beforeContent) {
+          await this.assets.writeAssetContent(
+            revision,
+            revision.beforeContent,
+            snapshot ? { expectedRevision: snapshot.revision } : undefined
+          )
+        }
+
         if (
           revision.afterScopeSummary != null &&
           revision.beforeScopeSummary != null &&
@@ -167,7 +208,11 @@ export class AgentGrowthStore extends GrowthEventStore {
         errors.push(error)
       }
     }
-    if (errors.length > 0) throw new AggregateError(errors, 'Could not restore all pending assets')
+
+    if (errors.length > 0) {
+      throw new AggregateError(errors, 'Could not restore all pending assets')
+    }
+
     withTransaction(this.db, () => this.deletePendingEvent(eventId))
   }
 
@@ -190,15 +235,35 @@ export class AgentGrowthStore extends GrowthEventStore {
     options?: RevertGrowthEventInput
   ): Promise<RevertGrowthEventResult> {
     const event = this.getGrowthEvent(eventId)
-    if (!event) throw new Error(`Growth event not found: ${eventId}`)
-    if (event.revertedAt !== null) return { status: 'already_reverted', event }
+    if (!event) {
+      throw new Error(`Growth event not found: ${eventId}`)
+    }
+    if (event.revertedAt !== null) {
+      return { status: 'already_reverted', event }
+    }
 
     const revisions = this.listRevisionsForEvent(eventId).toReversed()
-    if (revisions.length === 0) throw new Error('Growth event has no available revisions')
+    if (revisions.length === 0) {
+      throw new Error('Growth event has no available revisions')
+    }
+
     const conflicts: RevertGrowthEventConflict[] = []
     const restore = new Map<string, RecordAssetRevisionInput>()
+    let hasForgottenConflict = false
     for (const revision of revisions) {
       const { agentId, projectId, assetKind, assetKey } = revision
+      if (await this.assets.isMemoryAssetForgotten(revision)) {
+        hasForgottenConflict = true
+        conflicts.push({
+          revisionId: revision.id,
+          assetKind,
+          assetKey,
+          expectedContent: revision.afterContent,
+          currentContent: null
+        })
+        continue
+      }
+
       const key = JSON.stringify([assetKind, assetKey, agentId, projectId])
       const existing = restore.get(key)
       const currentContent = existing
@@ -240,7 +305,7 @@ export class AgentGrowthStore extends GrowthEventStore {
       })
     }
 
-    if (conflicts.length > 0 && !options?.force) {
+    if (conflicts.length > 0 && (!options?.force || hasForgottenConflict)) {
       return { status: 'conflict', event, conflicts }
     }
 

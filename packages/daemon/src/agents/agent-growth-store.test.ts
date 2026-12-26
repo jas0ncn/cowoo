@@ -28,7 +28,12 @@ function setupStore(): {
   const db = new CowooDatabase(':memory:')
   openDbs.push(db)
 
-  const memoryStore = new AgentMemoryStore(paths)
+  db.db
+    .exec(`INSERT INTO projects(id,name,repos_json,created_at,updated_at) VALUES ('p1','P1','[]',1,1);
+    INSERT INTO agents(id,scope,project_id,name,engine,transport,created_at,updated_at) VALUES
+    ('a1','project','p1','A1','codex','codex-app-server',1,1),
+    ('a2','project','p1','A2','codex','codex-app-server',1,1);`)
+  const memoryStore = new AgentMemoryStore(paths, { db: db.db })
   const domainMapStore = new ProjectDomainMapStore(paths)
   const skillStore = new AgentSkillStore(paths)
   const store = new AgentGrowthStore(db.db, paths, {
@@ -46,7 +51,9 @@ afterEach(() => {
   }
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
-    if (dir) rmSync(dir, { recursive: true, force: true })
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true })
+    }
   }
 })
 
@@ -218,6 +225,7 @@ describe('AgentGrowthStore', () => {
     const forced = await store.revertGrowthEvent(ev2.id, { force: true })
     expect(forced.status).toBe('reverted')
     expect(await memoryStore.readTopicMemory(agent, 'pitfalls')).toBeNull()
+    expect(await memoryStore.memoryEntryState(agent, 'pitfalls')).toBe('archived')
     expect(() =>
       readFileSync(join(agentRootDir(paths, 'project', 'a1', 'p1'), 'memory', 'pitfalls.md'))
     ).toThrow()
@@ -596,5 +604,234 @@ describe('AgentGrowthStore', () => {
     )
     expect(store.getDistillationState(archivedRecentThread.id, 'a1')).not.toBeNull()
     expect(store.getDistillationState(archivedPendingThread.id, 'a1')?.pendingSignalCount).toBe(1)
+  })
+
+  it('treats absent and empty memory snapshots distinctly and archives index deletion', async () => {
+    const { store, memoryStore, db } = setupStore()
+    const agent = { id: 'a1', scope: 'project' as const, projectId: 'p1' }
+    await memoryStore.writeTopicMemory(agent, 'empty', '')
+    expect(await memoryStore.readTopicMemory(agent, 'empty')).toBe('')
+    expect(await memoryStore.readTopicMemory(agent, 'absent')).toBeNull()
+    const event = await store.applyAssetChanges({
+      projectId: 'p1',
+      agentId: 'a1',
+      kind: 'distilled',
+      triggerSource: 'manual',
+      title: 'Fill empty topic',
+      summary: 'Fill empty topic',
+      revisions: [
+        {
+          assetKind: 'memory_topic',
+          assetKey: 'empty.md',
+          operation: 'update',
+          beforeContent: '',
+          afterContent: 'filled'
+        }
+      ]
+    })
+    expect(await memoryStore.readTopicMemory(agent, 'empty')).toBe('filled')
+    const reverted = await store.revertGrowthEvent(event.id)
+    expect(reverted.status).toBe('reverted')
+    expect(await memoryStore.readTopicMemory(agent, 'empty')).toBe('')
+
+    const indexCreate = await store.applyAssetChanges({
+      projectId: 'p1',
+      agentId: 'a1',
+      kind: 'distilled',
+      triggerSource: 'manual',
+      title: 'Create index',
+      summary: 'Create index',
+      revisions: [
+        {
+          assetKind: 'memory_index',
+          assetKey: 'MEMORY.md',
+          operation: 'create',
+          beforeContent: null,
+          afterContent: 'index'
+        }
+      ]
+    })
+    expect(await memoryStore.readMemoryIndex(agent)).toBe('index')
+    expect(indexCreate.metadata).toEqual({})
+    await memoryStore.deleteMemoryIndex(agent)
+    expect(await memoryStore.memoryEntryState(agent, 'index')).toBe('archived')
+    expect(await memoryStore.restoreMemoryIndex(agent)).toBe(true)
+    expect(await memoryStore.readMemoryIndex(agent)).toBe('index')
+    expect(
+      db.db.prepare("SELECT count(*) AS n FROM memories WHERE entry_key='index'").get()?.n
+    ).toBe(1)
+  })
+
+  it('scrubs forgotten payloads from growth history and blocks forced restoration', async () => {
+    const { store, memoryStore, db } = setupStore()
+    const agent = { id: 'a1', scope: 'project' as const, projectId: 'p1' }
+    await memoryStore.writeTopicMemory(agent, 'secret', 'v1')
+    const event = await store.applyAssetChanges({
+      projectId: 'p1',
+      agentId: 'a1',
+      kind: 'distilled',
+      triggerSource: 'manual',
+      title: 'Update secret',
+      summary: 'Update secret',
+      revisions: [
+        {
+          assetKind: 'memory_topic',
+          assetKey: 'secret',
+          operation: 'update',
+          beforeContent: 'v1',
+          afterContent: 'v2'
+        }
+      ]
+    })
+    expect(await memoryStore.readTopicMemory(agent, 'secret')).toBe('v2')
+    expect(await memoryStore.forgetTopicMemory(agent, 'secret')).toBe(true)
+    expect(await memoryStore.readTopicMemory(agent, 'secret')).toBeNull()
+    expect(await memoryStore.memoryEntryState(agent, 'secret')).toBe('forgotten')
+    expect(store.listRevisionsForEvent(event.id)).toEqual([])
+    expect(store.getGrowthEvent(event.id)?.metadata.revisionsPruned).toBe(true)
+    const stored = JSON.stringify(db.db.prepare('SELECT * FROM agent_asset_revisions').all())
+    expect(stored).not.toContain('v1')
+    expect(stored).not.toContain('v2')
+    await expect(store.revertGrowthEvent(event.id, { force: true })).rejects.toThrow(
+      'no available revisions'
+    )
+    expect(await memoryStore.readTopicMemory(agent, 'secret')).toBeNull()
+  })
+
+  it('scrubs growth and blocks forced rollback even when forgotten outside the facade', async () => {
+    const { store, memoryStore, db } = setupStore()
+    const agent = { id: 'a1', scope: 'project' as const, projectId: 'p1' }
+    await memoryStore.writeTopicMemory(agent, 'secret', 'v1')
+    const event = await store.applyAssetChanges({
+      projectId: 'p1',
+      agentId: 'a1',
+      kind: 'distilled',
+      triggerSource: 'manual',
+      title: 'Update secret',
+      summary: 'Update secret',
+      revisions: [
+        {
+          assetKind: 'memory_topic',
+          assetKey: 'secret',
+          operation: 'update',
+          beforeContent: 'v1',
+          afterContent: 'v2'
+        }
+      ]
+    })
+    const { MemoryStore } = await import('../memory/memory-store.js')
+    const raw = new MemoryStore(db.db)
+    const record = raw.list(
+      { role: 'desktop', subject: { ownerType: 'agent', ownerId: 'a1' } },
+      { key: 'secret', projectId: 'p1' }
+    ).items[0]
+    expect(record).toBeDefined()
+    raw.apply(
+      { role: 'desktop', subject: { ownerType: 'agent', ownerId: 'a1' } },
+      'external-forget',
+      { action: 'forget', id: record!.id, revision: record!.revision }
+    )
+    expect(store.listRevisionsForEvent(event.id)).toEqual([])
+    await expect(store.revertGrowthEvent(event.id, { force: true })).rejects.toThrow(
+      'no available revisions'
+    )
+    expect(await memoryStore.readTopicMemory(agent, 'secret')).toBeNull()
+    expect(await memoryStore.memoryEntryState(agent, 'secret')).toBe('forgotten')
+  })
+
+  it('allows ordinary delete rollback while rejecting concurrent stale growth writes', async () => {
+    const { store, memoryStore } = setupStore()
+    const agent = { id: 'a1', scope: 'project' as const, projectId: 'p1' }
+    await memoryStore.writeTopicMemory(agent, 'notes', 'base')
+    const [first, second] = await Promise.allSettled([
+      store.applyAssetChanges({
+        projectId: 'p1',
+        agentId: 'a1',
+        kind: 'distilled',
+        triggerSource: 'manual',
+        title: 'First',
+        summary: 'First',
+        revisions: [
+          {
+            assetKind: 'memory_topic',
+            assetKey: 'notes',
+            operation: 'update',
+            beforeContent: 'base',
+            afterContent: 'first'
+          }
+        ]
+      }),
+      store.applyAssetChanges({
+        projectId: 'p1',
+        agentId: 'a1',
+        kind: 'distilled',
+        triggerSource: 'manual',
+        title: 'Second',
+        summary: 'Second',
+        revisions: [
+          {
+            assetKind: 'memory_topic',
+            assetKey: 'notes',
+            operation: 'update',
+            beforeContent: 'base',
+            afterContent: 'second'
+          }
+        ]
+      })
+    ])
+    expect([first.status, second.status].toSorted()).toEqual(['fulfilled', 'rejected'])
+    const appliedContent = first.status === 'fulfilled' ? 'first' : 'second'
+    expect(await memoryStore.readTopicMemory(agent, 'notes')).toBe(appliedContent)
+
+    const deleted = await store.applyAssetChanges({
+      projectId: 'p1',
+      agentId: 'a1',
+      kind: 'distilled',
+      triggerSource: 'manual',
+      title: 'Delete notes',
+      summary: 'Delete notes',
+      revisions: [
+        {
+          assetKind: 'memory_topic',
+          assetKey: 'notes',
+          operation: 'delete',
+          beforeContent: appliedContent,
+          afterContent: null
+        }
+      ]
+    })
+    expect(await memoryStore.readTopicMemory(agent, 'notes')).toBeNull()
+    expect(await memoryStore.memoryEntryState(agent, 'notes')).toBe('archived')
+    const reverted = await store.revertGrowthEvent(deleted.id)
+    expect(reverted.status).toBe('reverted')
+    expect(await memoryStore.readTopicMemory(agent, 'notes')).toBe(appliedContent)
+  })
+
+  it('rejects the reserved index key in memory topic growth lookups and writes', async () => {
+    const { store, memoryStore } = setupStore()
+    const agent = { id: 'a1', scope: 'project' as const, projectId: 'p1' }
+    await memoryStore.writeMemoryIndex(agent, 'index original')
+    for (const key of ['index', ' INDEX ', 'index.md']) {
+      await expect(
+        store.applyAssetChanges({
+          projectId: 'p1',
+          agentId: 'a1',
+          kind: 'distilled',
+          triggerSource: 'manual',
+          title: 'Invalid topic',
+          summary: 'Invalid topic',
+          revisions: [
+            {
+              assetKind: 'memory_topic',
+              assetKey: key,
+              operation: 'update',
+              beforeContent: 'index original',
+              afterContent: 'topic overwrite'
+            }
+          ]
+        })
+      ).rejects.toThrow(/Invalid memory topic name/)
+    }
+    expect(await memoryStore.readMemoryIndex(agent)).toBe('index original')
   })
 })

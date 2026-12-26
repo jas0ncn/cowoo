@@ -3,8 +3,109 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CowooDatabase } from './cowoo-database.js'
+import { migrateWeixinConnector } from './migrate-weixin-connector.js'
+import { LATEST_SCHEMA_VERSION } from './post-core-migrations.js'
 
 describe('CowooDatabase', () => {
+  it('repairs missing Weixin tables even when a Woo preview already recorded v52', () => {
+    const database = new CowooDatabase(':memory:')
+    const { db } = database
+    try {
+      const marker = db.prepare('SELECT applied_at FROM schema_migrations WHERE version = 52')
+      const before = marker.get()
+      expect(before).toBeDefined()
+      db.exec('DROP TABLE weixin_connector_account; DROP TABLE weixin_connector_sessions')
+      migrateWeixinConnector(db)
+      expect(db.prepare('SELECT * FROM weixin_connector_account').all()).toEqual([])
+      expect(db.prepare('SELECT * FROM weixin_connector_sessions').all()).toEqual([])
+      expect(marker.get()).toEqual(before)
+    } finally {
+      database.close()
+    }
+  })
+
+  it('separates Woo preview slots from mainline handoffs and Weixin on upgrade', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-woo-slots-'))
+    const path = join(root, 'existing.db')
+    try {
+      const old = new CowooDatabase(path)
+      try {
+        old.db.exec(`
+          UPDATE threads SET title='Retained' WHERE id='cowoo-chief-main';
+          DROP TABLE weixin_connector_account;
+          DROP TABLE agent_session_handoffs;
+          DELETE FROM schema_migrations WHERE version IN (51,52);
+          UPDATE schema_migrations SET version=version-9 WHERE version IN (60,61);
+        `)
+      } finally {
+        old.close()
+      }
+      for (let n = 0; n < 2; n++) {
+        const upgraded = new CowooDatabase(path)
+        try {
+          expect(
+            upgraded.db.prepare("SELECT title FROM threads WHERE id='cowoo-chief-main'").get()
+              ?.title
+          ).toBe('Retained')
+          expect(
+            upgraded.db
+              .prepare(
+                "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('weixin_connector_account','agent_session_handoffs','woo_turns','woo_work_operations')"
+              )
+              .get()?.n
+          ).toBe(4)
+        } finally {
+          upgraded.close()
+        }
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('upgrades Woo preview migration numbers without recreating the reserved session', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-woo-upgrade-'))
+    const path = join(root, 'preview.db')
+    try {
+      const preview = new CowooDatabase(path)
+      try {
+        preview.db.exec(`
+          UPDATE threads SET title = 'Retained' WHERE id = 'cowoo-chief-main';
+          DROP INDEX idx_messages_streaming;
+          ALTER TABLE messages DROP COLUMN streaming_owner_id;
+          ALTER TABLE messages DROP COLUMN streaming_owner_pid;
+          DELETE FROM schema_migrations WHERE version BETWEEN 44 AND 46;
+          DELETE FROM schema_migrations WHERE version IN (51,52);
+          UPDATE schema_migrations SET version = CASE version WHEN 60 THEN 44 WHEN 61 THEN 45 ELSE 46 END WHERE version IN (60,61,53);
+        `)
+      } finally {
+        preview.close()
+      }
+      const upgraded = new CowooDatabase(path)
+      try {
+        expect(
+          upgraded.db.prepare("SELECT title FROM threads WHERE id = 'cowoo-chief-main'").get()
+        ).toEqual({ title: 'Retained' })
+        expect(
+          upgraded.db
+            .prepare('SELECT streaming_owner_id, streaming_owner_pid FROM messages LIMIT 1')
+            .all()
+        ).toEqual([])
+        expect(
+          upgraded.db
+            .prepare(
+              'SELECT count(*) AS count FROM schema_migrations WHERE version IN (44,45,46,51,52,53,60,61)'
+            )
+            .get()
+        ).toEqual({ count: 8 })
+      } finally {
+        upgraded.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('initializes all core tables and cascades deletes cleanly', () => {
     const cowooDb = new CowooDatabase(':memory:')
     try {
@@ -46,7 +147,7 @@ describe('CowooDatabase', () => {
       cowooDb.db.prepare("DELETE FROM projects WHERE id = 'p1'").run()
 
       const remainingThreads = cowooDb.db
-        .prepare('SELECT COUNT(*) AS count FROM threads')
+        .prepare("SELECT COUNT(*) AS count FROM threads WHERE project_id = 'p1'")
         .get() as { count: number }
       const remainingMessages = cowooDb.db
         .prepare('SELECT COUNT(*) AS count FROM messages')
@@ -83,7 +184,9 @@ describe('CowooDatabase', () => {
 
       const migrated = new CowooDatabase(path)
       try {
-        expect(migrated.db.prepare('SELECT model, reasoning_json FROM agents').get()).toEqual({
+        expect(
+          migrated.db.prepare("SELECT model, reasoning_json FROM agents WHERE id = 'agent'").get()
+        ).toEqual({
           model: 'existing',
           reasoning_json: null
         })
@@ -130,7 +233,11 @@ describe('CowooDatabase', () => {
       const migrated = new CowooDatabase(path)
       try {
         expect(
-          migrated.db.prepare('SELECT id, last_user_message_at FROM threads ORDER BY id').all()
+          migrated.db
+            .prepare(
+              "SELECT id, last_user_message_at FROM threads WHERE project_id = 'p' ORDER BY id"
+            )
+            .all()
         ).toEqual([
           { id: 'empty', last_user_message_at: null },
           { id: 'task', last_user_message_at: 7 }
@@ -173,10 +280,9 @@ describe('CowooDatabase', () => {
           { status: 'queued' },
           { status: 'pending_confirm' }
         ])
-        expect(migrated.db.prepare('SELECT status FROM threads ORDER BY id').all()).toEqual([
-          { status: 'paused_guard' },
-          { status: 'idle' }
-        ])
+        expect(
+          migrated.db.prepare("SELECT status FROM threads WHERE project_id = 'p' ORDER BY id").all()
+        ).toEqual([{ status: 'paused_guard' }, { status: 'idle' }])
         expect(migrated.db.prepare('PRAGMA table_info(threads)').all()).not.toContainEqual(
           expect.objectContaining({ name: 'auto_relay' })
         )
@@ -264,6 +370,18 @@ describe('CowooDatabase', () => {
       }
     } finally {
       rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('tracks LATEST_SCHEMA_VERSION across all applied migrations', () => {
+    const database = new CowooDatabase(':memory:')
+    try {
+      const maxVersion = database.db
+        .prepare('SELECT MAX(version) AS version FROM schema_migrations')
+        .get() as { version: number }
+      expect(maxVersion.version).toBe(LATEST_SCHEMA_VERSION)
+    } finally {
+      database.close()
     }
   })
 })

@@ -13,6 +13,7 @@ export type SettingsSectionId =
   | 'notifications'
   | 'privacy'
   | 'engines'
+  | 'woo'
   | 'agentAccounts'
   | 'skills'
   | 'growth'
@@ -46,6 +47,8 @@ export interface UiShellState extends SidebarTabsState {
   compactSidebar: boolean
   setCompactSidebar(enabled: boolean): void
   welcomeOpen: boolean
+  welcomeTour: boolean
+  openWooSetup(): void
   openWelcome(): void
   dismissWelcome(): void
   settingsSection: SettingsSectionId
@@ -95,11 +98,13 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
     set({ compactSidebar })
   },
 
-  welcomeOpen: localStorage.getItem('cowoo.welcome.seen') !== 'true',
-  openWelcome: () => set({ welcomeOpen: true }),
+  welcomeOpen: false,
+  welcomeTour: false,
+  openWooSetup: () => set({ welcomeOpen: true, welcomeTour: false }),
+  openWelcome: () => set({ welcomeOpen: true, welcomeTour: true }),
   dismissWelcome: () => {
     localStorage.setItem('cowoo.welcome.seen', 'true')
-    set({ welcomeOpen: false })
+    set({ welcomeOpen: false, welcomeTour: false })
   },
   settingsSection: 'appearance',
   selectSettingsSection: (settingsSection) => set({ settingsSection, settingsFocusTarget: null }),

@@ -1,4 +1,8 @@
-import { ThreadStatusSummariesResponseSchema, type DaemonWsEvent } from '@cowoo/shared'
+import {
+  WOO_THREAD_ID,
+  type DaemonWsEvent,
+  ThreadStatusSummariesResponseSchema
+} from '@cowoo/shared'
 import { Hono } from 'hono'
 import {
   existsSync,
@@ -55,7 +59,7 @@ describe('GET /api/threads/status-summary', () => {
       })
       expect(okRes.status).toBe(200)
       expect(ThreadStatusSummariesResponseSchema.parse(await okRes.json())).toEqual({
-        summaries: [],
+        summaries: [expect.objectContaining({ threadId: WOO_THREAD_ID, status: 'idle' })],
         pendingInteractions: []
       })
     } finally {
@@ -63,7 +67,7 @@ describe('GET /api/threads/status-summary', () => {
     }
   })
 
-  it('returns active task and direct summaries together with pending interactions filtered to active threads', async () => {
+  it('returns Woo, task and direct summaries with pending interactions filtered to active threads', async () => {
     const home = mkdtempSync(join(tmpdir(), 'cowoo-status-summary-route-'))
     tempDirs.push(home)
     const paths = resolveCowooPaths(home)
@@ -121,7 +125,7 @@ describe('GET /api/threads/status-summary', () => {
       expect(res.status).toBe(200)
       const payload = ThreadStatusSummariesResponseSchema.parse(await res.json())
       expect(payload.summaries.map((s) => s.threadId).toSorted()).toEqual(
-        [created.thread.id, taskThread.id].toSorted()
+        [WOO_THREAD_ID, created.thread.id, taskThread.id].toSorted()
       )
       expect(payload.pendingInteractions).toHaveLength(1)
       expect(payload.pendingInteractions[0]).toMatchObject({
@@ -174,9 +178,10 @@ describe('GET /api/threads/status-summary', () => {
       const res = await app.request('/api/threads/status-summary?since=0')
       expect(res.status).toBe(200)
       const payload = ThreadStatusSummariesResponseSchema.parse(await res.json())
-      expect(payload.summaries).toEqual([
+      expect(payload.summaries).toHaveLength(2)
+      expect(payload.summaries).toContainEqual(
         expect.objectContaining({ threadId: created.thread.id, status: 'idle' })
-      ])
+      )
       expect(repository.getThreadById(created.thread.id)?.status).toBe('idle')
     } finally {
       await turnRunner.stop()

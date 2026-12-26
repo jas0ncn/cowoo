@@ -66,6 +66,7 @@ export function registerThreadRoutes(
 
   registerThreadCreateRoute(app, {
     artifactService: deps.artifactService,
+    db,
     paths,
     repository,
     agentRestDeps: deps.agentRestDeps,

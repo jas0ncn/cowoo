@@ -1,5 +1,5 @@
 import type { DaemonRuntimeInfo } from '@cowoo/shared'
-import { daemonFetch } from '../lib/daemon-client'
+import { conversationApiPath, daemonFetch } from '../lib/daemon-client'
 import { refreshThreadHistory } from './thread-history-cache'
 import { useThreadMessagesStore } from './thread-messages-store'
 
@@ -10,7 +10,7 @@ export async function stopMessageTurn(
 ): Promise<boolean> {
   const { aborted } = await daemonFetch<{ aborted: boolean }>(
     daemon,
-    `/api/threads/${threadId}/messages/${messageId}/abort`,
+    `${conversationApiPath(threadId)}/messages/${messageId}/abort`,
     { method: 'POST' }
   )
   // An accepted abort can still be finalizing. A missed update needs a fresh snapshot either way.

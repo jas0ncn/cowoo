@@ -3,6 +3,7 @@ import {
   LocalThreadWorkspaceInputSchema,
   type DaemonWsEvent
 } from '@cowoo/shared'
+import type { DatabaseSync } from 'node:sqlite'
 import type { Context, Hono } from 'hono'
 import { basename, join } from 'node:path'
 import type { ProjectRepository } from '../db/project-repository.js'
@@ -11,9 +12,9 @@ import { executeCowooMcpTool } from '../mcp/cowoo-mcp-tool-executor.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import {
-  ensureLocalThreadWorkspace,
-  resolveThreadCreateLocalSubpath
-} from '../workspace/thread-local-workspace.js'
+  ensureLocalThreadWorkspaceAsync,
+  planThreadCreateLocalSubpathAsync
+} from '../workspace/thread-local-workspace-async.js'
 import {
   buildExecutorDeps,
   toolResultToJsonResponse,
@@ -66,6 +67,7 @@ export function registerThreadCreateRoute(
   app: Hono,
   deps: {
     readonly artifactService?: ThreadArtifactService
+    readonly db?: DatabaseSync
     readonly paths: CowooPaths
     readonly repository: ProjectRepository
     readonly agentRestDeps?: DaemonAgentRestDeps
@@ -77,6 +79,10 @@ export function registerThreadCreateRoute(
   app.post('/api/projects/:projectId/threads', async (c: Context) => {
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
+    if (body.data === null || typeof body.data !== 'object' || Array.isArray(body.data)) {
+      return c.json({ error: 'Request body must be a JSON object.' }, 400)
+    }
+    const payload = body.data as Record<string, unknown>
     const projectId = resolveProjectIdParam(c)
     const principal = c.get('principal')
 
@@ -84,7 +90,7 @@ export function registerThreadCreateRoute(
       if (!deps.agentRestDeps) {
         return c.json({ error: 'Agent thread creation dependencies unavailable.' }, 500)
       }
-      const mapped = parseAgentThreadCreateArgs(body.data)
+      const mapped = parseAgentThreadCreateArgs(payload)
       if (!mapped.ok) return c.json({ error: mapped.error }, 400)
       const idempotencyKey = c.req.header('Idempotency-Key') ?? undefined
       const result = await executeCowooMcpTool(
@@ -97,12 +103,12 @@ export function registerThreadCreateRoute(
       return toolResultToJsonResponse(c, result, 201)
     }
 
-    if (body.data['openingMessages'] !== undefined || body.data['opening_messages'] !== undefined) {
+    if (payload['openingMessages'] !== undefined || payload['opening_messages'] !== undefined) {
       return c.json({ error: 'openingMessages is only supported for agent turns.' }, 400)
     }
 
     const parsed = CreateThreadInputSchema.safeParse({
-      ...body.data,
+      ...payload,
       projectId
     })
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
@@ -115,17 +121,31 @@ export function registerThreadCreateRoute(
       }
     }
 
-    let localWorkspaceSubpath: string | undefined
+    let plannedWorkspace: { readonly subpath?: string; readonly createDir?: string } = {}
     try {
-      localWorkspaceSubpath = resolveThreadCreateLocalSubpath(project, parsed.data)
+      plannedWorkspace = await planThreadCreateLocalSubpathAsync(project, parsed.data)
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
     }
+    const localWorkspaceSubpath = plannedWorkspace.subpath
 
     const thread = repository.createThread({ ...parsed.data, localWorkspaceSubpath })
     if (localWorkspaceSubpath && project.repos[0]) {
-      const targetAbs = join(project.repos[0].path, localWorkspaceSubpath)
-      ensureLocalThreadWorkspace(paths, thread.id, targetAbs, basename(targetAbs))
+      const targetAbs =
+        plannedWorkspace.createDir ?? join(project.repos[0].path, localWorkspaceSubpath)
+      try {
+        await ensureLocalThreadWorkspaceAsync(
+          paths,
+          thread.id,
+          targetAbs,
+          basename(targetAbs),
+          Boolean(plannedWorkspace.createDir),
+          project.repos[0].path
+        )
+      } catch (error) {
+        deps.db?.prepare('DELETE FROM threads WHERE id = ?').run(thread.id)
+        return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+      }
     }
     void deps.artifactService?.captureBaselineAsync(project, thread).catch(() => {})
     // Untitled threads are Desktop UI drafts; broadcasting them leaks empty drafts into the sidebar.

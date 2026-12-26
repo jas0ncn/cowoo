@@ -1,4 +1,4 @@
-import { resolveFeishuChiefMentionName } from '@/lib/connector-links'
+import { resolveFeishuWooMentionName } from '@/lib/connector-links'
 import type { Agent, ConnectorProviderOverview, Project } from '@cowoo/shared'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -56,9 +56,9 @@ export function FeishuProjectGroupsCard({
       >
         <p className="py-2.5 text-xs text-muted-foreground">
           {t('connectors.topicRule', {
-            bot: resolveFeishuChiefMentionName(
+            bot: resolveFeishuWooMentionName(
               overview.defaultBot,
-              t('connectors.chiefBot', 'Chief Bot')
+              t('connectors.wooBot', 'Woo Bot')
             ),
             lead: t('connectors.projectLead', 'Lead'),
             defaultValue: '1 Feishu topic = 1 Cowoo Thread. @{{bot}} routes to {{lead}}.'
@@ -79,7 +79,7 @@ export function FeishuProjectGroupsCard({
                   <div className="flex flex-wrap items-center gap-2">
                     {!ready && (
                       <Badge variant="neutral">
-                        {t('connectors.createChiefFirst', 'Create Chief Bot in Settings first.')}
+                        {t('connectors.createWooFirst', 'Create Woo Bot in Settings first.')}
                       </Badge>
                     )}
                     <Button

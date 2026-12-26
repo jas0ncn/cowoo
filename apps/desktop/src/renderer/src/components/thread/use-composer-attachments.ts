@@ -1,5 +1,5 @@
 import type { DaemonRuntimeInfo, MessageAttachment } from '@cowoo/shared'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   EMPTY_ATTACHMENTS,
@@ -52,8 +52,8 @@ export async function appendComposerAttachmentFiles(
 ): Promise<void> {
   const candidates = asCandidates(incoming)
   if (candidates.length === 0) return
-  const current = useComposerAttachmentsStore.getState().itemsByDraft[draftKey] ?? []
   const inspections = await inspectPaths(candidates.map((item) => item.localPath).filter(Boolean))
+  const current = useComposerAttachmentsStore.getState().itemsByDraft[draftKey] ?? []
   const { accepted, skips } = validateCandidates({ current, incoming: candidates, inspections })
   if (accepted.length > 0) {
     dirtyKeys.add(draftKey)
@@ -76,6 +76,23 @@ export function appendComposerImageFiles(draftKey: string, incoming: readonly Fi
   })
 }
 
+export async function hydrateComposerDraftAttachments(
+  draftKey: string,
+  getTranslate: () => TranslateFn,
+  isCancelled: () => boolean
+): Promise<void> {
+  if (hydratedKeys.has(draftKey)) return
+  const stored = await readStoredDraftAttachments(draftKey)
+  if (isCancelled() || hydratedKeys.has(draftKey)) return
+  hydratedKeys.add(draftKey)
+  if (dirtyKeys.has(draftKey) || stored.length === 0) return
+  const restored = fromStoredDraftAttachments(stored)
+  useComposerAttachmentsStore.getState().setItems(draftKey, restored)
+  if (restored.some(isPendingFolderAttachment)) {
+    void revalidatePendingFolders(draftKey, getTranslate())
+  }
+}
+
 export function useComposerAttachments(draftKey: string) {
   const { t } = useTranslation()
   const items = useComposerAttachmentsStore(
@@ -90,23 +107,20 @@ export function useComposerAttachments(draftKey: string) {
     (key, defaultValue, params) => t(key, { defaultValue, ...params }),
     [t]
   )
+  const translateRef = useRef(translate)
+  translateRef.current = translate
 
   useEffect(() => {
-    if (hydratedKeys.has(draftKey)) return
-    hydratedKeys.add(draftKey)
     let cancelled = false
-    void readStoredDraftAttachments(draftKey).then((stored) => {
-      if (cancelled || dirtyKeys.has(draftKey) || stored.length === 0) return
-      const restored = fromStoredDraftAttachments(stored)
-      useComposerAttachmentsStore.getState().setItems(draftKey, restored)
-      if (restored.some(isPendingFolderAttachment)) {
-        void revalidatePendingFolders(draftKey, translate)
-      }
-    })
+    void hydrateComposerDraftAttachments(
+      draftKey,
+      () => translateRef.current,
+      () => cancelled
+    )
     return () => {
       cancelled = true
     }
-  }, [draftKey, translate])
+  }, [draftKey])
 
   const addFiles = useCallback(
     (incoming: readonly File[]) => {

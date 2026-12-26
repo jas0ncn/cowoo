@@ -214,4 +214,51 @@ describe('WeixinQrLoginRunner', () => {
       resolveWeixinRedirectBaseUrl('https://ilinkai.weixin.qq.com', 'http://idc.weixin.qq.com')
     ).toBe('https://idc.weixin.qq.com')
   })
+
+  it('transitions to error instead of rejecting unhandled when onConfirmed or onBindedRedirect throws', async () => {
+    for (const status of ['confirmed', 'binded_redirect'] as const) {
+      const fetchImpl = (async (input: string | URL | Request) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+        if (url.includes('/get_bot_qrcode')) {
+          return new Response(
+            JSON.stringify({ ret: 0, qrcode: 'qr-err', qrcode_img_content: 'https://wx.test/qr' })
+          )
+        }
+        return new Response(
+          JSON.stringify(
+            status === 'confirmed'
+              ? {
+                  ret: 0,
+                  status,
+                  bot_token: 'tok',
+                  ilink_bot_id: 'bot@im.bot',
+                  ilink_user_id: 'owner@im.wechat'
+                }
+              : { ret: 0, status }
+          )
+        )
+      }) as typeof fetch
+      const client = new WeixinHttpClient({
+        baseUrl: 'https://ilinkai.weixin.qq.com',
+        fetchImpl
+      })
+      const runner = new WeixinQrLoginRunner({
+        sessionId: `err-${status}`,
+        client,
+        pollTimeoutMs: 500,
+        retryDelayMs: 10,
+        onStateChange: () => {},
+        onConfirmed: async () => {
+          throw new Error('persist failed')
+        },
+        onBindedRedirect: async () => {
+          throw new Error('no local account')
+        }
+      })
+      runner.start()
+      await waitForCondition(() => runner.getSnapshot().status === 'error')
+      expect(runner.getSnapshot().errorMessage).toMatch(/persist failed|no local account/)
+    }
+  })
 })

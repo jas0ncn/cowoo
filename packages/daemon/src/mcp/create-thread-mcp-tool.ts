@@ -5,13 +5,13 @@ import { withTransaction } from '../db/row-mappers.js'
 import { insertAgentPublication } from '../chat/messages/agent-publication.js'
 import { insertMessageRow } from '../chat/messages/thread-message-store.js'
 import {
-  ensureLocalThreadWorkspace,
-  resolveThreadCreateLocalSubpath
-} from '../workspace/thread-local-workspace.js'
+  ensureLocalThreadWorkspaceAsync,
+  planThreadCreateLocalSubpathAsync
+} from '../workspace/thread-local-workspace-async.js'
 import { CreateAgentThreadToolInputSchema } from './cowoo-mcp-contract.js'
 import type { CowooMcpCallerContext, CowooMcpExecutorDeps } from './cowoo-mcp-tool-executor.js'
 
-export function createAgentThread(
+export async function createAgentThread(
   deps: CowooMcpExecutorDeps,
   caller: CowooMcpCallerContext,
   args: unknown,
@@ -57,15 +57,16 @@ export function createAgentThread(
   const agent = roster.find(({ id }) => id === caller.agentId)
   if (!agent) throw new Error('The creating agent is unavailable in this project.')
 
-  const localWorkspaceSubpath =
+  const plannedWorkspace =
     input.subdir !== undefined
-      ? resolveThreadCreateLocalSubpath(project, {
+      ? await planThreadCreateLocalSubpathAsync(project, {
           localWorkspace: {
             mode: input.create_subdir ? 'create' : 'existing',
             path: input.subdir
           }
         })
-      : undefined
+      : {}
+  const localWorkspaceSubpath = plannedWorkspace.subpath
 
   const created = withTransaction(db, () => {
     const thread = repository.createThread({
@@ -127,8 +128,24 @@ export function createAgentThread(
 
   const { thread, notice, publications } = created
   if (localWorkspaceSubpath && project.repos[0] && deps.paths) {
-    const targetAbs = join(project.repos[0].path, localWorkspaceSubpath)
-    ensureLocalThreadWorkspace(deps.paths, thread.id, targetAbs, basename(targetAbs))
+    const targetAbs =
+      plannedWorkspace.createDir ?? join(project.repos[0].path, localWorkspaceSubpath)
+    try {
+      await ensureLocalThreadWorkspaceAsync(
+        deps.paths,
+        thread.id,
+        targetAbs,
+        basename(targetAbs),
+        Boolean(plannedWorkspace.createDir),
+        project.repos[0].path
+      )
+    } catch (error) {
+      withTransaction(db, () => {
+        db.prepare('DELETE FROM agent_thread_creations WHERE created_thread_id = ?').run(thread.id)
+        db.prepare('DELETE FROM threads WHERE id = ?').run(thread.id)
+      })
+      throw error
+    }
   }
   void deps.artifactService?.captureBaselineAsync(project, thread).catch(() => {})
   deps.onThreadCreated?.(repository.getThreadById(thread.id) ?? thread)

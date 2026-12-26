@@ -63,7 +63,8 @@ export async function finalizeConnectorBotCredentials(
       id: resolved.unionId ?? input.scannerOpenId,
       idType: resolved.unionId ? 'union_id' : 'open_id',
       displayName: resolved.displayName,
-      source: 'qr_scan'
+      source: 'qr_scan',
+      ...(bot.scope === 'global' ? { verifiedWooAppId: bot.externalAppId } : {})
     })
   }
 

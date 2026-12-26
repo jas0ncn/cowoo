@@ -1,3 +1,4 @@
+import { WOO_THREAD_ID } from '@cowoo/shared'
 import {
   formatSharedChat,
   type BotCredentials,
@@ -67,9 +68,12 @@ function lookupLocalParentMessage(
          FROM connector_outbound_messages o
          JOIN messages m ON m.id = o.cowoo_message_id
         WHERE o.provider = ? AND o.external_message_id = ?
+          AND m.thread_id != ?
         LIMIT 1`
     )
-    .get(provider, parentExternalMessageId) as { content: string; sender_type: string } | undefined
+    .get(provider, parentExternalMessageId, WOO_THREAD_ID) as
+    | { content: string; sender_type: string }
+    | undefined
   if (outboundRow) {
     return { content: outboundRow.content, senderType: outboundRow.sender_type }
   }

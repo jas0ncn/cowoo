@@ -126,27 +126,31 @@ export async function runCowooCli(
     return CLI_EXIT_CODES.ok
   }
 
-  const tryResolveConnection = (): CliConnection | undefined => {
-    if (options.connection) {
-      return options.connection
+  const rootHelp = !domain || domain === '--help' || domain === '-h' || domain === 'help'
+  if (rootHelp || wantsHelp) {
+    let conn = options.connection
+    if (!conn) {
+      try {
+        conn = resolveDaemonConnection(options.env)
+      } catch (error) {
+        if ((options.env ?? process.env)['COWOO_TURN_TOKEN'] !== undefined) {
+          io.stderr(`${error instanceof Error ? error.message : 'Invalid turn credentials'}\n`)
+          return CLI_EXIT_CODES.unauthorized
+        }
+      }
     }
-    try {
-      return resolveDaemonConnection(options.env)
-    } catch {
-      return undefined
+
+    const allowed = conn ? await fetchAllowedCapabilities(conn, fetchImpl) : undefined
+    if (conn?.mode === 'agent_turn' && !allowed) {
+      io.stderr('Could not verify the capabilities of this turn.\n')
+      return CLI_EXIT_CODES.unauthorized
     }
-  }
 
-  if (!domain || domain === '--help' || domain === '-h' || domain === 'help') {
-    const conn = tryResolveConnection()
-    const allowed = conn ? await fetchAllowedCapabilities(conn, fetchImpl) : undefined
-    io.stdout(`${renderRootHelp(allowed)}\n`)
-    return CLI_EXIT_CODES.ok
-  }
+    if (rootHelp) {
+      io.stdout(`${renderRootHelp(allowed)}\n`)
+      return CLI_EXIT_CODES.ok
+    }
 
-  if (wantsHelp) {
-    const conn = tryResolveConnection()
-    const allowed = conn ? await fetchAllowedCapabilities(conn, fetchImpl) : undefined
     const maybeVerb = argv[1] && !argv[1].startsWith('-') ? argv[1] : undefined
     const domainHelp = renderDomainHelp(domain, allowed, maybeVerb)
     if (!domainHelp) {

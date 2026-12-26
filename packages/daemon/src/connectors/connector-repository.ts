@@ -1,9 +1,11 @@
 import type { NativeApprovalRecord } from './connector-native-group-approvals.js'
 import { ConnectorNativeGroupAccessStore } from './connector-native-group-access-store.js'
-import type {
-  ConnectorProviderId,
-  ConnectorProviderOverview,
-  ConnectorProviderSettings
+import {
+  isVerifiedWooBotAccount,
+  type WooDirectOwner,
+  type ConnectorProviderId,
+  type ConnectorProviderOverview,
+  type ConnectorProviderSettings
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { ConnectorNativeGroupRepository } from './connector-native-group-repository.js'
@@ -62,6 +64,21 @@ export class ConnectorRepository {
   updateBotState: ConnectorBotRepository['updateBotState'] = (...a) =>
     this.bots.updateBotState(...a)
   deleteBot = (id: string) => this.bots.deleteBot(id)
+
+  canSelectWooDirectOwner(provider: ConnectorProviderId, owner: WooDirectOwner): boolean {
+    const bot = this.getGlobalBot(provider)
+    if (!bot?.enabled || bot.id !== owner.botId || bot.externalAppId !== owner.appId) return false
+    const { enabled, allowlist } = this.ensureProvider(provider)
+    return (
+      enabled &&
+      allowlist.some(
+        (entry) =>
+          entry.id === owner.id &&
+          entry.idType === owner.idType &&
+          isVerifiedWooBotAccount(entry, bot.externalAppId)
+      )
+    )
+  }
 
   createBinding: ConnectorBindingRepository['createBinding'] = (...a) =>
     this.bindings.createBinding(...a)

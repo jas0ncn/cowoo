@@ -1,4 +1,11 @@
-import { diagnosticErrorCode, type Message, type UnifiedAgentEvent } from '@cowoo/shared'
+import type { AgentTurnInput } from '@cowoo/agent-engine'
+import { withAuthorizedHistory } from '../../memory/memory-session-history.js'
+import {
+  WOO_THREAD_ID,
+  diagnosticErrorCode,
+  type Message,
+  type UnifiedAgentEvent
+} from '@cowoo/shared'
 import { isLockConflict } from './turn-settlement.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
 import type { ThreadTurnRequest } from './thread-turn-input.js'
@@ -21,7 +28,6 @@ import {
   confirmEngineSwitch,
   confirmModelSwitch
 } from './agent-switch-notice.js'
-import { prependSessionHistory } from '../../db/pi-history.js'
 
 const MODEL_ACCEPTANCE_EVENTS = new Set<UnifiedAgentEvent['type']>([
   'message_delta',
@@ -44,13 +50,14 @@ export class TurnHandoffCoordinator {
     private readonly params: ThreadTurnRequest,
     private readonly messageId: string,
     private readonly selectedModel: SelectedModel,
-    hasResumeHandle: boolean,
-    basePrompt: string
+    input: AgentTurnInput,
+    protectedHistory: boolean
   ) {
     const { thread, agent } = params
-    this.modelChecked = Boolean(params.origin?.nativeGroupBotId)
-    let prompt = basePrompt
-    if (!hasResumeHandle && !params.origin?.nativeGroupBotId) {
+    this.modelChecked = protectedHistory || Boolean(params.origin?.nativeGroupBotId)
+    const hasResumeHandle = Boolean(input.resumeHandle)
+    let prompt = input.prompt
+    if (!hasResumeHandle && !protectedHistory && !params.origin?.nativeGroupBotId) {
       const previousSession = loadRawAgentSessionRecord(deps.db, thread.id, agent.id)
       if (previousSession && previousSession.engine !== agent.engine) {
         const history = buildHandoffHistory(deps.db, {
@@ -72,31 +79,40 @@ export class TurnHandoffCoordinator {
         prompt = composeHandoffPrompt(history, refs, prompt)
       } else {
         discardPendingHandoffsForThreadAgent(deps.db, thread.id, agent.id)
-        prompt = prependSessionHistory(deps.db, thread.id, agent.id, prompt)
       }
     } else if (hasResumeHandle && !params.origin?.nativeGroupBotId) {
       discardPendingHandoffsForThreadAgent(deps.db, thread.id, agent.id)
     }
-    this.prompt = prompt
+    this.prompt = this.handoff
+      ? prompt
+      : withAuthorizedHistory(deps.db, input, {
+          woo: thread.id === WOO_THREAD_ID,
+          threadId: thread.id,
+          agentId: agent.id,
+          responseId: messageId,
+          requestId: params.triggerMessageId,
+          origin: params.origin,
+          internal: Boolean(params.wooInternalReport || params.memoryTask)
+        }).prompt
   }
 
   markInjected(): void {
     if (this.handoff) markHandoffHistoryInjected(this.deps.db, this.handoff.id)
   }
 
-  onEvent(event: UnifiedAgentEvent): void {
+  onEvent(event: UnifiedAgentEvent, options?: { readonly persistSessionHandle?: boolean }): void {
     if (event.type === 'turn_model') {
       this.modelRejected = !event.model
     }
     if (event.type === 'session_init') {
-      this.onSessionInit(event.nativeSessionId)
+      this.onSessionInit(event.nativeSessionId, options?.persistSessionHandle ?? true)
     }
     if (MODEL_ACCEPTANCE_EVENTS.has(event.type)) {
       this.confirmModel()
     }
   }
 
-  private onSessionInit(nativeSessionId: string): void {
+  private onSessionInit(nativeSessionId: string, persistSessionHandle: boolean): void {
     const { thread, agent } = this.params
     if (this.handoff) {
       const notice = confirmEngineSwitch({
@@ -107,7 +123,7 @@ export class TurnHandoffCoordinator {
       })
       this.confirmed = true
       if (notice) this.deps.broadcast({ kind: 'message_created', message: notice })
-    } else {
+    } else if (persistSessionHandle) {
       saveAgentSessionHandle(this.deps.db, thread.id, agent, nativeSessionId)
     }
     this.deps.onNativeSessionRecorded?.(nativeSessionId)

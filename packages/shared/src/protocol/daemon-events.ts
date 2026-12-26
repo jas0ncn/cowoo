@@ -22,6 +22,8 @@ import {
   WeixinConnectorOverviewSchema,
   WeixinQrSessionSchema
 } from '../domain/weixin-connector-schema.js'
+
+import { ProjectSchema } from '../domain/project-schema.js'
 import { HandoffEventSchema } from '../domain/handoff-schema.js'
 import { PendingInteractionSchema } from '../domain/interaction-schema.js'
 import { MessageSchema, QueuedTurnItemSchema } from '../domain/message-schema.js'
@@ -43,6 +45,8 @@ export const DaemonRuntimeInfoSchema = z.object({
 export type DaemonRuntimeInfo = z.infer<typeof DaemonRuntimeInfoSchema>
 
 export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('woo_plans_changed') }),
+  z.object({ kind: z.literal('memories_changed') }),
   z.object({ kind: z.literal('usage_event'), event: UsageEventSchema }),
   z.object({
     kind: z.literal('daemon_ready'),
@@ -54,6 +58,7 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('message_updated'),
+    quiet: z.literal(true).optional(),
     message: MessageSchema
   }),
   z.object({
@@ -71,6 +76,10 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('agent_updated'),
     agent: AgentSchema
+  }),
+  z.object({
+    kind: z.literal('project_created'),
+    project: ProjectSchema
   }),
   z.object({
     kind: z.literal('project_agents_reordered'),

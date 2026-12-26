@@ -1,3 +1,4 @@
+import { getWooTurnContext } from '../../woo/woo-turn-input.js'
 import { EngineSettingsStore } from '../../settings/engine-settings-store.js'
 import * as snapshots from '../../workspace/git-change-attribution-tracker.js'
 import { connectThreadTurn } from './thread-turn-connection.js'
@@ -7,13 +8,14 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CreateAgentInputSchema } from '@cowoo/shared'
+import { CreateAgentInputSchema, WOO_AGENT_ID, type Agent } from '@cowoo/shared'
 import { migrateBranchSessions } from '../../db/migrate-branch-sessions.js'
 import { migratePiHistory } from '../../db/pi-history.js'
 import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
 import { hasUserMessagesInThread } from '../../chat/threads/thread-title.js'
 import { AgentMemoryStore } from '../../agents/agent-memory-store.js'
+import { UserProfileStore } from '../../woo/user-profile-store.js'
 import { resolveCowooPaths, threadWorkspaceDir } from '../../paths/cowoo-paths.js'
 import {
   createStreamingAgentMessage,
@@ -21,6 +23,7 @@ import {
   insertMessageRow
 } from '../../chat/messages/thread-message-store.js'
 import { saveAgentSessionHandle } from './agent-session-store.js'
+import { FileMemorySessionStateStore } from '../../memory/memory-session-state-store.js'
 import {
   fileWorkspace,
   listWorkspaceDirectory,
@@ -45,6 +48,35 @@ function markTurnReplied(runner: ThreadTurnRunner, input: AgentTurnInput) {
   const [threadId, agentId, sourceMessageId] = input.turnKey?.split(':') ?? []
   if (threadId && agentId && sourceMessageId)
     runner.recordTurnAction({ threadId, agentId, sourceMessageId }, 'send_message')
+}
+
+async function seedTrackedSession(
+  paths: ReturnType<typeof resolveCowooPaths>,
+  threadId: string,
+  projectId: string,
+  agent: {
+    readonly id: string
+    readonly engine: Agent['engine']
+    readonly transport: Agent['transport']
+  },
+  nativeSessionId: string
+) {
+  const audienceKey = `project-agent:${projectId}:${agent.id}`
+  await new FileMemorySessionStateStore(paths).write(threadId, agent.id, {
+    replayFloor: null,
+    sessions: {
+      [audienceKey]: {
+        nativeSessionId,
+        transport: agent.transport,
+        engine: agent.engine,
+        audienceKey,
+        memoryEpoch: 0,
+        exposures: [],
+        profileVersion: null,
+        committedAt: Date.now()
+      }
+    }
+  })
 }
 
 afterEach(() => {
@@ -1062,6 +1094,7 @@ it('retries a persisted Codex resume failure on the original reply and session e
   try {
     const thread = repository.createThread({ projectId: project.id, workspaceMode: 'local' })
     saveAgentSessionHandle(db.db, thread.id, agentB, 'original')
+    await seedTrackedSession(deps.paths, thread.id, project.id, agentB, 'original')
     adapter
       .mockImplementationOnce(async function* () {
         yield { type: 'error', message: 'active writer', resumeFailure: 'busy' }
@@ -1181,7 +1214,8 @@ it('forks each agent at its own turn and resumes only the branch session thereaf
   const runner = new ThreadTurnRunner(deps)
   const run = vi
     .spyOn(ClaudeSdkAdapter.prototype, 'runTurn')
-    .mockImplementation(async function* () {
+    .mockImplementation(async function* (input) {
+      markTurnReplied(runner, input)
       yield { type: 'session_init', nativeSessionId: 'branch-session' }
       yield { type: 'turn_complete', nativeTurnId: 'new-turn' }
     })
@@ -1200,6 +1234,8 @@ it('forks each agent at its own turn and resumes only the branch session thereaf
       )
       .run(anchor.id)
     saveAgentSessionHandle(db.db, parent.id, agentA, 'parent-session')
+    await seedTrackedSession(deps.paths, parent.id, project.id, agentA, 'parent-session')
+    await seedTrackedSession(deps.paths, parent.id, project.id, agentB, 'B-session')
     const selected = { ...anchor, id: 'codex-answer', senderAgentId: agentB.id, createdAt: 101 }
     insertMessageRow(db.db, selected)
     db.db
@@ -1394,6 +1430,8 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
       nativeGroupBotId: bot.id
     } as const
     saveAgentSessionHandle(db.db, ownerId, agent, 'owner-only')
+    await new UserProfileStore(deps.db).write({ kind: 'owner' }, '- Lead with conclusions.')
+
     const request = {
       project,
       thread,
@@ -1408,6 +1446,7 @@ it('uses a separate session, ask mode, and a scoped browserless MCP token for na
     const input = await connectThreadTurn(scoped, request, prepared)
     expect(input.permissionMode).toBe('ask')
     expect(input.resumeHandle).toBeUndefined()
+    expect(input.systemContext).not.toContain('Lead with conclusions.')
     await expect(
       buildThreadTurnInput(
         { ...deps, turnMcpCredentials: credentials },
@@ -1696,6 +1735,66 @@ it('uses the latest launch settings and honors disablement during workspace prep
     await runner.stop()
     snapshot.mockRestore()
     adapter.mockRestore()
+    db.close()
+  }
+})
+
+it('omits nativeSessionDirectory for Pi background Woo turns while keeping it for owner turns', async () => {
+  const { db, deps } = setupHarness()
+  try {
+    const {
+      project: wooProject,
+      thread: wooThread,
+      agent: wooAgent
+    } = getWooTurnContext(db.db, {
+      engine: 'pi',
+      model: null,
+      permissionMode: 'ask',
+      reasoning: null
+    })
+    const ownerTurn = await buildThreadTurnInput(
+      deps,
+      {
+        project: wooProject,
+        thread: wooThread,
+        agent: wooAgent,
+        teammates: [wooAgent],
+        prompt: 'Owner hello',
+        agentMessage: createStreamingAgentMessage(wooThread.id, wooAgent.id, 100)
+      },
+      new AbortController().signal
+    )
+    const reportTurn = await buildThreadTurnInput(
+      deps,
+      {
+        project: wooProject,
+        thread: wooThread,
+        agent: wooAgent,
+        teammates: [wooAgent],
+        prompt: 'Internal report',
+        wooInternalReport: true,
+        agentMessage: createStreamingAgentMessage(wooThread.id, wooAgent.id, 101)
+      },
+      new AbortController().signal
+    )
+    const patrolTurn = await buildThreadTurnInput(
+      deps,
+      {
+        project: wooProject,
+        thread: wooThread,
+        agent: wooAgent,
+        teammates: [wooAgent],
+        prompt: 'Patrol batch',
+        memoryTask: 'patrol',
+        agentMessage: createStreamingAgentMessage(wooThread.id, wooAgent.id, 102)
+      },
+      new AbortController().signal
+    )
+
+    expect(ownerTurn.nativeSessionDirectory).toContain(join('pi-sessions', WOO_AGENT_ID))
+    expect(reportTurn.nativeSessionDirectory).toBeUndefined()
+    expect(patrolTurn.nativeSessionDirectory).toBeUndefined()
+  } finally {
     db.close()
   }
 })

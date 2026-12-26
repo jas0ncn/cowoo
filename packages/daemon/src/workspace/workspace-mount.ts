@@ -7,6 +7,7 @@ import {
   symlinkSync,
   unlinkSync
 } from 'node:fs'
+import { mkdir, readdir, realpath, stat, symlink, unlink, lstat } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
 const windows = process.platform === 'win32'
@@ -96,6 +97,83 @@ export function removeStaleWorkspaceMounts(workspace: string, names: readonly st
   for (const entry of readdirSync(workspace, { withFileTypes: true })) {
     if (entry.isSymbolicLink() && !current.has(workspaceMountNameKey(entry.name))) {
       unlinkSync(join(workspace, entry.name))
+    }
+  }
+}
+
+async function statIfExists(path: string) {
+  try {
+    return await lstat(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+}
+
+export async function checkWorkspaceDirectoryAsync(
+  root: string,
+  directory: string,
+  create = false
+): Promise<boolean> {
+  const difference = relative(root, directory)
+  if (!difference || !isWithin(root, directory))
+    throw new Error('Workspace path is outside Cowoo data.')
+  if (create) await mkdir(root, { recursive: true })
+  let current = root
+  for (const name of difference.split(sep)) {
+    current = join(current, name)
+    const entry = await statIfExists(current)
+    if (entry && !entry.isDirectory()) throw new Error('Workspace path must be a real directory.')
+    if (!entry) {
+      if (!create) return false
+      try {
+        await mkdir(current)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        const existing = await statIfExists(current)
+        if (!existing?.isDirectory()) {
+          throw new Error('Workspace path must be a real directory.', { cause: error })
+        }
+      }
+    }
+  }
+  return true
+}
+
+export async function ensureWorkspaceMountAsync(
+  dataRoot: string,
+  workspace: string,
+  mountName: string,
+  targetPath: string
+): Promise<void> {
+  const link = workspaceMountPath(workspace, mountName)
+  const target = await realpath(targetPath)
+  const data = await realpath(dataRoot)
+  if (!(await stat(target)).isDirectory() || isWithin(data, target) || isWithin(target, data)) {
+    throw new Error('Workspace mount must be a directory separate from Cowoo data.')
+  }
+  const entry = await statIfExists(link)
+  if (entry) {
+    if (!entry.isSymbolicLink())
+      throw new Error('Workspace mount already exists as a real file or directory.')
+    try {
+      if (relative(await realpath(link), target) === '') return
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    await unlink(link)
+  }
+  await symlink(target, link, windows ? 'junction' : 'dir')
+}
+
+export async function removeStaleWorkspaceMountsAsync(
+  workspace: string,
+  names: readonly string[]
+): Promise<void> {
+  const current = new Set(names.map(workspaceMountNameKey))
+  for (const entry of await readdir(workspace, { withFileTypes: true })) {
+    if (entry.isSymbolicLink() && !current.has(workspaceMountNameKey(entry.name))) {
+      await unlink(join(workspace, entry.name))
     }
   }
 }

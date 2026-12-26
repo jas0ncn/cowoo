@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type {
-  ConnectorBindingWarning,
-  ConnectorChannelScope,
-  ConnectorChannelStatus,
-  ConnectorProviderId
+import {
+  WOO_THREAD_ID,
+  type ConnectorBindingWarning,
+  type ConnectorChannelScope,
+  type ConnectorChannelStatus,
+  type ConnectorProviderId
 } from '@cowoo/shared'
 import {
   rowToBinding,
@@ -301,7 +302,7 @@ export class ConnectorBindingRepository {
       .prepare('DELETE FROM connector_inbound_dedup WHERE received_at < ?')
       .run(now - 7 * 86_400_000)
     this.db
-      .prepare('DELETE FROM connector_outbound_messages WHERE created_at < ?')
-      .run(now - 30 * 86_400_000)
+      .prepare('DELETE FROM connector_outbound_messages WHERE created_at < ? AND thread_id != ?')
+      .run(now - 30 * 86_400_000, WOO_THREAD_ID)
   }
 }

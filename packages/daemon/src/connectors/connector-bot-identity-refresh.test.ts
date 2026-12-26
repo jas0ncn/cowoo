@@ -47,7 +47,7 @@ it('refreshes enabled bot identities during startup and connector GET, with a sh
       scope: 'global',
       agentId: null,
       defaultProjectId: null,
-      externalAppId: 'cli_chief',
+      externalAppId: 'cli_woo',
       botName: 'Stored name',
       botOpenId: null,
       domain: 'feishu',
@@ -74,11 +74,11 @@ it('refreshes enabled bot identities during startup and connector GET, with a sh
     expect(await read()).toMatchObject({ providers: [{ defaultBot: { botName: 'Stored name' } }] })
     expect(fetchBotIdentity).toHaveBeenCalledTimes(1)
 
-    identity.resolve({ botName: 'Current Feishu name', botOpenId: 'ou_chief' })
+    identity.resolve({ botName: 'Current Feishu name', botOpenId: 'ou_woo' })
     await setImmediate()
     expect(manager.connectorRepo.getBotById(bot.id)).toMatchObject({
       botName: 'Current Feishu name',
-      botOpenId: 'ou_chief'
+      botOpenId: 'ou_woo'
     })
     expect(events).toContainEqual({
       kind: 'connector_updated',
@@ -100,14 +100,14 @@ it('refreshes enabled bot identities during startup and connector GET, with a sh
     expect(fetchBotIdentity).toHaveBeenCalledTimes(2)
     await read()
     expect(fetchBotIdentity).toHaveBeenCalledTimes(2)
-    expect(overview()).toMatchObject({ botOpenId: 'ou_chief', lastError: null })
+    expect(overview()).toMatchObject({ botOpenId: 'ou_woo', lastError: null })
     expect(events).toHaveLength(eventCount)
 
     clock.mockReturnValue(220_000)
     fetchBotIdentity.mockResolvedValueOnce({ botName: 'Renamed again', botOpenId: null })
     await read()
     await setImmediate()
-    expect(overview()).toMatchObject({ botName: 'Renamed again', botOpenId: 'ou_chief' })
+    expect(overview()).toMatchObject({ botName: 'Renamed again', botOpenId: 'ou_woo' })
 
     clock.mockReturnValue(280_000)
     manager.connectorRepo.updateBotState(bot.id, { enabled: false })

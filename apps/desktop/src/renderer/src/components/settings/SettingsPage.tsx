@@ -8,6 +8,7 @@ import { ScreenSnapSettingsSection } from './ScreenSnapSettingsSection'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { ArchivedProjectsSection } from './ArchivedProjectsSection'
 import { ArchivedAgentsSettingsSection } from './ArchivedAgentsSettingsSection'
+import { WooSettingsSection } from '@/components/woo/WooSettingsSection'
 import { AboutSettingsSection } from './AboutSettingsSection'
 import { AgentAccountsSettingsSection } from './AgentAccountsSettingsSection'
 import { BrowserSettingsSection } from './BrowserSettingsSection'
@@ -42,7 +43,7 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (canDismissOnEscape(event) && !useUiShellStore.getState().welcomeOpen) {
+      if (canDismissOnEscape(event) && !useUiShellStore.getState().welcomeTour) {
         closeSettings()
       }
     }
@@ -77,6 +78,8 @@ export function SettingsPage({ appearance }: { appearance: DocumentAppearance })
               <NotificationsSettingsSection />
             ) : activeSection === 'privacy' ? (
               <PrivacySettingsSection />
+            ) : activeSection === 'woo' ? (
+              <WooSettingsSection />
             ) : activeSection === 'engines' ? (
               <EnginesSettingsSection />
             ) : activeSection === 'agentAccounts' ? (

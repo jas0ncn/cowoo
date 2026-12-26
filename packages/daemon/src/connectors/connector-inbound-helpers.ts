@@ -29,8 +29,8 @@ export function buildChannelWarning(
   return {
     code: botCapReached ? 'bot_limit_reached' : 'bots_skipped',
     message: botCapReached
-      ? 'Group reached the 15-bot limit. Remaining agents will reply via the Chief Bot.'
-      : 'Some agent bots could not be invited and will reply via the Chief Bot.',
+      ? 'Group reached the 15-bot limit. Remaining agents will reply via the Woo Bot.'
+      : 'Some agent bots could not be invited and will reply via the Woo Bot.',
     skippedAgentNames
   }
 }
@@ -322,6 +322,7 @@ export function authorizeInboundSender(input: {
   readonly connectorRepo: ConnectorRepository
   readonly broadcast: (event: DaemonWsEvent) => void
   readonly msg: NormalizedInboundMessage
+  readonly preserveOpenId?: boolean
 }): ReturnType<ConnectorRepository['ensureProvider']> | null {
   const { connectorRepo, broadcast, msg } = input
   const providerState = connectorRepo.ensureProvider(msg.provider)
@@ -333,6 +334,7 @@ export function authorizeInboundSender(input: {
   )
   if (!isAuthorized) return null
   if (
+    !input.preserveOpenId &&
     msg.senderUnionId &&
     msg.senderOpenId &&
     connectorRepo.upgradeAllowlistOpenIdToUnionId(msg.provider, msg.senderOpenId, msg.senderUnionId)

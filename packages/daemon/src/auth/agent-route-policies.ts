@@ -1,3 +1,4 @@
+import { MEMORY_OPERATIONS, WOO_OPERATIONS } from '@cowoo/shared'
 import { AGENT_INTEGRATION_ROUTE_POLICIES } from './agent-integration-route-policies.js'
 import type { AgentRoutePolicy } from './agent-route-policy-types.js'
 
@@ -6,8 +7,45 @@ import type { AgentRoutePolicy } from './agent-route-policy-types.js'
  * is rejected with 403 Forbidden by `registerAgentRoutePolicyMiddleware`.
  */
 export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = {
+  ...Object.fromEntries(
+    MEMORY_OPERATIONS.flatMap(([capabilityId, method, path, , memoryAccess]) =>
+      memoryAccess === 'desktop'
+        ? []
+        : [
+            [
+              method + ' ' + path,
+              {
+                capabilityId,
+                scope: 'none',
+                memoryAccess,
+                effect: method === 'GET' ? 'read' : 'mutate',
+                approval: method === 'GET' ? 'none' : 'in_ask_mode'
+              } satisfies AgentRoutePolicy
+            ]
+          ]
+    )
+  ),
   'GET /health': { capabilityId: 'status.health', scope: 'none', effect: 'read' },
   'GET /api/cli/context': { capabilityId: 'cli.context', scope: 'none', effect: 'read' },
+  'POST /api/woo/actions/list': {
+    capabilityId: 'woo.list',
+    scope: 'none',
+    effect: 'read',
+    disallowCollaborator: true,
+    wooAction: 'list'
+  },
+  ...Object.fromEntries(
+    WOO_OPERATIONS.map(({ name, method, path, capabilityId, effect }) => [
+      method + ' ' + path,
+      {
+        capabilityId,
+        scope: 'none',
+        effect,
+        wooAction: name,
+        disallowCollaborator: true
+      } satisfies AgentRoutePolicy
+    ])
+  ),
   'GET /api/projects': { capabilityId: 'project.list', scope: 'none', effect: 'read' },
   'GET /api/projects/:projectId/subdirectories': {
     capabilityId: 'project.subdirs',
@@ -71,14 +109,24 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
     requireHumanTriggered: true,
     approval: 'in_ask_mode'
   },
-  'GET /api/agents/:agentId/memory': {
-    capabilityId: 'memory.list',
+  'PUT /api/agents/:agentId/identity': {
+    capabilityId: 'agent.update_identity',
     scope: 'self_agent',
+    effect: 'mutate',
+    disallowCollaborator: true,
+    disallowHidden: true,
+    approval: 'in_ask_mode'
+  },
+  'GET /api/agents/:agentId/memory': {
+    capabilityId: 'memory.topics',
+    scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'read'
   },
   'PUT /api/agents/:agentId/memory': {
     capabilityId: 'memory.write_index',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'mutate',
     disallowCollaborator: true,
     approval: 'in_ask_mode'
@@ -86,11 +134,13 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
   'GET /api/agents/:agentId/memory/topics/:topic': {
     capabilityId: 'memory.read',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'read'
   },
   'PUT /api/agents/:agentId/memory/topics/:topic': {
     capabilityId: 'memory.write',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'mutate',
     disallowCollaborator: true,
     approval: 'in_ask_mode'
@@ -98,6 +148,7 @@ export const AGENT_ROUTE_POLICIES: Readonly<Record<string, AgentRoutePolicy>> = 
   'DELETE /api/agents/:agentId/memory/topics/:topic': {
     capabilityId: 'memory.delete',
     scope: 'self_agent',
+    memoryAccess: 'agent',
     effect: 'mutate',
     disallowCollaborator: true,
     approval: 'in_ask_mode'

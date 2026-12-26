@@ -133,7 +133,7 @@ export function ThreadConnectDialog({
           </div>
         ) : !hasReadyBot ? (
           <div className="space-y-2 text-xs text-muted-foreground">
-            <p>{t('connectors.createChiefFirst', 'Create Chief Bot in Settings first.')}</p>
+            <p>{t('connectors.createWooFirst', 'Create Woo Bot in Settings first.')}</p>
             <Button
               type="button"
               size="xs"

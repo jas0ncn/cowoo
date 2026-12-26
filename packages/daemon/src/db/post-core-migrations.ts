@@ -1,6 +1,19 @@
+import { migrateMemory } from './migrate-memory.js'
+import { migrateWooPlans } from './migrate-woo-plans.js'
+import { migrateWooNames } from './migrate-woo-names.js'
+import { migrateWooPreferences } from './migrate-woo-preferences.js'
+import {
+  migrateWorkHabits,
+  migrateUserProfile,
+  migrateUserProfileHistory
+} from './migrate-user-profile.js'
 import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
 import { migrateThreadDiscussions } from './migrate-thread-discussions.js'
 import { migrateWeixinConnector } from './migrate-weixin-connector.js'
+
+import { migrateWooWork } from './migrate-woo-work.js'
+import { migrateWooSession } from './migrate-woo-session.js'
+import { migratePrivateInquiries } from './migrate-private-inquiries.js'
 import { withTransaction } from './row-mappers.js'
 import { migrateAgentGrowth } from './migrate-agent-growth.js'
 import { migrateAutomationRunContext } from './migrate-automation-run-context.js'
@@ -36,10 +49,11 @@ function migrateMessageQuotes(db: DatabaseSync): void {
   })
 }
 
+export const LATEST_SCHEMA_VERSION = 65
+
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)
   migratePiHistory(db)
-  migrateAgentSwitchHandoffs(db)
   migrateAssigneeRouting(db)
   migrateThreadUserActivity(db)
   migrateLocalThreadWorkspace(db)
@@ -55,6 +69,22 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateAgentGrowth(db)
   migrateMessageQuotes(db)
   migrateConnectorNativeGroups(db)
+  // Preview builds used 44–46, then 51–53. Mainline reserves 51–52 for handoffs and Weixin.
+  withTransaction(db, () => {
+    const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name IN (?,?)")
+    const applied = db.prepare('SELECT 1 FROM schema_migrations WHERE version=?')
+    if (!exists.get('chief_turns', 'woo_turns') || applied.get(60)) return
+    if (!applied.get(51)) {
+      db.exec(
+        'UPDATE schema_migrations SET version = CASE version WHEN 44 THEN 60 WHEN 45 THEN 61 ELSE 53 END WHERE version BETWEEN 44 AND 46'
+      )
+      return
+    }
+    db.exec('UPDATE schema_migrations SET version=60 WHERE version=51')
+    if (exists.get('chief_work_operations', 'woo_work_operations')) {
+      db.exec('UPDATE schema_migrations SET version=61 WHERE version=52')
+    }
+  })
   withTransaction(db, () => {
     if (db.prepare('SELECT 1 FROM schema_migrations WHERE version = 42').get()) return
     db.exec('ALTER TABLE messages ADD COLUMN reply_to_message_id TEXT')
@@ -94,5 +124,39 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
       WHERE turn_anchor = 0 AND status = 'done' AND sender_type IN ('user', 'agent')`)
     db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (50, ?)').run(Date.now())
   })
+  migrateAgentSwitchHandoffs(db)
   migrateWeixinConnector(db)
+
+  migrateWooSession(db)
+  migrateWooWork(db)
+  migratePrivateInquiries(db)
+  migrateWooPreferences(db)
+  migrateWooNames(db)
+  migrateWooPlans(db)
+  migrateMemory(db)
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=58').get()) return
+    db.exec(`ALTER TABLE woo_preferences ADD COLUMN is_woo_look_back INTEGER CHECK(is_woo_look_back IN (0,1));
+      CREATE TABLE woo_look_back_sources (
+        memory_id TEXT PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+        revision INTEGER NOT NULL
+      );`)
+    db.prepare('INSERT INTO schema_migrations VALUES (58, ?)').run(Date.now())
+  })
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=59').get()) return
+    db.exec(`ALTER TABLE woo_preferences ADD COLUMN look_back_state TEXT NOT NULL DEFAULT 'idle';
+ UPDATE woo_preferences SET look_back_state='completed' WHERE is_woo_look_back=1;`)
+    db.prepare('INSERT INTO schema_migrations VALUES (59, ?)').run(Date.now())
+  })
+  withTransaction(db, () => {
+    if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=62').get()) return
+    db.exec(
+      'CREATE TABLE woo_attention(id INTEGER PRIMARY KEY CHECK(id=1), alerted_at INTEGER NOT NULL)'
+    )
+    db.prepare('INSERT INTO schema_migrations VALUES (62, ?)').run(Date.now())
+  })
+  migrateUserProfile(db)
+  migrateUserProfileHistory(db)
+  migrateWorkHabits(db)
 }

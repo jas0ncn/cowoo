@@ -1,3 +1,4 @@
+import { WOO_AGENT_ID, WOO_THREAD_ID } from '@cowoo/shared'
 import { expect, it, vi } from 'vitest'
 import type { AgentTurnInput } from '@cowoo/agent-engine'
 import { TurnCredentials } from '../../auth/turn-credentials.js'
@@ -200,4 +201,102 @@ it('rotates the process and bearer across Feishu collaborators sharing a display
   await pool.release('4', 'saved')
   expect(await connect('5')).not.toBe(missing)
   await pool.release('5')
+})
+
+it('keeps only the local Woo chat outside the idle budget until explicitly retired', async () => {
+  vi.useFakeTimers()
+  try {
+    const pool = new ThreadEngineSessions()
+    const credentials = new TurnCredentials()
+    const wooGrant = (id: string) => ({
+      ...grant(id),
+      caller: { ...grant(id, WOO_THREAD_ID).caller, agentId: WOO_AGENT_ID }
+    })
+    const first = await pool.checkout(input, wooGrant('first'), credentials)
+    const close = vi.fn()
+    first.resource = { close }
+    await pool.release('first', 'saved')
+    const ordinary = vi.fn()
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const other = await pool.checkout(input, grant(id, id), credentials)
+      other.resource = { close: ordinary }
+      await pool.release(id, 'saved')
+    }
+    expect(ordinary).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
+    expect(ordinary).toHaveBeenCalledTimes(4)
+    expect(close).not.toHaveBeenCalled()
+    expect(credentials.resolve(first.credentials.token)).toBeNull()
+    expect(await pool.checkout(input, wooGrant('second'), credentials)).toBe(first)
+    await pool.release('second', 'saved')
+    await pool.clear({ threadId: WOO_THREAD_ID })
+    expect(close).toHaveBeenCalledOnce()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('invalidates a warm session when attachedFolderPaths changes', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const close = vi.fn()
+  const withFolder: AgentTurnInput = { ...input, attachedFolderPaths: ['/tmp/extra'] }
+
+  const first = await pool.checkout(input, grant('1'), credentials)
+  first.resource = { close }
+  await pool.release('1', 'saved')
+
+  const second = await pool.checkout(withFolder, grant('2'), credentials)
+  expect(second).not.toBe(first)
+  expect(close).toHaveBeenCalledOnce()
+  await pool.release('2')
+})
+
+it('swallows close rejections and deduplicates concurrent dispose calls', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const deferred = Promise.withResolvers<void>()
+  const close = vi.fn(() => deferred.promise)
+
+  const session = await pool.checkout(input, grant('1'), credentials)
+  session.resource = { close }
+  await pool.release('1', 'saved')
+
+  const clearingA = pool.clear({ threadId: 't' })
+  const clearingB = pool.clear({ threadId: 't' })
+  session.invalidate()
+  deferred.reject(new Error('close failed'))
+
+  await expect(Promise.all([clearingA, clearingB])).resolves.toEqual([undefined, undefined])
+  expect(close).toHaveBeenCalledOnce()
+})
+
+it('awaits all overlapping disposals for the same key before the next checkout', async () => {
+  const pool = new ThreadEngineSessions()
+  const credentials = new TurnCredentials()
+  const slow = Promise.withResolvers<void>()
+  const fast = Promise.withResolvers<void>()
+
+  const first = await pool.checkout(input, grant('1'), credentials)
+  const second = await pool.checkout({ ...input, model: 'different' }, grant('2'), credentials)
+  first.resource = { close: () => slow.promise }
+  second.resource = { close: () => fast.promise }
+
+  const firstCloseDone = pool.release('1')
+  const secondCloseDone = pool.release('2')
+  fast.resolve()
+  await secondCloseDone
+
+  let checkedOut = false
+  const nextCheckout = pool.checkout(input, grant('3'), credentials).then((s) => {
+    checkedOut = true
+    return s
+  })
+  await new Promise((r) => setTimeout(r, 20))
+  expect(checkedOut).toBe(false)
+
+  slow.resolve()
+  await Promise.all([firstCloseDone, nextCheckout])
+  expect(checkedOut).toBe(true)
+  await pool.release('3')
 })

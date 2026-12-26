@@ -1,10 +1,13 @@
+import { MessagePlans, useDeliveredReminder } from '@/components/woo/planner/MessagePlans'
+import { WOO_THREAD_ID } from '@cowoo/shared'
 import { MessageArtifactCards } from './MessageArtifactCards'
-import { structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
+import { WOO_AGENT_ID, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
 import { cn } from '@/lib/class-names'
 import { useTranslation } from 'react-i18next'
 import { AgentAvatar, agentToneClass } from '@/components/avatar/AgentAvatar'
 import { PopoverAnchor } from '@/components/ui/popover'
+import { WooAvatar } from '@/components/woo/WooAvatar'
 import { AgentContactPopover } from './AgentContactPopover'
 import { LiveTurnSummary } from './TurnActivitySummary'
 import { useTurnActivity } from './use-turn-activity'
@@ -17,7 +20,7 @@ import { UserMessageBubble } from './UserMessageBubble'
 import { useThreadMessageMarkdown } from './use-thread-message-markdown'
 
 interface MessageItemProps {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly message: Message
   readonly agentsById: ReadonlyMap<string, Agent>
   readonly agentsByLowerName: ReadonlyMap<string, Agent>
@@ -41,6 +44,7 @@ export const MessageItem = memo(function MessageItem({
     (s) => s.handoffsByThread[message.threadId] ?? EMPTY_HANDOFFS
   )
   const activity = useTurnActivity(message)
+  const reminder = useDeliveredReminder(message.threadId === WOO_THREAD_ID ? message.id : null)
   const { userMarkdown, renderReply } = useThreadMessageMarkdown(
     projectId,
     message,
@@ -63,7 +67,9 @@ export const MessageItem = memo(function MessageItem({
   const failed = message.status === 'error'
   const working = activity !== 'idle'
   const sender = message.senderAgentId ? agentsById.get(message.senderAgentId) : undefined
-  const agentName = sender?.name ?? t('agent.genericName', 'Agent')
+  const wooSender = !sender && message.senderAgentId === WOO_AGENT_ID
+  const agentName =
+    sender?.name ?? (wooSender ? t('woo.name', 'Woo') : t('agent.genericName', 'Agent'))
   const identity = sender ? (
     <AgentContactPopover agent={sender} threadId={message.threadId}>
       <button
@@ -83,7 +89,10 @@ export const MessageItem = memo(function MessageItem({
       </button>
     </AgentContactPopover>
   ) : (
-    <span className="shrink-0 text-sm font-semibold text-foreground">{agentName}</span>
+    <span className="relative inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+      {wooSender && <WooAvatar activity={activity} className="message-sender-avatar size-8" />}
+      {agentName}
+    </span>
   )
 
   return (
@@ -138,7 +147,7 @@ export const MessageItem = memo(function MessageItem({
             <PendingMentionDelivery key={handoff.id} id={handoff.id} threadId={message.threadId} />
           ))}
 
-        {(failed || (message.content && !message.turnAnchor)) && (
+        {(failed || (message.content && !message.turnAnchor && !reminder)) && (
           <div
             className={cn(
               'w-fit min-w-0 max-w-full rounded-xl px-4 py-3',
@@ -148,7 +157,7 @@ export const MessageItem = memo(function MessageItem({
             )}
           >
             {failed ? (
-              message.resumeFailure ? (
+              projectId && message.resumeFailure ? (
                 <SessionResumeRetry engine={sender?.engine} message={message} />
               ) : (
                 <div className="whitespace-pre-wrap">{message.content || t('workspace.error')}</div>
@@ -173,6 +182,9 @@ export const MessageItem = memo(function MessageItem({
               </>
             )}
           </div>
+        )}
+        {message.threadId === WOO_THREAD_ID && message.status === 'done' && (
+          <MessagePlans messageId={message.id} reminder={reminder} content={message.content} />
         )}
         {!working && message.senderType === 'agent' && (
           <MessageArtifactCards threadId={message.threadId} messageId={message.id} />

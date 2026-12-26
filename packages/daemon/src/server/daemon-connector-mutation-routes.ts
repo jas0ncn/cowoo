@@ -201,6 +201,18 @@ export function registerConnectorMutationRoutes(
     }
   })
 
+  const checkAgentBindingScope = (c: Context, caller: CowooMcpCallerContext) => {
+    const existing = connectorManager.connectorRepo.getBindingById(c.req.param('bindingId')!)
+    if (!existing) return null
+    if (existing.projectId !== caller.projectId) {
+      return c.json({ error: 'Binding belongs to another project.' }, 403)
+    }
+    if (existing.scope === 'thread' && existing.threadId !== caller.threadId) {
+      return c.json({ error: 'Binding belongs to another thread.' }, 403)
+    }
+    return null
+  }
+
   app.patch('/api/connectors/bindings/:bindingId', async (c) => {
     const body = await readJsonBody(c)
     if (!body.ok) return body.response
@@ -208,6 +220,8 @@ export function registerConnectorMutationRoutes(
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     const principal = c.get('principal')
     if (principal?.kind === 'agent_turn') {
+      const denied = checkAgentBindingScope(c, principal.grant.caller)
+      if (denied) return denied
       return runAgentConnectorTool(
         c,
         principal.grant.caller,
@@ -233,6 +247,8 @@ export function registerConnectorMutationRoutes(
   app.delete('/api/connectors/bindings/:bindingId', async (c) => {
     const principal = c.get('principal')
     if (principal?.kind === 'agent_turn') {
+      const denied = checkAgentBindingScope(c, principal.grant.caller)
+      if (denied) return denied
       return runAgentConnectorTool(
         c,
         principal.grant.caller,

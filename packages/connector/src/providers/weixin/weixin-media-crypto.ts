@@ -61,16 +61,64 @@ export function encryptWeixinMedia(plaintext: Buffer, key: Buffer): Buffer {
   return Buffer.concat([cipher.update(plaintext), cipher.final()])
 }
 
+const TRUSTED_WEIXIN_CDN_SUFFIXES = ['.weixin.qq.com', '.qpic.cn', '.qlogo.cn'] as const
+
+function isIpLiteralOrLocalHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (lower === 'localhost' || lower.endsWith('.local')) return true
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(lower)) return true
+  if (lower.includes(':')) return true
+  return false
+}
+
+export function validateWeixinMediaUrl(
+  rawUrl: string,
+  cdnBaseUrl = DEFAULT_WEIXIN_CDN_BASE_URL
+): string {
+  const parsed = new URL(rawUrl)
+  const base = new URL(cdnBaseUrl)
+  if (parsed.username || parsed.password) {
+    throw new Error('WeChat media URL must not contain credentials')
+  }
+  if (parsed.origin === base.origin) {
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error(`Disallowed WeChat media URL protocol: ${parsed.protocol}`)
+    }
+    const basePath = base.pathname.replace(/\/+$/, '')
+    if (basePath && parsed.pathname !== basePath && !parsed.pathname.startsWith(`${basePath}/`)) {
+      throw new Error(`WeChat media URL escapes configured CDN path: ${parsed.pathname}`)
+    }
+    return parsed.toString()
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`WeChat media URL must use HTTPS: ${parsed.protocol}`)
+  }
+  if (parsed.port && parsed.port !== '443') {
+    throw new Error(`Disallowed WeChat media port: ${parsed.port}`)
+  }
+  const hostname = parsed.hostname.toLowerCase()
+  if (isIpLiteralOrLocalHost(hostname)) {
+    throw new Error(`Disallowed WeChat media host: ${parsed.hostname}`)
+  }
+  if (!TRUSTED_WEIXIN_CDN_SUFFIXES.some((suffix) => hostname.endsWith(suffix))) {
+    throw new Error(`Untrusted WeChat media host: ${parsed.hostname}`)
+  }
+  return parsed.toString()
+}
+
 export function buildWeixinMediaDownloadUrl(
   media: WeixinMedia,
   cdnBaseUrl = DEFAULT_WEIXIN_CDN_BASE_URL
 ): string | null {
   if (media.full_url?.trim()) {
-    return media.full_url.trim()
+    return validateWeixinMediaUrl(media.full_url.trim(), cdnBaseUrl)
   }
   if (media.encrypt_query_param?.trim()) {
     const base = cdnBaseUrl.trim().replace(/\/+$/, '')
-    return `${base}/download?encrypted_query_param=${encodeURIComponent(media.encrypt_query_param.trim())}`
+    return validateWeixinMediaUrl(
+      `${base}/download?encrypted_query_param=${encodeURIComponent(media.encrypt_query_param.trim())}`,
+      cdnBaseUrl
+    )
   }
   return null
 }
@@ -96,7 +144,11 @@ export async function downloadWeixinMedia(input: {
   const transferMaxBytes = key ? input.maxBytes + 16 : input.maxBytes
 
   const fetchImpl = input.fetchImpl ?? fetch
-  const response = await fetchImpl(url, { method: 'GET', signal: input.signal })
+  const response = await fetchImpl(url, {
+    method: 'GET',
+    redirect: 'error',
+    signal: input.signal
+  })
   if (!response.ok) {
     throw new Error(`WeChat CDN download failed with HTTP ${response.status}`)
   }

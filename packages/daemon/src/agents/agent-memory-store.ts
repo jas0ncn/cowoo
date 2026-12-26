@@ -1,101 +1,81 @@
-import { randomUUID } from 'node:crypto'
-import { constants, lstatSync, mkdirSync, writeFileSync } from 'node:fs'
-import { lstat, mkdir, open, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join, relative, sep } from 'node:path'
-import type { Agent } from '@cowoo/shared'
-import { agentRootDir, type CowooPaths } from '../paths/cowoo-paths.js'
+import type { DatabaseSync } from 'node:sqlite'
+import type { CowooPaths } from '../paths/cowoo-paths.js'
+import { MemoryStore } from '../memory/memory-store.js'
+import {
+  deleteLegacyMemoryIndex,
+  deleteLegacyTopicMemory,
+  identityFile,
+  initializeIdentityFile,
+  listLegacyTopics,
+  readLegacyMemoryIndexSnapshot,
+  readLegacyTopicMemory,
+  readSafeAgentMemoryFile,
+  resolveSafeAgentMemoryDir,
+  writeLegacyMemoryIndex,
+  writeLegacyTopicMemory,
+  writeSafeAgentMemoryFile
+} from './agent-memory-files.js'
+import {
+  MEMORY_INDEX_KEY,
+  normalizeMemoryEntryKey,
+  normalizeTopicKey,
+  type MemoryAgent
+} from './agent-memory-keys.js'
+import {
+  applyAgentMemoryMarkdownBundle,
+  exportAgentMemoryMarkdown,
+  importParsedAgentMemoryMarkdown,
+  parseAgentMemoryMarkdownBundle,
+  type AgentMemoryMarkdownBundle,
+  type AgentMemoryMarkdownExportOptions,
+  type AgentMemoryMarkdownImportOptions,
+  type AgentMemoryMarkdownImportResult
+} from './agent-memory-markdown.js'
+import {
+  AgentMemorySqliteRepository,
+  type AgentMemoryEntrySnapshot,
+  type AgentMemoryEntryState,
+  type AgentMemoryExposureRecord,
+  type AgentMemoryWritePolicy
+} from './agent-memory-sqlite.js'
 
-export const TOPIC_SLUG_PATTERN = /^(?!memory$)[a-z0-9][a-z0-9_-]{0,63}$/
-type MemoryAgent = Pick<Agent, 'id' | 'scope' | 'projectId'>
+export { MEMORY_INDEX_KEY, TOPIC_SLUG_PATTERN, type MemoryAgent } from './agent-memory-keys.js'
+export { parseAgentMemoryMarkdownBundle } from './agent-memory-markdown.js'
+export type {
+  AgentMemoryMarkdownBundle,
+  AgentMemoryMarkdownFile,
+  AgentMemoryMarkdownImportResult
+} from './agent-memory-markdown.js'
+export type {
+  AgentMemoryEntrySnapshot,
+  AgentMemoryEntryState,
+  AgentMemoryExposureRecord,
+  AgentMemoryWriteSource
+} from './agent-memory-sqlite.js'
 
-function ignoreMissing(error: unknown): null {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-  return null
-}
+// ownerEdit is for a trusted, server-derived owner edit only. Never forward bundle/model input.
+export type AgentMemoryWriteOptions = AgentMemoryWritePolicy
 
-async function readMemoryFile(file: string): Promise<string | null> {
-  const info = await lstat(file).catch(ignoreMissing)
-  if (!info) return null
-  if (!info.isFile() || info.nlink !== 1) throw new Error('Unsafe agent memory file')
-  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
-  const handle = await open(file, flags).catch(ignoreMissing)
-  if (!handle) return null
-  try {
-    const opened = await handle.stat()
-    if (
-      !opened.isFile() ||
-      opened.nlink !== 1 ||
-      opened.dev !== info.dev ||
-      opened.ino !== info.ino
-    ) {
-      throw new Error('Agent memory file changed during open')
-    }
-    return await handle.readFile('utf8')
-  } finally {
-    await handle.close()
-  }
-}
-
-async function writeMemoryFile(file: string, content: string): Promise<void> {
-  const dir = dirname(file)
-  await mkdir(dir, { recursive: true })
-  const temporary = join(dir, `.memory-${randomUUID()}.tmp`)
-  try {
-    await writeFile(temporary, content, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
-    await rename(temporary, file)
-  } finally {
-    await rm(temporary, { force: true })
-  }
+export interface AgentMemoryStoreOptions {
+  readonly db: DatabaseSync
+  readonly memoryStore?: MemoryStore
+  readonly now?: () => number
 }
 
 export class AgentMemoryStore {
-  constructor(private readonly paths: CowooPaths) {}
+  private readonly sqlite?: AgentMemorySqliteRepository
 
-  private agentDir(agent: MemoryAgent): string {
-    for (const id of [agent.id, agent.projectId]) {
-      if (id !== null && (!id || id === '.' || id === '..' || /[\\/:\0]/.test(id))) {
-        throw new Error('Invalid agent or project id')
-      }
+  constructor(
+    private readonly paths: CowooPaths,
+    options?: AgentMemoryStoreOptions
+  ) {
+    if (options) {
+      this.sqlite = new AgentMemorySqliteRepository(options.db, options.memoryStore, options.now)
     }
-    return agentRootDir(this.paths, agent.scope, agent.id, agent.projectId)
-  }
-
-  private *directories(dir: string): Generator<string> {
-    let current = this.paths.rootDir
-    for (const segment of relative(current, dir).split(sep)) {
-      current = join(current, segment)
-      yield current
-    }
-  }
-
-  private async checkedDir(agent: MemoryAgent, memory = false): Promise<string> {
-    const dir = memory ? join(this.agentDir(agent), 'memory') : this.agentDir(agent)
-    for (const path of this.directories(dir)) {
-      const info = await lstat(path).catch(ignoreMissing)
-      if (!info) break
-      if (!info.isDirectory()) throw new Error('Unsafe agent directory')
-    }
-    return dir
-  }
-
-  private async resolveTopicFile(agent: MemoryAgent, topic: string): Promise<string> {
-    const normalized = topic.trim().toLowerCase()
-    if (!TOPIC_SLUG_PATTERN.test(normalized)) {
-      throw new Error(`Invalid memory topic name: ${topic}`)
-    }
-    return join(await this.checkedDir(agent, true), `${normalized}.md`)
   }
 
   initializeIdentity(agent: MemoryAgent, content: string): void {
-    // New identities must exist before the synchronous agent creation transaction commits.
-    const dir = this.agentDir(agent)
-    for (const path of this.directories(dir)) {
-      const info = lstatSync(path, { throwIfNoEntry: false })
-      if (!info) break
-      if (!info.isDirectory()) throw new Error('Unsafe agent directory')
-    }
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'IDENTITY.md'), content, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+    initializeIdentityFile(this.paths, agent, content)
   }
 
   async readIdentity(agent: MemoryAgent): Promise<string> {
@@ -103,12 +83,17 @@ export class AgentMemoryStore {
   }
 
   async readIdentitySnapshot(agent: MemoryAgent): Promise<string | null> {
-    const file = await identityFile(await this.checkedDir(agent))
-    return readMemoryFile(file)
+    const dir = await resolveSafeAgentMemoryDir(this.paths, agent)
+    const file = await identityFile(dir)
+
+    return readSafeAgentMemoryFile(file)
   }
 
   async writeIdentity(agent: MemoryAgent, content: string): Promise<void> {
-    await writeMemoryFile(await identityFile(await this.checkedDir(agent)), content)
+    const dir = await resolveSafeAgentMemoryDir(this.paths, agent)
+    const file = await identityFile(dir)
+
+    await writeSafeAgentMemoryFile(file, content)
   }
 
   async readMemoryIndex(agent: MemoryAgent): Promise<string> {
@@ -116,45 +101,177 @@ export class AgentMemoryStore {
   }
 
   async readMemoryIndexSnapshot(agent: MemoryAgent): Promise<string | null> {
-    const file = join(await this.checkedDir(agent, true), 'MEMORY.md')
-    return readMemoryFile(file)
+    if (this.sqlite) {
+      return this.sqlite.readEntryContent(agent, MEMORY_INDEX_KEY)
+    }
+    return readLegacyMemoryIndexSnapshot(this.paths, agent)
   }
 
-  async writeMemoryIndex(agent: MemoryAgent, content: string): Promise<void> {
-    await writeMemoryFile(join(await this.checkedDir(agent, true), 'MEMORY.md'), content)
+  async writeMemoryIndex(
+    agent: MemoryAgent,
+    content: string,
+    options?: AgentMemoryWriteOptions
+  ): Promise<void> {
+    if (this.sqlite) {
+      this.sqlite.writeEntry(agent, MEMORY_INDEX_KEY, content, {
+        pinned: true,
+        source: options?.source ?? 'manual',
+        expectedRevision: options?.expectedRevision,
+        ownerEdit: options?.ownerEdit,
+        allowRestore: options?.allowRestore
+      })
+      return
+    }
+    await writeLegacyMemoryIndex(this.paths, agent, content)
   }
 
-  async writeTopicMemory(agent: MemoryAgent, topic: string, content: string): Promise<void> {
-    await writeMemoryFile(await this.resolveTopicFile(agent, topic), content)
+  async deleteMemoryIndex(agent: MemoryAgent, options?: AgentMemoryWriteOptions): Promise<boolean> {
+    if (this.sqlite) {
+      return this.sqlite.archiveEntry(agent, MEMORY_INDEX_KEY, options)
+    }
+    return deleteLegacyMemoryIndex(this.paths, agent)
+  }
+
+  async restoreMemoryIndex(
+    agent: MemoryAgent,
+    options?: AgentMemoryWriteOptions
+  ): Promise<boolean> {
+    if (!this.sqlite) {
+      return false
+    }
+    return this.sqlite.restoreEntry(agent, MEMORY_INDEX_KEY, options)
+  }
+
+  async forgetMemoryIndex(agent: MemoryAgent, options?: AgentMemoryWriteOptions): Promise<boolean> {
+    return this.forgetEntry(agent, MEMORY_INDEX_KEY, options)
+  }
+
+  async writeTopicMemory(
+    agent: MemoryAgent,
+    topic: string,
+    content: string,
+    options?: AgentMemoryWriteOptions
+  ): Promise<void> {
+    const key = normalizeTopicKey(topic)
+    if (this.sqlite) {
+      this.sqlite.writeEntry(agent, key, content, {
+        pinned: false,
+        source: options?.source ?? 'manual',
+        expectedRevision: options?.expectedRevision,
+        ownerEdit: options?.ownerEdit,
+        allowRestore: options?.allowRestore
+      })
+      return
+    }
+    await writeLegacyTopicMemory(this.paths, agent, key, content)
+  }
+
+  readMemoryIndexRecord(agent: MemoryAgent): AgentMemoryExposureRecord | null {
+    return this.sqlite?.readActiveExposureRecord(agent, MEMORY_INDEX_KEY) ?? null
+  }
+
+  readTopicMemoryRecord(agent: MemoryAgent, topic: string): AgentMemoryExposureRecord | null {
+    return this.sqlite?.readActiveExposureRecord(agent, normalizeTopicKey(topic)) ?? null
   }
 
   async readTopicMemory(agent: MemoryAgent, topic: string): Promise<string | null> {
-    return readMemoryFile(await this.resolveTopicFile(agent, topic))
+    const key = normalizeTopicKey(topic)
+    if (this.sqlite) {
+      return this.sqlite.readEntryContent(agent, key)
+    }
+    return readLegacyTopicMemory(this.paths, agent, key)
   }
 
   async listTopics(agent: MemoryAgent): Promise<string[]> {
-    const names = await readdir(await this.checkedDir(agent, true), { withFileTypes: true }).catch(
-      ignoreMissing
-    )
-    return (names ?? [])
-      .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-      .map((entry) => entry.name.slice(0, -3))
-      .filter((topic) => TOPIC_SLUG_PATTERN.test(topic))
-      .toSorted()
+    if (this.sqlite) {
+      return this.sqlite.listTopicKeys(agent)
+    }
+    return listLegacyTopics(this.paths, agent)
   }
 
-  async deleteTopicMemory(agent: MemoryAgent, topic: string): Promise<boolean> {
-    const result = await unlink(await this.resolveTopicFile(agent, topic)).catch(ignoreMissing)
-    return result !== null
+  async deleteTopicMemory(
+    agent: MemoryAgent,
+    topic: string,
+    options?: AgentMemoryWriteOptions
+  ): Promise<boolean> {
+    const key = normalizeTopicKey(topic)
+    if (this.sqlite) {
+      return this.sqlite.archiveEntry(agent, key, options)
+    }
+    return deleteLegacyTopicMemory(this.paths, agent, key)
   }
-}
 
-async function identityFile(dir: string): Promise<string> {
-  const file = join(dir, 'IDENTITY.md')
-  // Directory entries preserve the actual spelling on case-insensitive volumes.
-  const names = await readdir(dir).catch(ignoreMissing)
-  if (names?.includes('identity.md') && !names.includes('IDENTITY.md')) {
-    await rename(join(dir, 'identity.md'), file).catch(ignoreMissing)
+  async restoreTopicMemory(
+    agent: MemoryAgent,
+    topic: string,
+    options?: AgentMemoryWriteOptions
+  ): Promise<boolean> {
+    if (!this.sqlite) {
+      return false
+    }
+    return this.sqlite.restoreEntry(agent, normalizeTopicKey(topic), options)
   }
-  return file
+
+  async forgetTopicMemory(
+    agent: MemoryAgent,
+    topic: string,
+    options?: AgentMemoryWriteOptions
+  ): Promise<boolean> {
+    const key = normalizeTopicKey(topic)
+    return this.forgetEntry(agent, key, options)
+  }
+
+  async readEntrySnapshot(agent: MemoryAgent, key: string): Promise<AgentMemoryEntrySnapshot> {
+    const normalized = normalizeMemoryEntryKey(key)
+    if (this.sqlite) {
+      return this.sqlite.readEntrySnapshot(agent, normalized)
+    }
+
+    const content =
+      normalized === MEMORY_INDEX_KEY
+        ? await this.readMemoryIndexSnapshot(agent)
+        : await this.readTopicMemory(agent, normalized)
+    return {
+      content,
+      revision: null,
+      state: content === null ? 'absent' : 'active'
+    }
+  }
+
+  async memoryEntryState(agent: MemoryAgent, key: string): Promise<AgentMemoryEntryState> {
+    return (await this.readEntrySnapshot(agent, key)).state
+  }
+
+  isMemoryKeyForgotten(agent: MemoryAgent, key: string): boolean {
+    const normalized = normalizeMemoryEntryKey(key)
+    return this.sqlite?.isKeyForgotten(agent, normalized) ?? false
+  }
+
+  async exportMarkdown(
+    agent: MemoryAgent,
+    options?: AgentMemoryMarkdownExportOptions
+  ): Promise<AgentMemoryMarkdownBundle> {
+    return exportAgentMemoryMarkdown(this, agent, options)
+  }
+
+  async importMarkdown(
+    agent: MemoryAgent,
+    input: unknown,
+    options?: AgentMemoryMarkdownImportOptions
+  ): Promise<AgentMemoryMarkdownImportResult> {
+    const bundle = parseAgentMemoryMarkdownBundle(input)
+    if (this.sqlite) {
+      return this.sqlite.transaction((writer) =>
+        applyAgentMemoryMarkdownBundle(writer, agent, bundle, options)
+      )
+    }
+    return importParsedAgentMemoryMarkdown(this, agent, bundle, options)
+  }
+
+  private forgetEntry(agent: MemoryAgent, key: string, options?: AgentMemoryWriteOptions): boolean {
+    if (!this.sqlite) {
+      throw new Error('Privacy forget requires SQLite memory storage')
+    }
+    return this.sqlite.forgetEntry(agent, key, options)
+  }
 }

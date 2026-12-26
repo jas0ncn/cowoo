@@ -17,6 +17,14 @@ import { resolveCowooPaths } from '../../paths/cowoo-paths.js'
 import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
 import { prependSessionHistory } from '../../db/pi-history.js'
+import {
+  FileMemorySessionStateStore,
+  InMemoryMemorySessionStateStore
+} from '../../memory/memory-session-state-store.js'
+import {
+  markMemorySessionTrackingFailed,
+  threadHasMemorySessionTrackingFailed
+} from '../../memory/memory-session-tracking.js'
 import { branchThreadFromMessage } from './thread-branch.js'
 
 const tempDirs: string[] = []
@@ -235,6 +243,55 @@ describe('branchThreadFromMessage', () => {
       const branched = (await branchThreadFromMessage(db.db, paths, direct.id, reply.id))!
       expect(branched.directAgentId).toBeUndefined()
       expect(loadAgentSessionHandle(db.db, branched.id, fe)).toBeUndefined()
+    } finally {
+      db.close()
+    }
+  })
+
+  it('propagates tracking failure and sets a fail-closed replayFloor when branching a tainted thread', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'cowoo-branch-tainted-'))
+    tempDirs.push(root)
+    const paths = resolveCowooPaths(join(root, '.cowoo'))
+    const db = new CowooDatabase(':memory:')
+    try {
+      const repo = new ProjectRepository(db.db, paths)
+      const project = repo.createProject({
+        name: 'Demo',
+        repoPaths: [],
+        defaultWorkspaceMode: 'local'
+      })
+      const fe = repo.createAgent(
+        CreateAgentInputSchema.parse({
+          scope: 'project',
+          projectId: project.id,
+          name: 'FE',
+          engine: 'claude'
+        })
+      )
+      const thread = repo.createThread({ projectId: project.id, title: 'Tainted' })
+      const userMsg = createUserMessage(thread.id, fe.id, 'Question', 100)
+      insertMessageRow(db.db, userMsg)
+      const reply = {
+        ...createStreamingAgentMessage(thread.id, fe.id, 101),
+        status: 'done' as const,
+        turnAnchor: false,
+        content: 'Answer'
+      }
+      insertMessageRow(db.db, reply)
+      db.db.prepare("UPDATE messages SET native_turn_id = 'T1' WHERE id = ?").run(reply.id)
+      const stateStore = new InMemoryMemorySessionStateStore()
+      markMemorySessionTrackingFailed(thread.id, fe.id, `project-agent:${project.id}:${fe.id}`)
+
+      const branched = (await branchThreadFromMessage(
+        db.db,
+        paths,
+        thread.id,
+        reply.id,
+        stateStore
+      ))!
+      expect(threadHasMemorySessionTrackingFailed(branched.id)).toBe(true)
+      expect((await stateStore.read(branched.id, fe.id))?.replayFloor).toBeGreaterThan(0)
+      expect(new FileMemorySessionStateStore(paths)).toBeDefined()
     } finally {
       db.close()
     }

@@ -263,3 +263,9 @@ export class PendingInteractionRegistry {
     return removed
   }
 }
+
+export function deniedResponse(interaction: { kind: string }): InteractionResponseInput {
+  return interaction.kind === 'ask_user'
+    ? { kind: 'ask_user', cancelled: true, answers: {} }
+    : { kind: 'approval', decision: 'deny' }
+}

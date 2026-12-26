@@ -63,3 +63,13 @@ export function threadNotesDir(paths: CowooPaths, threadId: string): string {
 export function threadAttachmentsDir(paths: CowooPaths, threadId: string): string {
   return join(paths.threadsDir, threadId, 'attachments')
 }
+
+// Read-only source for the one-time owner profile import.
+export function userProfileDir(paths: CowooPaths): string {
+  return join(paths.rootDir, 'user')
+}
+
+// Woo-private files (patrol checkpoints, profile learning ledger). Wiring point for Woo identity.
+export function wooPrivateDir(paths: CowooPaths): string {
+  return join(paths.rootDir, 'woo')
+}

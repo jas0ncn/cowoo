@@ -67,6 +67,15 @@ beforeEach(() => {
 })
 
 describe('buildNotificationCandidate', () => {
+  it('keeps quiet patrol updates out of the system notification queue', () => {
+    expect(
+      buildNotificationCandidate(
+        { kind: 'message_updated', message: makeMessage({}), quiet: true },
+        t
+      )
+    ).toBeNull()
+  })
+
   it('uses the thread title and the reply detail for a finished turn', () => {
     const event: DaemonWsEvent = {
       kind: 'message_updated',

@@ -394,7 +394,16 @@ describe('runStreamingAgentTurn model-only switch', () => {
       const { db, thread, agent, repository } = harness
       repository.updateAgentConfig(agent.id, { engine: 'codex', model: 'gpt-4o' })
       const switched = repository.getAgentById(agent.id)!
-      saveAgentSessionHandle(db.db, thread.id, switched, 'same-session')
+      await runTurn(
+        harness,
+        switched,
+        fakeAdapter(
+          [{ type: 'session_init', nativeSessionId: 'same-session' }, { type: 'turn_complete' }],
+          () => {}
+        ),
+        'Start',
+        100
+      )
       upsertRuntimeSnapshot(db.db, {
         threadId: thread.id,
         agentId: agent.id,

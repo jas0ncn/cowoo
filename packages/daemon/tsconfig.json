@@ -6,6 +6,6 @@
     "outDir": "./dist",
     "sourceMap": true
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/i18n/locales/*.json"],
   "exclude": ["src/**/*.test.ts"]
 }

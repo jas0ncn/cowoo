@@ -28,7 +28,9 @@ export class AcpSession extends JsonRpcSession {
     const nodeExecutable = await resolveNodeExecutable?.(input.engine, input.signal)
     if (input.signal.aborted) return
     const executable =
-      nodeExecutable || process.platform === 'win32'
+      nodeExecutable ||
+      process.platform === 'win32' ||
+      (input.engine === 'opencode' && !input.executableOverride?.trim())
         ? await resolveCliExecutable(preset.command ?? '', input.executableOverride, input.env)
         : command
     if (!executable) {
@@ -52,8 +54,16 @@ export class AcpSession extends JsonRpcSession {
       {
         cwd: input.cwd,
         nodeExecutable,
-        env:
-          input.engine === 'antigravity'
+        env: input.inferenceOnly
+          ? {
+              ...input.env,
+              OPENCODE_PERMISSION: JSON.stringify({ '*': 'deny' }),
+              OPENCODE_CONFIG_CONTENT: JSON.stringify({
+                permission: { '*': 'deny' },
+                tools: { '*': false }
+              })
+            }
+          : input.engine === 'antigravity'
             ? { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...input.env }
             : input.env
       }

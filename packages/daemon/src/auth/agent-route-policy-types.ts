@@ -1,3 +1,5 @@
+import type { WooRole } from '../woo/woo-access.js'
+import type { WooOperationName } from '@cowoo/shared'
 import type { AgentPermissionMode } from '@cowoo/shared'
 import type { TurnCallerContext } from './turn-credentials.js'
 
@@ -12,6 +14,8 @@ export interface AgentPolicyEvalContext {
   readonly isManager: boolean
   readonly isDirect: boolean
   readonly isHidden: boolean
+  readonly wooRole?: WooRole
+  readonly isWooSession?: boolean
   readonly isCollaborator: boolean
   readonly isRemoteOrigin: boolean
   readonly isActiveTurn: boolean
@@ -22,6 +26,8 @@ export interface AgentPolicyEvalContext {
 }
 
 export interface AgentRoutePolicy {
+  readonly memoryAccess?: 'both' | 'owner' | 'woo' | 'agent'
+  readonly wooAction?: WooOperationName | 'list'
   readonly capabilityId: string
   readonly scope: AgentRouteScope
   readonly effect: AgentRouteEffect

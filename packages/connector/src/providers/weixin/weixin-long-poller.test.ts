@@ -97,4 +97,63 @@ describe('WeixinLongPoller', () => {
     expect(getUpdatesCount).toBe(1)
     expect(poller.isRunning()).toBe(false)
   })
+
+  it('does not deadlock if onStaleToken calls stop() and skips notifystop on -14', async () => {
+    mock = await startMockIlinkServer({ pollHoldMs: 50 })
+    const client = new WeixinHttpClient({ baseUrl: mock.baseUrl })
+    let resolved = false
+
+    mock.setForcedError({ endpoint: 'getupdates', errcode: -14, errmsg: 'session expired' })
+
+    const poller = new WeixinLongPoller({
+      client,
+      baseUrl: mock.baseUrl,
+      botToken: 'tok-expired',
+      initialCursor: '',
+      pollTimeoutMs: 1_500,
+      retryDelayMs: 20,
+      onMessage: () => {},
+      onCursor: () => {},
+      onStatusChange: () => {},
+      onStaleToken: async () => {
+        await poller.stop()
+        resolved = true
+      }
+    })
+
+    poller.start()
+    await waitFor(() => resolved, 1_500)
+    expect(mock.notifyEvents.some((e) => e.kind === 'stop')).toBe(false)
+    expect(poller.isRunning()).toBe(false)
+  })
+
+  it('does not deadlock if onMessage calls stop({ skipNotifyStop: true })', async () => {
+    mock = await startMockIlinkServer({ pollHoldMs: 50 })
+    const client = new WeixinHttpClient({ baseUrl: mock.baseUrl })
+    let resolved = false
+
+    const poller = new WeixinLongPoller({
+      client,
+      baseUrl: mock.baseUrl,
+      botToken: 'tok-reentrant',
+      initialCursor: '',
+      pollTimeoutMs: 1_500,
+      retryDelayMs: 20,
+      onMessage: async () => {
+        await poller.stop({ skipNotifyStop: true })
+        resolved = true
+      },
+      onCursor: () => {},
+      onStatusChange: () => {},
+      onStaleToken: () => {}
+    })
+
+    poller.start()
+    mock.pushInboundMessage(
+      '{"message_id":1,"from_user_id":"owner@im.wechat","context_token":"ctx","item_list":[{"type":1,"text_item":{"text":"hi"}}]}'
+    )
+    await waitFor(() => resolved, 1_500)
+    expect(mock.notifyEvents.some((e) => e.kind === 'stop')).toBe(false)
+    expect(poller.isRunning()).toBe(false)
+  })
 })

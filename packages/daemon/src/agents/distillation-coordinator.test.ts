@@ -26,10 +26,14 @@ const tempDirs: string[] = []
 const openDbs: CowooDatabase[] = []
 
 afterEach(() => {
-  while (openDbs.length > 0) openDbs.pop()?.close()
+  while (openDbs.length > 0) {
+    openDbs.pop()?.close()
+  }
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
-    if (dir) rmSync(dir, { recursive: true, force: true })
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true })
+    }
   }
 })
 
@@ -56,7 +60,7 @@ function createHarness(options?: {
   const db = new CowooDatabase(':memory:')
   openDbs.push(db)
 
-  const memoryStore = new AgentMemoryStore(paths)
+  const memoryStore = new AgentMemoryStore(paths, { db: db.db })
   const skillStore = new AgentSkillStore(paths)
   const growthSettingsStore = new GrowthSettingsStore(paths)
   const repository = new ProjectRepository(db.db, paths, memoryStore)
@@ -780,5 +784,37 @@ describe('DistillationCoordinator', () => {
       status: 'no_change'
     })
     expect(JSON.stringify(h.logs)).not.toContain('idempotency')
+  })
+
+  it('applies and reverts Memory GC output through SQLite Agent memory', async () => {
+    const h = createHarness({
+      onRunTurn: async function* () {
+        yield {
+          type: 'message_delta',
+          text: JSON.stringify({
+            summary: 'Consolidated memory index.',
+            noChange: false,
+            operations: [
+              {
+                type: 'memory_gc',
+                memoryIndexMd: '# Index\n- pitfalls',
+                topicUpdates: [{ topic: 'pitfalls', content: '# Pitfalls\n- Retry key' }]
+              }
+            ]
+          })
+        }
+        yield { type: 'turn_complete' }
+      }
+    })
+    seedTurn(h, 'Fix retries', 'Fixed.', 10_000)
+    const { results } = await h.coordinator.distillThreadNow(h.thread.id)
+    expect(results[0]?.status).toBe('distilled')
+    expect(results[0]?.event?.kind).toBe('memory_gc')
+    expect(await h.memoryStore.readMemoryIndex(h.agent)).toBe('# Index\n- pitfalls')
+    expect(await h.memoryStore.readTopicMemory(h.agent, 'pitfalls')).toBe('# Pitfalls\n- Retry key')
+    const eventId = results[0]!.event!.id
+    expect((await h.growthStore.revertGrowthEvent(eventId)).status).toBe('reverted')
+    expect(await h.memoryStore.readMemoryIndexSnapshot(h.agent)).toBeNull()
+    expect(await h.memoryStore.readTopicMemory(h.agent, 'pitfalls')).toBeNull()
   })
 })

@@ -7,6 +7,7 @@ import { ImageOff } from 'lucide-react'
 import { memo, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImagePreviewer } from '@/components/files/ImagePreviewer'
+import { conversationApiPath } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { splitFileName } from './file-attachment-meta'
 
@@ -35,7 +36,7 @@ export const AttachmentThumb = memo(function AttachmentThumb({
     let objectUrl: string | null = null
 
     void fetch(
-      `http://${daemon.host}:${daemon.port}/api/threads/${threadId}/attachments/${attachment.id}`,
+      `http://${daemon.host}:${daemon.port}${conversationApiPath(threadId)}/attachments/${attachment.id}`,
       {
         headers: { Authorization: `Bearer ${daemon.token}` },
         signal: abort.signal

@@ -1,5 +1,5 @@
 import type { DaemonRuntimeInfo, Message, ThreadMessagesPage } from '@cowoo/shared'
-import { daemonFetch } from '../lib/daemon-client'
+import { conversationApiPath, daemonFetch } from '../lib/daemon-client'
 
 const MAX_CACHED_THREADS = 5
 
@@ -42,7 +42,7 @@ export async function loadThreadMessagePages(
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
     const page: ThreadMessagesPage = await daemonFetch<ThreadMessagesPage>(
       daemon,
-      `/api/threads/${threadId}/messages${query}`,
+      `${conversationApiPath(threadId)}/messages${query}`,
       { signal }
     )
     messages.push(...page.messages)

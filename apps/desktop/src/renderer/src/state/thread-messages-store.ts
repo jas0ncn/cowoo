@@ -1,13 +1,14 @@
-import type {
-  DaemonRuntimeInfo,
-  DaemonWsEvent,
-  Message,
-  MessageAttachment,
-  QueuedTurnItem,
-  SendMessageInput
+import {
+  WOO_THREAD_ID,
+  type DaemonRuntimeInfo,
+  type DaemonWsEvent,
+  type Message,
+  type MessageAttachment,
+  type QueuedTurnItem,
+  type SendMessageInput
 } from '@cowoo/shared'
 import { create } from 'zustand'
-import { daemonFetch } from '../lib/daemon-client'
+import { conversationApiPath, daemonFetch } from '../lib/daemon-client'
 import { applyDaemonMessageEvents } from './thread-message-events'
 import {
   loadThreadMessagePages,
@@ -151,24 +152,25 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
       errorByThread: { ...state.errorByThread, [threadId]: null }
     }))
 
+    const woo = threadId === WOO_THREAD_ID
     try {
       const res = await daemonFetch<{
         userMessage: Message | null
-        agentMessage: Message | null
+        agentMessage?: Message | null
         agentMessages?: Message[]
         queuedItems?: QueuedTurnItem[]
-      }>(daemon, `/api/threads/${threadId}/messages`, {
+      }>(daemon, `${conversationApiPath(threadId)}/messages`, {
         method: 'POST',
         signal,
         body: JSON.stringify({
-          targetAgentId,
-          ...(targetAgentIds && targetAgentIds.length > 0 ? { targetAgentIds } : {}),
+          targetAgentId: woo ? undefined : targetAgentId,
+          targetAgentIds: !woo && targetAgentIds?.length ? targetAgentIds : undefined,
+          reasoningByAgentId: woo ? undefined : reasoningByAgentId,
+          diffReferences: !woo && diffReferences?.length ? diffReferences : undefined,
           content,
-          ...(reasoningByAgentId ? { reasoningByAgentId } : {}),
           ...(attachments && attachments.length > 0 ? { attachments } : {}),
-          ...(quote ? { quote } : {}),
-          ...(screenContext ? { screenContext } : {}),
-          ...(diffReferences && diffReferences.length > 0 ? { diffReferences } : {})
+          quote,
+          screenContext: woo ? undefined : screenContext
         })
       })
 
@@ -184,8 +186,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
           nextList = upsertMessageByFreshness(nextList, res.userMessage, false)
         }
 
-        const spawned = res.agentMessages ?? (res.agentMessage ? [res.agentMessage] : [])
-        for (const msg of spawned) {
+        for (const msg of res.agentMessages ?? (res.agentMessage ? [res.agentMessage] : [])) {
           loadTracker.recordAuthoritative(threadId, msg.id)
           nextList = upsertMessageByFreshness(nextList, msg, false)
         }
@@ -230,7 +231,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
     if (!threadId || get().abortingByThread[threadId]) return
     set((s) => ({ abortingByThread: { ...s.abortingByThread, [threadId]: true } }))
     try {
-      await daemonFetch<{ aborted: boolean }>(daemon, `/api/threads/${threadId}/abort`, {
+      await daemonFetch<{ aborted: boolean }>(daemon, `${conversationApiPath(threadId)}/abort`, {
         method: 'POST'
       })
     } catch (error) {
@@ -242,7 +243,7 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
   },
 
   applyDaemonEventsBatch(events) {
-    if (events.length === 0) return
-    set((state) => applyDaemonMessageEvents(state, events, loadTracker, queueSeqByThread))
+    if (events.length)
+      set((state) => applyDaemonMessageEvents(state, events, loadTracker, queueSeqByThread))
   }
 }))

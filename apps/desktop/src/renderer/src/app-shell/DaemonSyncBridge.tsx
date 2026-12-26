@@ -1,5 +1,8 @@
+import { invalidateMemories } from '@/components/memory/memory-client'
+import { collectPublishedTurns } from './published-turns'
+import { refreshWooPlans, refreshPlansForEvents } from '@/components/woo/planner/plan-client'
 import { applyArtifactUpdate } from '@/state/thread-artifacts-store'
-import type { DaemonWsEvent } from '@cowoo/shared'
+import { WOO_THREAD_ID, type DaemonWsEvent } from '@cowoo/shared'
 import { useCallback, useEffect } from 'react'
 import { BrowserSyncBridge } from '@/app-shell/BrowserSyncBridge'
 import {
@@ -52,6 +55,7 @@ export function DaemonSyncBridge() {
   useEffect(() => {
     if (!daemon) return
     void useConnectorsStore.getState().hydrate(daemon)
+    void refreshWooPlans()
     void hydrateGrowthEvents(daemon)
   }, [daemon])
 
@@ -96,15 +100,10 @@ export function DaemonSyncBridge() {
     (events: readonly DaemonWsEvent[]) => {
       applyDaemonEventsBatch(events)
       dispatchNotifications(events)
-      const publishedTurnIds = new Set<string>()
-      for (const event of events) {
-        if (
-          (event.kind === 'message_created' || event.kind === 'message_updated') &&
-          event.message.turnId
-        ) {
-          publishedTurnIds.add(event.message.turnId)
-        }
-      }
+      refreshPlansForEvents(events)
+      if (events.some((e) => e.kind === 'memories_changed' || e.kind === 'daemon_ready'))
+        invalidateMemories()
+      const publishedTurnIds = collectPublishedTurns(events)
       for (const event of events) {
         if (event.kind === 'usage_event') {
           window.cowooDesktop?.recordUsage(event.event)
@@ -125,6 +124,12 @@ export function DaemonSyncBridge() {
           useThreadStatusStore
             .getState()
             .handleAgentUpdated(event.agent, useWorkspaceStore.getState().daemon)
+        } else if (event.kind === 'project_created') {
+          useWorkspaceStore.setState((state) =>
+            state.projects.some(({ id }) => id === event.project.id)
+              ? state
+              : { projects: [event.project, ...state.projects] }
+          )
         } else if (event.kind === 'project_agents_reordered') {
           applyProjectAgentOrder(event.projectId, event.agentIds)
         } else if (event.kind === 'engine_quota_updated') {
@@ -132,7 +137,7 @@ export function DaemonSyncBridge() {
         } else if (event.kind === 'engine_models_updated') {
           useEngineSettingsStore.getState().setRefreshedCatalog(event.catalog)
         } else if (event.kind === 'thread_updated') {
-          upsertThread(event.thread)
+          if (event.thread.id !== WOO_THREAD_ID) upsertThread(event.thread)
         } else if (event.kind === 'thread_deleted') {
           useWorkspaceStore.getState().removeThread(event.projectId, event.threadId)
         } else if (event.kind === 'thread_status_changed') {

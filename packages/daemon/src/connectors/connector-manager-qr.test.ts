@@ -12,8 +12,8 @@ import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { ConnectorManager } from './connector-manager.js'
 import type { ConnectorSecretStore } from './connector-secret-store.js'
 
-it('registers the Chief Bot by QR without creating groups and exposes only its public chat identity', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cowoo-chief-qr-'))
+it('registers the Woo Bot by QR without creating groups and exposes only its public chat identity', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cowoo-woo-qr-'))
   const mount = join(dir, 'repo')
   mkdirSync(mount)
   const paths = resolveCowooPaths(join(dir, 'data'))
@@ -27,14 +27,14 @@ it('registers the Chief Bot by QR without creating groups and exposes only its p
   const adapter = {
     provider: 'feishu',
     startQrRegistration: vi.fn(async () => ({
-      appId: 'cli_chief',
+      appId: 'cli_woo',
       appSecret: 'test-private-credential',
       domain: 'feishu',
       scannerOpenId: 'ou_owner'
     })),
     verifyAndEnforceBot: vi.fn(async () => ({
-      botName: 'Cowoo Chief',
-      botOpenId: 'ou_chief',
+      botName: 'Woo',
+      botOpenId: 'ou_woo',
       domain: 'feishu',
       missingRequiredScopes: [],
       missingOptionalScopes: []
@@ -67,19 +67,26 @@ it('registers the Chief Bot by QR without creating groups and exposes only its p
       )
     )
     expect(adapter.startQrRegistration).toHaveBeenCalledWith(
-      expect.objectContaining({ appName: 'Cowoo Chief' })
+      expect.objectContaining({ appName: 'Woo' })
     )
     expect(adapter.createChannel).not.toHaveBeenCalled()
     expect(manager.connectorRepo.listBindings('feishu')).toEqual([])
-    const bot = manager.connectorRepo.getProviderOverview('feishu').defaultBot
-    expect(bot).toMatchObject({ botOpenId: 'ou_chief' })
+    const { defaultBot: bot, allowlist } = manager.connectorRepo.getProviderOverview('feishu')
+    expect(bot).toMatchObject({ botOpenId: 'ou_woo' })
+    expect(allowlist).toContainEqual(
+      expect.objectContaining({
+        id: 'on_owner',
+        source: 'qr_scan',
+        verifiedWooAppId: 'cli_woo'
+      })
+    )
     expect(bot).not.toHaveProperty('secretCiphertext')
     expect(bot).not.toHaveProperty('appSecret')
 
     manager.connectorRepo.updateBotState(bot!.id, { botName: 'Legacy Cowoo Bot' })
     adapter.verifyAndEnforceBot.mockResolvedValueOnce({
       botName: 'Legacy Cowoo Bot',
-      botOpenId: 'ou_chief',
+      botOpenId: 'ou_woo',
       domain: 'feishu',
       missingRequiredScopes: [],
       missingOptionalScopes: []
@@ -87,7 +94,7 @@ it('registers the Chief Bot by QR without creating groups and exposes only its p
     const session = manager.startQrAuthSession({
       provider: 'feishu',
       scope: 'global',
-      existingAppId: 'cli_chief'
+      existingAppId: 'cli_woo'
     })
     await vi.waitFor(() =>
       expect(events).toContainEqual(
@@ -100,7 +107,7 @@ it('registers the Chief Bot by QR without creating groups and exposes only its p
     expect(adapter.startQrRegistration).toHaveBeenLastCalledWith(
       expect.objectContaining({
         appName: 'Legacy Cowoo Bot',
-        existingAppId: 'cli_chief'
+        existingAppId: 'cli_woo'
       })
     )
     expect(manager.connectorRepo.getProviderOverview('feishu').defaultBot?.botName).toBe(

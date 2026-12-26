@@ -18,6 +18,7 @@ export interface ConnectorsState {
   pairingByProvider: Partial<Record<ConnectorProviderId, ConnectorPairingSession | null>>
   weixin: WeixinConnectorOverview | null
   weixinQrSession: WeixinQrSession | null
+  weixinQrRevision: number
   loaded: boolean
   loading: boolean
   error: string | null
@@ -37,6 +38,7 @@ export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
   pairingByProvider: {},
   weixin: null,
   weixinQrSession: null,
+  weixinQrRevision: 0,
   loaded: false,
   loading: false,
   error: null,
@@ -44,6 +46,7 @@ export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
   async hydrate(daemon) {
     const initialProviders = get().providers
     const initialWeixin = get().weixin
+    const initialWeixinQrRevision = get().weixinQrRevision
     set({ loading: true, error: null })
     try {
       const [{ providers }, weixinDetail] = await Promise.all([
@@ -63,10 +66,16 @@ export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
         }
         const resolvedWeixin =
           state.weixin !== initialWeixin && state.weixin ? state.weixin : nextWeixin
+        const resolvedQrSession =
+          state.weixinQrRevision !== initialWeixinQrRevision
+            ? state.weixinQrSession
+            : weixinDetail
+              ? weixinDetail.qrSession
+              : state.weixinQrSession
         return {
           providers: map,
           weixin: resolvedWeixin,
-          weixinQrSession: weixinDetail ? weixinDetail.qrSession : state.weixinQrSession,
+          weixinQrSession: resolvedQrSession,
           loaded: true,
           loading: false,
           error: null
@@ -126,10 +135,10 @@ export const useConnectorsStore = create<ConnectorsState>((set, get) => ({
       session.status === 'confirmed' ||
       session.status === 'binded_redirect'
     ) {
-      set({ weixinQrSession: null })
+      set((state) => ({ weixinQrSession: null, weixinQrRevision: state.weixinQrRevision + 1 }))
       return
     }
-    set({ weixinQrSession: session })
+    set((state) => ({ weixinQrSession: session, weixinQrRevision: state.weixinQrRevision + 1 }))
   }
 }))
 

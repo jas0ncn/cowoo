@@ -9,14 +9,14 @@ Cowoo's **Connectors** platform lets you collaborate with your local Cowoo works
 ### Official QR Scan (Recommended)
 
 1. Open **Settings → Integrations → Connectors → Feishu / Lark**.
-2. In the two-step **Setup Guide**, select **Scan QR**, or use **Create Chief Bot via QR** in the bot list.
+2. In the two-step **Setup Guide**, select **Scan QR**, or use **Create Woo Bot via QR** in the bot list.
 3. Scan the QR code with the Feishu or Lark mobile app and confirm.
    * In one step, Cowoo registers or binds the bot, enables bot capabilities and event delivery, detects **Feishu CN** vs. **Lark Global**, verifies granted permissions, and adds your account to the **Owner Allowlist**.
-4. The guide updates in place after the scan and shows the Chief Bot’s Feishu name. Project topic groups and standalone thread groups become available in the second step. You can add an Agent Bot before or after connecting the Chief Bot. **Setup Guide** toggles visibility. Dismissal persists for the current state, and connecting a new Chief Bot or disconnecting it opens the guide again.
+4. The guide updates in place after the scan and shows the Woo Bot’s Feishu name. Project topic groups and standalone thread groups become available in the second step. You can add an Agent Bot before or after connecting the Woo Bot. **Setup Guide** toggles visibility. Dismissal persists for the current state, and connecting a new Woo Bot or disconnecting it opens the guide again.
 
 ### Manual Fallback (IT-Provisioned Apps)
 
-For enterprise environments with pre-provisioned bots, expand **Manual credentials** to store your App ID and App Secret locally, then authorize your account via **Add via Pair Code** (send the generated 6-digit code in a direct message to your Chief Bot within 5 minutes) or by entering your user identifier manually.
+For enterprise environments with pre-provisioned bots, expand **Manual credentials** to store your App ID and App Secret locally, then authorize your account via **Add via Pair Code** (send the generated 6-digit code in a direct message to your Woo Bot within 5 minutes) or by entering your user identifier manually.
 
 ---
 
@@ -33,11 +33,11 @@ If verification detects any missing required permissions, Cowoo displays a **Mis
 
 ## 3. Bots and Synced Groups
 
-Cowoo uses role badges for Chief Bot and Agent Bot and shows each bot’s Feishu display name as its title. The setup and project instructions use the connected Chief Bot’s display name in Feishu mentions. Cowoo checks for name or bot ID changes in the background at daemon startup and when you open Connector settings, at most once a minute per bot.
+Cowoo uses role badges for Woo Bot and Agent Bot and shows each bot’s Feishu display name as its title. The setup and project instructions use the connected Woo Bot’s display name in Feishu mentions. Cowoo checks for name or bot ID changes in the background at daemon startup and when you open Connector settings, at most once a minute per bot.
 
-- **Chief Bot** is the entry point for synced groups and handles 6-digit pairing codes. Ordinary authorized direct messages get a guide to connected groups and Agent Bots. Direct conversation is reserved for the future Chief Agent.
+- **Woo Bot** is the entry point for synced groups and handles 6-digit pairing codes. Deployments with Woo direct chat enabled share the Woo conversation with the Feishu account selected in Cowoo Desktop. That account must be verified through QR setup or a pairing code. Pairing codes are handled before direct chat. With Woo direct chat disabled, authorized direct messages get the guide to connected groups and Agent Bots.
 - **Agent Bot** gives one Cowoo agent a direct Feishu chat and a dedicated identity in synced project groups. Create or manage it in **Settings → Connectors → All Bots** or the agent’s **Connectors** tab. A global agent uses its **Default Direct-Chat Project**. Agent Bots automatically join active project groups up to the 15-bot limit.
-- **Project Topic Group** can be created in **Settings → Connectors → Project Topic Groups** or **Project settings → Feishu Topic Group**. Each Feishu topic maps to one Cowoo Task Thread. Mention the Chief Bot by its Feishu display name in a new topic to route to the project Lead. Follow-up messages continue with the previously addressed agent unless an agent is explicitly mentioned.
+- **Project Topic Group** can be created in **Settings → Connectors → Project Topic Groups** or **Project settings → Feishu Topic Group**. Each Feishu topic maps to one Cowoo Task Thread. Mention the Woo Bot by its Feishu display name in a new topic to route to the project Lead. Follow-up messages continue with the previously addressed agent unless an agent is explicitly mentioned.
 - **Standalone Task Thread Group** syncs one existing Task Thread with a dedicated Feishu group. Choose **Create Feishu Group** from the thread menu or sidebar right-click menu. An unlinked thread can have a standalone group even when its project has a topic group. A linked thread shows a **Feishu** header pill and a **Feishu Group** sidebar action for its existing binding.
 
 ---
@@ -72,6 +72,7 @@ flowchart LR
 * **Local Secret Protection**: Bot App Secrets are encrypted locally using the system Keychain (with a restricted local key fallback) and never appear in chat transcripts, UI summaries, or diagnostic logs.
 * **Fail-Closed Owner Allowlist**: Direct chats and Cowoo-synced groups require an identity in the Owner Allowlist. Native groups start in Owner only mode.
 * **Desktop-Only Approval for Changes**: Agents can inspect connector status and setup guidance as read-only context, but configuring bots, starting pairing, connecting channels, or managing bindings always requires explicit one-time approval in Cowoo Desktop (`Allow once` / `Deny`).
+* **Woo Direct Chat**: In **Settings → Woo Agent → Feishu**, select your account and save. The list contains accounts verified by QR setup or a pairing code with the current Woo Bot. If an older allowlist entry does not appear, verify it again with that bot. Select **No account selected** and save to disconnect Woo direct chat. Cowoo retains the Feishu message relationship for replies and keeps the full Woo conversation in Desktop. Replies to Feishu requests return to the same direct chat. Woo approvals, profile material, internal coordination, and ordinary Desktop chat stay in Cowoo. When a quoted message cannot be identified, the bot asks for the relevant context.
 * **No Plaintext Secrets & Remote Lockout**: Agent tools reject plaintext App Secrets and instead present a Desktop-local QR authorization card (with a collapsed local-only manual fallback). Turns triggered by inbound remote chat messages cannot invoke credential, pairing, or disconnect actions.
 
 

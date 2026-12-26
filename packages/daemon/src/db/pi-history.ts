@@ -86,8 +86,10 @@ export function prependSessionHistory(
   db: DatabaseSync,
   threadId: string,
   agentId: string,
-  prompt: string
+  prompt: string,
+  options?: { readonly sinceExclusive?: number }
 ): string {
+  const since = options?.sinceExclusive
   const rows = db
     .prepare(`
     SELECT m.sender_type AS role, m.content AS content, m.attachments_json AS attachments_json
@@ -100,9 +102,10 @@ export function prependSessionHistory(
       AND ((m.sender_type = 'user' AND m.target_agent_id = h.agent_id)
         OR (m.sender_type = 'agent' AND m.sender_agent_id = h.agent_id))
       AND (m.created_at, m.rowid) <= (anchor.created_at, anchor.rowid)
+      ${since === undefined ? '' : 'AND m.created_at > ?'}
     ORDER BY m.created_at DESC, m.rowid DESC LIMIT 100
   `)
-    .all(threadId, agentId) as Array<{
+    .all(threadId, agentId, ...(since === undefined ? [] : [since])) as Array<{
     role: string
     content: string
     attachments_json: string | null

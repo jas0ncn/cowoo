@@ -1,20 +1,15 @@
-import { isThreadArchived, type Project } from '@cowoo/shared'
-import { sortActiveTaskThreads } from './thread-focus-target'
+import { WOO_THREAD_ID, type Project } from '@cowoo/shared'
 import type { WorkspaceState } from './workspace-state'
 
 const STORAGE_KEY = 'cowoo.workspace.navigation'
 const strings = (items: unknown[]) => [
   ...new Set(items.filter((item): item is string => typeof item === 'string'))
 ]
-const parseId = (item: unknown) => (typeof item === 'string' ? item : null)
 
 export interface WorkspaceNavigation {
   projectOrder: string[]
   expandedProjectIds: string[]
   expandedThreadListProjectIds: string[]
-  activeProjectId: string | null
-  activeThreadId: string | null
-  pendingDirectAgentId: string | null
 }
 
 export function restoreWorkspaceNavigation(storage: Storage): WorkspaceNavigation | null {
@@ -28,10 +23,7 @@ export function restoreWorkspaceNavigation(storage: Storage): WorkspaceNavigatio
       expandedProjectIds: strings(data.expandedProjectIds),
       expandedThreadListProjectIds: Array.isArray(data.expandedThreadListProjectIds)
         ? strings(data.expandedThreadListProjectIds)
-        : [],
-      activeProjectId: parseId(data.activeProjectId),
-      activeThreadId: parseId(data.activeThreadId),
-      pendingDirectAgentId: parseId(data.pendingDirectAgentId)
+        : []
     }
   } catch {
     return null
@@ -79,19 +71,13 @@ export function persistWorkspaceNavigation(state: WorkspaceState, previous: Work
     state.bootstrapped === previous.bootstrapped &&
     state.projects === previous.projects &&
     state.expandedProjectIds === previous.expandedProjectIds &&
-    state.expandedThreadListProjectIds === previous.expandedThreadListProjectIds &&
-    state.activeProjectId === previous.activeProjectId &&
-    state.activeThreadId === previous.activeThreadId &&
-    state.pendingDirectAgentId === previous.pendingDirectAgentId
+    state.expandedThreadListProjectIds === previous.expandedThreadListProjectIds
   )
     return
   saveWorkspaceNavigation(localStorage, {
     projectOrder: state.projects.map((project) => project.id),
     expandedProjectIds: [...state.expandedProjectIds],
-    expandedThreadListProjectIds: [...state.expandedThreadListProjectIds],
-    activeProjectId: state.activeProjectId,
-    activeThreadId: state.activeThreadId,
-    pendingDirectAgentId: state.pendingDirectAgentId
+    expandedThreadListProjectIds: [...state.expandedThreadListProjectIds]
   })
 }
 
@@ -102,53 +88,22 @@ export async function restoreWorkspaceState(
 ) {
   const saved = restoreWorkspaceNavigation(localStorage)
   const projects = orderProjects(projectList, saved?.projectOrder ?? [])
-  const activeProjectId = projects.some((p) => p.id === saved?.activeProjectId)
-    ? saved!.activeProjectId
-    : (projects[0]?.id ?? null)
+  const ids = new Set(projects.map((p) => p.id))
   const expandedProjectIds = new Set(
     saved
-      ? saved.expandedProjectIds.filter((id) => projects.some((p) => p.id === id))
-      : activeProjectId
-        ? [activeProjectId]
-        : []
+      ? saved.expandedProjectIds.filter((id) => ids.has(id))
+      : projects.slice(0, 1).map((p) => p.id)
   )
   set({
     projects,
-    activeProjectId,
+    activeProjectId: null,
+    activeThreadId: WOO_THREAD_ID,
+    pendingDirectAgentId: null,
     expandedProjectIds,
-    expandedThreadListProjectIds: new Set(saved?.expandedThreadListProjectIds),
+    expandedThreadListProjectIds: new Set(
+      saved?.expandedThreadListProjectIds.filter((id) => ids.has(id))
+    ),
     expandedArchivedProjectIds: new Set<string>()
   })
-  const toLoad = new Set(expandedProjectIds)
-  if (activeProjectId) toLoad.add(activeProjectId)
-  await Promise.all([...toLoad].map((id) => get().loadProjectChildren(id)))
-  if (activeProjectId) {
-    const threads = get().threadsByProject[activeProjectId] ?? []
-    const sameProject = activeProjectId === saved?.activeProjectId
-    const savedThread =
-      sameProject && saved?.activeThreadId
-        ? threads.find((t) => t.id === saved.activeThreadId)
-        : undefined
-    const activeThreadId = savedThread
-      ? savedThread.id
-      : sameProject && !saved?.activeThreadId
-        ? null
-        : (sortActiveTaskThreads(threads)[0]?.id ?? null)
-    const pendingDirectAgentId =
-      sameProject &&
-      !activeThreadId &&
-      saved?.pendingDirectAgentId &&
-      get().agentsByProject[activeProjectId]?.some((a) => a.id === saved.pendingDirectAgentId)
-        ? saved.pendingDirectAgentId
-        : null
-    const savedIsArchived = Boolean(savedThread && isThreadArchived(savedThread))
-    set({
-      activeThreadId,
-      pendingDirectAgentId,
-      ...(savedIsArchived && {
-        expandedProjectIds: new Set([...get().expandedProjectIds, activeProjectId]),
-        expandedArchivedProjectIds: new Set([activeProjectId])
-      })
-    })
-  }
+  await Promise.all([...expandedProjectIds].map((id) => get().loadProjectChildren(id)))
 }

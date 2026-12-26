@@ -4,7 +4,7 @@ import {
   type ConnectorProviderAdapter,
   type MessageReactionState
 } from '@cowoo/connector'
-import type { ConnectorProviderId, PendingInteraction } from '@cowoo/shared'
+import { WOO_THREAD_ID, type ConnectorProviderId, type PendingInteraction } from '@cowoo/shared'
 import type { ProjectRepository } from '../db/project-repository.js'
 import { formatAskUserQuestionCard } from './connector-inbound-helpers.js'
 import type { ConnectorBotRecord, ConnectorRepository } from './connector-repository.js'
@@ -48,6 +48,7 @@ export function resolveOutboundDestination(
   deps: OutboundDispatchDeps,
   threadId: string
 ): ResolvedOutboundDestination | null {
+  if (threadId === WOO_THREAD_ID) return null
   const thread = deps.repository.getThreadById(threadId)
   if (!thread) return null
   const provider: ConnectorProviderId = 'feishu'

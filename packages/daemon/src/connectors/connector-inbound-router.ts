@@ -1,4 +1,4 @@
-import { resolveDirectMessageRoute } from './connector-message-routing.js'
+import { dispatchDirectMessage } from './connector-direct-message-dispatch.js'
 import { ConnectorNativeGroupApprovals } from './connector-native-group-approvals.js'
 import type {
   BotCredentials,
@@ -40,6 +40,7 @@ import type {
 } from './connector-repository.js'
 
 import { ConnectorNativeGroupRouter } from './connector-native-group-router.js'
+import type { ConnectorWooDirect } from './connector-woo-direct.js'
 import { nativeGroupThreadKey } from './connector-native-group-repository.js'
 
 function nativeAnchor(msg: NormalizedInboundMessage): string {
@@ -51,6 +52,7 @@ const STALE_MESSAGE_CUTOFF_MS = 5 * 60_000
 export type { AskUserCursor }
 
 export interface ConnectorInboundRouterDeps {
+  readonly wooDirect?: ConnectorWooDirect
   readonly getActiveTurnOrigin?: (interaction: {
     readonly threadId: string
     readonly agentId: string
@@ -184,7 +186,7 @@ export class ConnectorInboundRouter {
     if (now - msg.createTimeMs > STALE_MESSAGE_CUTOFF_MS) return
 
     const receivingBot = repo.getBotById(msg.receivingBotId)
-    if (!receivingBot || !receivingBot.enabled) return
+    if (!receivingBot || !receivingBot.enabled || receivingBot.provider !== msg.provider) return
 
     if (
       native &&
@@ -204,12 +206,25 @@ export class ConnectorInboundRouter {
       }))
     if (paired) return
 
+    const wooDirect =
+      msg.chatType === 'p2p' && receivingBot.scope === 'global' ? this.deps.wooDirect : undefined
+    const wooOwner = wooDirect?.matchSender(receivingBot, msg)
     const providerState = authorizeInboundSender({
       connectorRepo: repo,
       broadcast: this.deps.broadcast,
-      msg
+      msg,
+      preserveOpenId: wooOwner?.idType === 'open_id'
     })
-    if (!providerState && !native) return
+    if (!providerState && !native) {
+      await wooDirect?.guide(receivingBot, msg)
+      return
+    }
+    if (wooDirect && !wooOwner) {
+      if (!(await this.handleOwnerDmCommand(receivingBot, msg))) {
+        await wooDirect.guide(receivingBot, msg)
+      }
+      return
+    }
 
     this.identityCache.learnFromInboundMessage(
       receivingBot.externalAppId,
@@ -229,6 +244,17 @@ export class ConnectorInboundRouter {
     for (const batch of dispatches) {
       await this.dispatchBatch(batch, native)
     }
+  }
+
+  private async handleOwnerDmCommand(bot: ConnectorBotRecord, msg: NormalizedInboundMessage) {
+    return (
+      (await this.nativeApprovals.tryHandleOwnerDm(bot, msg)) ||
+      (await this.nativeGroups.auth.handleAccessCommand(
+        bot,
+        msg,
+        this.decideNativeAccess.bind(this)
+      ))
+    )
   }
 
   async decideNativeAccess(
@@ -258,28 +284,13 @@ export class ConnectorInboundRouter {
     const bot = repo.getBotById(msg.receivingBotId)
     if (!bot || !bot.enabled) return
     if (msg.chatType === 'p2p') {
-      if (!authorizeInboundSender({ connectorRepo: repo, broadcast: this.deps.broadcast, msg }))
-        return
-      if (
-        (await this.nativeApprovals.tryHandleOwnerDm(bot, msg)) ||
-        (await this.nativeGroups.auth.handleAccessCommand(
-          bot,
-          msg,
-          this.decideNativeAccess.bind(this)
-        ))
-      )
-        return
-      const dm = resolveDirectMessageRoute({
-        repository: this.deps.repository,
-        connectorRepo: repo,
+      await dispatchDirectMessage({
+        ...this.deps,
         bot,
-        provider: msg.provider
+        batch,
+        handleOwnerDmCommand: () => this.handleOwnerDmCommand(bot, msg),
+        routeToThread: this.routeToThread
       })
-      if (!dm.ok) {
-        if (dm.notice) await this.replyNotice(bot, msg, dm.notice)
-        return
-      }
-      await this.routeToThread(bot, batch, dm.projectId, dm.thread, null, false, dm.agent)
       return
     }
     const binding = repo.getBindingByChatId(msg.provider, msg.chatId)

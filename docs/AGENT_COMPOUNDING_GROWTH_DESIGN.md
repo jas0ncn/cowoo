@@ -22,7 +22,7 @@ This document defines the product logic and user experience for **Agent Compound
 
 ### 1.2 Explicit Non-Goals (Deferred to Phase 2 / Phase 3)
 
-1. **Global User Profile & Top-Level Global Concierge (`@Chief`)**: Deferred to Phase 2.
+1. **Woo integration** is documented separately in the technical architecture.
 2. **Automation → Agent Routines Consolidation & Quiet Markers**: Deferred to Phase 2 (growth event history and revision snapshots are designed so Routine-produced memories can plug into the same pipeline later).
 3. **Team Retro & Re-org Proposals (`@Lead` workload and boundary diagnostics)**: Deferred to Phase 3 (will reuse `DOMAIN_MAP.md` anchors and revision snapshots for boundary updates).
 4. **Vector Databases / Opaque Embeddings**: Strictly out of scope. All knowledge remains human-readable, locally stored, and directly inspectable as structured notes and Markdown.
@@ -40,8 +40,8 @@ Project
 ├── DOMAIN_MAP.md              # Project-shared: Cross-repo layout, entry paths, test commands & domain/agent ownership
 └── Agent Private Assets (per Project Agent, or standalone for Global Agents)
     ├── IDENTITY.md            # Layer 1: Role contract, responsibilities, Out-of-Scope & Handoff boundaries
-    ├── memory/                # Layer 2: Semantic & episodic notes
-    │   ├── MEMORY.md          #   Concise always-injected index (soft cap 100 lines, active-context cap 120 lines)
+    ├── memory/                # Layer 2: Logical Markdown entries in SQLite
+    │   ├── MEMORY.md          #   Pinned SQLite index (soft cap 100 lines, active-context cap 120 lines)
     │   ├── pitfalls.md        #   Structured episodic log: Symptom -> Wrong Intuition -> Verified Fix
     │   ├── decisions.md       #   Structured decision log: Date, Decision & Rationale, Status [decided/superseded], Source Thread (no commit hashes or push status)
     │   └── <topic>.md         #   Additional domain deep-dive topics (loaded on demand)
@@ -70,6 +70,9 @@ Global agents have no project-bound `DOMAIN_MAP.md` of their own; when attached 
 - During `/learn`, `@Lead` populates or refreshes the project's `DOMAIN_MAP.md` alongside its own `IDENTITY.md` and `MEMORY.md`, while domain specialists consult the shared `DOMAIN_MAP.md` (updating it when discovering new paths) and populate their own `IDENTITY.md` and concise `MEMORY.md` index.
 
 ### 2.4 Layer 2 — Layered `memory/`, Anti-Injection Fence & Memory GC
+
+Migration 57 stores the index and topics in SQLite. File names in this section describe editor labels and legacy import keys. Only identity and skills remain file-backed. Recall applies audience and context limits before each turn. The owner editor checks revisions during autosave and retains conflicting drafts. Archival permits restoration. Forgetting scrubs matching growth revisions atomically, including changes made through the general memory API. A forced rollback cannot restore forgotten content.
+
 
 - **Structured Topics**: `pitfalls.md` and `decisions.md` act as well-known episodic and decision logs—receiving first-class grouping in the UI and explicit structure in distillation—alongside custom `<topic>.md` notes.
 - **Write Policy (Background-First)**: Agents write memory rarely during a turn—only for explicit "remember this" requests, standing preferences or corrections, or verified non-obvious facts that change future unrelated work. Finishing a task is not a reason to write memory; feature summaries, completed-work logs, task progress, commit hashes, and push status are never recorded. Lessons are otherwise extracted by the background batch distillation, which merges into existing topics instead of creating one topic per task.

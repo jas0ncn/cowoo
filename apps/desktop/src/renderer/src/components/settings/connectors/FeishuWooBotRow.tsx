@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { ConnectorBrandIcon } from './ConnectorBrandIcon'
 
-interface FeishuChiefBotRowProps {
+interface FeishuWooBotRowProps {
   readonly bot: ConnectorBotSummary | null
   readonly hasActiveQr: boolean
   readonly busy: boolean
@@ -17,7 +17,7 @@ interface FeishuChiefBotRowProps {
   onToggleEnabled(botId: string, enabled: boolean): void
 }
 
-export function FeishuChiefBotRow({
+export function FeishuWooBotRow({
   bot,
   hasActiveQr,
   busy,
@@ -25,7 +25,7 @@ export function FeishuChiefBotRow({
   onDisconnect,
   onRecheck,
   onToggleEnabled
-}: FeishuChiefBotRowProps) {
+}: FeishuWooBotRowProps) {
   const { t } = useTranslation()
 
   if (!bot) {
@@ -34,12 +34,12 @@ export function FeishuChiefBotRow({
       <div className="flex flex-wrap items-center justify-between gap-5 py-2.5">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
-            {t('connectors.chiefBot', 'Chief Bot')}
-            <Badge variant="neutral">{t('connectors.futureChief', 'Future: Chief Agent')}</Badge>
+            {t('connectors.wooBot', 'Woo Bot')}
+            <Badge variant="neutral">{t('connectors.futureWoo', 'Future: Woo Agent')}</Badge>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t(
-              'connectors.chiefSummary',
+              'connectors.wooSummary',
               'Routes project topics to the Lead and syncs standalone groups.'
             )}{' '}
             · {t('connectors.noDmYet', 'No DM yet')}
@@ -47,7 +47,7 @@ export function FeishuChiefBotRow({
         </div>
         <Button type="button" size="sm" disabled={busy} onClick={() => onStartQr(null)}>
           <QrCode className="size-3.5" />
-          {t('connectors.createChiefQr', 'Create Chief Bot via QR')}
+          {t('connectors.createWooQr', 'Create Woo Bot via QR')}
         </Button>
       </div>
     )
@@ -63,7 +63,7 @@ export function FeishuChiefBotRow({
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-medium text-foreground">
               <span className="truncate">{bot.botName || bot.externalAppId}</span>
-              <Badge variant="neutral">{t('connectors.chiefBot', 'Chief Bot')}</Badge>
+              <Badge variant="neutral">{t('connectors.wooBot', 'Woo Bot')}</Badge>
               <Badge variant={bot.status === 'connected' ? 'ready' : 'neutral'}>
                 {t(`connectors.status_${bot.status}`, bot.status)} ·{' '}
                 {bot.domain === 'lark'
@@ -73,7 +73,7 @@ export function FeishuChiefBotRow({
             </div>
             <div className="select-text truncate font-mono text-xs text-muted-foreground">
               {bot.externalAppId} · {t('connectors.noDmYet', 'No DM yet')} ·{' '}
-              {t('connectors.futureChief', 'Future: Chief Agent')}
+              {t('connectors.futureWoo', 'Future: Woo Agent')}
             </div>
           </div>
         </div>

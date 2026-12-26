@@ -51,7 +51,7 @@ export const AGENT_COMMANDS: readonly CliCommandSpec[] = [
   {
     domain: 'agent',
     verb: 'update-identity',
-    capabilityId: 'memory.write_index',
+    capabilityId: 'agent.update_identity',
     summary: 'Update your role identity Markdown and one-line roster summary.',
     usage: 'cowoo agent update-identity --summary <text> (--stdin | --file <path>)',
     flags: {
@@ -69,7 +69,7 @@ export const AGENT_COMMANDS: readonly CliCommandSpec[] = [
 
       return {
         method: 'PUT',
-        path: `/api/agents/${requireStr(targetAgent(ctx), '--agent')}/memory`,
+        path: `/api/agents/${requireStr(targetAgent(ctx), '--agent')}/identity`,
         body: { scopeSummary: requireStr(flagStr(ctx, 'summary'), '--summary'), identityMd }
       }
     }

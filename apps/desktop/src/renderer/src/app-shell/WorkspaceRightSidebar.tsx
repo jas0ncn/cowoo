@@ -1,3 +1,4 @@
+import { RightSidebarHandle } from './RightSidebarHandle'
 import { WorkspaceToolPanels } from './WorkspaceToolPanels'
 import { useArtifactSync, useHasGitWorkspace } from '@/state/thread-artifacts-store'
 import { GitDiffScopeAskDock } from '@/components/git-review/GitDiffScopeAskDock'
@@ -11,7 +12,7 @@ import { parseSidebarScope, useSidebarKey } from '@/state/sidebar-context'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import { toolTabId } from '@/state/workspace-tool-tabs'
-import { useSidebarResize } from './use-sidebar-resize'
+import { MIN_RIGHT_WIDTH, useSidebarResize } from './use-sidebar-resize'
 import { WorkspaceSidebarDrawers } from './WorkspaceSidebarDrawers'
 import { WorkspaceToolsHome } from './WorkspaceToolsHome'
 import { WorkspaceToolTabItem } from './WorkspaceToolTabItem'
@@ -38,10 +39,10 @@ export function WorkspaceRightSidebar() {
       s.projectEditor !== null ||
       s.agentCreationProjectId !== null
   )
-  const { width, isResizing, startResize, resize } = useSidebarResize('right')
+  const sizing = useSidebarResize('right')
+  const { width: widthPercent, isResizing } = sizing
   const current = tabs.find((tab) => toolTabId(tab) === active)
   const agentTabActive = current?.kind === 'agent'
-  const panelWidth = width
   const drawer = sidebarDrawer(session)
   const fileTreeOpen = open && Boolean(projectId) && drawer === 'files' && !agentTabActive
   const changesOpen = open && hasGit && Boolean(threadId) && drawer === 'changes' && !agentTabActive
@@ -62,7 +63,7 @@ export function WorkspaceRightSidebar() {
       id="workspace-right-sidebar"
       inert={!open}
       aria-hidden={!open}
-      style={{ width: open ? panelWidth : 0, minWidth: open ? 280 : 0 }}
+      style={{ width: open ? `${widthPercent}vw` : 0, minWidth: open ? MIN_RIGHT_WIDTH : 0 }}
       data-resizing={isResizing}
       data-open={open}
       className="relative min-w-0 opacity-0 data-[open=false]:overflow-clip transition-[width,opacity] duration-200 ease-out data-[resizing=true]:transition-none data-[open=true]:opacity-100 motion-reduce:transition-none"
@@ -155,26 +156,7 @@ export function WorkspaceRightSidebar() {
         />
       </Tabs.Root>
       <GitDiffScopeAskDock />
-      {open && (
-        <div
-          role="separator"
-          tabIndex={0}
-          aria-label={t('sidebar.resizeRight')}
-          aria-orientation="vertical"
-          aria-valuemin={280}
-          aria-valuenow={width}
-          onMouseDown={startResize}
-          onKeyDown={(event) => {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-            event.preventDefault()
-            resize(
-              event.currentTarget.parentElement!.getBoundingClientRect().width +
-                (event.key === 'ArrowLeft' ? 16 : -16)
-            )
-          }}
-          className="titlebar-no-drag absolute inset-y-0 right-full z-40 w-[var(--workspace-gutter)] cursor-col-resize outline-none"
-        />
-      )}
+      {open && <RightSidebarHandle {...sizing} />}
     </aside>
   )
 }

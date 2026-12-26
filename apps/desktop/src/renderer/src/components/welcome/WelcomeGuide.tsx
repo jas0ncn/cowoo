@@ -10,7 +10,6 @@ import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { cn } from '@/lib/class-names'
 import { WelcomePermissions } from './WelcomePermissions'
-import { useUsageStatistics } from '@/components/settings/UsageStatisticsRow'
 import { WelcomeScene } from './WelcomeScene'
 import { formatScreenSnapShortcut } from '../screen-snap/screen-snap-shortcut-label'
 import { useScreenSnapSettings } from '../screen-snap/use-screen-snap-settings'
@@ -19,15 +18,13 @@ import { markScreenSnapIntroSeen, reconcileScreenSnapIntro } from './screen-snap
 import { ShortcutInlineText } from './ShortcutInlineText'
 
 export function WelcomeGuide() {
-  const open = useUiShellStore((s) => s.welcomeOpen)
+  const open = useUiShellStore((s) => s.welcomeOpen && s.welcomeTour)
   const ready = useWorkspaceStore((s) => s.bootstrapped && !s.connectionError)
   return open && ready ? <GuidePages /> : null
 }
 
 function GuidePages() {
   const { t } = useTranslation()
-  const usage = useUsageStatistics()
-  const isMac = window.cowooDesktop?.platform === 'darwin'
   const showScreenSnap = isScreenSnapGuideSupported()
   const guidePages = welcomePages(showScreenSnap)
   const [preferences] = useScreenSnapSettings(showScreenSnap && 'once')
@@ -75,7 +72,7 @@ function GuidePages() {
         className={cn(
           'grid w-[min(47rem,calc(100vw-2rem))] max-w-none overflow-hidden p-0 motion-reduce:animate-none',
           page === 'permissions'
-            ? 'max-h-[min(33rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto]'
+            ? 'top-1/2 w-[min(51rem,calc(100vw-2rem))] max-h-[calc(100dvh-1rem)] -translate-y-1/2 overflow-y-auto grid-rows-[auto_auto_auto] [@media(max-height:660px)]:[&>div:first-child]:py-2 [@media(max-height:660px)]:[&>div:last-child]:py-2'
             : 'h-[min(33rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_7rem_auto]'
         )}
       >
@@ -89,11 +86,7 @@ function GuidePages() {
           </Button>
         </div>
         {page === 'permissions' ? (
-          <WelcomePermissions
-            isMac={isMac || showScreenSnap}
-            showScreenSnap={showScreenSnap}
-            usage={usage}
-          />
+          <WelcomePermissions />
         ) : (
           <>
             <div className="min-h-0 px-7">

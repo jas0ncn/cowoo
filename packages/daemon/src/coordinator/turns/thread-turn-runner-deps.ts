@@ -7,7 +7,12 @@ import {
   type EngineNodeExecutableResolver
 } from '@cowoo/agent-engine'
 import type { TurnMcpCredentials } from '../../mcp/turn-mcp-credentials.js'
-import type { DaemonWsEvent, EngineKind, PendingConnectorAuthInteraction } from '@cowoo/shared'
+import type {
+  DaemonWsEvent,
+  EngineKind,
+  Message,
+  PendingConnectorAuthInteraction
+} from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import { compactHistoricalTurnSteps } from '../../db/migrate-thread-conversation.js'
 import type { ProjectRepository } from '../../db/project-repository.js'
@@ -26,6 +31,9 @@ import type { BrowserStore } from '../../settings/browser-store.js'
 import type { EngineQuotaService } from '../../engine-quota/engine-quota-service.js'
 import type { EngineSettingsStore } from '../../settings/engine-settings-store.js'
 import type { DaemonLogWriter } from '../../server/daemon-log.js'
+import type { MemoryContextMetrics } from '../../memory/memory-context-builder.js'
+import type { MemoryReaderStore } from '../../memory/memory-reader.js'
+import type { MemorySessionStateStore } from '../../memory/memory-session-policy.js'
 
 export interface ThreadTurnRunnerDeps {
   readonly artifactService?: ThreadArtifactService
@@ -33,6 +41,10 @@ export interface ThreadTurnRunnerDeps {
   readonly paths: CowooPaths
   readonly repository: ProjectRepository
   readonly memoryStore: AgentMemoryStore
+  readonly memoryReader?: MemoryReaderStore
+  readonly memorySessionState?: MemorySessionStateStore
+  readonly memoryClock?: () => number
+  readonly onMemoryRecall?: (metrics: MemoryContextMetrics) => void
   readonly domainMapStore?: ProjectDomainMapStore
   readonly skillStore?: AgentSkillStore
   readonly growthStore?: AgentGrowthStore
@@ -43,6 +55,10 @@ export interface ThreadTurnRunnerDeps {
   readonly engineQuotaService?: EngineQuotaService
   readonly browserStore?: BrowserStore
   readonly sessionContextService?: SessionContextService
+  readonly onWooTurnFinished?: (messageId: string) => void
+  /** Private inquiry sessions run read-only: approvals are denied, nothing is distilled. */
+  readonly isPrivateInquiryThread?: (threadId: string) => boolean
+  readonly onTurnFinished?: (threadId: string, messageId: string, status: Message['status']) => void
   readonly onNativeSessionRecorded?: (nativeSessionId: string) => void
   readonly getDaemonUrl: () => string
   readonly daemonToken: string

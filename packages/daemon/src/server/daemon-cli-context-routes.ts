@@ -1,3 +1,10 @@
+import { inspectWooLearning } from '../woo/woo-memory-learning.js'
+import { MemoryError } from '../memory/memory-reader.js'
+import { ownerRequest, temporary, unsafeMemory } from '../woo/learning-evidence.js'
+import { readJsonBody } from './daemon-route-helpers.js'
+import { MEMORY_OPERATIONS, MemoryProfileUpdateSchema } from '@cowoo/shared'
+import { z } from 'zod'
+import { wooRole } from '../woo/woo-access.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
 import {
@@ -11,6 +18,8 @@ import {
 import type { TurnCallerContext, TurnGrant } from '../auth/turn-credentials.js'
 import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import { inspectGlobalCliInstall, installGlobalCliSymlink } from '../cli/cli-path-installer.js'
+import { isWooScope } from '../woo/woo-identity.js'
+import { PrivateInquiryStore } from '../woo/private-inquiry-store.js'
 import { isHiddenThread } from '../connectors/connector-native-group-visibility.js'
 import type { LocalApprovalRequest } from '../coordinator/turns/pending-interaction-registry.js'
 import { isDirectThread, isProjectManager } from '../mcp/cowoo-mcp-caller.js'
@@ -73,17 +82,22 @@ export function buildAgentPolicyEvalContext(
 ): AgentPolicyEvalContext {
   const { db, sessionContextService } = deps
   const { caller } = grant
+  const isolated =
+    isWooScope(caller) || new PrivateInquiryStore(db).isPrivateThread(caller.threadId)
+  const isManager = isProjectManager(db, caller)
   return {
     caller,
     permissionMode: grant.permissionMode,
     browserEnabled: grant.browser,
-    isManager: isProjectManager(db, caller),
+    isManager,
     isDirect: isDirectThread(db, caller.threadId),
     isHidden: isHiddenThread(db, caller.threadId),
+    isWooSession: isolated,
+    wooRole: isolated ? wooRole(db, caller) : isManager ? 'manager' : undefined,
     isCollaborator: grant.origin?.senderTrustTier === 'collaborator',
     isRemoteOrigin: Boolean(grant.origin) || hasRemoteUserOrigin(db, caller),
     isActiveTurn: isTurnAnchorStreaming(db, caller),
-    isHumanTriggered: isHumanTriggeredStreamingTurn(db, caller),
+    isHumanTriggered: grant.humanTriggered === true || isHumanTriggeredStreamingTurn(db, caller),
     nativeGroupBotId: grant.origin?.nativeGroupBotId,
     hasAttachments: hasThreadAttachments(db, caller.threadId),
     hasAuthorizedSessions: Boolean(
@@ -126,11 +140,39 @@ export function registerAgentRoutePolicyMiddleware(app: Hono, deps: CliContextRo
       return c.json({ error: access.error }, 403)
     }
 
-    if (
-      matched.policy.approval === 'in_ask_mode' &&
-      evalCtx.permissionMode === 'ask' &&
-      deps.requestLocalApproval
-    ) {
+    const needsApproval =
+      matched.policy.approval === 'always' ||
+      (matched.policy.approval === 'in_ask_mode' && evalCtx.permissionMode === 'ask')
+    if (needsApproval) {
+      // Avoid prompting for writes that cannot pass the owner evidence check.
+      const capability = matched.policy.capabilityId
+      if (
+        evalCtx.wooRole === 'owner' &&
+        (capability === 'memory.learn' || capability === 'profile.update')
+      ) {
+        const body = await readJsonBody(c)
+        if (!body.ok) return body.response
+        try {
+          const responseId = evalCtx.caller.sourceMessageId
+          if (capability === 'memory.learn') {
+            const request = inspectWooLearning(deps.db, responseId, body.data)
+            if ('status' in request) return c.json(request)
+          } else {
+            MemoryProfileUpdateSchema.parse(body.data)
+            const { text } = ownerRequest(deps.db, responseId)
+            if (temporary(text) || unsafeMemory(text)) throw new MemoryError('forbidden')
+          }
+        } catch (error) {
+          if (error instanceof z.ZodError)
+            return c.json({ status: 'invalid', error: 'invalid' }, 400)
+          if (error instanceof MemoryError)
+            return c.json({ status: 'forbidden', error: 'forbidden' }, 403)
+          throw error
+        }
+      }
+      if (!deps.requestLocalApproval) {
+        return c.json({ error: 'Local approval is unavailable for this turn.' }, 403)
+      }
       const decision = await deps.requestLocalApproval({
         threadId: evalCtx.caller.threadId,
         messageId: evalCtx.caller.sourceMessageId,
@@ -176,6 +218,19 @@ export function setupCliPolicyAndContext(app: Hono, deps: CliContextRouteDeps): 
 export function registerCliContextRoutes(app: Hono, deps: CliContextRouteDeps): void {
   app.get('/api/cli/context', (c) => {
     const principal = c.get('principal')
+    const schema = c.req.query('schema')
+    if (schema) {
+      const allowed =
+        principal?.kind === 'agent_turn'
+          ? listPermittedCapabilities(buildAgentPolicyEvalContext(deps, principal.grant))
+          : listAllCapabilities()
+      const op = MEMORY_OPERATIONS.find((entry) => entry[0] === schema)
+      if (!op || !allowed.includes(schema)) return c.json({ error: 'Command unavailable.' }, 403)
+      return c.json({
+        command: schema.replace('.', ' '),
+        inputSchema: z.toJSONSchema(op[3], { io: 'input' })
+      })
+    }
     if (principal?.kind !== 'agent_turn') {
       return c.json({
         principal: 'master',
@@ -187,6 +242,7 @@ export function registerCliContextRoutes(app: Hono, deps: CliContextRouteDeps): 
       principal: 'agent_turn',
       caller: ctx.caller,
       isManager: ctx.isManager,
+      wooRole: ctx.wooRole,
       isDirect: ctx.isDirect,
       isHidden: ctx.isHidden,
       permissionMode: ctx.permissionMode,

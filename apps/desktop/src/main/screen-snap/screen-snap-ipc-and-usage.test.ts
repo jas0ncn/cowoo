@@ -60,3 +60,32 @@ it('allows main to start an idle picker only, preserving panel repick and reject
   invoke(panel)
   expect(pick).toHaveBeenLastCalledWith()
 })
+
+it('opens Full Disk Access from the main window and restricts app dragging to the guide', () => {
+  const main = windowStub()
+  const guide = windowStub()
+  const openGuide = vi.fn()
+  const drag = vi.fn()
+  vi.mocked(ipcMain.handle).mockClear()
+  vi.mocked(ipcMain.on).mockClear()
+  registerScreenSnapIpc({
+    guide: { window: guide, drag },
+    windows: {},
+    mainWindow: () => main,
+    settings: {},
+    openGuide
+  } as unknown as Parameters<typeof registerScreenSnapIpc>[0])
+  const open = vi
+    .mocked(ipcMain.handle)
+    .mock.calls.find(([name]) => name === 'cowoo:tcc-guide-open')![1]
+  const startDrag = vi
+    .mocked(ipcMain.on)
+    .mock.calls.find(([name]) => name === 'cowoo:tcc-guide-start-drag')![1]
+  const mainEvent = { senderFrame: main.webContents.mainFrame }
+  open(mainEvent as IpcMainInvokeEvent, { kind: 'full-disk-access' })
+  expect(openGuide).toHaveBeenCalledWith('full-disk-access', false)
+  startDrag(mainEvent as Electron.IpcMainEvent)
+  expect(drag).not.toHaveBeenCalled()
+  startDrag({ senderFrame: guide.webContents.mainFrame } as Electron.IpcMainEvent)
+  expect(drag).toHaveBeenCalledOnce()
+})

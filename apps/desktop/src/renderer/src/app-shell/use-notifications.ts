@@ -1,4 +1,9 @@
-import type { DaemonWsEvent, NotificationClick, NotificationType } from '@cowoo/shared'
+import {
+  WOO_THREAD_ID,
+  type DaemonWsEvent,
+  type NotificationClick,
+  type NotificationType
+} from '@cowoo/shared'
 import type { TFunction } from 'i18next'
 import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -46,6 +51,10 @@ function findProjectIdByThread(threadId: string): string | null {
 
 async function navigateToNotification(click: NotificationClick): Promise<void> {
   if (!click.threadId) return
+  if (click.threadId === WOO_THREAD_ID) {
+    useWorkspaceStore.getState().openWoo()
+    return
+  }
 
   let projectId = click.projectId ?? findProjectIdByThread(click.threadId)
   if (!projectId) {

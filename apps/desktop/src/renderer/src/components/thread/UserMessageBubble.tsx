@@ -10,7 +10,7 @@ import { MessageUserAttachments } from './MessageUserAttachments'
 import { UserMessageReactions } from './UserMessageReactions'
 
 interface UserMessageBubbleProps {
-  readonly projectId: string
+  readonly projectId: string | null
   readonly message: Message
   readonly userMarkdown: {
     readonly text: string
@@ -28,12 +28,13 @@ export const UserMessageBubble = memo(function UserMessageBubble({
   agentsById
 }: UserMessageBubbleProps) {
   const { t } = useTranslation()
+  const workspace = projectId ? { projectId, threadId: message.threadId } : null
   const hasBubbleContent = Boolean(
     message.screenContext ||
     message.steerStatus ||
     message.quote ||
-    (message.diffReferences?.length ?? 0) > 0 ||
-    userMarkdown.comments.length > 0 ||
+    (workspace && (message.diffReferences?.length ?? 0) > 0) ||
+    (workspace && userMarkdown.comments.length > 0) ||
     userMarkdown.text
   )
 
@@ -76,15 +77,12 @@ export const UserMessageBubble = memo(function UserMessageBubble({
             </span>
           )}
           {message.quote && <MessageQuoteCard threadId={message.threadId} quote={message.quote} />}
-          <MessageDiffRefCards
-            projectId={projectId}
-            threadId={message.threadId}
-            refs={message.diffReferences ?? []}
-          />
-          <MarkdownCommentChips
-            comments={userMarkdown.comments}
-            workspace={{ projectId, threadId: message.threadId }}
-          />
+          {workspace && (
+            <>
+              <MessageDiffRefCards {...workspace} refs={message.diffReferences ?? []} />
+              <MarkdownCommentChips comments={userMarkdown.comments} workspace={workspace} />
+            </>
+          )}
           {userMarkdown.text && (
             <div
               data-quote-source={message.id}

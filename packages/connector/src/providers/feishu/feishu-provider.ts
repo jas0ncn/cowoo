@@ -122,6 +122,22 @@ export class FeishuConnectorProvider implements ConnectorProviderAdapter {
     return listFeishuChannelBots(this.transport, credentials, chatId)
   }
 
+  async getChannelAudience(credentials: BotCredentials, chatId: string) {
+    const response = await this.transport.requestJson<{
+      external?: boolean
+      chat_mode?: string
+      chat_tag?: string
+      chat_type?: string
+    }>(credentials, { method: 'GET', path: `/open-apis/im/v1/chats/${encodeURIComponent(chatId)}` })
+    const chat = assertFeishuOk(response, 'Feishu get group information failed')
+    if (chat.external === true || chat.chat_tag === 'customer_service') return 'external' as const
+    return chat.external === false &&
+      chat.chat_type === 'private' &&
+      (chat.chat_mode === 'group' || chat.chat_mode === 'topic')
+      ? ('internal' as const)
+      : ('unknown' as const)
+  }
+
   async sendCard(
     credentials: BotCredentials,
     input: SendCardInput
@@ -133,6 +149,7 @@ export class FeishuConnectorProvider implements ConnectorProviderAdapter {
         body: {
           msg_type: 'interactive',
           content: input.cardJson,
+          ...(input.idempotencyKey ? { uuid: input.idempotencyKey } : {}),
           ...(input.replyInThread ? { reply_in_thread: true } : {})
         }
       })
@@ -148,7 +165,8 @@ export class FeishuConnectorProvider implements ConnectorProviderAdapter {
       body: {
         receive_id: input.receiveId,
         msg_type: 'interactive',
-        content: input.cardJson
+        content: input.cardJson,
+        ...(input.idempotencyKey ? { uuid: input.idempotencyKey } : {})
       }
     })
     const data = assertFeishuOk(resp, 'Feishu send interactive card failed')
