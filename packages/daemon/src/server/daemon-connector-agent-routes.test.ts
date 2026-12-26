@@ -127,12 +127,10 @@ describe('agent connector routes', () => {
       } as unknown as ConnectorManager
 
       const approvalOptions: ApprovalOption[][] = []
-      const requestConnectorApproval = vi.fn(
-        async (input: { options: ApprovalOption[] }) => {
-          approvalOptions.push(input.options)
-          return 'allow_once' as const
-        }
-      )
+      const requestConnectorApproval = vi.fn(async (input: { options: ApprovalOption[] }) => {
+        approvalOptions.push(input.options)
+        return 'allow_once' as const
+      })
       const app = createApp({
         database,
         manager: mockManager,
@@ -172,7 +170,8 @@ describe('agent connector routes', () => {
       const foreignManager = {
         ...mockManager,
         connectorRepo: {
-          getBindingById: (id: string) => (id === crossProjectBinding.id ? crossProjectBinding : null)
+          getBindingById: (id: string) =>
+            id === crossProjectBinding.id ? crossProjectBinding : null
         }
       } as unknown as ConnectorManager
       const foreignApp = createApp({
@@ -189,7 +188,7 @@ describe('agent connector routes', () => {
       const foreignRes = await foreignApp.request('/api/connectors/bindings/foreign-binding', {
         method: 'DELETE'
       })
-      expect(foreignRes.status).toBe(404)
+      expect(foreignRes.status).toBe(403)
 
       const connectRes = await app.request('/api/connectors/feishu/threads/current/connect', {
         method: 'POST',
@@ -199,11 +198,14 @@ describe('agent connector routes', () => {
       expect(connectRes.status).toBe(200)
       expect(connectThreadChannel).toHaveBeenCalledWith('feishu', thread.id, 'New Group')
 
-      const connectProjectRes = await app.request('/api/connectors/feishu/projects/current/connect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ groupName: 'Project Group' })
-      })
+      const connectProjectRes = await app.request(
+        '/api/connectors/feishu/projects/current/connect',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ groupName: 'Project Group' })
+        }
+      )
       expect(connectProjectRes.status).toBe(200)
       expect(connectProjectChannel).toHaveBeenCalledWith('feishu', project.id, 'Project Group')
     } finally {

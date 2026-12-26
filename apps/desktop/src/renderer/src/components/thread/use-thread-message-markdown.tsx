@@ -86,7 +86,11 @@ export function useThreadMessageMarkdown(
       pre: userMarkdown?.pre ?? ChatCodeBlock,
       img: ({ node: _node, src, alt, ...props }) => {
         if (typeof src === 'string' && /^file:/i.test(src)) {
-          return <WorkspaceImage inline workspace={workspace} src={src} alt={alt} />
+          return workspace ? (
+            <WorkspaceImage inline workspace={workspace} src={src} alt={alt} />
+          ) : (
+            alt
+          )
         }
 
         return src ? <img {...props} src={src} alt={alt} /> : alt

@@ -9,6 +9,10 @@ import {
 const mockInspectPaths = vi.fn()
 const mockReadStoredDraftAttachments = vi.fn(async (_draftKey: string) => [] as unknown[])
 
+vi.mock('./close-draft-pdf-tabs', () => ({
+  closeDraftPdfTabs: vi.fn()
+}))
+
 vi.mock('@/state/composer-draft-attachments', () => ({
   readStoredDraftAttachments: (draftKey: string) => mockReadStoredDraftAttachments(draftKey),
   writeStoredDraftAttachments: vi.fn(async () => undefined)
