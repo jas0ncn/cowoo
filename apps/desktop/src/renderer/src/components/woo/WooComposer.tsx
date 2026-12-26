@@ -25,11 +25,13 @@ const draftKey = composerDraftKey('', WOO_THREAD_ID)
 export function WooComposer({
   configured,
   welcome,
-  unavailable
+  unavailable,
+  onSent
 }: {
   configured?: boolean
   welcome: boolean
   unavailable: boolean
+  onSent: (id: string) => void
 }) {
   const openSetup = useUiShellStore((s) => s.openWooSetup)
   const { t } = useTranslation()
@@ -78,6 +80,7 @@ export function WooComposer({
         quote
       )
     if (!sent) return
+    onSent(sent)
     clearSentDraft(draftKey, draft)
     if (useComposerQuotes.getState().drafts[draftKey] === quote) setComposerQuote(draftKey)
   }

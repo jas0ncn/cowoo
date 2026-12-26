@@ -2,7 +2,7 @@ import { WooSidebar, wooPanels, type WooPanel } from './WooSidebar'
 import { usePlans } from './planner/plan-client'
 import { WOO_THREAD_ID, type WooSettings } from '@cowoo/shared'
 import { PanelLeft, Settings2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InteractionBannerDock } from '@/components/thread/InteractionBannerDock'
 import { MessageTimeline } from '@/components/thread/MessageTimeline'
@@ -17,11 +17,13 @@ import { enabledEngines, wooReady } from './onboarding/woo-models'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { WooWelcome } from './WooWelcome'
 import { WooAvatar } from './WooAvatar'
+import { floatWooBubble } from './float-woo-bubble'
 import { WooComposer } from './WooComposer'
 import { MemoryReceipt } from '../memory/MemoryReceipt'
 
 export function WooWorkspace() {
   const { t } = useTranslation()
+  const conversation = useRef<HTMLDivElement>(null)
   const daemon = useWorkspaceStore((s) => s.daemon)
   const openSettings = useUiShellStore((s) => s.openSettings)
   const settingsOpen = useUiShellStore((s) => s.settingsOpen)
@@ -131,7 +133,10 @@ export function WooWorkspace() {
             </Button>
           </div>
         </header>
-        <div className="woo-space workspace-panel relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+          ref={conversation}
+          className="woo-space workspace-panel relative flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
           <div
             className={welcome ? 'flex min-h-0 flex-1 flex-col overflow-y-auto py-6' : 'contents'}
           >
@@ -170,7 +175,12 @@ export function WooWorkspace() {
                 setPanel('about')
               }}
             />
-            <WooComposer welcome={welcome} configured={configured} unavailable={historyFailed} />
+            <WooComposer
+              onSent={(id) => floatWooBubble(conversation.current, id)}
+              welcome={welcome}
+              configured={configured}
+              unavailable={historyFailed}
+            />
             {welcome && <div className="mb-auto h-10 shrink-0" />}
           </div>
         </div>
