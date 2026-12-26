@@ -95,6 +95,10 @@ a.btn:not(.btn-ghost):active {
   width: 36px;
   height: 36px;
 }
+.av.xl {
+  width: 44px;
+  height: 44px;
+}
 .av.blue {
   color: var(--agent-blue);
 }

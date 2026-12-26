@@ -1,0 +1,28 @@
+---
+import '../../../desktop/src/renderer/src/components/avatar/agent-avatar.css'
+import '../../../desktop/src/renderer/src/components/woo/woo-avatar.css'
+
+interface Props {
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  activity?: 'idle' | 'thinking' | 'working' | 'waiting'
+  attention?: boolean
+  class?: string
+}
+
+const { size = 'md', activity = 'idle', attention = false, class: className } = Astro.props
+---
+
+<span
+  class:list={['av', 'agent-avatar', 'woo-avatar', size, { 'woo-attention': attention }, className]}
+  data-shape="woo"
+  data-activity={activity}
+  data-visible
+  aria-hidden="true"
+>
+  <span class="jelly-bounce">
+    <span class="jelly-body">
+      <span class="jelly-face"><span></span><span></span></span>
+    </span>
+  </span>
+  <span class="woo-star"></span>
+</span>

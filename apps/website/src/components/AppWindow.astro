@@ -3,6 +3,7 @@ import ActivityDock from './chat/ActivityDock.astro'
 import AgentMessage from './chat/AgentMessage.astro'
 import UserMessage from './chat/UserMessage.astro'
 import Avatar from './Avatar.astro'
+import WooAvatar from './WooAvatar.astro'
 import Icon from './Icon.astro'
 import { AGENTS } from '../agents'
 import { useAppStrings } from '../i18n/app-strings'
@@ -61,6 +62,14 @@ const statusIcon = { running: 'loader-circle', unread: 'message-square-dot', idl
       <i class="w-ib"><Icon name="panel-left-close" /></i>
     </div>
     <div class="w-nav">
+      <div class="w-woo">
+        <WooAvatar size="md" attention />
+        <span class="w-woo-txt">
+          <b>{a('woo.name')}<i class="w-woo-dot" aria-hidden="true"></i></b>
+          <span>{a('woo.role')}</span>
+        </span>
+        <Icon name="arrow-up-right" class="w-woo-go" />
+      </div>
       <div class="w-seg">
         <span class="on">{a('sidebar.projects')}</span>
         <span>{a('externalSessions.sidebarTitle')}</span>

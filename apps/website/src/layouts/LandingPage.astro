@@ -17,6 +17,7 @@ import ParallelScene from '../components/scenes/ParallelScene.astro'
 import ReviewScene from '../components/scenes/ReviewScene.astro'
 import ScreenSnapScene from '../components/scenes/ScreenSnapScene.astro'
 import TeamScene from '../components/scenes/TeamScene.astro'
+import WooScene from '../components/scenes/WooScene.astro'
 import { useTranslations } from '../i18n/messages'
 
 interface Props {
@@ -32,6 +33,15 @@ const t = useTranslations(locale)
   <main id="main">
     <Hero locale={locale} />
     <Engines locale={locale} />
+    <Story
+      id="woo"
+      eyebrow={t('woo.eyebrow')}
+      title={t('woo.title')}
+      paragraphs={[t('woo.p1'), t('woo.p2')]}
+      note={t('woo.note')}
+    >
+      <WooScene locale={locale} />
+    </Story>
     <Teams locale={locale} />
     <Story
       id="features"

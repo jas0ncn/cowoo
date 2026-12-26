@@ -1,0 +1,96 @@
+---
+import Icon from '../Icon.astro'
+import WooAvatar from '../WooAvatar.astro'
+import MessageFooter from '../chat/MessageFooter.astro'
+import UserMessage from '../chat/UserMessage.astro'
+import { useAppStrings } from '../../i18n/app-strings'
+import { useTranslations } from '../../i18n/messages'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const a = useAppStrings(locale)
+---
+
+<div class="scene stack woo-scene" aria-hidden="true">
+  <div class="panel woo-panel" data-step style="--s: 0">
+    <div class="woo-bar">
+      <span class="woo-bar-id">
+        <WooAvatar size="sm" />
+        <b>{a('woo.name')}</b>
+      </span>
+      <span class="woo-tabs">
+        <span class="woo-tab on"><Icon name="sun" />{a('wooPlan.today')}</span>
+        <span class="woo-tab"><Icon name="calendar-check" />{a('woo.followUps')}<i class="woo-dot"></i></span>
+        <span class="woo-tab"><Icon name="contact-round" />{a('woo.aboutMe')}</span>
+      </span>
+    </div>
+
+    <div class="woo-chat">
+      <UserMessage time="09:05" text={t('scene.woo.ask')} />
+      <div class="ch-agent">
+        <WooAvatar size="sm" />
+        <b class="ch-name woo">{a('woo.name')}</b>
+        <div class="ch-reply">
+          <p>{t('scene.woo.reply')}</p>
+          <ul>
+            <li>{t('scene.woo.p1')}</li>
+            <li>{t('scene.woo.p2')}</li>
+          </ul>
+          <p>{t('scene.woo.recommend')}</p>
+        </div>
+        <MessageFooter time="09:05" seconds={9} summary={a('wooExperience.projects')} />
+      </div>
+    </div>
+
+    <div class="woo-today">
+      <div class="woo-plan-row">
+        <span class="woo-badge due">{a('wooPlan.dueToday')}</span>
+        <span>{t('scene.woo.plan.due')}</span>
+      </div>
+      <div class="woo-plan-row">
+        <span class="woo-badge check">{a('wooPlan.checking')}</span>
+        <span>{t('scene.woo.plan.checking')}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel woo-about" data-step style="--s: 1">
+    <div class="woo-about-head">
+      <span class="woo-about-id">
+        <WooAvatar size="lg" />
+        <span>
+          <b>{a('woo.aboutMe')}</b>
+          <small>{a('woo.name')}</small>
+        </span>
+      </span>
+      <div class="woo-scope">
+        <span class="on">{a('habits.woo')}</span>
+        <span>{a('habits.lead')}</span>
+        <span>{a('habits.team')}</span>
+      </div>
+    </div>
+
+    <div class="woo-about-body">
+      <div class="woo-mem">
+        <h4>{a('letter.remembered')}</h4>
+        <ul>
+          <li>{t('scene.woo.mem.1')}</li>
+          <li>{t('scene.woo.mem.2')}</li>
+        </ul>
+      </div>
+
+      <div class="woo-discovery">
+        <h4>{a('letter.discovery')}</h4>
+        <p>{t('scene.woo.discovery')}</p>
+        <div class="woo-disc-actions">
+          <span class="yes"><Icon name="check" />{a('letter.yes')}</span>
+          <span class="no">{a('letter.no')}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

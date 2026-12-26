@@ -3,13 +3,13 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/github-cover-dark.png">
       <source media="(prefers-color-scheme: light)" srcset="./docs/assets/github-cover-light.png">
-      <img src="./docs/assets/github-cover-light.png" width="880" alt="Cowoo — Get work done with your AI team.">
+      <img src="./docs/assets/github-cover-light.png" width="880" alt="Cowoo — Your assistant Woo, and your AI team.">
     </picture>
   </a>
 </p>
 
 <p align="center">
-  Move several tasks forward at once, with teammates who learn your project inside out.
+  Woo keeps track of your work and learns how you like things done, while your specialist teammates get tasks done side by side.
 </p>
 <p align="center">
   Pronounced <strong>KOH-woo</strong> (/ˈkoʊ.wuː/), inspired by <em>coworker</em>.
@@ -20,7 +20,7 @@
   <a href="#get-started">Get started</a>
 </p>
 
-Cowoo brings AI agents like Claude Code and Codex into a shared workspace on your Mac, so you can give a project a team of specialists. Give each teammate a role, start a conversation for a task, and review the work alongside the chat. You can start with one agent app and use it for several roles, or choose a different one for each teammate.
+Cowoo brings AI agents like Claude Code and Codex into a shared workspace on your Mac, pairing **Woo**—your personal assistant across all projects—with a team of specialists for every project. Ask Woo to track progress and surface decisions, give each teammate a role, start a conversation for a task, and review the work alongside the chat. You can start with one agent app and use it for several roles, or choose a different one for each teammate.
 
 <p align="center">
   <img src="./docs/assets/hero-window.png" width="880" alt="Cowoo app window: a task chat with Research and Product agents beside a launch plan document">
@@ -28,6 +28,7 @@ Cowoo brings AI agents like Claude Code and Codex into a shared workspace on you
 
 ## What you can do
 
+- **Work with Woo, your personal assistant.** Start your day with Woo—ask what's moving, what needs your call, or hand off something you don't want to forget. Woo checks in with your teams quietly in **Today** and **Follow-ups** and brings back just what matters. Over time, **About me** learns how you like things done, and you can read, correct, or keep anything private between you and Woo—or choose to share it with your Leads or everyone. Connect Feishu / Lark to reach Woo or your teams from chat.
 - **Give your project an expert team.** Ask the project Lead to look over your folders and suggest roles, or set up your own: a researcher, a writer, a developer, a reviewer. Each teammate owns an area of the project and can run on a different agent.
 - **Work in parallel.** Assign a request to several teammates and they start at the same time. Only the teammates you assign wake up. They can hand work to one another with a summary and file links, and Cowoo pauses to check with you if two agents go back and forth for too long.
 - **Know who produced what, and ask them.** Switch Changes to By Agent to see what each teammate changed. Select lines, a file, a folder, or everything one agent changed, and ask: the question goes to the agent that wrote it, with your selection attached. Per-agent review works in Git-tracked folders.
@@ -43,9 +44,9 @@ Cowoo brings AI agents like Claude Code and Codex into a shared workspace on you
 
 1. Download Cowoo for [macOS](https://cowoo.dev/) or try the [Windows 10/11 x64 preview](https://cowoo.dev/windows/).
 2. Install a supported AI agent app and sign in if it requires an account. Cowoo works with Claude Code, Codex, Antigravity, Cursor CLI, OpenCode, and other supported tools. Check what Cowoo detects under **Settings → Agent Engines**.
-3. Create a project, link the folders you want to work in, and start with the project Lead or an agent of your choice.
+3. Set up Woo in a minute, then create a project, link the folders you want to work in, and start with the project Lead or an agent of your choice.
 
-Cowoo keeps project settings, conversation history, and agent memory on your device. Your agent apps use their existing sign-ins. Builds with usage reporting configured enable it by default. You can turn it off during onboarding or in Privacy & Diagnostics.
+Cowoo keeps project settings, conversation history, your personal profile and preferences, and agent memory on your device. Your agent apps use their existing sign-ins. Builds with usage reporting configured enable it by default. You can turn it off during onboarding or in Privacy & Diagnostics.
 
 ## Contributing
 
