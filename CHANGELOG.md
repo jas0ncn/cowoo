@@ -2,6 +2,190 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v1.0.0] - 2026-12-26
+
+Changes since `v0.17.3`:
+
+### Features
+
+- introduce Personal Agent Woo on website and README (c0672ac)
+- give Woo a brief personal greeting and show remembered details (5ec55ee)
+- **desktop:** float newly sent user bubbles into Woo chat (3e402f3)
+- **desktop:** simplify About me into a personal letter from Woo (fcea7fb)
+- compose private Woo letters and learn from owner corrections (27ddd9c)
+- **desktop:** open About me with actionable insights and recognizable sources (da00983)
+- let owners review and control profile visibility (fc08242)
+- **daemon:** aggregate corroborated work habits across project boundaries (557c9f0)
+- accept verified work observations from local agent turns (38daaef)
+- **daemon:** project owner collaboration preferences by local team role (727fce6)
+- track profile provenance and owner visibility decisions (e892dfa)
+- **desktop:** add read-only user profile history and progress view (7c7eb66)
+- **daemon:** distill persistent user profile from memories (2415d1a)
+- **shared:** add user profile distillation schemas (b22ba16)
+- prioritize today's commitments and keep Woo reviews within deadlines (fdbdcbc)
+- **daemon:** retire stale Woo inferences and skip empty recurring digests (216aeaa)
+- coordinate Woo initiative and persist alert limits across restarts (3077e94)
+- **desktop:** guide users through permissions after Woo engine setup (206e17a)
+- **desktop:** guide macOS permission setup in a single welcome view (8399b34)
+- **desktop:** enable usage statistics by default when no preference exists (90ecb4f)
+- **desktop:** show Woo review progress in About me (e58338a)
+- **daemon:** review Woo history asynchronously with the configured model (6b59ae2)
+- **desktop:** offer Woo history review during onboarding and remember opt-out (c4004dc)
+- **daemon:** initialize Woo from authorized history once per workspace (a0599ba)
+- **desktop:** unify Woo chat with workspace panels and simplify follow-ups and personal notes (180a7d1)
+- tailor Woo advice to revocable working preferences and shared observations (fa693bc)
+- escalate material Lead risks privately and quiet unsolicited Woo alerts (ad42533)
+- **desktop:** personalize Woo starters, show live activity and simplify reminders (f512870)
+- **desktop:** manage private memory, sharing approvals and Woo changes (4e17403)
+- **daemon:** activate SQLite memory and isolate legacy profiles at startup (03e4768)
+- **cli:** add scoped memory and profile commands with live schema discovery (dcf68b2)
+- expose scoped memory and profile routes and retire legacy Woo learning actions (e72b5ed)
+- **daemon:** aggregate verified preference candidates during daily patrol (846d8cd)
+- **daemon:** integrate memory recall and session isolation (fce58e0)
+- **daemon:** merge Woo learning and sharing with Agent memory storage (235e576)
+- **daemon:** wire dynamic memory recall and session isolation into turns (b093bd9)
+- **daemon:** preserve growth rollback across forgotten agent memory (8c3b3f0)
+- **daemon:** import legacy agent memory files once (6ebd3e2)
+- **daemon:** store agent memory in SQLite with markdown adapter (1542348)
+- **daemon:** require owner approval for scoped memory sharing and revocation (bd78821)
+- **daemon:** add native memory session invalidation policy (78e6f72)
+- add scoped SQLite memory storage and shared contracts (00cb403)
+- **daemon:** learn private Woo memories and apply evidence-backed profile corrections (f90f2d7)
+- **daemon:** add dynamic memory context recall (3a51d00)
+- show Woo follow-up cards, schedule controls and unread alerts (8ddfa97)
+- schedule opt-in Woo briefings with evidence previews and retry recovery (0eca458)
+- **daemon:** review structured follow-ups and restrict proactive private checks (b674be6)
+- manage Woo reminders and follow-ups through scoped CLI commands (93c8dd1)
+- **daemon:** deliver recurring Woo reminders independently of model and patrol (8b9a9b9)
+- persist versioned Woo follow-ups and schedule history in SQLite (99117bb)
+- add cross-project Woo queries, agent matching and dispatch controls (5b23216)
+- expose scoped Woo operations as dedicated CLI commands and REST routes (76642e2)
+- **desktop:** hide quick prompts button in Woo composer (4481035)
+- **daemon:** guide Woo and private inquiries through the Cowoo CLI (bf04a68)
+- **cli:** discover scoped Chief actions on demand and surface failures (4604dab)
+- **desktop:** open Woo on launch and guide owners through setup (b5c198f)
+- **desktop:** give Woo a jelly avatar with a floating star (92457b0)
+- store Woo preferences in SQLite and inject owner context (3a58195)
+- **desktop:** add Chief Agent avatar (a958fd6)
+- add global chief agent (432c804)
+- **desktop:** add 9-locale PDF preview strings and sync design docs (38b6170)
+- **desktop:** add inline PDF reader and wire workspace, attachment, and draft entries (f98c035)
+- **desktop:** add offline PDF.js asset protocol, bundling, and attachment default-app IPC (10a0296)
+- **daemon:** add authenticated Range PDF streaming and CORS support (4a35362)
+- **shared:** add PDF preview schema, size limit, and attachment open contract (78eeac6)
+
+### Bug Fixes
+
+- **daemon:** require a configured Woo engine for follow-up patrols and use local time in patrol test (d3ad70c)
+- reconcile markdown image workspace, draft tabs test, and connector binding scope after rebase (8ad90ff)
+- **daemon:** keep Woo patrols scheduled across edits and delayed replies (c89c14d)
+- prefer review-capable Woo engines and explain background limits (70ffdec)
+- **daemon:** suspend silent and archived Woo deliveries until eligible (32e8d96)
+- **daemon:** scope Woo briefing evidence before applying result limits (b1afa25)
+- bound Woo follow-up checks and preserve snoozes on metadata edits (f86f787)
+- **daemon:** preserve the owner language across memory and profile distillation (1b51ed2)
+- **desktop:** animate a single Woo star with a speed-sensitive trail (761a56a)
+- **desktop:** speed up Woo’s entrance and start the flight at the window edge (8118744)
+- **desktop:** keep all Woo shortcuts visible when the sidebar is collapsed (93441a2)
+- honor plain Lead mentions and deduplicate observation retries through the CLI (06ab89e)
+- isolate Woo history review and surface grounded suggestions for confirmation (b3d8772)
+- prevent stale profile sharing and cross-project duplicate promotion (1b7db8b)
+- validate addressed work preferences and verify profile revocation (b44dc06)
+- cancel withdrawn profile batches and verify live engine isolation (1ff4974)
+- **desktop:** keep profile navigation visible and show live localized sources (ae4aac3)
+- **daemon:** preserve full owner profiles and reject stale preferences (09676cc)
+- isolate profile inference and enforce per-merge citation boundaries (f23b209)
+- **daemon:** bound profile jobs and schedule only relevant memory changes (80664f1)
+- **daemon:** scrub forgotten profile history and validate source revisions (4989f77)
+- **daemon:** deliver Woo briefing text without exposing hidden turn drafts (2635d43)
+- **daemon:** ground Woo briefings and suspend archived project deliveries (97a5725)
+- **daemon:** filter handled Woo checks before paging and retire stale receipts (49a0fa4)
+- **daemon:** bound stalled Woo patrol and briefing turns (6d78b24)
+- **daemon:** start patrol retry delays after engine failures (bd4aaac)
+- **daemon:** check Woo memory eligibility before asking for approval (e21c57e)
+- **daemon:** distinguish Woo evidence authors and review deadlines (dda85f9)
+- **daemon:** reconcile delayed Lead reports against current task evidence (31e4d52)
+- require fresh completion evidence and validate Lead report sources (8f02afc)
+- **desktop:** verify protected directory access and notification status (fbffd64)
+- **desktop:** guard WooPrivateInquiries reply quote and prevent duplicate action clicks (c67590d)
+- **connector:** serialize WeChat poller startup and auto-recover after cooldown (359397e)
+- **daemon:** validate ancestor before mkdir and pre-check memory PUT tracking (ba14f52)
+- **desktop:** restore connectors-store test, fix QR ABA race, inquiry races and composer double-hydration (4ca3f73)
+- **connector:** stop WeChat poller on outbound -14, recover after cooldown and tighten media URL validation (4f358eb)
+- **daemon:** preserve owner handles on background turns, harden memory routes and workspace FS (d9735ea)
+- **desktop:** remove duplicate inquiry metadata and fix composer/connector races (bec107a)
+- **daemon:** enforce route approval, hide WeChat overview from agents and avoid sync FS (99fa1da)
+- **daemon:** isolate Woo background session floors, memory read tracking and branch lineage (d8ea13a)
+- **connector:** resolve WeChat poller deadlock, SSRF, re-enable drop and trust tier (8ad9f48)
+- **daemon:** stabilize Woo resident sessions, abort handling and look-back cleanup (e6e2ecb)
+- **daemon:** repair missing Weixin tables despite a legacy migration marker (cb19201)
+- reconcile Woo with mainline engine handoffs, connectors and migrations (a415b8b)
+- **daemon:** guide Leads through bundled CLI and verify private risk delivery (08c52e2)
+- **daemon:** provide Woo with exact localized preference labels and readable task links (286eb6d)
+- **daemon:** deliver snoozed reminders at the effective time and refine Woo guidance (8d6344f)
+- **daemon:** support first Woo corrections after skipped setup and verify owner workflows (b59fe2f)
+- **daemon:** scope Woo guidance and isolate background batches from chat history (2415ed4)
+- **daemon:** align learning prompts and memory documentation with the CLI (d04e31b)
+- **daemon:** rekey edited owner facts and verify memory across restarts (dfc9603)
+- **desktop:** bind agent memory autosave to the loaded revision (9650831)
+- **daemon:** preserve learning retry progress and merge independent owner evidence (5fa9b90)
+- **daemon:** track memory reads during active native sessions before returning content (a40be16)
+- **daemon:** filter owner recall before ranking and guard session resets (ebe5537)
+- **daemon:** integrate session tracking recovery and dense project recall (3bd26c4)
+- **daemon:** bound Woo owner candidate selection across dense projects (14069e8)
+- **daemon:** allow fresh session tracking after state reset and block old IDs (a9321df)
+- **daemon:** integrate memory session repairs and verify profile removal across turns (9b00ea6)
+- **daemon:** fail closed when native session exposure tracking fails (dda8f8a)
+- **daemon:** pass expected revisions through growth memory writes (d97dd6b)
+- **daemon:** harden agent memory restoration, transactions and bounds (10caeb7)
+- **daemon:** preserve fork lineage and memory state across branch turns (49889ed)
+- **daemon:** fail closed on invalid memory session state and preserve recall context (1d74f19)
+- **daemon:** bind Woo preference evidence to the active owner request (9835a67)
+- **daemon:** scope Woo discovery and execution to the active turn role (91333e6)
+- **cli:** fail closed on invalid turn credentials and unavailable help (15d23fe)
+- **daemon:** checkpoint patrol batches and deduplicate retry notifications (83f8994)
+- **desktop:** restore Woo avatar interactivity in chat (7496ec2)
+- **desktop:** remove hover drop-shadow from Woo sidebar avatar (078b357)
+- **desktop:** preserve the right sidebar width as a window percentage (9203d65)
+- **agent-engine:** resolve OpenCode outside the shell path (d962837)
+
+### Performance
+
+- **daemon:** keep the local Woo engine resident between owner turns (d297190)
+
+### Refactors
+
+- **desktop:** share the workspace resize handle and separate Woo panel sizing (e383118)
+- **daemon:** split SQLite agent memory repository and clarify control flow (e9fc2f4)
+- rename Chief to Woo and migrate persisted assistant data (70d728a)
+
+### Documentation
+
+- document user profile distillation (f4e6be9)
+- describe candidate review and memory session integration (cc05e4b)
+- document memory session integrity and recall fixes (598e55a)
+- document unified memory recall and session isolation (d843826)
+
+### Styling
+
+- **desktop:** distinguish Woo sidebar tabs with theme-aware icon colors (9ef575d)
+- **desktop:** adjust WooSidebar tab bar and trigger padding (91c9aec)
+- **desktop:** animate subtle focus border on Woo composer (952aca7)
+- **desktop:** render Woo messages in muted bubbles (3c6dc04)
+
+### Tests
+
+- **daemon:** cover agent memory review regressions (a5b1fb6)
+- **daemon:** cover memory recall and session isolation regressions (fa78740)
+
+### Chores
+
+- **website:** remove code signing policy and center footer (23cf706)
+
+### Other Changes
+
+- Merge pull request #21 from jas0ncn/feat/chief-agent (4294579)
+
 ## [v0.17.3] - 2026-12-24
 
 Changes since `v0.17.2`:

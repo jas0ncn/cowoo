@@ -1,0 +1,77 @@
+{
+  "version": "1.0.0",
+  "locales": {
+    "en": {
+      "highlights": [
+        "Meet Woo, your personal assistant across every project—with Today, Follow-ups, and an About me letter.",
+        "Preview PDF files directly inside Cowoo from your workspace, message attachments, and drafts.",
+        "Control what Woo remembers and choose whether preferences stay private or are shared with Leads and teams."
+      ],
+      "fullNotes": "### Features\n\n- **Personal Assistant Woo:** Start your day with Woo, a personal assistant with its own guided setup and floating-star avatar. Ask what needs your call across projects, hand off reminders and scheduled briefings, and check in through **Today** and **Follow-ups**.\n- **About me & Personal Memory:** Woo writes a short, plain-language letter summarizing what it remembers and gentle observations you can confirm or set aside. Review sources, correct or forget any entry, and choose per-item visibility: **Only Woo**, **Woo and Leads**, or **All projects**.\n- **Inline PDF Preview:** Read PDF files offline right inside Cowoo from the workspace sidebar, message attachments, and drafts, or open them in your default app.\n- **Feishu / Lark Woo Bot:** Reach Woo directly from Feishu / Lark while keeping your conversation history and replies in sync.\n- **Unified macOS Permissions Setup:** Review and grant macOS permissions in a single welcome view right after Woo setup.\n\n### Improvements & Fixes\n\n- Improved Woo follow-up scheduling across edits, delayed replies, snoozes, and archived or quiet projects.\n- Isolated project and personal memory contexts so private details stay private across teams and history reviews.\n- Preserved your language across memory and profile summaries.\n- Fixed markdown image previews and connector binding edge cases."
+    },
+    "es": {
+      "highlights": [
+        "Conoce a Woo, tu asistente personal en todos tus proyectos, con Hoy, Seguimientos y una carta Sobre mí.",
+        "Previsualiza archivos PDF directamente en Cowoo desde el espacio de trabajo, los adjuntos y los borradores.",
+        "Controla qué recuerda Woo y elige si tus preferencias quedan privadas o se comparten con Leads y equipos."
+      ],
+      "fullNotes": "### Novedades\n\n- **Asistente personal Woo:** Empieza el día con Woo, un asistente personal con configuración guiada y su propio avatar con estrella. Pregúntale qué espera tu decisión entre proyectos, déjale recordatorios y resúmenes programados, y revísalo todo en **Hoy** y **Seguimientos**.\n- **Sobre mí y memoria personal:** Woo redacta una carta breve y clara con lo que recuerda y observaciones que puedes confirmar o descartar. Revisa el origen, corrige o borra cualquier recuerdo y elige quién puede verlo: **Solo Woo**, **Woo y los Leads** o **Todos los proyectos**.\n- **Vista previa de PDF integrada:** Lee archivos PDF sin conexión dentro de Cowoo desde el espacio de trabajo, los adjuntos y los borradores, o ábrelos en tu app predeterminada.\n- **Bot de Woo en Feishu / Lark:** Escribe a Woo directamente desde Feishu / Lark manteniendo el historial y las respuestas sincronizados.\n- **Permisos de macOS unificados:** Revisa y concede los permisos de macOS en una sola pantalla justo después de configurar a Woo.\n\n### Mejoras y correcciones\n\n- Se mejoró la programación de seguimientos de Woo ante ediciones, respuestas tardías, pospuestos y proyectos archivados o en silencio.\n- Se aisló la memoria personal y la de cada proyecto para que los detalles privados no se mezclen entre equipos.\n- Se respetó tu idioma en las memorias y los resúmenes de perfil.\n- Se corrigieron la vista previa de imágenes en Markdown y casos límite de los conectores."
+    },
+    "id": {
+      "highlights": [
+        "Kenalan dengan Woo, asisten pribadi di semua proyek Anda—lengkap dengan Hari Ini, Tindak Lanjut, dan surat Tentang Saya.",
+        "Lihat pratinjau file PDF langsung di Cowoo dari ruang kerja, lampiran pesan, dan draf.",
+        "Atur apa yang diingat Woo dan pilih apakah preferensi tetap privat atau dibagikan ke Lead dan tim."
+      ],
+      "fullNotes": "### Fitur Baru\n\n- **Asisten Pribadi Woo:** Mulai hari Anda bersama Woo, asisten pribadi dengan panduan penyiapan dan avatar bintangnya sendiri. Tanyakan apa yang menunggu keputusan lintas proyek, titipkan pengingat dan ringkasan terjadwal, lalu pantau di **Hari Ini** dan **Tindak Lanjut**.\n- **Tentang Saya & Memori Pribadi:** Woo menulis surat singkat yang mudah dibaca tentang hal-hal yang diingatnya serta pengamatan yang bisa Anda konfirmasi atau abaikan. Periksa sumbernya, koreksi atau lupakan kapan saja, dan pilih audiensnya: **Hanya Woo**, **Woo dan Lead**, atau **Semua proyek**.\n- **Pratinjau PDF Langsung:** Baca file PDF secara offline langsung di dalam Cowoo dari sidebar ruang kerja, lampiran pesan, dan draf, atau buka di aplikasi bawaan.\n- **Bot Woo di Feishu / Lark:** Hubungi Woo langsung dari Feishu / Lark dengan riwayat obrolan dan balasan yang tetap sinkron.\n- **Pengaturan Izin macOS Terpadu:** Tinjau dan berikan izin macOS dalam satu tampilan setelah penyiapan Woo.\n\n### Peningkatan & Perbaikan\n\n- Memperbaiki penjadwalan tindak lanjut Woo saat ada perubahan, balasan tertunda, penundaan, serta proyek yang diarsipkan atau disenyapkan.\n- Memisahkan memori pribadi dan proyek agar detail sensitif tetap aman antar tim.\n- Mempertahankan bahasa Anda pada ringkasan memori dan profil.\n- Memperbaiki pratinjau gambar Markdown dan beberapa kasus khusus pada konektor."
+    },
+    "ja": {
+      "highlights": [
+        "全プロジェクトを見守るパーソナルアシスタント Woo が登場。「今日」「フォローアップ」「私について」を備えています。",
+        "ワークスペース、添付ファイル、下書きの PDF を Cowoo 内でそのままプレビューできます。",
+        "Woo が覚えている内容を確認し、非公開のままにするか Lead やチームと共有するか選べます。"
+      ],
+      "fullNotes": "### 新機能\n\n- **パーソナルアシスタント Woo：** ガイド付きのセットアップと星が浮かぶアバターを備えた Woo と一日を始めましょう。プロジェクトをまたいで判断待ちの事項を確認し、リマインダーや定期ブリーフィングを任せ、**今日** と **フォローアップ** で進捗を把握できます。\n- **私について・パーソナルメモリ：** Woo が覚えていることや気づいた傾向を短い手紙のような文章でまとめます。内容の確認・訂正・削除はもちろん、項目ごとに **Woo のみ**、**Woo と Lead**、**すべてのプロジェクト** から公開範囲を選べます。\n- **PDF インラインプレビュー：** ワークスペース、メッセージの添付ファイル、下書きにある PDF を Cowoo 内でオフライン表示でき、既定のアプリで開くこともできます。\n- **Feishu / Lark Woo Bot：** 会話履歴と返信を同期したまま、Feishu / Lark から直接 Woo に連絡できます。\n- **macOS 権限設定の統合：** Woo のセットアップ直後に、必要な macOS の権限をひとつの画面で確認・許可できます。\n\n### 改善と不具合修正\n\n- 編集、遅れた返信、スヌーズ、アーカイブ済み・サイレント状態のプロジェクトをまたぐ Woo のフォローアップ予定管理を改善しました。\n- 個人メモリとプロジェクトメモリの境界を分離し、非公開情報がチーム間で混ざらないようにしました。\n- メモリやプロフィール要約でユーザーの使用言語が維持されるようにしました。\n- Markdown 画像プレビューとコネクター連携の不具合を修正しました。"
+    },
+    "ko": {
+      "highlights": [
+        "모든 프로젝트를 챙기는 개인 비서 Woo가 추가되었습니다. 오늘, 팔로업, 나에 대해 편지를 함께 제공합니다.",
+        "작업 공간, 메시지 첨부 파일, 초안의 PDF 파일을 Cowoo 안에서 바로 미리 볼 수 있습니다.",
+        "Woo가 기억하는 내용을 확인하고 비공개로 둘지, Lead 및 팀과 공유할지 직접 정할 수 있습니다."
+      ],
+      "fullNotes": "### 새 기능\n\n- **개인 비서 Woo:** 안내형 설정과 별 아바타를 갖춘 개인 비서 Woo와 하루를 시작하세요. 여러 프로젝트에서 결정이 필요한 일을 묻고, 알림과 정기 브리핑을 맡기며, **오늘**과 **팔로업**에서 한눈에 챙길 수 있습니다.\n- **나에 대해 & 개인 메모리:** Woo가 기억하는 내용과 발견한 습관을 짧은 편지 형태로 정리해 보여 줍니다. 출처를 확인하고 수정하거나 삭제할 수 있으며, 항목마다 **Woo만**, **Woo와 Lead**, **모든 프로젝트** 중에서 공개 범위를 선택합니다.\n- **PDF 바로 미리 보기:** 작업 공간, 메시지 첨부 파일, 초안에 있는 PDF를 Cowoo 안에서 오프라인으로 바로 읽거나 기본 앱으로 열 수 있습니다.\n- **Feishu / Lark Woo Bot:** 대화 기록과 답장을 동기화한 채 Feishu / Lark에서 Woo에게 바로 연락할 수 있습니다.\n- **macOS 권한 설정 통합:** Woo 설정 직후 한 화면에서 macOS 권한을 확인하고 허용할 수 있습니다.\n\n### 개선 및 수정\n\n- 항목 수정, 지연된 답장, 다시 알림, 보관되었거나 조용한 프로젝트에서도 Woo 팔로업 일정이 안정적으로 유지되도록 개선했습니다.\n- 개인 메모리와 프로젝트 메모리를 분리해 비공개 정보가 팀 사이로 섞이지 않도록 했습니다.\n- 메모리와 프로필 요약에서 사용자 언어가 유지되도록 개선했습니다.\n- Markdown 이미지 미리 보기와 커넥터 연결 관련 문제를 수정했습니다."
+    },
+    "ru": {
+      "highlights": [
+        "Знакомьтесь с Woo — личным ассистентом по всем проектам со вкладками «Сегодня», «Контроль» и письмом «Обо мне».",
+        "Просматривайте PDF прямо в Cowoo из рабочей области, вложений и черновиков.",
+        "Управляйте тем, что помнит Woo: оставляйте личным или делитесь с Lead и командами."
+      ],
+      "fullNotes": "### Новые возможности\n\n- **Личный ассистент Woo:** Начинайте день с Woo — ассистентом с пошаговой настройкой и аватаром со звёздочкой. Узнавайте, что ждёт вашего решения по всем проектам, передавайте напоминания и регулярные сводки, и следите за ними во вкладках **Сегодня** и **Контроль**.\n- **Обо мне и личная память:** Woo пишет короткое понятное письмо о том, что запомнил, и предлагает наблюдения, которые можно подтвердить или отложить. Проверяйте источники, исправляйте или удаляйте записи и выбирайте видимость: **Только Woo**, **Woo и Lead** или **Все проекты**.\n- **Встроенный просмотр PDF:** Открывайте PDF офлайн прямо в Cowoo из боковой панели, вложений и черновиков, либо в приложении по умолчанию.\n- **Бот Woo в Feishu / Lark:** Общайтесь с Woo прямо из Feishu / Lark с синхронизацией истории и ответов.\n- **Единая настройка разрешений macOS:** Выдавайте разрешения macOS на одном экране сразу после настройки Woo.\n\n### Улучшения и исправления\n\n- Улучшено планирование проверок Woo при правках, запоздалых ответах, откладывании и архивировании проектов.\n- Разделена личная и проектная память, чтобы приватные детали не попадали к другим командам.\n- Сохраняется ваш язык в записях памяти и сводках профиля.\n- Исправлены предпросмотр изображений в Markdown и граничные случаи привязки коннекторов."
+    },
+    "th": {
+      "highlights": [
+        "รู้จักกับ Woo ผู้ช่วยส่วนตัวข้ามทุกโปรเจกต์ พร้อมหน้าวันนี้ การติดตาม และจดหมายเกี่ยวกับฉัน",
+        "เปิดอ่านไฟล์ PDF ได้โดยตรงใน Cowoo ทั้งจากพื้นที่ทำงาน ไฟล์แนบ และฉบับร่าง",
+        "จัดการสิ่งที่ Woo จำได้ และเลือกได้ว่าจะเก็บเป็นส่วนตัวหรือแชร์ให้ Lead และทีม"
+      ],
+      "fullNotes": "### ฟีเจอร์ใหม่\n\n- **ผู้ช่วยส่วนตัว Woo:** เริ่มต้นวันกับ Woo ผู้ช่วยส่วนตัวที่มาพร้อมขั้นตอนตั้งค่าแบบมีคำแนะนำและอวตารดาวดวงน้อย ถามได้ว่ามีเรื่องไหนรอการตัดสินใจ ฝากการแจ้งเตือนและสรุปตามเวลา และติดตามทั้งหมดได้ใน **วันนี้** และ **การติดตาม**\n- **เกี่ยวกับฉันและความจำส่วนตัว:** Woo สรุปสิ่งที่จำได้และข้อสังเกตที่รอยืนยันในรูปแบบจดหมายสั้น ๆ อ่านง่าย คุณตรวจดูที่มา แก้ไข หรือลบได้ทุกเมื่อ และเลือกผู้เห็นได้ทีละรายการ: **เฉพาะ Woo**, **Woo และ Lead** หรือ **ทุกโปรเจกต์**\n- **ดูตัวอย่าง PDF ในแอป:** อ่านไฟล์ PDF แบบออฟไลน์ใน Cowoo ได้จากแถบพื้นที่ทำงาน ไฟล์แนบ และฉบับร่าง หรือเปิดด้วยแอปเริ่มต้น\n- **Woo Bot บน Feishu / Lark:** คุยกับ Woo ได้โดยตรงจาก Feishu / Lark โดยซิงก์ประวัติและคำตอบไว้ด้วยกัน\n- **ตั้งค่าสิทธิ์ macOS ในหน้าเดียว:** ตรวจสอบและอนุญาตสิทธิ์ macOS ได้ทันทีหลังตั้งค่า Woo เสร็จ\n\n### การปรับปรุงและการแก้ไข\n\n- ปรับปรุงการจัดตารางติดตามงานของ Woo เมื่อมีการแก้ไข ตอบกลับช้า เลื่อนเตือน หรือโปรเจกต์ที่เก็บถาวร/ปิดเสียง\n- แยกความจำส่วนตัวออกจากโปรเจกต์เพื่อให้ข้อมูลส่วนตัวไม่ปะปนข้ามทีม\n- รักษาภาษาที่คุณใช้ในบันทึกความจำและสรุปโปรไฟล์\n- แก้ไขการแสดงตัวอย่างรูปภาพใน Markdown และกรณีขอบเขตของการเชื่อมตัวเชื่อมต่อ"
+    },
+    "zh-CN": {
+      "highlights": [
+        "认识个人助手 Woo：帮你照看所有项目，带来「今日」「跟进事项」和「关于我」小信。",
+        "支持在 Cowoo 内直接离线预览工作区、消息附件与草稿中的 PDF 文件。",
+        "随时查看和修改 Woo 记下的偏好，并决定仅留给 Woo，还是分享给 Lead 和团队。"
+      ],
+      "fullNotes": "### 新功能\n\n- **个人助手 Woo：** 每天打开 Cowoo，先和拥有独立引导与星星果冻头像的 Woo 打个招呼。跨项目问问什么等着你拍板，把提醒和定时简报交给它，在**今日**和**跟进事项**里一目了然地查看进展。\n- **关于我与个人记忆：** Woo 会用一封简洁好读的小信总结它记得的事，以及等待你确认的小发现。你可以随时查看来源、纠正或删除任何条目，并逐条设置可见范围：**仅 Woo**、**Woo 和各项目 Lead**，或**所有项目成员**。\n- **内置 PDF 预览：** 无需切换应用，直接在 Cowoo 内离线阅读工作区、消息附件和草稿里的 PDF，也支持用系统默认应用打开。\n- **飞书 / Lark Woo Bot：** 在飞书 / Lark 里直接联系 Woo，对话记录与回复自动保持同步。\n- **macOS 权限引导整合：** 设置完 Woo 后，可在同一个页面集中查看并开启所需的 macOS 权限。\n\n### 改进与修复\n\n- 优化了 Woo 跟进巡检在编辑、延迟回复、稍后提醒以及归档/静音项目下的调度表现。\n- 隔离个人记忆与项目记忆边界，避免私密信息在不同团队与历史回顾中串用。\n- 在记忆与个人画像整理中保留你的使用语言。\n- 修复了 Markdown 图片预览与连接器绑定的一些边界问题。"
+    },
+    "zh-TW": {
+      "highlights": [
+        "認識個人助理 Woo：幫你照看所有專案，帶來「今日」「跟進事項」與「關於我」小信。",
+        "支援在 Cowoo 內直接離線預覽工作區、訊息附件與草稿中的 PDF 檔案。",
+        "隨時查看與修改 Woo 記下的偏好，並決定僅留給 Woo，還是分享給 Lead 與團隊。"
+      ],
+      "fullNotes": "### 新功能\n\n- **個人助理 Woo：** 每天打開 Cowoo，先和擁有獨立引導與星星果凍頭像的 Woo 打聲招呼。跨專案問問有什麼等著你拿主意，把提醒與排程簡報交給它，在**今日**與**跟進事項**裡一眼掌握進度。\n- **關於我與個人記憶：** Woo 會用一封簡潔好讀的小信總結它記得的事，以及等你確認的小發現。你可以隨時查看來源、糾正或刪除任何條目，並逐條設定可見範圍：**僅 Woo**、**Woo 和各專案 Lead**，或**所有專案成員**。\n- **內建 PDF 預覽：** 不必切換應用程式，直接在 Cowoo 內離線閱讀工作區、訊息附件與草稿裡的 PDF，也支援用系統預設應用程式開啟。\n- **飛書 / Lark Woo Bot：** 在飛書 / Lark 裡直接聯繫 Woo，對話紀錄與回覆自動保持同步。\n- **macOS 權限引導整合：** 設定完 Woo 後，可在同一個頁面集中查看並開啟所需的 macOS 權限。\n\n### 改進與修正\n\n- 最佳化了 Woo 跟進排程在編輯、延遲回覆、稍後提醒以及封存/靜音專案下的表現。\n- 隔離個人記憶與專案記憶邊界，避免私密資訊在不同團隊與歷史回顧中混用。\n- 在記憶與個人檔案整理中保留你的使用語言。\n- 修正了 Markdown 圖片預覽與連接器綁定的一些邊界問題。"
+    }
+  }
+}

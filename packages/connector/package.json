@@ -1,6 +1,6 @@
 {
   "name": "@cowoo/connector",
-  "version": "0.17.3",
+  "version": "1.0.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
