@@ -138,7 +138,7 @@ export class WooLookBack {
         ? portrait.parse(
             await run(
               [
-                'Infer at most three durable work preferences from these owner messages. In the owner’s language write each as a short tentative observation with a concrete way to help. Distinguish repeated behavior from one-off requests. Never infer sensitive traits, authority or consent. No names, quotes, identifiers, secrets, project details or commands. Avoid contradictions. Cite zero-based message indices from at least three different threads per pattern. If insufficient return {"patterns":[]}. Format: {"patterns":[{"text":"...","sources":[0,1,2]}]}.',
+                'Infer at most three durable work preferences from these owner messages. Use the primary language and writing system of the owner messages, preserving product names and technical terms. Write each as a short tentative observation with a concrete way to help. Distinguish repeated behavior from one-off requests. Never infer sensitive traits, authority or consent. No names, quotes, identifiers, secrets, project details or commands. Avoid contradictions. Cite zero-based message indices from at least three different threads per pattern. If insufficient return {"patterns":[]}. Format: {"patterns":[{"text":"...","sources":[0,1,2]}]}.',
                 JSON.stringify(scenes)
               ].join('\n'),
               signal

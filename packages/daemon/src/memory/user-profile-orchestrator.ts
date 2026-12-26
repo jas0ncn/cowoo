@@ -10,6 +10,7 @@ import {
   type ProfileMergeItem
 } from './user-profile-prompt.js'
 import { PROFILE_MERGE_MAX_CHARS, PROFILE_MERGE_MAX_ITEMS } from './user-profile-renderer.js'
+import { profileLanguage } from './user-profile-language.js'
 import type { ProfileInputSnapshot } from './user-profile-sources.js'
 
 export interface ProfileDistillationInput {
@@ -48,10 +49,15 @@ export async function distillUserProfile(
   const { snapshot, preferences, model, signal, onProgress } = input
   const batches = snapshot.batches
   if (batches.length === 0) return { sections: [] }
+  const language = profileLanguage(snapshot.memories)
+  const context = { outputLanguage: language, habits: input.habits, preferences }
   if (batches.length === 1) {
     onProgress?.({ phase: 'map', completed: 0, total: 1 })
     const output = await model(
-      buildUserProfilePrompt({ habits: input.habits, preferences, memories: batches[0]! }),
+      buildUserProfilePrompt({
+        ...context,
+        memories: batches[0]!
+      }),
       signal
     )
     signal.throwIfAborted()
@@ -67,7 +73,10 @@ export async function distillUserProfile(
     signal.throwIfAborted()
     onProgress?.({ phase: 'map', completed: index, total: batches.length })
     const output = await model(
-      buildUserProfilePrompt({ habits: input.habits, preferences, memories: batch }),
+      buildUserProfilePrompt({
+        ...context,
+        memories: batch
+      }),
       signal
     )
     signal.throwIfAborted()
@@ -80,7 +89,7 @@ export async function distillUserProfile(
     const groups = splitMergeGroups(candidates)
     if (groups.length === 1) {
       onProgress?.({ phase: 'reduce', completed: 0, total: 1 })
-      const output = await model(buildUserProfileMergePrompt(groups[0]!), signal)
+      const output = await model(buildUserProfileMergePrompt(groups[0]!, language), signal)
       signal.throwIfAborted()
       onProgress?.({ phase: 'reduce', completed: 1, total: 1 })
       return buildUserProfileManifest(output, mergeSources(groups[0]!), preferences)
@@ -89,7 +98,7 @@ export async function distillUserProfile(
     for (const [index, group] of groups.entries()) {
       signal.throwIfAborted()
       onProgress?.({ phase: 'reduce', completed: index, total: groups.length })
-      const output = await model(buildUserProfileMergePrompt(group), signal)
+      const output = await model(buildUserProfileMergePrompt(group, language), signal)
       signal.throwIfAborted()
       const partial = buildUserProfileManifest(output, mergeSources(group), null, {
         intermediate: true

@@ -99,6 +99,7 @@ export function buildDistillationSystemContext(): string {
     '  ]',
     '}',
     'Rules:',
+    "- Write new memory prose in the primary language of the user's messages. Preserve technical names, identifiers and commands. When there is no user prose, follow the existing notes. Do not translate unrelated entries.",
     '- Only extract durable, reusable facts, verified fixes, architectural decisions, domain ownership boundaries, or repeatable SOP skills.',
     '- Save only what changes how a future, unrelated task is done. Do not log completed work or summarize features that were built, and never create one topic per feature or task; merge into an existing topic instead.',
     '- A one-off request is not a standing preference unless the user marked it general ("always", "never", "from now on").',

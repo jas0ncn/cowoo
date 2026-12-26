@@ -545,6 +545,32 @@ describe('user profile distillation', () => {
     service.stop()
   })
 
+  it('keeps one output language through mixed batches and reduction', async () => {
+    const text = '\u6211\u4e60\u60ef\u5148\u770b\u9884\u89c8 Cowoo CLI'
+    for (let i = 0; i < 8; i++) {
+      const body = i < 6 ? text : 'Keep a preview'
+      addUserMemory('language-' + i, 'Preview', body + ' ' + i + ' ' + 'x'.repeat(1700))
+    }
+    const languages: string[] = []
+    const model = async (prompt: string) => {
+      const data = JSON.parse(prompt.split('\n\n').at(-1)!)
+      languages.push(data.outputLanguage)
+      const sources = data.memories ? [data.memories[0].id] : data.items[0].sources
+      return { sections: [{ id: 'preferences', items: [{ text, sources }] }] }
+    }
+    const { service } = serviceWith(
+      () => model,
+      () => 100
+    )
+    service.start()
+    try {
+      await vi.waitFor(() => expect(service.view().markdown).toContain(text))
+      expect(languages).toEqual(['Chinese', 'Chinese', 'Chinese'])
+    } finally {
+      service.stop()
+    }
+  })
+
   it('batches large inputs, reports progress, merges partial profiles and keeps revision history', async () => {
     const now = 100
     for (let index = 0; index < 8; index++) {
