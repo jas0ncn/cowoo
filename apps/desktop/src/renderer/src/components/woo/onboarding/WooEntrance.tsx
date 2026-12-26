@@ -1,17 +1,22 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WooAvatar } from '../WooAvatar'
 import star from '../woo-star.svg'
 import './woo-entrance.css'
 
 const flight = {
-  dur: '3.2s',
+  dur: '2.1s',
   calcMode: 'spline',
   keyTimes: '0;1',
-  keySplines: '0.2 0.48 0.55 1',
+  keySplines: '0.17 0.6 0.58 1',
   fill: 'freeze'
 }
 
-const path = 'M -1650 80 C -660 -195 -365 -48 0 -48 A 118 56 0 0 1 0 64 A 118 56 0 0 1 0 -48'
+function arrivalPath() {
+  const start = -window.innerWidth / 2 - 20
+  return `M ${start} 56 C ${start * 0.62} -96 ${start * 0.28} -48 0 -48 A 118 56 0 0 1 0 64 A 118 56 0 0 1 0 -48`
+}
+
 export function WooEntrance({
   arriving,
   intro,
@@ -22,6 +27,8 @@ export function WooEntrance({
   question: string
 }) {
   const { t } = useTranslation()
+  // Keep the flight continuous if the window resizes during the introduction.
+  const [path] = useState(arrivalPath)
   return (
     <div className={arriving ? 'woo-arrival text-center' : 'text-center'}>
       <div className="relative mx-auto flex w-fit items-center justify-center">

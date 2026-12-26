@@ -64,16 +64,16 @@
   .woo-trail {
     display: block;
     color: #359aff;
-    animation: woo-glint 3.2s both;
+    animation: woo-glint 2.1s both;
   }
   .woo-trail > path {
     filter: drop-shadow(0 0 6px #2196ff);
   }
   .woo-arrival .woo-landing {
-    animation: woo-reveal 1s 1.55s both;
+    animation: woo-reveal 0.8s 0.68s both;
   }
   .woo-arrival .woo-star::before {
-    animation: woo-dock 0.18s 3s backwards;
+    animation: woo-dock 0.14s 1.96s backwards;
   }
   @keyframes woo-dock {
     from {
@@ -84,7 +84,7 @@
     }
   }
   .woo-arrival .jelly-face {
-    animation: woo-hello 0.32s 2.95s both;
+    animation: woo-hello 0.3s 1.91s both;
   }
   .woo-speech {
     transform-origin: top;
@@ -94,12 +94,12 @@
     animation: woo-slide 0.44s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .woo-arrival .woo-speech {
-    animation: woo-reveal 0.65s 3.3s both;
+    animation: woo-reveal 0.52s 2.14s both;
   }
   .woo-arrival ~ .woo-actions {
     animation:
-      woo-reveal 0.55s 3.65s both,
-      woo-ready 3.65s step-end;
+      woo-reveal 0.44s 2.4s both,
+      woo-ready 2.4s step-end;
   }
   @keyframes woo-ready {
     from {
