@@ -118,10 +118,10 @@ export class PlanStore {
         anchorAt: fields.dueAt,
         lastAdvanceAt: null
       }
-      if (item.kind === 'follow_up' && !item.nextCheckAt && item.source !== 'dispatch') {
+      if (item.kind === 'follow_up' && item.nextCheckAt === null && item.source !== 'dispatch') {
         item.nextCheckAt = Math.min(item.dueAt ?? Infinity, this.now() + 86400000)
       }
-      limitAutomaticCheck(item, now)
+      limitAutomaticCheck(item, now, true)
       this.validate(item)
       this.db
         .prepare('INSERT INTO woo_plans(id,creation_key,input_json,data) VALUES(?,?,?,?)')
@@ -163,12 +163,12 @@ export class PlanStore {
   }
   edit({ id, revision, changes }: WooPlanEdit) {
     return this.change(id, revision, 'updated', (item) => {
+      const rescheduled = (['dueAt', 'nextCheckAt', 'timeZone'] as const).some(
+        (key) => changes[key] !== undefined && changes[key] !== item[key]
+      )
       Object.assign(item, changes)
-      if (
-        changes.dueAt !== undefined ||
-        changes.nextCheckAt !== undefined ||
-        changes.timeZone !== undefined
-      ) {
+      if (rescheduled) {
+        limitAutomaticCheck(item, this.now(), true)
         item.snoozedUntil = null
         item.anchorAt = item.dueAt
         item.lastAdvanceAt = null
@@ -198,13 +198,13 @@ export class PlanStore {
   }
 }
 
-function limitAutomaticCheck(item: WooPlan, now: number) {
+function limitAutomaticCheck(item: WooPlan, now: number, scheduling = false) {
   if (
     item.kind === 'follow_up' &&
     item.dueAt !== null &&
-    item.dueAt > now &&
-    item.nextCheckAt !== null
+    (scheduling || item.dueAt > now) &&
+    (scheduling || item.nextCheckAt !== null)
   ) {
-    item.nextCheckAt = Math.min(item.nextCheckAt, item.dueAt)
+    item.nextCheckAt = Math.min(item.nextCheckAt ?? Infinity, item.dueAt)
   }
 }

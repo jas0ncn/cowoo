@@ -55,3 +55,32 @@ it('binds commands to the requested item kind and revision', async () => {
     db.close()
   }
 })
+
+it('bounds edited checks by the deadline and preserves snoozes on metadata edits', () => {
+  const database = new CowooDatabase(':memory:')
+  try {
+    const store = new PlanStore(database.db, () => 100)
+    const { id } = store.create(
+      WooPlanCreate.parse({
+        kind: 'follow_up',
+        title: 'Release',
+        operationKey: 'deadline',
+        dueAt: 172800100
+      }),
+      'owner',
+      null
+    )
+    const wake = () =>
+      database.db.prepare('SELECT wake_at FROM woo_plans WHERE id=?').get(id)?.wake_at
+    expect(wake()).toBe(86400100)
+    store.edit({ id, revision: 1, changes: { dueAt: 3600100 } })
+    expect(wake()).toBe(3600100)
+    store.transition({ id, revision: 2, action: 'snooze', until: 7200100 })
+    store.edit({ id, revision: 3, changes: { title: 'Ship', nextCheckAt: 3600100 } })
+    expect(wake()).toBe(7200100)
+    store.edit({ id, revision: 4, changes: { dueAt: 90, nextCheckAt: null } })
+    expect(wake()).toBe(90)
+  } finally {
+    database.close()
+  }
+})

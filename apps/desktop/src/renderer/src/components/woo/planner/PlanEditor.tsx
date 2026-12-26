@@ -35,9 +35,10 @@ export function PlanEditor({
   const [schedule] = useState(() => initialPlanSchedule(initialKind, new Date()))
   const [repeat, setRepeat] = useState<string>(item ? (item.recurrence ?? 'once') : schedule.repeat)
   const [operationKey] = useState(() => crypto.randomUUID())
-  const [date, setDate] = useState(() =>
-    localValue((item?.kind === 'follow_up' ? item.nextCheckAt : item?.dueAt) ?? schedule.at)
+  const initialDate = localValue(
+    (item?.kind === 'follow_up' ? item.nextCheckAt : item?.dueAt) ?? schedule.at
   )
+  const [date, setDate] = useState(initialDate)
   function changeKind(next: string) {
     setKind(next)
     setRepeat(next === 'briefing' ? 'weekly' : 'once')
@@ -73,14 +74,14 @@ export function PlanEditor({
   async function save() {
     setSaving(true)
     const at = new Date(date).getTime()
-    const changedTime =
-      !original ||
-      date !== localValue((kind === 'follow_up' ? original.nextCheckAt : original.dueAt) ?? 0)
+    const changedTime = !original || date !== initialDate
     const changes = {
       title,
       description,
       ...(kind === 'follow_up'
-        ? { nextCheckAt: at }
+        ? changedTime
+          ? { nextCheckAt: at }
+          : {}
         : {
             ...(changedTime
               ? { dueAt: at, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
