@@ -99,6 +99,7 @@ export function prepareUserTurn(
     fileAttachments,
     folderAttachments,
     screenContext: item.screenContext,
-    diffReferences: item.diffReferences
+    diffReferences: item.diffReferences,
+    artifactSelections: item.artifactSelections
   }
 }

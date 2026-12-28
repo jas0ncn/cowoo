@@ -261,6 +261,7 @@ export async function buildAttachmentPromptContext(
 
 export function composeTurnPromptParts(input: {
   readonly diffContext: string
+  readonly artifactSelectionContext?: string
   readonly attachmentContext: string
   readonly prompt: string
   readonly hasFileAttachments: boolean
@@ -268,6 +269,7 @@ export function composeTurnPromptParts(input: {
 }): string {
   const parts: string[] = []
   if (input.diffContext) parts.push(input.diffContext)
+  if (input.artifactSelectionContext) parts.push(input.artifactSelectionContext)
   if (input.attachmentContext) {
     const hasFiles = input.hasFileAttachments
     const hasFolders = Boolean(input.hasFolderAttachments)

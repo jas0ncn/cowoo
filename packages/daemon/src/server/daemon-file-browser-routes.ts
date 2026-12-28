@@ -193,7 +193,9 @@ export function registerFileBrowserRoutes(
           parsed.data,
           async ({ canonicalPath, previousContent }) => {
             if (thread)
-              await artifactService?.humanSave(project, thread, canonicalPath).catch(() => {})
+              await artifactService
+                ?.humanSave(project, thread, canonicalPath, previousContent)
+                .catch(() => {})
             if (!db) {
               return
             }

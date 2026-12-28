@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  ArtifactSelectionRef,
   DiffQuoteReference,
   Message,
   MessageAttachment,
@@ -18,7 +19,8 @@ export function createUserMessage(
   attachments: readonly MessageAttachment[] = [],
   diffReferences: readonly DiffQuoteReference[] = [],
   recipientAgentIds: readonly string[] = [],
-  origin?: MessageOrigin
+  origin?: MessageOrigin,
+  artifactSelections: readonly ArtifactSelectionRef[] = []
 ): Message {
   return {
     id: randomUUID(),
@@ -30,6 +32,7 @@ export function createUserMessage(
     content,
     attachments: [...attachments],
     ...(diffReferences.length > 0 ? { diffReferences: [...diffReferences] } : {}),
+    ...(artifactSelections.length > 0 ? { artifactSelections: [...artifactSelections] } : {}),
     ...(origin ? { origin } : {}),
     steps: [],
     status: 'done',
@@ -112,8 +115,8 @@ export function insertMessageRow(
 ): void {
   db.prepare(
     `INSERT INTO messages
-      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending, steer_status, reply_to_message_id, quote_json, streaming_owner_id, streaming_owner_pid, screen_context_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, thread_id, sender_type, sender_agent_id, target_agent_id, recipient_agent_ids_json, content, attachments_json, diff_refs_json, origin_json, steps_json, status, usage_json, created_at, completed_at, turn_anchor, turn_id, relay_id, turn_model, turn_pending, steer_status, reply_to_message_id, quote_json, streaming_owner_id, streaming_owner_pid, screen_context_json, artifact_selections_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     message.id,
     message.threadId,
@@ -140,7 +143,8 @@ export function insertMessageRow(
     message.quote ? JSON.stringify(message.quote) : null,
     streamingOwnerId ?? null,
     streamingOwnerId ? process.pid : null,
-    message.screenContext ? JSON.stringify(message.screenContext) : null
+    message.screenContext ? JSON.stringify(message.screenContext) : null,
+    message.artifactSelections?.length ? JSON.stringify(message.artifactSelections) : null
   )
 }
 

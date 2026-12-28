@@ -7,6 +7,7 @@ const execFileAsync = promisify(execFile)
 
 export interface ArtifactGitChange {
   repoPath: string
+  relPath: string
   head: string
   kind: 'tracked' | 'untracked' | 'added' | 'deleted'
 }

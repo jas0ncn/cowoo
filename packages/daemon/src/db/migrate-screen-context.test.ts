@@ -57,13 +57,14 @@ it('initializes artifacts after an older Screen Snap preview recorded v45', () =
       VALUES ('p', 'Demo', '[]', 'local', 1, 1);
       INSERT INTO threads (id, project_id, title, workspace_mode, worktrees_json, status, created_at, updated_at)
       VALUES ('t', 'p', 'Thread', 'local', '[]', 'idle', 1, 1);
+      DROP TABLE thread_artifact_revisions;
       DROP TABLE thread_artifact_events;
       DROP TABLE thread_artifacts;
       DROP TABLE thread_artifact_baseline_entries;
       DROP TABLE thread_artifact_baselines;
       DROP TABLE discussion_messages;
       DROP TABLE thread_discussions;
-      DELETE FROM schema_migrations WHERE version IN (47, 48);
+      DELETE FROM schema_migrations WHERE version IN (47, 48, 66);
     `)
     const message = createUserMessage('t', 'agent', '', 2)
     message.screenContext = { mode: 'region', appName: 'Notes', bounds: { width: 140, height: 80 } }
@@ -81,6 +82,7 @@ it('initializes artifacts after an older Screen Snap preview recorded v45', () =
       { name: 'thread_artifact_baseline_entries' },
       { name: 'thread_artifact_baselines' },
       { name: 'thread_artifact_events' },
+      { name: 'thread_artifact_revisions' },
       { name: 'thread_artifacts' }
     ])
     expect(

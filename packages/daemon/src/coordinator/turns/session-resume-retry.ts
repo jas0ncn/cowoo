@@ -30,6 +30,7 @@ export function prepareResumeRetry(
     | 'fileAttachments'
     | 'folderAttachments'
     | 'diffReferences'
+    | 'artifactSelections'
     | 'screenContext'
     | 'reasoning'
     | 'triggerMessageId'

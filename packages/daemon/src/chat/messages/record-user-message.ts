@@ -74,7 +74,13 @@ export function publishUserMessage(
   deps: MessageRecordingDeps,
   input: Pick<
     SendMessageInput,
-    'targetAgentId' | 'content' | 'attachments' | 'diffReferences' | 'quote' | 'screenContext'
+    | 'targetAgentId'
+    | 'content'
+    | 'attachments'
+    | 'diffReferences'
+    | 'artifactSelections'
+    | 'quote'
+    | 'screenContext'
   > & {
     readonly threadId: string
     readonly recipientAgentIds?: readonly string[]
@@ -92,7 +98,8 @@ export function publishUserMessage(
     input.attachments,
     input.diffReferences,
     input.recipientAgentIds,
-    input.origin
+    input.origin,
+    input.artifactSelections
   )
   if (input.quote) {
     userMessage.quote = input.quote
@@ -153,6 +160,7 @@ export function prepareUserMessage(
       ...(input.quote ? { quote: validateMessageQuote(deps.db, thread.id, input.quote) } : {}),
       attachments: input.attachments ?? [],
       diffReferences: input.diffReferences ?? [],
+      artifactSelections: input.artifactSelections ?? [],
       screenContext: input.screenContext,
       recipientAgentIds: resolvedTargets.map(({ id }) => id),
       origin: input.origin,

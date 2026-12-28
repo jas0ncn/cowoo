@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open, opendir, realpath } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import { classifyArtifactCategory, IGNORED_ARTIFACT_DIRS, isSystemGarbagePath } from '@cowoo/shared'
+import { IGNORED_ARTIFACT_DIRS, isSystemGarbagePath } from '@cowoo/shared'
 import { isWithinRoot } from '../project-directory.js'
 import { readArtifactGitStatus, type ArtifactGitChange } from './git-artifact-status.js'
 import type { ArtifactRoots } from './thread-artifact-roots.js'
@@ -95,14 +95,14 @@ export async function scanArtifacts(scope: ArtifactRoots) {
     for (const entry of status.entries) {
       const path = join(repo.repoPath, entry.path)
       const tail = relative(repo.scope, path).split(sep).join('/')
-      if (
-        !isWithinRoot(repo.scope, path) ||
-        isSystemGarbagePath(tail) ||
-        !classifyArtifactCategory(tail)
-      )
-        continue
+      if (!isWithinRoot(repo.scope, path) || isSystemGarbagePath(tail)) continue
       const logical = repo.workspacePrefix + '/' + tail
-      gitChanges.set(logical, { repoPath: repo.repoPath, head: status.head, kind: entry.kind })
+      gitChanges.set(logical, {
+        repoPath: repo.repoPath,
+        relPath: entry.path,
+        head: status.head,
+        kind: entry.kind
+      })
       if (entry.kind !== 'deleted') {
         const info = await fingerprintFile(path, repo.scope).catch(() => null)
         if (info) files.set(logical, { ...info, private: false })
@@ -114,7 +114,7 @@ export async function scanArtifacts(scope: ArtifactRoots) {
     }
   }
 
-  return { files, directories, truncateReason, gitHeads, gitChanges, gitRoots }
+  return { files, directories, roots: scope.roots, truncateReason, gitHeads, gitChanges, gitRoots }
 }
 
 const maxHashBytes = 2 * 1024 * 1024

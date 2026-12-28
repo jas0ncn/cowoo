@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  ArtifactSelectionRef,
   DiffQuoteReference,
   ScreenCaptureContext,
   MessageAttachment,
@@ -18,6 +19,7 @@ export interface EnqueueTurnInput {
   readonly reasoning?: TurnReasoning
   readonly attachments?: MessageAttachment[]
   readonly diffReferences?: DiffQuoteReference[]
+  readonly artifactSelections?: ArtifactSelectionRef[]
   readonly recipientAgentIds?: readonly string[]
   readonly origin?: MessageOrigin
   readonly connectorContextHint?: string
@@ -28,6 +30,7 @@ export interface InternalQueuedTurn extends QueuedTurnItem {
   readonly quote?: MessageQuote
   readonly screenContext?: ScreenCaptureContext
   readonly diffReferences?: DiffQuoteReference[]
+  readonly artifactSelections?: ArtifactSelectionRef[]
   readonly recipientAgentIds?: readonly string[]
   readonly origin?: MessageOrigin
   readonly connectorContextHint?: string
@@ -49,6 +52,7 @@ export class ThreadTurnQueue {
       ...(input.reasoning ? { reasoning: input.reasoning } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.diffReferences?.length ? { diffReferences: input.diffReferences } : {}),
+      ...(input.artifactSelections?.length ? { artifactSelections: input.artifactSelections } : {}),
       ...(input.recipientAgentIds?.length ? { recipientAgentIds: input.recipientAgentIds } : {}),
       ...(input.origin ? { origin: input.origin } : {}),
       ...(input.connectorContextHint ? { connectorContextHint: input.connectorContextHint } : {}),

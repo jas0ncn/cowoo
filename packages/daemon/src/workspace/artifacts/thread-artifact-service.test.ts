@@ -38,7 +38,7 @@ function publication(id: string, threadId: string, senderAgentId: string, conten
   })
 }
 
-it('preserves the baseline, tracks agent and local edits, and restores dismissed paths on recreation', async () => {
+it('preserves the baseline, tracks code + deliverables with latest-owner turns, and restores dismissed paths on recreation', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cowoo-thread-artifacts-'))
   const paths = resolveCowooPaths(join(root, 'data'))
   const db = new CowooDatabase(paths.dbFile)
@@ -60,17 +60,25 @@ it('preserves the baseline, tracks agent and local edits, and restores dismissed
     expect(db.db.prepare('SELECT version FROM schema_migrations WHERE version = 45').get()).toEqual(
       { version: 45 }
     )
+    expect(db.db.prepare('SELECT version FROM schema_migrations WHERE version = 51').get()).toEqual(
+      { version: 51 }
+    )
     await service.captureBaselineAsync(project, thread)
     expect(await service.get(project, thread)).toMatchObject({
       baselineReady: true,
       baselineFileCount: 1,
+      totalCount: 0,
+      deliverableCount: 0,
       totalDeliverables: 0,
       hasGitRepos: false
     })
 
     const touchedAt = Date.now() / 1000
     await utimes(baseline, touchedAt, touchedAt)
-    expect(await service.get(project, thread, true)).toMatchObject({ totalDeliverables: 0 })
+    expect(await service.get(project, thread, true)).toMatchObject({
+      totalCount: 0,
+      totalDeliverables: 0
+    })
 
     const first = await service.onTurnStart(project, thread, 'agent-a', 'turn-a')
     const second = await service.onTurnStart(project, thread, 'agent-b', 'turn-b')
@@ -84,27 +92,36 @@ it('preserves the baseline, tracks agent and local edits, and restores dismissed
       publication('public-a', thread.id, 'agent-a', 'Published report.md')
     ])
     const created = ThreadArtifactsResponseSchema.parse(await service.get(project, thread))
-    const artifactId = created.turns.find(({ turnKey }) => turnKey === 'turn-a')?.artifacts[0]?.id
-    expect(created).toMatchObject({ totalDeliverables: 1, hiddenNonDeliverableCount: 1 })
-    expect(created.turns.find(({ turnKey }) => turnKey === 'turn-a')?.artifacts[0]).toMatchObject({
+    const reportArtifact = created.artifacts.find(({ fileName }) => fileName === 'report.md')
+    const scriptArtifact = created.artifacts.find(({ fileName }) => fileName === 'script.py')
+    const artifactId = reportArtifact?.id
+    expect(created).toMatchObject({
+      totalCount: 2,
+      deliverableCount: 1,
+      codeCount: 1,
+      totalDeliverables: 1,
+      hiddenNonDeliverableCount: 0
+    })
+    expect(scriptArtifact).toMatchObject({ category: 'code', isDeliverable: false })
+    expect(reportArtifact).toMatchObject({
       createdByAgentId: 'agent-a',
       latestMessageId: 'public-a',
-      status: 'added'
+      status: 'added',
+      isDeliverable: true
     })
     await writeFile(join(folder, 'report.md'), 'Updated report from agent B')
     await service.onTurnFinish(second, [
       publication('public-b', thread.id, 'agent-b', 'Updated report.md')
     ])
     const updated = await service.get(project, thread)
-    expect(updated.turns.find(({ turnKey }) => turnKey === 'turn-a')).toMatchObject({
-      artifacts: [],
-      movedToLaterTurns: [{ artifactId, latestTurnKey: 'turn-b' }]
-    })
+    // Latest-owner dedup: turn-a has zero empty turns and zero movedToLaterTurns tombstones
+    expect(updated.turns.find(({ turnKey }) => turnKey === 'turn-a')).toBeUndefined()
     expect(updated.turns.find(({ turnKey }) => turnKey === 'turn-b')?.artifacts[0]).toMatchObject({
       id: artifactId,
       updatedByAgentId: 'agent-b',
       latestMessageId: 'public-b',
-      status: 'modified'
+      status: 'modified',
+      revisionCount: 2
     })
 
     events.length = 0
@@ -117,14 +134,14 @@ it('preserves the baseline, tracks agent and local edits, and restores dismissed
         expect(events).toContainEqual(
           expect.objectContaining({
             kind: 'thread_artifacts_updated',
+            totalCount: 3,
+            deliverableCount: 2,
             totalDeliverables: 2
           })
         ),
       { timeout: 1000, interval: 25 }
     )
-    expect(
-      (await service.get(project, thread)).turns.flatMap(({ artifacts }) => artifacts)
-    ).toContainEqual(
+    expect((await service.get(project, thread)).artifacts).toContainEqual(
       expect.objectContaining({
         fileName: 'existing.md',
         updatedByKind: 'local',
@@ -133,17 +150,18 @@ it('preserves the baseline, tracks agent and local edits, and restores dismissed
     )
     await unlink(join(folder, 'report.md'))
     const removed = await service.get(project, thread, true)
-    expect(removed.totalDeliverables).toBe(1)
-    expect(removed.turns.flatMap(({ artifacts }) => artifacts)).toContainEqual(
+    expect(removed.totalCount).toBe(2)
+    expect(removed.deliverableCount).toBe(1)
+    expect(removed.deletedCount).toBe(1)
+    expect(removed.categoryCounts.doc).toBe(1)
+    expect(removed.artifacts).toContainEqual(
       expect.objectContaining({ id: artifactId, status: 'deleted' })
     )
     expect(await service.dismiss(project, thread, artifactId!)).toBe(true)
-    expect(
-      (await service.get(project, thread)).turns.flatMap(({ artifacts }) => artifacts)
-    ).toHaveLength(1)
+    expect((await service.get(project, thread)).artifacts).toHaveLength(2)
     await writeFile(join(folder, 'report.md'), 'Restored file')
     const restored = await service.get(project, thread, true)
-    expect(restored.turns.flatMap(({ artifacts }) => artifacts)).toContainEqual(
+    expect(restored.artifacts).toContainEqual(
       expect.objectContaining({ id: artifactId, status: 'added' })
     )
     await expect(access(join(folder, '.git'))).rejects.toMatchObject({ code: 'ENOENT' })
@@ -152,7 +170,8 @@ it('preserves the baseline, tracks agent and local edits, and restores dismissed
       'thread_artifact_baselines',
       'thread_artifact_baseline_entries',
       'thread_artifacts',
-      'thread_artifact_events'
+      'thread_artifact_events',
+      'thread_artifact_revisions'
     ]) {
       expect(db.db.prepare(`SELECT count(*) AS count FROM ${table}`).get()).toEqual({ count: 0 })
     }
@@ -163,7 +182,7 @@ it('preserves the baseline, tracks agent and local edits, and restores dismissed
   }
 })
 
-it('collects only changed deliverables from a Git mount and tracks outer workspace files separately', async () => {
+it('collects all changed files (code + deliverables) from a Git mount and tracks outer workspace files separately', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cowoo-hybrid-artifacts-'))
   const paths = resolveCowooPaths(join(root, 'data'))
   const db = new CowooDatabase(paths.dbFile)
@@ -198,14 +217,35 @@ it('collects only changed deliverables from a Git mount and tracks outer workspa
     const response = await service.get(project, thread)
     expect(response).toMatchObject({
       hasGitRepos: true,
+      totalCount: 4,
+      deliverableCount: 3,
+      codeCount: 1,
       totalDeliverables: 3,
       hiddenNonDeliverableCount: 0
     })
-    expect(response.turns[0]?.artifacts).toEqual(
+    expect(response.artifacts).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ logicalPath: 'repository/tracked.md', status: 'modified' }),
-        expect.objectContaining({ logicalPath: 'repository/new.csv', status: 'added' }),
-        expect.objectContaining({ logicalPath: '__cowoo_workspace__/proposal.md', status: 'added' })
+        expect.objectContaining({
+          logicalPath: 'repository/tracked.md',
+          status: 'modified',
+          isDeliverable: true
+        }),
+        expect.objectContaining({
+          logicalPath: 'repository/new.csv',
+          status: 'added',
+          isDeliverable: true
+        }),
+        expect.objectContaining({
+          logicalPath: 'repository/code.ts',
+          status: 'added',
+          category: 'code',
+          isDeliverable: false
+        }),
+        expect.objectContaining({
+          logicalPath: '__cowoo_workspace__/proposal.md',
+          status: 'added',
+          isDeliverable: true
+        })
       ])
     )
   } finally {
@@ -250,6 +290,7 @@ it('keeps direct-chat ownership separate when a task shares the same files', asy
     ])
     expect(await service.get(project, task, true)).toMatchObject({ totalDeliverables: 1 })
     expect(await service.get(project, direct, true)).toMatchObject({
+      totalCount: 0,
       totalDeliverables: 0,
       hiddenNonDeliverableCount: 0,
       turns: []
@@ -261,6 +302,7 @@ it('keeps direct-chat ownership separate when a task shares the same files', asy
       publication('direct-publication', direct.id, agent.id, 'Created direct-report.md')
     ])
     expect(await service.get(project, direct, true)).toMatchObject({
+      totalCount: 1,
       totalDeliverables: 1,
       turns: [
         { artifacts: [{ fileName: 'direct-report.md', latestMessageId: 'direct-publication' }] }
@@ -279,9 +321,10 @@ it('keeps direct-chat ownership separate when a task shares the same files', asy
     await writeFile(join(folder, 'external-output.csv'), 'value\n1\n')
     const result = await service.get(project, direct, true)
     expect(result.totalDeliverables).toBe(2)
-    expect(
-      result.turns.flatMap(({ artifacts }) => artifacts.map(({ fileName }) => fileName)).toSorted()
-    ).toEqual(['direct-chart.svg', 'direct-report.md'])
+    expect(result.artifacts.map(({ fileName }) => fileName).toSorted()).toEqual([
+      'direct-chart.svg',
+      'direct-report.md'
+    ])
     expect(
       events.filter(
         (event) => event.kind === 'thread_artifacts_updated' && event.threadId === direct.id

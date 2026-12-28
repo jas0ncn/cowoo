@@ -1,3 +1,4 @@
+import { migrateArtifactStudio } from './migrate-artifact-studio.js'
 import { migrateMemory } from './migrate-memory.js'
 import { migrateWooPlans } from './migrate-woo-plans.js'
 import { migrateWooNames } from './migrate-woo-names.js'
@@ -49,7 +50,7 @@ function migrateMessageQuotes(db: DatabaseSync): void {
   })
 }
 
-export const LATEST_SCHEMA_VERSION = 65
+export const LATEST_SCHEMA_VERSION = 66
 
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)
@@ -159,4 +160,5 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateUserProfile(db)
   migrateUserProfileHistory(db)
   migrateWorkHabits(db)
+  migrateArtifactStudio(db)
 }

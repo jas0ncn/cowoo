@@ -1,4 +1,5 @@
 import {
+  ArtifactSelectionRefSchema,
   ThreadAgentOverridesSchema,
   ScreenCaptureContextSchema,
   displayStructuredAgentMentions,
@@ -82,6 +83,7 @@ export interface MessageRow {
   reply_to_message_id?: string | null
   quote_json?: string | null
   diff_refs_json?: string | null
+  artifact_selections_json?: string | null
   screen_context_json?: string | null
   origin_json?: string | null
   thread_origin_json?: string | null
@@ -211,8 +213,24 @@ function parseScreenContext(raw: string | null | undefined): Message['screenCont
   }
 }
 
+function parseArtifactSelections(raw: string | null | undefined): Message['artifactSelections'] {
+  if (!raw) return undefined
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return undefined
+    const valid = parsed
+      .map((item) => ArtifactSelectionRefSchema.safeParse(item))
+      .filter((item) => item.success)
+      .map((item) => item.data)
+    return valid.length > 0 ? valid : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function rowToMessage(row: MessageRow): Message {
   const screenContext = parseScreenContext(row.screen_context_json)
+  const artifactSelections = parseArtifactSelections(row.artifact_selections_json)
   const retry =
     row.status === 'error' && row.resume_retry_json ? JSON.parse(row.resume_retry_json) : null
   const recipientAgentIds = row.recipient_agent_ids_json
@@ -256,6 +274,7 @@ export function rowToMessage(row: MessageRow): Message {
     ...(row.reply_to_message_id && { replyToMessageId: row.reply_to_message_id }),
     ...(row.quote_json ? { quote: JSON.parse(row.quote_json) as Message['quote'] } : {}),
     ...(screenContext && { screenContext }),
+    ...(artifactSelections && { artifactSelections }),
     ...(row.diff_refs_json
       ? { diffReferences: JSON.parse(row.diff_refs_json) as Message['diffReferences'] }
       : {}),

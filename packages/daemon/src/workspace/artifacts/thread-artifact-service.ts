@@ -1,48 +1,32 @@
-import { lstat } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import {
-  classifyArtifactCategory,
-  isThreadArchived,
-  type DaemonWsEvent,
-  type Message,
-  type Project,
-  type Thread
+import type {
+  ArtifactRevisionsResponse,
+  DaemonWsEvent,
+  Message,
+  Project,
+  Thread
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
-import { getThreadById } from '../../chat/threads/thread-listing-sql.js'
 import type { CowooPaths } from '../../paths/cowoo-paths.js'
-import { isWithinRoot } from '../project-directory.js'
 import {
-  createArtifactFingerprinter,
-  fingerprintFile,
-  scanArtifacts,
-  type ArtifactFingerprint
-} from './thread-artifact-baseline.js'
-import { resolveArtifactRoots, type ArtifactRoots } from './thread-artifact-roots.js'
-import { ThreadArtifactStore } from './thread-artifact-store.js'
-import {
-  attributeArtifactChange,
   collectToolPaths,
   noteSharedTurnOverlap,
   type ArtifactTurn
 } from './artifact-turn-attribution.js'
+import {
+  createArtifactFingerprinter,
+  scanArtifacts,
+  type ArtifactFingerprint
+} from './thread-artifact-baseline.js'
+import { exportArtifactPngFile, restoreArtifactRevisionFile } from './thread-artifact-export.js'
+import { reconcileThreadArtifacts, type ActiveArtifactThread } from './thread-artifact-reconcile.js'
+import { ThreadArtifactRevisionStore } from './thread-artifact-revisions.js'
+import { resolveArtifactRoots } from './thread-artifact-roots.js'
+import { ThreadArtifactStore } from './thread-artifact-store.js'
 import { ThreadArtifactWatcher } from './thread-artifact-watcher.js'
 
-type Source = { project: Project; thread: Thread }
 type Scan = Awaited<ReturnType<typeof scanArtifacts>>
-
-interface ActiveThread extends Source {
-  readonly watcher: ThreadArtifactWatcher
-  readonly turns: Map<string, ArtifactTurn>
-  scope?: ArtifactRoots
-  limit?: Scan['truncateReason']
-  refreshedAt?: number
-  directTurnBaseline?: ReadonlyMap<string, ArtifactFingerprint>
-}
-
-function sameFile(a: ArtifactFingerprint | undefined, b: ArtifactFingerprint) {
-  return a?.mtimeMs === b.mtimeMs && a.sizeBytes === b.sizeBytes
-}
 
 function workspaceKey(project: Project, thread: Thread) {
   return JSON.stringify([
@@ -55,8 +39,9 @@ function workspaceKey(project: Project, thread: Thread) {
 
 export class ThreadArtifactService {
   private readonly store: ThreadArtifactStore
+  private readonly revisions: ThreadArtifactRevisionStore
   private readonly pending = new Map<string, Promise<unknown>>()
-  private readonly threads = new Map<string, ActiveThread>()
+  private readonly threads = new Map<string, ActiveArtifactThread>()
   private closed = false
 
   constructor(
@@ -65,15 +50,14 @@ export class ThreadArtifactService {
     private readonly broadcast: (event: DaemonWsEvent) => void
   ) {
     this.store = new ThreadArtifactStore(db)
+    this.revisions = new ThreadArtifactRevisionStore(db, paths)
   }
 
   captureBaselineAsync(project: Project, thread: Thread) {
     return this.enqueue(thread.id, async () => {
-      if (this.store.getBaseline(thread.id)) return
-      if (thread.directAgentId) return
+      if (this.store.getBaseline(thread.id) || thread.directAgentId) return
       const scope = await resolveArtifactRoots(this.paths, project, thread)
-      const scan = await scanArtifacts(scope)
-      await this.captureBaseline(thread, scan, true)
+      await this.captureBaseline(thread, await scanArtifacts(scope), true)
     })
   }
 
@@ -89,7 +73,7 @@ export class ThreadArtifactService {
         thread.id,
         Boolean(state.scope?.git.length),
         singleMount,
-        state.limit ?? (state.watcher.limited ? 'watcher_limit' : undefined),
+        state.limit === 'file_limit' ? 'file_limit' : undefined,
         thread.directAgentId
       )
     })
@@ -144,9 +128,13 @@ export class ThreadArtifactService {
     })
   }
 
-  humanSave(project: Project, thread: Thread, path: string) {
+  humanSave(project: Project, thread: Thread, path: string, previousContent?: string) {
     return this.enqueue(thread.id, async () => {
-      await this.reconcile(this.activate(project, thread), { humanPath: path })
+      const canonical = await realpath(path).catch(() => resolve(path))
+      await this.reconcile(this.activate(project, thread), {
+        humanPath: canonical,
+        previousContent
+      })
     })
   }
 
@@ -155,6 +143,76 @@ export class ThreadArtifactService {
       const dismissed = this.store.dismiss(thread.id, id, thread.directAgentId)
       if (dismissed) this.publish(this.activate(project, thread))
       return dismissed
+    })
+  }
+
+  listRevisions(
+    project: Project,
+    thread: Thread,
+    artifactId: string
+  ): Promise<ArtifactRevisionsResponse | null> {
+    return this.enqueue(thread.id, async () => {
+      this.activate(project, thread)
+      const artifact = this.store.getArtifactById(thread.id, artifactId, thread.directAgentId)
+      return artifact
+        ? {
+            artifactId: artifact.id,
+            logicalPath: artifact.logicalPath,
+            revisions: this.revisions.listRevisions(thread.id, artifact.id)
+          }
+        : null
+    })
+  }
+
+  readRevisionContent(project: Project, thread: Thread, artifactId: string, revId: string) {
+    return this.enqueue(thread.id, async () => {
+      this.activate(project, thread)
+      const artifact = this.store.getArtifactById(thread.id, artifactId, thread.directAgentId)
+      return artifact ? await this.revisions.readRevisionBlob(thread.id, artifact.id, revId) : null
+    })
+  }
+
+  restoreRevision(project: Project, thread: Thread, artifactId: string, revId: string) {
+    return this.enqueue(thread.id, async () => {
+      const state = this.activate(project, thread)
+      if (!state.scope) state.scope = await resolveArtifactRoots(this.paths, project, thread)
+      return await restoreArtifactRevisionFile({
+        project,
+        thread,
+        scope: state.scope,
+        artifactId,
+        revId,
+        store: this.store,
+        revisions: this.revisions,
+        broadcast: this.broadcast,
+        publish: () => this.publish(state)
+      })
+    })
+  }
+
+  exportImage(
+    project: Project,
+    thread: Thread,
+    pngBytes: Buffer,
+    rawFileName: string,
+    sourcePath?: string
+  ) {
+    return this.enqueue(thread.id, async () => {
+      const state = this.activate(project, thread)
+      state.scope = await resolveArtifactRoots(this.paths, project, thread)
+      return await exportArtifactPngFile({
+        thread,
+        scope: state.scope,
+        pngBytes,
+        rawFileName,
+        sourcePath,
+        store: this.store,
+        revisions: this.revisions,
+        reconcileHumanSave: async (canonicalDest) => {
+          await this.reconcile(state, { humanPath: canonicalDest })
+        },
+        publish: () => this.publish(state)
+      })
     })
   }
 
@@ -220,140 +278,48 @@ export class ThreadArtifactService {
       const beforeThread = fresh
         ? Math.max(file.birthtimeMs, file.mtimeMs) <= thread.createdAt
         : !file.private && file.mtimeMs <= thread.createdAt
-      if (beforeThread)
-        baseline.set(path, classifyArtifactCategory(path) ? await fingerprint(file) : file)
+      if (beforeThread) baseline.set(path, await fingerprint(file))
     }
     this.store.saveBaseline(thread.id, baseline, scan.truncateReason)
   }
 
-  private async reconcile(
-    state: ActiveThread,
-    {
-      humanPath,
-      reloadScope,
-      finishing
-    }: { humanPath?: string; reloadScope?: boolean; finishing?: boolean } = {}
+  private reconcile(
+    state: ActiveArtifactThread,
+    opts: {
+      humanPath?: string
+      previousContent?: string
+      reloadScope?: boolean
+      finishing?: boolean
+    } = {}
   ) {
-    // An agent may have provisioned a worktree since this turn started, without a renderer refresh.
-    if (finishing && state.thread.workspaceMode === 'worktree') {
-      const latest = getThreadById(this.db, state.thread.id)
-      if (latest) this.activate(state.project, latest)
-    }
-    if (isThreadArchived(state.thread) || !this.store.canTrack(state.thread.id)) {
-      state.watcher.close()
-      state.watcher.touch()
-      state.scope = await resolveArtifactRoots(this.paths, state.project, state.thread)
-      return
-    }
-    if (!state.scope || reloadScope)
-      state.scope = await resolveArtifactRoots(this.paths, state.project, state.thread)
-    const directAgentId = state.thread.directAgentId
-    const previous = new Map(
-      this.store.rows(state.thread.id, directAgentId).map((row) => [row.logicalPath, row])
-    )
-    const scanningWorkspace = !directAgentId || state.turns.size > 0
-    const scan = scanningWorkspace ? await scanArtifacts(state.scope) : undefined
-    if (this.closed || !this.store.canTrack(state.thread.id)) return
-    state.refreshedAt = Date.now()
-    if (scan) {
-      state.limit = scan.truncateReason
-      state.watcher.watch(scan)
-    }
-    if (scan && !directAgentId && !this.store.getBaseline(state.thread.id))
-      await this.captureBaseline(state.thread, scan, false)
-    const baseline = directAgentId
-      ? (state.directTurnBaseline ?? new Map<string, ArtifactFingerprint>())
-      : this.store.fingerprints(state.thread.id)
-    // A watcher or UI refresh can catch an intermediate index during a rebase.
-    const deferGit = state.turns.size > 0 && !finishing
-    const gitRoots = scan?.gitRoots ?? state.scope.git.map(({ scope }) => scope)
-    const changes: Parameters<ThreadArtifactStore['recordChanges']>[1][number][] = []
-    const fingerprint = createArtifactFingerprinter()
-    for (const [path, file] of scan?.files ?? []) {
-      const git = scan?.gitChanges.get(path)
-      if (git && deferGit && file.path !== humanPath) continue
-      const last = previous.get(path)
-      const actor = attributeArtifactChange(state, path, file.path, humanPath, git)
-      if (directAgentId) {
-        if (actor.kind !== 'agent' && !(last && actor.kind === 'human')) continue
-        if (sameFile(baseline.get(path), file)) continue
-      }
-      const prior = last ?? baseline.get(path)
-      if (last?.status !== 'deleted' && sameFile(prior, file)) continue
-      const scanned = classifyArtifactCategory(path) ? await fingerprint(file) : file
-      if (
-        prior?.contentHash &&
-        last?.status !== 'deleted' &&
-        prior.contentHash === scanned.contentHash
-      ) {
-        this.store.noteUnchangedContents(state.thread.id, path, file.mtimeMs, !last)
-        continue
-      }
-      changes.push({
-        path,
-        file: scanned,
-        status:
-          (last && last.status !== 'deleted') || baseline.has(path) || git?.kind === 'tracked'
-            ? 'modified'
-            : 'added',
-        actor
-      })
-    }
-    // A clean Git path or a truncated scan can omit a file that still exists.
-    for (const [path, last] of previous) {
-      if (scan?.files.has(path) || last.status === 'deleted') continue
-      const slash = path.indexOf('/')
-      const folder = state.scope.folders.find(({ prefix }) => prefix === path.slice(0, slash))
-      if (!folder) continue
-      const target = resolve(folder.path, path.slice(slash + 1))
-      if (!isWithinRoot(folder.path, target)) continue
-      const inGit = gitRoots.some((root) => isWithinRoot(root, target))
-      if (inGit && deferGit && target !== humanPath) continue
-      const info = await fingerprintFile(target, folder.path).catch(() => null)
-      const owner = attributeArtifactChange(
-        state,
-        path,
-        info?.path ?? target,
-        humanPath,
-        scan?.gitChanges.get(path) ?? (inGit ? 'clean' : undefined)
-      )
-      if (directAgentId && state.turns.size && owner.kind === 'local') continue
-      if (info) {
-        if (sameFile(last, info) || sameFile(state.directTurnBaseline?.get(path), info)) continue
-        const file: ArtifactFingerprint = last.category ? await fingerprint(info) : info
-        if (last.contentHash && last.contentHash === file.contentHash) {
-          this.store.noteUnchangedContents(state.thread.id, path, file.mtimeMs, false)
-          continue
-        }
-        changes.push({ path, file, status: 'modified', actor: owner })
-        continue
-      }
-      const missing = await lstat(target).then(
-        () => false,
-        (error: NodeJS.ErrnoException) => error.code === 'ENOENT'
-      )
-      if (missing)
-        changes.push({
-          path,
-          file: last,
-          status: 'deleted',
-          actor: owner
-        })
-    }
-    if (changes.length && !this.closed) {
-      this.store.recordChanges(state.thread, changes)
-      this.publish(state)
-    }
-    return scan
+    return reconcileThreadArtifacts({
+      db: this.db,
+      paths: this.paths,
+      store: this.store,
+      revisions: this.revisions,
+      state,
+      isClosed: () => this.closed,
+      activate: (p, t) => this.activate(p, t),
+      captureBaseline: (t, s, f) => this.captureBaseline(t, s, f),
+      publish: (s) => this.publish(s),
+      ...opts
+    })
   }
 
-  private publish(state: ActiveThread) {
+  private publish(state: ActiveArtifactThread) {
+    const totalCount = this.store.count(state.thread.id, state.thread.directAgentId)
+    const deliverableCount = this.store.deliverableCount(
+      state.thread.id,
+      state.thread.directAgentId
+    )
     this.broadcast({
       kind: 'thread_artifacts_updated',
       projectId: state.project.id,
       threadId: state.thread.id,
       hasGitRepos: Boolean(state.scope?.git.length),
-      totalDeliverables: this.store.count(state.thread.id, state.thread.directAgentId),
+      totalCount,
+      deliverableCount,
+      totalDeliverables: deliverableCount,
       updatedAt: Date.now()
     })
   }

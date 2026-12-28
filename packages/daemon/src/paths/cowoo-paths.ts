@@ -73,3 +73,7 @@ export function userProfileDir(paths: CowooPaths): string {
 export function wooPrivateDir(paths: CowooPaths): string {
   return join(paths.rootDir, 'woo')
 }
+
+export function threadArtifactRevisionsDir(paths: CowooPaths, threadId: string): string {
+  return join(paths.threadsDir, threadId, 'artifact-revisions')
+}
