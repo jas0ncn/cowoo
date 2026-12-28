@@ -1,7 +1,7 @@
 import { ARTIFACTS_DRAWER_ID } from '@/components/artifacts/FloatingArtifactsDrawer'
 import { useHasGitWorkspace, useThreadArtifactsStore } from '@/state/thread-artifacts-store'
 import { normalizeBrowserUrl } from '@cowoo/shared'
-import { ArrowRight, FileDiff, FolderTree, Globe, Layers3, UserRoundPlus } from 'lucide-react'
+import { ArrowRight, FileDiff, FolderTree, Globe, Layers3 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FLOATING_FILE_TREE_ID } from '@/components/files/FloatingFileTree'
@@ -45,7 +45,9 @@ export function WorkspaceToolsHome({
   )
   const hasGit = useHasGitWorkspace(projectId, threadId)
   const artifacts = useThreadArtifactsStore((s) => (threadId ? s[threadId]?.badge : undefined))
-  const { openBrowserTab, openCreateAgent, setSidebarDrawer } = useUiShellStore.getState()
+  const { openBrowserTab, setSidebarDrawer } = useUiShellStore.getState()
+  const showArtifacts = artifactsPending || Boolean(threadId)
+  const cardCount = 1 + Number(showArtifacts) + Number(hasGit)
   const [urlInput, setUrlInput] = useState('')
   const [urlError, setUrlError] = useState(false)
   const actionClass =
@@ -141,11 +143,7 @@ export function WorkspaceToolsHome({
       <div
         className={cn(
           'grid gap-2',
-          hasGit && !isDirectChat
-            ? 'grid-cols-2'
-            : isDirectChat && !hasGit
-              ? 'grid-cols-2'
-              : 'grid-cols-3'
+          cardCount >= 3 ? 'grid-cols-3' : cardCount === 2 ? 'grid-cols-2' : 'grid-cols-1'
         )}
       >
         {artifactsPending ? (
@@ -170,17 +168,6 @@ export function WorkspaceToolsHome({
           <FolderTree />
           {t('files.homeEntry', 'Files')}
         </Button>
-        {!isDirectChat && (
-          <Button
-            className={actionClass}
-            variant="ghost"
-            disabled={!projectId}
-            onClick={() => projectId && openCreateAgent(projectId)}
-          >
-            <UserRoundPlus />
-            {t('sidebar.addAgent')}
-          </Button>
-        )}
       </div>
       {isDirectChat && projectId && directAgentId ? (
         <DirectChatThreadsSection projectId={projectId} directAgentId={directAgentId} />

@@ -3,6 +3,7 @@ import { memo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MarkdownComment } from '@/state/markdown-comments'
 import { MarkdownCommentChips } from './MarkdownCommentChips'
+import { MessageArtifactSelectionChips } from './MessageArtifactSelectionChips'
 import { MessageDiffRefCards } from './MessageDiffRefCards'
 import { MessageQuoteCard } from './MessageQuoteCard'
 import { MessageScreenContextChip } from './MessageScreenContextChip'
@@ -34,6 +35,7 @@ export const UserMessageBubble = memo(function UserMessageBubble({
     message.steerStatus ||
     message.quote ||
     (workspace && (message.diffReferences?.length ?? 0) > 0) ||
+    (workspace && (message.artifactSelections?.length ?? 0) > 0) ||
     (workspace && userMarkdown.comments.length > 0) ||
     userMarkdown.text
   )
@@ -80,6 +82,10 @@ export const UserMessageBubble = memo(function UserMessageBubble({
           {workspace && (
             <>
               <MessageDiffRefCards {...workspace} refs={message.diffReferences ?? []} />
+              <MessageArtifactSelectionChips
+                {...workspace}
+                selections={message.artifactSelections ?? []}
+              />
               <MarkdownCommentChips comments={userMarkdown.comments} workspace={workspace} />
             </>
           )}

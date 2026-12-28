@@ -9,6 +9,7 @@ import {
   graphicBaseName,
   svgBlob
 } from './artifact-svg-export'
+import { ChartRegionRefineShell } from '../studio/chart/ChartRegionRefineShell'
 import { inspectSvg } from './svg-inspector'
 import { useSvgImage } from './use-svg-image'
 
@@ -42,6 +43,8 @@ export default function FileSvgPreview(props: ArtifactPreviewProps) {
 function SvgGraphic({
   content,
   name,
+  tab,
+  logicalPath,
   onSwitchToSource,
   viewStateRef,
   inspection
@@ -87,22 +90,29 @@ function SvgGraphic({
           )}
         </ArtifactNoticeBar>
       )}
-      <ArtifactViewport
-        size={size}
-        defaultSurface="checker"
-        viewStateRef={viewStateRef}
-        onExportSvg={() => downloadArtifact(result.blob, `${baseName}.svg`)}
-        onExportPng={(surface) => exportImageAsPng2x(result.image, size, surface, baseName)}
+      <ChartRegionRefineShell
+        tab={tab}
+        logicalPath={logicalPath}
+        width={size.width}
+        height={size.height}
       >
-        <img
-          src={result.url}
-          width={size.width}
-          height={size.height}
-          alt={name}
-          draggable={false}
-          className="block h-full w-full"
-        />
-      </ArtifactViewport>
+        <ArtifactViewport
+          size={size}
+          defaultSurface="checker"
+          viewStateRef={viewStateRef}
+          onExportSvg={() => downloadArtifact(result.blob, `${baseName}.svg`)}
+          onExportPng={(surface) => exportImageAsPng2x(result.image, size, surface, baseName)}
+        >
+          <img
+            src={result.url}
+            width={size.width}
+            height={size.height}
+            alt={name}
+            draggable={false}
+            className="block h-full w-full"
+          />
+        </ArtifactViewport>
+      </ChartRegionRefineShell>
     </div>
   )
 }

@@ -79,3 +79,14 @@ it('uses the same capped count badge for Git Changes and Artifacts cards', () =>
   expect(badges[0]).toContain('py-0.5')
   expect(badges[0]).toContain('leading-none')
 })
+
+it('omits the add-agent card and adapts grid columns to the rendered card count', () => {
+  vi.stubGlobal('window', {})
+  const gitHtml = renderWorkspaceTools('git')
+  expect(gitHtml).not.toContain('sidebar.addAgent')
+  expect(gitHtml).toContain('grid gap-2 grid-cols-3')
+
+  const localHtml = renderWorkspaceTools('local')
+  expect(localHtml).not.toContain('sidebar.addAgent')
+  expect(localHtml).toContain('grid gap-2 grid-cols-2')
+})

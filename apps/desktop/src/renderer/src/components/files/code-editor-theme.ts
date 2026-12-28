@@ -34,14 +34,19 @@ export const editorTheme = EditorView.theme({
   }
 })
 
-export const setLinkedLine = StateEffect.define<number | null>()
+export const setLinkedLine = StateEffect.define<number | readonly number[] | null>()
 const linkedLine = Decoration.line({ class: 'cm-linked-line' })
 export const linkedLineHighlight = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(highlight, transaction) {
     const effect = transaction.effects.find((item) => item.is(setLinkedLine))
     if (!effect) return highlight.map(transaction.changes)
-    return effect.value == null ? Decoration.none : Decoration.set(linkedLine.range(effect.value))
+    if (effect.value == null) return Decoration.none
+    const positions = Array.isArray(effect.value) ? effect.value : [effect.value]
+    return Decoration.set(
+      positions.map((pos) => linkedLine.range(pos)),
+      true
+    )
   },
   provide: (field) => EditorView.decorations.from(field)
 })

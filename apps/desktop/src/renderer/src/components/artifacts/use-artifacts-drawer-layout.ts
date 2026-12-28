@@ -1,54 +1,38 @@
 import { canDismissOnEscape } from '@/components/ui/dialog-dismissal'
+import {
+  computeWorkspaceDrawerLayout,
+  useWorkspaceDrawerWidth
+} from '@/components/ui/workspace-drawer-layout'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
 const pinnedKey = 'cowoo.artifactsDrawer.pinned'
-const widthKey = 'cowoo.artifactsDrawer.width'
 
 export function computeArtifactsDrawerLayout(asideWidth: number | null, preferred: number) {
-  const canPin = asideWidth === null || asideWidth >= 560
-  const limit = asideWidth === null ? 440 : asideWidth - (canPin ? 280 : 16)
-  return { canPin, width: Math.max(260, Math.min(440, limit, preferred)) }
+  const { canPin, effectiveWidth } = computeWorkspaceDrawerLayout(asideWidth, true, preferred)
+  return { canPin, width: effectiveWidth }
 }
 
 export function useArtifactsDrawerLayout(open: boolean) {
   const drawer = useRef<HTMLElement>(null)
-  const [preferred, setPreferred] = useState(() => Number(localStorage.getItem(widthKey)) || 348)
   const [wantsPin, setWantsPin] = useState(() => localStorage.getItem(pinnedKey) === 'true')
-  const [asideWidth, setAsideWidth] = useState<number | null>(null)
-  const { canPin, width } = computeArtifactsDrawerLayout(asideWidth, preferred)
-  useLayoutEffect(() => {
-    if (!open) return
-    const aside = drawer.current?.closest('aside')
-    if (!aside) return
-    const update = () => setAsideWidth(aside.clientWidth)
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(aside)
-    return () => observer.disconnect()
-  }, [open])
-  useLayoutEffect(() => {
-    const aside = drawer.current?.closest('aside')
-    if (!open || !aside) return
-    aside.style.setProperty('--artifacts-drawer-width', width + 'px')
-    return () => {
-      aside.style.removeProperty('--artifacts-drawer-width')
-    }
-  }, [open, width])
+  const { canPin, effectivePinned, effectiveWidth, resize } = useWorkspaceDrawerWidth(
+    open,
+    drawer,
+    wantsPin
+  )
   return {
     drawer,
-    width,
+    width: effectiveWidth,
     canPin,
-    pinned: wantsPin && canPin,
+    pinned: effectivePinned,
     togglePin() {
-      setWantsPin(!wantsPin)
-      localStorage.setItem(pinnedKey, String(!wantsPin))
+      if (!canPin && !wantsPin) return
+      const next = !wantsPin
+      setWantsPin(next)
+      localStorage.setItem(pinnedKey, String(next))
     },
-    resize(requested: number) {
-      const next = computeArtifactsDrawerLayout(asideWidth, requested).width
-      setPreferred(next)
-      localStorage.setItem(widthKey, String(next))
-    }
+    resize
   }
 }
 

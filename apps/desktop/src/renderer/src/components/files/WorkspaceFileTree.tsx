@@ -94,7 +94,7 @@ const FileTreeRow = memo(function FileTreeRow({
           aria-expanded={entry.directory ? expanded : undefined}
           aria-current={selected === entry.path || undefined}
           title={name}
-          className="grid h-7 w-full grid-cols-[0.75rem_0.875rem_minmax(0,1fr)] items-center gap-1 rounded-md px-1.5 text-left text-xs hover:bg-accent data-[state=open]:bg-accent aria-[current=true]:bg-accent aria-[current=true]:font-medium"
+          className="grid h-7 w-full grid-cols-[0.75rem_0.875rem_minmax(0,1fr)] items-center gap-1 rounded-md px-1.5 text-left text-xs transition-colors hover:bg-accent/70 data-[state=open]:bg-accent/70 aria-[current=true]:bg-accent aria-[current=true]:font-medium"
           onClick={(event) =>
             entry.directory
               ? setExpanded(!expanded)
@@ -111,9 +111,12 @@ const FileTreeRow = memo(function FileTreeRow({
           {entry.directory && (
             <>
               <ChevronRight
-                className={`size-3 shrink-0 motion-safe:transition-transform ${expanded ? 'rotate-90' : ''}`}
+                className={cn(
+                  'size-3 shrink-0 text-muted-foreground motion-safe:transition-transform',
+                  expanded && 'rotate-90'
+                )}
               />
-              <Folder className="size-3.5 shrink-0" />
+              <Folder className="size-3.5 shrink-0 text-muted-foreground" />
             </>
           )}
           <span className={cn('truncate', filesOnly ? 'col-span-2 col-start-2' : 'col-start-3')}>
@@ -123,7 +126,7 @@ const FileTreeRow = memo(function FileTreeRow({
       </FileTreeRowContextMenu>
       {entry.directory && (
         <FoldContent open={expanded}>
-          <div className="ml-2 border-l border-border pl-1">
+          <div className="ml-2 border-l border-border/80 pl-1.5">
             <WorkspaceFileTree
               projectId={projectId}
               threadId={threadId}

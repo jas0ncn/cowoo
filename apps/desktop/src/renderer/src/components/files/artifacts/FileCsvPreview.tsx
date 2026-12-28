@@ -1,21 +1,25 @@
-import { PanelTop, RotateCcw } from 'lucide-react'
+import { isThreadArchived, type TableRangeSelection } from '@cowoo/shared'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useWorkspaceStore } from '@/state/workspace-store'
 import type { ArtifactPreviewProps } from '../file-preview-registry'
+import { serializeUpdatedCsvCell } from '../studio/table/csv-serializer'
+import { CsvSelectionActionBar } from '../studio/table/CsvSelectionActionBar'
+import { useCsvRevisionDiff } from '../studio/table/use-csv-revision-diff'
+import { useCsvSelection } from '../studio/table/use-csv-selection'
 import { useDebouncedValue } from '../use-debounced-value'
-import { ArtifactCopyButton } from './ArtifactCopyButton'
 import { ArtifactCsvTable, csvCellId, type CsvCell, type CsvSort } from './ArtifactCsvTable'
-import { ArtifactIconButton } from './ArtifactIconButton'
-import { ArtifactSearchInput } from './ArtifactSearchInput'
-import { ArtifactNoticeBar, ArtifactStatusCard } from './ArtifactStatusCard'
+import { ArtifactStatusCard } from './ArtifactStatusCard'
+import { CsvPreviewToolbar } from './CsvPreviewToolbar'
 import { sourceDiagnostic } from './artifact-diagnostic'
-import { compareCsvCells, MAX_CSV_COLUMNS, parseCsv } from './csv-parser'
+import { compareCsvCells, parseCsv } from './csv-parser'
 import { useArtifactCopy } from './use-artifact-copy'
 
 export default function FileCsvPreview(props: ArtifactPreviewProps) {
   const { t } = useTranslation()
   const { content, kind, onSwitchToSource } = props
-  const table = useMemo(() => parseCsv(content, kind === 'tsv' ? '\t' : ','), [content, kind])
+  const delimiter = kind === 'tsv' ? '\t' : ','
+  const table = useMemo(() => parseCsv(content, delimiter), [content, delimiter])
   if (!table.ok) {
     return (
       <ArtifactStatusCard
@@ -33,31 +37,60 @@ export default function FileCsvPreview(props: ArtifactPreviewProps) {
       />
     )
   }
-  return <CsvViewer {...props} table={table} />
+  return <CsvViewer {...props} delimiter={delimiter} table={table} />
 }
 
 function CsvViewer({
   table,
+  delimiter,
+  tab,
+  logicalPath,
+  comparingRev,
+  artifactId,
   searchInputRef,
+  onContentChange,
   onSwitchToSource
 }: ArtifactPreviewProps & {
+  delimiter: ',' | '\t'
   table: Extract<ReturnType<typeof parseCsv>, { ok: true }>
 }) {
   const { t } = useTranslation()
+  const archived = useWorkspaceStore((s) =>
+    tab?.threadId
+      ? isThreadArchived(
+          s.threadsByProject[tab.projectId]?.find((item) => item.id === tab.threadId)
+        )
+      : false
+  )
   const { rows, widths, totalCols, raggedRowCount } = table
   const [query, setQuery] = useState('')
   const term = useDebouncedValue(query.toLocaleLowerCase(), 150)
   const [hasHeader, setHasHeader] = useState(true)
   const [sort, setSort] = useState<CsvSort>()
   const [selected, setSelected] = useState<CsvCell>()
-  const [truncatedDismissed, setTruncatedDismissed] = useState(false)
-  const [raggedDismissed, setRaggedDismissed] = useState(false)
+  const [refineRef, setRefineRef] = useState<TableRangeSelection | null>(null)
   const { copied, copy } = useArtifactCopy()
+
   const headers = widths.map(
     (_, column) =>
       (hasHeader ? rows[0]?.[column] : '') ||
       t('artifactPreview.column', 'Col {{column}}', { column: column + 1 })
   )
+  const sel = useCsvSelection({
+    tab,
+    logicalPath: logicalPath ?? tab?.path ?? '',
+    rows,
+    headers,
+    hasHeader
+  })
+  const diffMap = useCsvRevisionDiff({
+    threadId: tab?.threadId,
+    artifactId,
+    comparingRev,
+    delimiter,
+    rows
+  })
+
   const visible = useMemo(() => {
     const indices: number[] = []
     for (let row = Number(hasHeader); row < rows.length; row++) {
@@ -74,88 +107,62 @@ function CsvViewer({
       )
     return indices
   }, [rows, hasHeader, sort, term])
-  const totalRows = rows.length - Number(hasHeader)
+
   const selectedValue = selected ? (rows[selected.row]?.[selected.column] ?? '') : ''
   const selectedId = selected ? csvCellId(selected.row, selected.column) : ''
   const copySelected = () => void copy(selectedId, selectedValue)
-  const stats = { rows: totalRows, cols: totalCols, visible: visible.length }
+
+  function handleEditCell(rowIdx: number, colIdx: number, value: string) {
+    if (archived || !onContentChange) return
+    const next = serializeUpdatedCsvCell(rows, rowIdx, colIdx, value, delimiter)
+    if (next !== null) onContentChange(next)
+  }
+
   return (
-    <div className="@container flex h-full min-h-0 min-w-0 flex-col">
-      <div className="flex h-[34px] shrink-0 items-center gap-1 bg-muted/70 px-1.5">
-        <ArtifactSearchInput
-          inputRef={searchInputRef}
-          label={t('artifactPreview.searchTable', 'Filter rows')}
-          value={query}
-          onChange={setQuery}
-        />
-        <ArtifactIconButton
-          label={t('artifactPreview.headerRow', 'Header row')}
-          aria-pressed={hasHeader}
-          className={hasHeader ? 'bg-accent text-accent-foreground' : undefined}
-          onClick={() => {
-            setHasHeader(!hasHeader)
-            setSort(undefined)
-            setSelected(undefined)
-          }}
-        >
-          <PanelTop />
-        </ArtifactIconButton>
-        {sort && (
-          <ArtifactIconButton
-            label={t('artifactPreview.resetSort', 'Reset sort')}
-            onClick={() => setSort(undefined)}
-          >
-            <RotateCcw />
-          </ArtifactIconButton>
-        )}
-        <span
-          aria-live="polite"
-          className="ml-auto truncate text-[11px] text-muted-foreground tabular-nums"
-        >
-          {term ? (
-            t('artifactPreview.filteredRows', '{{visible}} / {{rows}} rows', stats)
-          ) : (
-            <>
-              <span className="hidden @min-[420px]:inline">
-                {t('artifactPreview.rowsCols', '{{rows}} rows · {{cols}} cols', stats)}
-              </span>
-              <span className="@min-[420px]:hidden">
-                {totalRows}×{totalCols}
-              </span>
-            </>
-          )}
-        </span>
-      </div>
-      {totalCols > MAX_CSV_COLUMNS && !truncatedDismissed && (
-        <ArtifactNoticeBar
-          warning
-          onDismiss={() => setTruncatedDismissed(true)}
-          onSwitchToSource={onSwitchToSource}
-        >
-          {t(
-            'artifactPreview.columnLimit',
-            'Showing first {{limit}} of {{cols}} columns for performance.',
-            { limit: MAX_CSV_COLUMNS, cols: totalCols }
-          )}
-        </ArtifactNoticeBar>
-      )}
-      {raggedRowCount > 0 && !raggedDismissed && (
-        <ArtifactNoticeBar warning onDismiss={() => setRaggedDismissed(true)}>
-          {t('artifactPreview.raggedRows', 'Inconsistent column count detected in {{rows}} rows.', {
-            rows: raggedRowCount
-          })}
-        </ArtifactNoticeBar>
-      )}
+    <div className="@container relative flex h-full min-h-0 min-w-0 flex-col">
+      <CsvPreviewToolbar
+        searchInputRef={searchInputRef}
+        query={query}
+        term={term}
+        hasHeader={hasHeader}
+        hasSort={Boolean(sort)}
+        stats={{ rows: rows.length - Number(hasHeader), cols: totalCols, visible: visible.length }}
+        raggedRowCount={raggedRowCount}
+        onQuery={setQuery}
+        onToggleHeader={() => {
+          setHasHeader(!hasHeader)
+          setSort(undefined)
+          setSelected(undefined)
+          sel.setRange(null)
+        }}
+        onResetSort={() => setSort(undefined)}
+        onSwitchToSource={onSwitchToSource}
+      />
       <ArtifactCsvTable
         headers={headers}
         widths={widths}
         rows={rows}
         visible={visible}
         selected={selected}
+        range={sel.range}
+        diffMap={diffMap}
         sort={sort}
         hasHeader={hasHeader}
         copied={copied}
-        onSelect={setSelected}
+        editable={!archived && Boolean(onContentChange)}
+        onSelect={(cell, extend) => {
+          setSelected(cell)
+          sel.selectCell(cell.row, cell.column, Boolean(extend))
+        }}
+        onSelectColumn={(col) => {
+          setSelected({ row: Number(hasHeader), column: col })
+          sel.selectColumn(col)
+        }}
+        onSelectRow={(row) => {
+          setSelected({ row, column: 0 })
+          sel.selectRow(row)
+        }}
+        onEditCell={handleEditCell}
         onSort={(column) =>
           setSort(
             sort?.column !== column
@@ -178,23 +185,21 @@ function CsvViewer({
           copySelected()
         }}
       />
-      {selected && (
-        <div className="flex min-h-7 shrink-0 items-center gap-2 bg-muted/70 px-2 text-xs">
-          <span className="max-w-[35%] shrink-0 truncate text-muted-foreground">
-            {t('artifactPreview.cellPosition', 'R{{row}} · {{column}}', {
-              row: selected.row + (hasHeader ? 0 : 1),
-              column: headers[selected.column]
-            })}
-          </span>
-          <span className="max-h-20 min-w-0 flex-1 select-text overflow-auto whitespace-pre-wrap break-all font-mono">
-            {selectedValue}
-          </span>
-          <ArtifactCopyButton
-            label={t('artifactPreview.copyValue', 'Copy value')}
-            copied={copied === selectedId}
-            onCopy={copySelected}
-          />
-        </div>
+      {sel.range && (
+        <CsvSelectionActionBar
+          tab={tab}
+          copied={copied === selectedId}
+          archived={archived}
+          refineRef={refineRef}
+          buildSelectionRef={sel.buildSelectionRef}
+          onCopy={copySelected}
+          onClear={() => {
+            sel.setRange(null)
+            setSelected(undefined)
+            setRefineRef(null)
+          }}
+          onRefineChange={setRefineRef}
+        />
       )}
     </div>
   )

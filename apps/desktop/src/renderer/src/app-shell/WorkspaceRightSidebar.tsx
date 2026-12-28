@@ -69,7 +69,7 @@ export function WorkspaceRightSidebar() {
       className="relative min-w-0 opacity-0 data-[open=false]:overflow-clip transition-[width,opacity] duration-200 ease-out data-[resizing=true]:transition-none data-[open=true]:opacity-100 motion-reduce:transition-none"
     >
       <Tabs.Root value={active} onValueChange={select} className="flex h-full w-full flex-col">
-        <div className="titlebar-drag flex items-center gap-1 px-1.5">
+        <div className="titlebar-drag flex items-center gap-1 px-2">
           <Tabs.List
             aria-label={t('sidebar.tools')}
             className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [app-region:drag] [scrollbar-width:none]"
@@ -95,34 +95,36 @@ export function WorkspaceRightSidebar() {
               />
             ))}
           </Tabs.List>
-          <WorkspaceSidebarDrawers
-            scope={scope}
-            projectId={projectId}
-            threadId={threadId}
-            directAgentId={directAgentId}
-            activeTab={current}
-            artifactsOpen={artifactsOpen}
-            artifactsPending={artifactsPending}
-            hasGit={hasGit}
-            changesOpen={changesOpen}
-            fileTreeOpen={fileTreeOpen}
-            onChangesChange={handleChangesChange}
-            onFilesChange={handleFileTreeChange}
-            changesOpener={changesOpener}
-            fileTreeOpener={fileTreeOpener}
-          />
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="titlebar-no-drag"
-            aria-label={t('sidebar.collapseRight')}
-            title={t('sidebar.collapseRight')}
-            aria-expanded={open}
-            aria-controls="workspace-right-sidebar"
-            onClick={() => useUiShellStore.getState().toggleRightSidebar()}
-          >
-            <PanelRightClose />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <WorkspaceSidebarDrawers
+              scope={scope}
+              projectId={projectId}
+              threadId={threadId}
+              directAgentId={directAgentId}
+              activeTab={current}
+              artifactsOpen={artifactsOpen}
+              artifactsPending={artifactsPending}
+              hasGit={hasGit}
+              changesOpen={changesOpen}
+              fileTreeOpen={fileTreeOpen}
+              onChangesChange={handleChangesChange}
+              onFilesChange={handleFileTreeChange}
+              changesOpener={changesOpener}
+              fileTreeOpener={fileTreeOpener}
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="titlebar-no-drag"
+              aria-label={t('sidebar.collapseRight')}
+              title={t('sidebar.collapseRight')}
+              aria-expanded={open}
+              aria-controls="workspace-right-sidebar"
+              onClick={() => useUiShellStore.getState().toggleRightSidebar()}
+            >
+              <PanelRightClose className="size-3.5" />
+            </Button>
+          </div>
         </div>
         <Tabs.Content
           value="home"

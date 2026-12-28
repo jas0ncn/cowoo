@@ -17,9 +17,7 @@ export function FileLiveReloadNotice({
   const [notice, setNotice] = useState(0)
   const latest = useThreadArtifactsStore((s) =>
     workspace.threadId
-      ? s[workspace.threadId]?.data?.turns
-          .flatMap(({ artifacts }) => artifacts)
-          .find(({ logicalPath }) => logicalPath === path)
+      ? s[workspace.threadId]?.data?.artifacts.find(({ logicalPath }) => logicalPath === path)
       : undefined
   )
   const actor = useWorkspaceStore(

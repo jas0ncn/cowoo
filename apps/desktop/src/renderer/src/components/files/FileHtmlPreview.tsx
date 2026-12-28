@@ -1,12 +1,18 @@
+import { isThreadArchived, type ArtifactSelectionRef } from '@cowoo/shared'
 import { AlertCircle, ArrowUpRight, X } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useBrowserStore } from '@/state/browser-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
+import { useWorkspaceStore } from '@/state/workspace-store'
 import { isDesktopHtmlBrowserAvailable } from './html-browser-labels'
 import { parseHtmlPreviewMessage, prepareHtmlPreviewDocument } from './html-preview-document'
 import { messageLinkTarget } from './message-link-target'
+import { StudioInlineAskCard } from './studio/StudioInlineAskCard'
+import { StudioSelectionFloatingBar } from './studio/StudioSelectionFloatingBar'
+import { dispatchStudioSelection } from './studio/studio-dispatch'
+import { useHtmlElementPicker } from './studio/html/use-html-element-picker'
 import { useOpenHtmlInBrowser } from './use-open-html-in-browser'
 import type { BrowserWorkspace } from './use-workspace-file-request'
 
@@ -19,7 +25,10 @@ export const FileHtmlPreview = memo(function FileHtmlPreview({
   workspace,
   displayPath,
   localPath,
-  dirty
+  dirty,
+  initialPickMode = false,
+  focusSelection,
+  focusSelectionSeq
 }: {
   html: string
   filePath: string
@@ -27,15 +36,37 @@ export const FileHtmlPreview = memo(function FileHtmlPreview({
   displayPath: string
   localPath?: string
   dirty?: boolean
+  initialPickMode?: boolean
+  focusSelection?: ArtifactSelectionRef
+  focusSelectionSeq?: number
 }) {
   const { t } = useTranslation()
   const openHtmlInBrowser = useOpenHtmlInBrowser()
+  const archived = useWorkspaceStore((s) =>
+    workspace.threadId
+      ? isThreadArchived(
+          s.threadsByProject[workspace.projectId]?.find((item) => item.id === workspace.threadId)
+        )
+      : false
+  )
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const lastLinkAtRef = useRef(0)
   const [channelToken] = useState(() => crypto.randomUUID())
   const [sandboxLimited, setSandboxLimited] = useState(false)
   const [noticeDismissed, setNoticeDismissed] = useState(false)
+  const [asking, setAsking] = useState(false)
   const canOpenInBrowser = isDesktopHtmlBrowserAvailable()
+
+  const picker = useHtmlElementPicker({
+    iframeRef,
+    channelToken,
+    filePath,
+    initialPickMode: initialPickMode && !archived,
+    focusSelection,
+    focusSelectionSeq
+  })
+  const pickerRef = useRef(picker)
+  pickerRef.current = picker
 
   const srcDoc = useMemo(() => prepareHtmlPreviewDocument(html, channelToken), [html, channelToken])
 
@@ -46,6 +77,10 @@ export const FileHtmlPreview = memo(function FileHtmlPreview({
       if (!msg) return
       if (msg.type === 'sandbox-limited') {
         setSandboxLimited(true)
+        return
+      }
+      if (msg.type === 'element-picked') {
+        pickerRef.current.handlePickedMessage(msg)
         return
       }
       const now = Date.now()
@@ -76,7 +111,21 @@ export const FileHtmlPreview = memo(function FileHtmlPreview({
   }, [channelToken, filePath, workspace.projectId, workspace.threadId])
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col">
+    <div className="relative flex h-full min-h-0 w-full flex-col">
+      {!archived && (
+        <div className="flex shrink-0 items-center justify-end border-b border-border/60 bg-muted/30 px-2.5 py-1 text-xs">
+          <Button
+            type="button"
+            size="xs"
+            data-html-pick-toggle
+            variant={picker.pickMode ? 'secondary' : 'ghost'}
+            aria-pressed={picker.pickMode}
+            onClick={() => picker.setPickMode((prev) => !prev)}
+          >
+            {t('studio.pickElement')}
+          </Button>
+        </div>
+      )}
       {sandboxLimited && !noticeDismissed && (
         <div
           role="status"
@@ -125,8 +174,45 @@ export const FileHtmlPreview = memo(function FileHtmlPreview({
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         srcDoc={srcDoc}
+        onLoad={picker.syncPickModeOnLoad}
         className="min-h-0 w-full flex-1 border-0 bg-white"
       />
+      {picker.picked && !archived && (
+        <div className="pointer-events-none absolute inset-x-4 bottom-3 z-30 flex justify-center">
+          {asking ? (
+            <StudioInlineAskCard
+              projectId={workspace.projectId}
+              threadId={workspace.threadId}
+              selections={[{ ref: picker.picked }]}
+              onClose={() => setAsking(false)}
+              onSent={() => {
+                setAsking(false)
+                picker.setPicked(null)
+              }}
+            />
+          ) : (
+            <StudioSelectionFloatingBar
+              onAsk={() => setAsking(true)}
+              onAddToComposer={() => {
+                if (!picker.picked) return
+                void dispatchStudioSelection({
+                  mode: 'composer',
+                  projectId: workspace.projectId,
+                  threadId: workspace.threadId,
+                  selection: { ref: picker.picked },
+                  instruction: ''
+                }).then((res) => {
+                  if (res.ok) picker.setPicked(null)
+                })
+              }}
+              onClear={() => {
+                setAsking(false)
+                picker.setPicked(null)
+              }}
+            />
+          )}
+        </div>
+      )}
     </div>
   )
 })

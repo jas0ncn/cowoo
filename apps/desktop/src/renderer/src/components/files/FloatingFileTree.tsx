@@ -1,4 +1,6 @@
 import { canDismissOnEscape } from '@/components/ui/dialog-dismissal'
+import { useWorkspaceDrawerWidth } from '@/components/ui/workspace-drawer-layout'
+import { WorkspaceDrawerResizeHandle } from '@/components/ui/workspace-drawer-resize-handle'
 import { FolderTree, Pin, PinOff } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -29,23 +31,20 @@ export function FloatingFileTree({
 }: FloatingFileTreeProps) {
   const { t } = useTranslation()
   const [pinned, setPinned] = useState(() => localStorage.getItem(FILE_TREE_PINNED_KEY) === 'true')
-  const [width, setWidth] = useState(() =>
-    Math.max(144, Number(localStorage.getItem('cowoo.fileTree.width')) || 256)
-  )
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [visited, setVisited] = useState(false)
   const visible = !!projectId && open === true
+  const { canPin, effectivePinned, effectiveWidth, resize } = useWorkspaceDrawerWidth(
+    visible,
+    container,
+    pinned
+  )
   useEffect(() => {
     if (visible) setVisited(true)
   }, [visible])
   useEffect(() => {
-    container.current
-      ?.closest<HTMLElement>('aside')
-      ?.style.setProperty('--file-tree-width', `${width}px`)
-  }, [width])
-  useEffect(() => {
-    if (!visible || pinned) return
+    if (!visible || effectivePinned) return
     const outside = (event: PointerEvent) => {
       const target = event.target
       if (!(target instanceof Element)) return
@@ -75,56 +74,72 @@ export function FloatingFileTree({
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('keydown', escape)
     }
-  }, [visible, pinned, onOpenChange, opener])
-  function resize(requested: number) {
-    const max = (container.current?.closest('aside')?.clientWidth ?? 400) * 0.65
-    setWidth(Math.max(144, Math.min(max, requested)))
+  }, [visible, effectivePinned, onOpenChange, opener])
+  function togglePin() {
+    if (!canPin && !pinned) return
+    const next = !pinned
+    setPinned(next)
+    localStorage.setItem(FILE_TREE_PINNED_KEY, String(next))
   }
+  const pinLabel =
+    !canPin && !effectivePinned
+      ? t('diff.pinNeedsWider', 'Widen sidebar to pin')
+      : t(effectivePinned ? 'files.unpin' : 'files.pin')
   return (
     <div ref={container} className="titlebar-no-drag flex shrink-0 items-center">
       <Button
         disabled={!projectId}
         ref={trigger}
-        size="icon-sm"
+        size="icon"
         variant="ghost"
         title={t('files.tree')}
         aria-label={t('files.tree')}
         aria-expanded={visible}
         aria-controls={FLOATING_FILE_TREE_ID}
+        data-active={visible}
+        className="data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
         onClick={(event) => {
           opener.current = event.currentTarget
           onOpenChange(!visible)
         }}
       >
-        <FolderTree />
+        <FolderTree className="size-3.5" />
       </Button>
       {(visible || visited) && projectId && (
         <nav
           id={FLOATING_FILE_TREE_ID}
           inert={!visible}
           aria-hidden={!visible}
-          data-pinned={pinned}
+          data-pinned={effectivePinned}
           data-open={visible}
           aria-label={t('files.tree')}
-          className="workspace-file-drawer absolute top-10 left-2 bottom-2 z-30 flex flex-col rounded-lg border border-border bg-background shadow-lg"
+          className="workspace-file-drawer titlebar-no-drag absolute top-10 bottom-2 left-2 z-30 flex flex-col rounded-lg border border-border bg-background shadow-floating"
         >
-          <div className="flex items-center justify-between px-2 py-1 text-xs text-muted-foreground">
-            <span>{t('files.tree')}</span>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              title={t(pinned ? 'files.unpin' : 'files.pin')}
-              aria-label={t(pinned ? 'files.unpin' : 'files.pin')}
-              aria-pressed={pinned}
-              onClick={() => {
-                setPinned(!pinned)
-                localStorage.setItem(FILE_TREE_PINNED_KEY, String(!pinned))
-              }}
-            >
-              {pinned ? <PinOff /> : <Pin />}
-            </Button>
+          <div className="shrink-0 border-b border-border">
+            <div className="flex h-9 items-center justify-between gap-2 px-2.5">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-xs font-semibold text-foreground">
+                  {t('files.tree')}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5">
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  disabled={!canPin && !effectivePinned}
+                  data-active={effectivePinned}
+                  className="data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
+                  title={pinLabel}
+                  aria-label={pinLabel}
+                  aria-pressed={effectivePinned}
+                  onClick={togglePin}
+                >
+                  {effectivePinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+                </Button>
+              </div>
+            </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-1.5 pb-1.5">
+          <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-2 py-1.5">
             <WorkspaceFileTree
               expandRoot
               key={`${projectId}/${threadId}`}
@@ -137,30 +152,10 @@ export function FloatingFileTree({
               }
             />
           </div>
-          <div
-            role="separator"
-            aria-label={t('files.resizeTree')}
-            aria-orientation="vertical"
-            aria-valuemin={144}
-            aria-valuenow={width}
-            tabIndex={0}
-            className="absolute inset-y-0 right-0 w-1.5 touch-none cursor-col-resize hover:bg-brand-soft"
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }}
-            onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId))
-                resize(e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().left)
-            }}
-            onLostPointerCapture={() => localStorage.setItem('cowoo.fileTree.width', String(width))}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                e.preventDefault()
-                resize(width + (e.key === 'ArrowRight' ? 16 : -16))
-              }
-            }}
-            onBlur={() => localStorage.setItem('cowoo.fileTree.width', String(width))}
+          <WorkspaceDrawerResizeHandle
+            width={effectiveWidth}
+            resize={resize}
+            label={t('files.resizeTree')}
           />
         </nav>
       )}

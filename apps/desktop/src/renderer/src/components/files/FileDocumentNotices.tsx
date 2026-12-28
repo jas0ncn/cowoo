@@ -1,4 +1,59 @@
+import { Code, Eye, Save } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+
+export function FileDocumentToolbarButtons({
+  hasDescriptor,
+  preview,
+  previewAction,
+  dirty,
+  saving,
+  stale,
+  archived,
+  onTogglePreview,
+  onSave
+}: {
+  hasDescriptor: boolean
+  preview: boolean
+  previewAction: string
+  dirty: boolean
+  saving: boolean
+  stale: boolean
+  archived: boolean
+  onTogglePreview(): void
+  onSave(): void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {hasDescriptor && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          title={previewAction}
+          aria-label={previewAction}
+          onClick={onTogglePreview}
+        >
+          {preview ? <Code /> : <Eye />}
+        </Button>
+      )}
+      {(!preview || dirty) && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          title={t('common.save')}
+          aria-label={t('common.save')}
+          disabled={!dirty || saving || stale || archived}
+          onClick={onSave}
+        >
+          <Save />
+        </Button>
+      )}
+    </>
+  )
+}
 
 export function FileDocumentNotices({
   stale,

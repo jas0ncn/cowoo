@@ -1,26 +1,31 @@
-import { FileLiveReloadNotice } from './FileLiveReloadNotice'
-import { resolveFilePreviewKind, isThreadArchived, type FilePreview } from '@cowoo/shared'
-import { Code, Eye, Save } from 'lucide-react'
+import {
+  resolveFilePreviewKind,
+  isThreadArchived,
+  type ArtifactRevisionSummary,
+  type FilePreview
+} from '@cowoo/shared'
 import { lazy, Suspense, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cn } from '@/lib/class-names'
+import type { WorkspaceFileLiveUpdate } from '@/state/workspace-file-live'
+import { useWorkspaceStore } from '@/state/workspace-store'
+import type { WorkspaceFileTab } from '@/state/workspace-tool-tabs'
 import { FileAddressBar } from './FileAddressBar'
-import { FileDocumentNotices } from './FileDocumentNotices'
+import type { FileEditorSession } from './FileCodePreview'
+import { FileDocumentNotices, FileDocumentToolbarButtons } from './FileDocumentNotices'
 import { FileFindBar } from './FileFindBar'
 import { FilePreviewContent } from './FilePreviewContent'
 import { FILE_PREVIEWS } from './file-preview-registry'
 import type { FileTabViewState } from './file-tab-view-state'
-import { useFileFind } from './use-file-find'
+import {
+  ArtifactLiveUpdateBanner,
+  ArtifactRevisionBar,
+  useArtifactForFile
+} from './studio/ArtifactRevisionBar'
+import { ArtifactDocumentCompareView } from './studio/compare/ArtifactDocumentCompareView'
 import { useFileDocumentMode } from './use-file-document-mode'
-import type { FileEditorSession } from './FileCodePreview'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/class-names'
-import { daemonFetch } from '@/lib/daemon-client'
-import { useGitReviewStore } from '@/state/git-review-store'
-import { useUiShellStore } from '@/state/ui-shell-store'
-import { acknowledgeWorkspaceFileRevision, workspaceFileLiveKey } from '@/state/workspace-file-live'
-import type { WorkspaceFileLiveUpdate } from '@/state/workspace-file-live'
-import { useWorkspaceStore } from '@/state/workspace-store'
-import { toolTabId, type WorkspaceFileTab } from '@/state/workspace-tool-tabs'
+import { useFileDocumentSave } from './use-file-document-save'
+import { useFileFind } from './use-file-find'
 
 const FileCodePreview = lazy(() => import('./FileCodePreview'))
 
@@ -52,14 +57,9 @@ export function FileDocument({
   const name = tab.displayName ?? file.path
   const kind = resolveFilePreviewKind(name) ?? resolveFilePreviewKind(file.path)
   const descriptor = kind ? FILE_PREVIEWS[kind] : undefined
+  const artifact = useArtifactForFile(tab.threadId, file.workspacePath ?? tab.path)
   const [rendered, setRendered] = useState(file.content)
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [savedRevision, setSavedRevision] = useState(file.revision)
-  const busy = useRef(false)
-  const dirty = useRef(false)
-  const revision = useRef(file.revision)
-  const id = toolTabId(tab)
+  const [comparingRev, setComparingRev] = useState<ArtifactRevisionSummary | null>(null)
   const session = useRef<FileEditorSession>({
     initial: file.content,
     text: () => file.content,
@@ -83,50 +83,36 @@ export function FileDocument({
       searchInputRef.current?.select()
     }
   })
-  function markDirty(value: boolean) {
-    if (dirty.current === value) return
-    dirty.current = value
-    useUiShellStore.getState().updateFileTab(id, { dirty: value }, scope)
+  const { error, saving, savedRevision, markDirty, save } = useFileDocumentSave({
+    tab,
+    file,
+    scope,
+    stale,
+    threadArchived,
+    preview,
+    session
+  })
+
+  function handlePreviewContentChange(nextContent: string) {
+    setRendered(nextContent)
+    session.current.initial = nextContent
+    session.current.text = () => nextContent
+    markDirty(true)
   }
-  async function save() {
-    const daemon = useWorkspaceStore.getState().daemon
-    if (!daemon || !dirty.current || busy.current || stale || threadArchived) return
-    busy.current = true
-    setSaving(true)
-    setError('')
-    const content = session.current.text()
-    try {
-      const params = new URLSearchParams({ path: file.path })
-      if (tab.threadId) params.set('threadId', tab.threadId)
-      const saved = await daemonFetch<Pick<FilePreview, 'revision'>>(
-        daemon,
-        `/api/projects/${encodeURIComponent(tab.projectId)}/files/preview?${params}`,
-        { method: 'PUT', body: JSON.stringify({ revision: revision.current, content }) }
-      )
-      acknowledgeWorkspaceFileRevision(
-        workspaceFileLiveKey(tab.projectId, tab.threadId, tab.path),
-        saved.revision
-      )
-      revision.current = saved.revision
-      setSavedRevision(saved.revision)
-      markDirty(session.current.text() !== content)
-      if (tab.threadId) {
-        void useGitReviewStore.getState().refreshStatus(tab.threadId, { force: true })
-      }
-    } catch (cause) {
-      setError(
-        String(cause).includes('Daemon 409')
-          ? t('files.conflict')
-          : `${t('files.saveFailed')} ${cause}`
-      )
-    } finally {
-      busy.current = false
-      setSaving(false)
-    }
-  }
-  session.current.change = () => markDirty(true)
-  session.current.save = () => void save()
+
+  const showCompare = Boolean(comparingRev && tab.threadId && artifact)
+  const fileName = name.split(/[\\/]/).pop() ?? name
   const action = t(preview ? 'files.source' : (descriptor?.previewActionKey ?? 'files.preview'))
+  const sharedPreview = {
+    tab,
+    displayPath: name,
+    name: fileName,
+    searchInputRef,
+    viewStateRef,
+    onContentChange: handlePreviewContentChange,
+    onSwitchToSource: switchToSource
+  }
+
   return (
     <section ref={find.panelRef} className="flex h-full min-w-0 flex-col">
       <FileAddressBar
@@ -136,41 +122,40 @@ export function FileDocument({
         file={stale ? { ...file, workspacePath: null } : file}
       >
         {!stale && (
-          <FileLiveReloadNotice
-            workspace={tab}
-            path={file.workspacePath ?? tab.path}
-            signal={reloadToken}
+          <ArtifactRevisionBar
+            projectId={tab.projectId}
+            threadId={tab.threadId}
+            artifact={artifact}
+            archived={threadArchived}
+            comparingRev={comparingRev}
+            onCompare={setComparingRev}
           />
         )}
-        {descriptor && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="shrink-0"
-            title={action}
-            aria-label={action}
-            onClick={() => {
-              if (!preview) setRendered(session.current.text())
-              setPreview(!preview)
-            }}
-          >
-            {preview ? <Code /> : <Eye />}
-          </Button>
-        )}
-        {(!preview || tab.dirty) && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="shrink-0"
-            title={t('common.save')}
-            aria-label={t('common.save')}
-            disabled={!tab.dirty || saving || stale || threadArchived}
-            onClick={() => void save()}
-          >
-            <Save />
-          </Button>
-        )}
+        <FileDocumentToolbarButtons
+          hasDescriptor={Boolean(descriptor)}
+          preview={preview}
+          previewAction={action}
+          dirty={Boolean(tab.dirty)}
+          saving={saving}
+          stale={stale}
+          archived={threadArchived}
+          onTogglePreview={() => {
+            if (!preview) setRendered(session.current.text())
+            setPreview(!preview)
+          }}
+          onSave={() => void save()}
+        />
       </FileAddressBar>
+      {!stale && (
+        <ArtifactLiveUpdateBanner
+          projectId={tab.projectId}
+          threadId={tab.threadId}
+          artifact={artifact}
+          archived={threadArchived}
+          reloadToken={reloadToken}
+          onCompare={setComparingRev}
+        />
+      )}
       {find.open && <FileFindBar {...find.bar} />}
       <FileDocumentNotices
         stale={stale}
@@ -181,21 +166,32 @@ export function FileDocument({
         ref={find.contentRef}
         className={cn(
           'min-h-0 min-w-0 flex-1',
-          preview && descriptor?.overflow === 'hidden' ? 'overflow-hidden' : 'overflow-auto'
+          showCompare || (preview && descriptor?.overflow === 'hidden')
+            ? 'overflow-hidden'
+            : 'overflow-auto'
         )}
       >
-        {preview && kind ? (
+        {showCompare && comparingRev && tab.threadId && artifact ? (
+          <ArtifactDocumentCompareView
+            {...sharedPreview}
+            threadId={tab.threadId}
+            artifactId={artifact.id}
+            revision={comparingRev}
+            kind={kind}
+            currentContent={preview ? rendered : session.current.text()}
+            logicalPath={file.workspacePath ?? file.path}
+            archived={threadArchived}
+            onClose={() => setComparingRev(null)}
+          />
+        ) : preview && kind ? (
           <FilePreviewContent
-            tab={tab}
+            {...sharedPreview}
             file={file}
-            displayPath={name}
+            artifactId={artifact?.id}
+            comparingRev={null}
             kind={kind}
             content={rendered}
-            name={name.split(/[\\/]/).pop() ?? name}
             markdownRef={find.markdownRef}
-            searchInputRef={searchInputRef}
-            viewStateRef={viewStateRef}
-            onSwitchToSource={switchToSource}
           />
         ) : (
           <Suspense fallback={null}>
@@ -207,6 +203,8 @@ export function FileDocument({
               blameRevision={savedRevision}
               line={sourceJump?.line ?? tab.line}
               lineRequest={sourceJump ? -sourceJump.request : tab.lineRequest}
+              focusSelection={tab.focusSelection}
+              focusSelectionSeq={tab.focusSelectionSeq}
               session={session}
               find={find.open ? find.codeFind : undefined}
             />

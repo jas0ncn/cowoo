@@ -1,13 +1,19 @@
 import { lazy, type RefObject } from 'react'
-import type { FileArtifactPreviewKind } from '@cowoo/shared'
+import type { ArtifactRevisionSummary, FileArtifactPreviewKind } from '@cowoo/shared'
+import type { WorkspaceFileTab } from '@/state/workspace-tool-tabs'
 import type { FileTabViewState } from './file-tab-view-state'
 
 export interface ArtifactPreviewProps {
   kind: FileArtifactPreviewKind
   content: string
   name: string
+  tab?: WorkspaceFileTab
+  logicalPath?: string
+  artifactId?: string
+  comparingRev?: ArtifactRevisionSummary | null
   searchInputRef: RefObject<HTMLInputElement | null>
   viewStateRef: RefObject<FileTabViewState | null>
+  onContentChange?(nextContent: string): void
   onSwitchToSource(line?: number): void
 }
 

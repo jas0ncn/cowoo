@@ -7,6 +7,7 @@ import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { WorkspaceCountBadge } from '@/components/ui/workspace-count-badge'
 import { FLOATING_CHANGES_ID } from '@/components/git-review/FloatingGitChanges'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { sidebarDrawer } from '@/state/right-sidebar-session'
@@ -162,15 +163,11 @@ export function WorkspaceHeader({ projectId, threadId, directAgent }: WorkspaceH
                     onClick={() => {
                       setDrawer(rightOpen && changesOpen ? null : 'changes')
                     }}
-                    className="data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
+                    className="gap-1.5 data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
                   >
-                    <FileDiff className="size-3" />
+                    <FileDiff className="size-3.5 shrink-0" />
                     <span>{t('diff.title', 'Git Changes')}</span>
-                    {totalChanges > 0 && (
-                      <span className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold tabular-nums text-primary-foreground">
-                        {totalChanges}
-                      </span>
-                    )}
+                    <WorkspaceCountBadge count={totalChanges} variant="inline" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">{t('diff.title', 'Git Changes')}</TooltipContent>

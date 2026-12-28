@@ -1,7 +1,7 @@
 import { stripThreadWorkspacePrefix } from '@cowoo/shared'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArtifactExtension } from '@/components/artifacts/ArtifactCompactRow'
+import { ArtifactFileBadge } from '@/components/artifacts/ArtifactFileBadge'
 import { openArtifactPreview } from '@/components/artifacts/artifact-preview-tab'
 import { Button } from '@/components/ui/button'
 import { EMPTY_ARTIFACTS, useThreadArtifactsStore } from '@/state/thread-artifacts-store'
@@ -45,7 +45,7 @@ export const MessageArtifactCards = memo(function MessageArtifactCards({
             className="min-w-0 max-w-full gap-1"
             onClick={() => openArtifactPreview(artifact)}
           >
-            <ArtifactExtension artifact={artifact} />
+            <ArtifactFileBadge artifact={artifact} />
             {duplicate && (
               <span className="max-w-40 truncate text-muted-foreground">
                 {path.slice(0, -artifact.fileName.length)}

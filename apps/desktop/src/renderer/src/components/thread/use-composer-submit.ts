@@ -8,6 +8,8 @@ import {
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLatestCallback } from '@/lib/use-latest-callback'
+import { uploadArtifactSelectionAttachments } from '@/components/files/studio/studio-dispatch'
+import { useComposerArtifactRefsStore } from '@/state/composer-artifact-refs'
 import {
   isPendingFolderAttachment,
   useComposerAttachmentsStore,
@@ -90,6 +92,8 @@ export function useComposerSubmit(params: {
     try {
       const quote = useComposerQuotes.getState().drafts[params.draftKey]
       const diffRefs = useComposerDiffRefsStore.getState().refsByDraft[params.draftKey] ?? []
+      const artifactRefs =
+        useComposerArtifactRefsStore.getState().refsByDraft[params.draftKey] ?? []
       params.onResetPicker()
       if (!threadId) {
         const workspace = useWorkspaceStore.getState()
@@ -103,7 +107,15 @@ export function useComposerSubmit(params: {
       }
       uploading = true
       const uploaded = await params.uploadAll(daemon, threadId, params.attachments)
-      uploadedFileIds = uploaded.filter((item) => !isFolderAttachment(item)).map((item) => item.id)
+      const selectionUpload = await uploadArtifactSelectionAttachments(
+        daemon,
+        threadId,
+        artifactRefs
+      )
+      const allUploaded = [...uploaded, ...selectionUpload.attachments]
+      uploadedFileIds = allUploaded
+        .filter((item) => !isFolderAttachment(item))
+        .map((item) => item.id)
       uploading = false
       const messageId = await useThreadMessagesStore
         .getState()
@@ -115,10 +127,13 @@ export function useComposerSubmit(params: {
             .filter(Boolean)
             .join('\n\n'),
           selectedReasoningByAgent(params.recipients, params.draftKey),
-          uploaded,
+          allUploaded,
           undefined,
           diffRefs,
-          quote
+          quote,
+          undefined,
+          undefined,
+          selectionUpload.refs
         )
       if (messageId) {
         if (quote && useComposerQuotes.getState().drafts[params.draftKey] === quote) {
@@ -130,6 +145,10 @@ export function useComposerSubmit(params: {
         useComposerDiffRefsStore.getState().removeDiffRefs(
           params.draftKey,
           diffRefs.map((ref) => ref.id)
+        )
+        useComposerArtifactRefsStore.getState().removeSelections(
+          params.draftKey,
+          artifactRefs.map((item) => item.ref.id)
         )
         if (taskThread) useWorkspaceStore.getState().finishTaskThreadDraft(taskThread)
       } else {

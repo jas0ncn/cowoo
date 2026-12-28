@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ArtifactPreviewProps } from '../file-preview-registry'
 import { currentMermaidTheme, observeMermaidTheme, renderMermaid } from '../mermaid-renderer'
+import { ChartRegionRefineShell } from '../studio/chart/ChartRegionRefineShell'
 import { ArtifactLoading, ArtifactStatusCard } from './ArtifactStatusCard'
 import { ArtifactViewport } from './ArtifactViewport'
 import {
@@ -30,6 +31,8 @@ type RenderedDiagram =
 export default function FileMermaidPreview({
   content,
   name,
+  tab,
+  logicalPath,
   viewStateRef,
   onSwitchToSource
 }: ArtifactPreviewProps) {
@@ -89,33 +92,40 @@ export default function FileMermaidPreview({
   const { size } = diagram
   const label = t(`artifactPreview.kind_${detectMermaidDiagramKind(content)}`)
   return (
-    <ArtifactViewport
-      size={size}
-      defaultSurface="auto"
-      metaText={`${label} · ${Math.round(size.width)} × ${Math.round(size.height)}`}
-      viewStateRef={viewStateRef}
-      onExportSvg={() => downloadArtifact(svgBlob(diagram.exportMarkup), `${baseName}.svg`)}
-      onExportPng={(surface) =>
-        exportSvgAsPng2x({
-          svgMarkup: diagram.exportMarkup,
-          size,
-          surface,
-          baseName,
-          fallbackSvgProvider: async () => {
-            const { svg, size: fallbackSize } = parseMermaidSvg(
-              await renderMermaid(content, theme, { htmlLabels: false })
-            )
-            return { svgMarkup: serializeSizedSvg(svg, fallbackSize), size: fallbackSize }
-          }
-        })
-      }
+    <ChartRegionRefineShell
+      tab={tab}
+      logicalPath={logicalPath}
+      width={size.width}
+      height={size.height}
     >
-      <div
-        role="img"
-        aria-label={name}
-        className="artifact-mermaid h-full w-full"
-        dangerouslySetInnerHTML={{ __html: diagram.markup }}
-      />
-    </ArtifactViewport>
+      <ArtifactViewport
+        size={size}
+        defaultSurface="auto"
+        metaText={`${label} · ${Math.round(size.width)} × ${Math.round(size.height)}`}
+        viewStateRef={viewStateRef}
+        onExportSvg={() => downloadArtifact(svgBlob(diagram.exportMarkup), `${baseName}.svg`)}
+        onExportPng={(surface) =>
+          exportSvgAsPng2x({
+            svgMarkup: diagram.exportMarkup,
+            size,
+            surface,
+            baseName,
+            fallbackSvgProvider: async () => {
+              const { svg, size: fallbackSize } = parseMermaidSvg(
+                await renderMermaid(content, theme, { htmlLabels: false })
+              )
+              return { svgMarkup: serializeSizedSvg(svg, fallbackSize), size: fallbackSize }
+            }
+          })
+        }
+      >
+        <div
+          role="img"
+          aria-label={name}
+          className="artifact-mermaid h-full w-full"
+          dangerouslySetInnerHTML={{ __html: diagram.markup }}
+        />
+      </ArtifactViewport>
+    </ChartRegionRefineShell>
   )
 }

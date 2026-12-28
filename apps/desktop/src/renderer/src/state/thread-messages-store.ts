@@ -1,11 +1,10 @@
-import {
-  WOO_THREAD_ID,
-  type DaemonRuntimeInfo,
-  type DaemonWsEvent,
-  type Message,
-  type MessageAttachment,
-  type QueuedTurnItem,
-  type SendMessageInput
+import type {
+  DaemonRuntimeInfo,
+  DaemonWsEvent,
+  Message,
+  MessageAttachment,
+  QueuedTurnItem,
+  SendMessageInput
 } from '@cowoo/shared'
 import { create } from 'zustand'
 import { conversationApiPath, daemonFetch } from '../lib/daemon-client'
@@ -20,6 +19,7 @@ import {
   ThreadLoadTracker,
   upsertMessageByFreshness
 } from './thread-message-merge'
+import { postThreadMessage } from './thread-message-post'
 
 import { notifyUserMessageSent } from './thread-message-send-listener'
 export { setUserMessageSentListener } from './thread-message-send-listener'
@@ -50,7 +50,8 @@ interface ThreadMessagesState extends ThreadMessageHistory {
     diffReferences?: Readonly<SendMessageInput['diffReferences']>,
     quote?: Message['quote'],
     screenContext?: Message['screenContext'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    artifactSelections?: Readonly<SendMessageInput['artifactSelections']>
   ): Promise<string | null>
   steerQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<boolean>
   removeQueuedTurn(daemon: DaemonRuntimeInfo, threadId: string, queueId: string): Promise<void>
@@ -118,17 +119,13 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
   async loadQueue(daemon, threadId) {
     const seq = (queueSeqByThread.get(threadId) ?? 0) + 1
     queueSeqByThread.set(threadId, seq)
-
     try {
       const res = await daemonFetch<{ queue: QueuedTurnItem[] }>(
         daemon,
         `/api/threads/${threadId}/queue`
       )
       if (queueSeqByThread.get(threadId) !== seq) return
-
-      set((state) => ({
-        queueByThread: { ...state.queueByThread, [threadId]: res.queue }
-      }))
+      set((state) => ({ queueByThread: { ...state.queueByThread, [threadId]: res.queue } }))
     } catch {
       /* Ignore transient queue fetch errors. */
     }
@@ -145,34 +142,31 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
     diffReferences,
     quote,
     screenContext,
-    signal
+    signal,
+    artifactSelections
   ) {
     set((state) => ({
       sendingByThread: { ...state.sendingByThread, [threadId]: true },
       errorByThread: { ...state.errorByThread, [threadId]: null }
     }))
 
-    const woo = threadId === WOO_THREAD_ID
     try {
-      const res = await daemonFetch<{
-        userMessage: Message | null
-        agentMessage?: Message | null
-        agentMessages?: Message[]
-        queuedItems?: QueuedTurnItem[]
-      }>(daemon, `${conversationApiPath(threadId)}/messages`, {
-        method: 'POST',
-        signal,
-        body: JSON.stringify({
-          targetAgentId: woo ? undefined : targetAgentId,
-          targetAgentIds: !woo && targetAgentIds?.length ? targetAgentIds : undefined,
-          reasoningByAgentId: woo ? undefined : reasoningByAgentId,
-          diffReferences: !woo && diffReferences?.length ? diffReferences : undefined,
+      const res = await postThreadMessage(
+        daemon,
+        threadId,
+        {
+          targetAgentId,
           content,
-          ...(attachments && attachments.length > 0 ? { attachments } : {}),
+          reasoningByAgentId,
+          attachments,
+          targetAgentIds,
+          diffReferences,
           quote,
-          screenContext: woo ? undefined : screenContext
-        })
-      })
+          screenContext,
+          artifactSelections
+        },
+        signal
+      )
 
       set((state) => {
         const sendingByThread = { ...state.sendingByThread, [threadId]: false }
@@ -213,18 +207,16 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
   },
 
   async steerQueuedTurn(daemon, threadId, queueId) {
-    const result = await daemonFetch<{ steered: boolean }>(
+    const res = await daemonFetch<{ steered: boolean }>(
       daemon,
       `/api/threads/${threadId}/queue/${queueId}/steer`,
       { method: 'POST' }
     )
-    return result.steered
+    return res.steered
   },
 
   async removeQueuedTurn(daemon, threadId, queueId) {
-    await daemonFetch(daemon, `/api/threads/${threadId}/queue/${queueId}`, {
-      method: 'DELETE'
-    })
+    await daemonFetch(daemon, `/api/threads/${threadId}/queue/${queueId}`, { method: 'DELETE' })
   },
 
   async abortThread(daemon, threadId) {
@@ -235,8 +227,12 @@ export const useThreadMessagesStore = create<ThreadMessagesState>((set, get) => 
         method: 'POST'
       })
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      set((s) => ({ errorByThread: { ...s.errorByThread, [threadId]: message } }))
+      set((s) => ({
+        errorByThread: {
+          ...s.errorByThread,
+          [threadId]: error instanceof Error ? error.message : String(error)
+        }
+      }))
     } finally {
       set((s) => ({ abortingByThread: { ...s.abortingByThread, [threadId]: false } }))
     }

@@ -4,15 +4,11 @@ import { LanguageDescription } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { highlightSelectionMatches } from '@codemirror/search'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
+import { isThreadArchived, type ArtifactSelectionRef, type FilePreview } from '@cowoo/shared'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { FilePreview } from '@cowoo/shared'
-import {
-  codeHighlighting,
-  editorTheme,
-  linkedLineHighlight,
-  setLinkedLine
-} from './code-editor-theme'
+import { useWorkspaceStore } from '@/state/workspace-store'
+import { codeHighlighting, editorTheme, linkedLineHighlight } from './code-editor-theme'
 import {
   createGitBlameExtension,
   setGitBlameEffect,
@@ -25,6 +21,11 @@ import { useGitBlameHover } from './use-git-blame-hover'
 import { findExtension } from './code-find'
 import type { FileFindHandle, FileFindQuery, FileFindResult } from './file-find'
 import { useCodeFind } from './use-code-find'
+import {
+  applyCodeJumpSelection,
+  CodeSelectionRefineAction
+} from './studio/text/CodeSelectionRefineAction'
+import { useCodeLineSelection } from './studio/text/use-code-line-selection'
 
 export interface FileEditorSession {
   initial: string
@@ -41,6 +42,8 @@ export default function FileCodePreview({
   blameRevision,
   line,
   lineRequest,
+  focusSelection,
+  focusSelectionSeq,
   session,
   find
 }: {
@@ -51,6 +54,8 @@ export default function FileCodePreview({
   blameRevision: string
   line?: number
   lineRequest?: number
+  focusSelection?: ArtifactSelectionRef
+  focusSelectionSeq?: number
   session: RefObject<FileEditorSession>
   find?: {
     enabled: boolean
@@ -60,11 +65,20 @@ export default function FileCodePreview({
   }
 }) {
   const { t, i18n } = useTranslation()
+  const archived = useWorkspaceStore((s) =>
+    threadId
+      ? isThreadArchived(s.threadsByProject[projectId]?.find((item) => item.id === threadId))
+      : false
+  )
+  const containerRef = useRef<HTMLDivElement>(null)
   const parent = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
   const hover = useGitBlameHover()
   const hoverRef = useRef(hover)
   hoverRef.current = hover
+  const codeSel = useCodeLineSelection(editor, containerRef)
+  const codeSelRef = useRef(codeSel)
+  codeSelRef.current = codeSel
 
   const blameData = useFileGitBlame(projectId, threadId, file.path, blameRevision)
   const blameLabels = useMemo<GitBlameLabels>(
@@ -102,7 +116,10 @@ export default function FileCodePreview({
         ]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) session.current.change()
-          if (update.selectionSet || update.docChanged) hoverRef.current.resetOnCursorChange()
+          if (update.selectionSet || update.docChanged) {
+            hoverRef.current.resetOnCursorChange()
+            codeSelRef.current.syncFromView(update.view)
+          }
         }),
         EditorView.domEventHandlers({
           mousedown: (event) => {
@@ -115,7 +132,16 @@ export default function FileCodePreview({
           }
         }),
         EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': file.path }),
-        lineNumbers(),
+        lineNumbers({
+          domEventHandlers: {
+            mousedown: (gutterView, lineBlock, event) =>
+              codeSelRef.current.handleGutterMouseDown(
+                event as MouseEvent,
+                gutterView,
+                lineBlock.from
+              )
+          }
+        }),
         linkedLineHighlight,
         findExtension,
         highlightSelectionMatches({
@@ -141,9 +167,7 @@ export default function FileCodePreview({
       .then((support) => {
         if (editor.current === view) view.dispatch({ effects: language.reconfigure(support) })
       })
-      .catch(() => {
-        /* Plain text remains available if a language chunk fails to load. */
-      })
+      .catch(() => {})
     const observer = new MutationObserver(() =>
       view.dispatch({ effects: colors.reconfigure(codeHighlighting()) })
     )
@@ -173,21 +197,12 @@ export default function FileCodePreview({
 
   useEffect(() => {
     const view = editor.current
-    if (!view || line == null) return
-    const position = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from
-    view.dispatch({
-      selection: { anchor: position },
-      effects: [EditorView.scrollIntoView(position, { y: 'center' }), setLinkedLine.of(position)]
-    })
-    const timeout = window.setTimeout(
-      () => view.dispatch({ effects: setLinkedLine.of(null) }),
-      1000
-    )
-    return () => window.clearTimeout(timeout)
-  }, [file, line, lineRequest])
+    if (!view) return
+    return applyCodeJumpSelection(view, line, focusSelection)
+  }, [file, line, lineRequest, focusSelection, focusSelectionSeq])
 
   return (
-    <div className="relative h-full min-w-0">
+    <div ref={containerRef} className="relative h-full min-w-0">
       <div className="h-full min-w-0" ref={parent} />
       {hover.hoverTarget && (
         <GitBlameHoverCard
@@ -196,6 +211,16 @@ export default function FileCodePreview({
           onMouseLeave={hover.scheduleHideHover}
         />
       )}
+      <CodeSelectionRefineAction
+        projectId={projectId}
+        threadId={threadId ?? null}
+        logicalPath={file.workspacePath ?? file.path}
+        fullText={session.current.text()}
+        editorRef={editor}
+        selection={codeSel.selection}
+        archived={archived}
+        onClear={codeSel.clearSelection}
+      />
     </div>
   )
 }

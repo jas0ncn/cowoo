@@ -1,4 +1,4 @@
-import type { GitChangeSection } from '@cowoo/shared'
+import type { ArtifactSelectionRef, GitChangeSection } from '@cowoo/shared'
 
 export type WorkspaceFileTab = {
   kind: 'file'
@@ -9,6 +9,9 @@ export type WorkspaceFileTab = {
   commentAnchor?: { offset: number; text: string }
   commentQuote?: string
   lineRequest?: number
+  focusSelection?: ArtifactSelectionRef
+  focusSelectionSeq?: number
+  initialStudioMode?: 'refine' | 'compare'
   workspacePath?: string | null
   displayName?: string
   attachmentId?: string
@@ -25,6 +28,10 @@ export type WorkspaceGitDiffTab = {
   repoName: string
   path: string
   section: GitChangeSection
+  commitSha?: string
+  commitShortSha?: string
+  commitSubject?: string
+  originalPath?: string
   pinned?: true
 }
 
@@ -53,8 +60,11 @@ export type WorkspaceToolTab =
 
 export function toolTabId(tab: WorkspaceToolTab): string {
   if (tab.kind === 'file') return JSON.stringify(['file', tab.projectId, tab.threadId, tab.path])
-  if (tab.kind === 'git-diff')
-    return JSON.stringify(['git-diff', tab.threadId, tab.repoId, tab.section, tab.path])
+  if (tab.kind === 'git-diff') {
+    return tab.commitSha
+      ? JSON.stringify(['git-diff', tab.threadId, tab.repoId, 'commit', tab.commitSha, tab.path])
+      : JSON.stringify(['git-diff', tab.threadId, tab.repoId, tab.section, tab.path])
+  }
   if (tab.kind === 'browser') return `browser/${tab.tabId}`
   if (tab.kind === 'agent') return JSON.stringify(['agent', tab.projectId, tab.agentId])
   return `changes/${tab.threadId}`
@@ -74,6 +84,10 @@ export function openToolTab(state: WorkspaceTabs, tab: WorkspaceToolTab): Worksp
     }
     const previousRequest = existing?.kind === 'file' ? existing.lineRequest : undefined
     tab = { ...tab, lineRequest: (previousRequest ?? 0) + 1 }
+  }
+  if (tab.kind === 'file' && tab.focusSelection) {
+    const prevSeq = existing?.kind === 'file' ? existing.focusSelectionSeq : undefined
+    tab = { ...tab, focusSelectionSeq: (prevSeq ?? 0) + 1 }
   }
   if (existing) {
     const next =

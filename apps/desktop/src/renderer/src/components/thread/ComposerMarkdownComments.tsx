@@ -1,6 +1,8 @@
+import { useComposerArtifactRefsStore } from '@/state/composer-artifact-refs'
 import { useComposerQuotes } from '@/state/composer-quotes'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { useEffect } from 'react'
+import { ComposerArtifactSelectionStrip } from './ComposerArtifactSelectionStrip'
 import { MarkdownCommentChips } from './MarkdownCommentChips'
 import {
   emptyComments,
@@ -11,8 +13,11 @@ import {
 export function useHasComposerReferences(draftKey: string) {
   const hasComments = useMarkdownComments((s) => Boolean(s.drafts[draftKey]?.length))
   const hasDiffRefs = useComposerDiffRefsStore((s) => Boolean(s.refsByDraft[draftKey]?.length))
+  const hasArtifactRefs = useComposerArtifactRefsStore((s) =>
+    Boolean(s.refsByDraft[draftKey]?.length)
+  )
   const hasQuote = useComposerQuotes((s) => Boolean(s.drafts[draftKey]))
-  return hasComments || hasDiffRefs || hasQuote
+  return hasComments || hasDiffRefs || hasArtifactRefs || hasQuote
 }
 
 export function ComposerMarkdownComments({
@@ -32,10 +37,13 @@ export function ComposerMarkdownComments({
     }
   }, [draftKey])
   return (
-    <MarkdownCommentChips
-      comments={comments}
-      submitting={submitting}
-      onRemove={(item) => removeMarkdownComments(draftKey, [item])}
-    />
+    <>
+      <ComposerArtifactSelectionStrip draftKey={draftKey} submitting={submitting} />
+      <MarkdownCommentChips
+        comments={comments}
+        submitting={submitting}
+        onRemove={(item) => removeMarkdownComments(draftKey, [item])}
+      />
+    </>
   )
 }

@@ -84,10 +84,37 @@ describe('html-preview-document', () => {
       reason: 'print'
     })
 
+    expect(
+      parseHtmlPreviewMessage(
+        {
+          type: 'cowoo-html-preview:element-picked',
+          token: 'secret-token',
+          selector: 'main > button.cta',
+          tagName: 'button',
+          textSnippet: 'Start Free',
+          bboxNorm: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 }
+        },
+        'secret-token'
+      )
+    ).toEqual({
+      type: 'element-picked',
+      selector: 'main > button.cta',
+      tagName: 'button',
+      textSnippet: 'Start Free',
+      bboxNorm: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 }
+    })
+
     for (const invalid of [
       null,
       'string',
       { type: 'cowoo-html-preview:link', token: 'wrong', href: 'https://example.com' },
+      {
+        type: 'cowoo-html-preview:element-picked',
+        token: 'wrong',
+        selector: 'button',
+        tagName: 'button',
+        textSnippet: 'Click'
+      },
       { type: 'cowoo-html-preview:link', token: 'secret-token', href: '' },
       { type: 'cowoo-html-preview:link', token: 'secret-token', href: 'a'.repeat(4097) },
       { type: 'cowoo-html-preview:sandbox-limited', token: 'secret-token', reason: 'unknown' },
