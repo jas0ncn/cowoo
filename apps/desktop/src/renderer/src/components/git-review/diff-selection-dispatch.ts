@@ -2,31 +2,32 @@ import {
   formatStructuredAgentMention,
   structuredAgentMentions,
   type DiffQuoteReference,
-  type RepoGitStatus,
-  type ThreadGitFileDiffResponse
+  type RepoGitStatus
 } from '@cowoo/shared'
 import { useComposerDiffRefsStore } from '@/state/composer-diff-refs'
 import { composerDraftKey, readComposerDraft, writeComposerDraft } from '@/state/composer-drafts'
 import { useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import type { WorkspaceGitDiffTab } from '@/state/workspace-tool-tabs'
+import { buildCommitFileQuote } from './commit-quote-builder'
 import {
   buildFileDiffQuote,
   resolveFilesRoutingOptions,
   type ScopedChangedFile
 } from './diff-scope-quote-builder'
 import type { DiffRoutingOption } from './diff-selection-routing'
+import type { UnifiedTabDiff } from './use-git-diff-tab-data'
 
 export function resolveTabFileQuoteContext(
   tab: WorkspaceGitDiffTab,
   repos: readonly RepoGitStatus[] | undefined,
-  diff: ThreadGitFileDiffResponse | null
+  diff: UnifiedTabDiff | null
 ) {
   const ws = useWorkspaceStore.getState()
   const agents = ws.agentsByProject[tab.projectId] ?? EMPTY_AGENTS
   const threads = ws.threadsByProject[tab.projectId] ?? EMPTY_THREADS
   const project = ws.projects.find((p) => p.id === tab.projectId)
-  const matchedRepo = repos?.find((r) => r.repoId === tab.repoId)
+  const matchedRepo = !tab.commitSha ? repos?.find((r) => r.repoId === tab.repoId) : undefined
   const matchedFile = matchedRepo
     ? [...matchedRepo.staged, ...matchedRepo.unstaged].find(
         (f) => f.path === tab.path && f.section === tab.section
@@ -41,16 +42,31 @@ export function resolveTabFileQuoteContext(
     currentThreadId: ws.activeThreadId ?? tab.threadId,
     managerAgentId: project?.managerAgentId
   })
-  const quote = buildFileDiffQuote({
-    repoId: tab.repoId,
-    repoName: tab.repoName,
-    path: tab.path,
-    section: tab.section,
-    additions: diff?.additions ?? matchedFile?.additions ?? 0,
-    deletions: diff?.deletions ?? matchedFile?.deletions ?? 0,
-    patch: diff?.patch ?? '',
-    primaryRoute: routingOptions[0]
-  })
+  const quote = tab.commitSha
+    ? buildCommitFileQuote({
+        repoId: tab.repoId,
+        repoName: tab.repoName,
+        commitSha: tab.commitSha,
+        commitShortSha: tab.commitShortSha ?? diff?.commitShortSha ?? tab.commitSha.slice(0, 7),
+        commitSubject: tab.commitSubject ?? diff?.commitSubject,
+        file: {
+          path: tab.path,
+          additions: diff?.additions ?? 0,
+          deletions: diff?.deletions ?? 0
+        },
+        patch: diff?.patch ?? '',
+        primaryRoute: routingOptions[0]
+      })
+    : buildFileDiffQuote({
+        repoId: tab.repoId,
+        repoName: tab.repoName,
+        path: tab.path,
+        section: tab.section,
+        additions: diff?.additions ?? matchedFile?.additions ?? 0,
+        deletions: diff?.deletions ?? matchedFile?.deletions ?? 0,
+        patch: diff?.patch ?? '',
+        primaryRoute: routingOptions[0]
+      })
   return { routingOptions, quote }
 }
 
@@ -95,6 +111,25 @@ export function dispatchDiffQuoteToComposer(
   quote: DiffQuoteReference
 ): string {
   return dispatchDiffQuotesToComposer(projectId, option, [quote])
+}
+
+export function readDiffTextSelectionRange(
+  hunkIndex: number,
+  side: 'inline' | 'old' | 'new'
+): { startIdx: number; endIdx: number } | null {
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed || !sel.toString().trim()) return null
+  const selector = `[data-diff-hunk="${hunkIndex}"][data-diff-side="${side}"]`
+  const findIdx = (node: Node | null): number | null => {
+    const raw = (node instanceof HTMLElement ? node : node?.parentElement)
+      ?.closest(selector)
+      ?.getAttribute('data-diff-idx')
+    return raw != null ? Number.parseInt(raw, 10) : null
+  }
+  const a = findIdx(sel.anchorNode)
+  const b = findIdx(sel.focusNode)
+  if (a == null || b == null || Number.isNaN(a) || Number.isNaN(b)) return null
+  return { startIdx: Math.min(a, b), endIdx: Math.max(a, b) }
 }
 
 export async function dispatchDiffInlineQuestion(

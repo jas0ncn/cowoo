@@ -19,6 +19,9 @@ interface GitDiffCodeViewProps {
   readonly repoName: string
   readonly path: string
   readonly section: GitChangeSection
+  readonly commitSha?: string
+  readonly commitShortSha?: string
+  readonly commitSubject?: string
   readonly hunks: readonly DiffHunk[]
   readonly lineAttributions: readonly GitDiffLineAttribution[] | undefined
   readonly mode: 'inline' | 'split'
@@ -36,6 +39,9 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
   repoName,
   path,
   section,
+  commitSha,
+  commitShortSha,
+  commitSubject,
   hunks,
   lineAttributions,
   mode,
@@ -53,6 +59,9 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
     repoName,
     path,
     section,
+    commitSha,
+    commitShortSha,
+    commitSubject,
     hunks,
     lineAttributions
   })
@@ -94,10 +103,6 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
       ? `L${sel.activeQuote.startLine}`
       : `L${sel.activeQuote.startLine}-${sel.activeQuote.endLine}`
     : ''
-  const selectedLineCount = sel.selection
-    ? Math.abs(sel.selection.endIdx - sel.selection.startIdx) + 1
-    : 0
-  const authorCount = sel.routingOptions.filter((o) => o.isAuthorMatch).length
   const hasSelectionDock = Boolean(sel.selection && sel.activeQuote)
 
   return (
@@ -157,10 +162,6 @@ export const GitDiffCodeView = memo(function GitDiffCodeView({
         >
           {!sel.inlineAskOpen ? (
             <GitDiffFloatingBar
-              rangeLabel={rangeLabel}
-              lineCount={selectedLineCount}
-              primaryRoute={sel.activeOption}
-              authorCount={authorCount}
               onOpenInlineAsk={() => sel.setInlineAskOpen(true)}
               onAddToComposer={sel.handleAddToComposer}
               onClear={sel.clearSelection}

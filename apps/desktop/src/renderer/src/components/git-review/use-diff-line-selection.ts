@@ -2,7 +2,11 @@ import type { DiffQuoteReference, GitChangeSection, GitDiffLineAttribution } fro
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EMPTY_AGENTS, EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import type { DiffHunk } from './diff-patch-parser'
-import { dispatchDiffInlineQuestion, dispatchDiffQuoteToComposer } from './diff-selection-dispatch'
+import {
+  dispatchDiffInlineQuestion,
+  dispatchDiffQuoteToComposer,
+  readDiffTextSelectionRange
+} from './diff-selection-dispatch'
 import {
   buildDiffQuoteFromSelection,
   extractSelectedLines,
@@ -16,16 +20,21 @@ export interface AskedLineMarker {
   readonly messageId: string
 }
 
-export function useDiffLineSelection(params: {
+export interface UseDiffLineSelectionParams {
   readonly projectId: string
   readonly threadId: string
   readonly repoId: string
   readonly repoName: string
   readonly path: string
   readonly section: GitChangeSection
+  readonly commitSha?: string
+  readonly commitShortSha?: string
+  readonly commitSubject?: string
   readonly hunks: readonly DiffHunk[]
   readonly lineAttributions: readonly GitDiffLineAttribution[] | undefined
-}) {
+}
+
+export function useDiffLineSelection(params: UseDiffLineSelectionParams) {
   const [selection, setSelection] = useState<DiffLineSelection | null>(null)
   const [inlineAskOpen, setInlineAskOpen] = useState(false)
   const [selectedOptionKey, setSelectedOptionKey] = useState('')
@@ -46,7 +55,7 @@ export function useDiffLineSelection(params: {
   useEffect(() => {
     setSelection(null)
     setInlineAskOpen(false)
-  }, [params.repoId, params.path, params.section])
+  }, [params.repoId, params.path, params.section, params.commitSha])
 
   useEffect(() => {
     const clearDrag = () => {
@@ -85,23 +94,12 @@ export function useDiffLineSelection(params: {
   const activeQuote = useMemo<DiffQuoteReference | null>(() => {
     if (!selection || !activeHunk) return null
     return buildDiffQuoteFromSelection({
-      repoId: params.repoId,
-      repoName: params.repoName,
-      path: params.path,
-      section: params.section,
+      ...params,
       hunk: activeHunk,
       selection,
       primaryRoute: activeOption
     })
-  }, [
-    selection,
-    activeHunk,
-    params.repoId,
-    params.repoName,
-    params.path,
-    params.section,
-    activeOption
-  ])
+  }, [selection, activeHunk, params, activeOption])
 
   const clearSelection = useCallback(() => {
     setSelection(null)
@@ -145,19 +143,10 @@ export function useDiffLineSelection(params: {
 
   const handleTextSelectionMouseUp = useCallback(
     (hunkIndex: number, side: 'inline' | 'old' | 'new') => {
-      const sel = window.getSelection()
-      if (!sel || sel.isCollapsed || !sel.toString().trim()) return
-      const findIdx = (node: Node | null): number | null => {
-        const raw = (node instanceof HTMLElement ? node : node?.parentElement)
-          ?.closest(`[data-diff-hunk="${hunkIndex}"][data-diff-side="${side}"]`)
-          ?.getAttribute('data-diff-idx')
-        return raw != null ? Number.parseInt(raw, 10) : null
-      }
-      const a = findIdx(sel.anchorNode)
-      const b = findIdx(sel.focusNode)
-      if (a == null || b == null || Number.isNaN(a) || Number.isNaN(b)) return
+      const range = readDiffTextSelectionRange(hunkIndex, side)
+      if (!range) return
       setInlineAskOpen(false)
-      setSelection({ hunkIndex, side, startIdx: Math.min(a, b), endIdx: Math.max(a, b) })
+      setSelection({ hunkIndex, side, ...range })
       setSelectedOptionKey('')
     },
     []

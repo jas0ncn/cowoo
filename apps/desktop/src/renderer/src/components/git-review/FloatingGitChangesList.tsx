@@ -26,7 +26,8 @@ export function FloatingGitChangesList({
   onToggleMultiSelectFolder,
   onClearMultiSelect,
   onQuoteScope,
-  onAskScope
+  onAskScope,
+  onSwitchToHistory
 }: {
   readonly projectId: string
   readonly threadId: string
@@ -54,6 +55,7 @@ export function FloatingGitChangesList({
     files: readonly ScopedChangedFile[],
     groupMeta?: { readonly scope: 'folder' | 'repo' | 'agent'; readonly label: string }
   ): Promise<void>
+  onSwitchToHistory?(): void
 }) {
   const { t } = useTranslation()
 
@@ -84,6 +86,16 @@ export function FloatingGitChangesList({
             'Modified, added, and untracked files in this thread workspace will appear here.'
           )}
         </p>
+        {onSwitchToHistory && (
+          <button
+            type="button"
+            data-clean-view-history
+            onClick={onSwitchToHistory}
+            className="mt-3 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            {t('diff.viewHistory', 'View history')}
+          </button>
+        )}
       </div>
     )
   }
@@ -181,9 +193,11 @@ export function FloatingGitChangesList({
     )
   }
 
+  const changedRepos = status.repos.filter((repo) => repo.staged.length + repo.unstaged.length > 0)
+
   return (
     <>
-      {status.repos.map((repo: RepoGitStatus) => (
+      {changedRepos.map((repo: RepoGitStatus) => (
         <GitRepoTreeSection
           key={repo.repoId}
           repo={repo}

@@ -1,3 +1,4 @@
+import { FoldContent } from '@/components/ui/fold-content'
 import type { GitFileAttributionSummary, RepoGitStatus } from '@cowoo/shared'
 import { ChevronRight, CornerDownLeft, MessageSquare, User } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
@@ -24,7 +25,7 @@ export const GitAgentChangesList = memo(function GitAgentChangesList({
   )
 
   return (
-    <>
+    <div className="space-y-1">
       {groups.map((group) => (
         <AgentGroupBlock
           key={group.key}
@@ -33,7 +34,7 @@ export const GitAgentChangesList = memo(function GitAgentChangesList({
           {...handlers}
         />
       ))}
-    </>
+    </div>
   )
 })
 
@@ -95,17 +96,11 @@ function AgentGroupBlock({
   )
 
   return (
-    <div
-      className={cn(
-        isPreferred
-          ? 'mb-1 rounded-lg border border-brand/25 bg-brand-soft/40 p-1'
-          : 'border-b border-border/70 py-1 last:border-b-0'
-      )}
-    >
+    <div className={cn(isPreferred && 'rounded-lg border border-brand/25 bg-brand-soft/40 p-1')}>
       <div
         className={cn(
-          'group flex h-6 w-full items-center justify-between gap-1 rounded-sm px-1 text-[11.5px] font-semibold text-foreground',
-          isPreferred ? 'bg-brand-soft hover:bg-brand-soft/90' : 'hover:bg-accent'
+          'group flex h-7 w-full items-center justify-between gap-1 rounded-md px-1.5 text-xs font-medium text-foreground transition-colors',
+          isPreferred ? 'bg-brand-soft hover:bg-brand-soft/90' : 'hover:bg-accent/70'
         )}
       >
         <button
@@ -116,7 +111,7 @@ function AgentGroupBlock({
         >
           <ChevronRight
             className={cn(
-              'size-3 shrink-0 text-muted-foreground transition-transform',
+              'size-3 shrink-0 text-muted-foreground motion-safe:transition-transform',
               open && 'rotate-90'
             )}
           />
@@ -169,19 +164,19 @@ function AgentGroupBlock({
               <MessageSquare className="size-3" />
             </button>
           </span>
-          <span className="ml-0.5 font-mono text-[10.5px] font-normal tabular-nums text-muted-foreground">
+          <span className="ml-0.5 text-[11px] font-normal tabular-nums text-muted-foreground">
             {group.entries.length}
           </span>
         </span>
       </div>
 
-      {open && (
-        <div className="mt-1 space-y-1 pl-2">
+      <FoldContent open={open}>
+        <div className="ml-2 space-y-0.5 border-l border-border/80 pt-0.5 pl-1.5">
           {repoSlices.map((slice) => (
             <GitAgentRepoBranch key={slice.repo.repoId} slice={slice} {...handlers} />
           ))}
         </div>
-      )}
+      </FoldContent>
     </div>
   )
 }

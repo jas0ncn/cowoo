@@ -30,7 +30,6 @@ export interface GitChangeRowHandlers {
 interface FileRowProps extends GitChangeRowHandlers {
   readonly file: GitStatusFile
   readonly name: string
-  readonly depth: number
   readonly showParent: boolean
 }
 
@@ -38,7 +37,6 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
   repoId,
   file,
   name,
-  depth,
   showParent,
   activeKey,
   selectedFileKeys,
@@ -69,7 +67,6 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
         aria-current={isActive || undefined}
         aria-selected={isMultiSelected || undefined}
         title={formatChangeFileTooltip(file.path, origin, t)}
-        style={{ paddingLeft: `${depth * 11 + 14}px` }}
         onMouseDown={(e) => {
           if (e.shiftKey) e.preventDefault()
         }}
@@ -85,10 +82,10 @@ export const GitChangeFileRow = memo(function GitChangeFileRow({
           }
         }}
         className={cn(
-          'group flex h-[22px] w-full items-center justify-between gap-1 rounded-sm pr-1 text-[12px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring',
+          'group flex h-7 w-full items-center justify-between gap-1 rounded-md px-1.5 text-xs outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring',
           highlighted
             ? 'bg-brand-soft font-medium text-foreground'
-            : 'text-foreground hover:bg-accent'
+            : 'text-foreground hover:bg-accent/70'
         )}
       >
         <span className="flex min-w-0 items-center gap-1.5">

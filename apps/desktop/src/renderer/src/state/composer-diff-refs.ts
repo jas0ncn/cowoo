@@ -19,6 +19,7 @@ function sameDiffRange(a: DiffQuoteReference, b: DiffQuoteReference): boolean {
   return (
     (a.scope ?? 'line') === (b.scope ?? 'line') &&
     (a.label ?? '') === (b.label ?? '') &&
+    (a.commitSha ?? '') === (b.commitSha ?? '') &&
     a.repoId === b.repoId &&
     a.path === b.path &&
     a.section === b.section &&

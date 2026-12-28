@@ -52,7 +52,7 @@ function DiffQuoteCard({
 }) {
   const { t } = useTranslation()
   const scope = diffRef.scope ?? 'line'
-  const isGroup = scope === 'folder' || scope === 'repo' || scope === 'agent'
+  const isGroup = scope === 'folder' || scope === 'repo' || scope === 'agent' || scope === 'commit'
   const isFileOrGroup = isGroup || scope === 'file'
   const [expanded, setExpanded] = useState(!collapseByDefault && scope === 'line')
 
@@ -68,9 +68,11 @@ function DiffQuoteCard({
       : []
 
   const title =
-    scope === 'line' || scope === 'file'
-      ? (diffRef.label ?? diffRef.path.split('/').pop() ?? diffRef.path)
-      : (diffRef.label ?? diffRef.repoName)
+    scope === 'commit'
+      ? `${diffRef.repoName}@${diffRef.commitShortSha ?? ''} ${diffRef.commitSubject ?? ''}`.trim()
+      : scope === 'line' || scope === 'file'
+        ? `${diffRef.label ?? diffRef.path.split('/').pop() ?? diffRef.path}${diffRef.commitShortSha ? ` @${diffRef.commitShortSha}` : ''}`
+        : (diffRef.label ?? diffRef.repoName)
   const meta =
     scope === 'line'
       ? diffRef.startLine === diffRef.endLine
@@ -126,7 +128,14 @@ function DiffQuoteCard({
                 repoId: diffRef.repoId,
                 repoName: diffRef.repoName,
                 path: diffRef.path,
-                section: diffRef.section
+                section: diffRef.section,
+                ...(diffRef.commitSha
+                  ? {
+                      commitSha: diffRef.commitSha,
+                      commitShortSha: diffRef.commitShortSha,
+                      commitSubject: diffRef.commitSubject
+                    }
+                  : {})
               })
             }}
             className="inline-flex items-center gap-0.5 font-sans text-[11px] font-medium text-brand-text hover:underline"

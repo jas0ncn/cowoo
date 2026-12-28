@@ -1,6 +1,7 @@
 import type { GitCommitResponse, GitStageFilesInput, ThreadGitStatusResponse } from '@cowoo/shared'
 import { create } from 'zustand'
 import { daemonFetch } from '@/lib/daemon-client'
+import { useGitCommitsStore } from './git-commits-store'
 import { useWorkspaceStore } from './workspace-store'
 
 interface GitReviewState {
@@ -145,6 +146,7 @@ export const useGitReviewStore = create<GitReviewState>((set, get) => ({
       { method: 'POST', body: JSON.stringify({ repoId, message }) }
     )
     applyStatus(set, threadId, result.status)
+    useGitCommitsStore.getState().invalidateThread(threadId)
     return result
   }
 }))

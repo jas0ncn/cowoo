@@ -66,8 +66,13 @@ export function useChangesDragSelect(params: {
         const box = params.scrollRef.current?.getBoundingClientRect()
         const x = box ? Math.min(Math.max(clientX, box.left + 20), box.right - 20) : clientX
         const y = box ? Math.min(Math.max(clientY, box.top + 4), box.bottom - 4) : clientY
-        return (
+        const direct =
           document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-change-row-kind]') ?? null
+        if (direct || !box) return direct
+        return (
+          document
+            .elementFromPoint(box.left + box.width * 0.65, y)
+            ?.closest<HTMLElement>('[data-change-row-kind]') ?? null
         )
       }
 

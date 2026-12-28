@@ -1,11 +1,21 @@
 import type { ThreadGitStatusResponse } from '@cowoo/shared'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FloatingGitChangesHeader } from './FloatingGitChangesHeader'
 import {
   commitAutoChangesGroupMode,
   readEffectiveChangesGroupMode,
   resetChangesGroupPreferences,
   setManualChangesGroupMode
 } from './use-changes-group-mode'
+
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useTranslation: () => ({
+    t: (_key: string, fallback?: string) => fallback ?? _key
+  })
+}))
 
 function makeStatus(
   threadId: string,
@@ -59,46 +69,37 @@ describe('use-changes-group-mode state machine', () => {
     resetChangesGroupPreferences()
   })
 
-  it('defaults direct chat to agent mode on first settled open when current agent has attributed edits', () => {
-    const status = makeStatus('th-dm', ['ag-fe'])
+  it('defaults task threads and direct chats to agent (Members) mode when no manual preference exists', () => {
+    const taskStatus = makeStatus('th-task', ['ag-fe'])
     expect(
-      readEffectiveChangesGroupMode({ threadId: 'th-dm', directAgentId: 'ag-fe', status })
+      readEffectiveChangesGroupMode({
+        threadId: 'th-task',
+        directAgentId: null,
+        status: taskStatus
+      })
     ).toBe('agent')
 
-    const committed = commitAutoChangesGroupMode({
-      threadId: 'th-dm',
-      directAgentId: 'ag-fe',
-      status,
-      loading: false,
-      visible: true
-    })
-    expect(committed).toBe('agent')
+    const dmUnattributedStatus = makeStatus('th-dm', ['ag-other', null])
     expect(
       readEffectiveChangesGroupMode({
         threadId: 'th-dm',
         directAgentId: 'ag-fe',
-        status: makeStatus('th-dm', ['ag-other'])
+        status: dmUnattributedStatus
+      })
+    ).toBe('agent')
+
+    expect(
+      commitAutoChangesGroupMode({
+        threadId: 'th-dm',
+        directAgentId: 'ag-fe',
+        status: dmUnattributedStatus,
+        loading: false,
+        visible: true
       })
     ).toBe('agent')
   })
 
-  it('defaults direct chat to repo mode when no dirty files belong to the active direct agent', () => {
-    const status = makeStatus('th-dm', ['ag-other', null])
-    expect(
-      readEffectiveChangesGroupMode({ threadId: 'th-dm', directAgentId: 'ag-fe', status })
-    ).toBe('repo')
-
-    const committed = commitAutoChangesGroupMode({
-      threadId: 'th-dm',
-      directAgentId: 'ag-fe',
-      status,
-      loading: false,
-      visible: true
-    })
-    expect(committed).toBe('repo')
-  })
-
-  it('does not prematurely lock repo mode while loading or when working tree is clean', () => {
+  it('does not auto-commit while loading or when working tree is clean', () => {
     const cleanStatus = makeStatus('th-dm', [])
     expect(
       commitAutoChangesGroupMode({
@@ -132,23 +133,16 @@ describe('use-changes-group-mode state machine', () => {
     ).toBe('agent')
   })
 
-  it('preserves manual toggle across refreshes and remounts, isolated per thread', () => {
-    const statusA = makeStatus('th-dm-a', ['ag-fe'])
-    const statusB = makeStatus('th-dm-b', ['ag-be'])
+  it('preserves manual switch to repo mode across refreshes and remounts, isolated per thread', () => {
+    const statusA = makeStatus('th-a', ['ag-fe'])
+    const statusB = makeStatus('th-b', ['ag-be'])
 
-    commitAutoChangesGroupMode({
-      threadId: 'th-dm-a',
-      directAgentId: 'ag-fe',
-      status: statusA,
-      loading: false,
-      visible: true
-    })
-    setManualChangesGroupMode('th-dm-a', 'repo')
+    setManualChangesGroupMode('th-a', 'repo')
 
     // Subsequent auto-commit attempt or status refresh must not override manual choice.
     expect(
       commitAutoChangesGroupMode({
-        threadId: 'th-dm-a',
+        threadId: 'th-a',
         directAgentId: 'ag-fe',
         status: statusA,
         loading: false,
@@ -157,40 +151,46 @@ describe('use-changes-group-mode state machine', () => {
     ).toBeNull()
     expect(
       readEffectiveChangesGroupMode({
-        threadId: 'th-dm-a',
+        threadId: 'th-a',
         directAgentId: 'ag-fe',
         status: statusA
       })
     ).toBe('repo')
 
-    // Another direct chat computes its own independent default.
+    // Another thread keeps the default Members view independently.
     expect(
       readEffectiveChangesGroupMode({
-        threadId: 'th-dm-b',
-        directAgentId: 'ag-be',
+        threadId: 'th-b',
+        directAgentId: null,
         status: statusB
       })
     ).toBe('agent')
   })
 
-  it('always defaults task threads to repo mode and respects manual toggle', () => {
-    const status = makeStatus('th-task', ['ag-fe'])
-    expect(
-      readEffectiveChangesGroupMode({ threadId: 'th-task', directAgentId: null, status })
-    ).toBe('repo')
-    expect(
-      commitAutoChangesGroupMode({
-        threadId: 'th-task',
-        directAgentId: null,
-        status,
+  it('renders Members before Repos in FloatingGitChangesHeader working mode', () => {
+    const html = renderToStaticMarkup(
+      createElement(FloatingGitChangesHeader, {
+        hasStatus: true,
+        totalFiles: 2,
+        totalRepos: 1,
+        topMode: 'working',
+        historySubView: 'commits',
+        commitSearchOpen: false,
+        groupMode: 'agent',
+        treeMode: true,
         loading: false,
-        visible: true
+        pinned: false,
+        canPin: true,
+        onChangeTopMode: () => {},
+        onToggleCommitSearch: () => {},
+        onChangeGroupMode: () => {},
+        onToggleTreeMode: () => {},
+        onRefresh: () => {},
+        onTogglePin: () => {}
       })
-    ).toBeNull()
-
-    setManualChangesGroupMode('th-task', 'agent')
-    expect(
-      readEffectiveChangesGroupMode({ threadId: 'th-task', directAgentId: null, status })
-    ).toBe('agent')
+    )
+    expect(html.indexOf('Members')).toBeGreaterThan(-1)
+    expect(html.indexOf('Repos')).toBeGreaterThan(-1)
+    expect(html.indexOf('Members')).toBeLessThan(html.indexOf('Repos'))
   })
 })

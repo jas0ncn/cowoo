@@ -38,7 +38,9 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
     tab.kind === 'file'
       ? tab.path
       : tab.kind === 'git-diff'
-        ? `${tab.repoName}/${tab.path}`
+        ? tab.commitShortSha
+          ? `${tab.repoName}@${tab.commitShortSha}/${tab.path}`
+          : `${tab.repoName}/${tab.path}`
         : tab.kind === 'browser'
           ? tab.url
           : tab.kind === 'changes' && name
@@ -90,6 +92,11 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
           <span className="truncate">
             {(tab.kind === 'file' || tab.kind === 'agent') && tab.dirty ? `• ${label}` : label}
           </span>
+          {tab.kind === 'git-diff' && tab.commitShortSha && (
+            <span className="shrink-0 rounded bg-brand-soft px-1 py-px font-mono text-[9.5px] font-medium text-brand-text">
+              {tab.commitShortSha}
+            </span>
+          )}
         </Button>
       </Tabs.Trigger>
       <Button

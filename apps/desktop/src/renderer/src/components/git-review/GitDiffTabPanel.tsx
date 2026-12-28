@@ -1,18 +1,15 @@
-import type { ThreadGitFileDiffResponse } from '@cowoo/shared'
 import { Loader2 } from 'lucide-react'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { daemonFetch } from '@/lib/daemon-client'
 import { useGitReviewAskStore } from '@/state/git-review-ask-store'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
-import { useWorkspaceStore } from '@/state/workspace-store'
 import type { WorkspaceGitDiffTab } from '@/state/workspace-tool-tabs'
 import { parseUnifiedPatch } from './diff-patch-parser'
 import { dispatchDiffQuoteToComposer, resolveTabFileQuoteContext } from './diff-selection-dispatch'
-import { flattenChangedEntries } from './git-change-tree'
 import { GitDiffCodeView } from './GitDiffCodeView'
 import { GitDiffToolbar } from './GitDiffToolbar'
+import { useGitDiffTabData } from './use-git-diff-tab-data'
 
 export const GitDiffTabPanel = memo(function GitDiffTabPanel({
   tab,
@@ -22,72 +19,15 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
   readonly active: boolean
 }) {
   const { t } = useTranslation()
-  const daemon = useWorkspaceStore((s) => s.daemon)
-  const status = useGitReviewStore((s) => s.statusByThread[tab.threadId])
-  const revision = useGitReviewStore((s) => s.revisionByThread[tab.threadId] ?? 0)
   const pendingAsk = useGitReviewAskStore((s) => s.pendingAsk)
-  const [diff, setDiff] = useState<ThreadGitFileDiffResponse | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { status, diff, loading, error, fileCount, currentIdx, navigateFile } = useGitDiffTabData(
+    tab,
+    active
+  )
   const [viewMode, setViewMode] = useState<'inline' | 'split'>('inline')
   const [hunkIndex, setHunkIndex] = useState(0)
   const hunkRefs = useRef<(HTMLDivElement | null)[]>([])
-  const seqRef = useRef(0)
-
-  const refreshDiff = useCallback(async () => {
-    if (!daemon) return
-    const seq = ++seqRef.current
-    setLoading(true)
-    setError(null)
-    try {
-      const params = new URLSearchParams({
-        repoId: tab.repoId,
-        path: tab.path,
-        section: tab.section
-      })
-      const next = await daemonFetch<ThreadGitFileDiffResponse>(
-        daemon,
-        `/api/threads/${encodeURIComponent(tab.threadId)}/git/diff?${params}`
-      )
-      if (seq === seqRef.current) setDiff(next)
-    } catch (err) {
-      if (seq === seqRef.current) {
-        setError(err instanceof Error ? err.message : String(err))
-      }
-    } finally {
-      if (seq === seqRef.current) setLoading(false)
-    }
-  }, [daemon, tab.threadId, tab.repoId, tab.path, tab.section])
-
-  useEffect(() => {
-    if (!active) return
-    void refreshDiff()
-  }, [active, revision, refreshDiff])
-
   const hunks = useMemo(() => parseUnifiedPatch(diff?.patch ?? ''), [diff?.patch])
-  const flatEntries = useMemo(() => flattenChangedEntries(status?.repos ?? []), [status?.repos])
-  const currentIdx = flatEntries.findIndex(
-    (entry) =>
-      entry.repoId === tab.repoId &&
-      entry.file.path === tab.path &&
-      entry.file.section === tab.section
-  )
-
-  const navigateFile = (delta: -1 | 1) => {
-    if (flatEntries.length === 0) return
-    const base = currentIdx >= 0 ? currentIdx : 0
-    const target = flatEntries[(base + delta + flatEntries.length) % flatEntries.length]
-    if (!target) return
-    useUiShellStore.getState().openTool({
-      kind: 'git-diff',
-      projectId: tab.projectId,
-      threadId: tab.threadId,
-      repoId: target.repoId,
-      repoName: target.repoName,
-      path: target.file.path,
-      section: target.file.section
-    })
-  }
 
   const jumpHunk = (delta: -1 | 1) => {
     if (hunks.length === 0) return
@@ -97,6 +37,7 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
   }
 
   const openSource = (line?: number) => {
+    if (diff && !diff.currentFileExists) return
     const filePath = diff?.workspaceFilePath ?? `${tab.repoId}/${tab.path}`
     useUiShellStore.getState().openTool({
       kind: 'file',
@@ -132,13 +73,18 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
     pendingAsk.quotes.length === 1 &&
     pendingAsk.quotes[0]?.scope === 'file' &&
     pendingAsk.quotes[0]?.repoId === tab.repoId &&
-    pendingAsk.quotes[0]?.path === tab.path
+    pendingAsk.quotes[0]?.path === tab.path &&
+    (pendingAsk.quotes[0]?.commitSha ?? '') === (tab.commitSha ?? '')
   )
+
+  const commitShortSha = tab.commitShortSha ?? diff?.commitShortSha
+  const commitSubject = tab.commitSubject ?? diff?.commitSubject
 
   return (
     <section
       className="flex h-full min-w-0 flex-col bg-background"
       onPointerDownCapture={(event) => {
+        if (tab.commitSha) return
         const activeEl = document.activeElement
         if (!activeEl || !event.currentTarget.contains(activeEl)) {
           void useGitReviewStore.getState().refreshStatus(tab.threadId, { minIntervalMs: 800 })
@@ -150,7 +96,10 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
         path={tab.path}
         section={tab.section}
         diff={diff}
-        fileCount={flatEntries.length}
+        commitShortSha={commitShortSha}
+        commitSubject={commitSubject}
+        commitAuthorName={diff?.commitAuthorName}
+        fileCount={fileCount}
         currentIdx={currentIdx}
         hunkCount={hunks.length}
         viewMode={viewMode}
@@ -197,6 +146,9 @@ export const GitDiffTabPanel = memo(function GitDiffTabPanel({
           repoName={tab.repoName}
           path={tab.path}
           section={tab.section}
+          commitSha={tab.commitSha}
+          commitShortSha={commitShortSha}
+          commitSubject={commitSubject}
           hunks={hunks}
           lineAttributions={diff?.lineAttributions}
           mode={viewMode}

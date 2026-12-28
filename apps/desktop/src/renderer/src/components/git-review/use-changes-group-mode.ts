@@ -1,6 +1,6 @@
 import type { RepoGitStatus, ThreadGitStatusResponse } from '@cowoo/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { hasAgentAttribution, type ChangesGroupMode } from './git-agent-groups'
+import type { ChangesGroupMode } from './git-agent-groups'
 
 interface ChangesGroupPreference {
   readonly mode: ChangesGroupMode
@@ -15,10 +15,10 @@ export function resetChangesGroupPreferences(): void {
 }
 
 export function resolveInitialDirectGroupMode(
-  repos: readonly RepoGitStatus[],
-  directAgentId: string | null
+  _repos: readonly RepoGitStatus[],
+  _directAgentId: string | null
 ): ChangesGroupMode {
-  return directAgentId && hasAgentAttribution(repos, directAgentId) ? 'agent' : 'repo'
+  return 'agent'
 }
 
 export function readEffectiveChangesGroupMode(params: {
@@ -26,13 +26,12 @@ export function readEffectiveChangesGroupMode(params: {
   readonly directAgentId: string | null
   readonly status: ThreadGitStatusResponse | undefined
 }): ChangesGroupMode {
-  const { threadId, directAgentId, status } = params
+  const { threadId } = params
   if (threadId) {
     const stored = preferenceByThread.get(threadId)
     if (stored) return stored.mode
   }
-  if (!directAgentId) return 'repo'
-  return status ? resolveInitialDirectGroupMode(status.repos, directAgentId) : 'repo'
+  return 'agent'
 }
 
 export function commitAutoChangesGroupMode(params: {
@@ -62,7 +61,7 @@ export function useChangesGroupMode(params: {
   readonly visible: boolean
 }): readonly [ChangesGroupMode, (nextMode: ChangesGroupMode) => void] {
   const { threadId, directAgentId, status, loading, visible } = params
-  const [fallbackMode, setFallbackMode] = useState<ChangesGroupMode>('repo')
+  const [fallbackMode, setFallbackMode] = useState<ChangesGroupMode>('agent')
   const [, setVersion] = useState(0)
 
   useEffect(() => {

@@ -1,21 +1,17 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
+import { WorkspaceDrawerResizeHandle } from '@/components/ui/workspace-drawer-resize-handle'
+import { useGitCommitsStore } from '@/state/git-commits-store'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { EMPTY_THREADS, useWorkspaceStore } from '@/state/workspace-store'
 import type { WorkspaceGitDiffTab } from '@/state/workspace-tool-tabs'
-import { FloatingGitChangesHeader } from './FloatingGitChangesHeader'
-import { FloatingGitChangesList } from './FloatingGitChangesList'
+import { FloatingGitChangesHeader, type GitChangesTopMode } from './FloatingGitChangesHeader'
 import { FloatingGitChangesTrigger } from './FloatingGitChangesTrigger'
-import { GitMultiSelectDock } from './GitMultiSelectDock'
+import { GitHistoryPanel, type GitHistorySubView } from './GitHistoryPanel'
+import { GitWorkingChangesPane } from './GitWorkingChangesPane'
 import { useChangesAutoRefresh } from './use-changes-auto-refresh'
-import { useChangesDragSelect } from './use-changes-drag-select'
-import {
-  CHANGES_DRAWER_WIDTH_KEY,
-  FLOATING_CHANGES_ID,
-  useChangesDrawerLayout
-} from './use-changes-drawer-layout'
+import { FLOATING_CHANGES_ID, useChangesDrawerLayout } from './use-changes-drawer-layout'
 import { useChangesGroupMode } from './use-changes-group-mode'
-import { useChangesScopeActions } from './use-changes-scope-actions'
 
 export { FLOATING_CHANGES_ID, CHANGES_DRAWER_PINNED_KEY } from './use-changes-drawer-layout'
 
@@ -39,12 +35,12 @@ export function FloatingGitChanges({
   opener
 }: FloatingGitChangesProps) {
   const { t } = useTranslation()
-  const thread = useWorkspaceStore((s) => {
-    if (!projectId || !threadId) return null
-    return (
-      (s.threadsByProject[projectId] ?? EMPTY_THREADS).find((item) => item.id === threadId) ?? null
-    )
-  })
+  const thread = useWorkspaceStore((s) =>
+    projectId && threadId
+      ? ((s.threadsByProject[projectId] ?? EMPTY_THREADS).find((item) => item.id === threadId) ??
+        null)
+      : null
+  )
   const repos = useWorkspaceStore((s) => s.projects.find((p) => p.id === projectId)?.repos)
   const status = useGitReviewStore((s) => (threadId ? s.statusByThread[threadId] : undefined))
   const loading = useGitReviewStore((s) =>
@@ -52,10 +48,13 @@ export function FloatingGitChanges({
   )
   const error = useGitReviewStore((s) => (threadId ? (s.errorByThread[threadId] ?? null) : null))
 
+  const [topMode, setTopMode] = useState<GitChangesTopMode>('working')
+  const [historySubView, setHistorySubView] = useState<GitHistorySubView>('commits')
+  const [commitSearchOpen, setCommitSearchOpen] = useState(false)
+  const [historyRefreshSeq, setHistoryRefreshSeq] = useState(0)
   const [treeMode, setTreeMode] = useState(true)
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
   const [visited, setVisited] = useState(false)
   const visible = Boolean(projectId && threadId && open === true)
   const [groupMode, setGroupMode] = useChangesGroupMode({
@@ -68,6 +67,10 @@ export function FloatingGitChanges({
   useEffect(() => {
     if (visible) setVisited(true)
   }, [visible])
+  useEffect(() => {
+    setTopMode('working')
+    setCommitSearchOpen(false)
+  }, [threadId])
 
   const { canPin, effectivePinned, width, resize, togglePinned } = useChangesDrawerLayout({
     visible,
@@ -77,9 +80,10 @@ export function FloatingGitChanges({
     onOpenChange
   })
 
-  const activeFileKey = activeDiff
-    ? `${activeDiff.repoId}:${activeDiff.section}:${activeDiff.path}`
-    : null
+  const activeFileKey =
+    activeDiff && !activeDiff.commitSha
+      ? `${activeDiff.repoId}:${activeDiff.section}:${activeDiff.path}`
+      : null
 
   const { onDrawerFocusCapture, onDrawerBlurCapture, onDrawerPointerDownCapture } =
     useChangesAutoRefresh({
@@ -94,22 +98,16 @@ export function FloatingGitChanges({
       activeDiffKey: activeFileKey
     })
 
-  const scopeActions = useChangesScopeActions({
-    projectId,
-    threadId,
-    status,
-    groupMode,
-    treeMode,
-    preferredAgentId: directAgentId,
-    activeFileKey,
-    visible
-  })
-  const dragSelect = useChangesDragSelect({
-    scrollRef,
-    selectedKeys: scopeActions.selectedKeys,
-    onApplyDragRange: scopeActions.applyDragRange
-  })
   const totalFiles = status?.totalFiles ?? 0
+
+  const handleRefresh = () => {
+    if (!threadId) return
+    void useGitReviewStore.getState().refreshStatus(threadId, { force: true })
+    if (topMode !== 'history') return
+    useGitCommitsStore.getState().invalidateThread(threadId)
+    void useGitCommitsStore.getState().fetchRepoActivity(threadId, true)
+    setHistoryRefreshSeq((n) => n + 1)
+  }
 
   return (
     <div ref={container} className="titlebar-no-drag flex shrink-0 items-center">
@@ -137,92 +135,69 @@ export function FloatingGitChanges({
           onFocusCapture={onDrawerFocusCapture}
           onBlurCapture={onDrawerBlurCapture}
           onPointerDownCapture={onDrawerPointerDownCapture}
-          className="workspace-changes-drawer absolute top-10 left-2 bottom-2 z-30 flex flex-col rounded-lg border border-border bg-background shadow-lg"
+          className="workspace-changes-drawer titlebar-no-drag absolute top-10 bottom-2 left-2 z-30 flex flex-col rounded-lg border border-border bg-background shadow-floating"
         >
           <FloatingGitChangesHeader
             hasStatus={Boolean(status)}
             totalFiles={totalFiles}
-            repoCount={status?.repos.length ?? 0}
+            totalRepos={status?.repos.length ?? 0}
+            topMode={topMode}
+            historySubView={historySubView}
+            commitSearchOpen={commitSearchOpen}
             groupMode={groupMode}
             treeMode={treeMode}
             loading={loading}
             pinned={effectivePinned}
             canPin={canPin}
+            onChangeTopMode={setTopMode}
+            onToggleCommitSearch={() => setCommitSearchOpen((prev) => !prev)}
             onChangeGroupMode={setGroupMode}
             onToggleTreeMode={() => setTreeMode((prev) => !prev)}
-            onRefresh={() =>
-              void useGitReviewStore.getState().refreshStatus(threadId, { force: true })
-            }
+            onRefresh={handleRefresh}
             onTogglePin={togglePinned}
           />
 
-          {error && (
+          {error && topMode === 'working' && (
             <div className="shrink-0 border-b border-border bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">
               {error}
             </div>
           )}
 
-          <div
-            ref={scrollRef}
-            onPointerDown={dragSelect.onPointerDown}
-            onClickCapture={dragSelect.onClickCapture}
-            className="relative min-h-0 flex-1 select-none overflow-y-auto overscroll-contain px-1.5 py-1"
-          >
-            <FloatingGitChangesList
+          {topMode === 'history' ? (
+            <GitHistoryPanel
               projectId={projectId}
               threadId={threadId}
-              preferredAgentId={directAgentId}
+              repos={status?.repos ?? []}
+              treeMode={treeMode}
+              pinned={effectivePinned}
+              activeDiff={activeDiff}
+              searchOpen={commitSearchOpen}
+              refreshSeq={historyRefreshSeq}
+              onSubViewChange={setHistorySubView}
+              onDismiss={() => onOpenChange(false)}
+            />
+          ) : (
+            <GitWorkingChangesPane
+              projectId={projectId}
+              threadId={threadId}
+              directAgentId={directAgentId}
               status={status}
               loading={loading}
               groupMode={groupMode}
               treeMode={treeMode}
               activeDiff={activeDiff}
+              activeFileKey={activeFileKey}
               pinned={effectivePinned}
-              selectedFileKeys={scopeActions.selectedKeys}
+              visible={visible}
               onDismiss={() => onOpenChange(false)}
-              onToggleMultiSelect={scopeActions.toggleMultiSelectFile}
-              onToggleMultiSelectFolder={scopeActions.toggleMultiSelectFolder}
-              onClearMultiSelect={scopeActions.clearMultiSelection}
-              onQuoteScope={scopeActions.quoteScope}
-              onAskScope={scopeActions.askScope}
+              onSwitchToHistory={() => setTopMode('history')}
             />
-            <GitMultiSelectDock
-              count={scopeActions.selectedFiles.length}
-              onAsk={() =>
-                void scopeActions
-                  .askScope(scopeActions.selectedFiles)
-                  .then(() => scopeActions.clearMultiSelection())
-              }
-              onQuote={() =>
-                void scopeActions
-                  .quoteScope(scopeActions.selectedFiles)
-                  .then(() => scopeActions.clearMultiSelection())
-              }
-              onClear={() => scopeActions.clearMultiSelection()}
-            />
-          </div>
+          )}
 
-          <div
-            role="separator"
-            aria-label={t('diff.resizeDrawer', 'Resize changes panel')}
-            aria-orientation="vertical"
-            aria-valuemin={210}
-            aria-valuenow={width}
-            tabIndex={0}
-            className="absolute inset-y-0 right-0 w-1.5 touch-none cursor-col-resize outline-none hover:bg-brand-soft"
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }}
-            onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                resize(e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().left)
-              }
-            }}
-            onLostPointerCapture={() =>
-              localStorage.setItem(CHANGES_DRAWER_WIDTH_KEY, String(width))
-            }
-            onBlur={() => localStorage.setItem(CHANGES_DRAWER_WIDTH_KEY, String(width))}
+          <WorkspaceDrawerResizeHandle
+            width={width}
+            resize={resize}
+            label={t('diff.resizeDrawer', 'Resize changes panel')}
           />
         </nav>
       )}

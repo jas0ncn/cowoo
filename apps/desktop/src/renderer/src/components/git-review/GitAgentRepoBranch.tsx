@@ -1,3 +1,4 @@
+import { FoldContent } from '@/components/ui/fold-content'
 import type { GitFileAttributionSummary, GitStatusFile, RepoGitStatus } from '@cowoo/shared'
 import { ChevronRight, CornerDownLeft, MessageSquare } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
@@ -114,7 +115,7 @@ export const GitAgentRepoBranch = memo(function GitAgentRepoBranch({
 
   return (
     <div>
-      <div className="group flex h-6 w-full items-center justify-between gap-1 rounded-sm px-1 text-[11.5px] font-medium text-foreground hover:bg-accent">
+      <div className="group flex h-7 w-full items-center justify-between gap-1 rounded-md px-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent/70">
         <button
           type="button"
           aria-expanded={expanded}
@@ -123,7 +124,7 @@ export const GitAgentRepoBranch = memo(function GitAgentRepoBranch({
         >
           <ChevronRight
             className={cn(
-              'size-3 shrink-0 text-muted-foreground transition-transform',
+              'size-3 shrink-0 text-muted-foreground motion-safe:transition-transform',
               expanded && 'rotate-90'
             )}
           />
@@ -162,14 +163,14 @@ export const GitAgentRepoBranch = memo(function GitAgentRepoBranch({
               <MessageSquare className="size-3" />
             </button>
           </span>
-          <span className="ml-0.5 font-mono text-[10.5px] font-normal tabular-nums text-muted-foreground">
+          <span className="ml-0.5 text-[11px] font-normal tabular-nums text-muted-foreground">
             {total}
           </span>
         </span>
       </div>
 
-      {expanded && (
-        <div className="mt-0.5 space-y-1">
+      <FoldContent open={expanded}>
+        <div className="ml-2 space-y-0.5 border-l border-border/80 pt-0.5 pl-1.5">
           {staged.length > 0 && (
             <GitChangeSectionBlock
               title={t('diff.stagedChanges', 'Staged Changes')}
@@ -178,7 +179,7 @@ export const GitAgentRepoBranch = memo(function GitAgentRepoBranch({
               onToggle={() => setStagedOpen((prev) => !prev)}
             >
               {treeMode ? (
-                <GitChangeTreeNodes nodes={stagedTree} depth={1} {...rowHandlers} />
+                <GitChangeTreeNodes nodes={stagedTree} {...rowHandlers} />
               ) : (
                 <GitChangeFlatList files={staged} {...rowHandlers} />
               )}
@@ -193,14 +194,14 @@ export const GitAgentRepoBranch = memo(function GitAgentRepoBranch({
               onToggle={() => setUnstagedOpen((prev) => !prev)}
             >
               {treeMode ? (
-                <GitChangeTreeNodes nodes={unstagedTree} depth={1} {...rowHandlers} />
+                <GitChangeTreeNodes nodes={unstagedTree} {...rowHandlers} />
               ) : (
                 <GitChangeFlatList files={unstaged} {...rowHandlers} />
               )}
             </GitChangeSectionBlock>
           )}
         </div>
-      )}
+      </FoldContent>
     </div>
   )
 })

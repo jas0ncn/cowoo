@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { WorkspaceCountBadge } from '@/components/ui/workspace-count-badge'
 import { FLOATING_CHANGES_ID } from './use-changes-drawer-layout'
 
 interface FloatingGitChangesTriggerProps {
@@ -31,22 +32,18 @@ export function FloatingGitChangesTrigger({
     <Button
       disabled={!projectId || !threadId}
       ref={triggerRef}
-      size={totalFiles > 0 ? 'xs' : 'icon-sm'}
+      size="icon"
       variant="ghost"
       title={isPendingDirect ? undefined : t('diff.title', 'Git Changes')}
       aria-label={t('diff.title', 'Git Changes')}
       aria-expanded={visible}
       aria-controls={FLOATING_CHANGES_ID}
       data-active={visible}
-      className="gap-1 data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
+      className="group relative data-[active=true]:bg-brand-soft data-[active=true]:text-brand-text"
       onClick={(event) => onToggle(event.currentTarget)}
     >
       <FileDiff className="size-3.5" />
-      {totalFiles > 0 && (
-        <span className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold tabular-nums text-primary-foreground">
-          {totalFiles}
-        </span>
-      )}
+      <WorkspaceCountBadge count={totalFiles} />
     </Button>
   )
 

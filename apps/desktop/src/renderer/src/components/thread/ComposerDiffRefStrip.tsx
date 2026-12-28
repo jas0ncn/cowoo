@@ -40,9 +40,12 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
       {refs.map((ref) => {
         const scope = ref.scope ?? 'line'
         const name =
-          scope === 'line' || scope === 'file'
-            ? (ref.label ?? ref.path.split('/').pop() ?? ref.path)
-            : (ref.label ?? ref.repoName)
+          scope === 'commit'
+            ? `${ref.repoName}@${ref.commitShortSha ?? ''}`
+            : scope === 'line' || scope === 'file'
+              ? (ref.label ?? ref.path.split('/').pop() ?? ref.path)
+              : (ref.label ?? ref.repoName)
+        const shaSuffix = scope !== 'commit' && ref.commitShortSha ? `@${ref.commitShortSha}` : ''
         const meta =
           scope === 'line'
             ? ref.startLine === ref.endLine
@@ -61,7 +64,7 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
           >
             <button
               type="button"
-              title={`${ref.repoName}/${ref.path} ${meta}`}
+              title={`${ref.repoName}${ref.commitShortSha ? `@${ref.commitShortSha}` : ''}/${ref.path} ${meta}`}
               onClick={() => {
                 useUiShellStore.getState().openTool({
                   kind: 'git-diff',
@@ -70,13 +73,23 @@ export const ComposerDiffRefStrip = memo(function ComposerDiffRefStrip({
                   repoId: ref.repoId,
                   repoName: ref.repoName,
                   path: ref.path,
-                  section: ref.section
+                  section: ref.section,
+                  ...(ref.commitSha
+                    ? {
+                        commitSha: ref.commitSha,
+                        commitShortSha: ref.commitShortSha,
+                        commitSubject: ref.commitSubject
+                      }
+                    : {})
                 })
               }}
               className="inline-flex min-w-0 items-center gap-1 font-mono hover:underline"
             >
               <RefScopeIcon scope={scope} />
-              <span className="truncate">{name}</span>
+              <span className="truncate">
+                {name}
+                {shaSuffix}
+              </span>
               <span className="shrink-0 font-sans text-[10.5px] opacity-85">{meta}</span>
               {ref.additions > 0 && (
                 <span className="shrink-0 text-emerald-600 dark:text-emerald-400">

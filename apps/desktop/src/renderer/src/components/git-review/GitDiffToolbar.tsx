@@ -1,4 +1,4 @@
-import type { GitChangeSection, ThreadGitFileDiffResponse } from '@cowoo/shared'
+import type { GitChangeSection } from '@cowoo/shared'
 import {
   ArrowDown,
   ArrowLeft,
@@ -6,20 +6,22 @@ import {
   ArrowUp,
   ArrowUpRight,
   Columns2,
-  CornerDownLeft,
-  MessageSquare,
   Rows2
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { gitStatusLetter, gitStatusTextClass } from './git-change-tree'
+import type { UnifiedTabDiff } from './use-git-diff-tab-data'
 
 export function GitDiffToolbar({
   repoName,
   path,
   section,
   diff,
+  commitShortSha,
+  commitSubject,
+  commitAuthorName,
   fileCount,
   currentIdx,
   hunkCount,
@@ -35,7 +37,10 @@ export function GitDiffToolbar({
   readonly repoName: string
   readonly path: string
   readonly section: GitChangeSection
-  readonly diff: ThreadGitFileDiffResponse | null
+  readonly diff: UnifiedTabDiff | null
+  readonly commitShortSha?: string
+  readonly commitSubject?: string
+  readonly commitAuthorName?: string
   readonly fileCount: number
   readonly currentIdx: number
   readonly hunkCount: number
@@ -49,9 +54,12 @@ export function GitDiffToolbar({
   onAskFile(): void
 }) {
   const { t } = useTranslation()
+  const isReadOnlyCommit = Boolean(commitShortSha)
+  const commitTooltip = [commitSubject, commitAuthorName].filter(Boolean).join(' · ')
+  const canOpenCurrent = diff ? diff.currentFileExists : true
 
   return (
-    <div className="@container shrink-0 bg-secondary/25 px-2.5 py-1">
+    <div className="@container shrink-0 border-b border-border/60 bg-secondary/25 px-2.5 py-1">
       <div className="flex min-h-[26px] flex-col gap-1 @[560px]:flex-row @[560px]:items-center @[560px]:justify-between @[560px]:gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
           {diff && (
@@ -70,11 +78,22 @@ export function GitDiffToolbar({
           >
             {repoName}/{path}
           </span>
-          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-            {section === 'staged'
-              ? t('diff.sectionStaged', 'Staged')
-              : t('diff.sectionUnstaged', 'Working Tree')}
-          </span>
+          {isReadOnlyCommit ? (
+            <span
+              title={commitTooltip || commitShortSha}
+              className="inline-flex shrink-0 items-center gap-1 rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-medium text-brand-text"
+            >
+              <span className="font-mono">{commitShortSha}</span>
+              <span>·</span>
+              <span>{t('diff.commitReadOnly', 'Read-only')}</span>
+            </span>
+          ) : (
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+              {section === 'staged'
+                ? t('diff.sectionStaged', 'Staged')
+                : t('diff.sectionUnstaged', 'Working Tree')}
+            </span>
+          )}
           {diff && (diff.additions > 0 || diff.deletions > 0) && (
             <span className="flex shrink-0 items-center gap-1 font-mono text-[10.5px]">
               {diff.additions > 0 && (
@@ -157,41 +176,44 @@ export function GitDiffToolbar({
             )}
           </Button>
 
-          {diff?.status !== 'deleted' && (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              title={t('diff.openSource', 'Open source file')}
-              aria-label={t('diff.openSource', 'Open source file')}
-              onClick={onOpenSource}
-            >
-              <ArrowUpRight className="size-3.5" />
-            </Button>
-          )}
-
           <Button
-            size="xs"
-            variant="secondary"
-            title={`${t('diff.quoteFile', 'Add file to composer')} (⌘L)`}
-            onClick={onQuoteFile}
-            className="h-[22px] gap-1 px-1.5 text-[11px]"
+            size="icon-xs"
+            variant="ghost"
+            disabled={!canOpenCurrent}
+            title={
+              canOpenCurrent
+                ? t('diff.openSource', 'Open source file')
+                : t('diff.fileMissingOnDisk', 'File no longer exists on disk')
+            }
+            aria-label={
+              canOpenCurrent
+                ? t('diff.openSource', 'Open source file')
+                : t('diff.fileMissingOnDisk', 'File no longer exists on disk')
+            }
+            onClick={onOpenSource}
           >
-            <CornerDownLeft className="size-3" />
-            <span>{t('diff.quoteShort', 'Quote')}</span>
+            <ArrowUpRight className="size-3.5" />
           </Button>
 
           <Button
             size="xs"
             variant="secondary"
-            title={`${t('diff.askFile', 'Ask about file')} (⌘K)`}
+            onClick={onQuoteFile}
+            className="h-[22px] px-2 text-[11px]"
+          >
+            {t('diff.addToComposer', 'Add to composer')}
+          </Button>
+
+          <Button
+            size="xs"
+            variant="secondary"
             onClick={onAskFile}
             className={cn(
-              'h-[22px] gap-1 px-1.5 text-[11px]',
+              'h-[22px] px-2 text-[11px]',
               askingFile && 'bg-brand-soft text-brand-text hover:bg-brand-soft/80'
             )}
           >
-            <MessageSquare className="size-3" />
-            <span>{t('diff.askShort', 'Ask')}</span>
+            {t('diff.askAction', 'Ask')}
           </Button>
         </div>
       </div>

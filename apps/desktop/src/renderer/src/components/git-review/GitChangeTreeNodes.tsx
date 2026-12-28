@@ -1,5 +1,6 @@
+import { FoldContent } from '@/components/ui/fold-content'
 import type { GitStatusFile } from '@cowoo/shared'
-import { ChevronRight, CornerDownLeft, MessageSquare } from 'lucide-react'
+import { ChevronRight, CornerDownLeft, Folder, MessageSquare } from 'lucide-react'
 import { Fragment, memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
@@ -13,25 +14,22 @@ import { GitChangeFileRow, type GitChangeRowHandlers } from './GitChangeFileRow'
 
 interface TreeNodesProps extends GitChangeRowHandlers {
   readonly nodes: readonly GitChangeTreeNode[]
-  readonly depth: number
 }
 
 export const GitChangeTreeNodes = memo(function GitChangeTreeNodes({
   nodes,
-  depth,
   ...handlers
 }: TreeNodesProps) {
   return (
-    <ul className="space-y-px">
+    <ul className="space-y-0.5">
       {nodes.map((node) =>
         node.kind === 'folder' ? (
-          <FolderRow key={node.id} node={node} depth={depth} {...handlers} />
+          <FolderRow key={node.id} node={node} {...handlers} />
         ) : (
           <GitChangeFileRow
             key={node.id}
             file={node.file}
             name={node.name}
-            depth={depth}
             showParent={false}
             {...handlers}
           />
@@ -46,13 +44,12 @@ export const GitChangeFlatList = memo(function GitChangeFlatList({
   ...handlers
 }: GitChangeRowHandlers & { readonly files: readonly GitStatusFile[] }) {
   return (
-    <ul className="space-y-px">
+    <ul className="space-y-0.5">
       {files.map((file) => (
         <GitChangeFileRow
           key={`${file.section}:${file.path}`}
           file={file}
           name={file.path.split('/').pop() ?? file.path}
-          depth={0}
           showParent
           {...handlers}
         />
@@ -63,11 +60,9 @@ export const GitChangeFlatList = memo(function GitChangeFlatList({
 
 const FolderRow = memo(function FolderRow({
   node,
-  depth,
   ...handlers
 }: GitChangeRowHandlers & {
   readonly node: GitChangeFolderNode
-  readonly depth: number
 }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(true)
@@ -90,7 +85,6 @@ const FolderRow = memo(function FolderRow({
         aria-expanded={expanded}
         aria-selected={allSelected || undefined}
         title={node.path}
-        style={{ paddingLeft: `${depth * 11 + 6}px` }}
         onMouseDown={(e) => {
           if (e.shiftKey) e.preventDefault()
         }}
@@ -112,8 +106,8 @@ const FolderRow = memo(function FolderRow({
           }
         }}
         className={cn(
-          'group flex h-[22px] w-full items-center justify-between gap-1 rounded-sm pr-1 text-left text-[12px] text-foreground outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring',
-          allSelected ? 'bg-brand-soft/65 font-medium' : 'hover:bg-accent'
+          'group flex h-7 w-full items-center justify-between gap-1 rounded-md px-1.5 text-left text-xs text-foreground outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring',
+          allSelected ? 'bg-brand-soft/65 font-medium' : 'hover:bg-accent/70'
         )}
       >
         <span className="flex min-w-0 items-center gap-1">
@@ -126,8 +120,14 @@ const FolderRow = memo(function FolderRow({
             }}
             className="inline-flex size-3.5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
           >
-            <ChevronRight className={cn('size-3 transition-transform', expanded && 'rotate-90')} />
+            <ChevronRight
+              className={cn(
+                'size-3 shrink-0 text-muted-foreground motion-safe:transition-transform',
+                expanded && 'rotate-90'
+              )}
+            />
           </button>
+          <Folder className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">
             {node.segments.map((seg, idx) => (
               <Fragment key={`${seg}-${idx}`}>
@@ -173,7 +173,11 @@ const FolderRow = memo(function FolderRow({
           />
         </span>
       </div>
-      {expanded && <GitChangeTreeNodes nodes={node.children} depth={depth + 1} {...handlers} />}
+      <FoldContent open={expanded}>
+        <div className="ml-2 border-l border-border/80 pl-1.5">
+          <GitChangeTreeNodes nodes={node.children} {...handlers} />
+        </div>
+      </FoldContent>
     </li>
   )
 })

@@ -131,6 +131,9 @@ export function buildDiffQuoteFromSelection(params: {
   readonly hunk: DiffHunk
   readonly selection: DiffLineSelection
   readonly primaryRoute?: DiffRoutingOption
+  readonly commitSha?: string
+  readonly commitShortSha?: string
+  readonly commitSubject?: string
 }): DiffQuoteReference | null {
   const from = Math.min(params.selection.startIdx, params.selection.endIdx)
   const to = Math.max(params.selection.startIdx, params.selection.endIdx)
@@ -179,7 +182,7 @@ export function buildDiffQuoteFromSelection(params: {
             : 'new'
 
   return {
-    id: `${params.repoId}:${params.path}:${params.section}:${side}:${startLine}-${endLine}:${Date.now()}`,
+    id: `${params.repoId}:${params.commitSha ?? params.section}:${params.path}:${side}:${startLine}-${endLine}:${Date.now()}`,
     scope: 'line',
     repoId: params.repoId,
     repoName: params.repoName,
@@ -194,6 +197,9 @@ export function buildDiffQuoteFromSelection(params: {
     authorAgentId: params.primaryRoute?.isAuthorMatch ? params.primaryRoute.agentId : null,
     authorAgentName: params.primaryRoute?.isAuthorMatch ? params.primaryRoute.agentName : null,
     originThreadId: params.primaryRoute?.threadId ?? null,
-    originThreadTitle: params.primaryRoute?.threadTitle ?? null
+    originThreadTitle: params.primaryRoute?.threadTitle ?? null,
+    ...(params.commitSha ? { commitSha: params.commitSha } : {}),
+    ...(params.commitShortSha ? { commitShortSha: params.commitShortSha } : {}),
+    ...(params.commitSubject ? { commitSubject: params.commitSubject.slice(0, 300) } : {})
   }
 }
