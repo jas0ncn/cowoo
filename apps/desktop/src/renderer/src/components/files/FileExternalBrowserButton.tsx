@@ -11,13 +11,20 @@ import type { BrowserWorkspace } from './use-workspace-file-request'
 
 const ERROR_RING_DURATION_MS = 1500
 
+export function canOpenFileInExternalBrowser(file: FileLocation, displayName?: string): boolean {
+  const targetPath = file.workspacePath ?? file.path
+  const nameForKind = displayName ?? targetPath
+  return !file.isDirectory && isLocalHtmlFilePath(nameForKind) && isDesktopHtmlBrowserAvailable()
+}
+
 export function FileExternalBrowserButton({
   file,
   workspace,
   address,
   displayName,
   missing = false,
-  dirty = false
+  dirty = false,
+  onActionSuccess
 }: {
   file: FileLocation
   workspace: BrowserWorkspace
@@ -25,6 +32,7 @@ export function FileExternalBrowserButton({
   displayName?: string
   missing?: boolean
   dirty?: boolean
+  onActionSuccess?: () => void
 }) {
   const { t } = useTranslation()
   const openHtmlInBrowser = useOpenHtmlInBrowser()
@@ -45,37 +53,37 @@ export function FileExternalBrowserButton({
     }
   }, [])
 
-  const targetPath = file.workspacePath ?? file.path
-  const nameForKind = displayName ?? targetPath
-  if (file.isDirectory || !isLocalHtmlFilePath(nameForKind) || !isDesktopHtmlBrowserAvailable()) {
+  if (!canOpenFileInExternalBrowser(file, displayName)) {
     return null
   }
 
+  const targetPath = file.workspacePath ?? file.path
+  const openLabel = t('htmlPreview.openInBrowser', 'Open in browser')
+  const actionLabel = dirty
+    ? t('htmlPreview.openInBrowserDirty', 'Open in browser (opens saved version)')
+    : openLabel
   const missingReason = t('fileManager.errorNotFound', 'Path does not exist or has been moved')
+
   if (missing) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <span tabIndex={0} className="inline-flex shrink-0 cursor-not-allowed">
+          <span tabIndex={0} className="flex w-full cursor-not-allowed">
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="xs"
               disabled
-              aria-label={missingReason}
-              className="shrink-0 opacity-40"
+              className="w-full justify-start gap-2 px-2 text-xs"
             >
-              <Globe />
+              <Globe className="size-3.5" />
+              <span>{openLabel}</span>
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent side="bottom">{missingReason}</TooltipContent>
+        <TooltipContent side="left">{missingReason}</TooltipContent>
       </Tooltip>
     )
   }
-
-  const actionLabel = dirty
-    ? t('htmlPreview.openInBrowserDirty', 'Open in browser (opens saved version)')
-    : t('htmlPreview.openInBrowser', 'Open in browser')
 
   async function handleOpen() {
     const result = await openHtmlInBrowser({
@@ -85,39 +93,38 @@ export function FileExternalBrowserButton({
       localPath: file.localPath,
       dirty
     })
-    if (!result.ok) {
-      if (errorTimerRef.current !== null) clearTimeout(errorTimerRef.current)
-      setOpenError(true)
-      errorTimerRef.current = setTimeout(() => {
-        errorTimerRef.current = null
-        setOpenError(false)
-      }, ERROR_RING_DURATION_MS)
+    if (result.ok) {
+      onActionSuccess?.()
+      return
     }
+    if (errorTimerRef.current !== null) clearTimeout(errorTimerRef.current)
+    setOpenError(true)
+    errorTimerRef.current = setTimeout(() => {
+      errorTimerRef.current = null
+      setOpenError(false)
+    }, ERROR_RING_DURATION_MS)
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={actionLabel}
-          className={cn(
-            'relative shrink-0',
-            openError && 'text-destructive ring-1 ring-destructive/50 hover:text-destructive'
-          )}
-          onClick={() => void handleOpen()}
-        >
-          {openError ? <AlertCircle /> : <Globe />}
-          {dirty && !openError && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute top-0.5 right-0.5 size-1.5 rounded-full bg-status-attention"
-            />
-          )}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">{actionLabel}</TooltipContent>
-    </Tooltip>
+    <Button
+      variant="ghost"
+      size="xs"
+      className={cn(
+        'w-full justify-start gap-2 px-2 text-xs',
+        openError && 'text-destructive ring-1 ring-destructive/50 hover:text-destructive'
+      )}
+      onClick={() => void handleOpen()}
+    >
+      <span className="relative inline-flex shrink-0">
+        {openError ? <AlertCircle className="size-3.5" /> : <Globe className="size-3.5" />}
+        {dirty && !openError && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-status-attention"
+          />
+        )}
+      </span>
+      <span>{actionLabel}</span>
+    </Button>
   )
 }

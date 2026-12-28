@@ -22,13 +22,15 @@ export function FileManagerRevealButton({
   workspace,
   address,
   attachmentId,
-  missing = false
+  missing = false,
+  onActionSuccess
 }: {
   file: FileLocation
   workspace: BrowserWorkspace
   address: string
   attachmentId?: string
   missing?: boolean
+  onActionSuccess?: () => void
 }) {
   const { t } = useTranslation()
   const openInFileManager = useOpenInFileManager()
@@ -60,19 +62,19 @@ export function FileManagerRevealButton({
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <span tabIndex={0} className="inline-flex shrink-0 cursor-not-allowed">
+          <span tabIndex={0} className="flex w-full cursor-not-allowed">
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="xs"
               disabled
-              aria-label={missingReason}
-              className="shrink-0 opacity-40"
+              className="w-full justify-start gap-2 px-2 text-xs"
             >
-              <FolderOpen />
+              <FolderOpen className="size-3.5" />
+              <span>{actionLabel}</span>
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent side="bottom">{missingReason}</TooltipContent>
+        <TooltipContent side="left">{missingReason}</TooltipContent>
       </Tooltip>
     )
   }
@@ -109,33 +111,30 @@ export function FileManagerRevealButton({
         localPath: file.localPath
       })
     }
-    if (!result.ok) {
-      if (errorTimerRef.current !== null) clearTimeout(errorTimerRef.current)
-      setRevealError(true)
-      errorTimerRef.current = setTimeout(() => {
-        errorTimerRef.current = null
-        setRevealError(false)
-      }, ERROR_RING_DURATION_MS)
+    if (result.ok) {
+      onActionSuccess?.()
+      return
     }
+    if (errorTimerRef.current !== null) clearTimeout(errorTimerRef.current)
+    setRevealError(true)
+    errorTimerRef.current = setTimeout(() => {
+      errorTimerRef.current = null
+      setRevealError(false)
+    }, ERROR_RING_DURATION_MS)
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={actionLabel}
-          className={cn(
-            'shrink-0',
-            revealError && 'text-destructive ring-1 ring-destructive/50 hover:text-destructive'
-          )}
-          onClick={() => void handleReveal()}
-        >
-          {revealError ? <AlertCircle /> : <FolderOpen />}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">{actionLabel}</TooltipContent>
-    </Tooltip>
+    <Button
+      variant="ghost"
+      size="xs"
+      className={cn(
+        'w-full justify-start gap-2 px-2 text-xs',
+        revealError && 'text-destructive ring-1 ring-destructive/50 hover:text-destructive'
+      )}
+      onClick={() => void handleReveal()}
+    >
+      {revealError ? <AlertCircle className="size-3.5" /> : <FolderOpen className="size-3.5" />}
+      <span>{actionLabel}</span>
+    </Button>
   )
 }

@@ -4,14 +4,10 @@ import {
   THREAD_WORKSPACE_TREE_PREFIX,
   type FileLocation
 } from '@cowoo/shared'
-import { Check, Copy, MoreHorizontal, X } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { FileDefaultAppIconButton } from './FileDefaultAppIconButton'
-import { FileExternalBrowserButton } from './FileExternalBrowserButton'
-import { FileManagerRevealButton } from './FileManagerRevealButton'
+import { FileOverflowMenu } from './FileOverflowMenu'
 import { FILE_TREE_CONTEXT_MENU_SLOT } from './FileTreeRowContextMenu'
 import { WorkspaceFileTree } from './WorkspaceFileTree'
 import type { BrowserWorkspace } from './use-workspace-file-request'
@@ -51,8 +47,6 @@ export function FileAddressBar({
   const navLabel = !relative && displayName ? displayName : address
   const parts = relative ? relative.split('/') : []
   const [directory, setDirectory] = useState<string | null>(null)
-  const [moreOpen, setMoreOpen] = useState(false)
-  const [copied, setCopied] = useState<'idle' | 'ok' | 'error'>('idle')
 
   return (
     <header className="flex h-9 shrink-0 items-center gap-1 border-b border-border/60 px-2">
@@ -127,76 +121,18 @@ export function FileAddressBar({
       </nav>
       {children}
       <FileChatActions file={file} workspace={workspace} missing={missing} />
-      {(!hideShellActions || !hideCopyPath) && (
-        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="shrink-0"
-              title={t('studio.moreActions')}
-              aria-label={t('studio.moreActions')}
-              data-file-more-actions
-            >
-              <MoreHorizontal />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="flex w-auto min-w-44 flex-col gap-0.5 p-1">
-            {!hideShellActions && (
-              <div className="flex items-center gap-1 px-1">
-                <FileExternalBrowserButton
-                  file={file}
-                  workspace={workspace}
-                  address={address}
-                  displayName={displayName}
-                  missing={missing}
-                  dirty={dirty}
-                />
-                <FileDefaultAppIconButton
-                  file={file}
-                  workspace={workspace}
-                  address={navLabel}
-                  displayName={displayName}
-                  attachmentId={attachmentId}
-                  missing={missing}
-                />
-                <FileManagerRevealButton
-                  file={file}
-                  workspace={workspace}
-                  address={navLabel}
-                  attachmentId={attachmentId}
-                  missing={missing}
-                />
-              </div>
-            )}
-            {!hideCopyPath && (
-              <Button
-                variant="ghost"
-                size="xs"
-                className="w-full justify-start gap-2 px-2 text-xs"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(address)
-                    setCopied('ok')
-                    setTimeout(() => setCopied('idle'), 1200)
-                  } catch {
-                    setCopied('error')
-                  }
-                }}
-              >
-                {copied === 'ok' ? (
-                  <Check className="size-3.5 text-status-ready" />
-                ) : copied === 'error' ? (
-                  <X className="size-3.5 text-destructive" />
-                ) : (
-                  <Copy className="size-3.5" />
-                )}
-                <span>{t('files.copyPath')}</span>
-              </Button>
-            )}
-          </PopoverContent>
-        </Popover>
-      )}
+      <FileOverflowMenu
+        file={file}
+        workspace={workspace}
+        address={address}
+        navLabel={navLabel}
+        displayName={displayName}
+        attachmentId={attachmentId}
+        hideCopyPath={hideCopyPath}
+        hideShellActions={hideShellActions}
+        missing={missing}
+        dirty={dirty}
+      />
     </header>
   )
 }
