@@ -31,7 +31,7 @@ export interface SidebarTabsState {
   ): void
   updateFileTab(
     id: string,
-    patch: Pick<WorkspaceFileTab, 'workspacePath' | 'dirty' | 'pinned'>,
+    patch: Pick<WorkspaceFileTab, 'workspacePath' | 'dirty' | 'pinned' | 'revisionTarget'>,
     scope?: string
   ): void
   pinGitDiffTab(id: string): void

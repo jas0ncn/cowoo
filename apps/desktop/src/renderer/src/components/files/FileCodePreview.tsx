@@ -45,6 +45,7 @@ export default function FileCodePreview({
   focusSelection,
   focusSelectionSeq,
   session,
+  readOnly = false,
   find
 }: {
   projectId: string
@@ -57,6 +58,7 @@ export default function FileCodePreview({
   focusSelection?: ArtifactSelectionRef
   focusSelectionSeq?: number
   session: RefObject<FileEditorSession>
+  readOnly?: boolean
   find?: {
     enabled: boolean
     query: FileFindQuery
@@ -102,6 +104,7 @@ export default function FileCodePreview({
       doc: session.current.initial,
       extensions: [
         ...(file.content.includes('\r\n') ? [EditorState.lineSeparator.of('\r\n')] : []),
+        ...(readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
         history(),
         keymap.of([
           {
@@ -183,7 +186,7 @@ export default function FileCodePreview({
       session.current.text = () => session.current.initial
       view.destroy()
     }
-  }, [file, displayName, session])
+  }, [file, displayName, session, readOnly])
 
   useEffect(() => {
     editor.current?.dispatch({ effects: setGitBlameEffect.of(blameData) })

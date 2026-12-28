@@ -65,6 +65,7 @@ function WorkspaceRegularFilePanel({ tab, scope }: { tab: WorkspaceFileTab; scop
     return (
       <WorkspaceMediaPanel
         tab={tab}
+        scope={scope}
         file={file}
         loaded={Boolean(result)}
         missing={Boolean(result?.error?.includes('Daemon 404'))}

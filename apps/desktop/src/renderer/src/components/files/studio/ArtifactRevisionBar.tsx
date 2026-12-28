@@ -28,7 +28,10 @@ export function ArtifactRevisionBar({
   threadId,
   artifact,
   archived,
+  viewingRev = null,
   comparingRev,
+  canCompare = true,
+  onViewRevision,
   onCompare,
   onRestored
 }: {
@@ -36,7 +39,10 @@ export function ArtifactRevisionBar({
   threadId: string | null
   artifact?: ThreadArtifact
   archived: boolean
+  viewingRev?: ArtifactRevisionSummary | null
   comparingRev: ArtifactRevisionSummary | null
+  canCompare?: boolean
+  onViewRevision?(rev: ArtifactRevisionSummary | null): void
   onCompare(rev: ArtifactRevisionSummary | null): void
   onRestored?(): void
 }) {
@@ -55,7 +61,9 @@ export function ArtifactRevisionBar({
     void fetchArtifactRevisions(threadId, artifact.id).catch(() => {})
   }, [threadId, artifact?.id, artifact?.revisionCount])
 
-  if (!threadId || !artifact || (artifact.revisionCount < 2 && !comparingRev)) return null
+  if (!threadId || !artifact || (artifact.revisionCount < 2 && !comparingRev && !viewingRev)) {
+    return null
+  }
 
   const latestNum = revisions[0]?.revNum ?? artifact.revisionCount
   const timeFmt = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' })
@@ -65,6 +73,7 @@ export function ArtifactRevisionBar({
     setRestoring(true)
     try {
       await restoreArtifactRevision(threadId, artifact.id, rev.id)
+      onViewRevision?.(null)
       onCompare(null)
       setOpen(false)
       onRestored?.()
@@ -78,31 +87,40 @@ export function ArtifactRevisionBar({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={comparingRev ? 'secondary' : 'ghost'}
+          variant={viewingRev || comparingRev ? 'secondary' : 'ghost'}
           size="xs"
           data-revision-compare-trigger
-          className="h-7 shrink-0 gap-1 px-2 text-xs"
+          className={cn(
+            'h-7 shrink-0 gap-1 px-2 text-xs',
+            viewingRev &&
+              'border border-status-attention/40 bg-status-attention/15 text-status-attention hover:bg-status-attention/20'
+          )}
         >
           <History className="size-3.5" />
           <span>
-            v{latestNum} · {t('studio.compare')}
+            {viewingRev
+              ? `v${viewingRev.revNum} / v${latestNum}`
+              : `v${latestNum} · ${t('studio.compare')}`}
           </span>
           <ChevronDown className="size-3 opacity-70" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-1.5">
+      <PopoverContent align="end" className="w-84 p-1.5">
         <div className="mb-1 flex items-center justify-between px-1.5 py-1 text-[11px] font-medium text-muted-foreground">
           <span>{t('studio.revisionsTitle')}</span>
-          {comparingRev && (
+          {(comparingRev || (viewingRev && onViewRevision)) && (
             <button
               type="button"
               className="text-brand-text hover:underline"
               onClick={() => {
-                onCompare(null)
+                if (comparingRev) onCompare(null)
+                else onViewRevision?.(null)
                 setOpen(false)
               }}
             >
-              {t('studio.exitCompare')}
+              {comparingRev
+                ? t('studio.exitCompare')
+                : t('studio.viewLatest', { version: latestNum })}
             </button>
           )}
         </div>
@@ -125,26 +143,63 @@ export function ArtifactRevisionBar({
                     ? t('studio.currentVersion')
                     : `${actor} · ${timeFmt.format(rev.createdAt)}`}
                 </span>
+                {isCurrent && (viewingRev || comparingRev) && onViewRevision && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-6 px-1.5 text-[11px] font-medium text-brand-text"
+                    onClick={() => {
+                      onViewRevision(null)
+                      onCompare(null)
+                      setOpen(false)
+                    }}
+                  >
+                    {t('studio.view')}
+                  </Button>
+                )}
                 {!isCurrent && rev.hasBlob && (
                   <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      aria-label={t('studio.compareWith', { version: rev.revNum })}
-                      className={cn(
-                        'h-6 px-1.5 text-[11px] font-medium',
-                        comparingRev?.id === rev.id
-                          ? 'bg-brand-soft text-brand-text'
-                          : 'text-muted-foreground hover:text-foreground'
-                      )}
-                      onClick={() => {
-                        onCompare(rev)
-                        setOpen(false)
-                      }}
-                    >
-                      {t('studio.compare')}
-                    </Button>
+                    {onViewRevision && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        aria-label={t('studio.viewVersion', { version: rev.revNum })}
+                        className={cn(
+                          'h-6 px-1.5 text-[11px] font-medium',
+                          viewingRev?.id === rev.id
+                            ? 'bg-status-attention/15 text-status-attention'
+                            : 'text-muted-foreground hover:text-foreground'
+                        )}
+                        onClick={() => {
+                          onViewRevision(rev)
+                          setOpen(false)
+                        }}
+                      >
+                        {t('studio.view')}
+                      </Button>
+                    )}
+                    {canCompare && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        aria-label={t('studio.compareWith', { version: rev.revNum })}
+                        className={cn(
+                          'h-6 px-1.5 text-[11px] font-medium',
+                          comparingRev?.id === rev.id
+                            ? 'bg-brand-soft text-brand-text'
+                            : 'text-muted-foreground hover:text-foreground'
+                        )}
+                        onClick={() => {
+                          onCompare(rev)
+                          setOpen(false)
+                        }}
+                      >
+                        {t('studio.compare')}
+                      </Button>
+                    )}
                     {!archived && (
                       <Button
                         type="button"

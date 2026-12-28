@@ -1,9 +1,4 @@
-import {
-  resolveFilePreviewKind,
-  isThreadArchived,
-  type ArtifactRevisionSummary,
-  type FilePreview
-} from '@cowoo/shared'
+import { resolveFilePreviewKind, isThreadArchived, type FilePreview } from '@cowoo/shared'
 import { lazy, Suspense, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/class-names'
@@ -17,12 +12,11 @@ import { FileFindBar } from './FileFindBar'
 import { FilePreviewContent } from './FilePreviewContent'
 import { FILE_PREVIEWS } from './file-preview-registry'
 import type { FileTabViewState } from './file-tab-view-state'
-import {
-  ArtifactLiveUpdateBanner,
-  ArtifactRevisionBar,
-  useArtifactForFile
-} from './studio/ArtifactRevisionBar'
+import { ArtifactHistoricalDocumentView } from './studio/ArtifactHistoricalDocumentView'
+import { ArtifactRevisionBanners } from './studio/ArtifactHistoricalVersionBanner'
+import { ArtifactRevisionBar, useArtifactForFile } from './studio/ArtifactRevisionBar'
 import { ArtifactDocumentCompareView } from './studio/compare/ArtifactDocumentCompareView'
+import { useArtifactRevisionView } from './studio/use-artifact-revision-view'
 import { useFileDocumentMode } from './use-file-document-mode'
 import { useFileDocumentSave } from './use-file-document-save'
 import { useFileFind } from './use-file-find'
@@ -47,19 +41,17 @@ export function FileDocument({
   liveUpdate: WorkspaceFileLiveUpdate | undefined
 }) {
   const { t } = useTranslation()
-  const threadArchived = useWorkspaceStore((s) =>
-    tab.threadId
-      ? isThreadArchived(
-          s.threadsByProject[tab.projectId]?.find((item) => item.id === tab.threadId)
-        )
-      : false
+  const threadArchived = useWorkspaceStore(
+    (s) =>
+      Boolean(tab.threadId) &&
+      isThreadArchived(s.threadsByProject[tab.projectId]?.find((item) => item.id === tab.threadId))
   )
   const name = tab.displayName ?? file.path
   const kind = resolveFilePreviewKind(name) ?? resolveFilePreviewKind(file.path)
   const descriptor = kind ? FILE_PREVIEWS[kind] : undefined
   const artifact = useArtifactForFile(tab.threadId, file.workspacePath ?? tab.path)
   const [rendered, setRendered] = useState(file.content)
-  const [comparingRev, setComparingRev] = useState<ArtifactRevisionSummary | null>(null)
+  const revView = useArtifactRevisionView({ tab, scope, threadId: tab.threadId, artifact })
   const session = useRef<FileEditorSession>({
     initial: file.content,
     text: () => file.content,
@@ -93,14 +85,8 @@ export function FileDocument({
     session
   })
 
-  function handlePreviewContentChange(nextContent: string) {
-    setRendered(nextContent)
-    session.current.initial = nextContent
-    session.current.text = () => nextContent
-    markDirty(true)
-  }
-
-  const showCompare = Boolean(comparingRev && tab.threadId && artifact)
+  const showCompare = Boolean(revView.comparingRev && tab.threadId && artifact)
+  const showHistorical = Boolean(!showCompare && revView.viewingRev && tab.threadId && artifact)
   const fileName = name.split(/[\\/]/).pop() ?? name
   const action = t(preview ? 'files.source' : (descriptor?.previewActionKey ?? 'files.preview'))
   const sharedPreview = {
@@ -109,8 +95,19 @@ export function FileDocument({
     name: fileName,
     searchInputRef,
     viewStateRef,
-    onContentChange: handlePreviewContentChange,
+    onContentChange: (nextContent: string) => {
+      setRendered(nextContent)
+      session.current.initial = nextContent
+      session.current.text = () => nextContent
+      markDirty(true)
+    },
     onSwitchToSource: switchToSource
+  }
+  const revContext = {
+    projectId: tab.projectId,
+    threadId: tab.threadId,
+    artifact,
+    archived: threadArchived
   }
 
   return (
@@ -123,12 +120,11 @@ export function FileDocument({
       >
         {!stale && (
           <ArtifactRevisionBar
-            projectId={tab.projectId}
-            threadId={tab.threadId}
-            artifact={artifact}
-            archived={threadArchived}
-            comparingRev={comparingRev}
-            onCompare={setComparingRev}
+            {...revContext}
+            viewingRev={revView.viewingRev}
+            comparingRev={revView.comparingRev}
+            onViewRevision={revView.viewRevision}
+            onCompare={revView.compareRevision}
           />
         )}
         <FileDocumentToolbarButtons
@@ -138,22 +134,22 @@ export function FileDocument({
           dirty={Boolean(tab.dirty)}
           saving={saving}
           stale={stale}
-          archived={threadArchived}
+          archived={threadArchived || showHistorical || showCompare}
           onTogglePreview={() => {
-            if (!preview) setRendered(session.current.text())
+            if (!preview && !showHistorical) setRendered(session.current.text())
             setPreview(!preview)
           }}
           onSave={() => void save()}
         />
       </FileAddressBar>
       {!stale && (
-        <ArtifactLiveUpdateBanner
-          projectId={tab.projectId}
-          threadId={tab.threadId}
-          artifact={artifact}
-          archived={threadArchived}
+        <ArtifactRevisionBanners
+          {...revContext}
+          viewingRev={showCompare ? null : revView.viewingRev}
+          latestRevNum={revView.latestRevNum}
           reloadToken={reloadToken}
-          onCompare={setComparingRev}
+          onReturnToLatest={revView.exitToLatest}
+          onCompare={revView.compareRevision}
         />
       )}
       {find.open && <FileFindBar {...find.bar} />}
@@ -171,17 +167,28 @@ export function FileDocument({
             : 'overflow-auto'
         )}
       >
-        {showCompare && comparingRev && tab.threadId && artifact ? (
+        {showCompare && revView.comparingRev && tab.threadId && artifact ? (
           <ArtifactDocumentCompareView
             {...sharedPreview}
             threadId={tab.threadId}
             artifactId={artifact.id}
-            revision={comparingRev}
+            revision={revView.comparingRev}
             kind={kind}
             currentContent={preview ? rendered : session.current.text()}
             logicalPath={file.workspacePath ?? file.path}
             archived={threadArchived}
-            onClose={() => setComparingRev(null)}
+            onClose={() => revView.compareRevision(null)}
+          />
+        ) : showHistorical && revView.viewingRev && tab.threadId && artifact ? (
+          <ArtifactHistoricalDocumentView
+            {...sharedPreview}
+            file={file}
+            threadId={tab.threadId}
+            artifactId={artifact.id}
+            revision={revView.viewingRev}
+            kind={kind}
+            preview={preview}
+            markdownRef={find.markdownRef}
           />
         ) : preview && kind ? (
           <FilePreviewContent

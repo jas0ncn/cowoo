@@ -1,4 +1,8 @@
-import type { ArtifactSelectionRef, GitChangeSection } from '@cowoo/shared'
+import type {
+  ArtifactRevisionMatchTarget,
+  ArtifactSelectionRef,
+  GitChangeSection
+} from '@cowoo/shared'
 
 export type WorkspaceFileTab = {
   kind: 'file'
@@ -11,6 +15,8 @@ export type WorkspaceFileTab = {
   lineRequest?: number
   focusSelection?: ArtifactSelectionRef
   focusSelectionSeq?: number
+  revisionTarget?: ArtifactRevisionMatchTarget | null
+  revisionRequestSeq?: number
   initialStudioMode?: 'refine' | 'compare'
   workspacePath?: string | null
   displayName?: string
@@ -88,6 +94,10 @@ export function openToolTab(state: WorkspaceTabs, tab: WorkspaceToolTab): Worksp
   if (tab.kind === 'file' && tab.focusSelection) {
     const prevSeq = existing?.kind === 'file' ? existing.focusSelectionSeq : undefined
     tab = { ...tab, focusSelectionSeq: (prevSeq ?? 0) + 1 }
+  }
+  if (tab.kind === 'file' && tab.revisionTarget !== undefined) {
+    const prevRevSeq = existing?.kind === 'file' ? existing.revisionRequestSeq : undefined
+    tab = { ...tab, revisionRequestSeq: (prevRevSeq ?? 0) + 1 }
   }
   if (existing) {
     const next =
