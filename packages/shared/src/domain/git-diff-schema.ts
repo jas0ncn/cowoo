@@ -71,8 +71,11 @@ export const GitDiffLineAttributionSchema = z.object({
 })
 export type GitDiffLineAttribution = z.infer<typeof GitDiffLineAttributionSchema>
 
-export const DiffQuoteScopeSchema = z.enum(['line', 'file', 'folder', 'repo', 'agent'])
+export const DiffQuoteScopeSchema = z.enum(['line', 'file', 'folder', 'repo', 'agent', 'commit'])
 export type DiffQuoteScope = z.infer<typeof DiffQuoteScopeSchema>
+
+export const GIT_COMMIT_SHA_RE = /^[0-9a-f]{7,40}$/i
+export const GitCommitShaSchema = z.string().regex(GIT_COMMIT_SHA_RE)
 
 export const DiffQuoteReferenceSchema = z.object({
   id: z.string().min(1),
@@ -93,7 +96,10 @@ export const DiffQuoteReferenceSchema = z.object({
   authorAgentId: z.string().nullable().optional(),
   authorAgentName: z.string().nullable().optional(),
   originThreadId: z.string().nullable().optional(),
-  originThreadTitle: z.string().nullable().optional()
+  originThreadTitle: z.string().nullable().optional(),
+  commitSha: GitCommitShaSchema.optional(),
+  commitShortSha: z.string().min(4).max(12).optional(),
+  commitSubject: z.string().max(300).optional()
 })
 export type DiffQuoteReference = z.infer<typeof DiffQuoteReferenceSchema>
 
@@ -195,3 +201,89 @@ export const FileGitBlameResponseSchema = z.object({
   lines: z.array(z.string())
 })
 export type FileGitBlameResponse = z.infer<typeof FileGitBlameResponseSchema>
+
+export const GitRepoActivitySummarySchema = z.object({
+  repoId: z.string().min(1),
+  lastCommitSha: z.string().nullable(),
+  lastCommitShortSha: z.string().nullable(),
+  lastCommitSubject: z.string().nullable(),
+  lastCommitAt: z.number().int().nonnegative().nullable()
+})
+export type GitRepoActivitySummary = z.infer<typeof GitRepoActivitySummarySchema>
+
+export const ThreadGitRepoActivityResponseSchema = z.object({
+  threadId: z.string().min(1),
+  repos: z.array(GitRepoActivitySummarySchema)
+})
+export type ThreadGitRepoActivityResponse = z.infer<typeof ThreadGitRepoActivityResponseSchema>
+
+export const GitCommitSummarySchema = z.object({
+  sha: z.string().min(7),
+  shortSha: z.string().min(4),
+  subject: z.string(),
+  body: z.string().optional(),
+  authorName: z.string(),
+  authorEmail: z.string(),
+  authoredAt: z.number().int().nonnegative(),
+  isAhead: z.boolean().default(false),
+  isMerge: z.boolean().default(false),
+  filesChanged: z.number().int().nonnegative().default(0),
+  additions: z.number().int().nonnegative().default(0),
+  deletions: z.number().int().nonnegative().default(0)
+})
+export type GitCommitSummary = z.infer<typeof GitCommitSummarySchema>
+
+export const ThreadGitCommitsResponseSchema = z.object({
+  threadId: z.string().min(1),
+  repoId: z.string().min(1),
+  repoName: z.string().min(1),
+  branch: z.string().nullable(),
+  aheadCount: z.number().int().nonnegative(),
+  commits: z.array(GitCommitSummarySchema),
+  hasMore: z.boolean(),
+  nextCursor: z.string().nullable()
+})
+export type ThreadGitCommitsResponse = z.infer<typeof ThreadGitCommitsResponseSchema>
+
+export const GitCommitChangedFileSchema = z.object({
+  path: z.string().min(1),
+  originalPath: z.string().min(1).optional(),
+  status: GitFileStatusSchema,
+  additions: z.number().int().nonnegative(),
+  deletions: z.number().int().nonnegative()
+})
+export type GitCommitChangedFile = z.infer<typeof GitCommitChangedFileSchema>
+
+export const ThreadGitCommitDetailResponseSchema = z.object({
+  threadId: z.string().min(1),
+  repoId: z.string().min(1),
+  repoName: z.string().min(1),
+  workspacePrefix: z.string().min(1),
+  commit: GitCommitSummarySchema,
+  totalFiles: z.number().int().nonnegative(),
+  truncated: z.boolean().default(false),
+  totalAdditions: z.number().int().nonnegative(),
+  totalDeletions: z.number().int().nonnegative(),
+  files: z.array(GitCommitChangedFileSchema)
+})
+export type ThreadGitCommitDetailResponse = z.infer<typeof ThreadGitCommitDetailResponseSchema>
+
+export const ThreadGitCommitFileDiffResponseSchema = z.object({
+  repoId: z.string().min(1),
+  repoName: z.string().min(1),
+  commitSha: z.string().min(7),
+  commitShortSha: z.string().min(4),
+  commitSubject: z.string(),
+  commitAuthorName: z.string(),
+  path: z.string().min(1),
+  originalPath: z.string().min(1).optional(),
+  status: GitFileStatusSchema,
+  additions: z.number().int().nonnegative(),
+  deletions: z.number().int().nonnegative(),
+  patch: z.string(),
+  truncated: z.boolean().default(false),
+  isBinary: z.boolean().default(false),
+  workspaceFilePath: z.string().min(1),
+  currentFileExists: z.boolean()
+})
+export type ThreadGitCommitFileDiffResponse = z.infer<typeof ThreadGitCommitFileDiffResponseSchema>

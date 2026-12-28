@@ -164,6 +164,8 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
     kind: z.literal('thread_artifacts_updated'),
     projectId: z.string(),
     threadId: z.string(),
+    totalCount: z.number().int().nonnegative(),
+    deliverableCount: z.number().int().nonnegative(),
     totalDeliverables: z.number().int().nonnegative(),
     hasGitRepos: z.boolean(),
     updatedAt: z.number().int()

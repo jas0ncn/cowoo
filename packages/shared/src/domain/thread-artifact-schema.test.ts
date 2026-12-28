@@ -1,59 +1,121 @@
 import { describe, expect, it } from 'vitest'
 import {
+  artifactActorKey,
+  buildArtifactFileTree,
+  buildArtifactMemberGroups,
   buildArtifactTimelineTurns,
   classifyArtifactCategory,
+  disambiguateArtifactNames,
+  groupArtifactsByDirectory,
+  isDeliverableCategory,
+  isProjectConfigPath,
   isSystemGarbagePath,
+  sortArtifactsNaturally,
+  type ArtifactFileTreeFolderNode,
   type ThreadArtifact
 } from './thread-artifact-schema.js'
-import { displayWorkspacePath, stripThreadWorkspacePrefix } from './workspace-file-schema.js'
+import {
+  THREAD_WORKSPACE_TREE_PREFIX,
+  displayWorkspacePath,
+  stripThreadWorkspacePrefix
+} from './workspace-file-schema.js'
+
+function makeArtifact(overrides: Partial<ThreadArtifact> & { id: string }): ThreadArtifact {
+  return {
+    threadId: 'thread',
+    projectId: 'project',
+    logicalPath: 'docs/plan.md',
+    displayPath: './docs/plan.md',
+    fileName: 'plan.md',
+    directory: './docs',
+    extension: '.md',
+    category: 'doc',
+    isDeliverable: true,
+    revisionCount: 1,
+    status: 'modified',
+    sizeBytes: 123,
+    mtimeMs: 200,
+    createdByKind: 'agent',
+    createdByAgentId: 'a',
+    createdAt: 100,
+    createdTurnId: 'previous',
+    createdMessageId: 'published-a',
+    updatedByKind: 'agent',
+    updatedByAgentId: 'b',
+    updatedAt: 200,
+    latestTurnId: 'latest',
+    latestMessageId: 'published-b',
+    lineage: [],
+    ...overrides
+  }
+}
 
 describe('artifact classification', () => {
-  it('classifies deliverables and filters noise independently from scripts and archives', () => {
+  it('classifies deliverables, code, project configs, and other non-garbage files', () => {
     expect(
-      ['docs/plan.MD', 'app.html', 'photo.png', 'clip.mp4', 'diagram.svg', 'metrics.csv'].map(
-        classifyArtifactCategory
-      )
-    ).toEqual(['doc', 'web', 'image', 'video', 'chart', 'data'])
+      [
+        'docs/plan.MD',
+        'app.html',
+        'photo.png',
+        'clip.mp4',
+        'diagram.svg',
+        'metrics.csv',
+        'src/app.ts',
+        'styles/main.css',
+        'Dockerfile',
+        'release.zip',
+        'notes.bin'
+      ].map(classifyArtifactCategory)
+    ).toEqual([
+      'doc',
+      'web',
+      'image',
+      'video',
+      'chart',
+      'data',
+      'code',
+      'code',
+      'code',
+      'other',
+      'other'
+    ])
+
+    for (const configPath of [
+      'package.json',
+      'tsconfig.base.json',
+      'apps/desktop/src/shared/i18n/locales/en.json',
+      'i18n/zh-CN.json',
+      'pnpm-workspace.yaml',
+      'vite.config.ts',
+      '.github/workflows/ci.yml',
+      'docker-compose.dev.yml'
+    ]) {
+      expect(isProjectConfigPath(configPath)).toBe(true)
+      expect(classifyArtifactCategory(configPath)).toBe('code')
+      expect(isDeliverableCategory(classifyArtifactCategory(configPath))).toBe(false)
+    }
+
+    expect(classifyArtifactCategory('data/report.json')).toBe('data')
+    expect(isDeliverableCategory('data')).toBe(true)
+
     for (const path of [
       '.DS_Store',
       'src/.credentials/notes.md',
       'vendor/lib/index.html',
       'Thumbs.db',
-      'report.log'
-    ])
+      'report.log',
+      '.next/server/page.js'
+    ]) {
       expect(isSystemGarbagePath(path)).toBe(true)
-    for (const path of ['script.ts', 'release.zip', 'notes.bin']) {
-      expect(isSystemGarbagePath(path)).toBe(false)
-      expect(classifyArtifactCategory(path)).toBeNull()
     }
+
     expect(stripThreadWorkspacePrefix('__cowoo_workspace__/docs/plan.md')).toBe('docs/plan.md')
     expect(displayWorkspacePath('__cowoo_workspace__/docs/plan.md', 'docs')).toBe('./docs/plan.md')
   })
 
-  it('projects the latest artifact once and deduplicates earlier turn hints', () => {
-    const artifact: ThreadArtifact = {
+  it('projects latest-owner turns with zero empty turns and zero movedToLaterTurns tombstones', () => {
+    const artifact = makeArtifact({
       id: 'a',
-      threadId: 'thread',
-      projectId: 'project',
-      logicalPath: 'docs/plan.md',
-      displayPath: './docs/plan.md',
-      fileName: 'plan.md',
-      directory: './docs',
-      extension: '.md',
-      category: 'doc',
-      status: 'modified',
-      sizeBytes: 123,
-      mtimeMs: 200,
-      createdByKind: 'agent',
-      createdByAgentId: 'a',
-      createdAt: 100,
-      createdTurnId: 'previous',
-      createdMessageId: 'published-a',
-      updatedByKind: 'agent',
-      updatedByAgentId: 'b',
-      updatedAt: 200,
-      latestTurnId: 'latest',
-      latestMessageId: 'published-b',
       lineage: [
         {
           id: '1',
@@ -66,15 +128,6 @@ describe('artifact classification', () => {
         },
         {
           id: '2',
-          turnId: 'previous',
-          occurredAt: 120,
-          messageId: 'published-a',
-          authorKind: 'agent',
-          agentId: 'a',
-          action: 'modified'
-        },
-        {
-          id: '3',
           turnId: 'latest',
           occurredAt: 200,
           messageId: 'published-b',
@@ -83,14 +136,200 @@ describe('artifact classification', () => {
           action: 'modified'
         }
       ]
-    }
-    expect(buildArtifactTimelineTurns([artifact])).toMatchObject([
-      { turnKey: 'latest', artifacts: [artifact], movedToLaterTurns: [] },
-      {
-        turnKey: 'previous',
-        artifacts: [],
-        movedToLaterTurns: [{ artifactId: 'a', latestTurnKey: 'latest' }]
-      }
+    })
+
+    const turns = buildArtifactTimelineTurns([artifact])
+    expect(turns).toHaveLength(1)
+    expect(turns[0]).toMatchObject({
+      turnKey: 'latest',
+      artifacts: [artifact],
+      movedToLaterTurns: []
+    })
+  })
+
+  it('disambiguates colliding file names with minimal distinguishing directory prefix', () => {
+    const a = makeArtifact({ id: '1', fileName: 'index.ts', directory: './apps/web/src' })
+    const b = makeArtifact({ id: '2', fileName: 'index.ts', directory: './apps/api/src' })
+    const c = makeArtifact({ id: '3', fileName: 'unique.md', directory: './docs' })
+
+    const prefixes = disambiguateArtifactNames([a, b, c])
+    expect(prefixes.get('1')).toBe('web/src')
+    expect(prefixes.get('2')).toBe('api/src')
+    expect(prefixes.has('3')).toBe(false)
+  })
+
+  it('groups artifacts deterministically by directory with root first', () => {
+    const root = makeArtifact({ id: '1', fileName: 'README.md', directory: '.', updatedAt: 100 })
+    const design = makeArtifact({
+      id: '2',
+      fileName: 'prd.md',
+      directory: './design',
+      updatedAt: 300
+    })
+    const src = makeArtifact({ id: '3', fileName: 'app.ts', directory: './src', updatedAt: 200 })
+
+    const groups = groupArtifactsByDirectory([src, root, design])
+    expect(groups.map((g) => g.directory)).toEqual(['.', './design', './src'])
+  })
+
+  it('builds a nested file tree with natural sorting, folders before files, and deep empty folder compaction', () => {
+    const items = [
+      makeArtifact({
+        id: 'f10',
+        logicalPath: `${THREAD_WORKSPACE_TREE_PREFIX}/chapter-10.md`,
+        displayPath: './chapter-10.md',
+        fileName: 'chapter-10.md',
+        updatedAt: 500
+      }),
+      makeArtifact({
+        id: 'f2',
+        logicalPath: `${THREAD_WORKSPACE_TREE_PREFIX}/chapter-2.md`,
+        displayPath: './chapter-2.md',
+        fileName: 'chapter-2.md',
+        updatedAt: 100
+      }),
+      makeArtifact({
+        id: 'nested',
+        logicalPath: `${THREAD_WORKSPACE_TREE_PREFIX}/apps/desktop/src/App.tsx`,
+        displayPath: './apps/desktop/src/App.tsx',
+        fileName: 'App.tsx',
+        updatedAt: 300
+      }),
+      makeArtifact({
+        id: 'alpha',
+        logicalPath: `${THREAD_WORKSPACE_TREE_PREFIX}/design/hero.png`,
+        displayPath: './design/hero.png',
+        fileName: 'hero.png',
+        updatedAt: 50
+      })
+    ]
+
+    // Single top-level root (__cowoo_workspace__) unwraps its children to avoid wasted indentation.
+    const tree = buildArtifactFileTree(items)
+    expect(
+      tree.map((node) =>
+        node.kind === 'folder' ? node.segments.join('/') : node.artifact.fileName
+      )
+    ).toEqual(['apps/desktop/src', 'design', 'chapter-2.md', 'chapter-10.md'])
+
+    const compacted = tree[0] as ArtifactFileTreeFolderNode
+    expect(compacted.path).toBe(`${THREAD_WORKSPACE_TREE_PREFIX}/apps/desktop/src`)
+    expect(compacted.children).toHaveLength(1)
+    expect(compacted.children[0]?.kind).toBe('file')
+  })
+
+  it('keeps multi-root top-level nodes unmerged with thread workspace first', () => {
+    const items = [
+      makeArtifact({
+        id: 'repo-z',
+        logicalPath: 'z-repo/packages/core/index.ts',
+        displayPath: 'z-repo/packages/core/index.ts',
+        fileName: 'index.ts'
+      }),
+      makeArtifact({
+        id: 'repo-a',
+        logicalPath: 'a-repo/src/main.ts',
+        displayPath: 'a-repo/src/main.ts',
+        fileName: 'main.ts'
+      }),
+      makeArtifact({
+        id: 'ws',
+        logicalPath: `${THREAD_WORKSPACE_TREE_PREFIX}/design/prd.md`,
+        displayPath: './design/prd.md',
+        fileName: 'prd.md'
+      })
+    ]
+
+    const tree = buildArtifactFileTree(items)
+    expect(tree.map((node) => (node.kind === 'folder' ? node.segments.join('/') : ''))).toEqual([
+      THREAD_WORKSPACE_TREE_PREFIX,
+      'a-repo',
+      'z-repo'
     ])
+    const wsRoot = tree[0] as ArtifactFileTreeFolderNode
+    expect(wsRoot.isThreadWorkspaceRoot).toBe(true)
+    // Top-level roots are not merged with their child folders even when single-child.
+    expect(wsRoot.segments).toEqual([THREAD_WORKSPACE_TREE_PREFIX])
+    const zRoot = tree[2] as ArtifactFileTreeFolderNode
+    expect(zRoot.segments).toEqual(['z-repo'])
+    const zChild = zRoot.children[0] as ArtifactFileTreeFolderNode
+    expect(zChild.segments).toEqual(['packages', 'core'])
+  })
+
+  it('sorts flat file list naturally by fileName with displayPath tie-breaker', () => {
+    const items = [
+      makeArtifact({
+        id: '1',
+        logicalPath: 'docs/nested/notes.md',
+        displayPath: './docs/nested/notes.md',
+        fileName: 'notes.md',
+        updatedAt: 900
+      }),
+      makeArtifact({
+        id: '2',
+        logicalPath: 'design/nested/notes.md',
+        displayPath: './design/nested/notes.md',
+        fileName: 'notes.md',
+        updatedAt: 100
+      }),
+      makeArtifact({
+        id: '3',
+        logicalPath: 'assets/frame-10.png',
+        displayPath: './assets/frame-10.png',
+        fileName: 'frame-10.png',
+        updatedAt: 800
+      }),
+      makeArtifact({
+        id: '4',
+        logicalPath: 'assets/Frame-2.png',
+        displayPath: './assets/Frame-2.png',
+        fileName: 'Frame-2.png',
+        updatedAt: 50
+      })
+    ]
+
+    expect(sortArtifactsNaturally(items).map((item) => item.id)).toEqual(['4', '3', '2', '1'])
+  })
+
+  it('groups artifacts by latest actor sorted by latest output time descending with zero empty groups', () => {
+    const items = [
+      makeArtifact({
+        id: 'pm-old',
+        fileName: 'prd.md',
+        updatedByKind: 'agent',
+        updatedByAgentId: 'pm',
+        updatedAt: 200
+      }),
+      makeArtifact({
+        id: 'dev-new',
+        fileName: 'App.tsx',
+        updatedByKind: 'agent',
+        updatedByAgentId: 'dev',
+        updatedAt: 500
+      }),
+      makeArtifact({
+        id: 'pm-new',
+        fileName: 'copy.md',
+        updatedByKind: 'agent',
+        updatedByAgentId: 'pm',
+        updatedAt: 400
+      }),
+      makeArtifact({
+        id: 'local-edit',
+        fileName: 'package.json',
+        updatedByKind: 'local',
+        updatedByAgentId: null,
+        updatedAt: 100
+      })
+    ]
+
+    const groups = buildArtifactMemberGroups(items)
+    expect(groups.map((group) => group.memberKey)).toEqual([
+      artifactActorKey('agent', 'dev'),
+      artifactActorKey('agent', 'pm'),
+      artifactActorKey('local', null)
+    ])
+    expect(groups[1]?.artifacts.map((item) => item.id)).toEqual(['pm-new', 'pm-old'])
+    expect(buildArtifactMemberGroups([])).toEqual([])
   })
 })

@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  ArtifactSelectionRefSchema,
+  type ArtifactSelectionRef
+} from './artifact-selection-schema.js'
 import { ScreenCaptureContextSchema } from './screen-snap-schema.js'
 import { MessageOriginSchema } from './connector-schema.js'
 import { DiffQuoteReferenceSchema, type DiffQuoteReference } from './git-diff-schema.js'
@@ -233,6 +237,7 @@ export const MessageSchema = z.object({
   activity: TurnActivitySchema.optional(),
   attachments: z.array(MessageAttachmentSchema).optional(),
   diffReferences: z.array(DiffQuoteReferenceSchema).optional(),
+  artifactSelections: z.array(ArtifactSelectionRefSchema).max(20).optional(),
   screenContext: ScreenCaptureContextSchema.optional(),
   origin: MessageOriginSchema.optional(),
   steps: z.array(MessageStepSchema),
@@ -272,6 +277,7 @@ export const MessageBodyInputSchema = z.object({
 export function validateMessageBody(
   data: z.infer<typeof MessageBodyInputSchema> & {
     diffReferences?: readonly DiffQuoteReference[]
+    artifactSelections?: readonly ArtifactSelectionRef[]
     screenContext?: z.infer<typeof ScreenCaptureContextSchema>
   },
   ctx: z.RefinementCtx
@@ -281,7 +287,8 @@ export function validateMessageBody(
     Boolean(data.screenContext) ||
     data.content.length > 0 ||
     (data.attachments?.length ?? 0) > 0 ||
-    (data.diffReferences?.length ?? 0) > 0
+    (data.diffReferences?.length ?? 0) > 0 ||
+    (data.artifactSelections?.length ?? 0) > 0
   if (!hasBody) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -353,7 +360,8 @@ export const SendMessageInputSchema = MessageBodyInputSchema.extend({
     .refine((entries) => Object.keys(entries).length <= 12)
     .optional(),
   screenContext: ScreenCaptureContextSchema.optional(),
-  diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional()
+  diffReferences: z.array(DiffQuoteReferenceSchema).max(50).optional(),
+  artifactSelections: z.array(ArtifactSelectionRefSchema).max(20).optional()
 }).superRefine(validateMessageBody)
 export type SendMessageInput = z.infer<typeof SendMessageInputSchema>
 
