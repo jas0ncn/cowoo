@@ -2,6 +2,17 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v1.1.1] - 2026-12-28
+
+Changes since `v1.1.0`:
+
+### Bug Fixes
+
+- **desktop:** show historical artifact participants and open matched revisions (3904b75)
+- **desktop:** add historical artifact revision previews and responsive banner (a923b9f)
+- **daemon:** preserve artifact lineage events across turns and participants (7cfd657)
+- **shared:** expose full artifact lineage selectors and revision matching (e5ae400)
+
 ## [v1.1.0] - 2026-12-28
 
 Changes since `v1.0.0`:
