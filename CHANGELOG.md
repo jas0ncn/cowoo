@@ -2,6 +2,22 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v1.1.0] - 2026-12-28
+
+Changes since `v1.0.0`:
+
+### Features
+
+- **desktop:** add git history dual mode, commit diff tabs, and members-first changes (6e54d4c)
+- **desktop:** unify workspace drawers, redesign artifacts panel, and add artifact studio (54557e9)
+- **daemon:** add read-only git commit history routes and commit diff provenance (e16c0c8)
+- **daemon:** add artifact revision store, cross-modal selections, and recursive watching (6996fcc)
+- **shared:** add artifact studio selection, revision, and git commit history schemas (55f2b87)
+
+### Documentation
+
+- **desktop:** sync 9-locale catalogs and update product and architecture docs (e3a85fa)
+
 ## [v1.0.0] - 2026-12-26
 
 Changes since `v0.17.3`:

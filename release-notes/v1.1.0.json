@@ -1,0 +1,77 @@
+{
+  "version": "1.1.0",
+  "locales": {
+    "en": {
+      "highlights": [
+        "Redesigned Artifacts drawer (Members-first) with cross-modal Artifact Studio and dedicated compare views for 9 file types.",
+        "Unified width, flat hierarchy, and refined toolbar count badges across Workspace Files, Artifacts, and Git Changes drawers.",
+        "Git Changes dual mode (Changes & History): browse single- or multi-repo commit history and inspect read-only Commit Diffs."
+      ],
+      "fullNotes": "### Features\n\n- **Redesigned Artifacts & Artifact Studio:** Artifacts now opens on **Members** by default (`Members | Files | Timeline`) with tree/list views, `@member` + keyword smart search, and unified deliverable/code counts. Annotate images, videos (moment pins, multi-clip ranges, frame regions, and frame PNG export), HTML elements, SVG, Mermaid, CSV/TSV tables, Markdown, and code directly in preview tabs, then ask or add selections to the composer.\n- **Dedicated 9-Modality Revision Compare & Restore:** Compare revisions Before/After across images, video, HTML, SVG, Mermaid, CSV/TSV, JSON/YAML, Markdown, and code, and restore any prior snapshot non-destructively.\n- **Git Changes Dual Mode (`Changes` & `History`):** Switch between working-tree edits (defaulting to **Members**, hiding clean repositories, with a direct **View history** shortcut when clean) and full read-only commit **History**. Search and switch across single or multi-repo workspaces, drill into commit files with prev/next stepping, and open read-only Commit Diff tabs with line-selection quoting and `@shortSha` jump-back.\n\n### Improvements & Fixes\n\n- Unified the right-side Workspace Files, Artifacts, and Git Changes drawers with shared persistent width, resize handles, segmented tabs, and flat folding rows.\n- Refined topbar count micro-badges and uniform icon button sizing across light and dark themes.\n- Updated workspace file watching to use native recursive watchers on macOS and Windows for complete artifact tracking."
+    },
+    "es": {
+      "highlights": [
+        "Panel de Artefactos rediseñado (Miembros por defecto) con Artifact Studio multimodal y comparación dedicada para 9 tipos de archivo.",
+        "Ancho unificado, jerarquía plana e insignias refinadas en los paneles de Archivos, Artefactos y Cambios de Git.",
+        "Modo dual en Cambios de Git (Cambios e Historial): explora commits de uno o varios repositorios y abre Commit Diffs de solo lectura."
+      ],
+      "fullNotes": "### Novedades\n\n- **Artefactos rediseñados y Artifact Studio:** Artefactos ahora abre en **Miembros** por defecto (`Miembros | Archivos | Línea temporal`) con vista de árbol/lista, búsqueda inteligente `@miembro` + texto y conteo unificado. Selecciona y comenta directamente en imágenes, videos (marcadores, rangos, regiones y exportación de fotogramas PNG), HTML, SVG, Mermaid, tablas CSV/TSV, Markdown y código.\n- **Comparación y restauración para 9 tipos de archivo:** Compara versiones antes y después en imágenes, video, HTML, SVG, Mermaid, CSV/TSV, JSON/YAML, Markdown y código, y restaura cualquier revisión sin perder historial.\n- **Modo dual en Cambios de Git (`Cambios` e `Historial`):** Alterna entre cambios del árbol de trabajo (agrupados por **Miembros** por defecto, ocultando repositorios limpios y ofreciendo **Ver historial**) y el **Historial** de commits de solo lectura. Busca y cambia entre uno o múltiples repositorios, navega archivos por commit y abre Commit Diffs de solo lectura con citas de líneas y retorno `@shortSha`.\n\n### Mejoras y correcciones\n\n- Se unificaron los paneles laterales de Archivos, Artefactos y Cambios de Git con ancho persistente compartido, pestañas segmentadas y filas planas.\n- Se refinaron las micro-insignias de conteo y los botones de la barra superior en temas claro y oscuro.\n- Se mejoró la observación de archivos del espacio de trabajo con watchers recursivos nativos en macOS y Windows."
+    },
+    "id": {
+      "highlights": [
+        "Panel Artefak baru (default Anggota) dengan Artifact Studio lintas-modal dan tampilan banding khusus untuk 9 jenis file.",
+        "Lebar seragam, daftar datar, dan lencana hitungan baru di seluruh panel File Ruang Kerja, Artefak, dan Perubahan Git.",
+        "Mode ganda Perubahan Git (Perubahan & Riwayat): jelajahi riwayat commit satu atau banyak repo serta Commit Diff hanya-baca."
+      ],
+      "fullNotes": "### Fitur Baru\n\n- **Panel Artefak Baru & Artifact Studio:** Artefak kini terbuka di tab **Anggota** secara default (`Anggota | File | Linimasa`) dengan tampilan pohon/daftar, pencarian pintar `@anggota` + kata kunci, dan hitungan terpadu. Tandai gambar, video (pin momen, rentang klip, area frame, dan ekspor PNG), elemen HTML, SVG, Mermaid, tabel CSV/TSV, Markdown, serta kode langsung dari tab pratinjau untuk ditanyakan atau dimasukkan ke kotak pesan.\n- **Perbandingan Revisi 9 Jenis File & Pemulihan:** Bandingkan revisi Sebelum/Sesudah pada gambar, video, HTML, SVG, Mermaid, CSV/TSV, JSON/YAML, Markdown, dan kode, serta pulihkan versi sebelumnya tanpa menghapus riwayat.\n- **Mode Ganda Perubahan Git (`Perubahan` & `Riwayat`):** Beralih antara perubahan kerja (default per **Anggota**, menyembunyikan repo bersih, dengan tombol langsung **Lihat riwayat**) dan **Riwayat** commit hanya-baca. Cari dan pindah antar satu atau banyak repo, telusuri file tiap commit, serta buka tab Commit Diff hanya-baca dengan kutipan baris dan tautan balik `@shortSha`.\n\n### Peningkatan & Perbaikan\n\n- Menyatukan lebar persisten, tab tersegmen, dan baris datar pada tiga panel kanan (File Ruang Kerja, Artefak, dan Perubahan Git).\n- Menyempurnakan lencana angka dan tombol ikon di bilah atas untuk tema terang dan gelap.\n- Menggunakan pemantau file rekursif bawaan di macOS dan Windows agar pelacakan artefak lebih lengkap."
+    },
+    "ja": {
+      "highlights": [
+        "成果物パネルを刷新（メンバー別が既定）。マルチモーダル Artifact Studio と 9 種類の専用バージョン比較ビューを追加。",
+        "ワークスペースファイル・成果物・Git 変更の 3 ドロワーの幅・階層・上部カウントバッジを統一。",
+        "Git 変更の 2 モード（変更 / 履歴）：単一・複数リポジトリのコミット履歴と読み取り専用 Commit Diff を閲覧可能に。"
+      ],
+      "fullNotes": "### 新機能\n\n- **成果物パネル刷新 & Artifact Studio：** 成果物ドロワーは既定で**メンバー**タブ（`メンバー | ファイル | タイムライン`）を開き、ツリー／リスト切替や `@メンバー` 検索に対応しました。画像、動画（ピン・複数区間・フレーム領域指定・PNG 保存）、HTML 要素、SVG、Mermaid、CSV/TSV 表、Markdown、コードをプレビューから直接選択して質問・引用できます。\n- **9 種類の成果物専用バージョン比較と復元：** 画像・動画・HTML・SVG・Mermaid・CSV/TSV・JSON/YAML・Markdown・コードの差分を専用ビューで比較し、過去バージョンへ非破壊で復元できます。\n- **Git 変更の 2 モード（`変更` / `履歴`）：** 作業ツリーの差分（既定で**メンバー**別表示、変更なしリポジトリを非表示、クリーン時は**履歴を表示**へ直行）と読み取り専用のコミット**履歴**を切り替え可能。単一・複数リポジトリの検索切替、コミット詳細の前後移動、読み取り専用 Commit Diff と行引用・`@shortSha` ジャンプに対応しました。\n\n### 改善と不具合修正\n\n- 右側 3 ドロワー（ファイル・成果物・Git 変更）の幅・リサイズ・セグメントタブ・フラット行表示を統一しました。\n- ツールバーの件数バッジとアイコンボタンの寸法をライト／ダーク両テーマで整えました。\n- macOS / Windows でネイティブの再帰ファイル監視を採用し、成果物の検知漏れを解消しました。"
+    },
+    "ko": {
+      "highlights": [
+        "멤버 기본 탭으로 개편된 산출물 패널, 멀티모달 Artifact Studio, 9개 파일 형식 전용 버전 비교 뷰를 추가했습니다.",
+        "작업 공간 파일·산출물·Git 변경 3개 드로어의 너비, 평면 계층, 상단 카운트 배지를 하나로 통일했습니다.",
+        "Git 변경 상단 이중 모드(변경 사항 / 기록): 단일·다중 저장소 커밋 기록 탐색과 읽기 전용 Commit Diff를 지원합니다."
+      ],
+      "fullNotes": "### 새 기능\n\n- **산출물 패널 개편 및 Artifact Studio:** 산출물 드로어가 기본으로 **멤버** 탭(`멤버 | 파일 | 타임라인`)을 열며 트리/목록 전환, `@멤버` + 키워드 스마트 검색, 통합 카운트를 제공합니다. 이미지, 동영상(시점 핀·다중 구간·프레임 영역 지정·PNG 저장), HTML 요소, SVG, Mermaid, CSV/TSV 표, Markdown, 코드를 미리 보기에서 바로 선택해 질문하거나 입력창에 추가할 수 있습니다.\n- **9개 형식 전용 버전 비교 및 복원:** 이미지·동영상·HTML·SVG·Mermaid·CSV/TSV·JSON/YAML·Markdown·코드의 이전/현재 버전을 전용 비교 화면에서 확인하고 비파괴로 복원할 수 있습니다.\n- **Git 변경 상단 이중 모드(`변경 사항` / `기록`):** 작업 트리 변경(기본 **멤버**별 보기, 변경 없는 저장소 숨김, 깨끗할 때 **기록 보기** 바로가기)과 읽기 전용 커밋 **기록**을 전환합니다. 단일·다중 저장소 검색 및 전환, 커밋 파일 탐색, 읽기 전용 Commit Diff 줄 선택 인용과 `@shortSha` 이동을 지원합니다.\n\n### 개선 및 수정\n\n- 오른쪽 3개 드로어(파일·산출물·Git 변경)의 너비, 리사이즈, 세그먼트 탭, 평면 목록 스타일을 통일했습니다.\n- 라이트/다크 테마 전반에서 상단 카운트 배지와 아이콘 버튼 크기를 정돈했습니다.\n- macOS와 Windows에서 네이티브 재귀 파일 감시를 적용해 산출물 추적을 안정화했습니다."
+    },
+    "ru": {
+      "highlights": [
+        "Обновлённая панель Артефактов (по умолчанию «Участники»), мультимодальный Artifact Studio и сравнение версий для 9 форматов.",
+        "Единая ширина, плоская структура и аккуратные счётчики для панелей Файлов, Артефактов и Изменений Git.",
+        "Два режима Изменений Git (Изменения и История): поиск коммитов в одном или нескольких репозиториях и Commit Diff только для чтения."
+      ],
+      "fullNotes": "### Новые возможности\n\n- **Обновлённые Артефакты и Artifact Studio:** Панель Артефактов теперь открывается на вкладке **Участники** (`Участники | Файлы | Хронология`) с деревом/списком и умным поиском `@участник`. Выделяйте области на изображениях, метки и кадры видео (с экспортом PNG), элементы HTML, SVG, Mermaid, ячейки CSV/TSV, Markdown и строки кода прямо в предпросмотре, чтобы спросить или добавить их в поле ввода.\n- **Сравнение версий для 9 типов файлов и восстановление:** Сравнивайте версии «До/После» для изображений, видео, HTML, SVG, Mermaid, CSV/TSV, JSON/YAML, Markdown и кода и безопасно восстанавливайте прошлые снимки.\n- **Два режима Изменений Git (`Изменения` и `История`):** Переключайтесь между рабочими правками (по умолчанию по **Участникам**, скрывая чистые репозитории и предлагая **Показать историю**) и **Историей** коммитов только для чтения. Поддерживаются поиск и переключение репозиториев, переход по коммитам и вкладки Commit Diff только для чтения с цитированием строк и возвратом `@shortSha`.\n\n### Улучшения и исправления\n\n- Унифицированы ширина, вкладки и плоские строки трёх правых панелей (Файлы, Артефакты и Изменения Git).\n- Доработаны счётчики и кнопки верхней панели для светлой и тёмной тем.\n- Включено нативное рекурсивное отслеживание файлов на macOS и Windows для полного учёта артефактов."
+    },
+    "th": {
+      "highlights": [
+        "ปรับโฉมแผงอาร์ติแฟกต์ (เริ่มที่แท็บสมาชิก) พร้อม Artifact Studio ข้ามสื่อ และมุมมองเปรียบเทียบเวอร์ชันเฉพาะทาง 9 รูปแบบ",
+        "ปรับความกว้าง โครงสร้างแถวแบบเรียบ และป้ายตัวเลขบนแถบด้านบนให้เป็นหนึ่งเดียวทั้งแผงไฟล์ อาร์ติแฟกต์ และการเปลี่ยนแปลง Git",
+        "โหมดคู่ในการเปลี่ยนแปลง Git (การเปลี่ยนแปลงและประวัติ): ดูประวัติคอมมิตแบบเดี่ยว/หลายรีโป และเปิด Commit Diff แบบอ่านอย่างเดียว"
+      ],
+      "fullNotes": "### ฟีเจอร์ใหม่\n\n- **แผงอาร์ติแฟกต์โฉมใหม่และ Artifact Studio:** เปิดที่แท็บ**สมาชิก**เป็นค่าเริ่มต้น (`สมาชิก | ไฟล์ | ไทม์ไลน์`) รองรับมุมมองต้นไม้/รายการและการค้นหา `@สมาชิก` พร้อมเลือกจุดเพื่อถามหรือแนบเข้าช่องข้อความได้โดยตรงทั้งรูปภาพ วิดีโอ (หมุดเวลา ช่วงคลิป กรอบบนเฟรม และบันทึกเฟรม PNG) องค์ประกอบ HTML, SVG, Mermaid, ตาราง CSV/TSV, Markdown และโค้ด\n- **เปรียบเทียบเวอร์ชันเฉพาะทาง 9 รูปแบบและกู้คืน:** เปรียบเทียบก่อน/หลังของรูปภาพ วิดีโอ HTML SVG Mermaid CSV/TSV JSON/YAML Markdown และโค้ด พร้อมกู้คืนเวอร์ชันก่อนหน้าโดยไม่ทับประวัติเดิม\n- **โหมดคู่ของการเปลี่ยนแปลง Git (`การเปลี่ยนแปลง` และ `ประวัติ`):** สลับระหว่างการแก้ไขปัจจุบัน (จัดกลุ่มตาม**สมาชิก**เป็นค่าเริ่มต้น ซ่อนรีโปที่ไม่มีการแก้ พร้อมปุ่ม**ดูประวัติ**) และ**ประวัติ**คอมมิตแบบอ่านอย่างเดียว รองรับการค้นหาและสลับหลายรีโป ดูไฟล์ในคอมมิต และเปิด Commit Diff แบบอ่านอย่างเดียวพร้อมอ้างอิงบรรทัดและกระโดดกลับด้วย `@shortSha`\n\n### การปรับปรุงและการแก้ไข\n\n- ปรับความกว้าง ปุ่มย่อขยาย แท็บ และรายการแบบเรียบของทั้ง 3 แผงด้านขวา (ไฟล์ อาร์ติแฟกต์ และการเปลี่ยนแปลง Git) ให้สอดคล้องกัน\n- ปรับป้ายตัวเลขและปุ่มไอคอนบนแถบด้านบนให้คมชัดทั้งโหมดสว่างและมืด\n- ใช้ตัวเฝ้าดูไฟล์แบบเรียกซ้ำของระบบบน macOS และ Windows เพื่อติดตามอาร์ติแฟกต์ได้ครบถ้วนยิ่งขึ้น"
+    },
+    "zh-CN": {
+      "highlights": [
+        "全新「产物」面板（默认按成员分组）、全模态 Artifact Studio 选区提问，以及 9 类产物专属版本对比视图。",
+        "右侧三抽屉（文件 / 产物 / Git 变更）统一宽度与扁平列表交互，同步精修顶栏计数微标。",
+        "「Git 变更」新增顶层双模式（当前变更 / 历史提交），支持单多仓历史检索与只读 Commit Diff 选行提问。"
+      ],
+      "fullNotes": "### 新功能\n\n- **全新「产物」面板与全模态 Artifact Studio：** 产物抽屉默认停留在**成员**分组（`成员 | 文件 | 时间线`），支持树/列表切换与 `@成员` 关键词组合搜索；支持在预览中直接框选图片、标注视频（时间点、多片段、画面选区与导出 PNG 帧）、点选 HTML 元素、选择 SVG / Mermaid / 表格 / Markdown / 代码区域并一键提问或放入输入框。\n- **9 类产物专属版本对比与无损恢复：** 为图片、视频、HTML、SVG、Mermaid、CSV/TSV、JSON/YAML、Markdown 与代码提供专属前后对比视图，支持一键无损恢复至任意历史版本。\n- **「Git 变更」顶层双模式（`当前变更` / `历史提交`）：** 当前变更默认按**成员**分组、自动隐藏干净仓库，工作区干净时提供「查看历史提交」直达入口；历史提交支持单仓与多仓检索切换、按时间倒序平铺浏览、下钻查看提交文件与只读 Commit Diff，并支持选行提问与 `@shortSha` 溯源回跳。\n\n### 改进与修复\n\n- 统一右侧工作区文件、产物、Git 变更三抽屉的持久化宽度、拖拽缩放、分段标签与扁平折叠行体验。\n- 精修顶栏计数微标与图标按钮尺寸，保持浅色与深色主题下的视觉一致性。\n- 在 macOS 与 Windows 上改用原生递归文件监听，提升工作区产物追踪的完整度与稳定性。"
+    },
+    "zh-TW": {
+      "highlights": [
+        "全新「產物」面板（預設依成員分組）、全模態 Artifact Studio 選區提問，以及 9 類產物專屬版本對比檢視。",
+        "右側三抽屜（檔案 / 產物 / Git 變更）統一寬度與扁平列表互動，同步精修頂欄計數微標。",
+        "「Git 變更」新增頂層雙模式（目前變更 / 歷史提交），支援單多倉歷史檢索與唯讀 Commit Diff 選行提問。"
+      ],
+      "fullNotes": "### 新功能\n\n- **全新「產物」面板與全模態 Artifact Studio：** 產物抽屜預設停留在**成員**分組（`成員 | 檔案 | 時間軸`），支援樹狀/列表切換與 `@成員` 關鍵字組合搜尋；支援在預覽中直接框選圖片、標註影片（時間點、多片段、畫面選區與匯出 PNG 影格）、點選 HTML 元素、選取 SVG / Mermaid / 表格 / Markdown / 程式碼區域並一鍵提問或加入輸入框。\n- **9 類產物專屬版本對比與無損還原：** 為圖片、影片、HTML、SVG、Mermaid、CSV/TSV、JSON/YAML、Markdown 與程式碼提供專屬前後對比檢視，支援一鍵無損還原至任意歷史版本。\n- **「Git 變更」頂層雙模式（`目前變更` / `歷史提交`）：** 目前變更預設依**成員**分組、自動隱藏無變更倉庫，工作區乾淨時提供「檢視歷史提交」直達入口；歷史提交支援單倉與多倉檢索切換、依時間倒序平鋪瀏覽、下鑽檢視提交檔案與唯讀 Commit Diff，並支援選行提問與 `@shortSha` 溯源回跳。\n\n### 改進與修正\n\n- 統一右側工作區檔案、產物、Git 變更三抽屜的持久化寬度、拖曳縮放、分段標籤與扁平折疊列體驗。\n- 精修頂欄計數微標與圖示按鈕尺寸，維持淺色與深色主題下的視覺一致性。\n- 在 macOS 與 Windows 上改用原生遞迴檔案監聽，提升工作區產物追蹤的完整度與穩定性。"
+    }
+  }
+}
