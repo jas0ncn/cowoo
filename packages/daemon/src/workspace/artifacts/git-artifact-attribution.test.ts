@@ -54,8 +54,7 @@ async function setup(mode: 'local' | 'worktree' = 'local', names = ['repo']) {
   })
   const thread = repository.createThread({ projectId: project.id })
   const start = (id: string) => service.onTurnStart(project, thread, 'agent', id)
-  const artifacts = async () =>
-    (await service.get(project, thread, true)).turns.flatMap((turn) => turn.artifacts)
+  const artifacts = async () => (await service.get(project, thread, true)).artifacts
   return {
     repo: repoPaths[0]!,
     container,

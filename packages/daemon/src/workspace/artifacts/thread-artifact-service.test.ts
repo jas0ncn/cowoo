@@ -114,8 +114,13 @@ it('preserves the baseline, tracks code + deliverables with latest-owner turns, 
       publication('public-b', thread.id, 'agent-b', 'Updated report.md')
     ])
     const updated = await service.get(project, thread)
-    // Latest-owner dedup: turn-a has zero empty turns and zero movedToLaterTurns tombstones
-    expect(updated.turns.find(({ turnKey }) => turnKey === 'turn-a')).toBeUndefined()
+    // Full lineage timeline: both turn-a (added) and turn-b (modified) are preserved
+    expect(updated.turns.find(({ turnKey }) => turnKey === 'turn-a')?.artifacts[0]).toMatchObject({
+      id: artifactId,
+      updatedByAgentId: 'agent-a',
+      latestMessageId: 'public-a',
+      status: 'added'
+    })
     expect(updated.turns.find(({ turnKey }) => turnKey === 'turn-b')?.artifacts[0]).toMatchObject({
       id: artifactId,
       updatedByAgentId: 'agent-b',
@@ -330,6 +335,76 @@ it('keeps direct-chat ownership separate when a task shares the same files', asy
         (event) => event.kind === 'thread_artifacts_updated' && event.threadId === direct.id
       )
     ).not.toContainEqual(expect.objectContaining({ totalDeliverables: 3 }))
+  } finally {
+    await service.closeAll()
+    db.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('preserves added status when a newly created file is rewritten within the same turn', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cowoo-same-turn-added-'))
+  const paths = resolveCowooPaths(join(root, 'data'))
+  const db = new CowooDatabase(paths.dbFile)
+  const service = new ThreadArtifactService(db.db, paths, () => {})
+  try {
+    const folder = join(root, 'media')
+    await mkdir(folder)
+    const repository = new ProjectRepository(db.db, paths)
+    const project = repository.createProject({
+      name: 'SameTurnAdded',
+      repoPaths: [folder],
+      defaultWorkspaceMode: 'local'
+    })
+    const thread = repository.createThread({ projectId: project.id })
+    await service.captureBaselineAsync(project, thread)
+
+    const turn1 = await service.onTurnStart(project, thread, 'agent-a', 'turn-1')
+    const clip = join(folder, 'clip.mp4')
+    await writeFile(clip, 'initial-pass')
+    // Mid-turn scan captures initial creation as added
+    await service.get(project, thread, true)
+    // Same-turn rewrite (e.g. ffmpeg +faststart) should keep added status
+    await writeFile(clip, 'faststart-rewritten-pass')
+    await service.onTurnFinish(turn1, [
+      publication('pub-1', thread.id, 'agent-a', 'Created clip.mp4')
+    ])
+
+    const afterTurn1 = await service.get(project, thread)
+    const artifact = afterTurn1.artifacts.find((item) => item.fileName === 'clip.mp4')!
+    expect(artifact.status).toBe('added')
+    expect(artifact.lineage).toHaveLength(1)
+    expect(artifact.lineage[0]).toMatchObject({
+      turnId: 'turn-1',
+      agentId: 'agent-a',
+      action: 'added'
+    })
+
+    // Next turn modification transitions current status to modified while preserving turn-1 as added
+    const turn2 = await service.onTurnStart(project, thread, 'agent-b', 'turn-2')
+    await writeFile(clip, 'turn-2-reencoded')
+    await service.onTurnFinish(turn2, [
+      publication('pub-2', thread.id, 'agent-b', 'Reencoded clip.mp4')
+    ])
+    const afterTurn2 = await service.get(project, thread)
+    const updated = afterTurn2.artifacts.find((item) => item.fileName === 'clip.mp4')!
+    expect(updated.status).toBe('modified')
+    expect(updated.lineage.map((e) => [e.turnId, e.agentId, e.action])).toEqual([
+      ['turn-1', 'agent-a', 'added'],
+      ['turn-2', 'agent-b', 'modified']
+    ])
+
+    // Same-turn delete after add transitions to deleted
+    const turn3 = await service.onTurnStart(project, thread, 'agent-c', 'turn-3')
+    const tempNote = join(folder, 'temp.md')
+    await writeFile(tempNote, 'ephemeral')
+    await service.get(project, thread, true)
+    await unlink(tempNote)
+    await service.onTurnFinish(turn3, [])
+    const afterTurn3 = await service.get(project, thread)
+    const deletedTemp = afterTurn3.artifacts.find((item) => item.fileName === 'temp.md')!
+    expect(deletedTemp.status).toBe('deleted')
+    expect(deletedTemp.lineage[0]?.action).toBe('deleted')
   } finally {
     await service.closeAll()
     db.close()
