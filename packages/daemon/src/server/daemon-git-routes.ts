@@ -9,6 +9,12 @@ import type { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
 import {
+  collectThreadGitCommitDetail,
+  collectThreadGitCommitFileDiff,
+  collectThreadGitCommits,
+  collectThreadGitRepoActivity
+} from '../workspace/thread-git-commits.js'
+import {
   collectThreadGitFileDiff,
   collectThreadGitStatus,
   commitThreadGitRepo,
@@ -37,6 +43,72 @@ export function registerGitRoutes(
     const ctx = resolveContext(c.req.param('threadId'))
     if ('error' in ctx) return c.json({ error: ctx.error }, 404)
     return c.json(await collectThreadGitStatus(ctx.project, ctx.thread, db))
+  })
+
+  app.get('/api/threads/:threadId/git/commits/summary', async (c) => {
+    const ctx = resolveContext(c.req.param('threadId'))
+    if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+    return c.json(await collectThreadGitRepoActivity(ctx.project, ctx.thread))
+  })
+
+  app.get('/api/threads/:threadId/git/commits', async (c) => {
+    const ctx = resolveContext(c.req.param('threadId'))
+    if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+    const repoId = c.req.query('repoId')?.trim()
+    if (!repoId) return c.json({ error: 'Valid repoId query parameter is required.' }, 400)
+    const rawLimit = c.req.query('limit')
+    const limit = rawLimit ? Number.parseInt(rawLimit, 10) : undefined
+    try {
+      return c.json(
+        await collectThreadGitCommits(ctx.project, ctx.thread, {
+          repoId,
+          cursor: c.req.query('cursor')?.trim() || undefined,
+          limit: Number.isFinite(limit) ? limit : undefined,
+          q: c.req.query('q') ?? undefined
+        })
+      )
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+    }
+  })
+
+  app.get('/api/threads/:threadId/git/commits/:sha/files', async (c) => {
+    const ctx = resolveContext(c.req.param('threadId'))
+    if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+    const repoId = c.req.query('repoId')?.trim()
+    const sha = c.req.param('sha')?.trim()
+    if (!repoId || !sha) {
+      return c.json({ error: 'Valid repoId and commit sha are required.' }, 400)
+    }
+    try {
+      return c.json(await collectThreadGitCommitDetail(ctx.project, ctx.thread, { repoId, sha }))
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+    }
+  })
+
+  app.get('/api/threads/:threadId/git/commits/:sha/diff', async (c) => {
+    const ctx = resolveContext(c.req.param('threadId'))
+    if ('error' in ctx) return c.json({ error: ctx.error }, 404)
+    const repoId = c.req.query('repoId')?.trim()
+    const sha = c.req.param('sha')?.trim()
+    const path = c.req.query('path')?.trim()
+    const originalPath = c.req.query('originalPath')?.trim() || undefined
+    if (!repoId || !sha || !path) {
+      return c.json({ error: 'Valid repoId, sha, and path parameters are required.' }, 400)
+    }
+    try {
+      return c.json(
+        await collectThreadGitCommitFileDiff(ctx.project, ctx.thread, {
+          repoId,
+          sha,
+          path,
+          originalPath
+        })
+      )
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
+    }
   })
 
   app.get('/api/threads/:threadId/git/diff', async (c) => {

@@ -40,14 +40,15 @@ async function findGitBinaryAsync(): Promise<string> {
 export async function runGitReadOnly(
   repoPath: string,
   args: readonly string[],
-  maxBuffer = 8 * 1024 * 1024
+  maxBuffer = 8 * 1024 * 1024,
+  timeout?: number
 ): Promise<string | null> {
   try {
     const gitBinary = await resolveGitBinary()
     const command = execFileAsync(
       gitBinary,
       ['--no-optional-locks', '--literal-pathspecs', '-C', repoPath, ...args],
-      { encoding: 'utf8', maxBuffer }
+      { encoding: 'utf8', maxBuffer, ...(timeout ? { timeout } : {}) }
     )
     command.child.stdin?.end()
     return (await command).stdout

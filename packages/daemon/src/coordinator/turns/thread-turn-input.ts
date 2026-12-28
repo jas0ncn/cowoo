@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import {
   WOO_THREAD_ID,
   engineDisplayName,
   type Agent,
+  type ArtifactSelectionRef,
   type DiffQuoteReference,
   type ScreenCaptureContext,
   type Project,
@@ -40,6 +41,7 @@ import {
 export { formatDiffReferencesPromptContext } from './diff-reference-prompt.js'
 
 import { buildAttachmentPromptContext, composeTurnPromptParts } from './thread-attachment-prompt.js'
+import { formatArtifactSelectionsPromptContext } from './artifact-selection-prompt.js'
 import { composeScreenPrompt } from './screen-context-prompt.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner.js'
 
@@ -65,6 +67,7 @@ export interface ThreadTurnRequest {
   readonly folderAttachments?: readonly ResolvedFolderAttachment[]
   readonly screenContext?: ScreenCaptureContext
   readonly diffReferences?: readonly DiffQuoteReference[]
+  readonly artifactSelections?: readonly ArtifactSelectionRef[]
   readonly reasoning?: TurnReasoning
   readonly agentMessage: Message
 }
@@ -89,9 +92,18 @@ export async function buildThreadTurnPrompt(
   const diffContext = formatDiffReferencesPromptContext(params.diffReferences)
   const fileAttachments = params.fileAttachments ?? []
   const folderAttachments = params.folderAttachments ?? []
+  const attachmentNames = [
+    ...fileAttachments.map((item) => ({ id: item.id, name: item.name })),
+    ...(params.images ?? []).map((item) => ({ id: basename(item.path), name: item.name }))
+  ]
+  const artifactSelectionContext = formatArtifactSelectionsPromptContext(
+    params.artifactSelections,
+    attachmentNames
+  )
   const attachmentContext = await buildAttachmentPromptContext(fileAttachments, folderAttachments)
   const rawPrompt = composeTurnPromptParts({
     diffContext,
+    artifactSelectionContext,
     attachmentContext,
     prompt: composeScreenPrompt(
       params.prompt,
@@ -105,6 +117,9 @@ export async function buildThreadTurnPrompt(
     preloadedSkills ??
     (await (deps.skillStore ?? new AgentSkillStore(deps.paths)).listSkills(agent))
   const activePaths = collectDiffReferencePaths(params.diffReferences)
+  for (const selection of params.artifactSelections ?? []) {
+    activePaths.push(selection.artifactPath)
+  }
   if (skills.some((skill) => skill.triggers?.paths?.length)) {
     const changed = await collectThreadGitChangedPaths(params.project, thread).catch(() => [])
     for (const path of changed) activePaths.push(path)
