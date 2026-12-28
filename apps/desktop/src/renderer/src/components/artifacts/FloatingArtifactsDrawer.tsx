@@ -1,4 +1,4 @@
-import type { ThreadArtifact } from '@cowoo/shared'
+import type { ArtifactRevisionMatchTarget, ThreadArtifact } from '@cowoo/shared'
 import { Layers3 } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -87,7 +87,12 @@ export function FloatingArtifactsDrawer({
     }
   }
 
-  function handleOpen(artifact: ThreadArtifact, event: MouseEvent, pin: boolean) {
+  function handleOpen(
+    artifact: ThreadArtifact,
+    event: MouseEvent,
+    pin: boolean,
+    revisionTarget?: ArtifactRevisionMatchTarget | null
+  ) {
     if (
       !archived &&
       !pin &&
@@ -98,7 +103,7 @@ export function FloatingArtifactsDrawer({
       )
     )
       return
-    openArtifactPreview(artifact, pin)
+    openArtifactPreview(artifact, pin, { revisionTarget: revisionTarget ?? null })
     if (pin && !layout.pinned) setDrawer(null)
   }
 

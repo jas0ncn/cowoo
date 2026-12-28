@@ -14,6 +14,7 @@ import type { ArtifactActorLabel } from './artifact-labels'
 export function ArtifactCompactRow({
   artifact,
   agents,
+  rowKey,
   showActor = false,
   showTime = false,
   collisionPrefix,
@@ -28,6 +29,7 @@ export function ArtifactCompactRow({
 }: {
   artifact: ThreadArtifact
   agents: readonly Agent[]
+  rowKey?: string
   showActor?: boolean
   showTime?: boolean
   collisionPrefix?: string
@@ -59,8 +61,9 @@ export function ArtifactCompactRow({
 
   return (
     <div
-      id={`artifact-row-${artifact.id}`}
+      id={`artifact-row-${rowKey ?? artifact.id}`}
       data-artifact-row={artifact.logicalPath}
+      data-artifact-action={artifact.status}
       className={cn(
         'group flex h-[30px] min-w-0 items-center rounded-md px-0.5 hover:bg-accent focus-within:bg-accent',
         (active || selected) && 'bg-brand-soft',

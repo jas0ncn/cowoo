@@ -1,10 +1,17 @@
-import type { ArtifactSelectionRef, ThreadArtifact } from '@cowoo/shared'
+import type {
+  ArtifactRevisionMatchTarget,
+  ArtifactSelectionRef,
+  ThreadArtifact
+} from '@cowoo/shared'
 import { useUiShellStore } from '@/state/ui-shell-store'
 
 export function openArtifactPreview(
   artifact: ThreadArtifact,
   pinned = false,
-  initialStudioMode?: 'refine' | 'compare'
+  options?: {
+    initialStudioMode?: 'refine' | 'compare'
+    revisionTarget?: ArtifactRevisionMatchTarget | null
+  }
 ) {
   useUiShellStore.getState().openTool({
     kind: 'file',
@@ -13,7 +20,8 @@ export function openArtifactPreview(
     path: artifact.logicalPath,
     workspacePath: artifact.logicalPath,
     displayName: artifact.fileName,
-    ...(initialStudioMode ? { initialStudioMode } : {}),
+    revisionTarget: options?.revisionTarget ?? null,
+    ...(options?.initialStudioMode ? { initialStudioMode: options.initialStudioMode } : {}),
     ...(pinned ? { pinned: true } : {})
   })
 }

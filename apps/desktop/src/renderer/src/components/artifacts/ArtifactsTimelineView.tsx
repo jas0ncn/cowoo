@@ -1,4 +1,9 @@
-import type { Agent, ArtifactTimelineTurn, ThreadArtifact } from '@cowoo/shared'
+import type {
+  Agent,
+  ArtifactRevisionMatchTarget,
+  ArtifactTimelineTurn,
+  ThreadArtifact
+} from '@cowoo/shared'
 import { LocateFixed } from 'lucide-react'
 import { useMemo, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -34,7 +39,12 @@ export function ArtifactsTimelineView({
   selecting: boolean
   selected: ReadonlySet<string>
   actorLabel: ArtifactActorLabel
-  onOpen(artifact: ThreadArtifact, event: MouseEvent, pin: boolean): void
+  onOpen(
+    artifact: ThreadArtifact,
+    event: MouseEvent,
+    pin: boolean,
+    revisionTarget?: ArtifactRevisionMatchTarget | null
+  ): void
   onDismiss(artifact: ThreadArtifact): void
   onReference(artifacts: readonly ThreadArtifact[], ask: boolean): void
 }) {
@@ -83,7 +93,8 @@ export function ArtifactsTimelineView({
             <div className="mt-0.5 space-y-0.5">
               {turn.artifacts.map((artifact) => (
                 <ArtifactCompactRow
-                  key={artifact.id}
+                  key={`${turn.turnKey}:${artifact.id}`}
+                  rowKey={`turn-${turn.turnKey}-${artifact.id}`}
                   artifact={artifact}
                   agents={agents}
                   showActor={false}
@@ -93,7 +104,14 @@ export function ArtifactsTimelineView({
                   selecting={selecting}
                   selected={selected.has(artifact.id)}
                   archived={archived}
-                  onOpen={(event, pin) => onOpen(artifact, event, pin)}
+                  onOpen={(event, pin) =>
+                    onOpen(artifact, event, pin, {
+                      turnId: artifact.latestTurnId,
+                      occurredAt: artifact.updatedAt,
+                      authorKind: artifact.updatedByKind,
+                      agentId: artifact.updatedByAgentId
+                    })
+                  }
                   onDismiss={() => onDismiss(artifact)}
                   onReference={(ask) => onReference([artifact], ask)}
                 />

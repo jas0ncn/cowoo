@@ -2,6 +2,7 @@ import {
   THREAD_WORKSPACE_TREE_PREFIX,
   artifactActorKey,
   buildArtifactMemberGroups,
+  buildArtifactTimelineTurns,
   type Agent,
   type ThreadArtifact
 } from '@cowoo/shared'
@@ -11,7 +12,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { ArtifactsByMemberView } from './ArtifactsByMemberView'
 import { ArtifactsSearchBar } from './ArtifactsSearchBar'
-import { filterArtifacts } from './artifact-list-selectors'
+import { ArtifactsTimelineView } from './ArtifactsTimelineView'
+import {
+  filterArtifactMemberGroups,
+  filterArtifacts,
+  filterArtifactTimelineTurns
+} from './artifact-list-selectors'
 
 vi.hoisted(() => {
   const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
@@ -194,5 +200,129 @@ describe('ArtifactsByMemberView and ArtifactsSearchBar', () => {
       actorLabel
     })
     expect(byAtName.map((item) => item.id)).toEqual(['pm-1'])
+  })
+
+  it('shows historical participants in member and timeline views and matches them in @member search', () => {
+    const multiOwner = makeArtifact({
+      id: 'shared-spec',
+      fileName: 'spec.md',
+      logicalPath: `${THREAD_WORKSPACE_TREE_PREFIX}/spec.md`,
+      displayPath: './spec.md',
+      status: 'modified',
+      createdByKind: 'agent',
+      createdByAgentId: 'agent-pm',
+      createdAt: 1_700_000_100_000,
+      createdTurnId: 't1',
+      createdMessageId: 'm1',
+      updatedByKind: 'agent',
+      updatedByAgentId: 'agent-dev',
+      updatedAt: 1_700_000_300_000,
+      latestTurnId: 't3',
+      latestMessageId: 'm3',
+      lineage: [
+        {
+          id: 'e1',
+          turnId: 't1',
+          messageId: 'm1',
+          authorKind: 'agent',
+          agentId: 'agent-pm',
+          action: 'added',
+          occurredAt: 1_700_000_100_000
+        },
+        {
+          id: 'e2',
+          turnId: 't2',
+          messageId: 'm2',
+          authorKind: 'agent',
+          agentId: 'agent-dev',
+          action: 'modified',
+          occurredAt: 1_700_000_200_000
+        },
+        {
+          id: 'e3',
+          turnId: 't3',
+          messageId: 'm3',
+          authorKind: 'agent',
+          agentId: 'agent-dev',
+          action: 'modified',
+          occurredAt: 1_700_000_300_000
+        }
+      ]
+    })
+
+    const groups = buildArtifactMemberGroups([multiOwner])
+    expect(
+      groups.map((group) => [group.memberKey, group.artifacts.length, group.artifacts[0]?.status])
+    ).toEqual([
+      ['agent:agent-dev', 1, 'modified'],
+      ['agent:agent-pm', 1, 'added']
+    ])
+
+    const turns = buildArtifactTimelineTurns([multiOwner])
+    expect(turns.map((turn) => [turn.turnKey, turn.agentId, turn.artifacts[0]?.status])).toEqual([
+      ['t3', 'agent-dev', 'modified'],
+      ['t2', 'agent-dev', 'modified'],
+      ['t1', 'agent-pm', 'added']
+    ])
+
+    const timelineHtml = renderToStaticMarkup(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(ArtifactsTimelineView, {
+          turns,
+          agents: [devAgent, pmAgent],
+          threadId: 'thread',
+          archived: false,
+          selecting: false,
+          selected: new Set<string>(),
+          actorLabel,
+          onOpen: () => {},
+          onDismiss: () => {},
+          onReference: () => {}
+        })
+      )
+    )
+    expect(timelineHtml).toContain('id="artifact-row-turn-t1-shared-spec"')
+    expect(timelineHtml).toContain('id="artifact-row-turn-t2-shared-spec"')
+    expect(timelineHtml).toContain('id="artifact-row-turn-t3-shared-spec"')
+    expect(timelineHtml).toContain('data-artifact-action="added"')
+    expect(timelineHtml).toContain('data-artifact-action="modified"')
+
+    // Historical creator PM is matched by @PM search and actor chip filter
+    expect(
+      filterArtifacts([multiOwner], {
+        coreOnly: false,
+        category: null,
+        query: '@pm',
+        actorLabel
+      }).map((item) => item.id)
+    ).toEqual(['shared-spec'])
+
+    expect(
+      filterArtifacts([multiOwner], {
+        coreOnly: false,
+        category: null,
+        query: '',
+        actorKeys: ['agent:agent-pm'],
+        actorLabel
+      }).map((item) => item.id)
+    ).toEqual(['shared-spec'])
+
+    expect(
+      filterArtifactMemberGroups(groups, {
+        query: '',
+        actorKeys: ['agent:agent-pm'],
+        actorLabel
+      }).map((group) => group.memberKey)
+    ).toEqual(['agent:agent-pm'])
+
+    expect(
+      filterArtifactTimelineTurns(turns, {
+        query: '@pm',
+        actorKeys: [],
+        actorLabel
+      }).map((turn) => turn.turnKey)
+    ).toEqual(['t1'])
   })
 })

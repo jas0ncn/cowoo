@@ -1,4 +1,9 @@
-import type { Agent, ArtifactMemberGroup, ThreadArtifact } from '@cowoo/shared'
+import type {
+  Agent,
+  ArtifactMemberGroup,
+  ArtifactRevisionMatchTarget,
+  ThreadArtifact
+} from '@cowoo/shared'
 import { ChevronRight } from 'lucide-react'
 import { useMemo, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -32,7 +37,12 @@ export function ArtifactsByMemberView({
   selecting: boolean
   selected: ReadonlySet<string>
   actorLabel: ArtifactActorLabel
-  onOpen(artifact: ThreadArtifact, event: MouseEvent, pin: boolean): void
+  onOpen(
+    artifact: ThreadArtifact,
+    event: MouseEvent,
+    pin: boolean,
+    revisionTarget?: ArtifactRevisionMatchTarget | null
+  ): void
   onDismiss(artifact: ThreadArtifact): void
   onReference(artifacts: readonly ThreadArtifact[], ask: boolean): void
 }) {
@@ -93,7 +103,8 @@ export function ArtifactsByMemberView({
               <div className="ml-2 space-y-0.5 border-l border-border/80 pt-0.5 pl-1.5">
                 {group.artifacts.map((artifact) => (
                   <ArtifactCompactRow
-                    key={artifact.id}
+                    key={`${group.memberKey}:${artifact.id}`}
+                    rowKey={`member-${group.memberKey}-${artifact.id}`}
                     artifact={artifact}
                     agents={agents}
                     showActor={false}
@@ -104,7 +115,14 @@ export function ArtifactsByMemberView({
                     selecting={selecting}
                     selected={selected.has(artifact.id)}
                     archived={archived}
-                    onOpen={(event, pin) => onOpen(artifact, event, pin)}
+                    onOpen={(event, pin) =>
+                      onOpen(artifact, event, pin, {
+                        turnId: artifact.latestTurnId,
+                        occurredAt: artifact.updatedAt,
+                        authorKind: artifact.updatedByKind,
+                        agentId: artifact.updatedByAgentId
+                      })
+                    }
                     onDismiss={() => onDismiss(artifact)}
                     onReference={(ask) => onReference([artifact], ask)}
                   />

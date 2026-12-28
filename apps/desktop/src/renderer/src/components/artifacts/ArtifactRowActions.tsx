@@ -20,7 +20,8 @@ export function ArtifactRowActions({
   const { t } = useTranslation()
   const reveal = useOpenInFileManager()
   const [copied, setCopied] = useState(false)
-  const removed = artifact.status === 'deleted'
+  const latestAction = artifact.lineage.at(-1)?.action ?? artifact.status
+  const removed = latestAction === 'deleted'
   const canReveal = Boolean(window.cowooDesktop?.openInFileManager)
 
   function handleCopyPath() {

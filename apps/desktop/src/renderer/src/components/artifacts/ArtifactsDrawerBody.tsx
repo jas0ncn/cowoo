@@ -1,6 +1,7 @@
 import type {
   Agent,
   ArtifactCategory,
+  ArtifactRevisionMatchTarget,
   ThreadArtifact,
   ThreadArtifactsResponse
 } from '@cowoo/shared'
@@ -11,7 +12,9 @@ import type { ArtifactActorLabel } from './artifact-labels'
 import {
   buildArtifactMemberGroups,
   buildArtifactTimelineTurns,
-  filterArtifacts
+  filterArtifactMemberGroups,
+  filterArtifacts,
+  filterArtifactTimelineTurns
 } from './artifact-list-selectors'
 import { ArtifactsByMemberView } from './ArtifactsByMemberView'
 import { ArtifactsEmptyState } from './ArtifactsEmptyState'
@@ -62,7 +65,12 @@ export function ArtifactsDrawerBody({
   onToggleActor(memberKey: string): void
   onClearSearch(): void
   onPin(): void
-  onOpen(artifact: ThreadArtifact, event: MouseEvent, pin: boolean): void
+  onOpen(
+    artifact: ThreadArtifact,
+    event: MouseEvent,
+    pin: boolean,
+    revisionTarget?: ArtifactRevisionMatchTarget | null
+  ): void
   onDismiss(artifact: ThreadArtifact): void
   onReference(artifacts: readonly ThreadArtifact[], ask: boolean): void
 }) {
@@ -80,19 +88,22 @@ export function ArtifactsDrawerBody({
       ),
     [data?.artifacts, coreOnly, category, actorLabel]
   )
-  const artifacts = useMemo(
-    () =>
-      filterArtifacts(data?.artifacts ?? [], {
-        coreOnly,
-        category,
-        query,
-        actorKeys: selectedActorKeys,
-        actorLabel
-      }),
-    [data?.artifacts, coreOnly, category, query, selectedActorKeys, actorLabel]
+  const viewFilter = useMemo(
+    () => ({ query, actorKeys: selectedActorKeys, actorLabel }),
+    [query, selectedActorKeys, actorLabel]
   )
-  const turns = useMemo(() => buildArtifactTimelineTurns(artifacts), [artifacts])
-  const memberGroups = useMemo(() => buildArtifactMemberGroups(artifacts), [artifacts])
+  const artifacts = useMemo(
+    () => filterArtifacts(data?.artifacts ?? [], { coreOnly, category, ...viewFilter }),
+    [data?.artifacts, coreOnly, category, viewFilter]
+  )
+  const turns = useMemo(
+    () => filterArtifactTimelineTurns(buildArtifactTimelineTurns(artifacts), viewFilter),
+    [artifacts, viewFilter]
+  )
+  const memberGroups = useMemo(
+    () => filterArtifactMemberGroups(buildArtifactMemberGroups(artifacts), viewFilter),
+    [artifacts, viewFilter]
+  )
   const activeCount = artifacts.filter((a) => a.status !== 'deleted').length
   const totalCount = data?.totalCount ?? 0
   const hasSearchFilter = Boolean(query) || selectedActorKeys.length > 0
