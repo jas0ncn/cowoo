@@ -1,10 +1,15 @@
-import type {
-  ArtifactAuthorKind,
-  ArtifactDirectoryGroup,
-  ArtifactTimelineTurn,
-  ThreadArtifact
-} from './thread-artifact-schema.js'
+import type { ArtifactDirectoryGroup, ThreadArtifact } from './thread-artifact-schema.js'
 import { THREAD_WORKSPACE_TREE_PREFIX } from './workspace-file-schema.js'
+
+export {
+  artifactActorKey,
+  artifactTurnKey,
+  buildArtifactMemberGroups,
+  buildArtifactTimelineTurns,
+  getArtifactParticipants,
+  type ArtifactMemberGroup,
+  type ArtifactParticipant
+} from './thread-artifact-lineage-selectors.js'
 
 export interface ArtifactFileTreeFolderNode {
   readonly kind: 'folder'
@@ -129,110 +134,6 @@ export function buildArtifactFileTree(
   return topNodes
 }
 
-export interface ArtifactMemberGroup {
-  readonly memberKey: string
-  readonly authorKind: ArtifactAuthorKind
-  readonly agentId: string | null
-  readonly latestUpdatedAt: number
-  readonly artifacts: readonly ThreadArtifact[]
-}
-
-export function artifactActorKey(kind: ArtifactAuthorKind, agentId: string | null): string {
-  return kind === 'agent' ? `agent:${agentId ?? 'unknown'}` : kind
-}
-
-export function buildArtifactMemberGroups(
-  artifacts: readonly ThreadArtifact[]
-): ArtifactMemberGroup[] {
-  const groups = new Map<
-    string,
-    {
-      memberKey: string
-      authorKind: ArtifactAuthorKind
-      agentId: string | null
-      latestUpdatedAt: number
-      artifacts: ThreadArtifact[]
-    }
-  >()
-
-  for (const artifact of artifacts) {
-    const memberKey = artifactActorKey(artifact.updatedByKind, artifact.updatedByAgentId)
-    let group = groups.get(memberKey)
-    if (!group) {
-      group = {
-        memberKey,
-        authorKind: artifact.updatedByKind,
-        agentId: artifact.updatedByAgentId,
-        latestUpdatedAt: artifact.updatedAt,
-        artifacts: []
-      }
-      groups.set(memberKey, group)
-    } else if (artifact.updatedAt > group.latestUpdatedAt) {
-      group.latestUpdatedAt = artifact.updatedAt
-    }
-    group.artifacts.push(artifact)
-  }
-
-  return [...groups.values()]
-    .filter((group) => group.artifacts.length > 0)
-    .toSorted(
-      (a, b) => b.latestUpdatedAt - a.latestUpdatedAt || a.memberKey.localeCompare(b.memberKey)
-    )
-    .map((group) => ({
-      ...group,
-      artifacts: group.artifacts.toSorted(
-        (a, b) =>
-          b.updatedAt - a.updatedAt ||
-          compareArtifactNamesNatural(a.fileName, b.fileName) ||
-          compareArtifactNamesNatural(a.logicalPath, b.logicalPath)
-      )
-    }))
-}
-
-export function artifactTurnKey(turnId: string | null, kind: ArtifactAuthorKind, time: number) {
-  return turnId ?? `${kind}:${Math.floor(time / 300_000)}`
-}
-
-export function buildArtifactTimelineTurns(
-  artifacts: readonly ThreadArtifact[]
-): ArtifactTimelineTurn[] {
-  const turns = new Map<string, ArtifactTimelineTurn>()
-  for (const artifact of artifacts) {
-    const turnKey = artifactTurnKey(
-      artifact.latestTurnId,
-      artifact.updatedByKind,
-      artifact.updatedAt
-    )
-    let turn = turns.get(turnKey)
-    if (!turn) {
-      turn = {
-        turnKey,
-        turnId: artifact.latestTurnId,
-        messageId: artifact.latestMessageId,
-        authorKind: artifact.updatedByKind,
-        agentId: artifact.updatedByAgentId,
-        timestamp: artifact.updatedAt,
-        artifacts: [],
-        movedToLaterTurns: []
-      }
-      turns.set(turnKey, turn)
-    } else if (artifact.updatedAt > turn.timestamp) {
-      turn.timestamp = artifact.updatedAt
-      turn.messageId = artifact.latestMessageId ?? turn.messageId
-    }
-    turn.artifacts.push(artifact)
-  }
-  return [...turns.values()]
-    .filter((turn) => turn.artifacts.length > 0)
-    .toSorted((a, b) => b.timestamp - a.timestamp || a.turnKey.localeCompare(b.turnKey))
-    .map((turn) => ({
-      ...turn,
-      artifacts: turn.artifacts.toSorted(
-        (a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName)
-      )
-    }))
-}
-
 function splitDirectorySegments(directory: string): string[] {
   const cleaned = directory.replace(/^\.\//, '').replace(/^\.$/, '')
   return cleaned ? cleaned.split('/').filter(Boolean) : []
@@ -241,11 +142,19 @@ function splitDirectorySegments(directory: string): string[] {
 export function disambiguateArtifactNames(
   artifacts: readonly Pick<ThreadArtifact, 'id' | 'fileName' | 'directory' | 'displayPath'>[]
 ): Map<string, string> {
+  const uniqueById = new Map<
+    string,
+    Pick<ThreadArtifact, 'id' | 'fileName' | 'directory' | 'displayPath'>
+  >()
+  for (const artifact of artifacts) {
+    if (!uniqueById.has(artifact.id)) uniqueById.set(artifact.id, artifact)
+  }
+
   const byName = new Map<
     string,
     Pick<ThreadArtifact, 'id' | 'fileName' | 'directory' | 'displayPath'>[]
   >()
-  for (const artifact of artifacts) {
+  for (const artifact of uniqueById.values()) {
     const key = artifact.fileName.toLowerCase()
     const bucket = byName.get(key)
     if (bucket) bucket.push(artifact)

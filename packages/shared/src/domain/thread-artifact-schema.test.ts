@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { ArtifactRevisionSummary } from './artifact-selection-schema.js'
 import {
   artifactActorKey,
   buildArtifactFileTree,
@@ -6,10 +7,12 @@ import {
   buildArtifactTimelineTurns,
   classifyArtifactCategory,
   disambiguateArtifactNames,
+  getArtifactParticipants,
   groupArtifactsByDirectory,
   isDeliverableCategory,
   isProjectConfigPath,
   isSystemGarbagePath,
+  matchArtifactRevision,
   sortArtifactsNaturally,
   type ArtifactFileTreeFolderNode,
   type ThreadArtifact
@@ -46,6 +49,22 @@ function makeArtifact(overrides: Partial<ThreadArtifact> & { id: string }): Thre
     latestTurnId: 'latest',
     latestMessageId: 'published-b',
     lineage: [],
+    ...overrides
+  }
+}
+
+function makeRev(
+  overrides: Partial<ArtifactRevisionSummary> & { id: string; revNum: number }
+): ArtifactRevisionSummary {
+  return {
+    artifactId: 'art-1',
+    sizeBytes: 100,
+    mimeType: 'text/markdown',
+    hasBlob: true,
+    authorKind: 'agent',
+    agentId: 'a',
+    turnId: null,
+    createdAt: 1000,
     ...overrides
   }
 }
@@ -113,46 +132,249 @@ describe('artifact classification', () => {
     expect(displayWorkspacePath('__cowoo_workspace__/docs/plan.md', 'docs')).toBe('./docs/plan.md')
   })
 
-  it('projects latest-owner turns with zero empty turns and zero movedToLaterTurns tombstones', () => {
+  it('expands all lineage turns in timeline order with per-turn action, timestamp, and message jump target', () => {
     const artifact = makeArtifact({
       id: 'a',
+      status: 'modified',
+      updatedByKind: 'agent',
+      updatedByAgentId: 'd',
+      updatedAt: 500,
+      latestTurnId: 't5',
+      latestMessageId: 'm5',
       lineage: [
         {
-          id: '1',
-          turnId: 'previous',
+          id: 'e1',
+          turnId: 't1',
           occurredAt: 100,
-          messageId: 'published-a',
+          messageId: 'm1',
           authorKind: 'agent',
           agentId: 'a',
           action: 'added'
         },
         {
-          id: '2',
-          turnId: 'latest',
+          id: 'e2',
+          turnId: 't2',
           occurredAt: 200,
-          messageId: 'published-b',
+          messageId: 'm2',
           authorKind: 'agent',
           agentId: 'b',
+          action: 'modified'
+        },
+        {
+          id: 'e3',
+          turnId: 't3',
+          occurredAt: 300,
+          messageId: 'm3',
+          authorKind: 'agent',
+          agentId: 'c',
+          action: 'modified'
+        },
+        {
+          id: 'e4',
+          turnId: 't4',
+          occurredAt: 400,
+          messageId: 'm4',
+          authorKind: 'agent',
+          agentId: 'b',
+          action: 'modified'
+        },
+        {
+          id: 'e5',
+          turnId: 't5',
+          occurredAt: 500,
+          messageId: 'm5',
+          authorKind: 'agent',
+          agentId: 'd',
           action: 'modified'
         }
       ]
     })
 
     const turns = buildArtifactTimelineTurns([artifact])
-    expect(turns).toHaveLength(1)
-    expect(turns[0]).toMatchObject({
-      turnKey: 'latest',
-      artifacts: [artifact],
-      movedToLaterTurns: []
+    expect(
+      turns.map((turn) => [turn.turnKey, turn.agentId, turn.timestamp, turn.messageId])
+    ).toEqual([
+      ['t5', 'd', 500, 'm5'],
+      ['t4', 'b', 400, 'm4'],
+      ['t3', 'c', 300, 'm3'],
+      ['t2', 'b', 200, 'm2'],
+      ['t1', 'a', 100, 'm1']
+    ])
+    expect(turns[4]?.artifacts[0]).toMatchObject({
+      id: 'a',
+      status: 'added',
+      updatedByAgentId: 'a',
+      updatedAt: 100,
+      latestTurnId: 't1',
+      latestMessageId: 'm1'
     })
+    expect(turns[0]?.artifacts[0]).toMatchObject({
+      id: 'a',
+      status: 'modified',
+      updatedByAgentId: 'd',
+      updatedAt: 500,
+      latestTurnId: 't5',
+      latestMessageId: 'm5'
+    })
+    expect(turns.every((turn) => turn.movedToLaterTurns.length === 0)).toBe(true)
   })
 
-  it('disambiguates colliding file names with minimal distinguishing directory prefix', () => {
+  it('deduplicates participating members in member groups while preserving each member latest action and timestamp', () => {
+    const artifact = makeArtifact({
+      id: 'shared-doc',
+      status: 'modified',
+      updatedByKind: 'agent',
+      updatedByAgentId: 'd',
+      updatedAt: 500,
+      latestTurnId: 't5',
+      latestMessageId: 'm5',
+      lineage: [
+        {
+          id: 'e1',
+          turnId: 't1',
+          occurredAt: 100,
+          messageId: 'm1',
+          authorKind: 'agent',
+          agentId: 'a',
+          action: 'added'
+        },
+        {
+          id: 'e2',
+          turnId: 't2',
+          occurredAt: 200,
+          messageId: 'm2',
+          authorKind: 'agent',
+          agentId: 'b',
+          action: 'modified'
+        },
+        {
+          id: 'e3',
+          turnId: 't3',
+          occurredAt: 300,
+          messageId: 'm3',
+          authorKind: 'agent',
+          agentId: 'c',
+          action: 'modified'
+        },
+        {
+          id: 'e4',
+          turnId: 't4',
+          occurredAt: 400,
+          messageId: 'm4',
+          authorKind: 'agent',
+          agentId: 'b',
+          action: 'modified'
+        },
+        {
+          id: 'e5',
+          turnId: 't5',
+          occurredAt: 500,
+          messageId: 'm5',
+          authorKind: 'agent',
+          agentId: 'd',
+          action: 'modified'
+        }
+      ]
+    })
+
+    const groups = buildArtifactMemberGroups([artifact])
+    expect(
+      groups.map((group) => ({
+        memberKey: group.memberKey,
+        latestUpdatedAt: group.latestUpdatedAt,
+        count: group.artifacts.length,
+        status: group.artifacts[0]?.status,
+        turnId: group.artifacts[0]?.latestTurnId
+      }))
+    ).toEqual([
+      { memberKey: 'agent:d', latestUpdatedAt: 500, count: 1, status: 'modified', turnId: 't5' },
+      { memberKey: 'agent:b', latestUpdatedAt: 400, count: 1, status: 'modified', turnId: 't4' },
+      { memberKey: 'agent:c', latestUpdatedAt: 300, count: 1, status: 'modified', turnId: 't3' },
+      { memberKey: 'agent:a', latestUpdatedAt: 100, count: 1, status: 'added', turnId: 't1' }
+    ])
+    expect(getArtifactParticipants(artifact).map((p) => p.memberKey)).toEqual([
+      'agent:a',
+      'agent:b',
+      'agent:c',
+      'agent:d'
+    ])
+  })
+
+  it('matches historical revisions by turnId, falls back to actor timestamp, and degrades cleanly when missing blob or single version', () => {
+    const revisions = [
+      makeRev({ id: 'r3', revNum: 3, agentId: 'b', turnId: 't3', createdAt: 3000 }),
+      makeRev({
+        id: 'r2',
+        revNum: 2,
+        authorKind: 'local',
+        agentId: null,
+        turnId: null,
+        createdAt: 2050
+      }),
+      makeRev({ id: 'r1', revNum: 1, agentId: 'a', turnId: 't1', createdAt: 1000 })
+    ]
+
+    expect(
+      matchArtifactRevision(revisions, {
+        turnId: 't1',
+        occurredAt: 1000,
+        authorKind: 'agent',
+        agentId: 'a'
+      })
+    ).toEqual({ revision: revisions[2], isLatest: false })
+
+    expect(
+      matchArtifactRevision(revisions, {
+        turnId: 't3',
+        occurredAt: 3000,
+        authorKind: 'agent',
+        agentId: 'b'
+      })
+    ).toEqual({ revision: revisions[0], isLatest: true })
+
+    expect(
+      matchArtifactRevision(revisions, {
+        turnId: null,
+        occurredAt: 2000,
+        authorKind: 'local',
+        agentId: null
+      })
+    ).toEqual({ revision: revisions[1], isLatest: false })
+
+    // Single revision degrades to current
+    expect(matchArtifactRevision([revisions[0]!], { turnId: 't1', occurredAt: 1000 })).toEqual({
+      revision: null,
+      isLatest: true
+    })
+
+    // Non-latest revision without blob degrades gracefully instead of jumping to another turn
+    const noBlobRevs = [
+      revisions[0]!,
+      makeRev({
+        id: 'r1-nob',
+        revNum: 1,
+        agentId: 'a',
+        turnId: 't1',
+        hasBlob: false,
+        createdAt: 1000
+      })
+    ]
+    expect(
+      matchArtifactRevision(noBlobRevs, {
+        turnId: 't1',
+        occurredAt: 1000,
+        authorKind: 'agent',
+        agentId: 'a'
+      })
+    ).toEqual({ revision: null, isLatest: false })
+  })
+
+  it('disambiguates colliding file names with minimal distinguishing directory prefix and ignores repeated artifact ids', () => {
     const a = makeArtifact({ id: '1', fileName: 'index.ts', directory: './apps/web/src' })
     const b = makeArtifact({ id: '2', fileName: 'index.ts', directory: './apps/api/src' })
     const c = makeArtifact({ id: '3', fileName: 'unique.md', directory: './docs' })
 
-    const prefixes = disambiguateArtifactNames([a, b, c])
+    const prefixes = disambiguateArtifactNames([a, b, c, c])
     expect(prefixes.get('1')).toBe('web/src')
     expect(prefixes.get('2')).toBe('api/src')
     expect(prefixes.has('3')).toBe(false)

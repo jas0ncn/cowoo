@@ -303,10 +303,17 @@ export {
   buildArtifactTimelineTurns,
   compareArtifactNamesNatural,
   disambiguateArtifactNames,
+  getArtifactParticipants,
   groupArtifactsByDirectory,
   sortArtifactsNaturally,
   type ArtifactFileTreeFileNode,
   type ArtifactFileTreeFolderNode,
   type ArtifactFileTreeNode,
-  type ArtifactMemberGroup
+  type ArtifactMemberGroup,
+  type ArtifactParticipant
 } from './thread-artifact-selectors.js'
+export {
+  matchArtifactRevision,
+  type ArtifactRevisionMatchResult,
+  type ArtifactRevisionMatchTarget
+} from './thread-artifact-revision-match.js'
