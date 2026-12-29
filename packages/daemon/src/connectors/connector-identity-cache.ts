@@ -8,6 +8,7 @@ const MAX_NAMES_PER_APP = 1_000
 
 interface AppIdentityState {
   readonly namesById: Map<string, string>
+  readonly botAppIdsByOpenId: Map<string, string | null>
   readonly negativeCacheUntil: Map<string, number>
   contactCircuitBroken: boolean
 }
@@ -28,6 +29,7 @@ export class ConnectorIdentityCache {
     if (!state) {
       state = {
         namesById: new Map(),
+        botAppIdsByOpenId: new Map(),
         negativeCacheUntil: new Map(),
         contactCircuitBroken: false
       }
@@ -74,6 +76,25 @@ export class ConnectorIdentityCache {
         this.learn(appId, mention.openId, mention.name)
       }
     }
+  }
+
+  learnMentionAppId(appId: string, openId: string, botAppId: string | null): void {
+    const cleanOpenId = openId.trim()
+    if (!appId || !cleanOpenId) return
+    const state = this.ensureApp(appId)
+    if (state.botAppIdsByOpenId.has(cleanOpenId)) {
+      state.botAppIdsByOpenId.delete(cleanOpenId)
+    } else if (state.botAppIdsByOpenId.size >= MAX_NAMES_PER_APP) {
+      const oldest = state.botAppIdsByOpenId.keys().next().value
+      if (oldest !== undefined) state.botAppIdsByOpenId.delete(oldest)
+    }
+    state.botAppIdsByOpenId.set(cleanOpenId, botAppId?.trim() || null)
+  }
+
+  getMentionAppId(appId: string, openId: string): string | null | undefined {
+    const cleanOpenId = openId.trim()
+    if (!appId || !cleanOpenId) return undefined
+    return this.apps.get(appId)?.botAppIdsByOpenId.get(cleanOpenId)
   }
 
   getName(appId: string, id: string): string | undefined {

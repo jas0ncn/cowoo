@@ -25,6 +25,7 @@ import { createInboundTurnDispatcher } from './connector-inbound-turn-dispatch.j
 import {
   authorizeInboundSender,
   parseConnectorSlashCommand,
+  prepareBoundGroupInboundMessage,
   resolveOrCreateGroupThread
 } from './connector-inbound-helpers.js'
 import {
@@ -226,11 +227,13 @@ export class ConnectorInboundRouter {
       return
     }
 
-    this.identityCache.learnFromInboundMessage(
-      receivingBot.externalAppId,
-      msg,
-      providerState?.allowlist ?? []
-    )
+    const { deps, identityCache } = this
+    const allowlist = providerState?.allowlist ?? []
+    identityCache.learnFromInboundMessage(receivingBot.externalAppId, msg, allowlist)
+
+    if (binding) {
+      msg = await prepareBoundGroupInboundMessage(deps, identityCache, receivingBot, binding, msg)
+    }
 
     const slash = parseConnectorSlashCommand(msg.text)
     if (binding && (await this.notifyIfPaused(receivingBot, binding, msg, slash?.command))) return

@@ -105,7 +105,7 @@ describe('connector-outbound-renderer', () => {
       })
     })
 
-    // Desktop user prompt -> captured as Desktop quote, NO Thinking card sent on streaming start.
+    // Desktop user prompt -> captured as Desktop quote with structured mentions stripped, NO Thinking card sent on streaming start.
     const desktopUserMsg: Message = {
       id: 'u1',
       threadId: env.thread.id,
@@ -113,7 +113,7 @@ describe('connector-outbound-renderer', () => {
       senderAgentId: null,
       targetAgentId: env.managerAgent.id,
       recipientAgentIds: [env.managerAgent.id],
-      content: 'Investigate token refresh after sleep',
+      content: '<mention>@Lead</mention> Investigate token refresh after sleep',
       steps: [],
       status: 'done',
       usage: null,
@@ -151,8 +151,9 @@ describe('connector-outbound-renderer', () => {
 
     expect(sendCard).toHaveBeenCalledTimes(1)
     expect(sendCard.mock.calls[0]![1].cardJson).toContain(
-      '💻 From Desktop: Investigate token refresh after sleep'
+      '💻 From Desktop: @Lead Investigate token refresh after sleep'
     )
+    expect(sendCard.mock.calls[0]![1].cardJson).not.toContain('<mention>')
     expect(sendCard.mock.calls[0]![1].cardJson).toContain(`**🤖 @${env.managerAgent.name}**`)
     expect(uploadFile).toHaveBeenCalledTimes(1)
     expect(sendFileMessage).toHaveBeenCalledTimes(1)
@@ -201,13 +202,16 @@ describe('connector-outbound-renderer', () => {
         turnAnchor: undefined,
         turnId: 'a2',
         status: 'done',
-        content: 'Published answer via send_message',
+        content: '<mention>@Developer</mention> Published answer via send_message',
         completedAt: 4000
       }
     })
     await vi.advanceTimersByTimeAsync(10)
     expect(sendCard).toHaveBeenCalledTimes(1)
-    expect(sendCard.mock.calls[0]![1].cardJson).toContain('Published answer via send_message')
+    expect(sendCard.mock.calls[0]![1].cardJson).toContain(
+      '@Developer Published answer via send_message'
+    )
+    expect(sendCard.mock.calls[0]![1].cardJson).not.toContain('<mention>')
 
     renderer.handleDaemonEvent({
       kind: 'message_updated',

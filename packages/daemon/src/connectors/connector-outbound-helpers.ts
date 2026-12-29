@@ -1,6 +1,6 @@
 import { fitFeishuCardContent, isCardWithinPatchAge, type BotCredentials } from '@cowoo/connector'
 import type { DatabaseSync } from 'node:sqlite'
-import type { Message, UnifiedAgentEvent } from '@cowoo/shared'
+import { displayStructuredAgentMentions, type Message, type UnifiedAgentEvent } from '@cowoo/shared'
 import {
   addMessageReactionWithFallback,
   removeMessageReactionBestEffort,
@@ -59,7 +59,7 @@ export function formatFinalCardMarkdown(
   modifiedFiles: readonly string[]
 ): string {
   const parts: string[] = []
-  const body = content.trim()
+  const body = displayStructuredAgentMentions(content).trim()
   if (body) {
     parts.push(body)
   } else if (status === 'aborted') {

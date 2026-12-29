@@ -62,4 +62,17 @@ describe('connector-identity-cache', () => {
     expect(cache.isContactApiSkipped('cli_app_a', 'ou_other', t0 + 999_999)).toBe(true)
     expect(cache.isContactApiSkipped('cli_app_b', 'ou_other', t0 + 1_000)).toBe(false)
   })
+
+  it('caches cross-app mention openId -> appId (and non-bot null) isolated per receiving app', () => {
+    const cache = new ConnectorIdentityCache()
+    expect(cache.getMentionAppId('cli_chief', 'ou_lead_seen_by_chief')).toBeUndefined()
+
+    cache.learnMentionAppId('cli_chief', 'ou_lead_seen_by_chief', 'cli_lead')
+    cache.learnMentionAppId('cli_chief', 'ou_human_seen_by_chief', null)
+
+    expect(cache.getMentionAppId('cli_chief', 'ou_lead_seen_by_chief')).toBe('cli_lead')
+    expect(cache.getMentionAppId('cli_chief', 'ou_human_seen_by_chief')).toBeNull()
+    // Isolated per receiving app.
+    expect(cache.getMentionAppId('cli_lead', 'ou_lead_seen_by_chief')).toBeUndefined()
+  })
 })

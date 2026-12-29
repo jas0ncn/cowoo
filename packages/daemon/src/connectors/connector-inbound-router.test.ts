@@ -137,6 +137,20 @@ function setupHarness(initialNow = 1_700_000_000_000, enableWooDirect = false) {
   const respondToInteraction = vi.fn(async () => undefined)
   const abortThread = vi.fn(() => true)
 
+  const resolveMessageMentions = vi.fn(
+    async (
+      _creds: BotCredentials,
+      _messageId: string
+    ): Promise<
+      readonly {
+        readonly key?: string
+        readonly id?: string
+        readonly idType?: string
+        readonly name?: string
+      }[]
+    > => []
+  )
+
   const mockSendCard = vi.fn(
     async (
       _creds: BotCredentials,
@@ -158,6 +172,7 @@ function setupHarness(initialNow = 1_700_000_000_000, enableWooDirect = false) {
   const mockAdapter = {
     provider: 'feishu',
     sendCard: mockSendCard,
+    resolveMessageMentions,
     resolveMessageContent,
     downloadResource
   } as unknown as ConnectorProviderAdapter
@@ -253,6 +268,7 @@ function setupHarness(initialNow = 1_700_000_000_000, enableWooDirect = false) {
     activeThreads,
     sendUserMessage,
     respondToInteraction,
+    resolveMessageMentions,
     baseMsg,
     setNow: (t: number) => {
       currentNow = t
@@ -721,6 +737,562 @@ describe('connector-inbound-router', () => {
 
     await h.router.handleInboundMessage(h.baseMsg({ messageId: 'om_arch_status', text: '/status' }))
     expect(h.sentCards.at(-1)?.cardJson).toContain('archived')
+    h.database.close()
+  })
+
+  it('normalizes bound-group Feishu @AgentBot mentions across cross-app open_ids, multi-bot races, post messages, slash commands, and ask_user', async () => {
+    const now = 1_700_000_000_000
+    const h = setupHarness(now)
+    h.connectorRepo.upsertAllowlistEntry('feishu', {
+      id: 'on_owner',
+      idType: 'union_id',
+      source: 'qr_scan'
+    })
+    const leadBot = h.connectorRepo.upsertBot({
+      ...h.defaultBot,
+      scope: 'agent',
+      agentId: h.managerAgent.id,
+      externalAppId: 'cli_lead_bot',
+      botName: 'GeorgeMo',
+      botOpenId: 'ou_bot_lead_self'
+    })
+    const qaBot = h.connectorRepo.upsertBot({
+      ...h.defaultBot,
+      scope: 'agent',
+      agentId: h.qaAgent.id,
+      externalAppId: 'cli_qa_bot',
+      botName: 'QA Helper',
+      botOpenId: 'ou_bot_qa_self'
+    })
+    const archivedAgent = h.repository.createAgent({
+      scope: 'project',
+      projectId: h.project.id,
+      name: 'Retired',
+      engine: 'claude',
+      model: null,
+      config: {}
+    })
+    h.repository.setAgentArchived(archivedAgent.id, true)
+    const archivedBot = h.connectorRepo.upsertBot({
+      ...h.defaultBot,
+      scope: 'agent',
+      agentId: archivedAgent.id,
+      externalAppId: 'cli_archived_bot',
+      botName: 'Retired Bot',
+      botOpenId: 'ou_bot_archived_self'
+    })
+    const binding = h.connectorRepo.createBinding({
+      provider: 'feishu',
+      scope: 'project',
+      projectId: h.project.id,
+      threadId: null,
+      externalChatId: 'oc_group_alpha',
+      chatMode: 'thread',
+      groupName: '[Cowoo] alpha',
+      creatingBotId: h.defaultBot.id,
+      warning: null
+    })
+
+    // Simulate real Feishu per-app open_id isolation: each app sees a distinct open_id for other bots.
+    const selfOpenIdByApp = new Map<string, string>([
+      [h.defaultBot.externalAppId, h.defaultBot.botOpenId!],
+      [leadBot.externalAppId, leadBot.botOpenId!],
+      [qaBot.externalAppId, qaBot.botOpenId!],
+      [archivedBot.externalAppId, archivedBot.botOpenId!],
+      [h.otherProjectBot.externalAppId, h.otherProjectBot.botOpenId!]
+    ])
+    const openIdFromPerspective = (targetId: string, viewerAppId: string): string => {
+      if (targetId === viewerAppId) return selfOpenIdByApp.get(targetId)!
+      return `ou_${targetId}_seen_by_${viewerAppId}`
+    }
+
+    type TestMentionSpec = {
+      readonly key: string
+      readonly kind: 'bot' | 'user'
+      readonly targetId: string
+      readonly name: string
+      readonly omitMentionedType?: boolean
+    }
+    const remoteMentionsByMessage = new Map<
+      string,
+      readonly { key: string; id: string; idType: string; name: string }[]
+    >()
+    h.resolveMessageMentions.mockImplementation(async (_creds, messageId) => {
+      return remoteMentionsByMessage.get(messageId) ?? []
+    })
+
+    const makeCrossAppEvent = (
+      viewerBot: { id: string; externalAppId: string; botOpenId: string | null },
+      messageId: string,
+      messageType: 'text' | 'post',
+      content: object,
+      specs: readonly TestMentionSpec[],
+      threadId = 'omt_mention_sync'
+    ) => {
+      remoteMentionsByMessage.set(
+        messageId,
+        specs.map((spec) => ({
+          key: spec.key,
+          id:
+            spec.kind === 'bot'
+              ? spec.targetId
+              : openIdFromPerspective(spec.targetId, viewerBot.externalAppId),
+          idType: spec.kind === 'bot' ? 'app_id' : 'open_id',
+          name: spec.name
+        }))
+      )
+      return normalizeFeishuMessageEvent(
+        viewerBot.id,
+        {
+          sender: { sender_type: 'user', sender_id: { open_id: 'ou_owner', union_id: 'on_owner' } },
+          message: {
+            message_id: messageId,
+            chat_id: 'oc_group_alpha',
+            chat_type: 'group',
+            thread_id: threadId,
+            message_type: messageType,
+            create_time: String(now),
+            content: JSON.stringify(content),
+            mentions: specs.map((spec) => ({
+              key: spec.key,
+              id: { open_id: openIdFromPerspective(spec.targetId, viewerBot.externalAppId) },
+              ...(!spec.omitMentionedType ? { mentioned_type: spec.kind } : {}),
+              name: spec.name
+            }))
+          }
+        },
+        viewerBot.botOpenId
+      )!
+    }
+
+    const chiefSpec: TestMentionSpec = {
+      key: '@_user_1',
+      kind: 'bot',
+      targetId: h.defaultBot.externalAppId,
+      name: 'Cowoo Chief'
+    }
+    const leadSpec: TestMentionSpec = {
+      key: '@_user_2',
+      kind: 'bot',
+      targetId: leadBot.externalAppId,
+      name: 'GeorgeMo'
+    }
+    const qaSpec: TestMentionSpec = {
+      key: '@_user_3',
+      kind: 'bot',
+      targetId: qaBot.externalAppId,
+      name: 'QA Helper'
+    }
+    const memberSpec: TestMentionSpec = {
+      key: '@_user_4',
+      kind: 'user',
+      targetId: 'alice',
+      name: 'Alice'
+    }
+
+    // 1. Chief Bot wins dedup race over Lead Bot with cross-app open_id for @GeorgeMo -> <mention>@Lead</mention>.
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_race_chief_first',
+        'text',
+        { text: '@_user_2 check this' },
+        [leadSpec]
+      )
+    )
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(leadBot, 'om_race_chief_first', 'text', { text: '@_user_2 check this' }, [
+        leadSpec
+      ])
+    )
+    expect(h.resolveMessageMentions).toHaveBeenCalledTimes(1)
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(1)
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: `<mention>@${h.managerAgent.name}</mention> check this`,
+        targetAgentIds: [h.managerAgent.id]
+      })
+    )
+    const link = h.connectorRepo.getThreadLinkByExternalKey(
+      'feishu',
+      'oc_group_alpha',
+      'omt_mention_sync'
+    )!
+    expect(h.repository.getThreadById(link.threadId)?.title).toBe(
+      `@${h.managerAgent.name} check this`
+    )
+
+    // 2. Chief Bot wins dedup on @QA Helper (different from Lead!) -> resolves cross-app QA Bot and routes to QA, NOT Lead fallback.
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_chief_routes_qa',
+        'text',
+        { text: '@_user_3 please review' },
+        [qaSpec]
+      )
+    )
+    expect(h.resolveMessageMentions).toHaveBeenCalledTimes(2)
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: '<mention>@QA</mention> please review',
+        targetAgentIds: [h.qaAgent.id]
+      })
+    )
+
+    // 3. Cached cross-app open_id on Chief Bot -> ZERO extra resolveMessageMentions API calls!
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(h.defaultBot, 'om_chief_cached_qa', 'text', { text: '@_user_3 again' }, [
+        qaSpec
+      ])
+    )
+    expect(h.resolveMessageMentions).toHaveBeenCalledTimes(2)
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: '<mention>@QA</mention> again',
+        targetAgentIds: [h.qaAgent.id]
+      })
+    )
+
+    // 4. Lead Bot wins dedup race over Chief Bot for @GeorgeMo -> identical <mention>@Lead</mention>, 0 API calls (own open_id).
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(leadBot, 'om_race_agent_first', 'text', { text: '@_user_2 follow up' }, [
+        leadSpec
+      ])
+    )
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_race_agent_first',
+        'text',
+        { text: '@_user_2 follow up' },
+        [leadSpec]
+      )
+    )
+    expect(h.resolveMessageMentions).toHaveBeenCalledTimes(2)
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: `<mention>@${h.managerAgent.name}</mention> follow up`,
+        targetAgentIds: [h.managerAgent.id]
+      })
+    )
+
+    // 5. Lead Bot wins dedup on @Cowoo Chief + @QA Helper + @Alice (cross-app Chief & QA open_ids) -> Chief stripped, QA mapped, Alice kept.
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        leadBot,
+        'om_lead_sees_chief_and_qa',
+        'text',
+        { text: '@_user_1 @_user_3 @_user_4 align on this' },
+        [chiefSpec, qaSpec, memberSpec]
+      )
+    )
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: '<mention>@QA</mention> @Alice align on this',
+        targetAgentIds: [h.qaAgent.id]
+      })
+    )
+
+    // 6. Post rich-text message with cross-app open_ids (Chief wins vs Lead wins) + code_block protection.
+    const buildPostContent = (viewerAppId: string) => ({
+      zh_cn: {
+        content: [
+          [
+            {
+              tag: 'at',
+              user_id: openIdFromPerspective(chiefSpec.targetId, viewerAppId),
+              user_name: 'Cowoo Chief'
+            },
+            { tag: 'text', text: ' ' },
+            {
+              tag: 'at',
+              user_id: openIdFromPerspective(qaSpec.targetId, viewerAppId),
+              user_name: 'QA Helper'
+            },
+            { tag: 'text', text: ' ask ' },
+            {
+              tag: 'at',
+              user_id: openIdFromPerspective(memberSpec.targetId, viewerAppId),
+              user_name: 'Alice'
+            }
+          ],
+          [{ tag: 'code_block', text: '@_user_3 literal' }]
+        ]
+      }
+    })
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_post_chief_win',
+        'post',
+        buildPostContent(h.defaultBot.externalAppId),
+        [chiefSpec, qaSpec, memberSpec]
+      )
+    )
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: '<mention>@QA</mention> ask @Alice\n```\n@_user_3 literal\n```',
+        targetAgentIds: [h.qaAgent.id]
+      })
+    )
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        leadBot,
+        'om_post_lead_win',
+        'post',
+        buildPostContent(leadBot.externalAppId),
+        [chiefSpec, qaSpec, memberSpec]
+      )
+    )
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: '<mention>@QA</mention> ask @Alice\n```\n@_user_3 literal\n```',
+        targetAgentIds: [h.qaAgent.id]
+      })
+    )
+
+    // 7. Human member whose display name matches a bot name ('GeorgeMo') is NEVER misclassified as Lead Bot, even without mentioned_type.
+    const humanNamedLikeBot: TestMentionSpec = {
+      key: '@_user_9',
+      kind: 'user',
+      targetId: 'human_georgemo',
+      name: 'GeorgeMo',
+      omitMentionedType: true
+    }
+    const callsBeforeHuman = h.resolveMessageMentions.mock.calls.length
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_human_same_name_1',
+        'text',
+        { text: '@_user_9 thoughts?' },
+        [humanNamedLikeBot]
+      )
+    )
+    expect(h.resolveMessageMentions).toHaveBeenCalledTimes(callsBeforeHuman + 1)
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ content: '@GeorgeMo thoughts?' })
+    )
+    // Subsequent mention of that same human hits the non-bot negative cache (0 API calls).
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_human_same_name_2',
+        'text',
+        { text: '@_user_9 follow up?' },
+        [humanNamedLikeBot]
+      )
+    )
+    expect(h.resolveMessageMentions).toHaveBeenCalledTimes(callsBeforeHuman + 1)
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ content: '@GeorgeMo follow up?' })
+    )
+
+    // 8. API failure fallback: mentioned_type='bot' falls back to unique botName, and ignores ambiguous duplicate botNames.
+    const fallbackAgent = h.repository.createAgent({
+      scope: 'project',
+      projectId: h.project.id,
+      name: 'Reviewer',
+      engine: 'claude',
+      model: null,
+      config: {}
+    })
+    const fallbackBot = h.connectorRepo.upsertBot({
+      ...h.defaultBot,
+      scope: 'agent',
+      agentId: fallbackAgent.id,
+      externalAppId: 'cli_reviewer_fallback',
+      botName: 'Unique Reviewer Bot',
+      botOpenId: 'ou_reviewer_fallback_self'
+    })
+    h.resolveMessageMentions.mockRejectedValueOnce(new Error('transient network failure'))
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_api_error_unique_bot_fallback',
+        'text',
+        { text: '@_user_3 fallback works' },
+        [
+          {
+            key: '@_user_3',
+            kind: 'bot',
+            targetId: fallbackBot.externalAppId,
+            name: 'Unique Reviewer Bot'
+          }
+        ]
+      )
+    )
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: '<mention>@Reviewer</mention> fallback works',
+        targetAgentIds: [fallbackAgent.id]
+      })
+    )
+
+    // Duplicate botName under API failure must NOT guess blindly.
+    const dupAgent1 = h.repository.createAgent({
+      scope: 'project',
+      projectId: h.project.id,
+      name: 'DupOne',
+      engine: 'claude',
+      model: null,
+      config: {}
+    })
+    const dupAgent2 = h.repository.createAgent({
+      scope: 'project',
+      projectId: h.project.id,
+      name: 'DupTwo',
+      engine: 'claude',
+      model: null,
+      config: {}
+    })
+    h.connectorRepo.upsertBot({
+      ...h.defaultBot,
+      scope: 'agent',
+      agentId: dupAgent1.id,
+      externalAppId: 'cli_dup_name_1',
+      botName: 'Shared Bot Name',
+      botOpenId: 'ou_dup_1'
+    })
+    h.connectorRepo.upsertBot({
+      ...h.defaultBot,
+      scope: 'agent',
+      agentId: dupAgent2.id,
+      externalAppId: 'cli_dup_name_2',
+      botName: 'Shared Bot Name',
+      botOpenId: 'ou_dup_2'
+    })
+    h.resolveMessageMentions.mockRejectedValueOnce(new Error('transient network failure'))
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_api_error_dup_bot_name',
+        'text',
+        { text: '@_user_3 ambiguous bot' },
+        [{ key: '@_user_3', kind: 'bot', targetId: 'cli_dup_name_2', name: 'Shared Bot Name' }]
+      )
+    )
+    expect(h.sendUserMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ content: '@Shared Bot Name ambiguous bot' })
+    )
+
+    // 9. Slash commands work with @AgentBot and @ChiefBot (including while paused) under cross-app open_ids.
+    const turnsBeforeSlash = h.sendUserMessage.mock.calls.length
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(h.defaultBot, 'om_agent_stop', 'text', { text: '@_user_2 /stop' }, [
+        leadSpec
+      ])
+    )
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(turnsBeforeSlash)
+    expect(h.sentCards.at(-1)?.cardJson).toContain('Stopped active turns')
+
+    h.connectorRepo.updateBindingStatus(binding.id, 'paused')
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(leadBot, 'om_chief_status_paused', 'text', { text: '@_user_1 /status' }, [
+        chiefSpec
+      ])
+    )
+    expect(h.sentCards.at(-1)?.cardJson).toContain('paused')
+    h.connectorRepo.updateBindingStatus(binding.id, 'active')
+
+    // 10. ask_user handles leading, trailing, and embedded @AgentBot mentions without leaking <mention> tags.
+    h.setInteractions([
+      {
+        requestId: 'req_mention_reply_1',
+        kind: 'ask_user',
+        threadId: link.threadId,
+        messageId: 'm_ask_1',
+        agentId: h.managerAgent.id,
+        createdAt: now,
+        questions: [
+          {
+            id: 'q1',
+            header: 'Env',
+            question: 'Pick env',
+            options: [{ label: 'Staging' }, { label: 'Prod' }],
+            multiSelect: false,
+            allowOther: true,
+            isSecret: false
+          }
+        ]
+      }
+    ])
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(h.defaultBot, 'om_ask_trailing_mention', 'text', { text: '2 @_user_2' }, [
+        leadSpec
+      ])
+    )
+    expect(h.respondToInteraction).toHaveBeenLastCalledWith('req_mention_reply_1', {
+      kind: 'ask_user',
+      answers: { q1: ['Prod'] }
+    })
+
+    h.setInteractions([
+      {
+        requestId: 'req_mention_reply_2',
+        kind: 'ask_user',
+        threadId: link.threadId,
+        messageId: 'm_ask_2',
+        agentId: h.managerAgent.id,
+        createdAt: now,
+        questions: [
+          {
+            id: 'q1',
+            header: 'Note',
+            question: 'Extra note',
+            options: [],
+            multiSelect: false,
+            allowOther: true,
+            isSecret: false
+          }
+        ]
+      }
+    ])
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_ask_embedded_mention',
+        'text',
+        { text: '@_user_2 ask @_user_3 later' },
+        [leadSpec, qaSpec]
+      )
+    )
+    expect(h.respondToInteraction).toHaveBeenLastCalledWith('req_mention_reply_2', {
+      kind: 'ask_user',
+      answers: { q1: ['ask @QA later'] }
+    })
+    h.setInteractions([])
+
+    // 11. Archived and cross-project bots seen under cross-app open_ids still return blockedNotice with 0 tokens.
+    const turnsBeforeBlocked = h.sendUserMessage.mock.calls.length
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(h.defaultBot, 'om_archived_mention', 'text', { text: '@_user_1 help' }, [
+        { key: '@_user_1', kind: 'bot', targetId: archivedBot.externalAppId, name: 'Retired Bot' }
+      ])
+    )
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(turnsBeforeBlocked)
+    expect(h.sentCards.at(-1)?.cardJson).toContain('is archived in Cowoo')
+
+    await h.router.handleInboundMessage(
+      makeCrossAppEvent(
+        h.defaultBot,
+        'om_other_proj_mention',
+        'text',
+        { text: '@_user_1 check this' },
+        [
+          {
+            key: '@_user_1',
+            kind: 'bot',
+            targetId: h.otherProjectBot.externalAppId,
+            name: 'OtherDev Bot'
+          }
+        ]
+      )
+    )
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(turnsBeforeBlocked)
+    expect(h.sentCards.at(-1)?.cardJson).toContain('belongs to another Cowoo project')
+
     h.database.close()
   })
 })

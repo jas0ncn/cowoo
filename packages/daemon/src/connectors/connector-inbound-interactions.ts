@@ -14,6 +14,7 @@ import type { ProjectRepository } from '../db/project-repository.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import {
   formatAskUserQuestionCard,
+  normalizeAskUserReplyText,
   parseAskUserReply,
   type ParsedSlashCommand
 } from './connector-inbound-helpers.js'
@@ -256,7 +257,7 @@ async function handleSequentialAskUserReply(
     return true
   }
 
-  const parsed = parseAskUserReply(question, msg.text)
+  const parsed = parseAskUserReply(question, normalizeAskUserReplyText(msg.text))
   if (!parsed.ok) {
     await ctx.replyNotice(bot, msg, parsed.error, replyInThread)
     return true

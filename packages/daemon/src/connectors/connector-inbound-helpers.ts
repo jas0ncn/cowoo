@@ -1,19 +1,33 @@
-import { resolveGroupContinuation } from './connector-message-routing.js'
 import type { NormalizedInboundMessage } from '@cowoo/connector'
-import type {
-  Agent,
-  AskUserQuestion,
-  ConnectorBindingWarning,
-  DaemonWsEvent,
-  Thread
+import {
+  displayStructuredAgentMentions,
+  type Agent,
+  type AskUserQuestion,
+  type ConnectorBindingWarning,
+  type DaemonWsEvent,
+  type Thread
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProjectRepository } from '../db/project-repository.js'
+import { stripLeadingStructuredMentions } from './connector-inbound-mentions.js'
 import type {
   ConnectorBotRecord,
   ConnectorChannelBindingRecord,
   ConnectorRepository
 } from './connector-repository.js'
+
+export {
+  enrichCrossAppBotMentions,
+  prepareBoundGroupInboundMessage
+} from './connector-cross-app-mentions.js'
+export {
+  normalizeAskUserReplyText,
+  normalizeBoundGroupInboundMessage,
+  resolveMentionedAgents,
+  selectInboundTargetAgents,
+  stripLeadingStructuredMentions,
+  type MentionResolutionResult
+} from './connector-inbound-mentions.js'
 
 export function buildChannelWarning(
   skippedBotAppIds: readonly string[],
@@ -65,7 +79,9 @@ export function resolveOrCreateGroupThread(deps: {
 
   const project = repository.getProjectById(binding.projectId)
   if (!project) return { thread: null, lastAddressedAgentId: null }
-  const titlePreview = msg.text.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Feishu Topic'
+  const titlePreview =
+    displayStructuredAgentMentions(msg.text).replace(/\s+/g, ' ').trim().slice(0, 60) ||
+    'Feishu Topic'
   const thread = repository.createThread({
     projectId: binding.projectId,
     title: titlePreview,
@@ -124,7 +140,7 @@ const SLASH_COMMANDS = new Set<ParsedSlashCommand['command']>([
 ])
 
 export function parseConnectorSlashCommand(text: string): ParsedSlashCommand | null {
-  const trimmed = text.trim()
+  const trimmed = stripLeadingStructuredMentions(text).trim()
   if (!trimmed.startsWith('/')) return null
   const [rawCmd, ...restParts] = trimmed.split(/\s+/)
   const cmd = rawCmd?.slice(1).toLowerCase() as ParsedSlashCommand['command'] | undefined
@@ -212,110 +228,6 @@ export function parseAskUserReply(
   }
 
   return { ok: true, values: [trimmed] }
-}
-
-export interface MentionResolutionResult {
-  readonly targetAgents: Agent[]
-  readonly blockedNotice?: { readonly bot: ConnectorBotRecord | null; readonly message: string }
-}
-
-export function resolveMentionedAgents(input: {
-  readonly message: NormalizedInboundMessage
-  readonly projectAgents: readonly Agent[]
-  readonly allBots: readonly ConnectorBotRecord[]
-  readonly lookupAgentById: (agentId: string) => Agent | null
-}): MentionResolutionResult {
-  const activeById = new Map(input.projectAgents.map((a) => [a.id, a]))
-  const activeByLowerName = new Map(input.projectAgents.map((a) => [a.name.toLowerCase(), a]))
-  const botsByOpenId = new Map<string, ConnectorBotRecord>()
-  for (const bot of input.allBots) {
-    if (bot.botOpenId) botsByOpenId.set(bot.botOpenId, bot)
-  }
-
-  const matched = new Map<string, Agent>()
-  const globalBotMentionNames = new Set<string>()
-
-  for (const mention of input.message.mentions) {
-    if (mention.openId) {
-      const bot = botsByOpenId.get(mention.openId)
-      if (bot?.scope === 'global') {
-        for (const name of [mention.name, bot.botName]) {
-          if (name) globalBotMentionNames.add(name.trim().toLowerCase())
-        }
-        continue
-      }
-      if (bot?.agentId) {
-        const activeAgent = activeById.get(bot.agentId)
-        if (activeAgent) {
-          matched.set(activeAgent.id, activeAgent)
-          continue
-        }
-        const anyAgent = input.lookupAgentById(bot.agentId)
-        if (anyAgent?.archivedAt != null) {
-          return {
-            targetAgents: [],
-            blockedNotice: {
-              bot,
-              message: `Agent **@${anyAgent.name}** is archived in Cowoo and cannot respond here.`
-            }
-          }
-        }
-        return {
-          targetAgents: [],
-          blockedNotice: {
-            bot,
-            message: `Bot **${bot.botName || bot.externalAppId}** belongs to another Cowoo project and is not in this project's active roster.`
-          }
-        }
-      }
-    }
-
-    if (mention.name) {
-      const byName = activeByLowerName.get(mention.name.trim().toLowerCase())
-      if (byName) matched.set(byName.id, byName)
-    }
-  }
-
-  // Match typed aliases before Feishu placeholders are replaced with display names.
-  for (const agent of input.projectAgents) {
-    if (globalBotMentionNames.has(agent.name.toLowerCase())) continue
-    const escaped = agent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const pattern = new RegExp(`(^|\\s)@${escaped}(?=$|[\\s,.:;!?])`, 'i')
-    if (pattern.test(input.message.rawText)) {
-      matched.set(agent.id, agent)
-    }
-  }
-
-  return { targetAgents: [...matched.values()] }
-}
-
-export function selectInboundTargetAgents(input: {
-  readonly db: DatabaseSync
-  readonly repository: ProjectRepository
-  readonly connectorRepo: ConnectorRepository
-  readonly message: NormalizedInboundMessage
-  readonly projectId: string
-  readonly threadId: string
-  readonly binding: ConnectorChannelBindingRecord | null
-  readonly directAgent?: Agent
-  readonly lastAddressedAgentId?: string | null
-}): MentionResolutionResult & { readonly promptGuidance?: string } {
-  const { repository, connectorRepo, projectId, directAgent, message } = input
-  const project = repository.getProjectById(projectId)
-  const projectAgents = project ? repository.listProjectAgents(projectId) : []
-  if (!project || projectAgents.length === 0) return { targetAgents: [] }
-  if (directAgent) return { targetAgents: [directAgent] }
-  const resolution = resolveMentionedAgents({
-    message,
-    projectAgents,
-    allBots: connectorRepo.listBots(message.provider),
-    lookupAgentById: (id) => repository.getAgentById(id)
-  })
-  if (resolution.blockedNotice || resolution.targetAgents.length > 0) return resolution
-  const fallback = resolveGroupContinuation({ ...input, project, projectAgents })
-  return fallback
-    ? { targetAgents: [fallback.agent], promptGuidance: fallback.promptGuidance }
-    : resolution
 }
 
 export function authorizeInboundSender(input: {
