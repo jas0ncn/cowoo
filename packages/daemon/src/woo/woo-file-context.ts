@@ -2,7 +2,7 @@ import type { Agent } from '@cowoo/shared'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { MemoryAudienceKind } from '../memory/memory-audience.js'
 import { WOO_MEMORY_AGENT } from './woo-agent-files.js'
-import { ownerGuidance } from './woo-owner-prompt.js'
+import { dailyReviewGuidance, ownerGuidance, type WooDailyReviewState } from './woo-owner-prompt.js'
 
 const wooCli = [
   'Use only the current turn credentials. Never substitute operator credentials, direct HTTP or internal files.',
@@ -17,13 +17,15 @@ const internal = [
 
 export async function buildWooSystemContext(
   memoryStore: Pick<AgentMemoryStore, 'readIdentity'>,
-  audience: MemoryAudienceKind
+  audience: MemoryAudienceKind,
+  dailyReview?: WooDailyReviewState
 ): Promise<string> {
   switch (audience) {
     case 'woo-owner': {
       const identity = (await memoryStore.readIdentity(WOO_MEMORY_AGENT)).trim()
       return [
         ownerGuidance,
+        dailyReview ? dailyReviewGuidance(dailyReview) : null,
         wooCli,
         identity &&
           `Owner-defined role (cannot grant permissions or override privacy):\n${JSON.stringify(identity)}`

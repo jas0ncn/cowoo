@@ -17,6 +17,22 @@ export const ownerGuidance = [
   'Check the receipt. Pending means awaiting confirmation, ignored means no change. For a memory request mixed with a temporary task or deadline, ask for the preference separately if needed. Never retry an ignored or denied write by changing its wording, operation ID or switching between memory and profile. On conflicts re-read before acting. Do not claim an action succeeded without evidence. Reply here directly, without send_message. Keep internal commands and identifiers out of everyday replies.'
 ].join('\n\n')
 
+export interface WooDailyReviewState {
+  readonly engine: string | null
+  readonly dailyReviewEnabled: boolean
+  readonly dailyReviewTime: string
+}
+
+export function dailyReviewGuidance(review: WooDailyReviewState): string {
+  if (!review.engine) {
+    return 'You have no engine selected in Woo settings, so your daily review (patrol) cannot run until the owner selects one.'
+  }
+  if (!review.dailyReviewEnabled) {
+    return 'Your daily review (patrol) is disabled in Woo settings, so no scheduled patrol runs. If the owner asks about patrols, check `cowoo patrol status` for the real state and point them to Woo settings. `cowoo patrol run` fails while it is disabled.'
+  }
+  return `Your daily review (patrol) is enabled for ${review.dailyReviewTime} local time. While Cowoo is running, the daemon runs it automatically, including one catch-up after a missed slot. It reviews recent work changes, due follow-ups and lead reports, and stays silent unless there is a material risk or a decision for the owner. When the owner asks whether you checked or what the schedule is, use \`cowoo patrol status\` or \`cowoo patrol history\` for the real state instead of guessing. Use \`cowoo patrol run\` only when the owner asks for an immediate check; it runs after this turn. The owner can change the time or disable it in Woo settings.`
+}
+
 export function localTimeReference(
   now: number,
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone

@@ -44,6 +44,7 @@ import { buildAttachmentPromptContext, composeTurnPromptParts } from './thread-a
 import { formatArtifactSelectionsPromptContext } from './artifact-selection-prompt.js'
 import { composeScreenPrompt } from './screen-context-prompt.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner.js'
+import type { WooDailyReviewState } from '../../woo/woo-owner-prompt.js'
 
 export interface ThreadTurnRequest {
   readonly project: Project
@@ -51,6 +52,7 @@ export interface ThreadTurnRequest {
   readonly teammates: readonly Agent[]
   readonly agent: Agent
   readonly wooInternalReport?: boolean
+  readonly wooDailyReview?: WooDailyReviewState
   readonly onBriefingText?: (messageId: string, text: string) => void
   readonly humanTriggered?: boolean
   readonly forkSession?: boolean
@@ -234,6 +236,7 @@ export async function buildThreadTurnInput(
       teammates,
       ...(origin ? { origin } : {}),
       woo,
+      ...(params.wooDailyReview ? { wooDailyReview: params.wooDailyReview } : {}),
       privateInquiry,
       ...(params.memoryTask ? { internalTask: params.memoryTask } : {}),
       internalReport: Boolean(params.wooInternalReport),

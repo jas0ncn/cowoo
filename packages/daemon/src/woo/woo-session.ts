@@ -28,11 +28,13 @@ import { PrivateInquiryStore } from './private-inquiry-store.js'
 import { rowToMessage, withTransaction, type MessageRow } from '../db/row-mappers.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
+import type { WooDailyReviewState } from './woo-owner-prompt.js'
 
 export type WooRuntimeSettings = Pick<
   WooSettings,
   'engine' | 'model' | 'permissionMode' | 'reasoning' | 'initiative'
->
+> &
+  WooDailyReviewState
 
 interface WooTurnRow {
   id: string
@@ -356,13 +358,12 @@ export class WooSessionService {
         this.paths,
         { project, thread, agent },
         request,
-        report
-          ? {
-              ...report,
-              linkedFollowUps: linkedReportPlans(this.db, request.id, turn.source_thread_id)
-            }
-          : undefined,
-        turn.reasoning_json
+        report && {
+          ...report,
+          linkedFollowUps: linkedReportPlans(this.db, request.id, turn.source_thread_id)
+        },
+        turn.reasoning_json,
+        settings
       )
       const turnId = turn.id
       try {

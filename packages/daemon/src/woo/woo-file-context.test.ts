@@ -41,6 +41,29 @@ it.each(['owner', 'report', 'patrol'] as const)(
   }
 )
 
+it('tells the owner turn about the configured daily review and keeps it out of other audiences', async () => {
+  const memoryStore = { readIdentity: async () => '' }
+  const enabled = await buildWooSystemContext(memoryStore, 'woo-owner', {
+    engine: 'claude',
+    dailyReviewEnabled: true,
+    dailyReviewTime: '09:00'
+  })
+  expect(enabled).toContain('daily review (patrol) is enabled for 09:00 local time')
+  expect(enabled).toContain('`cowoo patrol status`')
+  const disabled = await buildWooSystemContext(memoryStore, 'woo-owner', {
+    engine: 'claude',
+    dailyReviewEnabled: false,
+    dailyReviewTime: '09:00'
+  })
+  expect(disabled).toContain('daily review (patrol) is disabled')
+  const patrol = await buildWooSystemContext(memoryStore, 'woo-patrol', {
+    engine: 'claude',
+    dailyReviewEnabled: true,
+    dailyReviewTime: '09:00'
+  })
+  expect(patrol).not.toContain('daily review (patrol) is enabled')
+})
+
 it('resolves the local calendar day and disambiguates both sides of a daylight saving fold', () => {
   const zone = 'America/New_York'
   expect(localTimeReference(Date.parse('2026-11-01T05:30Z'), zone)).toContain('01:30 GMT-04:00')

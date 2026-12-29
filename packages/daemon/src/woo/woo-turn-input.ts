@@ -14,6 +14,7 @@ import { rowToAgent, rowToProject, type AgentRow, type ProjectRow } from '../db/
 import { WOO_STORAGE_PROJECT_ID } from './woo-identity.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { resolveTurnAttachments } from '../workspace/thread-attachments.js'
+import type { WooDailyReviewState } from './woo-owner-prompt.js'
 
 export function getWooTurnContext(
   db: DatabaseSync,
@@ -41,7 +42,8 @@ export function prepareWooTurn(
   context: { project: Project; thread: Thread; agent: Agent },
   request: Message,
   report: Record<string, unknown> | undefined,
-  reasoningJson: string | null
+  reasoningJson: string | null,
+  dailyReview?: WooDailyReviewState
 ) {
   const attachments = report
     ? {}
@@ -58,6 +60,7 @@ export function prepareWooTurn(
     prompt,
     wooInternalReport: Boolean(report),
     ...(report ? { memoryTask: 'report' as const } : {}),
+    ...(!report && dailyReview ? { wooDailyReview: dailyReview } : {}),
     origin: report ? undefined : request.origin,
     triggerMessageId: request.id,
     createdAt: Math.max(Date.now(), request.createdAt + 1),
