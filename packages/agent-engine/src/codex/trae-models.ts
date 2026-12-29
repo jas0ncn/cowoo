@@ -1,3 +1,8 @@
+import {
+  cacheReasoningCatalog,
+  reasoningCatalog,
+  resolveCatalogReasoning
+} from '../reasoning-catalog.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -13,10 +18,8 @@ import { traeConfigArgs } from '../trae-cli-args.js'
 
 const AUTH_ERROR_MESSAGE = 'Sign in to TRAE CLI with `traecli login` to view available models.'
 
-let cachedTraeCatalog: EngineModelCatalog | null = null
-
 export function resetTraeModelCache(): void {
-  cachedTraeCatalog = null
+  cacheReasoningCatalog('trae')
 }
 
 function isBackendDefault(record: Record<string, unknown>): boolean {
@@ -138,15 +141,9 @@ export function loadTraeModelCatalog(homeDir = homedir()): EngineModelCatalog {
       candidates.push(join(traeHome, 'models_cache.json'))
       return readFirstExistingFile(candidates)
     })
-    if (parsed.models.length > 0) {
-      return parsed
-    }
-    if (cachedTraeCatalog && cachedTraeCatalog.models.length > 0) {
-      return cachedTraeCatalog
-    }
-    return { engine: 'trae', defaultModel: parsed.defaultModel, models: [] }
+    return reasoningCatalog('trae', parsed)
   } catch {
-    return cachedTraeCatalog ?? { engine: 'trae', defaultModel: null, models: [] }
+    return reasoningCatalog('trae')
   }
 }
 
@@ -242,7 +239,7 @@ export async function refreshTraeModels(
       defaultModel,
       models: dedupeModels(models)
     }
-    if (catalog.models.length > 0) cachedTraeCatalog = catalog
+    cacheReasoningCatalog('trae', catalog)
     return catalog
   } finally {
     await client.closeAndWait()
@@ -255,12 +252,5 @@ export function resolveTraeReasoning(
 ): { model: string | null; effort?: string } {
   if (!preferences.some(Boolean)) return { model }
 
-  const catalog = loadTraeModelCatalog()
-  const effectiveModel = model ?? catalog.defaultModel
-  const levels = catalog.models.find((option) => option.id === effectiveModel)?.reasoningLevels
-  const reasoning = preferences.find(
-    (preference) =>
-      preference && preference.model === effectiveModel && levels?.includes(preference.effort)
-  )
-  return reasoning ? { model: reasoning.model, effort: reasoning.effort } : { model }
+  return resolveCatalogReasoning(loadTraeModelCatalog(), model, preferences)
 }

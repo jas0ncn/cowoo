@@ -1,3 +1,8 @@
+import {
+  cacheReasoningCatalog,
+  reasoningCatalog,
+  resolveCatalogReasoning
+} from '../reasoning-catalog.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -18,7 +23,7 @@ export function parseCodexConfigModels(
   const defaultMatch = configTomlText.match(/^\s*model\s*=\s*"([^"]+)"/m)
   const catalogMatch = configTomlText.match(/^\s*model_catalog_json\s*=\s*"([^"]+)"/m)
   const configuredEffort = configTomlText.match(/^model_reasoning_effort\s*=\s*"([^"]+)"/m)?.[1]
-  const defaultModel = defaultMatch?.[1] ?? null
+  let defaultModel = defaultMatch?.[1] ?? null
   const collected: EngineModelOption[] = []
 
   const rawCatalog = readFile(catalogMatch?.[1] ?? 'models_cache.json')
@@ -33,6 +38,7 @@ export function parseCodexConfigModels(
         if (!slug) {
           continue
         }
+        if (item.is_default === true || item.isDefault === true) defaultModel ??= slug
         const levels = Array.isArray(item.supported_reasoning_levels)
           ? item.supported_reasoning_levels.flatMap((level) =>
               typeof level?.effort === 'string' && level.effort ? [level.effort] : []
@@ -78,12 +84,13 @@ export function loadCodexModelCatalog(homeDir = homedir()): EngineModelCatalog {
   try {
     const config = join(dir, 'config.toml')
     const configText = existsSync(config) ? readFileSync(config, 'utf8') : ''
-    return parseCodexConfigModels(configText, (file) => {
+    const local = parseCodexConfigModels(configText, (file) => {
       const target = resolve(dir, file)
       return existsSync(target) ? readFileSync(target, 'utf8') : null
     })
+    return reasoningCatalog('codex', local)
   } catch {
-    return { engine: 'codex', defaultModel: null, models: [] }
+    return reasoningCatalog('codex')
   }
 }
 
@@ -129,7 +136,9 @@ export async function refreshCodexModels(
       }
       cursor = page.nextCursor
     } while (cursor)
-    return { engine: 'codex', defaultModel, models }
+    const catalog: EngineModelCatalog = { engine: 'codex', defaultModel, models }
+    cacheReasoningCatalog('codex', catalog)
+    return catalog
   } finally {
     clearTimeout(timer)
     client.close()
@@ -142,12 +151,5 @@ export function resolveCodexReasoning(
 ): { model: string | null; effort?: string } {
   if (!preferences.some(Boolean)) return { model }
 
-  const catalog = loadCodexModelCatalog()
-  const effectiveModel = model ?? catalog.defaultModel
-  const levels = catalog.models.find((option) => option.id === effectiveModel)?.reasoningLevels
-  const reasoning = preferences.find(
-    (preference) =>
-      preference && preference.model === effectiveModel && levels?.includes(preference.effort)
-  )
-  return reasoning ? { model: reasoning.model, effort: reasoning.effort } : { model }
+  return resolveCatalogReasoning(loadCodexModelCatalog(), model, preferences)
 }

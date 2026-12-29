@@ -29,6 +29,7 @@ export {
   type EngineAuthCommandResult
 } from './engine-sign-in.js'
 export { STANDARD_APPROVAL_OPTIONS } from './engine-interaction-normalizer.js'
+export { cacheReasoningCatalog } from './reasoning-catalog.js'
 export { agentEngine, loadAllEngineModelCatalogs, refreshEngineModels } from './engine-registry.js'
 export {
   readEngineConfig,

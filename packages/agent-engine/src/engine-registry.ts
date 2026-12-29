@@ -1,3 +1,8 @@
+import {
+  cacheReasoningCatalog,
+  reasoningCatalog,
+  resolveCatalogReasoning
+} from './reasoning-catalog.js'
 import { homedir } from 'node:os'
 import {
   agentPermissionModes,
@@ -58,8 +63,6 @@ interface AgentEngine {
   ) => { model: string | null; effort?: string }
 }
 
-let piCatalog: EngineModelCatalog = { engine: 'pi', defaultModel: null, models: [] }
-
 function simpleEffortResolver(
   model: string | null,
   preferences: readonly (TurnReasoning | null | undefined)[]
@@ -109,11 +112,9 @@ const capabilities: Partial<
   },
   pi: {
     latestVersion: npmRelease('@earendil-works/pi-coding-agent'),
-    models: { load: () => piCatalog, refresh: refreshPiModels },
+    models: { load: () => reasoningCatalog('pi'), refresh: refreshPiModels },
     resolveReasoning: (model, preferences) => {
-      const effectiveModel = model ?? piCatalog.defaultModel
-      const match = preferences.find((preference) => preference?.model === effectiveModel)
-      return match ? { model: match.model, effort: match.effort } : { model }
+      return resolveCatalogReasoning(reasoningCatalog('pi'), model, preferences)
     }
   }
 }
@@ -160,7 +161,7 @@ export async function refreshEngineModels(
 
   const nodeExecutable = await resolveNodeExecutable?.(engine, signal)
   const catalog = await models.refresh(executable, settings, nodeExecutable)
-  if (engine === 'pi') piCatalog = catalog
+  if (engine === 'pi') cacheReasoningCatalog('pi', catalog)
 
   return catalog
 }
