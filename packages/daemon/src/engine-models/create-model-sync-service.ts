@@ -1,10 +1,14 @@
 import { diagnosticErrorCode, type DaemonWsEvent, type EngineKind } from '@cowoo/shared'
-import type { EngineNodeExecutableResolver } from '@cowoo/agent-engine'
+import { cacheReasoningCatalog, type EngineNodeExecutableResolver } from '@cowoo/agent-engine'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { DaemonLogWriter } from '../server/daemon-log.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
 import { ModelCatalogStore } from './model-catalog-store.js'
-import { EngineModelSyncService, type EngineProbeSummary } from './model-catalog-service.js'
+import {
+  engineModelSourceFingerprint,
+  EngineModelSyncService,
+  type EngineProbeSummary
+} from './model-catalog-service.js'
 
 export interface DaemonModelSync {
   readonly service: EngineModelSyncService
@@ -20,9 +24,17 @@ export function createDaemonModelSync(options: {
   readonly log?: DaemonLogWriter
 }): DaemonModelSync {
   let readProbes: (() => Promise<readonly EngineProbeSummary[]>) | undefined
+  const catalogStore = ModelCatalogStore.forPaths(options.paths)
+  for (const engine of ['codex', 'trae', 'pi'] as const) {
+    const stored = catalogStore.get(engine)
+    const matches =
+      stored &&
+      stored.fingerprint === engineModelSourceFingerprint(options.engineSettingsStore.get(engine))
+    cacheReasoningCatalog(engine, matches ? stored.catalog : undefined)
+  }
   const service = new EngineModelSyncService({
     engineSettingsStore: options.engineSettingsStore,
-    catalogStore: ModelCatalogStore.forPaths(options.paths),
+    catalogStore,
     broadcast: options.broadcast,
     getProbes: async () => (await readProbes?.()) ?? [],
     resolveNodeExecutable: options.resolveNodeExecutable,

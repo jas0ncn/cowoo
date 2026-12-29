@@ -5,7 +5,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AutomationStore } from '../../automations/automation-store.js'
 import { CowooDatabase } from '../../db/cowoo-database.js'
 import { ProjectRepository } from '../../db/project-repository.js'
-import { CodexAppServerAdapter, type AgentTurnInput } from '@cowoo/agent-engine'
+import { WooSettingsStore } from '../../settings/woo-settings-store.js'
+import { ModelCatalogStore } from '../../engine-models/model-catalog-store.js'
+import { createDaemonModelSync } from '../../engine-models/create-model-sync-service.js'
+import { engineModelSourceFingerprint } from '../../engine-models/model-catalog-service.js'
+import {
+  cacheReasoningCatalog,
+  CodexAppServerAdapter,
+  type AgentTurnInput
+} from '@cowoo/agent-engine'
 import { AgentMemoryStore } from '../../agents/agent-memory-store.js'
 import { resolveCowooPaths } from '../../paths/cowoo-paths.js'
 import { EngineSettingsStore } from '../../settings/engine-settings-store.js'
@@ -47,6 +55,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cacheReasoningCatalog('codex')
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   database.close()
@@ -449,4 +458,54 @@ it('persists the explicitly assigned agent for an automation', async () => {
     (await reloadedSettings.update('codex', { defaultModel: secondModel })).defaultReasoning
   ).toBeUndefined()
   expect(reloadedRepository.updateAgentConfig(a.id, { engine: 'claude' })?.reasoning).toBeNull()
+})
+
+it('restores the default before refresh for engine, Woo, agent and temporary turn settings', async () => {
+  const { runner, paths, repository, engineSettingsStore, a, thread } = setup()
+  writeFileSync(join(directory, 'config.toml'), '')
+  const ultra = { model: firstModel, effort: 'ultra' }
+  await ModelCatalogStore.forPaths(paths).set('codex', {
+    catalog: {
+      engine: 'codex',
+      defaultModel: firstModel,
+      models: [{ id: firstModel, label: firstModel, reasoningLevels: ['high', 'ultra'] }]
+    },
+    lastSyncedAt: Date.now(),
+    fingerprint: engineModelSourceFingerprint(engineSettingsStore.get('codex'))
+  })
+  createDaemonModelSync({ paths, engineSettingsStore, broadcast: () => {} })
+  await engineSettingsStore.update('codex', { defaultModel: null, defaultReasoning: ultra })
+  const woo = await WooSettingsStore.open(paths)
+  await woo.replace({ ...woo.get(), engine: 'codex', model: null, reasoning: ultra })
+  expect((await WooSettingsStore.open(paths)).get().reasoning).toEqual(ultra)
+  expect(repository.updateAgentConfig(a.id, { model: null, reasoning: ultra })).toMatchObject({
+    model: null,
+    reasoning: ultra
+  })
+  const adapter = vi
+    .spyOn(CodexAppServerAdapter.prototype, 'runTurn')
+    .mockImplementation(async function* (input) {
+      markTurnReplied(runner, input)
+      yield { type: 'turn_complete' }
+    })
+  try {
+    for (const [index, reasoning] of [undefined, high].entries()) {
+      runner.sendUserMessage({
+        threadId: thread.id,
+        targetAgentId: a.id,
+        content: `<mention>@${a.name}<mention> Go ${index}`,
+        reasoning
+      })
+      await vi.waitFor(() =>
+        expect(adapter.mock.calls[index]?.[0]).toMatchObject(reasoning ?? ultra)
+      )
+      await vi.waitFor(() =>
+        expect(runner.listThreadMessages(thread.id).some((m) => m.status === 'streaming')).toBe(
+          false
+        )
+      )
+    }
+  } finally {
+    runner.abortThread(thread.id)
+  }
 })
