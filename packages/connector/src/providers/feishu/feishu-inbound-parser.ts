@@ -3,7 +3,15 @@ import type {
   NormalizedInboundMention,
   NormalizedInboundMessage
 } from '../../connector-provider-adapter.js'
-import { createFeishuMentionFormatter } from './feishu-mentions.js'
+import {
+  collectFeishuPostAtMentions,
+  createFeishuMentionFormatter,
+  type FeishuMentionFormatOptions
+} from './feishu-mentions.js'
+import { unwrapParagraphWrappedText } from './feishu-paragraph-unwrap.js'
+
+export type { FeishuMentionFormatOptions } from './feishu-mentions.js'
+export { unwrapParagraphWrappedText } from './feishu-paragraph-unwrap.js'
 
 type FeishuMentionFormatter = ReturnType<typeof createFeishuMentionFormatter>
 
@@ -31,6 +39,7 @@ export interface FeishuRawMessageEvent {
         readonly open_id?: string
         readonly union_id?: string
       }
+      readonly mentioned_type?: string
       readonly name?: string
     }>
   }
@@ -40,60 +49,6 @@ export interface ParsedFeishuMessageBody {
   readonly rawText: string
   readonly sharedChatId?: string
   readonly attachments: NormalizedInboundAttachment[]
-}
-
-const PARAGRAPH_BLOCK_PATTERN = /<p\b[^>]*>([\s\S]*?)<\/p>/gi
-
-function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_match, dec: string) => {
-      const code = Number.parseInt(dec, 10)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : _match
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => {
-      const code = Number.parseInt(hex, 16)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : _match
-    })
-    .replace(/&amp;/gi, '&')
-}
-
-function unwrapParagraphInner(inner: string): string {
-  const normalized = inner
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(
-      /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
-      (_match, href: string, label: string) => {
-        const plainLabel = label.replace(/<[^>]+>/g, '').trim()
-        return plainLabel && plainLabel !== href ? `[${plainLabel}](${href})` : href
-      }
-    )
-    .replace(/<at\b[^>]*>([\s\S]*?)<\/at>/gi, '$1')
-  return decodeHtmlEntities(normalized)
-}
-
-/**
- * Strictly unwraps Feishu rich-text `<p>...</p>` wrappers only when the entire string
- * consists exclusively of `<p>...</p>` blocks plus whitespace, leaving HTML discussions intact.
- */
-export function unwrapParagraphWrappedText(input: string): string {
-  if (!input || !/<p\b/i.test(input)) return input
-  const paragraphs: string[] = []
-  const remainder = input.replace(PARAGRAPH_BLOCK_PATTERN, (_match, inner: string) => {
-    paragraphs.push(unwrapParagraphInner(inner))
-    return ''
-  })
-  if (paragraphs.length === 0 || remainder.trim().length > 0) {
-    return input
-  }
-  return paragraphs
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
 }
 
 function parsePostContent(
@@ -296,6 +251,25 @@ export function parseFeishuMessageContent(
   }
 }
 
+export function formatFeishuInboundMessageText(
+  message: Pick<
+    NormalizedInboundMessage,
+    'messageId' | 'messageType' | 'rawContent' | 'rawText' | 'mentions'
+  >,
+  options: FeishuMentionFormatOptions
+): string {
+  const formatter = createFeishuMentionFormatter(message.mentions, options)
+  if (message.messageType === 'post' && message.rawContent) {
+    return parseFeishuMessageContent(
+      'post',
+      message.rawContent,
+      message.messageId,
+      formatter
+    ).rawText.trim()
+  }
+  return formatter.text(message.rawText).trim()
+}
+
 export function normalizeFeishuMessageEvent(
   receivingBotId: string,
   event: FeishuRawMessageEvent,
@@ -314,24 +288,32 @@ export function normalizeFeishuMessageEvent(
         ? 'bot'
         : 'unknown'
 
-  const mentions: NormalizedInboundMention[] = (message.mentions ?? [])
+  const rawContent = message.content ?? ''
+  const parsedMentions: NormalizedInboundMention[] = (message.mentions ?? [])
     .filter((item) => Boolean(item.key))
     .map((item) => ({
       key: item.key!,
       openId: item.id?.open_id,
+      ...(item.id?.union_id && { unionId: item.id.union_id }),
+      ...(item.mentioned_type === 'bot' || item.mentioned_type === 'user'
+        ? { mentionedType: item.mentioned_type }
+        : {}),
       name: item.name
     }))
+  const mentions =
+    messageType === 'post'
+      ? collectFeishuPostAtMentions(rawContent, parsedMentions)
+      : parsedMentions
 
   const { rawText, attachments, sharedChatId } = parseFeishuMessageContent(
     messageType,
-    message.content ?? '',
+    rawContent,
     message.message_id
   )
   const formatter = createFeishuMentionFormatter(mentions, botOpenId)
   const text = (
     messageType === 'post'
-      ? parseFeishuMessageContent(messageType, message.content ?? '', message.message_id, formatter)
-          .rawText
+      ? parseFeishuMessageContent(messageType, rawContent, message.message_id, formatter).rawText
       : formatter.text(rawText)
   ).trim()
   const parsedTime = Number(message.create_time)
@@ -344,6 +326,7 @@ export function normalizeFeishuMessageEvent(
     chatId: message.chat_id,
     chatType,
     messageType,
+    ...(rawContent && { rawContent }),
     ...(sharedChatId && { sharedChatId }),
     senderType,
     senderOpenId: event.sender?.sender_id?.open_id,

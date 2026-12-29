@@ -284,4 +284,36 @@ describe('feishu-message-fetcher', () => {
     ).rejects.toMatchObject({ code: 99991672, httpStatus: 403 })
     expect(paths).toEqual(['/open-apis/im/v1/messages/om_root/resources/img_v3_denied'])
   })
+
+  it('fetches message mentions with bot app_id and user open_id metadata', async () => {
+    const requestJson = vi.fn(
+      async (_creds: BotCredentials, opts: { path: string; query?: Record<string, string> }) => {
+        expect(opts.path).toBe('/open-apis/im/v1/messages/om_cross_app')
+        expect(opts.query).toEqual({ user_id_type: 'open_id' })
+        return {
+          code: 0,
+          data: {
+            items: [
+              {
+                message_id: 'om_cross_app',
+                mentions: [
+                  { key: '@_user_1', id: 'cli_lead_bot', id_type: 'app_id', name: 'GeorgeMo' },
+                  { key: '@_user_2', id: 'ou_alice_1', id_type: 'open_id', name: 'Alice' }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    )
+    const provider = new FeishuConnectorProvider({
+      requestJson
+    } as unknown as FeishuApiTransport)
+
+    const mentions = await provider.resolveMessageMentions(CREDS, 'om_cross_app')
+    expect(mentions).toEqual([
+      { key: '@_user_1', id: 'cli_lead_bot', idType: 'app_id', name: 'GeorgeMo' },
+      { key: '@_user_2', id: 'ou_alice_1', idType: 'open_id', name: 'Alice' }
+    ])
+  })
 })

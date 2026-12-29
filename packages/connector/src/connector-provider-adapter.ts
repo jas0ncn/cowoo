@@ -51,6 +51,16 @@ export interface NormalizedInboundAttachment {
 export interface NormalizedInboundMention {
   readonly key: string
   readonly openId?: string
+  readonly unionId?: string
+  readonly appId?: string
+  readonly mentionedType?: 'user' | 'bot'
+  readonly name?: string
+}
+
+export interface ResolvedMessageMention {
+  readonly key?: string
+  readonly id?: string
+  readonly idType?: string
   readonly name?: string
 }
 
@@ -61,6 +71,7 @@ export interface NormalizedInboundMessage {
   readonly chatId: string
   readonly chatType: 'p2p' | 'group'
   readonly messageType?: string
+  readonly rawContent?: string
   readonly sharedChatId?: string
   readonly senderType: 'user' | 'bot' | 'app' | 'unknown'
   readonly senderOpenId?: string
@@ -288,6 +299,11 @@ export interface ConnectorProviderAdapter {
     credentials: BotCredentials,
     chatId: string
   ): Promise<{ readonly name?: string; readonly chatMode?: string }>
+
+  resolveMessageMentions?(
+    credentials: BotCredentials,
+    messageId: string
+  ): Promise<readonly ResolvedMessageMention[]>
 
   resolveMessageContent?(
     credentials: BotCredentials,

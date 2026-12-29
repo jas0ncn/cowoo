@@ -1,3 +1,4 @@
+import { displayStructuredAgentMentions } from '@cowoo/shared'
 import { escapeFeishuMarkdown } from './feishu-card-inline.js'
 import {
   renderFeishuMarkdown,
@@ -32,7 +33,11 @@ function serializeCard(
   body: readonly FeishuCardElement[]
 ): string {
   const elements: FeishuCardElement[] = []
-  if (options.desktopQuote) elements.push(notation(`💻 From Desktop: ${options.desktopQuote}`))
+  if (options.desktopQuote) {
+    elements.push(
+      notation(`💻 From Desktop: ${displayStructuredAgentMentions(options.desktopQuote)}`)
+    )
+  }
   if (options.speakerFallbackName) {
     elements.push({
       tag: 'markdown',
@@ -70,7 +75,7 @@ export function isCardWithinPatchAge(createdAtMs: number, nowMs: number = Date.n
 }
 
 export function truncateDesktopPromptQuote(rawContent: string, maxChars = 140): string {
-  const collapsed = rawContent.replace(/\s+/g, ' ').trim()
+  const collapsed = displayStructuredAgentMentions(rawContent).replace(/\s+/g, ' ').trim()
   if (collapsed.length <= maxChars) return collapsed
   return `${collapsed.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`
 }

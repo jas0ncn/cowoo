@@ -201,6 +201,32 @@ describe('feishu-card-builder', () => {
     expect(small.overflowMarkdown).toBe(markdown)
   })
 
+  it('sanitizes structured mention tags in desktop prompt quotes and card markdown while preserving code', () => {
+    expect(
+      truncateDesktopPromptQuote('<mention>@Lead</mention> why did it stop? <mention>@QA<mention>')
+    ).toBe('@Lead why did it stop? @QA')
+    expect(truncateDesktopPromptQuote('<mention>@Lead</mention> short text', 16)).toBe(
+      '@Lead short text'
+    )
+    expect(truncateDesktopPromptQuote('<mention>@Lead</mention> short text', 15)).toBe(
+      '@Lead short te…'
+    )
+    expect(
+      truncateDesktopPromptQuote('<mention>@Lead</mention> keep `<mention>@QA</mention>` literal')
+    ).toBe('@Lead keep `<mention>@QA</mention>` literal')
+
+    const card = parseCard(
+      buildFeishuInteractiveCard({
+        desktopQuote: '<mention>@Lead</mention> check status',
+        markdown:
+          '<mention>@Developer</mention> please fix `<mention>@QA</mention>`\n\n```md\n<mention>@Lead</mention>\n```'
+      })
+    )
+    expect(card.body.elements[0]?.content).toBe('💻 From Desktop: @Lead check status')
+    expect(card.body.elements[1]?.content).toBe('@Developer please fix `<mention>@QA</mention>`')
+    expect(card.body.elements[2]?.content).toBe('```md\n<mention>@Lead</mention>\n```')
+  })
+
   it('enforces the 13.5-day patch age safety cutoff', () => {
     const createdAt = 1_700_000_000_000
     expect(isCardWithinPatchAge(createdAt, createdAt + FEISHU_CARD_MAX_PATCH_AGE_MS - 1000)).toBe(

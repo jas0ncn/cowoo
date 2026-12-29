@@ -1,3 +1,4 @@
+import { displayStructuredAgentMentions } from '@cowoo/shared'
 import type { Code, Definition, PhrasingContent, Root, RootContent, Table } from 'mdast'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { gfmTableFromMarkdown } from 'mdast-util-gfm-table'
@@ -86,7 +87,7 @@ function nativeTable(cells: string[][], align: Table['align']): FeishuTableEleme
 }
 
 export function renderFeishuMarkdown(markdown: string): FeishuMarkdownBlock[] {
-  let source = markdown.replace(/\r\n?/g, '\n')
+  let source = displayStructuredAgentMentions(markdown.replace(/\r\n?/g, '\n'))
   let tree = fromMarkdown(source, parserOptions)
   if (source.includes('\\`\\`\\`')) {
     const unescaped = unescapeFenceLines(source, tree)

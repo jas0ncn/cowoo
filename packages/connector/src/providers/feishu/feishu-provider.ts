@@ -32,6 +32,7 @@ import {
   FetchFeishuApiTransport,
   type FeishuApiTransport
 } from './feishu-http-client.js'
+import { fetchFeishuMessageMentions } from './feishu-mentions.js'
 import {
   fetchFeishuMessageContent,
   type FetchFeishuMessageOptions
@@ -330,6 +331,10 @@ export class FeishuConnectorProvider implements ConnectorProviderAdapter {
     if (this.chatInfo.size >= 1_000) this.chatInfo.delete(this.chatInfo.keys().next().value!)
     this.chatInfo.set(key, { ...info, expires: Date.now() + 15 * 60_000 })
     return info
+  }
+
+  resolveMessageMentions(credentials: BotCredentials, messageId: string) {
+    return fetchFeishuMessageMentions(this.transport, credentials, messageId)
   }
 
   resolveMessageContent(
