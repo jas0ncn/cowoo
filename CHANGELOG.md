@@ -2,6 +2,29 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v1.1.2] - 2026-12-29
+
+Changes since `v1.1.1`:
+
+### Features
+
+- **desktop:** replace Woo quick prompts with attachments and session mentions (61026df)
+- **daemon:** support scoped Woo session references and folder attachments (4765949)
+- **daemon:** address the owner by preferred name in agent prompts (64f7a31)
+
+### Bug Fixes
+
+- **daemon:** tell Woo about its daily review schedule (f4c96b1)
+- **daemon:** restore matching reasoning catalogs before model refresh (de3ef7e)
+- **agent-engine:** validate default model reasoning against refreshed catalogs (44f9efe)
+- **daemon:** resolve Feishu group mentions across bot applications (e56f5ae)
+- **connector:** preserve Feishu mention identities and paragraph breaks (b655150)
+- **desktop:** render file preview overflow shell actions as labeled menu rows (4971a8b)
+
+### Refactors
+
+- **desktop:** share composer submission and session mention handling with Woo (1890bc8)
+
 ## [v1.1.1] - 2026-12-28
 
 Changes since `v1.1.0`:

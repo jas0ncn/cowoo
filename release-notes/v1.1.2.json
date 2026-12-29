@@ -1,0 +1,77 @@
+{
+  "version": "1.1.2",
+  "locales": {
+    "en": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    },
+    "es": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    },
+    "id": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    },
+    "ja": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    },
+    "ko": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    },
+    "ru": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    },
+    "th": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    },
+    "zh-CN": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    },
+    "zh-TW": {
+      "highlights": [
+        "Replace Woo quick prompts with attachments and session mentions.",
+        "Support scoped Woo session references and folder attachments.",
+        "Address the owner by preferred name in agent prompts."
+      ],
+      "fullNotes": "### Features\n\n- Replace Woo quick prompts with attachments and session mentions.\n- Support scoped Woo session references and folder attachments.\n- Address the owner by preferred name in agent prompts.\n\n### Bug Fixes\n\n- Tell Woo about its daily review schedule.\n- Restore matching reasoning catalogs before model refresh.\n- Validate default model reasoning against refreshed catalogs.\n- Resolve Feishu group mentions across bot applications.\n- Preserve Feishu mention identities and paragraph breaks.\n- Render file preview overflow shell actions as labeled menu rows."
+    }
+  }
+}
