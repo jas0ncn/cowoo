@@ -1,4 +1,10 @@
-import { parseThreadLink, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
+import {
+  mentionName,
+  parseThreadLink,
+  structuredAgentMentions,
+  type Agent,
+  type Message
+} from '@cowoo/shared'
 import { Children, isValidElement, memo, useCallback, useMemo, type ReactNode } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -18,6 +24,7 @@ import {
 import { renderTextWithMentions } from './AgentMentionText'
 import { ConversationThreadLink } from './ConversationThreadLink'
 import { PublishedMention } from './PublishedMention'
+import { SessionReferenceChip } from './SessionReferenceChip'
 import { ReferenceLabel } from './ReferenceLabel'
 import { splitMessageComments } from './message-markdown-comments'
 import { prepareUserMessageMarkdown } from './user-message-markdown'
@@ -117,6 +124,15 @@ export function useThreadMessageMarkdown(
           )
         }
         const reference = href ? userMarkdown?.references.get(href) : undefined
+        if (!workspace && reference?.mention.kind === 'session') {
+          return (
+            <SessionReferenceChip
+              mention={reference.mention}
+              label={mentionName(reference.mention)}
+              workspace={null}
+            />
+          )
+        }
         return reference && workspace ? (
           <ReferenceLabel mention={reference.mention} workspace={workspace} />
         ) : (

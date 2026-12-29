@@ -6,7 +6,7 @@ import {
   type SessionMentionItem,
   type WorkspaceMention
 } from '@cowoo/shared'
-import { Archive } from 'lucide-react'
+import { Archive, Loader2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BrowserWorkspace } from '@/components/files/use-workspace-file-request'
@@ -44,6 +44,7 @@ export function MentionPickerPopover({
   workspace,
   options,
   activeIndex,
+  sessionsPending,
   totalSessionsInProject = 0,
   hasMoreSessionsHint = false,
   hiddenArchivedCount = 0,
@@ -53,6 +54,7 @@ export function MentionPickerPopover({
   workspace: BrowserWorkspace
   options: readonly MentionOption[]
   activeIndex: number
+  sessionsPending: boolean
   totalSessionsInProject?: number
   hasMoreSessionsHint?: boolean
   hiddenArchivedCount?: number
@@ -77,7 +79,12 @@ export function MentionPickerPopover({
       aria-label={t('workspace.mentionHeader')}
       className="absolute bottom-full left-0 z-30 mb-1.5 max-h-64 w-full overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-[13px] text-popover-foreground shadow-floating"
     >
-      {!options.length && hiddenArchivedCount === 0 && (
+      {!options.length && sessionsPending && (
+        <div role="status" className="p-2">
+          <Loader2 className="size-4 animate-spin" />
+        </div>
+      )}
+      {!options.length && !sessionsPending && hiddenArchivedCount === 0 && (
         <div className="px-2 py-1 text-muted-foreground">{t('workspace.noMentionMatches')}</div>
       )}
       {options.map((option, index) => {

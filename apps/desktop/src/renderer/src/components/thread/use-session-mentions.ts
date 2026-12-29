@@ -14,20 +14,24 @@ const EMPTY_RESPONSE: SessionMentionsResponse = {
  * never block agent or file autocomplete in the composer popover.
  */
 export function useSessionMentions(
-  projectId: string,
+  projectId: string | null,
   threadId: string,
   query: string,
   enabled: boolean
-): SessionMentionsResponse {
+): SessionMentionsResponse | null {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const [state, setState] = useState<{ url: string; data: SessionMentionsResponse }>()
   const params = new URLSearchParams()
   if (query.trim()) params.set('q', query.trim())
   if (threadId) params.set('threadId', threadId)
-  const url = `/api/projects/${encodeURIComponent(projectId)}/sessions/mentions?${params}`
+  const url = projectId
+    ? `/api/projects/${encodeURIComponent(projectId)}/sessions/mentions?${params}`
+    : `/api/sessions/mentions?${params}`
 
   useEffect(() => {
-    if (!daemon || !enabled || !projectId) return
+    setState(undefined)
+    if (!daemon || !enabled) return
+    if (projectId === '') return
     const abort = new AbortController()
     const timer = setTimeout(() => {
       void daemonFetch<SessionMentionsResponse>(daemon, url, { signal: abort.signal }).then(
@@ -35,7 +39,7 @@ export function useSessionMentions(
           if (!abort.signal.aborted) setState({ url, data })
         },
         () => {
-          // Keep previous snapshot or empty list on transient error.
+          if (!abort.signal.aborted) setState({ url, data: EMPTY_RESPONSE })
         }
       )
     }, 90)
@@ -45,5 +49,6 @@ export function useSessionMentions(
     }
   }, [daemon, url, enabled, projectId])
 
-  return state?.url === url ? state.data : EMPTY_RESPONSE
+  if (!daemon || !enabled || projectId === '') return EMPTY_RESPONSE
+  return state?.url === url ? state.data : null
 }

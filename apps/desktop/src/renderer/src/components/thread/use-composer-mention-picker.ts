@@ -32,7 +32,7 @@ export function useComposerMentionPicker({
   editor: React.RefObject<EditorView | null>
   agents: readonly Agent[]
   mentionAgents: readonly Agent[]
-  projectId: string
+  projectId: string | null
   threadId: string
   draft: string
 }) {
@@ -100,6 +100,7 @@ export function useComposerMentionPicker({
   return {
     caretRef,
     activeMentionRange,
+    sessionsPending: mentionState.sessionsPending,
     pickerOpen,
     options,
     totalSessionsInProject,

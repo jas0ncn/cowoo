@@ -4,6 +4,7 @@ import {
   type PendingComposerAttachment
 } from '@/state/composer-attachments-store'
 import { hasDuplicateBasename } from './file-attachment-meta'
+import { conversationApiPath } from '@/lib/daemon-client'
 
 export async function deleteAttachmentOrphans(
   daemon: DaemonRuntimeInfo,
@@ -14,11 +15,14 @@ export async function deleteAttachmentOrphans(
   if (ids.length === 0) return
   await Promise.all(
     ids.map((id) =>
-      fetch(`http://${daemon.host}:${daemon.port}/api/threads/${threadId}/attachments/${id}`, {
-        method: 'DELETE',
-        signal,
-        headers: { Authorization: `Bearer ${daemon.token}` }
-      }).catch(() => undefined)
+      fetch(
+        `http://${daemon.host}:${daemon.port}${conversationApiPath(threadId)}/attachments/${id}`,
+        {
+          method: 'DELETE',
+          signal,
+          headers: { Authorization: `Bearer ${daemon.token}` }
+        }
+      ).catch(() => undefined)
     )
   )
 }
@@ -61,7 +65,7 @@ export async function uploadComposerAttachments(
         params.set('sourceHint', item.parentDir)
       }
       const response = await fetch(
-        `http://${daemon.host}:${daemon.port}/api/threads/${threadId}/attachments?${params}`,
+        `http://${daemon.host}:${daemon.port}${conversationApiPath(threadId)}/attachments?${params}`,
         {
           method: 'POST',
           signal,

@@ -13,6 +13,7 @@ import type { MentionOption } from './MentionPickerPopover'
 import { useSessionMentions } from './use-session-mentions'
 
 export interface MentionOptionsResult {
+  readonly sessionsPending: boolean
   readonly options: MentionOption[]
   readonly totalSessionsInProject: number
   readonly hasMoreSessionsHint: boolean
@@ -21,13 +22,13 @@ export interface MentionOptionsResult {
 
 export function useMentionOptions(
   agents: readonly Agent[],
-  projectId: string,
+  projectId: string | null,
   threadId: string,
   query: string,
   pickerOpen: boolean
 ): MentionOptionsResult {
   const workspace = useMemo(
-    () => ({ projectId, threadId: threadId || null }),
+    () => ({ projectId: projectId ?? '', threadId: threadId || null }),
     [projectId, threadId]
   )
   const mount = useSingleMountName(workspace)
@@ -36,19 +37,20 @@ export function useMentionOptions(
     workspace,
     'mentions',
     query,
-    pickerOpen
+    pickerOpen && Boolean(projectId)
   )
-  const sessionsRes = useSessionMentions(projectId, threadId, query, pickerOpen)
+  const sessions = useSessionMentions(projectId, threadId, query, pickerOpen)
   const filtering = Boolean(query.trim())
   const root = useWorkspaceFileRequest<WorkspaceDirectory>(
     workspace,
     'tree',
     mount ?? '',
-    pickerOpen && !filtering
+    pickerOpen && Boolean(projectId) && !filtering
   )
   return useMemo<MentionOptionsResult>(() => {
+    const sessionsRes = sessions ?? { items: [], totalInProject: 0, hiddenArchivedCount: 0 }
     const items = matches?.data ?? []
-    const options: MentionOption[] = agents
+    const options: MentionOption[] = (projectId === null ? [] : agents)
       .filter(
         (a) => a.name.toLowerCase().includes(query) || a.scopeSummary.toLowerCase().includes(query)
       )
@@ -72,6 +74,14 @@ export function useMentionOptions(
     }))
     options.push(...sessionOptions)
 
+    const result = {
+      options,
+      sessionsPending: sessions === null,
+      totalSessionsInProject: sessionsRes.totalInProject,
+      hasMoreSessionsHint: !filtering && sessionsRes.totalInProject > sessionsRes.items.length,
+      hiddenArchivedCount: !filtering ? (sessionsRes.hiddenArchivedCount ?? 0) : 0
+    }
+    if (projectId === null) return result
     options.push(...items.filter((item) => item.kind === 'skill'))
     const browserTabs = toolTabs
       .filter((tab) => tab.kind === 'browser')
@@ -99,11 +109,6 @@ export function useMentionOptions(
       const group = paths.filter((item) => item.kind === kind)
       options.push(...(filtering ? group.slice(0, 20) : group))
     }
-    return {
-      options,
-      totalSessionsInProject: sessionsRes.totalInProject,
-      hasMoreSessionsHint: !filtering && sessionsRes.totalInProject > sessionsRes.items.length,
-      hiddenArchivedCount: !filtering ? (sessionsRes.hiddenArchivedCount ?? 0) : 0
-    }
-  }, [agents, query, matches, sessionsRes, filtering, root, toolTabs])
+    return result
+  }, [agents, projectId, query, matches, sessions, filtering, root, toolTabs])
 }

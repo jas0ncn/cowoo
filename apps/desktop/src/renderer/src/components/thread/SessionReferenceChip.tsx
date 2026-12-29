@@ -19,7 +19,7 @@ export function SessionReferenceChip({
 }: {
   mention: Extract<WorkspaceMention, { kind: 'session' }>
   label: string
-  workspace: BrowserWorkspace
+  workspace: BrowserWorkspace | null
 }) {
   const parsed = parseSessionRefKey(mention.path)
   const source = mention.source ?? parsed?.source ?? 'cowoo'
@@ -42,7 +42,11 @@ export function SessionReferenceChip({
           threads.some((thread) => thread.id === parsed.sessionId)
         )?.[0]
       let targetProject = findProject()
-      if (!targetProject && !wsStore.threadsByProject[workspace.projectId]) {
+      if (
+        !targetProject &&
+        workspace?.projectId &&
+        !wsStore.threadsByProject[workspace.projectId]
+      ) {
         await wsStore.loadProjectChildren(workspace.projectId)
         targetProject = findProject()
       }
@@ -60,9 +64,10 @@ export function SessionReferenceChip({
           // Fall back to current workspace project if transcript lookup fails.
         }
       }
-      useWorkspaceStore
-        .getState()
-        .selectThread(targetProject ?? workspace.projectId, parsed.sessionId)
+      const projectId = targetProject ?? workspace?.projectId
+      if (projectId) {
+        useWorkspaceStore.getState().selectThread(projectId, parsed.sessionId)
+      }
       return
     }
     if (!wsStore.daemon) return

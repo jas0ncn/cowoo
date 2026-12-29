@@ -1,4 +1,4 @@
-import type { Agent } from '@cowoo/shared'
+import { WOO_THREAD_ID, type Agent } from '@cowoo/shared'
 import { afterEach, expect, it, vi } from 'vitest'
 import { addMarkdownComment, useMarkdownComments } from '@/state/markdown-comments'
 import { readEditedComposerDraft, writeComposerDraft } from '@/state/composer-drafts'
@@ -323,4 +323,42 @@ it('skips DELETE orphan cleanup for folder IDs and revalidates folders on 422 di
   expect(deleteCalls[0]?.url).toContain('/attachments/file-id-1')
   expect(deleteCalls[0]?.url).not.toContain('folder-id-1')
   expect(revalidateFolders).toHaveBeenCalledTimes(1)
+})
+
+it('keeps Woo locked across remounts while uploading and sends once via the Woo route', async () => {
+  const pending = Promise.withResolvers<[]>()
+  const uploadAll = vi.fn(() => pending.promise)
+  const onSent = vi.fn()
+  const fetch = vi.fn(async () => Response.json({ userMessage: { id: 'sent' } }, { status: 201 }))
+  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('localStorage', { setItem: vi.fn(), removeItem: vi.fn() })
+  const mount = () =>
+    useComposerSubmit({
+      projectId: '',
+      threadId: WOO_THREAD_ID,
+      draftKey: 'woo-upload',
+      draft: 'Review',
+      recipients: [],
+      attachments: [],
+      canSend: true,
+      uploadAll,
+      clearAttachments: vi.fn(),
+      onResetPicker: vi.fn(),
+      onError: vi.fn(),
+      onSent
+    })
+  const sending = mount().submit()
+  const remounted = mount()
+  expect(remounted.isSubmitting).toBe(true)
+  const duplicate = remounted.submit()
+  pending.resolve([])
+  await Promise.all([sending, duplicate])
+  expect(uploadAll).toHaveBeenCalledOnce()
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/api/woo/messages'),
+    expect.anything()
+  )
+  expect(onSent).toHaveBeenCalledWith('sent')
+  expect(mount().isSubmitting).toBe(false)
 })

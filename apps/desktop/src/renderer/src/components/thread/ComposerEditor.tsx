@@ -84,7 +84,7 @@ export function ComposerEditor({
   useLayoutEffect(() => {
     editor.current?.dispatch({
       effects: config.current.reconfigure([
-        ...(projectId
+        ...(projectId !== undefined
           ? [composerDecorations(agents, { projectId, threadId: threadId || null })]
           : []),
         EditorView.editable.of(!disabled),

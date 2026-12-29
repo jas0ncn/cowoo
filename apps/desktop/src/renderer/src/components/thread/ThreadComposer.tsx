@@ -14,7 +14,7 @@ import { ComposerDiffRefStrip } from './ComposerDiffRefStrip'
 import { ComposerEditor } from './ComposerEditor'
 import { ComposerQueueDock } from './ComposerQueueDock'
 import { ComposerStatusBanners } from './ComposerStatusBanners'
-import { handleComposerKeyDown } from './composer-key-handler'
+import { useComposerKeyDown } from './composer-key-handler'
 import { stripLeadingAgentMentions } from './composer-mention-parser'
 import { MentionPickerPopover } from './MentionPickerPopover'
 import { useComposerAgentOptions } from './use-composer-agent-options'
@@ -98,21 +98,7 @@ export const ThreadComposer = memo(function ThreadComposer({
     onResetPicker: picker.resetMentionPicker,
     onError: setSendError
   })
-  const handleKeyDownCapture = useLatestCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    handleComposerKeyDown({
-      event,
-      editor: editor.current,
-      pickerOpen: picker.pickerOpen,
-      options: picker.options,
-      clampedIndex: picker.clampedIndex,
-      activeMentionStart: picker.activeMentionRange?.start ?? null,
-      setActiveMentionIndex: picker.setActiveMentionIndex,
-      setDismissedAtStart: picker.setDismissedAtStart,
-      onSelectMention: picker.handleSelectMention,
-      onSubmit: handleSubmit
-    })
-    if (event.defaultPrevented) event.stopPropagation()
-  })
+  const handleKeyDownCapture = useComposerKeyDown(editor, picker, handleSubmit)
   const handleDraftChange = useLatestCallback((text: string, pos: number) => {
     writeComposerDraft(draftKey, text)
     picker.syncMentionQuery(text, pos, true)
@@ -128,6 +114,7 @@ export const ThreadComposer = memo(function ThreadComposer({
         {picker.pickerOpen && (
           <MentionPickerPopover
             workspace={{ projectId, threadId: threadId || null }}
+            sessionsPending={picker.sessionsPending}
             options={picker.options}
             activeIndex={picker.clampedIndex}
             totalSessionsInProject={picker.totalSessionsInProject}

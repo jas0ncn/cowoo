@@ -1,4 +1,6 @@
 import {
+  WOO_AGENT_ID,
+  WOO_THREAD_ID,
   isFolderAttachment,
   type Agent,
   type DaemonRuntimeInfo,
@@ -45,6 +47,7 @@ export function useComposerSubmit(params: {
   ): Promise<MessageAttachment[]>
   clearAttachments(sent: readonly PendingComposerAttachment[]): void
   revalidateFolders?(): Promise<boolean>
+  onSent?(messageId: string): void
   onResetPicker(): void
   onError(message: string): void
 }) {
@@ -70,8 +73,9 @@ export function useComposerSubmit(params: {
     }
     const trimmed = params.draft.trim()
     const daemon = useWorkspaceStore.getState().daemon
-    const primary = params.recipients[0]
-    if (!primary || !daemon || opening.current || isSubmitting || !params.canSend) {
+    const woo = params.threadId === WOO_THREAD_ID
+    const agentId = woo ? WOO_AGENT_ID : params.recipients[0]?.id
+    if (!agentId || !daemon || opening.current || isSubmitting || !params.canSend) {
       return
     }
     const comments = useMarkdownComments.getState().drafts[params.draftKey] ?? []
@@ -122,11 +126,11 @@ export function useComposerSubmit(params: {
         .sendMessage(
           daemon,
           threadId,
-          primary.id,
+          agentId,
           [(params.proposedMention ?? '') + trimmed, formatMarkdownComments(comments)]
             .filter(Boolean)
             .join('\n\n'),
-          selectedReasoningByAgent(params.recipients, params.draftKey),
+          woo ? undefined : selectedReasoningByAgent(params.recipients, params.draftKey),
           allUploaded,
           undefined,
           diffRefs,
@@ -150,6 +154,7 @@ export function useComposerSubmit(params: {
           params.draftKey,
           artifactRefs.map((item) => item.ref.id)
         )
+        params.onSent?.(messageId)
         if (taskThread) useWorkspaceStore.getState().finishTaskThreadDraft(taskThread)
       } else {
         if (uploadedFileIds.length > 0) {
@@ -162,7 +167,7 @@ export function useComposerSubmit(params: {
         ) {
           void params.revalidateFolders?.()
         }
-        if (taskThread) {
+        if (woo || taskThread) {
           params.onError(errText || t('workspace.error', 'Error'))
         }
       }

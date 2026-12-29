@@ -1,6 +1,8 @@
 import type { EditorView } from '@codemirror/view'
 import { mentionToken, formatStructuredAgentMention } from '@cowoo/shared'
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, RefObject } from 'react'
+import { useLatestCallback } from '@/lib/use-latest-callback'
+import type { useComposerMentionPicker } from './use-composer-mention-picker'
 import { insertMentionToken } from './composer-mention-parser'
 import { handleMarkdownKey } from './composer-markdown-keys'
 import type { MentionOption } from './MentionPickerPopover'
@@ -27,6 +29,7 @@ export interface ComposerKeyHandlerParams {
   readonly editor: EditorView | null
   readonly event: KeyboardEvent<HTMLDivElement>
   readonly pickerOpen: boolean
+  readonly sessionsPending: boolean
   readonly options: readonly MentionOption[]
   readonly clampedIndex: number
   readonly activeMentionStart: number | null
@@ -48,6 +51,10 @@ export function handleComposerKeyDown(params: ComposerKeyHandlerParams): void {
     return
   }
   if (pickerOpen) {
+    if (!options.length && params.sessionsPending && event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      return
+    }
     if (options.length && event.key === 'ArrowDown') {
       event.preventDefault()
       params.setActiveMentionIndex((idx) => (idx + 1) % options.length)
@@ -74,4 +81,27 @@ export function handleComposerKeyDown(params: ComposerKeyHandlerParams): void {
     event.preventDefault()
     params.onSubmit()
   }
+}
+
+export function useComposerKeyDown(
+  editor: RefObject<EditorView | null>,
+  picker: ReturnType<typeof useComposerMentionPicker>,
+  onSubmit: () => void
+) {
+  return useLatestCallback((event: KeyboardEvent<HTMLDivElement>) => {
+    handleComposerKeyDown({
+      event,
+      editor: editor.current,
+      pickerOpen: picker.pickerOpen,
+      sessionsPending: picker.sessionsPending,
+      options: picker.options,
+      clampedIndex: picker.clampedIndex,
+      activeMentionStart: picker.activeMentionRange?.start ?? null,
+      setActiveMentionIndex: picker.setActiveMentionIndex,
+      setDismissedAtStart: picker.setDismissedAtStart,
+      onSelectMention: picker.handleSelectMention,
+      onSubmit
+    })
+    if (event.defaultPrevented) event.stopPropagation()
+  })
 }
