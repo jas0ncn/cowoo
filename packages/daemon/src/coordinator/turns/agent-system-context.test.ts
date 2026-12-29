@@ -229,6 +229,20 @@ describe('agent-system-context', () => {
     expect(noRepoCtx).not.toContain('cowoo project subdirs')
   })
 
+  it('guides every project agent to address the owner by name when provided', async () => {
+    const { memoryStore, project, lead, specialist, thread } = createContextFixtures()
+    const context = await buildAgentSystemContext(
+      memoryStore,
+      project,
+      specialist,
+      [lead, specialist],
+      { cwd: '/tmp/ws', mounts: [], mode: 'local' },
+      thread
+    )
+    expect(context).toContain('address the user by that name when it fits naturally')
+    expect(context).toContain('if no name is provided, do not guess one')
+  })
+
   it('distinguishes skipping send_message from returning an empty native completion', async () => {
     const { memoryStore, project, lead, specialist, thread } = createContextFixtures()
     for (const targetThread of [thread, { ...thread, directAgentId: specialist.id }]) {

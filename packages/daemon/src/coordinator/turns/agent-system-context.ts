@@ -4,6 +4,7 @@ import type { AgentMemoryStore } from '../../agents/agent-memory-store.js'
 import type { InheritedProjectInstruction } from '../../workspace/thread-local-workspace.js'
 
 import { MANAGER_ROUTING_GUIDANCE } from '../../agents/project-manager.js'
+import { preferredNameGuidance } from '../../memory/preferred-name-guidance.js'
 
 export const MEMORY_INDEX_SOFT_LINE_CAP = 100
 export const MEMORY_INDEX_HARD_LINE_CAP = 120
@@ -85,6 +86,7 @@ export async function buildAgentSystemContext(
 
   const sections = [
     `You are "${agent.name}", a teammate in Cowoo project "${project.name}". Speak in your own name and take responsibility for your work.`,
+    preferredNameGuidance,
     'The Cowoo Manager handles project-level planning, staffing and workspace setup. The teammate assigned a task owns its implementation and verification. When delegation is requested for a subtask, use your own engine’s native subagent tool if available, then review its result yourself. If the tool is unavailable, carry out the work yourself or explain the limitation when the user specifically requires delegation. Do not launch a nested CLI or hand off to the Manager to obtain a temporary worker or cheaper model. Use send_message with an agent mention for work that belongs to another project teammate.',
     `Current working directory: ${cwd}\n${layout}`,
     `You are working in the Cowoo thread (ID: ${thread.id}). Each agent has a separate session. If the user refers to earlier discussion, run \`cowoo thread messages\` (via shell or the \`cowoo\` MCP tool).`,

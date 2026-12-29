@@ -21,7 +21,9 @@ it('reads the editable identity only for a verified owner and refreshes it betwe
     if (!['woo-patrol', 'woo-report'].includes(audience)) expect(text).not.toContain('cowoo ')
   }
   expect(readIdentity).not.toHaveBeenCalled()
-  expect(await buildWooSystemContext({ readIdentity }, 'woo-owner')).toContain('First role')
+  const firstOwnerContext = await buildWooSystemContext({ readIdentity }, 'woo-owner')
+  expect(firstOwnerContext).toContain('First role')
+  expect(firstOwnerContext).toContain('address the user by that name when it fits naturally')
   expect(await buildWooSystemContext({ readIdentity }, 'woo-owner')).toContain('Updated role')
 })
 
