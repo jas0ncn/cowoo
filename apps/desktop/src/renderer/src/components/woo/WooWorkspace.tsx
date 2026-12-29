@@ -20,6 +20,8 @@ import { WooAvatar } from './WooAvatar'
 import { floatWooBubble } from './float-woo-bubble'
 import { WooComposer } from './WooComposer'
 import { MemoryReceipt } from '../memory/MemoryReceipt'
+import { WorkspaceDropOverlay } from '@/components/thread/WorkspaceDropOverlay'
+import { useWooFileDrop } from './use-woo-file-drop'
 
 export function WooWorkspace() {
   const { t } = useTranslation()
@@ -45,6 +47,7 @@ export function WooWorkspace() {
   const welcome = empty && !historyFailed
   const [retry, setRetry] = useState(0)
   const error = useThreadMessagesStore((s) => s.errorByThread[WOO_THREAD_ID])
+  const { fileDragOver, dropHandlers } = useWooFileDrop(!historyFailed)
 
   useEffect(() => {
     if (!daemon) return
@@ -136,7 +139,9 @@ export function WooWorkspace() {
         <div
           ref={conversation}
           className="woo-space workspace-panel relative flex min-h-0 flex-1 flex-col overflow-hidden"
+          {...dropHandlers}
         >
+          <WorkspaceDropOverlay visible={fileDragOver} />
           <div
             className={welcome ? 'flex min-h-0 flex-1 flex-col overflow-y-auto py-6' : 'contents'}
           >
