@@ -6,6 +6,8 @@ import type { WooSessionService } from '../woo/woo-session.js'
 import type { PrivateInquiryService } from '../woo/private-inquiry-service.js'
 import { PrivateInquiryError } from '../woo/private-inquiry-store.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
+import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
+import { validateAndNormalizeFolderAttachments } from '../workspace/thread-folder-attachments.js'
 import { rowToMessage, type MessageRow } from '../db/row-mappers.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 
@@ -14,7 +16,8 @@ export function registerWooSessionRoutes(
   db: DatabaseSync,
   session: WooSessionService,
   runner: ThreadTurnRunner,
-  inquiries?: PrivateInquiryService
+  inquiries?: PrivateInquiryService,
+  sessionContextService?: SessionContextService
 ): void {
   app.get('/api/woo/session', (c) => c.json(session.get()))
 
@@ -71,7 +74,17 @@ export function registerWooSessionRoutes(
     const parsed = SendWooMessageInputSchema.safeParse(body.data)
     if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
     try {
-      return c.json({ userMessage: session.send(parsed.data) }, 201)
+      const attachments = parsed.data.attachments
+        ? await validateAndNormalizeFolderAttachments(parsed.data.attachments)
+        : undefined
+      if (sessionContextService) {
+        await sessionContextService.validateAndRecordThreadReferences(
+          WOO_THREAD_ID,
+          parsed.data.content
+        )
+      }
+      const input = attachments ? { ...parsed.data, attachments } : parsed.data
+      return c.json({ userMessage: session.send(input) }, 201)
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
     }

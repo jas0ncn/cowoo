@@ -104,6 +104,56 @@ describe('rankSessionMentions archive semantics', () => {
     expect(res.items[0]?.referencedInThread).toBe(true)
   })
 
+  it('ranks sessions across all projects for Woo mentions with workspace labels', () => {
+    const allProjects: Project[] = [
+      ...projects,
+      {
+        id: 'proj-2',
+        name: 'Docs',
+        repos: [],
+        defaultWorkspaceMode: 'local',
+        createdAt: 1,
+        updatedAt: 1
+      }
+    ]
+    const cowooSession = makeSession('t-cowoo', 'cowoo', 2000, 'Release plan', {
+      projectId: 'proj-1'
+    })
+    const externalSession = makeSession('t-codex', 'codex', 3000, 'Auth refactor', {
+      projectId: null,
+      cwd: '/work/auth-service'
+    })
+    const archived = makeSession('t-archived', 'cowoo', 5000, 'Old release', {
+      projectId: 'proj-2',
+      archived: true
+    })
+
+    const empty = rankSessionMentions({
+      combined: [cowooSession, externalSession, archived],
+      projectId: null,
+      projects: allProjects,
+      rawQuery: '',
+      referencedMap: new Map(),
+      ftsMatches: new Set()
+    })
+    expect(empty.items.map((item) => item.sessionId)).toEqual(['t-codex', 't-cowoo'])
+    expect(empty.items[0]).toMatchObject({ crossProject: true, workspaceLabel: 'auth-service' })
+    expect(empty.items[1]).toMatchObject({ crossProject: true, workspaceLabel: 'Cowoo' })
+    expect(empty.hiddenArchivedCount).toBe(1)
+
+    const filtered = rankSessionMentions({
+      combined: [cowooSession, externalSession, archived],
+      projectId: null,
+      projects: allProjects,
+      rawQuery: 'release',
+      referencedMap: new Map(),
+      ftsMatches: new Set()
+    })
+    expect(filtered.items.map((item) => item.sessionId)).toEqual(['t-cowoo', 't-archived'])
+    expect(filtered.items[0]).toMatchObject({ crossProject: true, workspaceLabel: 'Cowoo' })
+    expect(filtered.hiddenArchivedCount).toBe(0)
+  })
+
   it('surfaces archived sessions on keyword search and ranks active ahead of archived on equal score', () => {
     const activeOlder = makeSession('t-active', 'cowoo', 1000, 'Architecture notes', {
       projectId: 'proj-1',

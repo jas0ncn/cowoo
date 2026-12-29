@@ -1,3 +1,5 @@
+import { isWooScope } from '../woo/woo-identity.js'
+import { wooRole } from '../woo/woo-access.js'
 import { rowToAgent, type AgentRow } from '../db/row-mappers.js'
 import {
   COWOO_MCP_TOOL_NAMES,
@@ -37,7 +39,10 @@ export async function executeCowooMcpToolAsync(
     .get(caller.agentId) as AgentRow | undefined
   const callerAgent = row ? rowToAgent(row) : null
   if (!callerAgent) return textResult(`Unknown caller agent: ${caller.agentId}`, true)
-  if (callerAgent.scope !== 'global' && callerAgent.projectId !== caller.projectId) {
+  if (isWooScope(caller)) {
+    if (wooRole(deps.db, caller) !== 'owner')
+      return textResult('Access denied for this Woo turn.', true)
+  } else if (callerAgent.scope !== 'global' && callerAgent.projectId !== caller.projectId) {
     return textResult('Caller agent does not belong to the active project.', true)
   }
   if (!deps.sessionContextService) {

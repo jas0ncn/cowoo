@@ -30,10 +30,8 @@ import { ExternalSessionSettingsStore } from '../settings/external-session-setti
 import { SkillSettingsStore } from '../settings/skill-settings-store.js'
 import { registerAutomationRoutes } from './daemon-automation-routes.js'
 import { registerBrowserRoutes } from './daemon-browser-routes.js'
-import { SessionContextService } from '../chat/session-history/session-context-loader.js'
-import { SessionIndexService } from '../chat/session-history/session-index-service.js'
-import { SessionLiveWatcher } from '../chat/session-history/session-live-watcher.js'
 import { WorkspaceFileWatcher } from '../workspace/workspace-file-watcher.js'
+import { createSessionHistoryServices } from './daemon-session-history.js'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { registerHiddenThreadGuard, setupCliPolicyAndContext } from './daemon-cli-context-routes.js'
 import { ensureCowooCliLauncher } from '../cli/cowoo-cli-launcher.js'
@@ -101,19 +99,17 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   memory.connect(broadcast)
   const artifactService = new ThreadArtifactService(database.db, paths, broadcast)
   const browserBridge = new BrowserCommandBridge(broadcast, options.log)
-  const sessionIndexService = new SessionIndexService({
+  const sessionHistory = createSessionHistoryServices({
     db: database.db,
     paths,
     repository,
     settingsStore: externalSessionSettingsStore,
+    broadcast,
     log: options.log
   })
-  const sessionContextService = new SessionContextService(
-    database.db,
-    sessionIndexService,
-    externalSessionSettingsStore
-  )
-  const sessionLiveWatcher = new SessionLiveWatcher(sessionIndexService, broadcast, options.log)
+  const sessionIndexService = sessionHistory.indexService
+  const sessionContextService = sessionHistory.contextService
+  const sessionLiveWatcher = sessionHistory.liveWatcher
   const workspaceFileWatcher = new WorkspaceFileWatcher(broadcast)
   const engineQuotaService = new EngineQuotaService({
     engineSettingsStore,
@@ -163,6 +159,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     userProfile: memory.userProfile,
     wooSettingsStore: await WooSettingsStore.open(paths),
     runner: turnRunner,
+    sessionContextService,
     getConnectorManager: () => connectors?.connectorManager ?? null
   })
 

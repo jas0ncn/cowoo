@@ -30,6 +30,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { ConnectorManager, ConnectorManagerDeps } from '../connectors/connector-manager.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
+import type { SessionContextService } from '../chat/session-history/session-context-loader.js'
 import type { ProjectRepository } from '../db/project-repository.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import type { WooSettingsStore } from '../settings/woo-settings-store.js'
@@ -45,6 +46,7 @@ interface DaemonWooRuntimeDeps extends ReviewEngineDeps {
   readonly observations?: CandidateObservations
   readonly userProfile?: UserProfileService
   readonly runner: ThreadTurnRunner
+  readonly sessionContextService?: SessionContextService
   readonly wooSettingsStore: WooSettingsStore
   readonly engineSettingsStore: EngineSettingsStore
   readonly broadcast: (event: DaemonWsEvent) => void
@@ -57,6 +59,7 @@ export async function createDaemonWooRuntime({
   repository,
   memoryStore,
   runner,
+  sessionContextService,
   observations,
   userProfile,
   wooSettingsStore,
@@ -223,7 +226,7 @@ export async function createDaemonWooRuntime({
         (owner) =>
           getConnectorManager()?.connectorRepo.canSelectWooDirectOwner('feishu', owner) ?? false
       )
-      registerWooSessionRoutes(app, db, wooSession, runner, privateInquiries)
+      registerWooSessionRoutes(app, db, wooSession, runner, privateInquiries, sessionContextService)
       registerPlanRoutes(app, plans, () => {
         refreshPlans()
         briefings.reschedule()

@@ -121,15 +121,11 @@ export class CowooInternalSessionProvider {
       | undefined
     if (!threadRow) return null
 
-    const messageRows = this.db
-      .prepare(`SELECT content, sender_type, created_at, completed_at FROM messages WHERE thread_id = ? AND turn_anchor = 0 AND status = 'done'
-        AND sender_type IN ('user', 'agent') ORDER BY created_at, rowid`)
-      .iterate(threadId) as unknown as Iterable<TranscriptRow>
     const turns = new TranscriptWindow(options)
     let firstUserText: string | null = null
     let lastTimestamp = threadRow.updated_at
     let rowCount = 0
-    for (const row of messageRows) {
+    for (const row of this.messageRows(threadId)) {
       rowCount++
       lastTimestamp = row.completed_at ?? row.created_at
       if (!firstUserText && row.sender_type === 'user') firstUserText = row.content
@@ -164,9 +160,28 @@ export class CowooInternalSessionProvider {
     }
   }
 
+  private messageRows(threadId: string) {
+    return this.db
+      .prepare(`SELECT content, sender_type, created_at, completed_at FROM messages WHERE thread_id = ? AND turn_anchor = 0 AND status = 'done'
+        AND sender_type IN ('user', 'agent') ORDER BY created_at, rowid`)
+      .iterate(threadId) as unknown as Iterable<TranscriptRow>
+  }
+
   searchTranscript(threadId: string, query: string, limit = 10): SessionSearchHit[] {
-    const page = this.readTranscript(threadId, { limit: 200 })
-    if (!page) return []
-    return searchTurnsInMemory(page.turns, query, limit)
+    if (!this.db.prepare('SELECT 1 FROM threads WHERE id = ? AND hidden = 0').get(threadId))
+      return []
+    const needle = query.trim().toLowerCase()
+    if (!needle || limit <= 0) return []
+    const matches: SessionTurn[] = []
+    let index = 0
+    for (const row of this.messageRows(threadId)) {
+      const turn = messageToTurn(row, index)
+      if (!turn) continue
+      index++
+      if (!turn.content.toLowerCase().includes(needle)) continue
+      matches.push(turn)
+      if (matches.length > limit) matches.shift()
+    }
+    return searchTurnsInMemory(matches, query, limit)
   }
 }

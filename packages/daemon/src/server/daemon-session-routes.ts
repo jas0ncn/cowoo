@@ -64,6 +64,13 @@ export function registerSessionRoutes(
     return c.json(result)
   })
 
+  app.get('/api/sessions/mentions', async (c) => {
+    const query = c.req.query('q') ?? ''
+    const threadId = c.req.query('threadId') ?? null
+    const result = await indexService.searchSessionMentions(null, { query, threadId })
+    return c.json(result)
+  })
+
   app.get('/api/projects/:projectId/sessions/mentions', async (c) => {
     const projectId = c.req.param('projectId')
     if (!repository.getProjectById(projectId)) {

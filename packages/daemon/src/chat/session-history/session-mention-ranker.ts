@@ -80,14 +80,20 @@ const SOURCE_ALIASES: Record<string, readonly SessionSourceKind[]> = {
 
 export function rankSessionMentions(params: {
   readonly combined: readonly SessionSummary[]
-  readonly projectId: string
+  readonly projectId: string | null
   readonly projects: readonly Project[]
   readonly rawQuery: string
   readonly referencedMap: ReadonlyMap<string, number>
   readonly ftsMatches: ReadonlySet<string>
 }): SessionMentionsResponse {
   const { combined, projectId, projects, rawQuery, referencedMap, ftsMatches } = params
-  const projectSessions = combined.filter((item) => item.projectId === projectId)
+  const global = projectId === null
+  const projectSessions = global
+    ? combined
+    : combined.filter((item) => item.projectId === projectId)
+  const projectNameById = new Map(projects.map((project) => [project.id, project.name]))
+  const workspaceLabelFor = (item: SessionSummary) =>
+    projectNameById.get(item.projectId ?? '') ?? (item.cwd ? basename(item.cwd) : null)
 
   const sortEmpty = (list: readonly SessionSummary[]) =>
     list.toSorted((a, b) => {
@@ -110,10 +116,14 @@ export function rankSessionMentions(params: {
       .map((item) => ({
         ...item,
         referencedInThread: referencedMap.has(item.sessionKey),
-        crossProject: false,
-        workspaceLabel: item.source !== 'cowoo' && item.cwd ? basename(item.cwd) : null
+        crossProject: global,
+        workspaceLabel: global
+          ? workspaceLabelFor(item)
+          : item.source !== 'cowoo' && item.cwd
+            ? basename(item.cwd)
+            : null
       }))
-    if (localItems.length >= EMPTY_QUERY_MENTION_LIMIT) {
+    if (global || localItems.length >= EMPTY_QUERY_MENTION_LIMIT) {
       return { items: localItems, totalInProject: combined.length, hiddenArchivedCount }
     }
     const localKeys = new Set(localItems.map((i) => i.sessionKey))
@@ -155,7 +165,6 @@ export function rankSessionMentions(params: {
     return 0
   }
 
-  const projectNameById = new Map(projects.map((project) => [project.id, project.name]))
   const rankList = (list: readonly SessionSummary[], crossProject: boolean): SessionMentionItem[] =>
     list
       .map((item) => ({ item, score: scoreCandidate(item) }))
@@ -176,7 +185,10 @@ export function rankSessionMentions(params: {
           : null
       }))
 
-  const inProject = rankList(projectSessions, false).slice(0, FILTERED_MENTION_LIMIT)
+  const inProject = rankList(projectSessions, global).slice(0, FILTERED_MENTION_LIMIT)
+  if (global) {
+    return { items: inProject, totalInProject: combined.length, hiddenArchivedCount: 0 }
+  }
   if (inProject.length >= CROSS_PROJECT_FALLBACK_THRESHOLD) {
     return { items: inProject, totalInProject: projectSessions.length, hiddenArchivedCount: 0 }
   }

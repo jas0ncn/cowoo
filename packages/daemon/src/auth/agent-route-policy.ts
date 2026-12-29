@@ -130,6 +130,18 @@ export function evaluateAgentRouteAccess(
   ctx: AgentPolicyEvalContext
 ): { readonly allowed: true } | { readonly allowed: false; readonly error: string } {
   const { wooAction, memoryAccess } = policy
+  if (
+    ctx.isWooSession &&
+    (policy.capabilityId === 'session.read' || policy.capabilityId === 'session.search')
+  ) {
+    return ctx.wooRole === 'owner' &&
+      ctx.hasAuthorizedSessions &&
+      !ctx.isRemoteOrigin &&
+      !ctx.isCollaborator &&
+      !ctx.nativeGroupBotId
+      ? { allowed: true }
+      : { allowed: false, error: 'Session access requires a local Woo owner turn with references.' }
+  }
   if (memoryAccess) {
     const owner = ctx.isWooSession && ctx.wooRole === 'owner'
     if (

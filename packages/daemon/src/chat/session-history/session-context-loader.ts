@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import {
+  WOO_THREAD_ID,
   formatSessionRefKey,
   MAX_SESSION_MENTIONS_PER_MESSAGE,
   mentionName,
@@ -185,6 +186,8 @@ export class SessionContextService {
     if (mentions.length === 0) return ''
     const blocks: string[] = []
     for (const mention of mentions.slice(0, MAX_SESSION_MENTIONS_PER_MESSAGE)) {
+      // A Woo prompt can also contain quoted text that the owner did not reference.
+      if (threadId === WOO_THREAD_ID && !this.hasReference(threadId, mention.sessionKey)) continue
       const page = await this.indexService.readTranscript(
         mention.ref.source,
         mention.ref.sessionId,
@@ -201,11 +204,22 @@ export class SessionContextService {
   }
 
   hasAuthorizedSessionsForThread(threadId: string): boolean {
-    if (this.settingsStore.get().accessPolicy === 'project_search') return true
+    if (threadId !== WOO_THREAD_ID && this.settingsStore.get().accessPolicy === 'project_search')
+      return true
     const row = this.db
       .prepare('SELECT 1 FROM thread_referenced_sessions WHERE thread_id = ? LIMIT 1')
       .get(threadId)
-    return Boolean(row) || this.handoff.hasHandoffForThread(threadId)
+    return (
+      Boolean(row) || (threadId !== WOO_THREAD_ID && this.handoff.hasHandoffForThread(threadId))
+    )
+  }
+
+  private hasReference(threadId: string, sessionKey: string): boolean {
+    return Boolean(
+      this.db
+        .prepare('SELECT 1 FROM thread_referenced_sessions WHERE thread_id = ? AND session_key = ?')
+        .get(threadId, sessionKey)
+    )
   }
 
   private async isSessionAuthorized(
@@ -216,10 +230,8 @@ export class SessionContextService {
     const selfKey = formatSessionRefKey({ source: 'cowoo', sessionId: caller.threadId })
     if (sessionKey === selfKey) return false
 
-    const whitelisted = this.db
-      .prepare('SELECT 1 FROM thread_referenced_sessions WHERE thread_id = ? AND session_key = ?')
-      .get(caller.threadId, sessionKey)
-    if (whitelisted) return true
+    if (this.hasReference(caller.threadId, sessionKey)) return true
+    if (caller.threadId === WOO_THREAD_ID) return false
 
     if (this.settingsStore.get().accessPolicy === 'project_search') {
       return this.indexService.isSessionAccessibleForProjectSearch(
@@ -241,7 +253,7 @@ export class SessionContextService {
       readonly include_tool_output?: boolean
     }
   ): Promise<{ readonly ok: boolean; readonly text: string }> {
-    if (input.session_ref.startsWith('handoff:')) {
+    if (caller.threadId !== WOO_THREAD_ID && input.session_ref.startsWith('handoff:')) {
       return this.handoff.executeRead(caller, input)
     }
     const ref = parseSessionRefKey(input.session_ref)
@@ -262,15 +274,16 @@ export class SessionContextService {
       }
     }
 
+    const limit = Math.max(1, Math.min(input.limit ?? 12, 40))
+    const startIndex = Math.max(0, (input.start_turn ?? 1) - 1)
     const page = await this.indexService.readTranscript(ref.source, ref.sessionId, {
-      limit: 200,
+      ...(input.mode === 'range' ? { beforeTurn: startIndex + limit, limit } : { limit: 200 }),
       includeToolOutput: input.include_tool_output ?? false
     })
     if (!page) {
       return { ok: false, text: `Session "${input.session_ref}" is no longer available on disk.` }
     }
 
-    const limit = Math.max(1, Math.min(input.limit ?? 12, 40))
     if (input.mode === 'outline') {
       const outline = page.turns
         .map((t) => {
@@ -286,8 +299,9 @@ export class SessionContextService {
 
     let selected: SessionTurn[]
     if (input.mode === 'range') {
-      const startIndex = Math.max(0, (input.start_turn ?? 1) - 1)
-      selected = page.turns.slice(startIndex, startIndex + limit)
+      selected = page.turns.filter(
+        (turn) => turn.index >= startIndex && turn.index < startIndex + limit
+      )
     } else {
       selected = page.turns.slice(-limit)
     }
@@ -302,7 +316,7 @@ export class SessionContextService {
     caller: SessionContextCaller,
     input: { readonly session_ref: string; readonly query: string; readonly limit?: number }
   ): Promise<{ readonly ok: boolean; readonly text: string }> {
-    if (input.session_ref.startsWith('handoff:')) {
+    if (caller.threadId !== WOO_THREAD_ID && input.session_ref.startsWith('handoff:')) {
       return this.handoff.executeSearch(caller, input)
     }
     const ref = parseSessionRefKey(input.session_ref)

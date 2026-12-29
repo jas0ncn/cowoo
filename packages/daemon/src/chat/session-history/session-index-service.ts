@@ -239,7 +239,7 @@ export class SessionIndexService implements UnifiedSessionReader {
   }
 
   async searchSessionMentions(
-    projectId: string,
+    projectId: string | null,
     options: { readonly query?: string; readonly threadId?: string | null } = {}
   ): Promise<SessionMentionsResponse> {
     const rawQuery = (options.query ?? '').trim().toLowerCase()
@@ -253,7 +253,9 @@ export class SessionIndexService implements UnifiedSessionReader {
       Promise.resolve(this.internalProvider.listSummaries())
     ])
     const externalMapped = externalAll.map((entry) =>
-      entry.matchedProjectIds.includes(projectId) ? { ...entry.summary, projectId } : entry.summary
+      projectId && entry.matchedProjectIds.includes(projectId)
+        ? { ...entry.summary, projectId }
+        : entry.summary
     )
     const combined = [...internalAll, ...externalMapped].filter(
       (item) => item.sessionKey !== selfKey

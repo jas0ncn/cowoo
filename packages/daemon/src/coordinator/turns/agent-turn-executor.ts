@@ -104,8 +104,10 @@ export async function runStreamingAgentTurn(context: {
     if (agent.engine === 'pi' && !baseInput.resumeHandle) {
       await confirmLegacyPiSession(deps, params, interactionRegistry, abortController.signal)
     }
+    const allowSessionContext =
+      !woo || (!params.origin && !params.memoryTask && !params.wooInternalReport)
     const enrichedInput =
-      !woo && deps.sessionContextService && !params.origin?.nativeGroupBotId
+      allowSessionContext && deps.sessionContextService && !params.origin?.nativeGroupBotId
         ? await enrichTurnInputWithSessionContext(deps, thread.id, params.prompt, baseInput)
         : baseInput
     if (enrichedInput.resumeHandle) {
