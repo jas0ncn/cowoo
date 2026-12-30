@@ -309,6 +309,12 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
       expect((await api('/api/projects/current/threads', 'GET', memberToken)).status).toBe(200)
 
       // 3b. Read-only project.subdirs allows `current` and filtering for agent_turn, blocks cross-project & hidden Feishu groups.
+      for (const path of [
+        '/api/projects/current/local-workspace/resolve',
+        '/api/projects/resolve-folder-drop'
+      ]) {
+        expect((await api(path, 'POST', memberToken)).status).toBe(403)
+      }
       const subdirsRes = await api('/api/projects/current/subdirectories?q=web', 'GET', memberToken)
       expect(subdirsRes.status).toBe(200)
       const subdirsPayload = (await subdirsRes.json()) as {

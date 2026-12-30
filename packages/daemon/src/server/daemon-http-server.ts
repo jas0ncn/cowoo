@@ -153,11 +153,12 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     onTurnFinished: (threadId, messageId, status): void =>
       woo.privateInquiries.turnFinished(threadId, messageId, status)
   })
+  const wooSettingsStore = await WooSettingsStore.open(paths)
   const woo = await createDaemonWooRuntime({
     observations: memory.observations,
     ...sharedRuntimeDeps,
     userProfile: memory.userProfile,
-    wooSettingsStore: await WooSettingsStore.open(paths),
+    wooSettingsStore,
     runner: turnRunner,
     sessionContextService,
     getConnectorManager: () => connectors?.connectorManager ?? null
@@ -202,17 +203,13 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
   )
   growth.registerProjectHooks(app)
   const { getEngineProbes, modelCatalogSync } = setupDaemonSettingsRoutes({
+    getProjectDirectory: () => wooSettingsStore.get().projectDirectory,
+    ...sharedRuntimeDeps,
     app,
-    repository,
-    engineSettingsStore,
-    engineQuotaService,
     engineInstaller,
     engineOperations,
     engineAuthentication,
-    paths,
-    broadcast,
-    hasActiveClients: () => clients.size > 0,
-    log: options.log
+    hasActiveClients: () => clients.size > 0
   })
   woo.registerRoutes(app)
   registerBrowserRoutes(app, browserStore, browserBridge)

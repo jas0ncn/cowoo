@@ -9,7 +9,6 @@ import {
   EngineOrderInputSchema,
   EngineQuotaRefreshInputSchema,
   type EngineVersionUpdatesResponse,
-  InspectPathsInputSchema,
   StartEngineOperationSchema,
   UpdateEngineCliSettingsInputSchema,
   UpdateProjectInputSchema
@@ -33,7 +32,7 @@ import { checkManagedEngineUpdates } from '../engines/managed-engine-updates.js'
 import { adoptLegacyEngineInstallations } from '../engines/adopt-legacy-engine-installations.js'
 import { EngineUpdateTargets } from '../engines/engine-update-targets.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
-import { inspectRepoPaths } from '../workspace/workspace-provisioner.js'
+import { registerProjectFolderRoutes } from './project-folder-routes.js'
 import { readJsonBody } from './daemon-route-helpers.js'
 import { registerEngineAuthenticationRoutes } from './engine-authentication-routes.js'
 import { registerEngineModelRoutes } from './engine-models-routes.js'
@@ -54,7 +53,8 @@ export function registerProjectAndSettingsRoutes(
   engineInstaller?: EngineInstaller,
   engineOperations?: EngineOperations,
   engineAuthentication = new EngineAuthentication(),
-  modelCatalogService?: EngineModelSyncService
+  modelCatalogService?: EngineModelSyncService,
+  getProjectDirectory?: () => string
 ): () => ReturnType<typeof probeInstalledEngines> {
   type Probes = Awaited<ReturnType<typeof probeInstalledEngines>>
   const updateTargets = new EngineUpdateTargets(engineSettingsStore, engineInstaller)
@@ -124,20 +124,7 @@ export function registerProjectAndSettingsRoutes(
     }
   }
 
-  app.post('/api/projects/inspect-paths', async (c) => {
-    const body = await readJsonBody(c)
-    if (!body.ok) return body.response
-    const parsed = InspectPathsInputSchema.safeParse(body.data)
-    if (!parsed.success) {
-      return c.json({ error: parsed.error.flatten() }, 400)
-    }
-    try {
-      return c.json({ repos: inspectRepoPaths(parsed.data.paths) })
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400)
-    }
-  })
-
+  registerProjectFolderRoutes(app, repository, getProjectDirectory)
   app.patch('/api/projects/:projectId', async (c) => {
     const body = await readJsonBody(c)
     if (!body.ok) return body.response

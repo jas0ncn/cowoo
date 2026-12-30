@@ -16,6 +16,7 @@ import type { DaemonLogWriter } from './daemon-log.js'
 import { registerProjectAndSettingsRoutes } from './daemon-settings-routes.js'
 
 export function setupDaemonSettingsRoutes(options: {
+  getProjectDirectory: () => string
   readonly app: Hono
   readonly repository: ProjectRepository
   readonly engineSettingsStore: EngineSettingsStore
@@ -47,7 +48,8 @@ export function setupDaemonSettingsRoutes(options: {
     options.engineInstaller,
     options.engineOperations,
     options.engineAuthentication,
-    modelCatalogSync.service
+    modelCatalogSync.service,
+    options.getProjectDirectory
   )
   modelCatalogSync.setProbes(async () => probeSummaries(await getEngineProbes()))
   modelCatalogSync.service.start()

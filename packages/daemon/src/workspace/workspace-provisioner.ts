@@ -1,4 +1,4 @@
-import { opendir } from 'node:fs/promises'
+import { opendir, stat, access, constants } from 'node:fs/promises'
 import { existsSync, mkdirSync, opendirSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import type { ProjectRepo, WorkspaceMode } from '@cowoo/shared'
@@ -15,6 +15,38 @@ import {
   workspaceMountNameKey
 } from './workspace-mount.js'
 
+function repoName(absPath: string, usedNames: Set<string>) {
+  const baseName = basename(absPath) || 'root'
+  let uniqueName = baseName
+  let suffix = 2
+  while (usedNames.has(workspaceMountNameKey(uniqueName))) {
+    uniqueName = `${baseName}-${suffix}`
+    suffix += 1
+  }
+  usedNames.add(workspaceMountNameKey(uniqueName))
+  return uniqueName
+}
+export async function inspectRepoPathsAsync(paths: readonly string[]): Promise<ProjectRepo[]> {
+  const used = new Set<string>()
+  const repos: ProjectRepo[] = []
+  for (const raw of paths) {
+    const path = resolve(raw)
+    if (!(await stat(path)).isDirectory()) throw new Error('Expected a directory')
+    await access(
+      path,
+      process.platform === 'win32' ? constants.R_OK : constants.R_OK | constants.X_OK
+    )
+    repos.push({
+      path,
+      name: repoName(path, used),
+      isGit: await stat(join(path, '.git')).then(
+        () => true,
+        () => false
+      )
+    })
+  }
+  return repos
+}
 export function inspectRepoPaths(repoPaths: readonly string[]): ProjectRepo[] {
   const usedNames = new Set<string>()
   return repoPaths.map((rawPath) => {
@@ -22,16 +54,8 @@ export function inspectRepoPaths(repoPaths: readonly string[]): ProjectRepo[] {
     if (!existsSync(absPath) || !statSync(absPath).isDirectory()) {
       throw new Error(`Repository folder does not exist: ${absPath}`)
     }
-    const baseName = basename(absPath) || 'root'
-    let uniqueName = baseName
-    let suffix = 2
-    while (usedNames.has(workspaceMountNameKey(uniqueName))) {
-      uniqueName = `${baseName}-${suffix}`
-      suffix += 1
-    }
-    usedNames.add(workspaceMountNameKey(uniqueName))
     return {
-      name: uniqueName,
+      name: repoName(absPath, usedNames),
       path: absPath,
       isGit: existsSync(join(absPath, '.git'))
     }

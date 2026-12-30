@@ -11,7 +11,7 @@ import {
   removeStaleWorkspaceMounts
 } from './workspace-mount.js'
 
-const IGNORED_SUBDIRS = new Set([
+export const IGNORED_SUBDIRS = new Set([
   '.git',
   'node_modules',
   'dist',

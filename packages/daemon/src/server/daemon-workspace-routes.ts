@@ -1,8 +1,13 @@
+import {
+  resolveProjectFolderByPath,
+  resolveProjectFolderByFingerprint
+} from '../workspace/folder-fingerprint-matcher.js'
 import { registerAgentMemoryRoutes } from './daemon-agent-memory-routes.js'
 import type { MemoryRuntime } from './daemon-memory-runtime.js'
 import { registerMemoryRoutes } from './daemon-memory-routes.js'
 import type { ThreadArtifactService } from '../workspace/artifacts/thread-artifact-service.js'
 import {
+  ResolveLocalWorkspaceFolderInputSchema,
   CreateProjectAgentInputSchema,
   ReorderProjectAgentsInputSchema,
   SetAgentArchivedInputSchema,
@@ -65,6 +70,23 @@ export function registerWorkspaceRoutes(
     return c.json({ projects: repository.listProjects() })
   })
 
+  app.post('/api/projects/:projectId/local-workspace/resolve', async (c) => {
+    const project = repository.getProjectById(resolveProjectIdParam(c))
+    if (!project) return c.json({ error: 'Project not found' }, 404)
+    const body = await readJsonBody(c)
+    if (!body.ok) return body.response
+    const parsed = ResolveLocalWorkspaceFolderInputSchema.safeParse(body.data)
+    if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400)
+    const root = project.repos[0]?.path
+    if (!root)
+      return c.json({ status: 'error', code: 'no_project_folder', message: 'No linked folder' })
+    const input = parsed.data
+    return c.json(
+      await (input.kind === 'path'
+        ? resolveProjectFolderByPath(root, input.path)
+        : resolveProjectFolderByFingerprint(root, input))
+    )
+  })
   app.get('/api/projects/:projectId/subdirectories', async (c) => {
     const project = repository.getProjectById(resolveProjectIdParam(c))
     if (!project) return c.json({ error: 'Project not found' }, 404)
