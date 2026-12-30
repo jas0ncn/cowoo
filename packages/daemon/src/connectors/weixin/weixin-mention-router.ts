@@ -1,4 +1,6 @@
 import {
+  normalizeAgentNameKey,
+  agentMentionPattern,
   isThreadArchived,
   type Agent,
   type DaemonWsEvent,
@@ -50,26 +52,14 @@ export function findLongestPrefixAgentMatch(
   agents: readonly Agent[]
 ): { readonly agent: Agent; readonly body: string } | null {
   const trimmed = text.trim()
-  if (!trimmed.startsWith('@')) return null
-  const afterAt = trimmed.slice(1)
-  if (!afterAt) return null
-
-  const sorted = agents.toSorted((a, b) => b.name.length - a.name.length)
-  const lowerAfter = afterAt.toLowerCase()
-
-  for (const agent of sorted) {
-    const lowerName = agent.name.toLowerCase()
-    if (!lowerAfter.startsWith(lowerName)) continue
-    const boundary = afterAt[agent.name.length]
-    if (boundary === undefined || /[\s,，:：]/.test(boundary)) {
-      const rest = afterAt
-        .slice(agent.name.length)
-        .replace(/^[\s,，:：]+/, '')
-        .trim()
-      return { agent, body: rest }
-    }
-  }
-  return null
+  const match = agentMentionPattern(agents.map((a) => a.name))?.exec(trimmed)
+  if (!match || match.index !== 0) return null
+  const agent = agents.find(
+    (a) => normalizeAgentNameKey(a.name) === normalizeAgentNameKey(match[1]!)
+  )
+  return agent
+    ? { agent, body: trimmed.slice(match[0].length).replace(/^[\s,，:：、]+/, '') }
+    : null
 }
 
 export function handleWeixinMentionPrefix(

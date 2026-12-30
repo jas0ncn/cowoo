@@ -1,4 +1,5 @@
 import {
+  normalizeAgentNameKey,
   agentPermissionModes,
   WOO_AGENT_ID,
   type Agent,
@@ -49,14 +50,8 @@ export function createManagedAgents(
   const agents: Agent[] = []
   try {
     return withTransaction(db, () => {
-      const names = new Set(
-        listProjectAgents(db, projectId, true).map((agent) => agent.name.toLowerCase())
-      )
       for (const definition of definitions) {
-        const name = definition.name.toLowerCase()
-        if (names.has(name))
-          throw new Error(`An agent named "${definition.name}" already exists in this project.`)
-        names.add(name)
+        requireUniqueName(db, projectId, definition.name)
         const agent = insertAgent(
           db,
           {
@@ -79,6 +74,23 @@ export function createManagedAgents(
     for (const agent of agents)
       rmSync(join(projectAgentsDir(paths, projectId), agent.id), { recursive: true, force: true })
     throw error
+  }
+}
+
+export class AgentNameConflictError extends Error {}
+export function requireUniqueName(
+  db: DatabaseSync,
+  projectId: string,
+  name: string,
+  exceptId?: string
+) {
+  const key = normalizeAgentNameKey(name)
+  if (
+    listProjectAgents(db, projectId, true).some(
+      (agent) => agent.id !== exceptId && normalizeAgentNameKey(agent.name) === key
+    )
+  ) {
+    throw new AgentNameConflictError(`An agent named "${name}" already exists in this project.`)
   }
 }
 
@@ -149,6 +161,8 @@ export function updateStoredAgentConfig(
   patch: UpdateAgentInput,
   engineSettingsStore?: EngineSettingsStore
 ): void {
+  if (existing.projectId && patch.name && patch.name !== existing.name)
+    requireUniqueName(db, existing.projectId, patch.name, existing.id)
   const nextEngine = patch.engine ?? existing.engine
   const mode =
     patch.permissionMode === undefined

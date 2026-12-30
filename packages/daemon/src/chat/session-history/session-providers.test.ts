@@ -99,6 +99,16 @@ describe('safe-jsonl-reader and text sanitization', () => {
     expect(turns.last?.truncated).toBe(true)
   })
 
+  it('renders mentions before clipping session titles and previews while preserving code', () => {
+    const text = '请 <mention>@产品经理</mention> 看一下 <mention>@Lead<mention>'
+    const expected = '请 @产品经理 看一下 @Lead'
+    expect(deriveSessionTitle(text, '', 1)).toBe(expected)
+    expect(deriveSessionTitle('New thread', text, 1)).toBe(expected)
+    expect(sanitizeSessionText('<user_message>' + text + '</user_message>').text).toBe(expected)
+    const code = '`<mention>@Example</mention>`'
+    expect(sanitizeSessionText(code).text).toBe(code)
+  })
+
   it('strips hidden routing wrappers, base64 blobs, and derives clean fallback titles', () => {
     const cleaned = sanitizeSessionText(
       '<USER_REQUEST><botmux_routing>secret</botmux_routing><user_message>Refactor auth lock</user_message></USER_REQUEST>'

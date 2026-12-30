@@ -1,3 +1,4 @@
+import { displayStructuredAgentMentions } from '@cowoo/shared'
 import { createReadStream } from 'node:fs'
 import { open, stat } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
@@ -149,6 +150,7 @@ export function sanitizeSessionText(raw: string): {
       cleaned = cleaned.replace(pattern, '')
     }
   }
+  if (cleaned.includes('<mention>')) cleaned = displayStructuredAgentMentions(cleaned)
   cleaned = cleaned.replace(BASE64_DATA_URI_RE, '[embedded binary omitted]')
   cleaned = cleaned.replace(/\n{3,}/g, '\n\n').trim()
   if (cleaned.length > MAX_TURN_CONTENT_CHARS) {

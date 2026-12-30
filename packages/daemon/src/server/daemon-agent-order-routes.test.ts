@@ -102,6 +102,16 @@ describe('daemon agent order routes', () => {
       expect(uiRes.status).toBe(201)
       const { agent: ui } = (await uiRes.json()) as { agent: { id: string } }
 
+      const duplicate = await request(`/api/projects/${projA.project.id}/agents`, {
+        method: 'POST',
+        body: JSON.stringify({ name: 'developer', engine: 'claude' })
+      })
+      expect(duplicate.status).toBe(400)
+      const rename = await request(`/api/agents/${ui.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: 'DEVELOPER' })
+      })
+      expect(rename.status).toBe(400)
       // Requires Bearer auth.
       const unauth = await fetch(`${base}/api/projects/${projA.project.id}/agents/order`, {
         method: 'PUT',

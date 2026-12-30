@@ -26,7 +26,11 @@ import type { AgentGrowthStore } from '../agents/agent-growth-store.js'
 import type { AgentMemoryStore } from '../agents/agent-memory-store.js'
 import type { ThreadTurnRunner } from '../coordinator/turns/thread-turn-runner.js'
 import { projectFamiliarizationPrompt } from '../agents/project-manager.js'
-import { createManagedAgents } from '../agents/project-agent-store.js'
+import {
+  requireUniqueName,
+  AgentNameConflictError,
+  createManagedAgents
+} from '../agents/project-agent-store.js'
 import { COWOO_MCP_TOOL_NAMES } from '../mcp/cowoo-mcp-contract.js'
 import { executeCowooMcpTool } from '../mcp/cowoo-mcp-tool-executor.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
@@ -188,6 +192,7 @@ export function registerWorkspaceRoutes(
     try {
       const projectId = resolveProjectIdParam(c)
       const { welcomeMessage, ...fields } = parsed.data
+      requireUniqueName(deps.db, projectId, fields.name)
       const input = { ...fields, scope: 'project' as const, projectId }
       const result = welcomeMessage
         ? repository.createAgentWithWelcome(projectId, input, welcomeMessage)
@@ -248,6 +253,7 @@ export function registerWorkspaceRoutes(
       broadcast({ kind: 'agent_updated', agent: updated })
       return c.json({ agent: updated })
     } catch (error) {
+      if (error instanceof AgentNameConflictError) return c.json({ error: error.message }, 400)
       if (error instanceof UnsupportedReasoningError) return c.json({ error: error.message }, 400)
       throw error
     }

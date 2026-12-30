@@ -4,6 +4,8 @@ import {
   type NormalizedInboundMessage
 } from '@cowoo/connector'
 import {
+  normalizeAgentNameKey,
+  agentMentionPattern,
   displayStructuredAgentMentions,
   formatStructuredAgentMention,
   type Agent
@@ -48,7 +50,7 @@ export function buildConnectorBotLookup(
   for (const bot of allBots) {
     if (bot.externalAppId) byAppId.set(bot.externalAppId, bot)
     if (bot.botOpenId) byOpenId.set(bot.botOpenId, bot)
-    const lowerName = bot.botName?.trim().toLowerCase()
+    const lowerName = normalizeAgentNameKey(bot.botName?.trim() ?? '')
     if (lowerName) {
       uniqueByLowerName.set(lowerName, uniqueByLowerName.has(lowerName) ? null : bot)
     }
@@ -69,7 +71,7 @@ export function resolveConnectorMentionBot(
     if (byOpen) return byOpen
   }
   if (mention.mentionedType === 'bot' && mention.name?.trim()) {
-    return lookup.uniqueByLowerName.get(mention.name.trim().toLowerCase()) ?? null
+    return lookup.uniqueByLowerName.get(normalizeAgentNameKey(mention.name.trim())) ?? null
   }
   return null
 }
@@ -146,7 +148,9 @@ export function resolveMentionedAgents(input: {
   readonly lookupAgentById: (agentId: string) => Agent | null
 }): MentionResolutionResult {
   const activeById = new Map(input.projectAgents.map((a) => [a.id, a]))
-  const activeByLowerName = new Map(input.projectAgents.map((a) => [a.name.toLowerCase(), a]))
+  const activeByLowerName = new Map(
+    input.projectAgents.map((a) => [normalizeAgentNameKey(a.name), a])
+  )
   const lookup = buildConnectorBotLookup(input.allBots)
 
   const matched = new Map<string, Agent>()
@@ -156,7 +160,7 @@ export function resolveMentionedAgents(input: {
     const bot = resolveConnectorMentionBot(mention, lookup)
     if (bot?.scope === 'global') {
       for (const name of [mention.name, bot.botName]) {
-        if (name) globalBotMentionNames.add(name.trim().toLowerCase())
+        if (name) globalBotMentionNames.add(normalizeAgentNameKey(name.trim()))
       }
       continue
     }
@@ -186,21 +190,19 @@ export function resolveMentionedAgents(input: {
     }
 
     if (mention.name) {
-      const byName = activeByLowerName.get(mention.name.trim().toLowerCase())
+      const byName = activeByLowerName.get(normalizeAgentNameKey(mention.name.trim()))
       if (byName) matched.set(byName.id, byName)
     }
   }
 
   // Match typed aliases before Feishu placeholders are replaced with display names.
-  for (const agent of input.projectAgents) {
-    if (globalBotMentionNames.has(agent.name.toLowerCase())) continue
-    const escaped = agent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const pattern = new RegExp(`(^|\\s)@${escaped}(?=$|[\\s,.:;!?])`, 'i')
-    if (pattern.test(input.message.rawText)) {
-      matched.set(agent.id, agent)
+  const pattern = agentMentionPattern(input.projectAgents.map((a) => a.name))
+  if (pattern)
+    for (const match of input.message.rawText.matchAll(pattern)) {
+      const key = normalizeAgentNameKey(match[1]!)
+      const agent = activeByLowerName.get(key)
+      if (agent && !globalBotMentionNames.has(key)) matched.set(agent.id, agent)
     }
-  }
-
   return { targetAgents: [...matched.values()] }
 }
 

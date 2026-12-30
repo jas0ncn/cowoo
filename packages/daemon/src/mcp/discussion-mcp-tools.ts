@@ -1,3 +1,4 @@
+import { normalizeAgentNameKey } from '@cowoo/shared'
 import { z } from 'zod'
 import type { Agent, DiscussionMessage, ThreadDiscussion } from '@cowoo/shared'
 import {
@@ -103,8 +104,8 @@ function resolveAgentByName(
 ): Pick<Agent, 'id' | 'name'> | null {
   const exact = roster.find((agent) => agent.name === name)
   if (exact) return exact
-  const lower = name.toLowerCase()
-  const matches = roster.filter((agent) => agent.name.toLowerCase() === lower)
+  const lower = normalizeAgentNameKey(name)
+  const matches = roster.filter((agent) => normalizeAgentNameKey(agent.name) === lower)
   return matches.length === 1 ? matches[0]! : null
 }
 

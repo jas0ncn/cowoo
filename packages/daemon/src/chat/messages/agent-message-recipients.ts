@@ -1,4 +1,4 @@
-import { messageAgentMentions, type Agent } from '@cowoo/shared'
+import { normalizeAgentNameKey, messageAgentMentions, type Agent } from '@cowoo/shared'
 
 export function resolveHumanMessageRecipients<T extends Pick<Agent, 'id' | 'name'>>(
   text: string,
@@ -29,7 +29,9 @@ function resolveRecipient<T extends Pick<Agent, 'id' | 'name'>>(
   name: string,
   roster: readonly T[]
 ): T {
-  const matches = roster.filter((agent) => agent.name.toLowerCase() === name.toLowerCase())
+  const matches = roster.filter(
+    (agent) => normalizeAgentNameKey(agent.name) === normalizeAgentNameKey(name)
+  )
   if (matches.length !== 1) throw new Error(`Select an available, unambiguous agent for @${name}.`)
   return matches[0]!
 }
