@@ -74,7 +74,7 @@ export function useAgentProfile(projectId: string, agentId: string | undefined, 
     try {
       const workspace = useWorkspaceStore.getState()
       const fields = {
-        name: state.name.trim(),
+        name: state.name.trim().normalize('NFC'),
         avatar: avatarForSave(state.avatar, baseline.current?.agent),
         engine: selectedEngine,
         model: state.model,

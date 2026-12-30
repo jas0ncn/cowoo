@@ -25,7 +25,9 @@ export function AgentProfileHeader({
   const hint = t('agent.projectLeadHint', 'What is a Project Lead?')
   return (
     <header className="flex shrink-0 items-center justify-between gap-3 px-4 py-2.5">
-      <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
+      <h2 title={title} className="min-w-0 truncate text-sm font-semibold">
+        {title}
+      </h2>
       <div className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           {t('agent.projectManager', 'Project Lead')}

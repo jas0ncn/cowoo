@@ -1076,7 +1076,7 @@
     "viewDirectHistory": "查看私聊",
     "noDirectHistory": "此智能体没有私聊记录。",
     "historyLoadError": "无法加载私聊记录。",
-    "nameFormat": "名称限 1–40 个字符，可使用英文字母、数字、空格、短横线和下划线。",
+    "nameFormat": "名称限 1–40 个字符，支持中英文及其他语言文字、数字、空格、短横线和下划线，不支持 @、<、> 等符号。",
     "profileDocuments": "智能体文档",
     "scopeUnset": "尚未设置职责。",
     "configure": "配置",

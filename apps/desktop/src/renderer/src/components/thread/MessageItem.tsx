@@ -1,5 +1,5 @@
 import { MessagePlans, useDeliveredReminder } from '@/components/woo/planner/MessagePlans'
-import { WOO_THREAD_ID } from '@cowoo/shared'
+import { normalizeAgentNameKey, WOO_THREAD_ID } from '@cowoo/shared'
 import { MessageArtifactCards } from './MessageArtifactCards'
 import { WOO_AGENT_ID, structuredAgentMentions, type Agent, type Message } from '@cowoo/shared'
 import { memo } from 'react'
@@ -140,7 +140,8 @@ export const MessageItem = memo(function MessageItem({
               handoff.sourceMessageId === message.id &&
               handoff.status === 'pending_confirm' &&
               !structuredAgentMentions(message.content).some(
-                ({ name }) => agentsByLowerName.get(name.toLowerCase())?.id === handoff.toAgentId
+                ({ name }) =>
+                  agentsByLowerName.get(normalizeAgentNameKey(name))?.id === handoff.toAgentId
               )
           )
           .map((handoff) => (

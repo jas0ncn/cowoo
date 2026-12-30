@@ -41,7 +41,7 @@ export interface ComposerKeyHandlerParams {
 
 export function handleComposerKeyDown(params: ComposerKeyHandlerParams): void {
   const { event, pickerOpen, options, clampedIndex } = params
-  if (event.nativeEvent.isComposing) return
+  if (event.nativeEvent.isComposing || event.keyCode === 229) return
   if (
     !pickerOpen &&
     params.editor &&

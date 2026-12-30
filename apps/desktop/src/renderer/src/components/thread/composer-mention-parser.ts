@@ -1,4 +1,5 @@
 import {
+  normalizeAgentNameKey,
   messageAgentMentions,
   formatStructuredAgentMention,
   maskMarkdownCode,
@@ -24,18 +25,19 @@ export function detectActiveMentionQuery(
   const beforeCaret = maskMarkdownCode(text).slice(0, safeCaret)
   const currentLine = beforeCaret.slice(beforeCaret.lastIndexOf('\n') + 1)
   if ((currentLine.match(/(?<!\\)`/g)?.length ?? 0) % 2 === 1) return null
-  const match = beforeCaret.match(/(?:^|[\s(\uff08])@([^@<>\n\r\t[\]]*)$/)
+  const match = beforeCaret.match(/(?<![A-Za-z0-9._+\-@])@([^@<>\n\r\t[\]]*)$/)
   if (!match) {
     return null
   }
   const rawQuery = match[1] ?? ''
   const query = rawQuery.trimEnd()
-  const lower = query.toLowerCase()
-  if (query !== rawQuery && !agents.some(({ name }) => name.toLowerCase() === lower)) return null
+  const lower = normalizeAgentNameKey(query)
+  if (query !== rawQuery && !agents.some(({ name }) => normalizeAgentNameKey(name) === lower))
+    return null
   if (
     query.includes(' ') &&
-    agents.some((a) => lower.startsWith(a.name.toLowerCase() + ' ')) &&
-    !agents.some((a) => a.name.toLowerCase().startsWith(lower))
+    agents.some((a) => lower.startsWith(normalizeAgentNameKey(a.name) + ' ')) &&
+    !agents.some((a) => normalizeAgentNameKey(a.name).startsWith(lower))
   )
     return null
   const atIndex = safeCaret - rawQuery.length - 1
@@ -51,7 +53,9 @@ export function findMentionedAgents(text: string, agents: readonly Agent[]): Age
     text,
     agents.map((agent) => agent.name)
   )) {
-    const agent = agents.find((item) => item.name.toLowerCase() === name.toLowerCase())
+    const agent = agents.find(
+      (item) => normalizeAgentNameKey(item.name) === normalizeAgentNameKey(name)
+    )
     if (agent) mentioned.add(agent)
   }
   return [...mentioned]
@@ -73,7 +77,8 @@ export function insertMentionToken(
 ): { readonly nextText: string; readonly nextCaret: number } {
   const prefix = text.slice(0, range.start)
   const suffix = text.slice(range.end)
-  const needsLeadingSpace = prefix.length > 0 && !/[\s(\uff08]$/.test(prefix)
+  const needsLeadingSpace =
+    prefix.length > 0 && !/[\s(\uff08，。、：；！？「『“‘【《]$/.test(prefix)
   const needsTrailingSpace = suffix.length === 0 || !/^\s/.test(suffix)
   const insertion = `${needsLeadingSpace ? ' ' : ''}${token}${needsTrailingSpace ? ' ' : ''}`
   const nextText = `${prefix}${insertion}${suffix}`
@@ -92,7 +97,12 @@ export function stripLeadingAgentMentions(text: string, agents: readonly Agent[]
     agents.map(({ name }) => name)
   )) {
     if (text.slice(end, mention.index).trim()) break
-    if (!agents.some((agent) => agent.name.toLowerCase() === mention.name.toLowerCase())) break
+    if (
+      !agents.some(
+        (agent) => normalizeAgentNameKey(agent.name) === normalizeAgentNameKey(mention.name)
+      )
+    )
+      break
     end = mention.index + mention.length
   }
   return text.slice(end).trim()

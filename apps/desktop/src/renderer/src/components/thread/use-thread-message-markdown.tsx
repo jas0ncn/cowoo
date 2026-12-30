@@ -1,5 +1,6 @@
 import {
   mentionName,
+  normalizeAgentNameKey,
   parseThreadLink,
   structuredAgentMentions,
   type Agent,
@@ -116,7 +117,7 @@ export function useThreadMessageMarkdown(
           }
           return (
             <PublishedMention
-              agent={agentsByLowerName.get(name.toLowerCase())}
+              agent={agentsByLowerName.get(normalizeAgentNameKey(name))}
               name={name}
               threadId={message.threadId}
               messageId={decodeURIComponent(mention[1]!)}

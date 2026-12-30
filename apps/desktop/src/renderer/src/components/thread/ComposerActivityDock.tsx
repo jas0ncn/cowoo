@@ -1,4 +1,4 @@
-import { agentMentionPattern } from '@cowoo/shared'
+import { messageAgentLookup } from './message-agent-lookup'
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -41,15 +41,7 @@ export const ComposerActivityDock = memo(function ComposerActivityDock({
     )
   )
   const agents = useWorkspaceStore((s) => s.agentsByProject[projectId] ?? EMPTY_AGENTS)
-  const agentLookup = useMemo(() => {
-    const agentsById = new Map(agents.map((agent) => [agent.id, agent]))
-    const agentsByLowerName = new Map(agents.map((agent) => [agent.name.toLowerCase(), agent]))
-    return {
-      agentsById,
-      agentsByLowerName,
-      mentionPattern: agentMentionPattern(agentsByLowerName.keys())
-    }
-  }, [agents])
+  const agentLookup = useMemo(() => messageAgentLookup(agents), [agents])
   const pendingJump = useComposerDiffRefsStore((s) => s.pendingMessageJump)
 
   useLayoutEffect(() => {

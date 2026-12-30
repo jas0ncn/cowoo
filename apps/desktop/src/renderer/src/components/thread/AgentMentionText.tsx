@@ -1,5 +1,5 @@
 import { AgentAvatar, agentToneClass } from '@/components/avatar/AgentAvatar'
-import { agentMentionPattern, type Agent } from '@cowoo/shared'
+import { normalizeAgentNameKey, agentMentionPattern, type Agent } from '@cowoo/shared'
 import { type ReactNode } from 'react'
 import { AgentContactPopover } from './AgentContactPopover'
 
@@ -36,7 +36,8 @@ export function renderTextWithMentions(
   const parts: ReactNode[] = []
   let end = 0
   for (const match of text.matchAll(pattern)) {
-    const agent = agentsByLowerName.get(match[1]!.toLowerCase())!
+    const agent = agentsByLowerName.get(normalizeAgentNameKey(match[1]!))
+    if (!agent) continue
     parts.push(
       text.slice(end, match.index),
       <AgentMentionLink key={match.index} agent={agent} label={match[0]} />

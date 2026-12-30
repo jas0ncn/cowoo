@@ -1,4 +1,5 @@
 import {
+  normalizeAgentNameKey,
   agentMentionPattern,
   maskMarkdownCode,
   structuredAgentMentions,
@@ -86,7 +87,7 @@ export function buildComposerMentionDecorations(
   workspace: BrowserWorkspace
 ) {
   const pattern = agentMentionPattern(agents.map((a) => a.name))
-  const tones = new Map(agents.map((a) => [a.name.toLowerCase(), agentToneClass(a)]))
+  const tones = new Map(agents.map((a) => [normalizeAgentNameKey(a.name), agentToneClass(a)]))
   const marks = new RangeSetBuilder<Decoration>()
   const replacements: Range<Decoration>[] = []
   for (const { from, to, mention } of workspaceMentions(text)) {
@@ -97,7 +98,7 @@ export function buildComposerMentionDecorations(
   for (const { index, length, name } of structuredAgentMentions(text)) {
     replacements.push(
       Decoration.replace({
-        widget: new AgentMentionWidget(name, tones.get(name.toLowerCase()))
+        widget: new AgentMentionWidget(name, tones.get(normalizeAgentNameKey(name)))
       }).range(index, index + length)
     )
   }
@@ -111,7 +112,7 @@ export function buildComposerMentionDecorations(
   }
   if (pattern) {
     for (const match of maskMarkdownCode(text).matchAll(pattern)) {
-      const tone = tones.get(match[1]!.toLowerCase())
+      const tone = tones.get(normalizeAgentNameKey(match[1]!))
       const className = tone ? `font-semibold ${tone}` : 'font-semibold'
       marks.add(match.index, match.index + match[0].length, Decoration.mark({ class: className }))
     }

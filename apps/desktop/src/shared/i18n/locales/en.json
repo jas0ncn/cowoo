@@ -1076,7 +1076,7 @@
     "viewDirectHistory": "View direct chat",
     "noDirectHistory": "This agent has no direct chat history.",
     "historyLoadError": "Could not load direct chat history.",
-    "nameFormat": "Use 1–40 letters (A–Z), digits, spaces, hyphens or underscores.",
+    "nameFormat": "Use 1–40 characters. Letters in any language, digits, spaces, hyphens and underscores are allowed. Avoid @, < and >.",
     "profileDocuments": "Agent documents",
     "scopeUnset": "No responsibilities set yet.",
     "configure": "Configure",

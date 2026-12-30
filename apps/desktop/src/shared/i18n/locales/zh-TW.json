@@ -1076,7 +1076,7 @@
     "viewDirectHistory": "查看私聊",
     "noDirectHistory": "此代理程式沒有私聊記錄。",
     "historyLoadError": "無法載入私聊記錄。",
-    "nameFormat": "名稱限 1–40 個字元，可使用英文字母、數字、空格、連字號及底線。",
+    "nameFormat": "名稱限 1–40 個字元，支援中英文及其他語言文字、數字、空格、連字號與底線，不支援 @、<、> 等符號。",
     "profileDocuments": "代理程式文件",
     "scopeUnset": "尚未設定職責。",
     "configure": "設定",

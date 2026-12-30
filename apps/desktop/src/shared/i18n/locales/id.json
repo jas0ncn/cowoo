@@ -1076,7 +1076,7 @@
     "viewDirectHistory": "Lihat obrolan langsung",
     "noDirectHistory": "Agen ini tidak memiliki riwayat obrolan langsung.",
     "historyLoadError": "Tidak dapat memuat riwayat obrolan langsung.",
-    "nameFormat": "Gunakan 1–40 karakter berupa huruf (A–Z), angka, spasi, tanda hubung, atau garis bawah.",
+    "nameFormat": "Gunakan 1–40 karakter berupa huruf dalam bahasa apa pun, angka, spasi, tanda hubung, atau garis bawah. Hindari @, < dan >.",
     "profileDocuments": "Dokumen agen",
     "scopeUnset": "Belum ada tanggung jawab yang ditetapkan.",
     "configure": "Atur",

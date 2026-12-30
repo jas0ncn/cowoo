@@ -1,4 +1,5 @@
 import {
+  normalizeAgentNameKey,
   formatBrowserDisplayHost,
   type Agent,
   type SessionMentionItem,
@@ -50,12 +51,17 @@ export function useMentionOptions(
   return useMemo<MentionOptionsResult>(() => {
     const sessionsRes = sessions ?? { items: [], totalInProject: 0, hiddenArchivedCount: 0 }
     const items = matches?.data ?? []
+    const key = normalizeAgentNameKey(query)
     const options: MentionOption[] = (projectId === null ? [] : agents)
       .filter(
-        (a) => a.name.toLowerCase().includes(query) || a.scopeSummary.toLowerCase().includes(query)
+        (a) =>
+          normalizeAgentNameKey(a.name).includes(key) ||
+          a.scopeSummary.toLowerCase().includes(query)
       )
       .toSorted(
-        (a, b) => Number(b.name.toLowerCase() === query) - Number(a.name.toLowerCase() === query)
+        (a, b) =>
+          Number(normalizeAgentNameKey(b.name) === key) -
+          Number(normalizeAgentNameKey(a.name) === key)
       )
       .map((agent) => ({ kind: 'agent', agent }))
 
@@ -94,7 +100,9 @@ export function useMentionOptions(
       }))
       .filter(
         (tab) =>
-          !query || tab.name.toLowerCase().includes(query) || tab.path.toLowerCase().includes(query)
+          !query ||
+          normalizeAgentNameKey(tab.name).includes(query) ||
+          tab.path.toLowerCase().includes(query)
       )
     options.push(...browserTabs)
     const paths = filtering

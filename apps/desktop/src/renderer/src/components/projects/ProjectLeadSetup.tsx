@@ -56,10 +56,11 @@ export function ProjectLeadSetup({
   const [error, setError] = useState('')
   const selectedEngine =
     availableEngines.find((item) => item.engine === engine)?.engine ?? availableEngines[0]?.engine
+  const [composing, setComposing] = useState(false)
   const validName = CreateAgentInputSchema.shape.name.safeParse(name).success
 
   async function finish() {
-    if (saving || !validName || (hasContent && !selectedEngine)) return
+    if (saving || composing || !validName || (hasContent && !selectedEngine)) return
     const workspace = useWorkspaceStore.getState()
     if (!workspace.daemon) return
     setSaving(true)
@@ -67,14 +68,14 @@ export function ProjectLeadSetup({
     try {
       const newEngine =
         selectedEngine && selectedEngine !== manager.engine ? selectedEngine : undefined
-      if (name.trim() !== manager.name || newEngine) {
+      if (name.trim().normalize('NFC') !== manager.name || newEngine) {
         const { agent } = await daemonFetch<{ agent: Agent }>(
           workspace.daemon,
           `/api/agents/${encodeURIComponent(manager.id)}`,
           {
             method: 'PATCH',
             body: JSON.stringify({
-              name: name.trim(),
+              name: name.trim().normalize('NFC'),
               ...(newEngine && { engine: newEngine, model: null })
             })
           }
@@ -144,11 +145,21 @@ export function ProjectLeadSetup({
               <Input
                 id={nameId}
                 value={name}
-                maxLength={40}
+                onCompositionStart={() => setComposing(true)}
+                onCompositionEnd={() => setComposing(false)}
                 onChange={(event) => setName(event.target.value)}
-                aria-invalid={!validName}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === 'Enter' &&
+                    (composing || e.nativeEvent.isComposing || e.keyCode === 229)
+                  )
+                    e.preventDefault()
+                }}
+                aria-invalid={!composing && !validName}
               />
-              {!validName && <p className="text-xs text-destructive">{t('agent.nameFormat')}</p>}
+              {!composing && !validName && (
+                <p className="text-xs text-destructive">{t('agent.nameFormat')}</p>
+              )}
             </FormField>
             <FormField label={t('agent.engineLabel', 'Engine')}>
               <Select
@@ -183,7 +194,10 @@ export function ProjectLeadSetup({
           </Button>
           <Button
             type="submit"
-            disabled={saving || (configuring && (!validName || (hasContent && !selectedEngine)))}
+            disabled={
+              saving ||
+              (configuring && (composing || !validName || (hasContent && !selectedEngine)))
+            }
           >
             {configuring
               ? hasContent

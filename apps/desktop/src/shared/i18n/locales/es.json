@@ -1088,7 +1088,7 @@
     "viewDirectHistory": "Ver chat directo",
     "noDirectHistory": "Este agente no tiene historial de chat directo.",
     "historyLoadError": "No se pudo cargar el historial del chat directo.",
-    "nameFormat": "Usa entre 1 y 40 caracteres: letras de la A a la Z, dígitos, espacios, guiones o guiones bajos.",
+    "nameFormat": "Usa de 1 a 40 caracteres. Se admiten letras de cualquier idioma, números, espacios, guiones y guiones bajos. Evita @, < y >.",
     "profileDocuments": "Documentos del agente",
     "scopeUnset": "Aún no se han asignado responsabilidades.",
     "configure": "Configurar",

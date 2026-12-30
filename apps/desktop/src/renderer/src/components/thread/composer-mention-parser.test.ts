@@ -178,3 +178,15 @@ it('routes messages by plain and structured mentions in body order', () => {
     'ADK-Runtime'
   ])
 })
+
+it('opens in CJK prose but excludes chained at signs and email addresses', () => {
+  for (const text of ['请@产品', '麻烦，@前端']) {
+    const range = detectActiveMentionQuery(text, text.length)!
+    expect(range.start).toBe(text.indexOf('@'))
+    expect(insertMentionToken(text, '@PM', range).nextText).toBe(
+      text.startsWith('请') ? '请 @PM ' : '麻烦，@PM '
+    )
+  }
+  for (const text of ['foo@bar', '@@FE'])
+    expect(detectActiveMentionQuery(text, text.length)).toBeNull()
+})

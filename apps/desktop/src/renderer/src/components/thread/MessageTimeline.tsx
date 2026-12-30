@@ -1,4 +1,5 @@
-import { WOO_THREAD_ID, agentMentionPattern, isThreadArchived, type Agent } from '@cowoo/shared'
+import { messageAgentLookup } from './message-agent-lookup'
+import { WOO_THREAD_ID, isThreadArchived, type Agent } from '@cowoo/shared'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { observeTimelineRect } from './observe-timeline-rect'
 import { Loader2 } from 'lucide-react'
@@ -71,23 +72,14 @@ export function MessageTimeline(props: MessageTimelineProps) {
       )?.title
       if (title) return title
     }
-    if (projectId) {
-      const name = s.projects.find((p) => p.id === projectId)?.name
-      if (name) return name
-    }
-    return t('workspace.welcomeTitle', 'Cowoo Workspace')
+    const name = projectId && s.projects.find((p) => p.id === projectId)?.name
+    return name || t('workspace.welcomeTitle', 'Cowoo Workspace')
   })
 
-  const agentsById = useMemo(() => new Map(agents.map((agent) => [agent.id, agent])), [agents])
-  const agentsByLowerName = useMemo(
-    () => new Map(agents.map((agent) => [agent.name.toLowerCase(), agent])),
+  const { agentsById, agentsByLowerName, mentionPattern } = useMemo(
+    () => messageAgentLookup(agents),
     [agents]
   )
-  const mentionPattern = useMemo(
-    () => agentMentionPattern(agentsByLowerName.keys()),
-    [agentsByLowerName]
-  )
-
   const hasRows = rows.length > 0
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,

@@ -34,9 +34,10 @@ export function AgentProfileForm({
   useEffect(() => onBusyChange(busy), [onBusyChange, busy])
   useEffect(() => onDirtyChange?.(dirty), [onDirtyChange, dirty])
 
+  const [composing, setComposing] = useState(false)
   const validName = CreateAgentInputSchema.shape.name.safeParse(name).success
-  const showNameError = nameTouched && !validName
-  const canSave = ready && !busy && Boolean(selectedEngine)
+  const showNameError = nameTouched && !composing && !validName
+  const canSave = !composing && ready && !busy && Boolean(selectedEngine)
   const error =
     profile.archiveError === 'busy'
       ? t(
@@ -109,13 +110,20 @@ export function AgentProfileForm({
                 <Input
                   id={`${formId}-name`}
                   required
-                  maxLength={40}
+                  onCompositionStart={() => setComposing(true)}
+                  onCompositionEnd={() => setComposing(false)}
                   aria-invalid={showNameError}
                   aria-describedby={showNameError ? `${formId}-name-error` : undefined}
                   className="aria-invalid:border-destructive"
                   onBlur={() => setNameTouched(true)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit()
+                    if (
+                      e.key === 'Enter' &&
+                      !composing &&
+                      e.keyCode !== 229 &&
+                      !e.nativeEvent.isComposing
+                    )
+                      submit()
                   }}
                   value={name}
                   onChange={(e) => profile.setName(e.target.value)}
