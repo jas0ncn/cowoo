@@ -902,7 +902,22 @@
     "reposLabel": "关联的 Git 仓库",
     "addRepos": "添加仓库",
     "emptyWorktreeRepos": "关联 Git 仓库（每个文件夹都必须是 Git 仓库）",
-    "worktreeRequiresGit": "Worktree 模式下每个文件夹都必须是 Git 仓库。"
+    "worktreeRequiresGit": "Worktree 模式下每个文件夹都必须是 Git 仓库。",
+    "dragLocal": "拖入文件夹，或点击选择",
+    "dragGit": "拖入 Git 仓库，或点击选择",
+    "dropLink": "松开以关联此文件夹",
+    "dropReplace": "松开以替换当前文件夹",
+    "dropGit": "松开以添加 Git 仓库",
+    "dragMore": "可继续拖入文件夹添加",
+    "localMultiple": "本地模式一次只能关联一个文件夹。",
+    "already": "所选仓库已在列表中",
+    "duplicates_one": "已跳过 {{count}} 个重复仓库",
+    "duplicates_other": "已跳过 {{count}} 个重复仓库",
+    "nonGit": "工作树模式要求所有文件夹均为 Git 仓库，已忽略 {{names}}。",
+    "ignored_one": "已忽略 {{count}} 个非文件夹项",
+    "ignored_other": "已忽略 {{count}} 个非文件夹项",
+    "completePath": "已识别文件夹「{{name}}」，浏览器无法自动定位完整路径，请粘贴路径或重新选择文件夹。",
+    "manual": "或手动输入文件夹路径"
   },
   "wooPlan": {
     "today": "今日",
@@ -1409,6 +1424,8 @@
     "turnCompletedBatchCount": "{{total}} 条回复"
   },
   "localWorkspace": {
+    "dropSelect": "松开以选择此文件夹",
+    "dropReplace": "松开以更换工作目录",
     "createInProjectRoot": "新建会话",
     "pickProjectFolder": "指定子目录新建",
     "workingFolderLabel": "工作目录",
@@ -1424,7 +1441,17 @@
     "copyPath": "复制路径",
     "openInFinder": "在 Finder 打开",
     "lockedDescription": "此目录在创建会话时确定，不支持修改。如需在其他目录继续，可新建会话并 @ 引用本会话。",
-    "deleteKeepsFolderHint": "不会删除项目内的本地文件夹「{{folder}}」。"
+    "deleteKeepsFolderHint": "不会删除项目内的本地文件夹「{{folder}}」。",
+    "drop": "拖入项目内文件夹，或点击选择",
+    "only": "仅限 {{project}} 目录内",
+    "root": "项目根目录",
+    "again": "重新选择",
+    "unreadable": "无法访问所选文件夹，请确认目录存在且具有读取权限。",
+    "files": "请拖入文件夹，不支持单独的文件。",
+    "single": "每个会话只能选择一个工作目录，请拖入单个文件夹。",
+    "outside": "未在当前项目「{{project}}」内找到该文件夹。",
+    "matches_one": "找到 {{count}} 个同名文件夹，请选择具体路径",
+    "matches_other": "找到 {{count}} 个同名文件夹，请选择具体路径"
   },
   "attachments": {
     "attachFiles": "添加文件",

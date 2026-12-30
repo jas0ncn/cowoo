@@ -902,7 +902,22 @@
     "reposLabel": "關聯的 Git 儲存庫",
     "addRepos": "新增儲存庫",
     "emptyWorktreeRepos": "關聯 Git 儲存庫（每個資料夾都必須是 Git 儲存庫）",
-    "worktreeRequiresGit": "Worktree 模式下每個資料夾都必須是 Git 儲存庫。"
+    "worktreeRequiresGit": "Worktree 模式下每個資料夾都必須是 Git 儲存庫。",
+    "dragLocal": "拖入資料夾，或點擊選擇",
+    "dragGit": "拖入 Git 儲存庫，或點擊選擇",
+    "dropLink": "放開以連結此資料夾",
+    "dropReplace": "放開以取代目前的資料夾",
+    "dropGit": "放開以新增 Git 儲存庫",
+    "dragMore": "可繼續拖入資料夾",
+    "localMultiple": "本機模式一次只能連結一個資料夾。",
+    "already": "所選儲存庫已在清單中",
+    "duplicates_one": "已略過 {{count}} 個重複的儲存庫",
+    "duplicates_other": "已略過 {{count}} 個重複的儲存庫",
+    "nonGit": "工作樹模式需要 Git 儲存庫，已忽略 {{names}}。",
+    "ignored_one": "已忽略 {{count}} 個非資料夾項目",
+    "ignored_other": "已忽略 {{count}} 個非資料夾項目",
+    "completePath": "瀏覽器無法定位「{{name}}」，請貼上路徑或重新選擇資料夾。",
+    "manual": "或手動輸入資料夾路徑"
   },
   "wooPlan": {
     "today": "今日",
@@ -1409,6 +1424,8 @@
     "turnCompletedBatchCount": "{{total}} 則回覆"
   },
   "localWorkspace": {
+    "dropSelect": "放開以選擇此資料夾",
+    "dropReplace": "放開以更換工作目錄",
     "createInProjectRoot": "新建對話",
     "pickProjectFolder": "指定子目錄新建",
     "workingFolderLabel": "工作目錄",
@@ -1424,7 +1441,17 @@
     "copyPath": "複製路徑",
     "openInFinder": "在 Finder 中開啟",
     "lockedDescription": "此目錄於建立對話時確定，不支援修改。若需於其他目錄繼續，請新建對話並 @ 引用本對話。",
-    "deleteKeepsFolderHint": "不會刪除專案內的本機資料夾「{{folder}}」。"
+    "deleteKeepsFolderHint": "不會刪除專案內的本機資料夾「{{folder}}」。",
+    "drop": "拖入專案內的資料夾，或點擊選擇",
+    "only": "僅限 {{project}} 目錄內",
+    "root": "專案根目錄",
+    "again": "重新選擇",
+    "unreadable": "請確認資料夾存在且可讀取。",
+    "files": "請拖入資料夾，不支援個別檔案。",
+    "single": "每個討論串只能選擇一個工作目錄。",
+    "outside": "在專案「{{project}}」內找不到此資料夾。",
+    "matches_one": "找到 {{count}} 個同名資料夾，請選擇路徑",
+    "matches_other": "找到 {{count}} 個同名資料夾，請選擇路徑"
   },
   "attachments": {
     "attachFiles": "附加檔案",

@@ -914,7 +914,24 @@
     "reposLabel": "Repositorios Git vinculados",
     "addRepos": "Añadir repositorios",
     "emptyWorktreeRepos": "Vincula repositorios Git (cada carpeta debe ser un repositorio Git)",
-    "worktreeRequiresGit": "El modo Worktree requiere que cada carpeta sea un repositorio Git."
+    "worktreeRequiresGit": "El modo Worktree requiere que cada carpeta sea un repositorio Git.",
+    "dragLocal": "Arrastra una carpeta o haz clic para elegir",
+    "dragGit": "Arrastra repositorios Git o haz clic para elegir",
+    "dropLink": "Suelta para vincular la carpeta",
+    "dropReplace": "Suelta para reemplazar la carpeta actual",
+    "dropGit": "Suelta para añadir repositorios Git",
+    "dragMore": "Arrastra más carpetas para añadirlas",
+    "localMultiple": "El modo local admite una carpeta a la vez.",
+    "already": "Los repositorios ya están vinculados.",
+    "duplicates_one": "Duplicados omitidos — {{count}}",
+    "duplicates_other": "Duplicados omitidos — {{count}}",
+    "duplicates_many": "Duplicados omitidos — {{count}}",
+    "nonGit": "Worktree requiere Git. Se omitieron {{names}}.",
+    "ignored_one": "Elementos omitidos por no ser carpetas — {{count}}",
+    "ignored_other": "Elementos omitidos por no ser carpetas — {{count}}",
+    "ignored_many": "Elementos omitidos por no ser carpetas — {{count}}",
+    "completePath": "El navegador no pudo localizar {{name}}. Pega la ruta o vuelve a elegir la carpeta.",
+    "manual": "O introduce la ruta manualmente"
   },
   "wooPlan": {
     "today": "Hoy",
@@ -1421,6 +1438,8 @@
     "turnCompletedBatchCount": "{{total}} respuestas"
   },
   "localWorkspace": {
+    "dropSelect": "Suelta para seleccionar esta carpeta",
+    "dropReplace": "Suelta para cambiar la carpeta de trabajo",
     "createInProjectRoot": "Nuevo hilo",
     "pickProjectFolder": "Nuevo en subcarpeta",
     "workingFolderLabel": "Carpeta de trabajo",
@@ -1436,7 +1455,18 @@
     "copyPath": "Copiar ruta",
     "openInFinder": "Mostrar en Finder",
     "lockedDescription": "Esta carpeta se fija al crear el hilo y no se puede cambiar. Inicia un nuevo hilo y menciona con @ este para continuar en otra carpeta.",
-    "deleteKeepsFolderHint": "La carpeta local \"{{folder}}\" dentro de tu proyecto no se eliminará."
+    "deleteKeepsFolderHint": "La carpeta local \"{{folder}}\" dentro de tu proyecto no se eliminará.",
+    "drop": "Arrastra una carpeta del proyecto o haz clic para elegir",
+    "only": "Solo dentro de {{project}}",
+    "root": "Raíz del proyecto",
+    "again": "Volver a elegir",
+    "unreadable": "Comprueba que la carpeta existe y se puede leer.",
+    "files": "Arrastra una carpeta. No se admiten archivos sueltos.",
+    "single": "Elige una sola carpeta de trabajo por hilo.",
+    "outside": "No se encontró la carpeta en {{project}}.",
+    "matches_one": "Elige una ruta entre {{count}} coincidencias",
+    "matches_other": "Elige una ruta entre {{count}} coincidencias",
+    "matches_many": "Elige una ruta entre {{count}} coincidencias"
   },
   "attachments": {
     "attachFiles": "Adjuntar archivos",

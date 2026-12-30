@@ -902,7 +902,22 @@
     "reposLabel": "Repositori Git Tertaut",
     "addRepos": "Tambah Repositori",
     "emptyWorktreeRepos": "Tautkan repositori Git (setiap folder harus berupa repositori Git)",
-    "worktreeRequiresGit": "Mode Worktree mewajibkan setiap folder berupa repositori Git."
+    "worktreeRequiresGit": "Mode Worktree mewajibkan setiap folder berupa repositori Git.",
+    "dragLocal": "Seret folder atau klik untuk memilih",
+    "dragGit": "Seret repositori Git atau klik untuk memilih",
+    "dropLink": "Lepas untuk menautkan folder",
+    "dropReplace": "Lepas untuk mengganti folder saat ini",
+    "dropGit": "Lepas untuk menambahkan repositori Git",
+    "dragMore": "Seret folder lain untuk menambahkan",
+    "localMultiple": "Mode lokal hanya menerima satu folder sekaligus.",
+    "already": "Repositori sudah ditautkan.",
+    "duplicates_one": "{{count}} duplikat dilewati",
+    "duplicates_other": "{{count}} duplikat dilewati",
+    "nonGit": "Worktree memerlukan Git. {{names}} diabaikan.",
+    "ignored_one": "{{count}} item selain folder diabaikan",
+    "ignored_other": "{{count}} item selain folder diabaikan",
+    "completePath": "Browser tidak dapat menemukan {{name}}. Tempel jalur atau pilih ulang folder.",
+    "manual": "Atau masukkan jalur secara manual"
   },
   "wooPlan": {
     "today": "Hari ini",
@@ -1409,6 +1424,8 @@
     "turnCompletedBatchCount": "{{total}} balasan"
   },
   "localWorkspace": {
+    "dropSelect": "Lepas untuk memilih folder ini",
+    "dropReplace": "Lepas untuk mengganti folder kerja",
     "createInProjectRoot": "Utas baru",
     "pickProjectFolder": "Baru di subfolder",
     "workingFolderLabel": "Folder kerja",
@@ -1424,7 +1441,17 @@
     "copyPath": "Salin jalur",
     "openInFinder": "Tampilkan di Finder",
     "lockedDescription": "Folder ini dikunci saat percakapan dibuat. Buat percakapan baru lalu sebut dengan @ percakapan ini untuk lanjut di folder lain.",
-    "deleteKeepsFolderHint": "Folder lokal \"{{folder}}\" di dalam proyek Anda tidak akan dihapus."
+    "deleteKeepsFolderHint": "Folder lokal \"{{folder}}\" di dalam proyek Anda tidak akan dihapus.",
+    "drop": "Seret folder proyek atau klik untuk memilih",
+    "only": "Hanya di dalam {{project}}",
+    "root": "Akar proyek",
+    "again": "Pilih lagi",
+    "unreadable": "Pastikan folder ada dan dapat dibaca.",
+    "files": "Seret folder. File tunggal tidak didukung.",
+    "single": "Pilih satu folder kerja per utas.",
+    "outside": "Folder tidak ditemukan di {{project}}.",
+    "matches_one": "Pilih jalur dari {{count}} hasil",
+    "matches_other": "Pilih jalur dari {{count}} hasil"
   },
   "attachments": {
     "attachFiles": "Lampirkan file",

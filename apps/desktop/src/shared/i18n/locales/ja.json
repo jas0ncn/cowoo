@@ -902,7 +902,22 @@
     "reposLabel": "リンク済み Git リポジトリ",
     "addRepos": "リポジトリを追加",
     "emptyWorktreeRepos": "Git リポジトリをリンク（すべて Git リポジトリである必要があります）",
-    "worktreeRequiresGit": "Worktree モードではすべてのフォルダが Git リポジトリである必要があります。"
+    "worktreeRequiresGit": "Worktree モードではすべてのフォルダが Git リポジトリである必要があります。",
+    "dragLocal": "フォルダをドロップまたはクリックして選択",
+    "dragGit": "Git リポジトリをドロップまたはクリックして選択",
+    "dropLink": "ドロップしてリンク",
+    "dropReplace": "ドロップしてフォルダを置換",
+    "dropGit": "ドロップして Git リポジトリを追加",
+    "dragMore": "さらにフォルダをドロップして追加",
+    "localMultiple": "ローカルモードでは一度に1つだけ選択できます。",
+    "already": "すでにリンク済みです",
+    "duplicates_one": "重複する {{count}} 件をスキップしました",
+    "duplicates_other": "重複する {{count}} 件をスキップしました",
+    "nonGit": "ワークツリーには Git が必要です。{{names}} を除外しました。",
+    "ignored_one": "フォルダ以外の {{count}} 件を除外しました",
+    "ignored_other": "フォルダ以外の {{count}} 件を除外しました",
+    "completePath": "ブラウザで {{name}} を特定できません。パスを貼り付けるか、選び直してください。",
+    "manual": "パスを手動で入力"
   },
   "wooPlan": {
     "today": "今日",
@@ -1409,6 +1424,8 @@
     "turnCompletedBatchCount": "{{total}} 件の返信"
   },
   "localWorkspace": {
+    "dropSelect": "ドロップしてこのフォルダを選択",
+    "dropReplace": "ドロップして作業フォルダを変更",
     "createInProjectRoot": "新しいスレッド",
     "pickProjectFolder": "サブフォルダで新規作成",
     "workingFolderLabel": "作業フォルダ",
@@ -1424,7 +1441,17 @@
     "copyPath": "パスをコピー",
     "openInFinder": "Finder で表示",
     "lockedDescription": "このフォルダはスレッド作成時に固定され変更できません。別フォルダで続ける場合は新しいスレッドを作成し @ で参照してください。",
-    "deleteKeepsFolderHint": "プロジェクト内のローカルフォルダ「{{folder}}」は削除されません。"
+    "deleteKeepsFolderHint": "プロジェクト内のローカルフォルダ「{{folder}}」は削除されません。",
+    "drop": "プロジェクト内のフォルダをドロップするかクリックして選択",
+    "only": "{{project}} 内のみ",
+    "root": "プロジェクトルート",
+    "again": "選び直す",
+    "unreadable": "フォルダの有無と読み取り権限を確認してください。",
+    "files": "ファイルではなくフォルダをドロップしてください。",
+    "single": "スレッドごとに作業フォルダを1つ選択してください。",
+    "outside": "{{project}} 内にフォルダが見つかりません。",
+    "matches_one": "一致する {{count}} 件からパスを選択",
+    "matches_other": "一致する {{count}} 件からパスを選択"
   },
   "attachments": {
     "attachFiles": "ファイルを添付",

@@ -902,7 +902,22 @@
     "reposLabel": "Linked Git Repositories",
     "addRepos": "Add Repositories",
     "emptyWorktreeRepos": "Link Git repositories (every folder must be a Git repository)",
-    "worktreeRequiresGit": "Worktree mode requires every folder to be a Git repository."
+    "worktreeRequiresGit": "Worktree mode requires every folder to be a Git repository.",
+    "dragLocal": "Drag a folder here or click to choose",
+    "dragGit": "Drag Git repositories here or click to choose",
+    "dropLink": "Drop to link this folder",
+    "dropReplace": "Drop to replace the current folder",
+    "dropGit": "Drop to add Git repositories",
+    "dragMore": "Drag more folders here to add",
+    "localMultiple": "Local mode accepts one folder at a time.",
+    "already": "Already linked",
+    "duplicates_one": "Duplicates skipped — {{count}}",
+    "duplicates_other": "Duplicates skipped — {{count}}",
+    "nonGit": "Worktree requires Git. Ignored {{names}}.",
+    "ignored_one": "Non-folder items ignored — {{count}}",
+    "ignored_other": "Non-folder items ignored — {{count}}",
+    "completePath": "The browser could not locate {{name}}. Paste its path or choose the folder again.",
+    "manual": "Or enter a folder path manually"
   },
   "wooPlan": {
     "today": "Today",
@@ -1409,6 +1424,8 @@
     "turnCompletedBatchCount": "{{total}} replies"
   },
   "localWorkspace": {
+    "dropSelect": "Drop to select this folder",
+    "dropReplace": "Drop to change the working folder",
     "createInProjectRoot": "New Thread",
     "pickProjectFolder": "New in Subfolder",
     "workingFolderLabel": "Working folder",
@@ -1424,7 +1441,17 @@
     "copyPath": "Copy path",
     "openInFinder": "Show in Finder",
     "lockedDescription": "This folder is locked when the thread is created. Start a new thread and @-mention this one to continue in another folder.",
-    "deleteKeepsFolderHint": "The local folder \"{{folder}}\" inside your project will not be deleted."
+    "deleteKeepsFolderHint": "The local folder \"{{folder}}\" inside your project will not be deleted.",
+    "drop": "Drag a project folder here or click to choose",
+    "only": "Only within {{project}}",
+    "root": "Project root",
+    "again": "Choose again",
+    "unreadable": "Check that the folder exists and is readable.",
+    "files": "Drop a folder. Individual files are unsupported.",
+    "single": "Choose just one working folder per thread.",
+    "outside": "Folder not found in {{project}}.",
+    "matches_one": "Choose a path from {{count}} matches",
+    "matches_other": "Choose a path from {{count}} matches"
   },
   "attachments": {
     "attachFiles": "Attach files",

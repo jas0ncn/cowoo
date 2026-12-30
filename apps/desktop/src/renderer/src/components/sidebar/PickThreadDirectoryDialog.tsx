@@ -1,6 +1,9 @@
-import type { Project, ProjectSubdirectoriesResponse, ProjectSubdirectory } from '@cowoo/shared'
-import { Check, Folder, FolderOpen, Loader2, Search } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import type {
+  Project,
+  ResolveLocalWorkspaceFolderResponse,
+  ResolvedProjectFolder
+} from '@cowoo/shared'
+import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,197 +13,127 @@ import {
   DialogFooter,
   DialogTitle
 } from '@/components/ui/dialog'
-import { cn } from '@/lib/class-names'
 import { daemonFetch } from '@/lib/daemon-client'
+import { extractDroppedEntries, pickFoldersWithWebFallback } from '@/lib/folder-drop-transfer'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { ThreadDirectoryDropzone } from './ThreadDirectoryDropzone'
 
 export function PickThreadDirectoryDialog({
   project,
   open,
   onOpenChange
 }: {
-  readonly project: Project
-  readonly open: boolean
+  project: Project
+  open: boolean
   onOpenChange(open: boolean): void
 }) {
-  const { t } = useTranslation()
-  const daemon = useWorkspaceStore((s) => s.daemon)
-  const openTaskThreadDraft = useWorkspaceStore((s) => s.openTaskThreadDraft)
-  const rootRepo = project.repos[0]
-
-  const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [subdirs, setSubdirs] = useState<ProjectSubdirectory[]>([])
-  const [selectedSubpath, setSelectedSubpath] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!open || !daemon) return
-    let cancelled = false
-    setQuery('')
-    setSelectedSubpath(null)
-    setError(null)
-    setLoading(true)
-    void daemonFetch<ProjectSubdirectoriesResponse>(
-      daemon,
-      `/api/projects/${encodeURIComponent(project.id)}/subdirectories`
-    )
-      .then((res) => {
-        if (!cancelled) setSubdirs(res.subdirectories)
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err))
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open, daemon, project.id])
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return subdirs
-    return subdirs.filter((item) => item.subpath.toLowerCase().includes(q))
-  }, [subdirs, query])
-
-  const submitPath = (targetPath: string) => {
-    openTaskThreadDraft(project.id, { mode: 'existing', path: targetPath })
-    onOpenChange(false)
-  }
-
-  const handleBrowseSystem = async () => {
-    const picked =
-      (await window.cowooDesktop?.pickFolders?.({
-        multiple: false,
-        ...(rootRepo?.path ? { defaultPath: rootRepo.path } : {})
-      })) ?? []
-    if (!picked[0]) return
-    submitPath(picked[0])
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[460px]">
-        <DialogTitle>{t('localWorkspace.pickDialogTitle', 'Choose project folder')}</DialogTitle>
-        <DialogDescription className="mt-1">
-          {t('localWorkspace.pickDialogDescription', {
-            project: rootRepo?.name ?? project.name,
-            defaultValue: 'Choose an existing folder inside {{project}} for the new thread.'
-          })}
-        </DialogDescription>
-
-        <div className="mt-3.5 flex h-[34px] items-center gap-2 rounded-lg border border-input bg-muted/40 px-2.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
-          <Search className="size-3.5 shrink-0 text-muted-foreground" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('localWorkspace.searchPlaceholder', 'Search folders in project')}
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground placeholder:text-muted-foreground outline-none"
-          />
-        </div>
-
-        <div className="mt-2.5 max-h-60 overflow-y-auto rounded-lg border border-border/70 bg-background/50 p-1">
-          {loading ? (
-            <div className="flex items-center justify-center gap-1.5 py-8 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" />
-              <span>{t('common.loading', 'Loading')}</span>
-            </div>
-          ) : filtered.length === 0 ? (
-            <p className="px-3 py-7 text-center text-xs text-muted-foreground">
-              {t(
-                'localWorkspace.noSubdirectories',
-                'No matching subfolders found in this project.'
-              )}
-            </p>
-          ) : (
-            <ul className="space-y-0.5">
-              {filtered.map((item) => {
-                const selected = selectedSubpath === item.subpath
-                const parts = item.subpath.split('/')
-                return (
-                  <li key={item.subpath}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSubpath(item.subpath)}
-                      onDoubleClick={() => submitPath(item.subpath)}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] transition-colors',
-                        selected
-                          ? 'bg-brand-soft font-medium text-brand-text'
-                          : 'text-foreground hover:bg-accent'
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-2 font-mono">
-                        {selected ? (
-                          <FolderOpen className="size-3.5 shrink-0 text-brand-text" />
-                        ) : (
-                          <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="truncate">
-                          {parts.map((seg, idx) => (
-                            <Fragment key={`${seg}-${idx}`}>
-                              {idx > 0 && <span className="mx-0.5 opacity-35">/</span>}
-                              <span>{seg}</span>
-                            </Fragment>
-                          ))}
-                        </span>
-                      </span>
-                      {selected ? (
-                        <Check className="size-3.5 shrink-0 text-brand-text" />
-                      ) : (
-                        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                          {t('localWorkspace.itemCount', {
-                            count: item.itemCount,
-                            defaultValue: '{{count}} items'
-                          })}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-
-        {error && (
-          <p
-            role="alert"
-            className="mt-2.5 rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
-          >
-            {error}
-          </p>
-        )}
-
-        <DialogFooter className="mt-4 justify-between">
-          {window.cowooDesktop?.pickFolders && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void handleBrowseSystem()}
-            >
-              <FolderOpen className="size-3.5 text-muted-foreground" />
-              <span>{t('localWorkspace.browseSystemPicker', 'Browse in system picker')}</span>
-            </Button>
-          )}
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              type="button"
-              disabled={!selectedSubpath}
-              onClick={() => selectedSubpath && submitPath(selectedSubpath)}
-            >
-              {t('localWorkspace.createThreadButton', 'New thread')}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
+      {open && <Picker key={project.id} project={project} close={() => onOpenChange(false)} />}
     </Dialog>
+  )
+}
+function Picker({ project, close }: { project: Project; close(): void }) {
+  const { t } = useTranslation()
+  const daemon = useWorkspaceStore((s) => s.daemon)
+  const openDraft = useWorkspaceStore((s) => s.openTaskThreadDraft)
+  const root = project.repos[0]
+  const [busy, setBusy] = useState(false)
+  const [spinner, setSpinner] = useState(false)
+  const [state, setState] = useState<{
+    folder?: ResolvedProjectFolder
+    candidates?: ResolvedProjectFolder[]
+    error?: string
+  }>({})
+  useEffect(() => {
+    if (!busy) return
+    const id = setTimeout(() => setSpinner(true), 150)
+    return () => clearTimeout(id)
+  }, [busy])
+  const select = (folder: ResolvedProjectFolder) => setState({ folder })
+  const error = (message: string) => setState({ error: message })
+  async function choose(data?: DataTransfer) {
+    if (busy || !daemon) return
+    setBusy(true)
+
+    try {
+      const picked = data
+        ? await extractDroppedEntries(data)
+        : await pickFoldersWithWebFallback({ multiple: false, defaultPath: root?.path })
+      if (!picked.totalItems) return
+      if (picked.unreadableCount) return error(t('localWorkspace.unreadable'))
+      if (picked.nonFolderCount === picked.totalItems) return error(t('localWorkspace.files'))
+      if (picked.totalItems > 1) return error(t('localWorkspace.single'))
+      const body =
+        picked.mode === 'paths'
+          ? { kind: 'path', path: picked.paths[0] }
+          : { kind: 'fingerprint', ...picked.folders[0] }
+      const result = await daemonFetch<ResolveLocalWorkspaceFolderResponse>(
+        daemon,
+        `/api/projects/${encodeURIComponent(project.id)}/local-workspace/resolve`,
+        { method: 'POST', body: JSON.stringify(body) }
+      )
+      if (result.status === 'resolved') select(result.folder)
+      else if (result.status === 'ambiguous') setState({ candidates: result.candidates })
+      else
+        error(
+          result.code === 'outside_project'
+            ? t('localWorkspace.outside', { project: root?.name ?? project.name })
+            : result.code === 'not_directory'
+              ? t('localWorkspace.files')
+              : t('localWorkspace.unreadable')
+        )
+    } catch {
+      error(t('localWorkspace.unreadable'))
+    } finally {
+      setBusy(false)
+      setSpinner(false)
+    }
+  }
+  function submit() {
+    if (!state.folder || busy) return
+    if (state.folder.isProjectRoot) openDraft(project.id)
+    else openDraft(project.id, { mode: 'existing', path: state.folder.subpath })
+    close()
+  }
+  return (
+    <DialogContent
+      className="max-w-[460px]"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (
+          e.key === 'Enter' &&
+          state.folder &&
+          !e.nativeEvent.isComposing &&
+          !(e.target as HTMLElement).closest('button')
+        ) {
+          e.preventDefault()
+          submit()
+        }
+      }}
+    >
+      <DialogTitle>{t('localWorkspace.pickDialogTitle')}</DialogTitle>
+      <DialogDescription className="mt-1 break-words">
+        {t('localWorkspace.pickDialogDescription', { project: root?.name ?? project.name })}
+      </DialogDescription>
+      <ThreadDirectoryDropzone
+        {...state}
+        busy={busy}
+        spinner={spinner}
+        choose={choose}
+        clear={() => setState({})}
+        select={select}
+        project={root?.name ?? project.name}
+      />
+      <DialogFooter className="mt-4">
+        <Button variant="ghost" onClick={close}>
+          {t('common.cancel')}
+        </Button>
+        <Button disabled={!state.folder || busy} onClick={submit}>
+          {t('localWorkspace.createThreadButton')}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   )
 }
