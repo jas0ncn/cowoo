@@ -1,3 +1,4 @@
+import { handleFolderPicker } from './web-native-folder-picker.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { readFile, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -27,6 +28,14 @@ function daemonConnectionPlugin(daemon) {
     name: 'cowoo-web-daemon',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
+        if (request.url === '/__cowoo/pick-folders') {
+          if (!isLoopbackRequest(request)) {
+            response.writeHead(403)
+            response.end()
+            return
+          }
+          return void handleFolderPicker(request, response).catch(next)
+        }
         if (request.url !== connectionPath) return next()
         response.setHeader('Cache-Control', 'no-store')
         if (!isLoopbackRequest(request) || request.method !== 'GET') {

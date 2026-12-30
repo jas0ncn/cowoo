@@ -14,7 +14,11 @@ import type { IngestResult, IngestSkip, TranslateFn } from './composer-attachmen
 type DirectoryInspection = Extract<LocalFileInspection, { kind: 'directory' }>
 
 export function canAttachLocalFolders(): boolean {
-  return typeof window !== 'undefined' && typeof window.cowooDesktop?.pickFolders === 'function'
+  return (
+    typeof window !== 'undefined' &&
+    !window.cowooDesktop?.isWebMode &&
+    typeof window.cowooDesktop?.pickFolders === 'function'
+  )
 }
 
 function stripTrailingSlash(path: string): string {

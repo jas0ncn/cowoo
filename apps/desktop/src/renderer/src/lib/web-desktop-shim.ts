@@ -5,6 +5,7 @@ import {
   resolveUiLocale
 } from '@cowoo/shared'
 
+export class NativeFolderPickerUnavailableError extends Error {}
 function noop() {}
 async function asyncNoop() {}
 function subscribe() {
@@ -31,6 +32,23 @@ export function installWebDesktopShimIfNeeded(): void {
   document.documentElement.classList.add('mac-full-screen')
   window.cowooDesktop = {
     ...createWebScreenSnapShim(),
+    isWebMode: true,
+    async pickFolders(options) {
+      const response = await fetch('/__cowoo/pick-folders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          multiple: options?.multiple ?? false,
+          defaultPath: options?.defaultPath
+        })
+      }).catch(() => null)
+      if (response?.status === 409) return []
+      if (!response?.ok) throw new NativeFolderPickerUnavailableError()
+      const result = await response.json()
+      if (!result.supported || !Array.isArray(result.paths))
+        throw new NativeFolderPickerUnavailableError()
+      return result.paths
+    },
     platform: /mac/i.test(platform) ? 'darwin' : /win/i.test(platform) ? 'win32' : 'linux',
     async getDaemonConnection() {
       const response = await fetch('/__cowoo/daemon', { cache: 'no-store' })

@@ -52,6 +52,7 @@ export interface CowooDesktopBridge {
   getUsageSettings(): Promise<UsageSettings>
   setUsageEnabled(enabled: boolean): Promise<UsageSettings>
   recordUsage(event: UsageEvent): void
+  readonly isWebMode?: boolean
   pickFolders?(options?: { multiple?: boolean; defaultPath?: string }): Promise<string[]>
   setLanguage(language: UiLanguage): Promise<SupportedUiLocale>
   getUpdateState(): Promise<AppUpdateState>

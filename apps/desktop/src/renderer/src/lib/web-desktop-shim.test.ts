@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installWebDesktopShimIfNeeded } from './web-desktop-shim'
+import { canAttachLocalFolders } from '../components/thread/composer-folder-ingest'
+import {
+  NativeFolderPickerUnavailableError,
+  installWebDesktopShimIfNeeded
+} from './web-desktop-shim'
 
 describe('Web Mode desktop shim', () => {
   const addClass = vi.fn()
@@ -19,6 +23,23 @@ describe('Web Mode desktop shim', () => {
     vi.clearAllMocks()
   })
 
+  it('distinguishes cancellation from unsupported pickers without enabling attachments', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ supported: true, paths: ['/repo'] }))
+        .mockResolvedValueOnce(Response.json({ supported: true, paths: [] }))
+        .mockResolvedValueOnce(Response.json({ supported: false }, { status: 501 }))
+    )
+    installWebDesktopShimIfNeeded()
+    expect(window.cowooDesktop?.isWebMode).toBe(true)
+    expect(canAttachLocalFolders()).toBe(false)
+    const pick = window.cowooDesktop!.pickFolders!
+    expect(await pick()).toEqual(['/repo'])
+    expect(await pick()).toEqual([])
+    await expect(pick()).rejects.toBeInstanceOf(NativeFolderPickerUnavailableError)
+  })
   it('preserves the existing Electron bridge', () => {
     const desktop = { platform: 'darwin' }
     vi.stubGlobal('window', { cowooDesktop: desktop })
@@ -58,7 +79,6 @@ describe('Web Mode desktop shim', () => {
     expect(fetchMock).toHaveBeenCalledWith('/__cowoo/daemon', { cache: 'no-store' })
     expect(desktop.getDaemonWebSocketUrl?.()).toBe('/__cowoo/ws')
     for (const capability of [
-      'pickFolders',
       'exportDaemonLog',
       'revealInFileManager',
       'openInFileManager',
