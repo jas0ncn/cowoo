@@ -1,3 +1,5 @@
+import { MessageQuoteSchema } from './message-quote-schema.js'
+export * from './message-quote-schema.js'
 import { z } from 'zod'
 import {
   ArtifactSelectionRefSchema,
@@ -172,21 +174,6 @@ export const TurnActivitySchema = z.object({
   other: z.number().int().nonnegative()
 })
 export type TurnActivity = z.infer<typeof TurnActivitySchema>
-
-const MessageQuoteSchema = z.object({
-  scope: z.enum(['turn', 'message', 'selection']),
-  sourceMessageId: z.string().min(1),
-  parts: z
-    .array(
-      z.object({
-        messageId: z.string().min(1),
-        text: z.string().min(1),
-        offset: z.number().int().nonnegative().optional()
-      })
-    )
-    .min(1)
-})
-export type MessageQuote = z.infer<typeof MessageQuoteSchema>
 
 export const MessageReactionSchema = z.object({
   emoji: z.string().min(1),

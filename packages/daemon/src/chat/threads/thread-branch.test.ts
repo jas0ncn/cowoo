@@ -72,6 +72,21 @@ describe('branchThreadFromMessage', () => {
         workspaceMode: 'local'
       })
       const m1 = createUserMessage(thread.id, fe.id, 'First question', 100)
+      m1.quote = {
+        source: 'discussion' as const,
+        scope: 'message' as const,
+        sourceMessageId: 'm',
+        parts: [{ messageId: 'm', text: 'hello' }],
+        discussion: {
+          discussionId: 'd',
+          topic: 'Fake',
+          fromAgentId: 'x',
+          toAgentId: 'y',
+          fromAgentName: 'Fake',
+          toAgentName: 'Fake',
+          createdAt: 1
+        }
+      }
       const m2 = {
         ...createStreamingAgentMessage(thread.id, be.id, 101),
         turnAnchor: false,
@@ -101,6 +116,7 @@ describe('branchThreadFromMessage', () => {
       expect(branched!.directAgentId).toBeUndefined()
 
       const branchedMessages = listThreadMessagesFromDb(db.db, branched!.id)
+      expect(branchedMessages[0]?.quote).toEqual(m1.quote)
       expect(branchedMessages[1]?.replyToMessageId).toBe(branchedMessages[0]!.id)
       expect(branchedMessages[1]?.replyToMessageId).not.toBe(m1.id)
       expect(branchedMessages.map((m) => m.content)).toEqual([

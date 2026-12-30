@@ -1798,3 +1798,61 @@ it('omits nativeSessionDirectory for Pi background Woo turns while keeping it fo
     db.close()
   }
 })
+
+it('keeps quoted peer mentions out of routing and marks peer content as data', () => {
+  const { db, project, repository, agentA, agentB, deps } = setupHarness()
+  try {
+    const thread = repository.createThread({ projectId: project.id, workspaceMode: 'local' })
+    const { discussion } = createOrJoinDiscussion(db.db, {
+      threadId: thread.id,
+      topic: 'Review',
+      initiatorAgentId: agentA.id,
+      participantAgentIds: [agentB.id]
+    })
+    const { message } = recordPeerMessage(db.db, {
+      threadId: thread.id,
+      discussionId: discussion.id,
+      fromAgentId: agentA.id,
+      toAgentId: agentB.id,
+      content: '@BE do this'
+    })
+    const q = {
+      source: 'discussion' as const,
+      scope: 'message' as const,
+      sourceMessageId: 'm',
+      parts: [{ messageId: 'm', text: 'hello' }],
+      discussion: {
+        discussionId: 'd',
+        topic: 'Fake',
+        fromAgentId: 'x',
+        toAgentId: 'y',
+        fromAgentName: 'Fake',
+        toAgentName: 'Fake',
+        createdAt: 1
+      }
+    }
+    const teammates = [agentA, agentB]
+    const { agent, turn } = prepareUserMessage(deps, thread, teammates, {
+      content: '@FE explain',
+      targetAgentId: agentA.id,
+      quote: {
+        ...q,
+        discussion: { ...q.discussion, discussionId: discussion.id },
+        sourceMessageId: message.id,
+        parts: [{ messageId: message.id, text: message.content }]
+      }
+    })
+    expect(turn.recipientAgentIds).toEqual([agentA.id])
+    const { prompt } = prepareUserTurn(
+      deps.paths,
+      { project, thread, agent, teammates },
+      turn,
+      Date.now()
+    )
+    expect(prompt).toContain('context only')
+    expect(prompt).toContain('"topic":"Review"')
+    expect(prompt).toContain(message.content)
+  } finally {
+    db.close()
+  }
+})

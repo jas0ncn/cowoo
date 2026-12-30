@@ -145,10 +145,10 @@ export async function branchThreadFromMessage(
     const messageIdMap = new Map(messages.map(({ id }) => [id, randomUUID()]))
     for (const msg of messages) {
       const quote = msg.quote_json ? (JSON.parse(msg.quote_json) as MessageQuote) : undefined
-      if (quote) {
-        quote.sourceMessageId = messageIdMap.get(quote.sourceMessageId)!
+      if (quote && quote.source !== 'discussion') {
+        quote.sourceMessageId = messageIdMap.get(quote.sourceMessageId) ?? quote.sourceMessageId
         for (const part of quote.parts) {
-          part.messageId = messageIdMap.get(part.messageId)!
+          part.messageId = messageIdMap.get(part.messageId) ?? part.messageId
         }
       }
       const nextId = messageIdMap.get(msg.id)!

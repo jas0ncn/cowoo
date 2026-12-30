@@ -197,12 +197,16 @@ export function buildHandoffHistory(
     let quoteOf: string[] | undefined
     if (row.quote_json) {
       try {
-        const parsed = JSON.parse(row.quote_json) as { parts?: Array<{ messageId?: unknown }> }
-        const ids = Array.isArray(parsed.parts)
-          ? parsed.parts
-              .map((part) => (typeof part?.messageId === 'string' ? part.messageId : ''))
-              .filter(Boolean)
-          : []
+        const parsed = JSON.parse(row.quote_json) as {
+          source?: unknown
+          parts?: Array<{ messageId?: unknown }>
+        }
+        const ids =
+          parsed.source !== 'discussion' && Array.isArray(parsed.parts)
+            ? parsed.parts
+                .map((part) => (typeof part?.messageId === 'string' ? part.messageId : ''))
+                .filter(Boolean)
+            : []
         if (ids.length > 0) quoteOf = ids
       } catch {
         // Ignore malformed quote metadata in historical references.

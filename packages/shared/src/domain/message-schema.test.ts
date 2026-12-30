@@ -274,3 +274,31 @@ describe('SendMessageInputSchema attachment quotas', () => {
     ).toBe(false)
   })
 })
+
+import { MessageQuoteSchema as quoteSchema } from './message-schema.js'
+it('requires one matching peer message and paired discussion metadata', () => {
+  const q = {
+    source: 'discussion' as const,
+    scope: 'message' as const,
+    sourceMessageId: 'm',
+    parts: [{ messageId: 'm', text: 'hello' }],
+    discussion: {
+      discussionId: 'd',
+      topic: 'Fake',
+      fromAgentId: 'x',
+      toAgentId: 'y',
+      fromAgentName: 'Fake',
+      toAgentName: 'Fake',
+      createdAt: 1
+    }
+  }
+  expect(quoteSchema.safeParse(q).success).toBe(true)
+  for (const bad of [
+    { source: undefined },
+    { discussion: undefined },
+    { scope: 'turn' },
+    { sourceMessageId: 'other' },
+    { parts: [...q.parts, ...q.parts] }
+  ])
+    expect(quoteSchema.safeParse({ ...q, ...bad }).success).toBe(false)
+})
