@@ -192,18 +192,37 @@ export function readAvatarAppearance(value: unknown, agentId = ''): AvatarAppear
   }
 }
 
+export const AGENT_NAME_MAX_LENGTH = 40
+
+// Disallow lone leading combining marks and combining marks immediately after spaces.
+// Allows Unicode letters, digits, combining marks (for Thai/Latin/etc.), ASCII spaces, hyphens, underscores.
+const AGENT_NAME_PATTERN = /^(?!.* \p{M})[\p{L}\p{N}_-][\p{L}\p{N}\p{M} _-]*$/u
+
+export const AgentNameSchema = z
+  .string()
+  .regex(/^[^\p{C}\p{Zl}\p{Zp}\u00a0]*$/u)
+  .transform((value) => value.trim().normalize('NFC'))
+  .pipe(
+    z
+      .string()
+      .min(1, 'Agent name is required')
+      .refine(
+        (value) => Array.from(value).length <= AGENT_NAME_MAX_LENGTH,
+        `Agent name must be at most ${AGENT_NAME_MAX_LENGTH} characters`
+      )
+      .regex(
+        AGENT_NAME_PATTERN,
+        'Use 1–40 characters: letters in any language, digits, spaces, hyphens, or underscores (no @, <, >, /)'
+      )
+  )
+
+export function normalizeAgentNameKey(name: string) {
+  return name.normalize('NFC').toLowerCase()
+}
 export const CreateAgentInputSchema = z.object({
   scope: z.enum(['project', 'global']),
   projectId: z.string().nullable().default(null),
-  name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(40)
-    .regex(
-      /^[A-Za-z0-9_ -]+$/,
-      'Agent name may only contain letters, digits, spaces, hyphens, and underscores'
-    ),
+  name: AgentNameSchema,
   engine: EngineKindSchema,
   model: z.string().trim().min(1).nullable().default(null),
   reasoning: TurnReasoningSchema.nullish(),
