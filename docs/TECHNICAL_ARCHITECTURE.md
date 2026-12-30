@@ -1023,3 +1023,9 @@ stay pending for later reviews. For delayed reports, the daemon rechecks the
 linked tasks and includes up to two recent messages per distinct visible task
 in the private review, independently of the incremental journal checkpoint.
 This lookup neither advances the checkpoint nor sends messages to projects.
+
+### Interactive folder resolution
+
+The desktop and Web clients use authenticated UI-only POST routes. `/api/projects/:projectId/local-workspace/resolve` checks directory access and canonical project containment or matches first-level names within six levels (4,000 directories, 1.5 seconds). `/api/projects/resolve-folder-drop` searches project parents, the configured project directory and common development roots (3,000 directories, 1.2 seconds). Exact visible sets outrank subsets. Browser fingerprints are hints and cannot prove the source path. No file contents are uploaded. The agent CLI retains the separate subdirectories GET route.
+
+The Web dev host handles same-origin loopback POST requests at `/__cowoo/pick-folders` with a single active OS picker. Setting `COWOO_WEB_NATIVE_PICKER=0` forces the browser fallback. Electron resolves dropped paths through the preload bridge. Neither native dialogs nor browser attachment permissions are exposed by the daemon.

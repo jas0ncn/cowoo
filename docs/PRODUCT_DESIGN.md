@@ -314,3 +314,9 @@ check is not a missed user deadline. The first page of `GET /api/woo/items`
 includes up to twelve prioritized entries selected independently of pagination.
 Snoozed, paused and silent items stay out of this view. All follow-ups remain
 accessible from the neighboring tab.
+
+### Multilingual names and folder selection
+
+Agent names accept 1–40 Unicode code points after trimming and NFC normalization. Letters, digits, combining marks, spaces, hyphens and underscores are supported. Combining marks cannot start a name or follow a space. Mention completion and routing recognize adjacent East Asian and Thai text and prefer the longest matching name. Composition keystrokes never confirm a suggestion or submit a name.
+
+Local threads can start in one existing project folder. Click or drop a folder, check the selected path and confirm. Selecting the project root leaves the default workspace unchanged. Project creation and editing accept a single replacement in Local mode or multiple Git repositories in Worktree mode. Changes stay in the dialog until saved. Web users can disambiguate matches or supply a missing project path manually.
