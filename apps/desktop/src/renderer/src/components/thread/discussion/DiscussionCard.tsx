@@ -7,10 +7,10 @@ import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { EMPTY_DISCUSSIONS, useThreadDiscussionsStore } from '@/state/thread-discussions-store'
-import { EMPTY_INTERACTIONS, useThreadInteractionsStore } from '@/state/thread-interactions-store'
+import { DiscussionAgentHoverCard } from './DiscussionAgentHoverCard'
 import { EMPTY_MESSAGES, useThreadMessagesStore } from '@/state/thread-messages-store'
 import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
-import { resolveParticipantActivity, statusMeta } from './discussion-activity'
+import { statusMeta } from './discussion-activity'
 import { DiscussionPeekDrawer } from './DiscussionPeekDrawer'
 
 export const DiscussionCard = memo(function DiscussionCard({
@@ -40,16 +40,7 @@ export const DiscussionCard = memo(function DiscussionCard({
       )
     )
   )
-  const interactions = useThreadInteractionsStore(
-    (s) => s.interactionsByThread[threadId] ?? EMPTY_INTERACTIONS
-  )
-
   const agentsById = useMemo(() => new Map<string, Agent>(agents.map((a) => [a.id, a])), [agents])
-  const waitingMessageIds = useMemo(
-    () => new Set(interactions.map((item) => item.messageId)),
-    [interactions]
-  )
-
   if (!discussion) return null
 
   const hasActiveParticipant = discussion.participants.some((item) =>
@@ -120,15 +111,15 @@ export const DiscussionCard = memo(function DiscussionCard({
         {discussion.participants.map((participant) => {
           const agent = agentsById.get(participant.agentId)
           if (!agent) return null
-          const activity = resolveParticipantActivity(agent.id, streamingAnchors, waitingMessageIds)
           return (
-            <div
-              key={agent.id}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-muted/50 px-2 py-1 text-xs text-foreground"
-            >
-              <AgentAvatar agent={agent} size="sm" activity={activity} className="size-7" />
-              <span className="max-w-28 truncate font-medium">{agent.name}</span>
-            </div>
+            <DiscussionAgentHoverCard key={agent.id} discussion={discussion} agent={agent}>
+              {(activity) => (
+                <div className="inline-flex items-center gap-1.5 rounded-lg bg-muted/50 px-2 py-1 text-xs text-foreground">
+                  <AgentAvatar agent={agent} size="sm" activity={activity} className="size-7" />
+                  <span className="max-w-28 truncate font-medium">{agent.name}</span>
+                </div>
+              )}
+            </DiscussionAgentHoverCard>
           )
         })}
       </div>
@@ -158,14 +149,7 @@ export const DiscussionCard = memo(function DiscussionCard({
         </div>
       )}
 
-      {peekOpen && daemon && (
-        <DiscussionPeekDrawer
-          daemon={daemon}
-          threadId={threadId}
-          discussionId={discussion.id}
-          agentsById={agentsById}
-        />
-      )}
+      {peekOpen && daemon && <DiscussionPeekDrawer discussion={discussion} projectId={projectId} />}
     </section>
   )
 })

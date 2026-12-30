@@ -149,7 +149,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               {t('externalSessions.dropToMention', 'Drop to @-mention this session')}
             </div>
           )}
-          <ComposerQuoteCard draftKey={draftKey} threadId={threadId} />
+          <ComposerQuoteCard projectId={projectId} draftKey={draftKey} threadId={threadId} />
           <ComposerMarkdownComments draftKey={draftKey} submitting={isSubmitting} />
           <ComposerDiffRefStrip
             projectId={projectId}

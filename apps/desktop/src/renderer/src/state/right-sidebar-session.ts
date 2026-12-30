@@ -59,6 +59,15 @@ function isToolTab(value: unknown): value is PersistedToolTab {
   }
   if (!('projectId' in value) || typeof value.projectId !== 'string' || !('threadId' in value))
     return false
+  if (value.kind === 'discussion')
+    return (
+      typeof value.threadId === 'string' &&
+      'discussionId' in value &&
+      typeof value.discussionId === 'string' &&
+      (!('topic' in value) || typeof value.topic === 'string') &&
+      !('focusMessageId' in value) &&
+      !('focusRequestSeq' in value)
+    )
   if (value.kind === 'changes') return typeof value.threadId === 'string'
   if (value.kind === 'git-diff') {
     return (
@@ -167,7 +176,12 @@ export function saveRightSidebar(storage: Storage, { rightSidebarOpen, sessions 
   storage.setItem(
     storageKey,
     JSON.stringify({ rightSidebarOpen, sessions: savedSessions }, (key, value) =>
-      key === 'dirty' || key === 'lineRequest' ? undefined : value
+      key === 'focusRequestSeq' ||
+      key === 'focusMessageId' ||
+      key === 'dirty' ||
+      key === 'lineRequest'
+        ? undefined
+        : value
     )
   )
 }

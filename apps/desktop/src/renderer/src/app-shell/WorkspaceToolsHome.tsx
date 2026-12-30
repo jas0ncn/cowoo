@@ -13,6 +13,7 @@ import { cn } from '@/lib/class-names'
 import { useGitReviewStore } from '@/state/git-review-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { DirectChatThreadsSection } from './DirectChatThreadsSection'
+import { WorkspaceDiscussionsSection } from './WorkspaceDiscussionsSection'
 import { WorkspaceAgentsSection } from './WorkspaceAgentsSection'
 
 interface WorkspaceToolsHomeProps {
@@ -169,6 +170,9 @@ export function WorkspaceToolsHome({
           {t('files.homeEntry', 'Files')}
         </Button>
       </div>
+      {!directAgentId && projectId && threadId && (
+        <WorkspaceDiscussionsSection key={threadId} projectId={projectId} threadId={threadId} />
+      )}
       {isDirectChat && projectId && directAgentId ? (
         <DirectChatThreadsSection projectId={projectId} directAgentId={directAgentId} />
       ) : (

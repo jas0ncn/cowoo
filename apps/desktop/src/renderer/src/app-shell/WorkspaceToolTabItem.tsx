@@ -1,5 +1,6 @@
 import { formatBrowserDisplayHost } from '@cowoo/shared'
-import { FileDiff, FileText, Globe, Settings2, X } from 'lucide-react'
+import { useThreadDiscussionsStore } from '@/state/thread-discussions-store'
+import { MessagesSquare, FileDiff, FileText, Globe, Settings2, X } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { memo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -24,16 +25,24 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
         ? s.threadsByProject[tab.projectId]?.find((thread) => thread.id === tab.threadId)?.title
         : undefined
   )
+  const discussion = useThreadDiscussionsStore((s) =>
+    tab.kind === 'discussion'
+      ? s.discussionsByThread[tab.threadId]?.find((d) => d.id === tab.discussionId)
+      : undefined
+  )
+  const live = discussion && discussion.status !== 'closed'
   const label =
-    tab.kind === 'agent'
-      ? (name ?? t('agent.configure'))
-      : tab.kind === 'changes'
-        ? t('diff.title', 'Git Changes')
-        : tab.kind === 'browser'
-          ? tab.title || formatBrowserDisplayHost(tab.url).host
-          : ((tab.kind === 'file' ? tab.displayName : undefined) ??
-            tab.path.split(/[\\/]/).pop() ??
-            tab.path)
+    tab.kind === 'discussion'
+      ? (discussion?.topic ?? tab.topic ?? t('discussion.title'))
+      : tab.kind === 'agent'
+        ? (name ?? t('agent.configure'))
+        : tab.kind === 'changes'
+          ? t('diff.title', 'Git Changes')
+          : tab.kind === 'browser'
+            ? tab.title || formatBrowserDisplayHost(tab.url).host
+            : ((tab.kind === 'file' ? tab.displayName : undefined) ??
+              tab.path.split(/[\\/]/).pop() ??
+              tab.path)
   const title =
     tab.kind === 'file'
       ? tab.path
@@ -76,7 +85,12 @@ export const WorkspaceToolTabItem = memo(function WorkspaceToolTabItem({
           }}
           className={`max-w-36 gap-1.5 px-2 focus-visible:ring-0 ${preview ? 'italic [app-region:no-drag]' : '[app-region:drag] data-[state=inactive]:[app-region:no-drag]'}`}
         >
-          {tab.kind === 'file' ? (
+          {tab.kind === 'discussion' ? (
+            <>
+              <MessagesSquare className={live ? 'text-brand-text' : ''} />
+              {live && <span className="size-1.5 shrink-0 rounded-full bg-brand" />}
+            </>
+          ) : tab.kind === 'file' ? (
             <FileText />
           ) : tab.kind === 'browser' ? (
             tab.faviconUrl ? (

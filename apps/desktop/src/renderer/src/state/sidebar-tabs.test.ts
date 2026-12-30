@@ -153,3 +153,21 @@ it('moves pending direct tabs to their thread and closes native views on project
   expect(Object.keys(shell.getState().sessions)).toEqual([other])
   expect(closeTab).toHaveBeenCalledExactlyOnceWith(direct)
 })
+
+it('collapses a temporary discussion workspace after the final tab closes', () => {
+  shell.setState({ rightSidebarOpen: false })
+  const ui = shell.getState()
+  const tab = {
+    kind: 'discussion',
+    projectId: 'project',
+    threadId: 'a',
+    discussionId: 'd'
+  } as const
+  const other = { ...tab, discussionId: 'e' }
+  ui.openTool(tab)
+  ui.openTool(other)
+  ui.closeTool(toolTabId(tab))
+  expect(isRightSidebarVisible(false, shell.getState().sessions[a])).toBe(true)
+  ui.closeTool(toolTabId(other))
+  expect(isRightSidebarVisible(false, shell.getState().sessions[a])).toBe(false)
+})

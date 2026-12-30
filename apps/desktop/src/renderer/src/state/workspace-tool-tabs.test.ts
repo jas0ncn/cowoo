@@ -65,3 +65,19 @@ it('reuses the preview git-diff tab and keeps pinned diff tabs alongside files',
   expect(state.toolTabs).toEqual([{ ...diffB, pinned: true }, diffA])
   expect(state.activeToolTab).toBe(toolTabId(diffA))
 })
+
+it('keeps peer tabs independent and replays repeated jumps', () => {
+  const tab = {
+    kind: 'discussion',
+    projectId: 'p',
+    threadId: 't',
+    discussionId: 'd',
+    focusMessageId: 'm'
+  } as const
+  let state = openToolTab({ toolTabs: [], activeToolTab: 'home' }, { ...tab, topic: 'Review' })
+  state = openToolTab(state, { ...tab, discussionId: 'second' })
+  state = openToolTab(state, tab)
+  expect(state.toolTabs).toHaveLength(2)
+  expect(state.toolTabs[0]).toMatchObject({ topic: 'Review', focusRequestSeq: 2 })
+  expect(state.activeToolTab).toBe(toolTabId(tab))
+})

@@ -57,7 +57,17 @@ export type WorkspaceAgentTab = {
   dirty?: boolean
 }
 
+export type WorkspaceDiscussionTab = {
+  kind: 'discussion'
+  projectId: string
+  threadId: string
+  discussionId: string
+  topic?: string
+  focusMessageId?: string
+  focusRequestSeq?: number
+}
 export type WorkspaceToolTab =
+  | WorkspaceDiscussionTab
   | WorkspaceAgentTab
   | WorkspaceFileTab
   | WorkspaceGitDiffTab
@@ -73,6 +83,8 @@ export function toolTabId(tab: WorkspaceToolTab): string {
   }
   if (tab.kind === 'browser') return `browser/${tab.tabId}`
   if (tab.kind === 'agent') return JSON.stringify(['agent', tab.projectId, tab.agentId])
+  if (tab.kind === 'discussion')
+    return JSON.stringify(['discussion', tab.threadId, tab.discussionId])
   return `changes/${tab.threadId}`
 }
 
@@ -98,6 +110,15 @@ export function openToolTab(state: WorkspaceTabs, tab: WorkspaceToolTab): Worksp
   if (tab.kind === 'file' && tab.revisionTarget !== undefined) {
     const prevRevSeq = existing?.kind === 'file' ? existing.revisionRequestSeq : undefined
     tab = { ...tab, revisionRequestSeq: (prevRevSeq ?? 0) + 1 }
+  }
+  if (tab.kind === 'discussion') {
+    const previous = existing?.kind === 'discussion' ? existing : undefined
+    tab = {
+      ...previous,
+      ...tab,
+      focusMessageId: tab.focusMessageId,
+      focusRequestSeq: (previous?.focusRequestSeq ?? 0) + (tab.focusMessageId ? 1 : 0)
+    }
   }
   if (existing) {
     const next =

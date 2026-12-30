@@ -89,7 +89,8 @@ export function groupTimelineMessages(
   const referenced = new Set(pendingHandoffSources)
   for (const item of order) {
     if (item.replyToMessageId) referenced.add(item.replyToMessageId)
-    for (const part of item.quote?.parts ?? []) referenced.add(part.messageId)
+    if (item.quote?.source !== 'discussion')
+      for (const part of item.quote?.parts ?? []) referenced.add(part.messageId)
   }
   const visible = groups.filter((row, index) => {
     const current = row.at(-1)!

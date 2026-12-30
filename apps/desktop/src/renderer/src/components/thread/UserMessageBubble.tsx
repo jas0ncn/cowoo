@@ -78,7 +78,13 @@ export const UserMessageBubble = memo(function UserMessageBubble({
               )}
             </span>
           )}
-          {message.quote && <MessageQuoteCard threadId={message.threadId} quote={message.quote} />}
+          {message.quote && (
+            <MessageQuoteCard
+              projectId={projectId}
+              threadId={message.threadId}
+              quote={message.quote}
+            />
+          )}
           {workspace && (
             <>
               <MessageDiffRefCards {...workspace} refs={message.diffReferences ?? []} />

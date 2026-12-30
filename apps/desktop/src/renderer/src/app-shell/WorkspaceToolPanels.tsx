@@ -1,3 +1,4 @@
+import { DiscussionDetailPanel } from '@/components/thread/discussion/DiscussionDetailPanel'
 import { Tabs } from 'radix-ui'
 import { AgentProfileTab } from '@/components/agents/AgentProfileTab'
 import { BrowserPanel } from '@/components/browser/BrowserPanel'
@@ -38,10 +39,13 @@ export function WorkspaceToolPanels({
           forceMount
           className={cn(
             'workspace-panel min-h-0 flex-1 overflow-auto outline-none data-[state=inactive]:hidden',
-            tab.kind === 'agent' && 'flex flex-col'
+            tab.kind === 'agent' && 'flex flex-col',
+            tab.kind === 'discussion' && 'flex flex-col overflow-hidden'
           )}
         >
-          {tab.kind === 'file' ? (
+          {tab.kind === 'discussion' ? (
+            <DiscussionDetailPanel tab={tab} active={selected} />
+          ) : tab.kind === 'file' ? (
             <WorkspaceFilePanel tab={tab} scope={owner} />
           ) : tab.kind === 'agent' ? (
             <AgentProfileTab tab={tab} scope={owner} />

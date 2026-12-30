@@ -22,6 +22,11 @@ export function statusMeta(
   hasActiveParticipant: boolean,
   t: (key: string, fallback: string) => string
 ): { label: string; badgeClass: string } {
+  if (discussion.status === 'closed')
+    return {
+      label: t('discussion.readOnly', 'Archived · Read-only'),
+      badgeClass: 'bg-muted text-muted-foreground'
+    }
   if (discussion.status === 'paused_guard') {
     return {
       label: t('discussion.statusPaused', 'Paused'),

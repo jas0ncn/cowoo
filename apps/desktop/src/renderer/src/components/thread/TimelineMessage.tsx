@@ -33,6 +33,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   if (message.discussionNotice) {
     return (
       <DiscussionNoticeLine
+        projectId={props.projectId}
         threadId={threadId}
         notice={message.discussionNotice}
         agentsById={props.agentsById}

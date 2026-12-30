@@ -320,3 +320,9 @@ accessible from the neighboring tab.
 Agent names accept 1–40 Unicode code points after trimming and NFC normalization. Letters, digits, combining marks, spaces, hyphens and underscores are supported. Combining marks cannot start a name or follow a space. Mention completion and routing recognize adjacent East Asian and Thai text and prefer the longest matching name. Composition keystrokes never confirm a suggestion or submit a name.
 
 Local threads can start in one existing project folder. Click or drop a folder, check the selected path and confirm. Selecting the project root leaves the default workspace unchanged. Project creation and editing accept a single replacement in Local mode or multiple Git repositories in Worktree mode. Changes stay in the dialog until saved. Web users can disambiguate matches or supply a missing project path manually.
+
+## Task discussion history
+
+The workspace home lists active discussions first and archives newest first, initially showing three. Peek opens a dedicated tab. Timeline notices and the compact composer preview also lead there. Hover a working member to see the current thinking excerpt, recent tools and elapsed time. Filter by participant, read older pages and follow new exchanges without losing a reading position.
+
+Closing retains a read-only archive outside the public timeline. Older versions may have removed details. Only an explicit whole-message or single-message text selection quote enters the composer. Clicking the saved quote locates its source or keeps the snapshot readable if the source is unavailable. Archived tasks allow copying only. Deleting the task or project removes its discussion history.

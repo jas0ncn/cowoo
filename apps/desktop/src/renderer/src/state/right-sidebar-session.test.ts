@@ -58,3 +58,19 @@ describe('right-sidebar-session PDF tab persistence', () => {
     expect(restored.sessions[scope]?.activeToolTab).toBe('home')
   })
 })
+
+it('restores discussions without transient quote focus', () => {
+  const storage = createMemoryStorage()
+  const tab = { kind: 'discussion', projectId: 'p', threadId: 't', discussionId: 'd' } as const
+  const scope = sidebarKey('p', 't')
+  saveRightSidebar(storage, {
+    rightSidebarOpen: true,
+    sessions: {
+      [scope]: {
+        activeToolTab: toolTabId(tab),
+        toolTabs: [{ ...tab, focusMessageId: 'm', focusRequestSeq: 3 }]
+      }
+    }
+  })
+  expect(restoreRightSidebar(storage).sessions[scope]?.toolTabs).toEqual([tab])
+})

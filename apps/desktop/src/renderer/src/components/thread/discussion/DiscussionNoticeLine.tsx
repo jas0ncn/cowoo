@@ -1,3 +1,4 @@
+import { useUiShellStore } from '@/state/ui-shell-store'
 import type { Agent, Message } from '@cowoo/shared'
 import { MessagesSquare } from 'lucide-react'
 import { memo } from 'react'
@@ -14,10 +15,12 @@ function formatDuration(ms: number): string {
 }
 
 export const DiscussionNoticeLine = memo(function DiscussionNoticeLine({
+  projectId,
   threadId,
   notice,
   agentsById
 }: {
+  projectId?: string | null
   readonly threadId: string
   readonly notice: NonNullable<Message['discussionNotice']>
   readonly agentsById: ReadonlyMap<string, Agent>
@@ -33,10 +36,31 @@ export const DiscussionNoticeLine = memo(function DiscussionNoticeLine({
   const rawName =
     (notice.agentId ? agentsById.get(notice.agentId)?.name : undefined) ?? notice.agentName
 
+  const action = {
+    disabled: !projectId,
+    onClick: () =>
+      projectId &&
+      useUiShellStore.getState().openTool({
+        kind: 'discussion',
+        projectId,
+        threadId,
+        discussionId: notice.discussionId,
+        topic: notice.topic
+      })
+  }
+  const peek = projectId && (
+    <span className="hidden text-brand-text group-hover:inline group-focus-visible:inline">
+      {t('discussion.peek')} →
+    </span>
+  )
   if (notice.kind === 'opened') {
     const agent = rawName ? `@${rawName}` : t('agent.genericName', 'Agent')
     return (
-      <p className="flex justify-center items-center gap-1.5 py-6 text-xs text-muted-foreground">
+      <button
+        type="button"
+        {...action}
+        className="group mx-auto max-w-full enabled:hover:text-brand-text flex justify-center items-center gap-1.5 py-6 text-xs text-muted-foreground"
+      >
         <MessagesSquare className="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
         <span className="min-w-0 truncate">
           {t('discussion.noticeOpened', {
@@ -45,7 +69,8 @@ export const DiscussionNoticeLine = memo(function DiscussionNoticeLine({
             defaultValue: '{{agent}} opened discussion: {{topic}}'
           })}
         </span>
-      </p>
+        {peek}
+      </button>
     )
   }
 
@@ -53,7 +78,11 @@ export const DiscussionNoticeLine = memo(function DiscussionNoticeLine({
     discussion?.closedAt != null ? formatDuration(discussion.closedAt - discussion.createdAt) : null
 
   return (
-    <p className="flex flex-wrap justify-center items-center gap-1.5 py-6 text-xs text-muted-foreground">
+    <button
+      type="button"
+      {...action}
+      className="group mx-auto max-w-full enabled:hover:text-brand-text flex flex-wrap justify-center items-center gap-1.5 py-6 text-xs text-muted-foreground"
+    >
       <MessagesSquare className="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
       <span className="truncate">
         {rawName
@@ -91,6 +120,7 @@ export const DiscussionNoticeLine = memo(function DiscussionNoticeLine({
           </span>
         </>
       )}
-    </p>
+      {peek}
+    </button>
   )
 })
