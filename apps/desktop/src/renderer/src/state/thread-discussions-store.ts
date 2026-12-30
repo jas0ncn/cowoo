@@ -1,5 +1,15 @@
+import {
+  resumeCached,
+  appendPeerMessage,
+  mergePage,
+  clearPages,
+  cancelCached,
+  emptyPages,
+  type DiscussionPages
+} from './discussion-pages'
 import type {
   DaemonRuntimeInfo,
+  DiscussionPage,
   DaemonWsEvent,
   DiscussionMessage,
   ThreadDiscussion
@@ -11,23 +21,31 @@ export const EMPTY_DISCUSSIONS: readonly ThreadDiscussion[] = []
 export const EMPTY_PEEK_MESSAGES: readonly DiscussionMessage[] = []
 
 function upsertDiscussion(
-  list: readonly ThreadDiscussion[] | undefined,
+  list: ThreadDiscussion[] | undefined,
   incoming: ThreadDiscussion
 ): ThreadDiscussion[] {
   const current = list ?? []
   const index = current.findIndex((item) => item.id === incoming.id)
   if (index === -1) return [...current, incoming]
+  if (
+    current[index]!.updatedAt > incoming.updatedAt ||
+    (current[index]!.status === 'closed' && incoming.status !== 'closed')
+  )
+    return current
   return current.map((item, idx) => (idx === index ? incoming : item))
 }
 
-interface ThreadDiscussionsState {
+interface ThreadDiscussionsState extends DiscussionPages {
   discussionsByThread: Record<string, ThreadDiscussion[]>
-  peekMessagesByDiscussion: Record<string, DiscussionMessage[]>
-  peekLoadingByDiscussion: Record<string, boolean>
   busyDiscussionId: string | null
 
   loadDiscussions(daemon: DaemonRuntimeInfo, threadId: string): Promise<void>
-  loadPeekMessages(daemon: DaemonRuntimeInfo, threadId: string, discussionId: string): Promise<void>
+  loadPeekMessages(
+    daemon: DaemonRuntimeInfo,
+    threadId: string,
+    discussionId: string,
+    options?: { before?: string; limit?: number }
+  ): Promise<void>
   approveDiscussion(
     daemon: DaemonRuntimeInfo,
     threadId: string,
@@ -49,10 +67,9 @@ interface ThreadDiscussionsState {
   clearThread(threadId: string): void
 }
 
-export const useThreadDiscussionsStore = create<ThreadDiscussionsState>((set) => ({
+export const useThreadDiscussionsStore = create<ThreadDiscussionsState>((set, get) => ({
+  ...emptyPages,
   discussionsByThread: {},
-  peekMessagesByDiscussion: {},
-  peekLoadingByDiscussion: {},
   busyDiscussionId: null,
 
   async loadDiscussions(daemon, threadId) {
@@ -63,35 +80,33 @@ export const useThreadDiscussionsStore = create<ThreadDiscussionsState>((set) =>
     set((state) => ({
       discussionsByThread: {
         ...state.discussionsByThread,
-        [threadId]: res.discussions
+        [threadId]: (state.discussionsByThread[threadId] ?? []).reduce(
+          upsertDiscussion,
+          res.discussions
+        )
       }
     }))
   },
 
-  async loadPeekMessages(daemon, threadId, discussionId) {
-    set((state) => ({
-      peekLoadingByDiscussion: { ...state.peekLoadingByDiscussion, [discussionId]: true }
-    }))
+  async loadPeekMessages(daemon, threadId, id, options = {}) {
+    const key = options.before ? 'peekLoadingMoreByDiscussion' : 'peekLoadingByDiscussion'
+    const state = get()
+    if (state.peekLoadingByDiscussion[id] || state.peekLoadingMoreByDiscussion[id]) return
+    set({ [key]: { ...state[key], [id]: true } })
     try {
-      const res = await daemonFetch<{ messages: DiscussionMessage[] }>(
+      const query = new URLSearchParams({ limit: String(options.limit ?? 100) })
+      if (options.before) query.set('before', options.before)
+      const page = await daemonFetch<DiscussionPage>(
         daemon,
-        `/api/threads/${threadId}/discussions/${discussionId}/messages`
+        `/api/threads/${threadId}/discussions/${id}/messages?${query}`
       )
-      set((state) => ({
-        peekMessagesByDiscussion: {
-          ...state.peekMessagesByDiscussion,
-          [discussionId]: res.messages
-        },
-        peekLoadingByDiscussion: { ...state.peekLoadingByDiscussion, [discussionId]: false }
-      }))
-    } catch (error) {
-      set((state) => ({
-        peekLoadingByDiscussion: { ...state.peekLoadingByDiscussion, [discussionId]: false }
-      }))
-      throw error
+      set((current) =>
+        current[key][id] ? mergePage(current, threadId, id, page, Boolean(options.before)) : current
+      )
+    } finally {
+      set((current) => (current[key][id] ? { [key]: { ...current[key], [id]: false } } : current))
     }
   },
-
   async approveDiscussion(daemon, threadId, discussionId) {
     set({ busyDiscussionId: discussionId })
     try {
@@ -100,13 +115,8 @@ export const useThreadDiscussionsStore = create<ThreadDiscussionsState>((set) =>
         `/api/threads/${threadId}/discussions/${discussionId}/approve`,
         { method: 'POST' }
       )
-      set((state) => ({
-        busyDiscussionId: null,
-        discussionsByThread: {
-          ...state.discussionsByThread,
-          [threadId]: upsertDiscussion(state.discussionsByThread[threadId], res.discussion)
-        }
-      }))
+      get().applyDiscussionUpsert(res.discussion)
+      set({ busyDiscussionId: null })
     } catch {
       set({ busyDiscussionId: null })
     }
@@ -133,21 +143,8 @@ export const useThreadDiscussionsStore = create<ThreadDiscussionsState>((set) =>
         `/api/threads/${threadId}/discussions/${discussionId}/force-close`,
         { method: 'POST' }
       )
-      set((state) => {
-        const nextPeek = { ...state.peekMessagesByDiscussion }
-        const nextLoading = { ...state.peekLoadingByDiscussion }
-        delete nextPeek[discussionId]
-        delete nextLoading[discussionId]
-        return {
-          busyDiscussionId: null,
-          discussionsByThread: {
-            ...state.discussionsByThread,
-            [threadId]: upsertDiscussion(state.discussionsByThread[threadId], res.discussion)
-          },
-          peekMessagesByDiscussion: nextPeek,
-          peekLoadingByDiscussion: nextLoading
-        }
-      })
+      get().applyDiscussionClosed(res.discussion)
+      set({ busyDiscussionId: null })
     } catch {
       set({ busyDiscussionId: null })
     }
@@ -155,6 +152,7 @@ export const useThreadDiscussionsStore = create<ThreadDiscussionsState>((set) =>
 
   applyDiscussionUpsert(discussion) {
     set((state) => ({
+      ...resumeCached(state, discussion),
       discussionsByThread: {
         ...state.discussionsByThread,
         [discussion.threadId]: upsertDiscussion(
@@ -167,54 +165,33 @@ export const useThreadDiscussionsStore = create<ThreadDiscussionsState>((set) =>
 
   applyDiscussionMessageAdded(discussionId, message) {
     set((state) => {
-      const existing = state.peekMessagesByDiscussion[discussionId]
-      if (!existing) return state
-      if (existing.some((item) => item.id === message.id)) return state
-      return {
-        peekMessagesByDiscussion: {
-          ...state.peekMessagesByDiscussion,
-          [discussionId]: [...existing, message]
-        }
-      }
+      return appendPeerMessage(state, discussionId, message)
     })
   },
-
   applyDiscussionClosed(discussion) {
-    set((state) => {
-      const nextPeek = { ...state.peekMessagesByDiscussion }
-      const nextLoading = { ...state.peekLoadingByDiscussion }
-      delete nextPeek[discussion.id]
-      delete nextLoading[discussion.id]
-      return {
-        discussionsByThread: {
-          ...state.discussionsByThread,
-          [discussion.threadId]: upsertDiscussion(
-            state.discussionsByThread[discussion.threadId],
-            discussion
-          )
-        },
-        peekMessagesByDiscussion: nextPeek,
-        peekLoadingByDiscussion: nextLoading
-      }
-    })
+    set((state) => ({
+      discussionsByThread: {
+        ...state.discussionsByThread,
+        [discussion.threadId]: upsertDiscussion(
+          state.discussionsByThread[discussion.threadId],
+          discussion
+        )
+      },
+      ...cancelCached(state, discussion.id)
+    }))
   },
-
   clearThread(threadId) {
     set((state) => {
       const removed = state.discussionsByThread[threadId]
       if (!removed) return state
       const discussionsByThread = { ...state.discussionsByThread }
       delete discussionsByThread[threadId]
-      const nextPeek = { ...state.peekMessagesByDiscussion }
-      const nextLoading = { ...state.peekLoadingByDiscussion }
-      for (const item of removed) {
-        delete nextPeek[item.id]
-        delete nextLoading[item.id]
-      }
       return {
         discussionsByThread,
-        peekMessagesByDiscussion: nextPeek,
-        peekLoadingByDiscussion: nextLoading
+        ...clearPages(
+          state,
+          removed.map((d) => d.id)
+        )
       }
     })
   }
