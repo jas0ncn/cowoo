@@ -282,6 +282,7 @@ describe('TurnCredentials & Agent Route Policy Engine', () => {
         ['POST', '/api/interactions/req-1/respond', { kind: 'approval', decision: 'allow_once' }],
         ['POST', '/api/handoffs/h-1/approve', {}],
         ['GET', '/api/settings/engines', undefined],
+        ['GET', `/api/threads/${thread.id}/discussions/history/messages`, undefined],
         ['PATCH', `/api/agents/${member.id}/archive`, { archived: true }],
         ['PATCH', '/api/browser/settings', { agentMcpEnabled: true }],
         ['DELETE', `/api/projects/${project.id}`, undefined]

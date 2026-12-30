@@ -63,7 +63,7 @@ export const DISCUSSION_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
   {
     name: DISCUSSION_MCP_TOOL_NAMES.sendToPeer,
     description:
-      'Send an asynchronous peer-to-peer message inside the active discussion. Automatically adds the recipient if not yet in the group. Invisible to the public timeline and purged when the discussion closes.',
+      'Send an asynchronous peer-to-peer message inside the active discussion. Automatically adds the recipient if not yet in the group. Invisible to the public timeline and archived for human review when the discussion closes.',
     inputSchema: z.toJSONSchema(SendToPeerInputSchema, { io: 'input' })
   },
   {
@@ -75,7 +75,7 @@ export const DISCUSSION_MCP_TOOLS: readonly CowooMcpToolDefinition[] = [
   {
     name: DISCUSSION_MCP_TOOL_NAMES.closeDiscussion,
     description:
-      'Atomically close the active discussion, publish the single final user-facing summary to the public thread timeline, and delete internal peer messages. Any participant may call this when work is complete.',
+      'Atomically close the active discussion, publish the single final user-facing summary to the public thread timeline, and archive internal peer messages. Any participant may call this when work is complete.',
     inputSchema: z.toJSONSchema(CloseDiscussionInputSchema, { io: 'input' })
   }
 ]

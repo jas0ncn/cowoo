@@ -1,3 +1,4 @@
+import { evaluateDiscussionPeerGuard } from './discussion-peer-guard.js'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -451,13 +452,22 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
         now: 20_000
       }).discussion
 
+      expect(
+        evaluateDiscussionPeerGuard(fixture.database.db, {
+          threadId: fixture.thread.id,
+          discussionId: second.id,
+          fromAgentId: fixture.alice.id,
+          toAgentId: fixture.bob.id,
+          nowMs: 20000
+        }).allowed
+      ).toBe(false)
       // Insert 100 queued messages without dispatching (to avoid pair window firing first)
       for (let i = 0; i < MAX_DISCUSSION_P2P_MESSAGES; i++) {
         const res = recordPeerMessage(fixture.database.db, {
           discussionId: second.id,
           threadId: fixture.thread.id,
           fromAgentId: fixture.alice.id,
-          toAgentId: i % 2 === 0 ? fixture.bob.id : fixture.carol.id,
+          toAgentId: fixture.carol.id,
           content: `cap-${i}`,
           now: 20_000 + i * 10
         })
@@ -484,7 +494,7 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
           discussionId: second.id,
           threadId: fixture.thread.id,
           fromAgentId: fixture.alice.id,
-          toAgentId: i % 2 === 0 ? fixture.bob.id : fixture.carol.id,
+          toAgentId: fixture.carol.id,
           content: `next-${i}`,
           now: 30_001 + i
         })
@@ -507,7 +517,7 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
     }
   })
 
-  it('closes atomically (first caller wins), publishes 1 summary, and purges discussion_messages', () => {
+  it('closes atomically (first caller wins), publishes 1 summary, and archives peer messages', () => {
     const fixture = setupFixture()
     try {
       const { discussion } = createOrJoinDiscussion(fixture.database.db, {
@@ -544,7 +554,9 @@ describe('DiscussionStore & DiscussionCoordinator', () => {
       expect(firstClose.discussion.status).toBe('closed')
       expect(firstClose.discussion.closedByAgentId).toBe(fixture.bob.id)
       expect(firstClose.discussion.summaryMessageId).toBe(firstClose.summaryMessage?.id)
-      expect(listDiscussionMessages(fixture.database.db, discussion.id).messages).toHaveLength(0)
+      expect(listDiscussionMessages(fixture.database.db, discussion.id).messages).toMatchObject([
+        { deliveryStatus: 'cancelled' }
+      ])
 
       // Second concurrent caller gets alreadyClosed: true without emitting a duplicate summary.
       const secondClose = closeDiscussionAtomically(fixture.database.db, {

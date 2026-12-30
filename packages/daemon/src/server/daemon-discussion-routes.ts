@@ -34,18 +34,21 @@ export function registerDiscussionRoutes(
     if (!thread || !discussion || discussion.threadId !== threadId) {
       return c.json({ error: 'Discussion not found' }, 404)
     }
-    if (discussion.status === 'closed') {
-      return c.json({ messages: [], hasMore: false })
-    }
     const before = c.req.query('before')
-    const rawLimit = c.req.query('limit')
-    const limit = rawLimit ? Number(rawLimit) : undefined
-    return c.json(
-      listDiscussionMessages(db, discussionId, {
-        ...(before ? { before } : {}),
-        ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {})
-      })
-    )
+    const limit = Number(c.req.query('limit'))
+    try {
+      return c.json(
+        listDiscussionMessages(db, discussionId, {
+          before,
+          limit: Number.isSafeInteger(limit) ? limit : 100,
+          maxLimit: 100
+        })
+      )
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Invalid discussion history cursor.')
+        return c.json({ error: error.message }, 400)
+      throw error
+    }
   })
 
   app.post('/api/threads/:threadId/discussions/:discussionId/approve', (c) => {

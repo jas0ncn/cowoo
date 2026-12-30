@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
+  DiscussionPage,
   DiscussionDeliveryStatus,
   DiscussionMessage,
   DiscussionParticipant,
@@ -107,16 +108,22 @@ export function listThreadDiscussions(db: DatabaseSync, threadId: string): Threa
 export function listDiscussionMessages(
   db: DatabaseSync,
   discussionId: string,
-  options?: { readonly before?: string; readonly limit?: number }
-): {
-  readonly messages: DiscussionMessage[]
-  readonly hasMore: boolean
-  readonly nextBefore?: string
-} {
-  const limit = Math.min(Math.max(options?.limit ?? 20, 1), 40)
+  options?: { readonly before?: string; readonly limit?: number; readonly maxLimit?: number }
+): DiscussionPage {
+  const limit = Math.min(Math.max(options?.limit ?? 20, 1), options?.maxLimit ?? 40)
   const scope = createHash('sha256').update(discussionId).digest('base64url').slice(0, 16)
   const cursor = options?.before?.match(/^([\w-]{16}):(\d+):(\d+)$/)
-  if (options?.before !== undefined && cursor?.[1] !== scope) {
+  if (
+    options?.before !== undefined &&
+    (cursor?.[1] !== scope ||
+      !Number.isSafeInteger(Number(cursor[2])) ||
+      !Number.isSafeInteger(Number(cursor[3])) ||
+      !db
+        .prepare(
+          'SELECT 1 FROM discussion_messages WHERE discussion_id=? AND created_at=? AND rowid=?'
+        )
+        .get(discussionId, Number(cursor[2]), Number(cursor[3])))
+  ) {
     throw new Error('Invalid discussion history cursor.')
   }
 
@@ -137,9 +144,47 @@ export function listDiscussionMessages(
   const hasMore = rows.length > limit
   const page = rows.slice(0, limit)
   const oldest = page.at(-1)
+  // Count only the unloaded prefix so live updates can be counted locally without overlap.
+  const earlierByAgent =
+    hasMore && oldest
+      ? countEarlierParticipants(db, discussionId, oldest.created_at, oldest.sequence)
+      : undefined
   return {
+    earlierByAgent,
+    totalCount: Number(
+      db
+        .prepare('SELECT COUNT(*) AS count FROM discussion_messages WHERE discussion_id=?')
+        .get(discussionId)?.count
+    ),
     messages: page.toReversed().map(rowToDiscussionMessage),
     hasMore,
     ...(hasMore && oldest ? { nextBefore: `${scope}:${oldest.created_at}:${oldest.sequence}` } : {})
   }
+}
+
+export function deliveryEvent(row: DiscussionMessageRow, dispatchedAt: number | null) {
+  return {
+    kind: 'discussion_message_added',
+    threadId: row.thread_id,
+    discussionId: row.discussion_id,
+    message: rowToDiscussionMessage({
+      ...row,
+      delivery_status: dispatchedAt === null ? 'cancelled' : 'dispatched',
+      dispatched_at: dispatchedAt
+    })
+  } as const
+}
+
+function countEarlierParticipants(db: DatabaseSync, id: string, at: number, sequence: number) {
+  const rows = db
+    .prepare(`WITH earlier AS (
+ SELECT from_agent_id, to_agent_id FROM discussion_messages
+ WHERE discussion_id=? AND (created_at,rowid)<(?,?)
+ )
+ SELECT agent,COUNT(*) AS count FROM (
+ SELECT from_agent_id AS agent FROM earlier
+ UNION ALL SELECT to_agent_id FROM earlier WHERE from_agent_id<>to_agent_id
+ ) GROUP BY agent`)
+    .all(id, at, sequence)
+  return Object.fromEntries(rows.map((row) => [String(row.agent), Number(row.count)]))
 }

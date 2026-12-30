@@ -69,7 +69,58 @@ function setupRouteFixture() {
 }
 
 describe('daemon discussion HTTP routes', () => {
-  it('lists discussions, peeks messages while open, and returns empty after force-close', async () => {
+  it('pages a closed discussion with tied timestamps and cascades thread deletion', async () => {
+    const { app, cowooDb, turnRunner, thread, alice, bob } = setupRouteFixture()
+    try {
+      const { discussion } = createOrJoinDiscussion(cowooDb.db, {
+        threadId: thread.id,
+        initiatorAgentId: alice.id,
+        topic: 'History',
+        participantAgentIds: [bob.id],
+        now: 1
+      })
+      const base = `/api/threads/${thread.id}/discussions/${discussion.id}`
+      for (let i = 0; i < 101; i++)
+        recordPeerMessage(cowooDb.db, {
+          discussionId: discussion.id,
+          threadId: thread.id,
+          fromAgentId: alice.id,
+          toAgentId: bob.id,
+          content: String(i),
+          now: 2
+        })
+      cowooDb.db
+        .prepare("UPDATE discussion_messages SET delivery_status='dispatched' WHERE content='0'")
+        .run()
+      await app.request(base + '/force-close', { method: 'POST' })
+      const page = (await (await app.request(base + '/messages?limit=999')).json()) as {
+        messages: unknown[]
+        nextBefore: string
+      }
+      expect(page).toMatchObject({ totalCount: 101, hasMore: true })
+      expect(page).toMatchObject({ earlierByAgent: { [alice.id]: 1, [bob.id]: 1 } })
+      expect(page.messages).toHaveLength(100)
+      expect(page.messages.at(-1)).toMatchObject({ content: '100', deliveryStatus: 'cancelled' })
+      expect(
+        await (await app.request(base + '/messages?before=' + page.nextBefore)).json()
+      ).toMatchObject({
+        hasMore: false,
+        totalCount: 101,
+        messages: [{ content: '0', deliveryStatus: 'dispatched' }]
+      })
+      cowooDb.db.prepare('DELETE FROM threads WHERE id=?').run(thread.id)
+      expect(
+        cowooDb.db
+          .prepare('SELECT 1 FROM discussion_messages WHERE discussion_id=?')
+          .get(discussion.id)
+      ).toBeUndefined()
+    } finally {
+      await turnRunner.stop()
+      cowooDb.close()
+    }
+  })
+
+  it('lists discussions, peeks messages while open, and retains history after force-close', async () => {
     const { app, cowooDb, turnRunner, thread, alice, bob } = setupRouteFixture()
     try {
       const { discussion } = createOrJoinDiscussion(cowooDb.db, {
@@ -114,7 +165,18 @@ describe('daemon discussion HTTP routes', () => {
       )
       expect(peekAfterRes.status).toBe(200)
       const peekAfterJson = (await peekAfterRes.json()) as { messages: unknown[] }
-      expect(peekAfterJson.messages).toEqual([])
+      expect(peekAfterJson).toMatchObject({
+        totalCount: 1,
+        hasMore: false,
+        messages: [{ deliveryStatus: 'cancelled' }]
+      })
+      expect(
+        (
+          await app.request(
+            `/api/threads/${thread.id}/discussions/${discussion.id}/messages?before=bad`
+          )
+        ).status
+      ).toBe(400)
 
       // Re-closing returns 409.
       const reCloseRes = await app.request(

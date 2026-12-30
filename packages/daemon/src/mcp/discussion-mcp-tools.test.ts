@@ -135,7 +135,7 @@ describe('discussion MCP tools', () => {
     }
   })
 
-  it('runs the full lifecycle (start -> send_to_peer -> read -> close) with idempotency and purge', async () => {
+  it('runs the full lifecycle (start -> send_to_peer -> read -> close) with idempotency and archival', async () => {
     const { cowooDb, memoryStore, repo, aliceCaller, bobCaller } = createFixture()
     const started = vi.fn()
     const added = vi.fn()

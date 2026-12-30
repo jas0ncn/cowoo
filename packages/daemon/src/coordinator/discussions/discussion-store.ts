@@ -227,7 +227,7 @@ export function closeDiscussionAtomically(
       publication.message.id,
       input.discussionId
     )
-    db.prepare('DELETE FROM discussion_messages WHERE discussion_id = ?').run(input.discussionId)
+    cancelPendingDeliveries(db, input.discussionId)
 
     return {
       closed: true as const,
@@ -287,7 +287,7 @@ export function forceCloseDiscussion(
       )
       .run(now, now, discussionId)
     if (result.changes === 0) return null
-    db.prepare('DELETE FROM discussion_messages WHERE discussion_id = ?').run(discussionId)
+    cancelPendingDeliveries(db, discussionId)
     const discussion = getDiscussionById(db, discussionId)!
     const noticeMessage = insertDiscussionNoticeMessage(
       db,
@@ -341,4 +341,11 @@ export function incrementDiscussionHeartbeat(
      WHERE id = ? AND status = 'open'`
   ).run(now, discussionId)
   return getDiscussionById(db, discussionId)
+}
+
+function cancelPendingDeliveries(db: DatabaseSync, discussionId: string) {
+  db.prepare(`UPDATE discussion_messages SET delivery_status = 'cancelled'
+     WHERE discussion_id = ? AND delivery_status IN ('queued', 'pending_confirm')`).run(
+    discussionId
+  )
 }

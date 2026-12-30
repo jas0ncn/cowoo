@@ -1,3 +1,4 @@
+import { deliveryEvent, type DiscussionMessageRow } from './discussion-queries.js'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   isThreadArchived,
@@ -58,15 +59,6 @@ export interface DiscussionCoordinatorOptions {
   readonly maxHeartbeats?: number
 }
 
-interface QueuedPeerRow {
-  id: string
-  discussion_id: string
-  from_agent_id: string
-  to_agent_id: string
-  content: string
-  created_at: number
-}
-
 export class DiscussionCoordinator {
   private readonly heartbeatTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly heartbeatDelayMs: number
@@ -94,24 +86,27 @@ export class DiscussionCoordinator {
 
     const queued = this.host.db
       .prepare(
-        `SELECT id, discussion_id, from_agent_id, to_agent_id, content, created_at
+        `SELECT *
          FROM discussion_messages
          WHERE discussion_id = ? AND thread_id = ? AND delivery_status = 'queued'
          ORDER BY created_at ASC, rowid ASC`
       )
-      .all(active.id, threadId) as unknown as QueuedPeerRow[]
+      .all(active.id, threadId) as unknown as DiscussionMessageRow[]
 
     if (queued.length === 0) return false
 
     const teammates = this.host.repository.listProjectAgents(project.id)
     const agentsById = new Map(teammates.map((agent) => [agent.id, agent]))
 
+    const publishDelivery = (row: DiscussionMessageRow, dispatchedAt: number | null) =>
+      this.host.broadcast(deliveryEvent(row, dispatchedAt))
     for (const row of queued) {
       const target = agentsById.get(row.to_agent_id)
       if (!target || target.archivedAt != null) {
         this.host.db
           .prepare("UPDATE discussion_messages SET delivery_status = 'cancelled' WHERE id = ?")
           .run(row.id)
+        publishDelivery(row, null)
         continue
       }
       if (this.host.isAgentBusy(threadId, target.id)) continue
@@ -122,6 +117,7 @@ export class DiscussionCoordinator {
           "UPDATE discussion_messages SET delivery_status = 'dispatched', dispatched_at = ? WHERE id = ?"
         )
         .run(now, row.id)
+      publishDelivery(row, now)
 
       this.cancelHeartbeat(threadId)
 

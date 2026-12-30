@@ -62,3 +62,12 @@ export const DiscussionNoticeSchema = z.object({
   agentName: z.string().min(1).nullable()
 })
 export type DiscussionNotice = z.infer<typeof DiscussionNoticeSchema>
+
+export const DiscussionPageSchema = z.object({
+  earlierByAgent: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  messages: z.array(DiscussionMessageSchema),
+  totalCount: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+  nextBefore: z.string().optional()
+})
+export type DiscussionPage = z.infer<typeof DiscussionPageSchema>
