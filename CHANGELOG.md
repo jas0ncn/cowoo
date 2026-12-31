@@ -2,6 +2,28 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v1.1.3] - 2026-12-31
+
+Changes since `v1.1.2`:
+
+### Features
+
+- **desktop:** open discussion tabs and link quotes to peer messages (dd5e458)
+- **desktop:** reconcile paginated discussion history with live delivery events (472854f)
+- validate discussion quotes and isolate them from recipient routing (bb2e244)
+- archive discussion messages and page retained history (a41d639)
+- **desktop:** accept folder drops in thread and project dialogs (9fe5408)
+- **desktop:** bridge native folder selection in web mode (6cc75c2)
+- **daemon:** validate local workspaces and match dropped folder fingerprints (e39c776)
+- **shared:** define folder resolution request and response schemas (2dfd739)
+- **desktop:** support multilingual agent editing and inline mention completion (97b7750)
+- **daemon:** normalize agent routing and display readable session mentions (09fdd41)
+- **shared:** support multilingual agent names and mentions (6213b88)
+
+### Documentation
+
+- describe multilingual mentions and folder resolution (c735059)
+
 ## [v1.1.2] - 2026-12-29
 
 Changes since `v1.1.1`:

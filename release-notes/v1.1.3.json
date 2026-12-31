@@ -1,0 +1,77 @@
+{
+  "version": "1.1.3",
+  "locales": {
+    "en": {
+      "highlights": [
+        "Open agent discussions in a dedicated right-panel tab with participant filters, hover progress, and archived history.",
+        "Quote full discussion messages or selected excerpts into the main chat and jump straight back to the original message.",
+        "Name agents in any language with IME-safe @mentions, and drag-and-drop folders directly into projects and local threads."
+      ],
+      "fullNotes": "### Features\n\n- **Discussion Detail Tabs & Archived History:** Open active or closed discussions in a dedicated right-panel tab from the workspace panel, timeline notices, or Peek. Closed discussions now retain a read-only archive with paginated history, live message sync, participant filtering, and hover cards showing each working member's current thinking, recent tools, and elapsed time.\n- **Discussion Message Quoting & Jump-to-Source:** Quote a full discussion message or highlight a specific excerpt to bring it into the main composer without altering recipient routing. Clicking a saved quote jumps directly to its original message in the discussion tab, or preserves a readable snapshot if unavailable.\n- **Multilingual Agent Names & Mentions:** Name agents using any language (including Chinese, Japanese, Korean, Thai, and accented characters) with IME-safe editing, inline `@mention` completion, and accurate mention routing even adjacent to East Asian or Thai text.\n- **Drag-and-Drop Folder Selection:** Drag and drop folders directly into project creation and settings (single folder in Local mode or multiple Git repositories in Worktree mode) and new local subfolder threads, with native folder picking and path resolution supported in Web mode."
+    },
+    "es": {
+      "highlights": [
+        "Abre discusiones en una pestaña dedicada con filtros por participante, estado al pasar el cursor e historial archivado.",
+        "Cita mensajes completos o fragmentos de una discusión en el chat principal y salta directamente al mensaje original.",
+        "Nombra agentes en cualquier idioma con @menciones seguras para IME y arrastra carpetas a proyectos e hilos locales."
+      ],
+      "fullNotes": "### Novedades\n\n- **Pestañas de detalle y archivo de discusiones:** Abre discusiones activas o cerradas en una pestaña dedicada del panel derecho desde el espacio de trabajo, los avisos de la línea temporal o la vista rápida. Las discusiones cerradas conservan un archivo de solo lectura con historial paginado, sincronización en vivo, filtro por participante y tarjetas al pasar el cursor con el razonamiento actual, herramientas recientes y tiempo transcurrido.\n- **Citas de discusiones y salto al origen:** Cita un mensaje completo o un fragmento seleccionado para llevarlo al cuadro de redacción principal sin alterar el enrutamiento de destinatarios. Al hacer clic en una cita guardada se salta directamente al mensaje original, o se mantiene una instantánea legible si ya no está disponible.\n- **Nombres de agentes y menciones multilingües:** Nombra agentes en cualquier idioma (incluidos chino, japonés, coreano, tailandés y caracteres acentuados) con edición compatible con IME, autocompletado de `@menciones` y enrutamiento preciso incluso junto a texto de Asia Oriental o tailandés.\n- **Selección de carpetas mediante arrastrar y soltar:** Arrastra y suelta carpetas directamente al crear o editar proyectos (una carpeta en modo Local o varios repositorios Git en modo Worktree) y al abrir nuevos hilos en subcarpetas locales, con selector nativo y resolución de rutas en modo Web."
+    },
+    "id": {
+      "highlights": [
+        "Buka diskusi di tab panel kanan khusus dengan filter peserta, pratinjau progres saat diarahkan, dan arsip riwayat.",
+        "Kutip pesan atau cuplikan diskusi ke obrolan utama lalu klik kutipan untuk langsung melompat ke pesan aslinya.",
+        "Beri nama agen dalam bahasa apa pun dengan @mention aman IME, serta seret dan lepas folder ke proyek dan utas lokal."
+      ],
+      "fullNotes": "### Fitur Baru\n\n- **Tab Detail Diskusi & Arsip Riwayat:** Buka diskusi aktif maupun yang sudah ditutup di tab khusus panel kanan dari panel ruang kerja, notifikasi linimasa, atau Intip. Diskusi yang ditutup kini menyimpan arsip hanya-baca dengan riwayat berhalaman, sinkronisasi pesan langsung, filter peserta, serta kartu arahkan kursor yang menampilkan pemikiran terkini, alat terbaru, dan durasi tiap anggota.\n- **Kutipan Pesan Diskusi & Lompat ke Sumber:** Kutip pesan diskusi secara penuh atau sorot cuplikan tertentu untuk dimasukkan ke kotak pesan utama tanpa mengubah perutean penerima. Mengklik kutipan tersimpan langsung melompat ke pesan asli di tab diskusi, atau tetap menampilkan cuplikan jika sumber tidak tersedia.\n- **Nama Agen & Sebutan Multibahasa:** Beri nama agen dalam bahasa apa pun (termasuk Mandarin, Jepang, Korea, Thailand, dan huruf beraksen) dengan penyuntingan aman IME, pelengkapan otomatis `@mention`, dan perutean akurat meski bersebelahan dengan teks Asia Timur atau Thailand.\n- **Pilih Folder dengan Seret dan Lepas:** Seret dan lepas folder langsung saat membuat atau mengubah proyek (satu folder di mode Lokal atau beberapa repositori Git di mode Worktree) serta saat membuat utas subfolder lokal, lengkap dengan pemilih folder bawaan dan pencocokan jalur di mode Web."
+    },
+    "ja": {
+      "highlights": [
+        "議論を右側専用タブで開き、参加者フィルタ、稼働中メンバーの進捗ホバー表示、終了後の読み取り専用アーカイブに対応。",
+        "議論のメッセージ全体や選択範囲をメインチャットへ引用でき、引用カードから元の発言へ直接ジャンプできます。",
+        "日本語など多言語でのエージェント名・@メンション補完と、プロジェクト／ローカルスレッドへのフォルダドラッグに対応。"
+      ],
+      "fullNotes": "### 新機能\n\n- **議論の詳細タブと読み取り専用アーカイブ：** 進行中および終了済みの議論を、ワークスペースパネル・タイムライン通知・のぞき見から右側の専用タブで開けるようになりました。終了した議論は読み取り専用アーカイブとして保持され、ページ送り履歴、リアルタイム同期、参加者フィルタ、稼働中メンバーの思考抜粋・使用ツール・経過時間のホバー表示に対応しています。\n- **議論メッセージの引用と原文ジャンプ：** 議論内のメッセージ全体または選択テキストをメイン入力欄へ引用でき、宛先ルーティングに影響しません。保存された引用をクリックすると議論タブの元の発言へ直接移動でき、参照できない場合でもスナップショットを閲覧できます。\n- **多言語エージェント名と @メンション対応：** 日本語・中国語・韓国語・タイ語など任意の言語でエージェントに命名でき、IME 変換を妨げない編集、インライン `@メンション` 補完、東アジア文字やタイ文字に隣接した正確なルーティングに対応しました。\n- **ドラッグ＆ドロップによるフォルダ選択：** プロジェクト作成・設定（Local モードの単一フォルダ、Worktree モードの複数 Git リポジトリ）や新しいローカルサブフォルダスレッドへフォルダを直接ドラッグ＆ドロップでき、Web モードでもネイティブのフォルダ選択とパス解決を利用できます。"
+    },
+    "ko": {
+      "highlights": [
+        "오른쪽 전용 탭에서 토론 상세 보기, 참여자 필터, 진행 상태 호버 카드, 종료 후 읽기 전용 아카이브를 지원합니다.",
+        "토론 메시지 전체나 선택한 문구를 메인 채팅으로 인용하고, 인용 카드를 클릭해 원본 메시지로 바로 이동할 수 있습니다.",
+        "다국어 에이전트 이름과 IME 호환 @멘션 라우팅을 지원하며 프로젝트와 로컬 스레드에 폴더 드래그 앤 드롭을 추가했습니다."
+      ],
+      "fullNotes": "### 새 기능\n\n- **토론 상세 탭 및 읽기 전용 아카이브:** 작업 공간 패널, 타임라인 알림 또는 미리 보기에서 진행 중이거나 종료된 토론을 오른쪽 전용 탭으로 열 수 있습니다. 종료된 토론은 읽기 전용 아카이브로 보존되며 페이지네이션 기록, 실시간 동기화, 참여자 필터, 작업 중인 멤버의 현재 사고 요약·최근 도구·경과 시간 호버 카드를 지원합니다.\n- **토론 메시지 인용 및 원본 이동:** 토론 메시지 전체나 선택한 발췌를 수신자 라우팅에 영향을 주지 않고 메인 입력창으로 인용할 수 있습니다. 저장된 인용 카드를 클릭하면 토론 탭의 원본 메시지로 바로 이동하며, 원본을 불러올 수 없을 때도 스냅샷을 유지합니다.\n- **다국어 에이전트 이름 및 @멘션 라우팅:** 한국어, 중국어, 일본어, 태국어 등 모든 언어로 에이전트 이름을 지정할 수 있으며, IME 입력 조합을 방해하지 않는 편집, 인라인 `@멘션` 자동 완성, 동아시아 문자 및 태국어와 붙어 있는 멘션의 정확한 라우팅을 지원합니다.\n- **폴더 드래그 앤 드롭 선택:** 프로젝트 생성·설정(Local 모드 단일 폴더, Worktree 모드 다중 Git 저장소)과 새 로컬 하위 폴더 스레드에 폴더를 직접 드래그 앤 드롭할 수 있으며, Web 모드에서도 네이티브 폴더 선택기와 경로 확인을 지원합니다."
+    },
+    "ru": {
+      "highlights": [
+        "Открывайте обсуждения во вкладке справа с фильтром участников, прогрессом при наведении и архивом истории.",
+        "Цитируйте сообщения или фрагменты обсуждения в основной чат и переходите по цитате к исходному сообщению.",
+        "Добавлены многоязычные имена агентов и @упоминания, а также перетаскивание папок в проекты и локальные треды."
+      ],
+      "fullNotes": "### Новые возможности\n\n- **Вкладки обсуждений и архив истории:** Открывайте активные и завершённые обсуждения в отдельной вкладке правой панели из панели рабочей области, уведомлений ленты или быстрого просмотра. Завершённые обсуждения сохраняются в архиве только для чтения с постраничной историей, живой синхронизацией, фильтром по участникам и карточками при наведении с текущим ходом мысли, недавними инструментами и временем работы.\n- **Цитирование сообщений обсуждения и переход к источнику:** Цитируйте сообщение целиком или выделенный фрагмент в основное поле ввода, не меняя маршрутизацию получателей. Нажатие на сохранённую цитату переносит к исходному сообщению во вкладке обсуждения либо сохраняет читаемый снимок, если источник недоступен.\n- **Многоязычные имена агентов и @упоминания:** Называйте агентов на любом языке (включая китайский, японский, корейский, тайский и символы с диакритикой) с корректной работой IME, автодополнением `@упоминаний` и точной маршрутизацией даже рядом с текстом без пробелов.\n- **Выбор папок перетаскиванием:** Перетаскивайте папки напрямую в диалоги создания и настройки проекта (одна папка в режиме Local или несколько Git-репозиториев в режиме Worktree) и при создании локальных тредов в подпапке, с поддержкой системного выбора папок и определения путей в Web-режиме."
+    },
+    "th": {
+      "highlights": [
+        "เปิดการสนทนากลุ่มในแท็บด้านขวาพร้อมตัวกรองสมาชิก ดูความคืบหน้าเมื่อวางเมาส์ และเก็บประวัติย้อนหลังแบบอ่านอย่างเดียว",
+        "อ้างอิงข้อความหรือบางส่วนจากการสนทนากลุ่มเข้าสู่แชตหลัก และคลิกเพื่อกระโดดกลับไปยังข้อความต้นฉบับได้ทันที",
+        "รองรับชื่อเอเจนต์และ @mention หลายภาษา รวมถึงการลากวางโฟลเดอร์เข้าสู่โปรเจกต์และเธรดในเครื่องโดยตรง"
+      ],
+      "fullNotes": "### ฟีเจอร์ใหม่\n\n- **แท็บรายละเอียดการสนทนากลุ่มและคลังเก็บประวัติ:** เปิดการสนทนากลุ่มที่กำลังดำเนินอยู่หรือปิดแล้วในแท็บเฉพาะด้านขวาได้จากแผงพื้นที่ทำงาน การแจ้งเตือนในไทม์ไลน์ หรือการแอบดู การสนทนาที่ปิดแล้วจะเก็บเป็นคลังข้อมูลแบบอ่านอย่างเดียว รองรับการโหลดประวัติย้อนหลังแบบแบ่งหน้า การซิงก์ข้อความสด ตัวกรองตามสมาชิก และการ์ดเมื่อวางเมาส์เพื่อดูความคิดปัจจุบัน เครื่องมือล่าสุด และเวลาที่ใช้\n- **การอ้างอิงข้อความและการกระโดดกลับไปต้นฉบับ:** อ้างอิงข้อความทั้งหมดหรือข้อความที่เลือกจากการสนทนากลุ่มเข้าสู่ช่องพิมพ์แชตหลักได้โดยไม่กระทบการกำหนดผู้รับ เมื่อคลิกการ์ดอ้างอิงจะกระโดดไปยังข้อความต้นฉบับในแท็บการสนทนา หรือแสดงภาพข้อความที่บันทึกไว้หากต้นฉบับไม่พร้อมใช้งาน\n- **ชื่อเอเจนต์และการ @mention หลายภาษา:** ตั้งชื่อเอเจนต์ได้ทุกภาษา (รวมถึงภาษาไทย จีน ญี่ปุ่น เกาหลี และตัวอักษรที่มีเครื่องหมายกำกับ) พร้อมการแก้ไขที่รองรับ IME การเติม `@mention` อัตโนมัติ และการกำหนดเส้นทางที่แม่นยำแม้ติดกับข้อความภาษาไทยหรือเอเชียตะวันออก\n- **เลือกโฟลเดอร์ด้วยการลากและวาง:** ลากและวางโฟลเดอร์ลงในหน้าต่างสร้างหรือแก้ไขโปรเจกต์ (หนึ่งโฟลเดอร์ในโหมด Local หรือหลาย Git รีโปในโหมด Worktree) และหน้าต่างสร้างเธรดในโฟลเดอร์ย่อยได้โดยตรง พร้อมรองรับตัวเลือกโฟลเดอร์ของระบบและการระบุเส้นทางในโหมด Web"
+    },
+    "zh-CN": {
+      "highlights": [
+        "讨论组支持在右侧专属标签页查看详情、按成员筛选、悬停查看实时进度，并在关闭后完整保留只读归档历史。",
+        "支持引用讨论组整条消息或选中摘录带入主对话，点击引用卡片可直接跳转定位至原讨论组消息。",
+        "支持中文及多语种 Agent 命名与 @提及补全路由，并新增项目与本地子目录线程的文件夹拖拽选择。"
+      ],
+      "fullNotes": "### 新功能\n\n- **讨论组详情标签页与只读归档历史：** 可从右侧工作区面板、时间线提示或「偷看」在右侧专属标签页打开进行中或已关闭的讨论组。关闭后的讨论组将完整保留只读归档记录，支持分页加载历史、实时消息同步、按成员筛选，以及悬停查看工作中成员的思考摘录、近期工具与耗时。\n- **讨论组消息引用与原文定位：** 支持引用讨论组整条消息或划词摘录带入主输入框，且不干扰主对话接收人路由。点击主对话中的引用卡片可直接跳转定位至原讨论组消息，原记录不可用时仍保留可读快照。\n- **多语种 Agent 名称与 @提及路由：** 支持使用中文、日文、韩文、泰文等任意语言为 Agent 命名，编辑过程兼容输入法组合键，并支持内联 `@提及` 补全与中泰日韩文本相邻场景下的准确路由。\n- **文件夹拖拽添加与 Web 模式原生选择：** 创建或编辑项目（Local 模式单文件夹或 Worktree 模式多 Git 仓库）与新建本地子目录线程均支持直接拖拽文件夹，并在 Web 模式下提供原生文件夹选择桥接与路径匹配确认。"
+    },
+    "zh-TW": {
+      "highlights": [
+        "討論組支援在右側專屬分頁檢視詳情、依成員篩選、懸停檢視即時進度，並在關閉後完整保留唯讀歸檔歷史。",
+        "支援引用討論組整則訊息或選取摘錄帶入主對話，點擊引用卡片可直接跳轉定位至原討論組訊息。",
+        "支援中文及多語系 Agent 命名與 @提及補全路由，並新增專案與本機子目錄執行緒的資料夾拖曳選取。"
+      ],
+      "fullNotes": "### 新功能\n\n- **討論組詳情分頁與唯讀歸檔歷史：** 可從右側工作區面板、時間軸提示或「偷看」在右側專屬分頁開啟進行中或已關閉的討論組。關閉後的討論組將完整保留唯讀歸檔紀錄，支援分頁載入歷史、即時訊息同步、依成員篩選，以及懸停檢視工作中成員的思考摘錄、近期工具與耗時。\n- **討論組訊息引用與原文定位：** 支援引用討論組整則訊息或選取摘錄帶入主輸入框，且不干擾主對話接收人路由。點擊主對話中的引用卡片可直接跳轉定位至原討論組訊息，原紀錄不可用時仍保留可讀快照。\n- **多語系 Agent 名稱與 @提及路由：** 支援使用中文、日文、韓文、泰文等任意語言為 Agent 命名，編輯過程相容輸入法組字鍵，並支援行內 `@提及` 補全與中泰日韓文字相鄰情境下的準確路由。\n- **資料夾拖曳新增與 Web 模式原生選取：** 建立或編輯專案（Local 模式單一資料夾或 Worktree 模式多 Git 倉庫）與新建本機子目錄執行緒均支援直接拖曳資料夾，並在 Web 模式下提供原生資料夾選取橋接與路徑比對確認。"
+    }
+  }
+}
