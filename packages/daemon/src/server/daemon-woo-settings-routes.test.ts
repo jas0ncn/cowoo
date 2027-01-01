@@ -2,7 +2,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, vi, it } from 'vitest'
 import { TurnMcpCredentials } from '../mcp/turn-mcp-credentials.js'
 import { resolveCowooPaths } from '../paths/cowoo-paths.js'
 import { WooSettingsStore } from '../settings/woo-settings-store.js'
@@ -25,10 +25,12 @@ async function setup() {
   const token = 'woo-settings-test-token'
   const url = '/api/settings/woo'
   configureDaemonMiddleware(app, token, new TurnMcpCredentials())
-  registerWooSettingsRoutes(app, store, new EngineSettingsStore(paths))
+  const updated = vi.fn()
+  registerWooSettingsRoutes(app, store, new EngineSettingsStore(paths), updated)
 
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
   return {
+    updated,
     root,
     paths,
     store,
@@ -94,4 +96,22 @@ describe('Woo settings routes', () => {
     }
     expect(store.get()).toEqual(previous)
   })
+})
+
+it('serializes connector changes and preserves owner on unrelated settings writes', async () => {
+  const { store, write, paths, updated } = await setup()
+  const initial = store.get()
+  const owner = { appId: 'app', botId: 'bot', idType: 'union_id', id: 'owner' } as const
+  await Promise.all([
+    store.patch((s) => ({ ...s, feishuOwner: owner })),
+    store.patch((s) => ({ ...s, dailyReviewEnabled: false }))
+  ])
+  expect(store.get()).toMatchObject({ dailyReviewEnabled: false, feishuOwner: owner })
+  await write({ ...initial, dailyReviewTime: '12:00' })
+  expect(updated).toHaveBeenCalledWith(
+    false,
+    expect.objectContaining({ feishuOwner: owner, dailyReviewTime: '12:00' })
+  )
+  await write({ ...initial, feishuOwner: null })
+  expect((await WooSettingsStore.open(paths)).get().feishuOwner).toBeNull()
 })

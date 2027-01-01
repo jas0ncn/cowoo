@@ -1,6 +1,11 @@
 import { isDeepStrictEqual } from 'node:util'
 import { UnsupportedReasoningError } from '@cowoo/agent-engine'
-import { WooSettingsSchema, sameWooDirectOwner, type WooDirectOwner } from '@cowoo/shared'
+import {
+  WooSettingsSchema,
+  sameWooDirectOwner,
+  type WooSettings,
+  type WooDirectOwner
+} from '@cowoo/shared'
 import type { Hono } from 'hono'
 import { type WooSettingsStore, InvalidWooSettingsError } from '../settings/woo-settings-store.js'
 import type { EngineSettingsStore } from '../settings/engine-settings-store.js'
@@ -10,7 +15,7 @@ export function registerWooSettingsRoutes(
   app: Hono,
   store: WooSettingsStore,
   engines: EngineSettingsStore,
-  onRuntimeChanged?: (engineChanged: boolean) => void,
+  onRuntimeChanged?: (engineChanged: boolean, settings: WooSettings) => void,
   canSelectFeishuOwner?: (owner: WooDirectOwner) => boolean
 ): void {
   app.get('/api/settings/woo', (c) => c.json({ settings: store.get() }))
@@ -25,25 +30,28 @@ export function registerWooSettingsRoutes(
       return c.json({ error: 'The selected engine is disabled or unknown.' }, 400)
     }
     const owner = parsed.data.feishuOwner
-    const previous = store.get()
-    const previousOwner = previous.feishuOwner
-    if (
-      owner &&
-      !(previousOwner && sameWooDirectOwner(previousOwner, owner)) &&
-      !canSelectFeishuOwner?.(owner)
-    ) {
-      return c.json(
-        { error: 'Verify this account with the current Woo Bot before selecting it.' },
-        400
-      )
-    }
+    let previous = store.get()
     try {
-      const settings = await store.replace(parsed.data)
+      const settings = await store.patch((current) => {
+        previous = current
+        const previousOwner = previous.feishuOwner
+        if (
+          owner &&
+          !(previousOwner && sameWooDirectOwner(previousOwner, owner)) &&
+          !canSelectFeishuOwner?.(owner)
+        ) {
+          throw new InvalidWooSettingsError(
+            'Verify this account with the current Woo Bot before selecting it.'
+          )
+        }
+        return { ...current, ...parsed.data }
+      })
       onRuntimeChanged?.(
         previous.engine !== settings.engine ||
           previous.model !== settings.model ||
           previous.permissionMode !== settings.permissionMode ||
-          !isDeepStrictEqual(previous.reasoning, settings.reasoning)
+          !isDeepStrictEqual(previous.reasoning, settings.reasoning),
+        settings
       )
       return c.json({ settings })
     } catch (error) {

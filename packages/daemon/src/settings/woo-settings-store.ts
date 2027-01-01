@@ -48,6 +48,20 @@ export class WooSettingsStore {
   }
 
   replace(settings: WooSettings): Promise<WooSettings> {
+    return this.patch(() => settings)
+  }
+
+  patch(update: (current: WooSettings) => WooSettings): Promise<WooSettings> {
+    return this.writes.run(async () => {
+      const settings = update(this.get())
+      this.validate(settings)
+      await writeAtomicSettingsFile(this.filePath, settings)
+      this.cached = structuredClone(settings)
+      return this.get()
+    })
+  }
+
+  private validate(settings: WooSettings) {
     if (!isAbsolute(settings.projectDirectory)) {
       throw new InvalidWooSettingsError('Project directory must be an absolute path.')
     }
@@ -61,10 +75,5 @@ export class WooSettingsStore {
     } else if (settings.model || settings.reasoning || settings.permissionMode !== 'ask') {
       throw new InvalidWooSettingsError('Select an engine before changing runtime settings.')
     }
-    return this.writes.run(async () => {
-      await writeAtomicSettingsFile(this.filePath, settings)
-      this.cached = settings
-      return this.get()
-    })
   }
 }

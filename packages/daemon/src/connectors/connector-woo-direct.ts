@@ -25,7 +25,12 @@ import type { ConnectorInboundRouterDeps } from './connector-inbound-router.js'
 import type { ConnectorBotRecord } from './connector-repository.js'
 
 export interface WooDirectBridge {
-  readonly getOwner: (provider: ConnectorProviderId) => WooDirectOwner | null
+  readonly getOwner: (provider: ConnectorProviderId) => WooDirectOwner | null | undefined
+  readonly setOwner?: (
+    provider: ConnectorProviderId,
+    owner: WooDirectOwner | undefined,
+    shouldUpdate?: (current: WooDirectOwner | null | undefined) => boolean
+  ) => Promise<void>
   readonly submitMessage: (
     input: SendWooMessageInput & {
       readonly origin: MessageOrigin
@@ -35,7 +40,7 @@ export interface WooDirectBridge {
 }
 
 const BINDING_GUIDE =
-  'To chat with Woo here, verify your account by QR scan or pairing code and select it for Woo in Cowoo Desktop.'
+  'To chat with Woo here, verify your account by QR scan or a 6-digit pairing code in Cowoo Desktop (Settings → Connectors → Feishu).'
 
 function quoteExcerpt(content: string, maxLength: number): string {
   const normalized = content.trim()

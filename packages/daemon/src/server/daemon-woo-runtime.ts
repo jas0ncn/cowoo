@@ -176,8 +176,17 @@ export async function createDaemonWooRuntime({
       wooDirectDelivery.deliver(messageId)
     },
     connector: {
-      getOwner: (provider) =>
-        provider === 'feishu' ? (wooSettingsStore.get().feishuOwner ?? null) : null,
+      getOwner: (provider) => (provider === 'feishu' ? wooSettingsStore.get().feishuOwner : null),
+      setOwner: async (provider, owner, shouldUpdate) => {
+        if (provider !== 'feishu') return
+        const settings = await wooSettingsStore.patch((current) => {
+          if (shouldUpdate && !shouldUpdate(current.feishuOwner)) return current
+          if (owner) current.feishuOwner = owner
+          else delete current.feishuOwner
+          return current
+        })
+        broadcast({ kind: 'woo_settings_updated', settings })
+      },
       submitMessage: ({ origin, replyToMessageId, ...input }) => {
         wooSession.send(input, origin, replyToMessageId)
       }
@@ -216,7 +225,8 @@ export async function createDaemonWooRuntime({
         app,
         wooSettingsStore,
         engineSettingsStore,
-        (engineChanged) => {
+        (engineChanged, settings) => {
+          broadcast({ kind: 'woo_settings_updated', settings })
           if (engineChanged) userProfile?.letter.clear()
           if (engineChanged) void runner.closeIdleSessions({ threadId: WOO_THREAD_ID })
           review.start()
