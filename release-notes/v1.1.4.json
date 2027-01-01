@@ -1,0 +1,68 @@
+{
+  "version": "1.1.4",
+  "locales": {
+    "en": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    },
+    "es": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    },
+    "id": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    },
+    "ja": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    },
+    "ko": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    },
+    "ru": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    },
+    "th": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    },
+    "zh-CN": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    },
+    "zh-TW": {
+      "highlights": [
+        "Add Telegram connector and thread binding menus.",
+        "Restrict Codex Ask to workspace reads."
+      ],
+      "fullNotes": "### Features\n\n- Add Telegram connector and thread binding menus.\n\n### Bug Fixes\n\n- Restrict Codex Ask to workspace reads."
+    }
+  }
+}

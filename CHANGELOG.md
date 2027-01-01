@@ -2,6 +2,18 @@
 
 All notable changes to Cowoo are documented in this file.
 
+## [v1.1.4] - 2027-01-01
+
+Changes since `v1.1.3`:
+
+### Features
+
+- add Telegram connector and thread binding menus (eced474)
+
+### Bug Fixes
+
+- restrict Codex Ask to workspace reads (51ccca6)
+
 ## [v1.1.3] - 2026-12-31
 
 Changes since `v1.1.2`:
