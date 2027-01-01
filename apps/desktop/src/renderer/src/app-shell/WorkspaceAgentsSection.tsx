@@ -13,6 +13,10 @@ import { useGrowthEventsStore } from '@/state/growth-events-store'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { EMPTY_AGENTS, useWorkspaceStore } from '@/state/workspace-store'
 import { WorkspaceAgentCard, WorkspaceAgentCardOverlay } from './WorkspaceAgentCard'
+import {
+  WORKSPACE_HOME_GROUP_PANEL_CLASS,
+  WorkspaceHomeSectionHeader
+} from './WorkspaceHomeSectionHeader'
 
 interface WorkspaceAgentsSectionProps {
   readonly projectId: string | null
@@ -96,34 +100,40 @@ export function WorkspaceAgentsSection({ projectId }: WorkspaceAgentsSectionProp
 
   return (
     <section>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-xs font-medium text-muted-foreground">{t('sidebar.agents')}</h2>
-        {projectId && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => openDomainMap(projectId)}
-            aria-label={t('growth.openDomainMap', 'Domain Map')}
-            title={
-              domainMapStale
-                ? t('growth.domainMapStaleTooltip', 'Domain Map (stale paths detected)')
-                : t('growth.openDomainMap', 'Domain Map')
-            }
-            className="h-6 gap-1.5 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-          >
-            <MapIcon className="size-3" aria-hidden="true" />
-            <span>{t('growth.openDomainMap', 'Domain Map')}</span>
-            {domainMapStale && (
-              <span
-                aria-hidden="true"
-                className="size-1.5 shrink-0 rounded-full bg-status-attention"
-              />
-            )}
-          </Button>
-        )}
-      </div>
-      <div ref={containerRef} className="space-y-1">
+      <WorkspaceHomeSectionHeader
+        title={t('sidebar.agents')}
+        count={activeAgents.length}
+        action={
+          projectId && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => openDomainMap(projectId)}
+              aria-label={t('growth.openDomainMap', 'Domain Map')}
+              title={
+                domainMapStale
+                  ? t('growth.domainMapStaleTooltip', 'Domain Map (stale paths detected)')
+                  : t('growth.openDomainMap', 'Domain Map')
+              }
+              className="h-6 gap-1.5 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              <MapIcon className="size-3" aria-hidden="true" />
+              <span>{t('growth.openDomainMap', 'Domain Map')}</span>
+              {domainMapStale && (
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-status-attention"
+                />
+              )}
+            </Button>
+          )
+        }
+      />
+      <div
+        ref={containerRef}
+        className={previewIds.length > 0 ? WORKSPACE_HOME_GROUP_PANEL_CLASS : undefined}
+      >
         {previewIds.map((id) => {
           const agent = agentsById.get(id)
           if (!agent) return null
@@ -132,12 +142,13 @@ export function WorkspaceAgentsSection({ projectId }: WorkspaceAgentsSectionProp
               <div
                 key={id}
                 data-agent-sort-item="true"
-                className="relative -ml-5 -mr-2 h-12 rounded-lg border border-dashed border-brand/55 bg-brand-soft"
+                style={{ height: drag.itemHeight }}
+                className="relative min-h-12 rounded-md border border-dashed border-brand/55 bg-brand-soft"
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-brand-text',
+                    'pointer-events-none absolute inset-x-1.5 h-0.5 rounded-full bg-brand-text',
                     drag.targetIndex > drag.sourceIndex ? '-bottom-0.5' : '-top-0.5'
                   )}
                 />
