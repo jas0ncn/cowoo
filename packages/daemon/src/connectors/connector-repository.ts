@@ -65,9 +65,19 @@ export class ConnectorRepository {
     this.bots.updateBotState(...a)
   deleteBot = (id: string) => this.bots.deleteBot(id)
 
-  canSelectWooDirectOwner(provider: ConnectorProviderId, owner: WooDirectOwner): boolean {
+  canSelectWooDirectOwner(
+    provider: ConnectorProviderId,
+    owner: WooDirectOwner,
+    options?: { ignoreBotEnabled?: boolean }
+  ): boolean {
     const bot = this.getGlobalBot(provider)
-    if (!bot?.enabled || bot.id !== owner.botId || bot.externalAppId !== owner.appId) return false
+    if (
+      !bot ||
+      (!options?.ignoreBotEnabled && !bot.enabled) ||
+      bot.id !== owner.botId ||
+      bot.externalAppId !== owner.appId
+    )
+      return false
     const { enabled, allowlist } = this.ensureProvider(provider)
     return (
       enabled &&

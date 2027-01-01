@@ -180,6 +180,7 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     wooDirect: woo.connector
   })
   const { connectorManager } = connectors
+  await connectorManager.reconcileLegacyWooBinding()
 
   const app = createDaemonRestApp(token, turnMcpCredentials, options.log)
   const requestLocalApproval = turnRunner.requestLocalApproval.bind(turnRunner)

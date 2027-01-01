@@ -54,6 +54,7 @@ const STALE_MESSAGE_CUTOFF_MS = 5 * 60_000
 export type { AskUserCursor }
 
 export interface ConnectorInboundRouterDeps {
+  readonly wooBridge?: import('./connector-woo-direct.js').WooDirectBridge
   readonly wooDirect?: ConnectorWooDirect
   readonly getActiveTurnOrigin?: (interaction: {
     readonly threadId: string
@@ -170,7 +171,8 @@ export class ConnectorInboundRouter {
 
   private async processInboundMessage(msg: NormalizedInboundMessage): Promise<void> {
     const now = this.now()
-    const repo = this.deps.connectorRepo
+    const { deps, identityCache } = this
+    const { connectorRepo: repo, wooDirect: direct } = deps
     const binding =
       msg.chatType === 'group' ? repo.getBindingByChatId(msg.provider, msg.chatId) : null
     const native = msg.chatType === 'group' && !binding
@@ -196,20 +198,20 @@ export class ConnectorInboundRouter {
       !native &&
       (await tryHandleInboundPairingCode({
         connectorRepo: repo,
-        consumePairingCode: this.deps.consumePairingCode,
-        broadcast: this.deps.broadcast,
+        consumePairingCode: deps.consumePairingCode,
+        wooBridge: deps.wooBridge,
+        broadcast: deps.broadcast,
         replyNotice: this.replyNotice.bind(this),
         receivingBot,
         msg
       }))
     if (paired) return
 
-    const wooDirect =
-      msg.chatType === 'p2p' && receivingBot.scope === 'global' ? this.deps.wooDirect : undefined
+    const wooDirect = msg.chatType === 'p2p' && receivingBot.scope === 'global' ? direct : undefined
     const wooOwner = wooDirect?.matchSender(receivingBot, msg)
     const providerState = authorizeInboundSender({
       connectorRepo: repo,
-      broadcast: this.deps.broadcast,
+      broadcast: deps.broadcast,
       msg,
       preserveOpenId: wooOwner?.idType === 'open_id'
     })
@@ -224,7 +226,6 @@ export class ConnectorInboundRouter {
       return
     }
 
-    const { deps, identityCache } = this
     const allowlist = providerState?.allowlist ?? []
     identityCache.learnFromInboundMessage(receivingBot.externalAppId, msg, allowlist)
 

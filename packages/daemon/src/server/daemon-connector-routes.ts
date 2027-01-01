@@ -212,10 +212,10 @@ export function registerConnectorRoutes(
     }
   })
 
-  app.delete('/api/connectors/:provider/bots/:botId', (c) => {
+  app.delete('/api/connectors/:provider/bots/:botId', async (c) => {
     const provider = parseProviderParam(c.req.param('provider'))
     if (!provider.success) return c.json({ error: 'Unsupported provider' }, 404)
-    const deleted = connectorManager.deleteBot(provider.data, c.req.param('botId'))
+    const deleted = await connectorManager.deleteBot(provider.data, c.req.param('botId'))
     return deleted ? c.json({ ok: true }) : c.json({ error: 'Connector bot not found' }, 404)
   })
 

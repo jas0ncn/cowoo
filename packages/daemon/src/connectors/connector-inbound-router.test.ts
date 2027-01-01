@@ -395,12 +395,9 @@ describe('connector-inbound-router', () => {
   })
 
   it('routes new Woo topics to the Lead despite a name collision and continues the explicitly addressed agent', async () => {
-    const h = setupHarness()
-    h.connectorRepo.upsertAllowlistEntry('feishu', {
-      id: 'on_owner',
-      idType: 'union_id',
-      source: 'qr_scan'
-    })
+    const h = setupWooDirectHarness()
+    h.verify()
+    h.setWooOwner(h.owner)
     h.repository.createAgent({
       scope: 'project',
       projectId: h.project.id,
@@ -443,6 +440,8 @@ describe('connector-inbound-router', () => {
       'omt_topic'
     )
     expect(thread?.threadId).toBeTruthy()
+    expect(thread?.threadId).not.toBe(WOO_THREAD_ID)
+    expect(h.submitWooMessage).not.toHaveBeenCalled()
     expect(h.sendUserMessage).toHaveBeenLastCalledWith(
       expect.objectContaining({
         threadId: thread?.threadId,

@@ -1,3 +1,4 @@
+import { bindVerifiedAccount } from './connector-woo-auto-bind.js'
 import {
   buildFeishuInteractiveCard,
   type BotCredentials,
@@ -25,6 +26,7 @@ import type {
 } from './connector-repository.js'
 
 export async function tryHandleInboundPairingCode(deps: {
+  readonly wooBridge?: import('./connector-woo-direct.js').WooDirectBridge
   readonly connectorRepo: ConnectorRepository
   readonly consumePairingCode: (provider: ConnectorProviderId, code: string) => boolean
   readonly broadcast: (event: DaemonWsEvent) => void
@@ -56,6 +58,10 @@ export async function tryHandleInboundPairingCode(deps: {
       source: 'pairing_code',
       verifiedWooAppId: receivingBot.externalAppId
     })
+    const connected = await bindVerifiedAccount(connectorRepo, deps.wooBridge, receivingBot, {
+      id,
+      idType: msg.senderUnionId ? 'union_id' : 'open_id'
+    })
     broadcast({
       kind: 'connector_updated',
       overview: connectorRepo.getProviderOverview(msg.provider)
@@ -64,7 +70,9 @@ export async function tryHandleInboundPairingCode(deps: {
     await replyNotice(
       receivingBot,
       msg,
-      '✅ Your account is now paired with Cowoo. You can message synced groups or agent bots.'
+      connected
+        ? '✅ Your account is now paired with Cowoo and connected to Woo direct chat. You can message Woo right here, or chat in synced groups and Agent Bots.'
+        : '✅ Your account is now paired with Cowoo. You can message synced groups or Agent Bots, or switch your Woo direct chat account in Cowoo Desktop (Settings → Woo → Feishu).'
     )
   }
   return true

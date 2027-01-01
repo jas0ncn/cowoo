@@ -21,7 +21,7 @@ export function formatWooDirectMessageGuide(
     : 'Create a topic group in Cowoo Settings or Project settings.'
   return [
     '**Woo Bot**',
-    'Direct chat is reserved for the future Woo Agent.',
+    'Direct chat with Woo is not enabled in this workspace.',
     '- Start a topic and @Woo Bot in a Project Topic Group to create a Thread routed to the project Lead.',
     '- DM a dedicated Agent Bot to chat 1:1 with that agent.',
     '',

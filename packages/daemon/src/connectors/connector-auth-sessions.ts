@@ -1,3 +1,4 @@
+import { registrationName } from './connector-registration-name.js'
 import { randomUUID } from 'node:crypto'
 import type { BotCredentials, ConnectorProviderAdapter } from '@cowoo/connector'
 import type {
@@ -265,30 +266,11 @@ export class ConnectorAuthSessionManager {
     const adapter = this.deps.getAdapter(session.provider)
     const providerState = this.deps.connectorRepo.ensureProvider(session.provider)
 
-    let appName = session.scope === 'global' ? 'Woo' : 'Cowoo Bot'
-    let appDescription =
-      session.scope === 'global'
-        ? 'Woo Bot — system entry point for synced Feishu channels'
-        : 'Cowoo local AI workspace connector'
-    if (session.scope === 'global' && session.existingAppId) {
-      const existingBot = this.deps.connectorRepo.getGlobalBot(session.provider)
-      if (existingBot?.externalAppId === session.existingAppId)
-        appName = existingBot.botName || appName
-    }
-    if (session.scope === 'agent' && session.agentId) {
-      const agent = this.deps.repository.getAgentById(session.agentId)
-      if (agent) {
-        appName = `Cowoo ${agent.name}`
-        appDescription = `Cowoo agent bot for ${agent.name}`
-      }
-    }
-
     const createOnly = session.scope === 'agent' && !session.existingAppId
 
     try {
       const reg = await adapter.startQrRegistration({
-        appName,
-        appDescription,
+        ...registrationName(session, this.deps),
         existingAppId: session.existingAppId ?? undefined,
         createOnly,
         includeOptionalMentionFreeScope: providerState.settings.mentionFreeGroupReplies,

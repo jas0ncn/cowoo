@@ -1,3 +1,4 @@
+import { reconcileLegacyFeishuWooBinding } from './connector-woo-auto-bind.js'
 import { prepareWooGroup } from './connector-woo-group.js'
 import type { WooGroupRoute } from '../woo/woo-group-route.js'
 import {
@@ -5,6 +6,7 @@ import {
   removeNativeGroupAttachments
 } from './connector-native-group-service.js'
 import {
+  manualBotCredentials,
   finalizeConnectorBotCredentials,
   recheckConnectorBotCredentials,
   type FinalizeBotCredentialsInput
@@ -18,14 +20,12 @@ import {
 import type {
   ConnectorAllowlistEntry,
   ConnectorAuthSession,
-  ConnectorBotScope,
   ConnectorBotSummary,
   ConnectorChannelBinding,
   ConnectorPairingSession,
   ConnectorProviderId,
   ConnectorProviderSettings,
   ConnectorProviderOverview,
-  ConnectorRegion,
   DaemonWsEvent
 } from '@cowoo/shared'
 import type { DatabaseSync } from 'node:sqlite'
@@ -106,6 +106,7 @@ export class ConnectorManager {
     this.inboundRouter = new ConnectorInboundRouter({
       ...messageDeps,
       wooDirect: this.wooDirect,
+      wooBridge: deps.wooDirect,
       getActiveTurnOrigin: (interaction) =>
         deps.turnRunner.getActiveTurn(
           interaction.threadId,
@@ -240,27 +241,8 @@ export class ConnectorManager {
     ...args
   ) => this.authSessions.completeAuthSessionManually(...args)
 
-  connectBotManually(input: {
-    readonly provider: ConnectorProviderId
-    readonly scope: ConnectorBotScope
-    readonly agentId?: string | null
-    readonly defaultProjectId?: string | null
-    readonly appId: string
-    readonly appSecret: string
-    readonly domain?: ConnectorRegion
-  }): Promise<ConnectorBotSummary> {
-    this.requireAdapter(input.provider)
-    return this.finalizeBotCredentials({
-      provider: input.provider,
-      scope: input.scope,
-      agentId: input.agentId ?? null,
-      defaultProjectId: input.defaultProjectId ?? null,
-      credentials: {
-        appId: input.appId.trim(),
-        appSecret: input.appSecret.trim(),
-        domain: input.domain ?? 'feishu'
-      }
-    })
+  connectBotManually(input: Parameters<typeof manualBotCredentials>[0]) {
+    return this.finalizeBotCredentials(manualBotCredentials(input))
   }
 
   startMcpBotAuth(
@@ -296,13 +278,18 @@ export class ConnectorManager {
     )
   }
 
-  deleteBot(provider: ConnectorProviderId, botId: string): boolean {
+  reconcileLegacyWooBinding() {
+    return reconcileLegacyFeishuWooBinding(this.connectorRepo, this.deps.wooDirect)
+  }
+  async deleteBot(provider: ConnectorProviderId, botId: string): Promise<boolean> {
     const bot = this.connectorRepo.getBotById(botId)
     if (!bot || bot.provider !== provider) return false
     const nativeThreads = this.nativeGroups.stopBot(botId)
     const deleted = this.connectorRepo.deleteBot(botId)
     if (deleted) {
       void removeNativeGroupAttachments(this.deps.paths, nativeThreads)
+      if (provider === 'feishu' && bot.scope === 'global')
+        await this.deps.wooDirect?.setOwner?.(provider, undefined)
       this.broadcastOverview(provider)
     }
     return deleted
@@ -351,6 +338,7 @@ export class ConnectorManager {
 
   private finalizeBotCredentials(input: FinalizeBotCredentialsInput): Promise<ConnectorBotSummary> {
     return finalizeConnectorBotCredentials(input, {
+      wooBridge: this.deps.wooDirect,
       adapter: this.requireAdapter(input.provider),
       connectorRepo: this.connectorRepo,
       secretStore: this.secretStore,

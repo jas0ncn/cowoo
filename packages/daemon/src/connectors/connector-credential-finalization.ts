@@ -1,5 +1,12 @@
+import { bindVerifiedAccount } from './connector-woo-auto-bind.js'
 import type { BotCredentials, ConnectorProviderAdapter } from '@cowoo/connector'
-import type { ConnectorBotScope, ConnectorBotSummary, ConnectorProviderId } from '@cowoo/shared'
+import type {
+  WooDirectOwner,
+  ConnectorRegion,
+  ConnectorBotScope,
+  ConnectorBotSummary,
+  ConnectorProviderId
+} from '@cowoo/shared'
 import {
   toBotSummary,
   type ConnectorBotRecord,
@@ -16,9 +23,32 @@ export interface FinalizeBotCredentialsInput {
   readonly scannerOpenId?: string
 }
 
+export function manualBotCredentials(input: {
+  readonly provider: ConnectorProviderId
+  readonly scope: ConnectorBotScope
+  readonly agentId?: string | null
+  readonly defaultProjectId?: string | null
+  readonly appId: string
+  readonly appSecret: string
+  readonly domain?: ConnectorRegion
+}): FinalizeBotCredentialsInput {
+  return {
+    provider: input.provider,
+    scope: input.scope,
+    agentId: input.agentId ?? null,
+    defaultProjectId: input.defaultProjectId ?? null,
+    credentials: {
+      appId: input.appId.trim(),
+      appSecret: input.appSecret.trim(),
+      domain: input.domain ?? 'feishu'
+    }
+  }
+}
+
 export async function finalizeConnectorBotCredentials(
   input: FinalizeBotCredentialsInput,
   {
+    wooBridge,
     adapter,
     connectorRepo,
     secretStore,
@@ -26,6 +56,7 @@ export async function finalizeConnectorBotCredentials(
     inviteAgentBot,
     broadcastOverview
   }: {
+    readonly wooBridge?: import('./connector-woo-direct.js').WooDirectBridge
     readonly adapter: ConnectorProviderAdapter
     readonly connectorRepo: ConnectorRepository
     readonly secretStore: ConnectorSecretStore
@@ -57,17 +88,29 @@ export async function finalizeConnectorBotCredentials(
     missingOptionalScopes: verification.missingOptionalScopes
   })
 
+  let scanner: Pick<WooDirectOwner, 'id' | 'idType'> | undefined
   if (input.scannerOpenId) {
     const resolved = await adapter.resolveUserIdentity(input.credentials, input.scannerOpenId)
-    connectorRepo.upsertAllowlistEntry(input.provider, {
+    scanner = {
       id: resolved.unionId ?? input.scannerOpenId,
-      idType: resolved.unionId ? 'union_id' : 'open_id',
+      idType: resolved.unionId ? 'union_id' : 'open_id'
+    }
+    // An Agent QR must not become a legacy Woo verification on restart.
+    const previous = connectorRepo
+      .ensureProvider(input.provider)
+      .allowlist.find((e) => e.id === scanner?.id)
+    connectorRepo.upsertAllowlistEntry(input.provider, {
+      ...scanner,
       displayName: resolved.displayName,
       source: 'qr_scan',
-      ...(bot.scope === 'global' ? { verifiedWooAppId: bot.externalAppId } : {})
+      verifiedWooAppId:
+        bot.scope === 'global'
+          ? bot.externalAppId
+          : (previous?.verifiedWooAppId ?? bot.externalAppId)
     })
   }
 
+  await bindVerifiedAccount(connectorRepo, wooBridge, bot, scanner)
   await connectStream(bot.id)
   if (bot.scope === 'agent' && bot.agentId) {
     void inviteAgentBot(bot)

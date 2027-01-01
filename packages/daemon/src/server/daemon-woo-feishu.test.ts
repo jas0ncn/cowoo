@@ -1,3 +1,6 @@
+import { once } from 'node:events'
+import { WebSocket } from 'ws'
+import { DaemonWsEventSchema } from '@cowoo/shared'
 import { ClaudeSdkAdapter } from '@cowoo/agent-engine'
 import type {
   ConnectorProviderAdapter,
@@ -132,17 +135,29 @@ it('shares Woo history with the verified Feishu Owner and recovers replies witho
     })
     await start()
     await vi.waitFor(() => expect(streams).toHaveLength(1))
+    const { host, port, token } = daemon!
+    const ws = new WebSocket(`ws://${host}:${port}/ws?token=${encodeURIComponent(token)}`)
+    const updates: WooSettings[] = []
+    ws.on('message', (raw) => {
+      const event = DaemonWsEventSchema.safeParse(JSON.parse(String(raw)))
+      if (event.success && event.data.kind === 'woo_settings_updated')
+        updates.push(event.data.settings)
+    })
+    await once(ws, 'open')
     for (const senderUnionId of ['on_owner', 'on_other']) {
       const startPairing = await request('/api/connectors/feishu/pairing', {})
       expect(startPairing.status).toBe(201)
       const { pairing } = await startPairing.json()
       await streams[0]!.onMessage(dm(`om_pair_${senderUnionId}`, pairing.code, { senderUnionId }))
     }
+    expect(JSON.stringify(sendCard.mock.calls[0])).toContain('connected to Woo direct chat')
+    expect(JSON.stringify(sendCard.mock.calls[1])).toContain('switch your Woo direct chat account')
     sendCard.mockClear()
     const { settings } = (await (await request('/api/settings/woo')).json()) as {
       settings: WooSettings
     }
     const owner = { botId: bot.id, appId: bot.externalAppId, idType: 'union_id', id: 'on_owner' }
+    expect(settings.feishuOwner).toEqual(owner)
     const runtimeSettings = { ...settings, engine: 'claude', projectDirectory: home }
     expect(
       (
@@ -168,6 +183,10 @@ it('shares Woo history with the verified Feishu Owner and recovers replies witho
         )
       ).status
     ).toBe(200)
+    await vi.waitFor(() =>
+      expect(updates).toEqual([settings, { ...runtimeSettings, feishuOwner: owner }])
+    )
+    ws.close()
     const desktop = await request('/api/woo/messages', { content: 'Desktop request' })
     expect(desktop.status).toBe(201)
     const { userMessage: desktopMessage } = (await desktop.json()) as { userMessage: Message }
