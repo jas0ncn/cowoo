@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { JsonRpcStdioClient } from '../jsonrpc-stdio-client.js'
+import type { CodexThreadResponse } from './codex-session.js'
 
 export async function openSavedCodexSession(
   client: JsonRpcStdioClient,
@@ -10,24 +11,26 @@ export async function openSavedCodexSession(
   lastTurnId?: string
 ) {
   if (fork) {
-    const result = await client.request<{
-      model?: string
-      thread?: { id?: string; name?: string | null; turns?: { id: string }[] }
-    }>('thread/fork', { ...options, threadId, ...(lastTurnId && { lastTurnId }) }, signal)
+    const result = await client.request<CodexThreadResponse>(
+      'thread/fork',
+      { ...options, threadId, ...(lastTurnId && { lastTurnId }) },
+      signal
+    )
     const id = result?.thread?.id
     if (!id || id === threadId) throw new Error('Codex did not create a separate session.')
     if (lastTurnId && result.thread?.turns?.at(-1)?.id !== lastTurnId)
       throw new Error('Codex did not fork through the requested turn.')
-    return { id, name: result.thread?.name, model: result.model }
+    return { ...result, id, name: result.thread?.name }
   }
   const resume = async () => {
-    const result = await client.request<{
-      model?: string
-      thread?: { id?: string; name?: string | null }
-    }>('thread/resume', { ...options, threadId }, signal)
+    const result = await client.request<CodexThreadResponse>(
+      'thread/resume',
+      { ...options, threadId },
+      signal
+    )
     if (result?.thread?.id !== threadId)
       throw new Error('Codex did not resume the requested session.')
-    return { id: threadId, name: result.thread.name, model: result.model }
+    return { ...result, id: threadId, name: result.thread.name }
   }
   try {
     return await resume()

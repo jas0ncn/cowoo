@@ -347,6 +347,7 @@ describe('TRAE CLI App-Server real subprocess integration', () => {
           cwd: dir,
           prompt: 'Codex quota check',
           systemContext: '',
+          permissionMode: 'auto',
           signal: new AbortController().signal
         })
       )

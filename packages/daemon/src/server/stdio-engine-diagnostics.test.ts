@@ -18,14 +18,21 @@ it.skipIf(process.platform === 'win32')(
         `#!/usr/bin/env node
 const {createInterface} = require('node:readline');
 createInterface({input: process.stdin}).on('line', (line) => {
-  const {id, method} = JSON.parse(line);
+  const {id, method, params} = JSON.parse(line);
   if (id === undefined) return;
   if (method === 'session/new') {
     console.error('private-stderr');
     console.log(JSON.stringify({jsonrpc: '2.0', id, error: {code: -32000, message: 'private-rpc-detail'}}));
     return;
   }
-  const result = method === 'thread/start' ? {thread: {id: 'private-session-id'}} : {};
+  const result = method === 'thread/start' ? {
+    thread: {id: 'private-session-id'},
+    activePermissionProfile: {id: params.permissions, extends: null},
+    runtimeWorkspaceRoots: params.runtimeWorkspaceRoots,
+    approvalPolicy: 'on-request',
+    approvalsReviewer: 'user',
+    sandbox: {type: 'readOnly', networkAccess: false}
+  } : {};
   process.stdout.write(JSON.stringify({jsonrpc: '2.0', id, result}) + '\\n', () => {
     if (method === 'turn/start') process.exit(17);
   });
@@ -96,6 +103,7 @@ createInterface({input: process.stdin}).on('line', (line) => {
         ])
       )
       expect(contents).not.toContain('private-')
+      expect(contents).not.toContain('cowoo-ask-')
     } finally {
       await log.close()
       rmSync(root, { recursive: true, force: true })

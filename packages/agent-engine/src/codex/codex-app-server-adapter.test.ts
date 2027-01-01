@@ -5,10 +5,12 @@ type Handlers = {
   onNotification(method: string, params: unknown): void
   onRequest(method: string, params: unknown): Promise<unknown>
 }
-const { request, onTurn, delay } = vi.hoisted(() => ({
+const { request, onTurn, delay, launched, threadPermissions } = vi.hoisted(() => ({
   request: vi.fn(),
   delay: vi.fn(async () => {}),
-  onTurn: vi.fn<(handlers: Handlers) => Promise<void | string>>()
+  onTurn: vi.fn<(handlers: Handlers) => Promise<void | string>>(),
+  launched: vi.fn(),
+  threadPermissions: vi.fn()
 }))
 vi.mock('node:timers/promises', () => ({ setTimeout: delay }))
 vi.mock('../resolve-cli-executable.js', () => ({
@@ -17,11 +19,13 @@ vi.mock('../resolve-cli-executable.js', () => ({
 vi.mock('../jsonrpc-stdio-client.js', () => ({
   JsonRpcStdioClient: class {
     constructor(
-      _command: string,
-      _args: string[],
+      command: string,
+      args: string[],
       _options: unknown,
       private handlers: Handlers
-    ) {}
+    ) {
+      launched(command, args)
+    }
     async request(method: string, params: unknown) {
       request(method, params)
       if (method === 'turn/start') {
@@ -32,7 +36,18 @@ vi.mock('../jsonrpc-stdio-client.js', () => ({
         })
         return { turn: { id } }
       }
-      return { thread: { id: 'session', turns: [{ id: 'cutoff' }] } }
+      const options = params as { permissions?: string; runtimeWorkspaceRoots?: string[] }
+      return {
+        thread: { id: 'session', turns: [{ id: 'cutoff' }] },
+        ...(options?.permissions && {
+          activePermissionProfile: { id: options.permissions, extends: null },
+          approvalPolicy: 'on-request',
+          approvalsReviewer: 'user',
+          runtimeWorkspaceRoots: options.runtimeWorkspaceRoots,
+          sandbox: { type: 'readOnly', networkAccess: false },
+          ...threadPermissions()
+        })
+      }
     }
     notify() {}
     close() {}
@@ -114,6 +129,120 @@ it.each(['allow_once', 'allow_session', 'deny'] as const)(
 )
 
 describe('Codex workspace permissions', () => {
+  it.each(['start', 'resume', 'fork'] as const)(
+    'enforces restricted Ask reads when opening a Codex thread with %s',
+    async (operation) => {
+      request.mockClear()
+      launched.mockClear()
+      const events = await Array.fromAsync(
+        new CodexAppServerAdapter().runTurn({
+          ...turnInput,
+          workspaceMountPaths: ['/repos/frontend', '/repos/backend'],
+          attachedFolderPaths: ['/outside/folder'],
+          readonlyAttachmentDir: '/outside/snapshots',
+          permissionMode: 'ask',
+          ...(operation !== 'start' && {
+            resumeHandle: {
+              engine: 'codex',
+              transport: 'codex-app-server',
+              nativeSessionId: operation === 'fork' ? 'source' : 'session'
+            },
+            forkSession: operation === 'fork'
+          })
+        })
+      )
+      expect(events.at(-1)).toEqual({ type: 'turn_complete', nativeTurnId: 'new-turn' })
+
+      const opened = request.mock.calls.find(([method]) => method === `thread/${operation}`)?.[1]
+      const permissions = {
+        permissions: expect.stringMatching(/^cowoo-ask-/u),
+        runtimeWorkspaceRoots: ['/workspace', '/repos/frontend', '/repos/backend'],
+        approvalPolicy: 'on-request',
+        approvalsReviewer: 'user'
+      }
+      expect(opened).toMatchObject(permissions)
+      expect(opened).not.toHaveProperty('sandbox')
+      expect(request).toHaveBeenCalledWith(
+        'turn/start',
+        expect.objectContaining({ ...permissions, permissions: opened.permissions })
+      )
+      expect(launched).toHaveBeenCalledWith(
+        'codex',
+        expect.arrayContaining([
+          `default_permissions="${opened.permissions}"`,
+          `permissions.${opened.permissions}.filesystem={ ":minimal" = "read", ":workspace_roots" = { "." = "read" } }`,
+          `permissions.${opened.permissions}.network.enabled=false`
+        ])
+      )
+    }
+  )
+
+  it.each([
+    { activePermissionProfile: null },
+    { approvalsReviewer: 'auto_review' },
+    { runtimeWorkspaceRoots: ['/outside'] },
+    { sandbox: { type: 'dangerFullAccess' } }
+  ])('does not start an Ask turn with unconfirmed permissions %j', async (response) => {
+    request.mockClear()
+    threadPermissions.mockReturnValueOnce(response)
+    const events = await Array.fromAsync(
+      new CodexAppServerAdapter().runTurn({ ...turnInput, permissionMode: 'ask' })
+    )
+    expect(events).toEqual([
+      {
+        type: 'error',
+        message:
+          'Codex could not enforce workspace-only Ask permissions. Check the Codex version and permission configuration.',
+        recoverable: false
+      }
+    ])
+    expect(request.mock.calls.map(([method]) => method)).not.toContain('turn/start')
+  })
+
+  it('declines a Codex command approval while keeping the Ask turn restricted', async () => {
+    request.mockClear()
+    let reply: unknown
+    onTurn.mockImplementationOnce(async ({ onRequest }) => {
+      reply = await onRequest('item/commandExecution/requestApproval', {
+        threadId: 'session',
+        command: 'List the external test directory'
+      })
+    })
+
+    const adapter = new CodexAppServerAdapter()
+    for await (const event of adapter.runTurn({ ...turnInput, permissionMode: 'ask' })) {
+      if (event.type === 'permission_request')
+        await adapter.respondInteraction(event.requestId, { kind: 'approval', decision: 'deny' })
+    }
+    expect(reply).toEqual({ decision: 'decline' })
+    expect(request).toHaveBeenCalledWith(
+      'turn/start',
+      expect.objectContaining({
+        permissions: expect.stringMatching(/^cowoo-ask-/u),
+        approvalPolicy: 'on-request',
+        runtimeWorkspaceRoots: ['/workspace']
+      })
+    )
+  })
+
+  it('preserves the empty environment for private Codex inference in Ask mode', async () => {
+    request.mockClear()
+    const events = await Array.fromAsync(
+      new CodexAppServerAdapter().runTurn({
+        ...turnInput,
+        inferenceOnly: true,
+        permissionMode: 'ask'
+      })
+    )
+    expect(events.at(-1)).toEqual({ type: 'turn_complete', nativeTurnId: 'new-turn' })
+    const workspace = { runtimeWorkspaceRoots: [], environments: [] }
+    expect(request).toHaveBeenCalledWith(
+      'thread/start',
+      expect.objectContaining({ ...workspace, ephemeral: true })
+    )
+    expect(request).toHaveBeenCalledWith('turn/start', expect.objectContaining(workspace))
+  })
+
   it.each([false, true])('applies the current writable mounts on resume=%s', async (resume) => {
     request.mockClear()
     const events = await Array.fromAsync(
@@ -124,7 +253,7 @@ describe('Codex workspace permissions', () => {
         prompt: 'Edit a project file',
         systemContext: 'Current workspace',
         signal: new AbortController().signal,
-        permissionMode: resume ? 'ask' : 'auto',
+        permissionMode: 'auto',
         ...(resume && {
           resumeHandle: {
             engine: 'codex',
@@ -139,9 +268,9 @@ describe('Codex workspace permissions', () => {
       resume ? 'thread/resume' : 'thread/start',
       expect.objectContaining({
         cwd: '/workspace',
-        sandbox: resume ? 'read-only' : 'workspace-write',
+        sandbox: 'workspace-write',
         approvalPolicy: 'on-request',
-        approvalsReviewer: resume ? 'user' : 'auto_review',
+        approvalsReviewer: 'auto_review',
         config: { 'sandbox_workspace_write.writable_roots': ['/repos/frontend', '/repos/backend'] }
       })
     )
@@ -306,6 +435,14 @@ it('reuses the opened Codex thread and ignores late events from the previous tur
     'turn/start',
     'turn/start'
   ])
+  const [firstTurn, secondTurn] = request.mock.calls
+    .filter(([method]) => method === 'turn/start')
+    .map(([, params]) => params)
+  expect(firstTurn.permissions).toMatch(/^cowoo-ask-/u)
+  expect(secondTurn).toMatchObject({
+    permissions: firstTurn.permissions,
+    runtimeWorkspaceRoots: ['/workspace']
+  })
 })
 
 it('matches early Codex events to the RPC response across three turns', async () => {

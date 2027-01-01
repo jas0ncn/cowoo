@@ -1,15 +1,10 @@
 import { CodexTurnGate } from './codex-turn-gate.js'
-import { CodexSession, codexWorkspaceOptions } from './codex-session.js'
+import { CodexSession } from './codex-session.js'
 import { sessionResumeError } from '../session-resume-error.js'
 import { buildCodexPromptInput } from '../engine-image-blocks.js'
 import { openSavedCodexSession } from './codex-session-resume.js'
 import { randomUUID } from 'node:crypto'
-import {
-  engineDisplayName,
-  type InteractionResponseInput,
-  type TokenUsage,
-  type UnifiedAgentEvent
-} from '@cowoo/shared'
+import type { InteractionResponseInput, TokenUsage, UnifiedAgentEvent } from '@cowoo/shared'
 import { AsyncEventChannel } from '../async-event-channel.js'
 import { normalizeCodexNotification, parseCodexTokenUsage } from './codex-event-normalizer.js'
 import type {
@@ -80,7 +75,6 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
     let streaming = false
     const { promise: turnFinished, resolve: resolveTurnFinished } = Promise.withResolvers<void>()
 
-    const displayName = engineDisplayName(input.engine)
     const lease = input.session
     const warm = lease?.resource instanceof CodexSession ? lease.resource : undefined
     const rpc = warm ?? (await CodexSession.launch(input, diagnostics))
@@ -244,14 +238,14 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
           client.notify('initialized')
 
           diagnostics.mark('session_open')
-          const workspaceOptions = codexWorkspaceOptions(input)
           if (threadId) {
+            let session: Awaited<ReturnType<typeof openSavedCodexSession>>
             try {
-              const session = await openSavedCodexSession(
+              session = await openSavedCodexSession(
                 client,
                 threadId,
                 {
-                  ...workspaceOptions,
+                  ...rpc.workspaceOptions(input),
                   developerInstructions: input.systemContext,
                   ...(input.forkSession && input.model && { model: input.model })
                 },
@@ -259,9 +253,6 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
                 input.forkSession,
                 input.forkAt
               )
-              threadId = session.id
-              sessionModel = session.model
-              nativeTitle = session.name
             } catch (error) {
               if (!input.signal.aborted) {
                 diagnostics.failed(error)
@@ -269,26 +260,15 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
               }
               return
             }
+            rpc.confirmAskPermissions(session)
+            threadId = session.id
+            sessionModel = session.model
+            nativeTitle = session.name
           } else {
-            const started = (await client.request(
-              'thread/start',
-              {
-                ...workspaceOptions,
-                ...(input.model ? { model: input.model } : {}),
-                ...(input.systemContext.trim().length > 0
-                  ? { developerInstructions: input.systemContext }
-                  : {})
-              },
-              input.signal
-            )) as { model?: string; thread?: { id?: string; name?: string | null } }
-            if (!started?.thread?.id) {
-              throw new Error(
-                `${displayName} app-server did not return thread.id from thread/start.`
-              )
-            }
+            const started = await rpc.startThread(input)
             sessionModel = started.model
-            nativeTitle = started.thread.name
-            threadId = started.thread.id
+            nativeTitle = started.name
+            threadId = started.id
           }
 
           rpc.model = sessionModel
@@ -315,6 +295,8 @@ export class CodexAppServerAdapter implements AgentEngineAdapter {
           {
             threadId,
             cwd: input.cwd,
+            ...rpc.askPermissions,
+            ...(input.inferenceOnly && { environments: [] }),
             ...(input.model ? { model: input.model } : {}),
             ...(input.effort ? { effort: input.effort } : {}),
             input: buildCodexPromptInput(
