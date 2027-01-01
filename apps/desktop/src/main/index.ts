@@ -32,6 +32,7 @@ import { registerAppMenu } from './menu/register-app-menu.js'
 import { registerNotificationIpc } from './notifications/register-notification-ipc.js'
 import { registerPdfAssetProtocol, registerPdfAssetScheme } from './pdf-asset-protocol.js'
 import { registerStayAwakeIpc, StayAwakeController } from './stay-awake-controller.js'
+import { registerTelegramBindIpc } from './telegram-bind-ipc.js'
 import { AppUpdaterController } from './updater/app-updater.js'
 import { registerReleaseNotesIpc } from './updater/register-release-notes-ipc.js'
 import { ReleaseNotesController } from './updater/release-notes-controller.js'
@@ -91,6 +92,7 @@ const { attachMainWindow: attachSnapMainWindow, notifyShortcutConflict } = boots
 registerDaemonLogExport(() => mainWindow)
 registerFileManagerIpc(() => mainWindow, supervisor)
 registerHtmlBrowserIpc(() => mainWindow)
+registerTelegramBindIpc(() => mainWindow)
 registerNotificationIpc(() => mainWindow)
 
 const stayAwake = new StayAwakeController(powerSaveBlocker, {

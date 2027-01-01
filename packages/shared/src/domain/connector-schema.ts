@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import { TelegramPositionSchema } from './telegram-connector-schema.js'
 
-export const ConnectorProviderIdSchema = z.enum(['feishu', 'weixin'])
+export const ConnectorProviderIdSchema = z.enum(['feishu', 'weixin', 'telegram'])
 export type ConnectorProviderId = z.infer<typeof ConnectorProviderIdSchema>
 
 export const ConnectorRegionSchema = z.enum(['feishu', 'lark'])
@@ -234,6 +235,7 @@ export const MessageOriginSchema = z.object({
   collaboratorKey: z.string().length(64).optional(),
   senderDisplayName: z.string().max(120).optional(),
   nativeGroupBotId: z.string().min(1).optional(),
-  wooDirectOwner: WooDirectOwnerSchema.optional()
+  wooDirectOwner: WooDirectOwnerSchema.optional(),
+  telegram: TelegramPositionSchema.optional()
 })
 export type MessageOrigin = z.infer<typeof MessageOriginSchema>

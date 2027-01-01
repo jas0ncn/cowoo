@@ -1,4 +1,5 @@
 import type { ScreenSnapBridge, TccGuideBridge } from '@cowoo/shared'
+import type { TelegramBindRequest } from '../../../shared/telegram-bind.js'
 import type {
   AppUpdateState,
   BrowserCommandRequest,
@@ -67,6 +68,7 @@ export interface CowooDesktopBridge {
   skipPendingReleaseNotes(): Promise<void>
   downloadImage(url: string): Promise<void>
   openExternalUrl(url: string): Promise<void>
+  tryOpenTelegramBind?(request: TelegramBindRequest): Promise<boolean>
   getFilePath(file: File): string
   inspectLocalFiles(paths: readonly string[]): Promise<LocalFileInspection[]>
   revealInFileManager?(path: string): Promise<boolean>

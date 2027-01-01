@@ -22,6 +22,10 @@ import {
   WeixinConnectorOverviewSchema,
   WeixinQrSessionSchema
 } from '../domain/weixin-connector-schema.js'
+import {
+  TelegramConnectorOverviewSchema,
+  TelegramDeliverySchema
+} from '../domain/telegram-connector-schema.js'
 
 import { ProjectSchema } from '../domain/project-schema.js'
 import { HandoffEventSchema } from '../domain/handoff-schema.js'
@@ -190,6 +194,14 @@ export const DaemonWsEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('weixin_qr_session_updated'),
     session: WeixinQrSessionSchema
+  }),
+  z.object({
+    kind: z.literal('telegram_connector_updated'),
+    overview: TelegramConnectorOverviewSchema
+  }),
+  z.object({
+    kind: z.literal('telegram_delivery_updated'),
+    delivery: TelegramDeliverySchema
   }),
   z.object({
     kind: z.literal('agent_growth_event_created'),

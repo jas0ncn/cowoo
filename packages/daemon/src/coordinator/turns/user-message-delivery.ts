@@ -1,8 +1,11 @@
 import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import type { TransportKind } from '@cowoo/shared'
 import { cleanOrphanThreadAttachments } from '../../chat/messages/thread-attachment-orphans.js'
+import { publishUserMessage } from '../../chat/messages/record-user-message.js'
 import type { ActiveAgentTurns } from './active-agent-turns.js'
 import { PendingAgentMessageSteering } from './pending-agent-message-steering.js'
+import { prepareUserTurn } from './prepare-user-turn.js'
+import { resolveThreadAndProjectFromRepo } from './thread-runner-hosts.js'
 import { steerQueuedTurn, settleUserDelivery } from './steer-queued-turn.js'
 import type { ThreadTurnQueue, InternalQueuedTurn } from './thread-turn-queue.js'
 import type { ThreadTurnRunnerDeps } from './thread-turn-runner-deps.js'
@@ -22,6 +25,26 @@ export class UserMessageDelivery {
 
   steerPendingAgentMessages(threadId: string, agentId?: string): Promise<void> {
     return this.agentMessageSteering.steerPending(threadId, agentId)
+  }
+
+  prepareQueuedTurn(item: InternalQueuedTurn) {
+    const { project, thread } = resolveThreadAndProjectFromRepo(this.deps, item.threadId)
+    const teammates = this.deps.repository.listProjectAgents(project.id)
+    const agent = teammates.find(({ id }) => id === item.targetAgentId)
+    if (!agent) {
+      if (item.published) settleUserDelivery(this.deps, item.id, 'cancelled')
+      return null
+    }
+    if (item.published) settleUserDelivery(this.deps, item.id, null)
+    const published = item.published
+      ? { triggerMessageId: item.id, appendThreadTitlePrompt: false }
+      : publishUserMessage(this.deps, item, item.id)
+    return prepareUserTurn(
+      this.deps.paths,
+      { project, thread, teammates, agent },
+      { ...item, ...published },
+      Date.now()
+    )
   }
 
   removeQueuedTurn(threadId: string, queueId: string): boolean {

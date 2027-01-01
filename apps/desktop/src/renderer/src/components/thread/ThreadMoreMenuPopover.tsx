@@ -10,6 +10,7 @@ import { distillThread } from '@/services/daemon-growth-client'
 import { useConnectorsStore } from '@/state/connectors-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { ThreadConnectDialog } from './ThreadConnectDialog'
+import { TelegramThreadMenuItem } from './TelegramThreadMenuItem'
 
 export function ThreadMoreMenuPopover({ thread }: { readonly thread: Thread }) {
   const { t } = useTranslation()
@@ -52,6 +53,11 @@ export function ThreadMoreMenuPopover({ thread }: { readonly thread: Thread }) {
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-48 p-1">
+          <TelegramThreadMenuItem
+            thread={thread}
+            isFeishuBound={isBound}
+            onSelect={() => setMenuOpen(false)}
+          />
           {!isBound && (
             <button
               type="button"

@@ -11,12 +11,14 @@ import {
   hydrateProjectFreshness
 } from '@/app-shell/growth-sync'
 import { useDaemonWebSocket } from '@/app-shell/use-daemon-websocket'
+import { useTelegramDeliveries } from '@/app-shell/use-telegram-deliveries'
 import { useEngineOperationSync } from '@/app-shell/use-engine-operation-sync'
 import { useNotificationDispatch } from '@/app-shell/use-notifications'
 import { daemonFetch, recheckConnectorBot } from '@/lib/daemon-client'
 import { useAppUpdateStore } from '@/state/app-update-store'
 import { useAutomationsStore } from '@/state/automations-store'
 import { applyConnectorDaemonEvent, useConnectorsStore } from '@/state/connectors-store'
+import { refreshTelegramOverview } from '@/state/telegram-connectors-store'
 import { useEngineQuotaStore } from '@/state/engine-quota-store'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
 import { useExternalSessionsStore } from '@/state/external-sessions-store'
@@ -68,6 +70,7 @@ export function DaemonSyncBridge() {
       const currentDaemon = useWorkspaceStore.getState().daemon
       if (!currentDaemon) return
       void useThreadStatusStore.getState().syncFromDaemon(currentDaemon)
+      void refreshTelegramOverview(currentDaemon)
       void useConnectorsStore
         .getState()
         .hydrate(currentDaemon)
@@ -218,6 +221,7 @@ export function DaemonSyncBridge() {
   )
 
   useDaemonWebSocket(daemon, handleEventsBatch)
+  useTelegramDeliveries()
   useEngineOperationSync(daemon)
 
   return <BrowserSyncBridge />

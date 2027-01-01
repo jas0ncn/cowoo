@@ -12,6 +12,7 @@ import { formatFullMessageTimestamp, formatMessageTimestamp } from './message-ti
 import { DistillMessageButton } from './DistillMessageButton'
 import { MessageModelBadge } from './MessageModelBadge'
 import { MessageOriginBadge } from './MessageOriginBadge'
+import { TelegramDeliveryBadge } from './TelegramDeliveryBadge'
 
 interface MessageActionBarProps {
   readonly quoteKey?: string
@@ -214,6 +215,7 @@ export const MessageActionBar = memo(function MessageActionBar({
           )}
       </div>
       {isUser && <MessageOriginBadge origin={message.origin} />}
+      {message.senderType === 'agent' && <TelegramDeliveryBadge messageId={message.id} />}
       {isUser && timestampNode}
     </div>
   )

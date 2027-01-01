@@ -12,6 +12,7 @@
     "src/preload/**/*.ts",
     "src/shared/i18n/desktop-catalogs.ts",
     "src/shared/screen-snap-accelerator.ts",
+    "src/shared/telegram-bind.ts",
     "src/shared/**/*.json"
   ]
 }

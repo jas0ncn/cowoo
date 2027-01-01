@@ -13,6 +13,7 @@ import {
 import { createUserMessage, insertMessageRow } from '../chat/messages/thread-message-store.js'
 import { validateMessageQuote } from '../chat/messages/validate-message-quote.js'
 import { getThreadById } from '../chat/threads/thread-listing-sql.js'
+import { TelegramRequestStore } from '../connectors/telegram/telegram-request-store.js'
 import { withTransaction } from '../db/row-mappers.js'
 import type { CowooPaths } from '../paths/cowoo-paths.js'
 import { getWooWorkReplacement } from './woo-work-goals.js'
@@ -40,9 +41,19 @@ export function recordWooOwnerRequest(
   origin?: MessageOrigin,
   replyToMessageId?: string
 ) {
+  const telegramRequest =
+    origin?.provider === 'telegram' &&
+    origin.telegram?.chatType === 'private' &&
+    origin.telegram.bindingId === null &&
+    origin.externalMessageId
+      ? (db
+          .prepare(`SELECT id FROM telegram_requests WHERE request_key = ? AND owner = 1 AND state = 'queued'
+        AND thread_id = ? AND agent_id = ?`)
+          .get(origin.externalMessageId, WOO_THREAD_ID, WOO_AGENT_ID) as { id: string } | undefined)
+      : undefined
   if (
     origin &&
-    (!origin.wooDirectOwner ||
+    (!(telegramRequest || (origin.provider === 'feishu' && origin.wooDirectOwner)) ||
       origin.senderTrustTier !== 'owner' ||
       !origin.externalChatId ||
       !origin.externalMessageId ||
@@ -65,6 +76,7 @@ export function recordWooOwnerRequest(
     [],
     origin
   )
+  if (telegramRequest) message.id = telegramRequest.id
   if (quote) message.quote = quote
   const replyTo = quote?.sourceMessageId ?? replyToMessageId
   if (replyTo) {
@@ -91,6 +103,7 @@ export function recordWooOwnerRequest(
     db.prepare(
       `INSERT INTO woo_turns (id, request_message_id, reasoning_json) VALUES (?, ?, ?)`
     ).run(randomUUID(), message.id, input.reasoning ? JSON.stringify(input.reasoning) : null)
+    if (telegramRequest) new TelegramRequestStore(db).markSubmitted(telegramRequest.id, null)
     return true
   })
   if (!created) return null

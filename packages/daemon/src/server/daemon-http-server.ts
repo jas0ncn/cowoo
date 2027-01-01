@@ -3,7 +3,6 @@ import { registerArtifactRoutes } from './daemon-artifact-routes.js'
 import { registerDiscussionRoutes } from './daemon-discussion-routes.js'
 import { serve } from '@hono/node-server'
 import type { EngineKind } from '@cowoo/shared'
-import { Hono } from 'hono'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import type { Server } from 'node:http'
@@ -11,6 +10,7 @@ import type { WebSocket } from 'ws'
 import { AutomationScheduler } from '../automations/automation-scheduler.js'
 import { AutomationStore } from '../automations/automation-store.js'
 import {
+  connectorTurnHooks,
   createConnectorSubsystems,
   type ConnectorSubsystems
 } from '../connectors/connector-subsystem-setup.js'
@@ -53,7 +53,7 @@ import { registerFileBrowserRoutes } from './daemon-file-browser-routes.js'
 import { registerGitRoutes } from './daemon-git-routes.js'
 import { registerProjectLifecycleRoutes } from './project-lifecycle-routes.js'
 import { registerWorkspaceRoutes } from './daemon-workspace-routes.js'
-import { configureDaemonMiddleware, tokensEqual } from './daemon-route-helpers.js'
+import { createDaemonRestApp, tokensEqual } from './daemon-route-helpers.js'
 import { attachDaemonWebSocketUpgrade } from './daemon-ws-upgrade.js'
 import { createDaemonEventBroadcaster } from './daemon-event-broadcaster.js'
 
@@ -148,10 +148,10 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     daemonToken: token,
     daemonInstanceId,
     turnMcpCredentials,
-    onWooTurnFinished: (messageId): void => woo.onWooTurnFinished(messageId),
-    isPrivateInquiryThread: (threadId): boolean => woo.isPrivateInquiryThread(threadId),
-    onTurnFinished: (threadId, messageId, status): void =>
-      woo.privateInquiries.turnFinished(threadId, messageId, status)
+    ...connectorTurnHooks(
+      () => connectors,
+      () => woo
+    )
   })
   const wooSettingsStore = await WooSettingsStore.open(paths)
   const woo = await createDaemonWooRuntime({
@@ -176,12 +176,12 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     ...options.connectors,
     ...sharedRuntimeDeps,
     turnRunner,
+    woo: woo.session,
     wooDirect: woo.connector
   })
   const { connectorManager } = connectors
 
-  const app = new Hono()
-  configureDaemonMiddleware(app, token, turnMcpCredentials, options.log)
+  const app = createDaemonRestApp(token, turnMcpCredentials, options.log)
   const requestLocalApproval = turnRunner.requestLocalApproval.bind(turnRunner)
   setupCliPolicyAndContext(app, {
     db: database.db,
@@ -189,8 +189,6 @@ export async function startDaemonServer(options: DaemonServerOptions = {}): Prom
     sessionContextService,
     requestLocalApproval
   })
-
-  app.get('/health', (c) => c.json({ status: 'ok', version: '0.0.1', pid: process.pid }))
 
   registerProjectLifecycleRoutes(
     app,

@@ -4,6 +4,11 @@ import { useEffect } from 'react'
 import { ensureThreadHistory, setHistoryConnection } from '@/state/thread-history-cache'
 import { useThreadStatusStore } from '@/state/thread-status-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import {
+  refreshTelegramOverview,
+  setTelegramDaemon,
+  setTelegramDaemonLive
+} from '@/state/telegram-connectors-store'
 
 import { createDaemonEventBatch } from './daemon-event-batch'
 
@@ -12,6 +17,7 @@ export function useDaemonWebSocket(
   onBatch: (events: readonly DaemonWsEvent[]) => void
 ): void {
   useEffect(() => {
+    setTelegramDaemon(daemon)
     if (!daemon) {
       return
     }
@@ -34,6 +40,8 @@ export function useDaemonWebSocket(
 
       ws.addEventListener('open', () => {
         if (disposed) return
+        setTelegramDaemonLive(daemon, true)
+        void refreshTelegramOverview(daemon)
         setHistoryConnection(daemon, true)
         const activeThread = useWorkspaceStore.getState().activeThreadId
         if (activeThread) void ensureThreadHistory(daemon, activeThread)
@@ -60,6 +68,7 @@ export function useDaemonWebSocket(
 
       ws.addEventListener('close', ({ code, wasClean }) => {
         if (!disposed) {
+          setTelegramDaemonLive(daemon, false)
           batch.flush()
           setHistoryConnection(daemon, false)
           if (!disconnected)

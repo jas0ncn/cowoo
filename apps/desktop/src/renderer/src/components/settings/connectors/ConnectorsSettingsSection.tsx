@@ -5,10 +5,15 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useConnectorsStore } from '@/state/connectors-store'
+import { useTelegramConnectorsStore } from '@/state/telegram-connectors-store'
+import { useUiShellStore } from '@/state/ui-shell-store'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { SettingsSection } from '../SettingsGroup'
 import { ConnectorBrandIcon } from './ConnectorBrandIcon'
+import { ConnectorChannelButton } from './ConnectorChannelButton'
 import { FeishuConnectorPanel } from './FeishuConnectorPanel'
+import { TelegramConnectorPanel } from './telegram/TelegramConnectorPanel'
+import { telegramBotStatus } from './telegram/telegram-copy'
 import { WeChatConnectorPanel } from './WeChatConnectorPanel'
 
 const FEISHU_GUIDE_DISMISSED = 'cowoo.connectors.feishu.guideDismissed'
@@ -46,7 +51,12 @@ export function ConnectorsSettingsSection() {
   const loading = useConnectorsStore((s) => s.loading)
   const error = useConnectorsStore((s) => s.error)
 
-  const [selectedChannel, setSelectedChannel] = useState<'feishu' | 'weixin'>('feishu')
+  const telegramTarget = useUiShellStore((s) => s.telegramSettingsTarget)
+  const channel = useUiShellStore((s) => s.connectorChannel)
+  const selectChannel = useUiShellStore((s) => s.selectConnectorChannel)
+  const telegram = useTelegramConnectorsStore((s) => s.overview)
+  const telegramLive = useTelegramConnectorsStore((s) => s.live)
+  const selectedChannel = telegramTarget ? 'telegram' : channel
   const wooId = feishu?.defaultBot?.id
   const [dismissedWooId, setDismissedWooId] = useState(() =>
     localStorage.getItem(FEISHU_GUIDE_DISMISSED)
@@ -84,6 +94,21 @@ export function ConnectorsSettingsSection() {
   }
 
   const agentBotCount = feishu?.agentBots.length ?? 0
+  const feishuSubtitle = feishu?.defaultBot
+    ? t('connectors.connectedBotCount', {
+        count: agentBotCount + 1,
+        defaultValue: 'Connected · {{count}} bots'
+      })
+    : agentBotCount > 0
+      ? t('connectors.onlyAgentBots', {
+          count: agentBotCount,
+          defaultValue: '{{count}} Agent Bots'
+        })
+      : t('connectors.notConnected', 'Not connected')
+  const telegramBot = telegram?.bots.find((bot) => bot.status === 'connected') ?? telegram?.bots[0]
+  const telegramSubtitle = telegramLive
+    ? telegramBotStatus(t, telegramBot)
+    : t('connectors.notConnected', 'Not connected')
   const weixinSubtitle =
     weixin?.status === 'connected'
       ? t('connectors.weixinStatusConnected', 'Connected')
@@ -115,54 +140,28 @@ export function ConnectorsSettingsSection() {
         <h3 className="px-0.5 text-[15px] font-semibold leading-tight text-foreground">
           {t('connectors.channelsHeading', 'Channels')}
         </h3>
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          <button
-            type="button"
-            aria-pressed={selectedChannel === 'feishu'}
-            onClick={() => setSelectedChannel('feishu')}
-            className={cn(
-              'cursor-pointer rounded-xl border p-3 text-left transition',
-              selectedChannel === 'feishu'
-                ? 'border-primary/50 bg-brand-soft/45'
-                : 'border-border bg-card hover:bg-accent'
-            )}
-          >
-            <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-foreground">
-              <ConnectorBrandIcon brand="feishu" />
-              {t('connectors.feishuName', 'Feishu / Lark')}
-            </span>
-            <p className="mt-1 truncate text-xs text-muted-foreground">
-              {feishu?.defaultBot
-                ? t('connectors.connectedBotCount', {
-                    count: agentBotCount + 1,
-                    defaultValue: 'Connected · {{count}} bots'
-                  })
-                : agentBotCount > 0
-                  ? t('connectors.onlyAgentBots', {
-                      count: agentBotCount,
-                      defaultValue: '{{count}} Agent Bots'
-                    })
-                  : t('connectors.notConnected', 'Not connected')}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={selectedChannel === 'weixin'}
-            onClick={() => setSelectedChannel('weixin')}
-            className={cn(
-              'cursor-pointer rounded-xl border p-3 text-left transition',
-              selectedChannel === 'weixin'
-                ? 'border-primary/50 bg-brand-soft/45'
-                : 'border-border bg-card hover:bg-accent'
-            )}
-          >
-            <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-foreground">
-              <ConnectorBrandIcon brand="weixin" />
-              {t('connectors.weixinName', 'WeChat')}
-            </span>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{weixinSubtitle}</p>
-          </button>
+        <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+          <ConnectorChannelButton
+            brand="feishu"
+            label={t('connectors.feishuName', 'Feishu / Lark')}
+            subtitle={feishuSubtitle}
+            selected={selectedChannel === 'feishu'}
+            onSelect={() => selectChannel('feishu')}
+          />
+          <ConnectorChannelButton
+            brand="weixin"
+            label={t('connectors.weixinName', 'WeChat')}
+            subtitle={weixinSubtitle}
+            selected={selectedChannel === 'weixin'}
+            onSelect={() => selectChannel('weixin')}
+          />
+          <ConnectorChannelButton
+            brand="telegram"
+            label={t('telegram.name', 'Telegram')}
+            subtitle={telegramSubtitle}
+            selected={selectedChannel === 'telegram'}
+            onSelect={() => selectChannel('telegram')}
+          />
 
           {UPCOMING.map(({ brand, name }) => (
             <div key={brand} className="rounded-xl border border-border bg-card p-3 opacity-60">
@@ -178,7 +177,7 @@ export function ConnectorsSettingsSection() {
         </div>
       </section>
 
-      {error && (
+      {selectedChannel !== 'telegram' && error && (
         <div
           role="alert"
           className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4"
@@ -205,7 +204,7 @@ export function ConnectorsSettingsSection() {
         </div>
       )}
 
-      {!loaded && loading && !error && (
+      {selectedChannel !== 'telegram' && !loaded && loading && !error && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 motion-safe:animate-spin" />
           <span>{t('connectors.loading', 'Loading connectors…')}</span>
@@ -223,6 +222,7 @@ export function ConnectorsSettingsSection() {
       {selectedChannel === 'weixin' && (
         <WeChatConnectorPanel overview={weixin ?? EMPTY_WEIXIN_OVERVIEW} />
       )}
+      {selectedChannel === 'telegram' && <TelegramConnectorPanel target={telegramTarget} />}
     </SettingsSection>
   )
 }

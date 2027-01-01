@@ -3,6 +3,7 @@ import type { Agent, WorkingAgentItem } from '@cowoo/shared'
 import { z } from 'zod'
 import { withTransaction, type MessageRow } from '../db/row-mappers.js'
 import { insertAgentPublication } from '../chat/messages/agent-publication.js'
+import { queueTelegramExplicitReply } from '../connectors/telegram/telegram-completion-queue.js'
 import { createAgentThread } from './create-thread-mcp-tool.js'
 import { COWOO_MCP_TOOL_NAMES, PublicationTextSchema } from './cowoo-mcp-contract.js'
 import { isProjectManager } from './cowoo-mcp-caller.js'
@@ -24,7 +25,7 @@ export const PublishMessageInput = z.strictObject({
     .max(200)
     .optional()
     .describe(
-      'Public message ID in the destination thread. Defaults to the original group task. A reply alone never wakes anyone.'
+      'Public message ID in the destination thread. Defaults to the original group task. To send a final update to Telegram, explicitly reply to the originating Telegram user message. A reply alone never wakes anyone.'
     ),
   thread_id: ThreadMessagesInput.shape.thread_id
     .optional()
@@ -111,12 +112,16 @@ export async function executeThreadConversationTool(
       publication.text,
       destinationId === caller.threadId && Boolean(thread.direct_agent_id || thread.hidden),
       Math.max(Date.now(), active.created_at),
-      publication.reply_to ??
-        (destinationId === caller.threadId && !thread.direct_agent_id && !thread.hidden
-          ? deps.getActiveTurnTrigger?.(caller)
-          : undefined),
-      invocationId,
-      Boolean(publication.wait_for_human)
+      {
+        replyToMessageId:
+          publication.reply_to ??
+          (destinationId === caller.threadId && !thread.direct_agent_id && !thread.hidden
+            ? deps.getActiveTurnTrigger?.(caller)
+            : undefined),
+        explicitReply: publication.reply_to !== undefined,
+        invocationId,
+        waitForHuman: Boolean(publication.wait_for_human)
+      }
     )
     deps.onTurnAction?.(caller, 'send_message')
   } else {
@@ -193,9 +198,17 @@ function publishMessage(
   text: string,
   direct: boolean,
   now: number,
-  replyToMessageId?: string,
-  invocationId?: string,
-  waitForHuman = false
+  {
+    replyToMessageId,
+    explicitReply,
+    invocationId,
+    waitForHuman
+  }: {
+    replyToMessageId?: string
+    explicitReply: boolean
+    invocationId?: string
+    waitForHuman: boolean
+  }
 ) {
   const { db } = deps
   const standalone = threadId !== caller.threadId
@@ -248,6 +261,8 @@ function publishMessage(
       },
       roster
     )
+    if (explicitReply && replyToMessageId && !standalone && !waitForHuman && !delivery)
+      queueTelegramExplicitReply(db, threadId, replyToMessageId, message.id)
     return { messageId: message.id, message, delivery }
   })
 

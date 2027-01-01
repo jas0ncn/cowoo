@@ -22,16 +22,31 @@ export async function connectThreadTurn(
   const woo = thread.id === WOO_THREAD_ID
   const inquiry = deps.isPrivateInquiryThread?.(thread.id) === true
   const externalUntrusted = params.origin !== undefined && params.origin.senderTrustTier !== 'owner'
+  const telegram = params.origin?.provider === 'telegram'
+  const telegramGroup = telegram && params.origin?.telegram?.chatType !== 'private'
+  // Retire the idle local process before authorizing a remote turn in a shared direct session.
+  if (params.origin && (woo || (telegram && !telegramGroup)) && sessions) {
+    await sessions.clear({ threadId: thread.id })
+  }
+  signal.throwIfAborted()
   const engineCli = enabledEngineSettings(deps, agent.engine)
   const extraEnv = engineCli && Object.keys(engineCli.env).length > 0 ? engineCli.env : undefined
   const extraArgs =
-    !externalUntrusted && engineCli?.extraArgs ? splitCliArgs(engineCli.extraArgs) : undefined
+    !externalUntrusted && !telegram && engineCli?.extraArgs
+      ? splitCliArgs(engineCli.extraArgs)
+      : undefined
 
   const effectiveAgent = resolveThreadAgent(agent, thread)
+  const configuredPermission = currentAgentPermission(deps, effectiveAgent)
+  if (telegram && !deps.authorizeTelegramTurn)
+    throw new Error('Telegram turn authorization is unavailable.')
+  const telegramPermission = telegram ? deps.authorizeTelegramTurn?.(params) : undefined
   const permissionMode =
     externalUntrusted || inquiry || (woo && params.wooInternalReport)
       ? 'ask'
-      : currentAgentPermission(deps, effectiveAgent)
+      : telegram
+        ? (telegramPermission ?? 'ask')
+        : configuredPermission
 
   const input = {
     ...prepared,
@@ -57,16 +72,17 @@ export async function connectThreadTurn(
   const grant = {
     caller,
     browser: browserMcpEnabled,
-    permissionMode,
+    permissionMode: telegramGroup
+      ? ('ask' as const)
+      : telegram && permissionMode !== 'ask'
+        ? configuredPermission
+        : permissionMode,
     origin: params.origin,
     ...(params.humanTriggered ? { humanTriggered: true } : {})
   }
-  // Remote Woo turns retire any idle local resident process so the shared owner session stays consistent.
-  if (woo && params.origin && sessions) {
-    await sessions.clear({ threadId: WOO_THREAD_ID })
-  }
   // Automated and remote Woo turns must never borrow the local owner's process.
   const reusable =
+    !telegram &&
     (!woo || (!params.origin && !params.wooInternalReport && !params.memoryTask)) &&
     ['pi', 'opencode', 'claude', 'codex'].includes(agent.engine)
   const session =
@@ -85,7 +101,13 @@ export async function connectThreadTurn(
     bearerToken = session.credentials.token
   } else if (deps.turnMcpCredentials) {
     bearerToken = deps.turnMcpCredentials.issue(caller, browserMcpEnabled, signal, grant)
-  } else if (woo || inquiry || agent.engine === 'pi' || params.origin?.nativeGroupBotId) {
+  } else if (
+    woo ||
+    inquiry ||
+    telegram ||
+    agent.engine === 'pi' ||
+    params.origin?.nativeGroupBotId
+  ) {
     throw new Error('This turn requires scoped Cowoo MCP credentials.')
   }
 

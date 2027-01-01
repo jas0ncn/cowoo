@@ -10,6 +10,7 @@ import type { WooSettings } from '@cowoo/shared'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingsGroup, SettingsRow, SettingsSection } from '@/components/settings/SettingsGroup'
+import { TelegramConnectorEntry } from '@/components/settings/connectors/telegram/TelegramConnectorEntry'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -158,6 +159,7 @@ export function WooSettingsSection() {
             owner={draft.feishuOwner ?? null}
             onChange={(feishuOwner) => update({ feishuOwner })}
           />
+          <TelegramConnectorEntry target={{ kind: 'woo' }} />
         </fieldset>
       )}
     </SettingsSection>

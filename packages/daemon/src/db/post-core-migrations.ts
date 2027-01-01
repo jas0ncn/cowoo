@@ -11,6 +11,9 @@ import {
 import { migrateThreadArtifacts } from './migrate-thread-artifacts.js'
 import { migrateThreadDiscussions } from './migrate-thread-discussions.js'
 import { migrateWeixinConnector } from './migrate-weixin-connector.js'
+import { migrateTelegramConnector } from './migrate-telegram-connector.js'
+import { migrateTelegramBindingPositions } from './migrate-telegram-binding-positions.js'
+import { migrateTelegramBindingPrompts } from './migrate-telegram-binding-prompts.js'
 
 import { migrateWooWork } from './migrate-woo-work.js'
 import { migrateWooSession } from './migrate-woo-session.js'
@@ -50,7 +53,7 @@ function migrateMessageQuotes(db: DatabaseSync): void {
   })
 }
 
-export const LATEST_SCHEMA_VERSION = 66
+export const LATEST_SCHEMA_VERSION = 72
 
 export function runPostCoreMigrations(db: DatabaseSync): void {
   migratePiRpc(db)
@@ -160,5 +163,21 @@ export function runPostCoreMigrations(db: DatabaseSync): void {
   migrateUserProfile(db)
   migrateUserProfileHistory(db)
   migrateWorkHabits(db)
+  renumberTelegramPreview(db)
   migrateArtifactStudio(db)
+  migrateTelegramConnector(db)
+  migrateTelegramBindingPositions(db)
+  migrateTelegramBindingPrompts(db)
+}
+
+// Telegram previews used 66–71 before Artifact Studio shipped as 66 on main.
+function renumberTelegramPreview(db: DatabaseSync): void {
+  withTransaction(db, () => {
+    const preview = db.prepare(`SELECT 1 FROM schema_migrations WHERE version = 66
+      AND EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'telegram_settings')
+      AND NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'thread_artifact_revisions')`)
+    if (!preview.get()) return
+    const move = db.prepare('UPDATE schema_migrations SET version = ? WHERE version = ?')
+    for (let version = 71; version >= 66; version--) move.run(version + 1, version)
+  })
 }

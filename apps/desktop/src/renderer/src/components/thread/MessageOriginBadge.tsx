@@ -2,9 +2,12 @@ import type { MessageOrigin } from '@cowoo/shared'
 import { useTranslation } from 'react-i18next'
 import { ConnectorBrandIcon } from '@/components/settings/connectors/ConnectorBrandIcon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TelegramMessageOriginBadge } from './TelegramMessageOriginBadge'
 
 export function MessageOriginBadge({ origin }: { readonly origin?: MessageOrigin }) {
   const { t } = useTranslation()
+  if (origin?.provider === 'telegram')
+    return <TelegramMessageOriginBadge source={origin.telegram} />
   if (origin?.provider !== 'feishu' && origin?.provider !== 'weixin') return null
 
   const isWeixin = origin.provider === 'weixin'

@@ -34,6 +34,7 @@ import type {
   UsageSettings
 } from '@cowoo/shared'
 import { navigationListener } from './navigation-listener.js'
+import type { TelegramBindRequest } from '../shared/telegram-bind.js'
 import { screenSnapBridge, tccGuideBridge } from './screen-snap-bridge.js'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
@@ -70,6 +71,7 @@ export interface CowooDesktopBridge {
   skipPendingReleaseNotes(): Promise<void>
   downloadImage(url: string): Promise<void>
   openExternalUrl(url: string): Promise<void>
+  tryOpenTelegramBind(request: TelegramBindRequest): Promise<boolean>
   getFilePath(file: File): string
   inspectLocalFiles(paths: readonly string[]): Promise<LocalFileInspection[]>
   revealInFileManager(path: string): Promise<boolean>
@@ -159,6 +161,7 @@ const bridge: CowooDesktopBridge = {
   skipPendingReleaseNotes: () => ipcRenderer.invoke('cowoo:skip-release-notes'),
   downloadImage: (url) => ipcRenderer.invoke('cowoo:download-image', url),
   openExternalUrl: (url) => ipcRenderer.invoke('cowoo:open-external-url', url),
+  tryOpenTelegramBind: (request) => ipcRenderer.invoke('cowoo:try-open-telegram-bind', request),
   getFilePath: (file) => {
     try {
       return webUtils.getPathForFile(file)

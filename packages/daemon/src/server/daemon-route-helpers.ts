@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { diagnosticErrorCode } from '@cowoo/shared'
-import type { Context, Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { routePath } from 'hono/route'
@@ -17,6 +17,17 @@ export function tokensEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a)
   const bufB = Buffer.from(b)
   return bufA.length === bufB.length && timingSafeEqual(bufA, bufB)
+}
+
+export function createDaemonRestApp(
+  token: string,
+  turnCredentials: TurnCredentials,
+  log?: DaemonLogWriter
+): Hono {
+  const app = new Hono()
+  configureDaemonMiddleware(app, token, turnCredentials, log)
+  app.get('/health', (c) => c.json({ status: 'ok', version: '0.0.1', pid: process.pid }))
+  return app
 }
 
 export function configureDaemonMiddleware(

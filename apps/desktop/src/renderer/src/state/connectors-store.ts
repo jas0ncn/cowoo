@@ -11,6 +11,7 @@ import type {
 import { create } from 'zustand'
 import { fetchConnectors } from '@/lib/daemon-client'
 import { fetchWeixinConnector } from '@/lib/weixin-connector-api'
+import { applyTelegramDaemonEvent } from './telegram-connectors-store'
 
 export interface ConnectorsState {
   providers: Partial<Record<ConnectorProviderId, ConnectorProviderOverview>>
@@ -164,7 +165,7 @@ export function applyConnectorDaemonEvent(event: DaemonWsEvent): boolean {
     store.applyWeixinQrSession(event.session)
     return true
   }
-  return false
+  return applyTelegramDaemonEvent(event)
 }
 
 export function selectHasConnectedConnector(state: ConnectorsState): boolean {

@@ -3,7 +3,7 @@ import { WOO_THREAD_ID, type DaemonRuntimeInfo } from '@cowoo/shared'
 export class DaemonRequestError extends Error {
   constructor(
     readonly status: number,
-    detail: string
+    readonly detail: string
   ) {
     super(`Daemon ${status}: ${detail}`)
   }

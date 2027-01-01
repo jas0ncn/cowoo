@@ -10,6 +10,10 @@ import type {
 } from '@cowoo/shared'
 import { insertAgentPublication } from '../../chat/messages/agent-publication.js'
 import { insertMessageRow } from '../../chat/messages/thread-message-store.js'
+import {
+  pinTelegramDiscussionRequest,
+  queueTelegramDiscussionSummary
+} from '../../connectors/telegram/telegram-completion-queue.js'
 import { withTransaction } from '../../db/row-mappers.js'
 import { getActiveDiscussion, getDiscussionById } from './discussion-queries.js'
 
@@ -136,6 +140,7 @@ export function createOrJoinDiscussion(
       now,
       now
     )
+    pinTelegramDiscussionRequest(db, id, input.threadId, input.anchorMessageId ?? null)
     const noticeMessage = insertDiscussionNoticeMessage(
       db,
       input.threadId,
@@ -228,6 +233,7 @@ export function closeDiscussionAtomically(
       input.discussionId
     )
     cancelPendingDeliveries(db, input.discussionId)
+    queueTelegramDiscussionSummary(db, input.discussionId, publication.message.id)
 
     return {
       closed: true as const,

@@ -16,6 +16,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AgentGrowthStore } from '../../agents/agent-growth-store.js'
 import type { DistillationCoordinator } from '../../agents/distillation-coordinator.js'
 import type { ProjectRepository } from '../../db/project-repository.js'
+import { rowToMessage, type MessageRow } from '../../db/row-mappers.js'
 import type { EngineSettingsStore } from '../../settings/engine-settings-store.js'
 import { hasUserMessagesInThread } from '../threads/thread-title.js'
 import { resolveHumanMessageRecipients } from './agent-message-recipients.js'
@@ -89,6 +90,18 @@ export function publishUserMessage(
   messageId?: string,
   pending = false
 ) {
+  if (messageId && input.origin?.provider === 'telegram') {
+    const recorded = deps.db
+      .prepare(`SELECT * FROM messages WHERE id = ? AND thread_id = ?
+      AND sender_type = 'user' AND json_extract(origin_json, '$.provider') = 'telegram'`)
+      .get(messageId, input.threadId) as MessageRow | undefined
+    if (recorded)
+      return {
+        userMessage: rowToMessage(recorded),
+        triggerMessageId: recorded.id,
+        appendThreadTitlePrompt: false
+      }
+  }
   const appendThreadTitlePrompt = !hasUserMessagesInThread(deps.db, input.threadId)
   const userMessage = createUserMessage(
     input.threadId,

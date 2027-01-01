@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchAllAgents } from '@/lib/daemon-client'
 import { useWorkspaceStore } from '@/state/workspace-store'
 
-export function useConnectorDirectory(bots: readonly ConnectorBotSummary[]) {
+const NO_BOTS: readonly ConnectorBotSummary[] = []
+
+export function useConnectorDirectory(bots: readonly ConnectorBotSummary[] = NO_BOTS) {
   const daemon = useWorkspaceStore((state) => state.daemon)
   const projects = useWorkspaceStore((state) => state.projects)
   const projectAgents = useWorkspaceStore((state) => state.agentsByProject)

@@ -68,6 +68,7 @@ export function prepareUserTurn(
   const collaborator = item.origin?.senderTrustTier === 'collaborator'
   const learnFocus =
     !collaborator &&
+    item.origin?.provider !== 'telegram' &&
     extractLearnCommand(
       displayStructuredAgentMentions(item.content),
       context.teammates.map(({ name }) => name)

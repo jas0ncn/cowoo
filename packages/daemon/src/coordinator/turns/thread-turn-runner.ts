@@ -36,9 +36,9 @@ import {
   type LocalConnectorAuthRequest
 } from './pending-interaction-registry.js'
 import { listThreadMessagesFromDb } from '../../chat/messages/thread-message-store.js'
+import { withTelegramRelayOrigin } from '../../connectors/telegram/telegram-event-boundary.js'
 import { recordTurnMessage } from './streaming-agent-message.js'
 import type { ThreadTurnRequest } from './thread-turn-input.js'
-import { settleUserDelivery } from './steer-queued-turn.js'
 import { ThreadTurnQueue, type InternalQueuedTurn } from './thread-turn-queue.js'
 import { prepareUserTurn, tryDispatchDistillCommand } from './prepare-user-turn.js'
 import { prepareUserMessage, publishUserMessage } from '../../chat/messages/record-user-message.js'
@@ -189,26 +189,9 @@ export class ThreadTurnRunner {
   }
 
   private startQueuedTurn(item: InternalQueuedTurn): void {
-    const { project, thread } = resolveThreadAndProjectFromRepo(this.deps, item.threadId)
-    const teammates = this.deps.repository.listProjectAgents(project.id)
-    const agent = teammates.find(({ id }) => id === item.targetAgentId)
-    if (!agent) {
-      if (item.published) settleUserDelivery(this.deps, item.id, 'cancelled')
-      return
-    }
-
-    if (item.published) settleUserDelivery(this.deps, item.id, null)
-    const published = item.published
-      ? { triggerMessageId: item.id, appendThreadTitlePrompt: false }
-      : publishUserMessage(this.deps, item, item.id)
-    const started = this.startStreamingAgentMessage(
-      prepareUserTurn(
-        this.deps.paths,
-        { project, thread, teammates, agent },
-        { ...item, ...published },
-        Date.now()
-      )
-    )
+    const prepared = this.delivery.prepareQueuedTurn(item)
+    if (!prepared) return
+    const started = this.startStreamingAgentMessage(prepared)
     if (item.published || item.origin) this.discussionCoordinator.trackUserTurn(started, item.id)
   }
 
@@ -218,6 +201,10 @@ export class ThreadTurnRunner {
       readonly origin?: MessageOrigin
       readonly forceTargetAgentId?: boolean
       readonly connectorContextHintByAgentId?: ReadonlyMap<string, string>
+      readonly telegramRequest?: {
+        readonly id: string
+        readonly onPersist: (responseId: string) => void
+      }
     }
   ): {
     readonly userMessage: Message | null
@@ -227,13 +214,15 @@ export class ThreadTurnRunner {
   } {
     const { project, thread } = resolveThreadAndProjectFromRepo(this.deps, input.threadId)
     const teammates = this.deps.repository.listProjectAgents(project.id)
-    if (tryDispatchDistillCommand(this.deps, thread, teammates, input)) {
+    if (!input.telegramRequest && tryDispatchDistillCommand(this.deps, thread, teammates, input)) {
       return { userMessage: null, agentMessage: null, agentMessages: [], queuedItems: [] }
     }
     const { agent, turn } = prepareUserMessage(this.deps, thread, teammates, input)
     this.discussionCoordinator.onUserMessage(thread.id)
 
     if (this.activeTurns.findForAgent(thread.id, agent.id)) {
+      if (input.telegramRequest)
+        throw new Error('The Telegram request must wait for the active turn.')
       if (!input.origin && !input.forceTargetAgentId) {
         const { userMessage } = publishUserMessage(this.deps, turn, undefined, true)
         const queued = this.turnQueue.enqueue(turn, userMessage.id)
@@ -246,7 +235,7 @@ export class ThreadTurnRunner {
       return { userMessage: null, agentMessage: null, agentMessages: [], queuedItems: [queued] }
     }
 
-    const published = publishUserMessage(this.deps, turn)
+    const published = publishUserMessage(this.deps, turn, input.telegramRequest?.id)
     const { userMessage } = published
     const agentMessage = this.startStreamingAgentMessage(
       prepareUserTurn(
@@ -254,7 +243,8 @@ export class ThreadTurnRunner {
         { project, thread, teammates, agent },
         { ...turn, ...published },
         userMessage.createdAt + 1
-      )
+      ),
+      input.telegramRequest?.onPersist
     )
     if (!input.forceTargetAgentId)
       this.discussionCoordinator.trackUserTurn(agentMessage, userMessage.id)
@@ -353,7 +343,7 @@ export class ThreadTurnRunner {
       adapters: this.adapters,
       activeTurns: this.activeTurns,
       interactionRegistry: this.interactionRegistry,
-      params,
+      params: withTelegramRelayOrigin(this.deps.db, params),
       onReady: () => void this.delivery.steerPending(params.thread.id, params.agent.id),
       onRunning: (threadId) => this.setThreadStatus(threadId, 'running'),
       onFinished: (detail) => this.handleTurnFinished(detail)

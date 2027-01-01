@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { formatThreadLink, parseSessionRefKey, parseThreadLink } from '@cowoo/shared'
 import { wooGroupBindings } from './woo-group-route.js'
+import { isTelegramGroupThread } from '../connectors/telegram/telegram-group-store.js'
 import { WOO_STORAGE_PROJECT_ID } from './woo-identity.js'
 
 interface WorkEvidenceRow {
@@ -76,6 +77,7 @@ function describeThread(row: WorkThreadRow) {
 }
 
 function threadAudience(db: DatabaseSync, row: WorkThreadRow) {
+  if (isTelegramGroupThread(db, row.id)) return { kind: 'external' as const, groups: [] }
   const groups = wooGroupBindings(db, row.project_id, row.id)
   return { kind: groups.length ? ('unknown' as const) : ('local' as const), groups }
 }

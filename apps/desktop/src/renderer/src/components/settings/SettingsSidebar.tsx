@@ -25,6 +25,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/class-names'
 import { selectHasConnectedConnector, useConnectorsStore } from '@/state/connectors-store'
 import { useEngineSettingsStore } from '@/state/engine-settings-store'
+import { useTelegramConnectorsStore } from '@/state/telegram-connectors-store'
 import type { SettingsSectionId } from '@/state/ui-shell-store'
 
 interface SettingsSidebarProps {
@@ -60,6 +61,11 @@ export function SettingsSidebar({
     (s) => s.engines.filter((engine) => engine.available).length
   )
   const hasConnectedConnector = useConnectorsStore(selectHasConnectedConnector)
+  const hasConnectedTelegram = useTelegramConnectorsStore(
+    (state) =>
+      state.live &&
+      (state.overview?.bots.some((bot) => bot.enabled && bot.status === 'connected') ?? false)
+  )
 
   const generalItems: readonly NavItem[] = [
     { id: 'appearance', label: t('settings.appearance', 'Appearance'), icon: Palette },
@@ -108,7 +114,7 @@ export function SettingsSidebar({
       id: 'connectors',
       label: t('settings.connectorsNav', 'Connectors'),
       icon: Plug,
-      statusDot: hasConnectedConnector
+      statusDot: hasConnectedConnector || hasConnectedTelegram
     }
   ]
 

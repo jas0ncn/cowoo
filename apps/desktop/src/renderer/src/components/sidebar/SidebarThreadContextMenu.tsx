@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { ContextMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
+import { TelegramThreadMenuItem } from '@/components/thread/TelegramThreadMenuItem'
 import { cn } from '@/lib/class-names'
 
 const menuItem =
@@ -73,6 +74,11 @@ export function SidebarThreadContextMenu({
                   : t('connectors.createFeishuGroup', 'Create Feishu Group')}
               </ContextMenu.Item>
             )}
+            <TelegramThreadMenuItem
+              thread={thread}
+              isFeishuBound={isConnectorBound}
+              contextMenuClassName={menuItem}
+            />
             <ContextMenu.Item className={menuItem} disabled={busy || isBusy} onSelect={onArchive}>
               <Archive className="size-3.5" />
               {t('sidebar.archiveThread', 'Archive')}

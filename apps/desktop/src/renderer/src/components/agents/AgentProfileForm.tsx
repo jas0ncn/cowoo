@@ -1,6 +1,7 @@
 import { CreateAgentInputSchema } from '@cowoo/shared'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { TelegramConnectorEntry } from '@/components/settings/connectors/telegram/TelegramConnectorEntry'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
@@ -153,7 +154,14 @@ export function AgentProfileForm({
             setIdentity={profile.setIdentity}
             connector={
               original && (
-                <AgentConnectorPanel agent={original} currentProjectId={projectId} variant="page" />
+                <div className="space-y-6">
+                  <TelegramConnectorEntry target={{ kind: 'agent', agentId: original.id }} />
+                  <AgentConnectorPanel
+                    agent={original}
+                    currentProjectId={projectId}
+                    variant="page"
+                  />
+                </div>
               )
             }
           />

@@ -1,6 +1,7 @@
 import type { AgentEngineAdapter } from '@cowoo/agent-engine'
 import type { TransportKind } from '@cowoo/shared'
 import { rowToHandoff, type HandoffRow } from '../../db/row-mappers.js'
+import { telegramOriginForMessage } from '../../connectors/telegram/telegram-event-boundary.js'
 import { getActiveDiscussion } from '../discussions/discussion-store.js'
 import { buildPeerSteerPrompt } from '../discussions/discussion-prompts.js'
 import { evaluateConsecutiveHandoffGuard } from '../handoffs/handoff-rate-limiter.js'
@@ -75,6 +76,8 @@ export class PendingAgentMessageSteering {
     for (const row of rows) {
       if (active.controller.signal.aborted || active.snapshot.status !== 'streaming') return
       const handoff = rowToHandoff(row)
+      // Telegram handoffs need a separate turn with the original request's scoped authorization.
+      if (telegramOriginForMessage(this.deps.db, handoff.sourceMessageId)) continue
       if (row.confirmed_at == null) {
         const guard = evaluateConsecutiveHandoffGuard(this.deps.db, {
           threadId: active.threadId,

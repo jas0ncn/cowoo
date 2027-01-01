@@ -4,7 +4,10 @@ import { ContextMenu } from 'radix-ui'
 import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ProjectActionDialog, type ProjectAction } from '@/components/projects/ProjectActionDialog'
+import { ConnectorBrandIcon } from '@/components/settings/connectors/ConnectorBrandIcon'
 import { useConnectorsStore } from '@/state/connectors-store'
+import { useTelegramConnectorsStore } from '@/state/telegram-connectors-store'
+import { connectTelegram, manageProjectTelegram } from '@/state/telegram-menu-actions'
 import { useUiShellStore } from '@/state/ui-shell-store'
 import { cn } from '@/lib/class-names'
 
@@ -23,6 +26,9 @@ export function ProjectContextMenu({
       ) ?? false
   )
   const [action, setAction] = useState<ProjectAction | null>(null)
+  const hasTelegramBinding = useTelegramConnectorsStore(
+    (state) => state.overview?.bindings.some((binding) => binding.projectId === project.id) ?? false
+  )
   const primaryItems = [
     ['edit', Settings2],
     ['rename', Pencil],
@@ -61,6 +67,22 @@ export function ProjectContextMenu({
                 ? t('connectors.feishuTopicGroup', 'Feishu Topic Group')
                 : t('connectors.createFeishuTopicGroup', 'Create Feishu Topic Group')}
             </ContextMenu.Item>
+            <ContextMenu.Item
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent"
+              onSelect={() => void connectTelegram(project.id)}
+            >
+              <ConnectorBrandIcon brand="telegram" className="size-3.5" />
+              {t('telegram.connect', 'Connect Telegram')}
+            </ContextMenu.Item>
+            {hasTelegramBinding && (
+              <ContextMenu.Item
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-accent"
+                onSelect={() => manageProjectTelegram(project.id)}
+              >
+                <ConnectorBrandIcon brand="telegram" className="size-3.5" />
+                {t('telegram.manage', 'Manage Telegram')}
+              </ContextMenu.Item>
+            )}
             <ContextMenu.Separator className="mx-1 my-1 h-px bg-border" />
             <ContextMenu.Item
               className={cn(

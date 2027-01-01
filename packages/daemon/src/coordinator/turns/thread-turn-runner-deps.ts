@@ -8,11 +8,13 @@ import {
 } from '@cowoo/agent-engine'
 import type { TurnMcpCredentials } from '../../mcp/turn-mcp-credentials.js'
 import type {
+  AgentPermissionMode,
   DaemonWsEvent,
   EngineKind,
   Message,
   PendingConnectorAuthInteraction
 } from '@cowoo/shared'
+import type { ThreadTurnRequest } from './thread-turn-input.js'
 import type { DatabaseSync } from 'node:sqlite'
 import { compactHistoricalTurnSteps } from '../../db/migrate-thread-conversation.js'
 import type { ProjectRepository } from '../../db/project-repository.js'
@@ -56,6 +58,7 @@ export interface ThreadTurnRunnerDeps {
   readonly browserStore?: BrowserStore
   readonly sessionContextService?: SessionContextService
   readonly onWooTurnFinished?: (messageId: string) => void
+  readonly authorizeTelegramTurn?: (request: ThreadTurnRequest) => AgentPermissionMode
   /** Private inquiry sessions run read-only: approvals are denied, nothing is distilled. */
   readonly isPrivateInquiryThread?: (threadId: string) => boolean
   readonly onTurnFinished?: (threadId: string, messageId: string, status: Message['status']) => void

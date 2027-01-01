@@ -7,6 +7,12 @@ import { createSidebarTabs, type SidebarTabsState } from './sidebar-tabs'
 import { setRendererUiLanguage } from '@/i18n/renderer-i18n'
 
 export type SettingsFocusTarget = 'screenSnapShortcut'
+export type ConnectorSettingsChannel = 'feishu' | 'weixin' | 'telegram'
+
+export type TelegramSettingsTarget =
+  | { readonly kind: 'woo' }
+  | { readonly kind: 'agent'; readonly agentId: string }
+  | { readonly kind: 'project'; readonly projectId: string }
 
 export type SettingsSectionId =
   | 'appearance'
@@ -61,6 +67,10 @@ export interface UiShellState extends SidebarTabsState {
   toggleSidebar(): void
   settingsFocusTarget: SettingsFocusTarget | null
   clearSettingsFocusTarget(): void
+  telegramSettingsTarget: TelegramSettingsTarget | null
+  openTelegramSettings(target: TelegramSettingsTarget): void
+  connectorChannel: ConnectorSettingsChannel
+  selectConnectorChannel(channel: ConnectorSettingsChannel): void
   openSettings(section?: SettingsSectionId): void
   closeSettings(): void
   setLanguage(next: UiLanguage): Promise<void>
@@ -84,6 +94,12 @@ export interface UiShellState extends SidebarTabsState {
 
 const LANGUAGE_STORAGE_KEY = 'cowoo.ui.language'
 const COMPACT_SIDEBAR_STORAGE_KEY = 'cowoo.ui.compactSidebar'
+const CONNECTOR_CHANNEL_STORAGE_KEY = 'cowoo.ui.connectorChannel'
+
+function restoreConnectorChannel(): ConnectorSettingsChannel {
+  const channel = localStorage.getItem(CONNECTOR_CHANNEL_STORAGE_KEY)
+  return channel === 'weixin' || channel === 'telegram' ? channel : 'feishu'
+}
 
 export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   ...createSidebarTabs(set, get, store),
@@ -107,7 +123,8 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
     set({ welcomeOpen: false, welcomeTour: false })
   },
   settingsSection: 'appearance',
-  selectSettingsSection: (settingsSection) => set({ settingsSection, settingsFocusTarget: null }),
+  selectSettingsSection: (settingsSection) =>
+    set({ settingsSection, settingsFocusTarget: null, telegramSettingsTarget: null }),
   settingsOpen: false,
   language: UiLanguageSchema.catch('system').parse(localStorage.getItem(LANGUAGE_STORAGE_KEY)),
   projectEditor: null,
@@ -116,13 +133,23 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   settingsFocusTarget: null,
   clearSettingsFocusTarget: () => set({ settingsFocusTarget: null }),
+  telegramSettingsTarget: null,
+  openTelegramSettings: (telegramSettingsTarget) =>
+    set({ settingsOpen: true, settingsSection: 'connectors', telegramSettingsTarget }),
+  connectorChannel: restoreConnectorChannel(),
+  selectConnectorChannel: (connectorChannel) => {
+    set({ connectorChannel, telegramSettingsTarget: null })
+    localStorage.setItem(CONNECTOR_CHANNEL_STORAGE_KEY, connectorChannel)
+  },
   openSettings: (settingsSection = 'appearance') =>
     set({
       settingsOpen: true,
       settingsSection,
+      telegramSettingsTarget: null,
       settingsFocusTarget: settingsSection === 'screenSnap' ? 'screenSnapShortcut' : null
     }),
-  closeSettings: () => set({ settingsOpen: false, settingsFocusTarget: null }),
+  closeSettings: () =>
+    set({ settingsOpen: false, settingsFocusTarget: null, telegramSettingsTarget: null }),
   async setLanguage(next) {
     set({ language: next })
     localStorage.setItem(LANGUAGE_STORAGE_KEY, next)
