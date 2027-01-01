@@ -1,14 +1,22 @@
+import { WooAvatar } from '@/components/woo/WooAvatar'
+import { buildConnectorBotChatUrl } from '@/lib/connector-links'
+import { useUiShellStore } from '@/state/ui-shell-store'
+import { ConnectorChatLink } from './ConnectorChatLink'
+import type { WooFeishuStatus } from './woo-feishu-status'
+import { FeishuWooDmStatusBanner } from './FeishuWooDmStatusBanner'
 import { Badge } from '@/components/ui/badge'
 import { ConnectorMissingScopesBanner } from './ConnectorMissingScopesBanner'
-import type { ConnectorBotSummary } from '@cowoo/shared'
+import type { ConnectorPairingSession } from '@cowoo/shared'
 import { QrCode } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { ConnectorBrandIcon } from './ConnectorBrandIcon'
 
 interface FeishuWooBotRowProps {
-  readonly bot: ConnectorBotSummary | null
+  readonly status: WooFeishuStatus
+  readonly loaded: boolean
+  readonly pairing: ConnectorPairingSession | null
+  onPair(): void
   readonly hasActiveQr: boolean
   readonly busy: boolean
   onStartQr(existingAppId?: string | null): void
@@ -18,7 +26,10 @@ interface FeishuWooBotRowProps {
 }
 
 export function FeishuWooBotRow({
-  bot,
+  status,
+  loaded,
+  onPair,
+  pairing,
   hasActiveQr,
   busy,
   onStartQr,
@@ -28,22 +39,21 @@ export function FeishuWooBotRow({
 }: FeishuWooBotRowProps) {
   const { t } = useTranslation()
 
+  const { bot, boundEntry, warningKind } = status
   if (!bot) {
     if (hasActiveQr) return null
     return (
       <div className="flex flex-wrap items-center justify-between gap-5 py-2.5">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
-            {t('connectors.wooBot', 'Woo Bot')}
-            <Badge variant="neutral">{t('connectors.futureWoo', 'Future: Woo Agent')}</Badge>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <WooAvatar className="size-8 shrink-0" />
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
+              {t('connectors.wooBot', 'Woo Bot')}
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('connectors.wooSummary')}
+            </p>
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {t(
-              'connectors.wooSummary',
-              'Routes project topics to the Lead and syncs standalone groups.'
-            )}{' '}
-            · {t('connectors.noDmYet', 'No DM yet')}
-          </p>
         </div>
         <Button type="button" size="sm" disabled={busy} onClick={() => onStartQr(null)}>
           <QrCode className="size-3.5" />
@@ -54,39 +64,44 @@ export function FeishuWooBotRow({
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-5 py-2.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-background">
-            <ConnectorBrandIcon brand="feishu" className="size-5" />
-          </div>
+    <div className="space-y-2 py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <WooAvatar className="size-8 shrink-0" />
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-medium text-foreground">
-              <span className="truncate">{bot.botName || bot.externalAppId}</span>
+              <ConnectorChatLink
+                label={bot.botName || bot.externalAppId}
+                url={buildConnectorBotChatUrl('feishu', bot)}
+                tooltip={t('connectors.openInFeishu')}
+              />
               <Badge variant="neutral">{t('connectors.wooBot', 'Woo Bot')}</Badge>
-              <Badge variant={bot.status === 'connected' ? 'ready' : 'neutral'}>
-                {t(`connectors.status_${bot.status}`, bot.status)} ·{' '}
+              <Badge variant={bot.enabled && bot.status === 'connected' ? 'ready' : 'neutral'}>
+                {!bot.enabled
+                  ? t('connectors.status_disabled')
+                  : t(`connectors.status_${bot.status}`, bot.status)}{' '}
+                ·{' '}
                 {bot.domain === 'lark'
                   ? t('connectors.regionLark', 'Lark Global')
                   : t('connectors.regionFeishu', 'Feishu CN')}
               </Badge>
             </div>
             <div className="select-text truncate font-mono text-xs text-muted-foreground">
-              {bot.externalAppId} · {t('connectors.noDmYet', 'No DM yet')} ·{' '}
-              {t('connectors.futureWoo', 'Future: Woo Agent')}
+              {['@Woo', boundEntry?.displayName || boundEntry?.id, bot.externalAppId]
+                .filter(Boolean)
+                .join(' · ')}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             type="button"
             size="xs"
             variant="outline"
             disabled={busy}
-            onClick={() => onStartQr(bot.externalAppId)}
+            onClick={() => useUiShellStore.getState().selectSettingsSection('woo', 'wooFeishu')}
           >
-            <QrCode className="size-3.5" />
-            {t('connectors.reauthorizeQr', 'Re-authorize QR')}
+            {t('connectors.configureAgentBot', 'Configure')}
           </Button>
           <Button
             type="button"
@@ -106,6 +121,14 @@ export function FeishuWooBotRow({
           />
         </div>
       </div>
+      {loaded && warningKind && (
+        <FeishuWooDmStatusBanner
+          warning={warningKind}
+          busy={busy}
+          pairing={pairing}
+          onPair={onPair}
+        />
+      )}
       {bot.missingRequiredScopes.length > 0 && (
         <ConnectorMissingScopesBanner bot={bot} busy={busy} onRecheck={() => onRecheck(bot.id)} />
       )}

@@ -47,8 +47,8 @@ export function SettingsRow({
   description,
   control
 }: {
-  label: string
-  description?: string
+  label: ReactNode
+  description?: ReactNode
   control: ReactNode
 }) {
   return (

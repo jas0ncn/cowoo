@@ -1,21 +1,20 @@
-import { resolveFeishuWooMentionName } from '@/lib/connector-links'
+import { useWooSettingsStore } from '@/state/woo-settings-store'
+import { resolveWooFeishuStatus } from './woo-feishu-status'
+import { useFeishuWooBotActions } from './use-feishu-woo-bot-actions'
+import { buildConnectorBotChatUrl, resolveFeishuWooMentionName } from '@/lib/connector-links'
 import { FeishuConnectorPreferences } from './FeishuConnectorPreferences'
 import type { ConnectorProviderOverview } from '@cowoo/shared'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
-  cancelConnectorAuthSession,
-  connectConnectorBotManually,
   deleteConnectorBot,
   recheckConnectorBot,
-  refreshConnectorAuthSession,
-  startConnectorAuthSession,
   updateConnectorBot,
   updateConnectorSettings
 } from '@/lib/daemon-client'
 import { useConnectorsStore } from '@/state/connectors-store'
-import { useWorkspaceStore } from '@/state/workspace-store'
+
 import { SettingsGroup } from '../SettingsGroup'
 import { ConnectorAllowlistCard } from './ConnectorAllowlistCard'
 import { ConnectorQrPanel } from './ConnectorQrPanel'
@@ -38,15 +37,24 @@ export function FeishuConnectorPanel({
   onDismissGuide(): void
 }) {
   const { t } = useTranslation()
-  const authSessions = useConnectorsStore((s) => s.authSessions)
-  const pairing = useConnectorsStore((s) => s.pairingByProvider.feishu ?? null)
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
-  const [manualOpen, setManualOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
-  const bot = overview.defaultBot
-  const activeSession = activeSessionId ? (authSessions[activeSessionId] ?? null) : null
+  const pairing = useConnectorsStore((s) => s.pairingByProvider.feishu ?? null)
+  const {
+    busy,
+    error,
+    activeSession,
+    activeSessionId,
+    run,
+    manualOpen,
+    setManualOpen,
+    startQr,
+    refreshQr,
+    submitManual,
+    startPairing
+  } = useFeishuWooBotActions()
+  const settings = useWooSettingsStore((s) => s.settings)
+  const status = resolveWooFeishuStatus(overview, settings?.feishuOwner)
+  const { bot } = status
   const directory = useConnectorDirectory(overview.agentBots)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [requestedCreate, setRequestedCreate] = useState<{ projectId: string | undefined } | null>(
@@ -63,51 +71,6 @@ export function FeishuConnectorPanel({
     return () => window.clearTimeout(timer)
   }, [requestedCreate])
 
-  const run = async (
-    action: (
-      daemon: NonNullable<ReturnType<typeof useWorkspaceStore.getState>['daemon']>
-    ) => Promise<unknown>
-  ) => {
-    const daemon = useWorkspaceStore.getState().daemon
-    if (!daemon) return
-    setBusy(true)
-    setError(null)
-    try {
-      await action(daemon)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const startQr = (existingAppId?: string | null) =>
-    run(async (daemon) => {
-      const { session } = await startConnectorAuthSession(daemon, 'feishu', {
-        scope: 'global',
-        existingAppId: existingAppId ?? null
-      })
-      useConnectorsStore.getState().applyAuthSession(session)
-      setActiveSessionId(session.sessionId)
-    })
-
-  const refreshQr = () =>
-    run(async (daemon) => {
-      if (!activeSessionId) return
-      const { session } = await refreshConnectorAuthSession(daemon, 'feishu', activeSessionId)
-      useConnectorsStore.getState().applyAuthSession(session)
-    })
-
-  const submitManual = (input: { appId: string; appSecret: string; domain: 'feishu' | 'lark' }) =>
-    run(async (daemon) => {
-      await connectConnectorBotManually(daemon, 'feishu', { scope: 'global', ...input })
-      if (activeSessionId) {
-        await cancelConnectorAuthSession(daemon, 'feishu', activeSessionId).catch(() => undefined)
-        setActiveSessionId(null)
-      }
-      setManualOpen(false)
-    })
-
   const qrActive = Boolean(activeSession && activeSession.status !== 'completed')
   const qrPanelRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -118,7 +81,10 @@ export function FeishuConnectorPanel({
     <>
       {showGuide && (
         <FeishuPostScanGuide
-          wooConnected={bot?.status === 'connected'}
+          wooDisabled={bot?.enabled === false}
+          wooConnected={!!bot?.enabled && bot.status === 'connected'}
+          wooDmReady={status.isDmReady}
+          chatUrl={bot ? buildConnectorBotChatUrl('feishu', bot) : null}
           qrActive={qrActive}
           qrBusy={busy}
           onStartQr={() => void startQr(bot?.externalAppId)}
@@ -140,7 +106,10 @@ export function FeishuConnectorPanel({
       )}
       <SettingsGroup title={t('connectors.allFeishuBots', 'All Bots')}>
         <FeishuWooBotRow
-          bot={bot}
+          status={status}
+          pairing={pairing}
+          onPair={startPairing}
+          loaded={!!settings}
           hasActiveQr={qrActive}
           busy={busy}
           onStartQr={(appId) => void startQr(appId)}

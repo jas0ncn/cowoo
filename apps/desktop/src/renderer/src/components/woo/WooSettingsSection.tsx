@@ -1,3 +1,4 @@
+import { subscribeWooSettings } from '@/state/woo-settings-store'
 import {
   Select,
   SelectTrigger,
@@ -22,7 +23,13 @@ import { WooRuntimeSettings } from './WooRuntimeSettings'
 
 export function WooSettingsSection() {
   const { t } = useTranslation()
-  const { draft, error, retry, update: change } = useWooAutosave(runtimeResource)
+  const {
+    draft,
+    error,
+    retry,
+    update: change
+  } = useWooAutosave(runtimeResource, subscribeWooSettings)
+  const [preferencesReady, setPreferencesReady] = useState(false)
   const [folderError, setFolderError] = useState(false)
   const update = (patch: Partial<WooSettings>, delay = 0) => {
     setFolderError(false)
@@ -74,7 +81,7 @@ export function WooSettingsSection() {
             )}
           </p>
           <WooRuntimeSettings settings={draft} onChange={update} />
-          <WooPreferenceSettings />
+          <WooPreferenceSettings onLoaded={setPreferencesReady} />
           <SettingsGroup title={t('woo.projectDirectory', 'Default project directory')}>
             <div className="flex items-center gap-2 py-3">
               <Input
@@ -156,6 +163,7 @@ export function WooSettingsSection() {
             </div>
           </SettingsGroup>
           <WooFeishuSettings
+            layoutReady={preferencesReady}
             owner={draft.feishuOwner ?? null}
             onChange={(feishuOwner) => update({ feishuOwner })}
           />

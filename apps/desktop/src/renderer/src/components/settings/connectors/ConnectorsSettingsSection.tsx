@@ -1,3 +1,4 @@
+import { useWooSettingsStore } from '@/state/woo-settings-store'
 import type { WeixinConnectorOverview } from '@cowoo/shared'
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -86,11 +87,17 @@ export function ConnectorsSettingsSection() {
   }
 
   useEffect(() => {
-    if (daemon) void useConnectorsStore.getState().hydrate(daemon)
+    if (daemon) {
+      void useConnectorsStore.getState().hydrate(daemon)
+      void useWooSettingsStore.getState().hydrate(daemon)
+    }
   }, [daemon])
 
   const handleRetry = () => {
-    if (daemon) void useConnectorsStore.getState().hydrate(daemon)
+    if (daemon) {
+      void useConnectorsStore.getState().hydrate(daemon)
+      void useWooSettingsStore.getState().hydrate(daemon)
+    }
   }
 
   const agentBotCount = feishu?.agentBots.length ?? 0

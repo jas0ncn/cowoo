@@ -6,7 +6,7 @@ import { useSidebarKey } from './sidebar-context'
 import { createSidebarTabs, type SidebarTabsState } from './sidebar-tabs'
 import { setRendererUiLanguage } from '@/i18n/renderer-i18n'
 
-export type SettingsFocusTarget = 'screenSnapShortcut'
+export type SettingsFocusTarget = 'screenSnapShortcut' | 'wooFeishu'
 export type ConnectorSettingsChannel = 'feishu' | 'weixin' | 'telegram'
 
 export type TelegramSettingsTarget =
@@ -58,7 +58,7 @@ export interface UiShellState extends SidebarTabsState {
   openWelcome(): void
   dismissWelcome(): void
   settingsSection: SettingsSectionId
-  selectSettingsSection(section: SettingsSectionId): void
+  selectSettingsSection(section: SettingsSectionId, focusTarget?: SettingsFocusTarget | null): void
   settingsOpen: boolean
   language: UiLanguage
   projectEditor: ProjectEditorTarget | null
@@ -123,8 +123,8 @@ export const useUiShellStore = create<UiShellState>((set, get, store) => ({
     set({ welcomeOpen: false, welcomeTour: false })
   },
   settingsSection: 'appearance',
-  selectSettingsSection: (settingsSection) =>
-    set({ settingsSection, settingsFocusTarget: null, telegramSettingsTarget: null }),
+  selectSettingsSection: (settingsSection, settingsFocusTarget = null) =>
+    set({ settingsSection, settingsFocusTarget, telegramSettingsTarget: null }),
   settingsOpen: false,
   language: UiLanguageSchema.catch('system').parse(localStorage.getItem(LANGUAGE_STORAGE_KEY)),
   projectEditor: null,

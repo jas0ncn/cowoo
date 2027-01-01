@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { SettingsGroup } from '@/components/settings/SettingsGroup'
@@ -6,9 +7,11 @@ import { useWooAutosave } from './use-woo-autosave'
 import { WooPreferenceField, preferenceSteps } from './WooPreferenceFields'
 import { preferencesResource } from './woo-preference-client'
 
-export function WooPreferenceSettings() {
+export function WooPreferenceSettings({ onLoaded }: { onLoaded: (ready: boolean) => void }) {
   const { t } = useTranslation()
   const { draft, error, update, retry } = useWooAutosave(preferencesResource, true)
+  const ready = Boolean(draft || error)
+  useEffect(() => onLoaded(ready), [ready, onLoaded])
   return (
     <SettingsGroup title={t('wooSetup.preferences')}>
       {draft && (

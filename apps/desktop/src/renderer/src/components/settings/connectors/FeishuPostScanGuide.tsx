@@ -1,4 +1,6 @@
-import { ArrowRight, Check, Plus } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { openConnectorExternalUrl } from '@/lib/connector-links'
+import { ExternalLink, ArrowRight, Check, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -7,7 +9,10 @@ import { useUiShellStore } from '@/state/ui-shell-store'
 export function FeishuPostScanGuide({
   agentDirectoryReady,
   wooBotName,
+  wooDisabled,
   wooConnected,
+  wooDmReady,
+  chatUrl,
   qrActive,
   qrBusy,
   onStartQr,
@@ -17,7 +22,10 @@ export function FeishuPostScanGuide({
 }: {
   readonly agentDirectoryReady: boolean
   readonly wooBotName: string
+  readonly wooDisabled: boolean
   readonly wooConnected: boolean
+  readonly wooDmReady: boolean
+  readonly chatUrl: string | null
   readonly qrActive: boolean
   readonly qrBusy: boolean
   onStartQr(): void
@@ -30,7 +38,9 @@ export function FeishuPostScanGuide({
     ? t('connectors.wooConnected', 'Woo Bot connected')
     : qrActive
       ? t('connectors.guideWooScanning', 'Scanning QR for Woo Bot…')
-      : t('connectors.guideCreateWoo', 'Create Woo Bot')
+      : wooDisabled
+        ? t('connectors.wooBot') + ' · ' + t('connectors.status_disabled')
+        : t('connectors.guideCreateWoo', 'Create Woo Bot')
   const steps = [
     {
       title: t('connectors.guideTopicTitle', 'Project Topic Group'),
@@ -89,24 +99,37 @@ export function FeishuPostScanGuide({
           </span>
           <h3 className="text-sm font-semibold">{title}</h3>
           {wooConnected ? (
-            <span className="min-w-0 break-words text-xs text-muted-foreground">@{wooBotName}</span>
-          ) : !qrActive ? (
-            <span className="text-xs text-muted-foreground">
-              · {t('connectors.guideWooRole', 'System entry point, direct chat unavailable')}
-            </span>
+            <>
+              <span className="min-w-0 break-words text-xs text-muted-foreground">
+                @{wooBotName}
+              </span>
+              {wooDmReady ? (
+                <Badge variant="ready">{t('connectors.wooDmReadyBadge')}</Badge>
+              ) : (
+                <span className="text-xs text-status-attention">
+                  {t('connectors.wooDmPendingVerify')}
+                </span>
+              )}
+            </>
+          ) : !wooDisabled && !qrActive ? (
+            <span className="text-xs text-muted-foreground">· {t('connectors.guideWooRole')}</span>
           ) : null}
         </div>
         <div className="ml-auto flex items-center gap-1">
-          {!wooConnected && !qrActive && (
+          {wooDmReady && chatUrl && (
+            <Button variant="link" size="xs" onClick={() => openConnectorExternalUrl(chatUrl)}>
+              {t('connectors.wooDmOpenChat')}
+              <ExternalLink className="size-3" />
+            </Button>
+          )}
+          {!wooConnected && !wooDisabled && !qrActive && (
             <Button variant="link" size="xs" disabled={qrBusy} onClick={onStartQr}>
               {t('connectors.guideScanAction', 'Scan QR')}
               <ArrowRight className="size-3" aria-hidden="true" />
             </Button>
           )}
           <Button variant="ghost" size="xs" onClick={onDismiss}>
-            {wooConnected
-              ? t('connectors.notNow', 'Dismiss')
-              : t('connectors.guideCollapse', 'Hide')}
+            {t('connectors.guideCollapse', 'Hide')}
           </Button>
         </div>
       </div>
