@@ -44,6 +44,8 @@ Cowoo uses role badges for Woo Bot and Agent Bot and shows each bot’s Feishu d
 
 ## 4. Remote Commands, Interactions & Sync Behavior
 
+In **Feishu / Lark → Preferences**, **Auto-reply to forwarded messages** is on by default. Turn it off to silently skip standalone combined forwards in bot DMs and synced groups. Send an instruction within two seconds or reply to the forward later to include its contents and available attachments. Normal group mention rules still apply. Individual forwards, group cards and media are unaffected.
+
 ```mermaid
 flowchart LR
   Msg["Inbound Feishu / Lark Message"] --> Allow{"In Owner Allowlist?"}

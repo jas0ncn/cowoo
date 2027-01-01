@@ -1738,6 +1738,8 @@
     "localOnly": "ローカル専用",
     "manualCredentials": "手動認証情報",
     "mentionFreeDesc": "同期グループで @Bot なしでも返信できます。管理者の承認が必要な場合があります。",
+    "autoReplyForwardedTitle": "転送メッセージに自動返信",
+    "autoReplyForwardedDesc": "複数メッセージをまとめて転送されたときに自動返信します。オフの場合、直後の追伸または引用返信時にのみ転送内容を含めて返信します（個別転送は通常メッセージとして処理）。",
     "mentionFreeTitle": "メンション不要のグループ返信",
     "missingPermissionsList": "不足: {{scopes}}",
     "missingPermissionsTitle": "必須権限が {{count}} 件不足しています",

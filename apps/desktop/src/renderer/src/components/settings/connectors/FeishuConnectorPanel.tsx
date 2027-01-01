@@ -204,10 +204,8 @@ export function FeishuConnectorPanel({
         error={error}
         onToggleManual={() => setManualOpen((previous) => !previous)}
         submitManual={submitManual}
-        onMentionFree={(mentionFreeGroupReplies) =>
-          void run((daemon) =>
-            updateConnectorSettings(daemon, 'feishu', { mentionFreeGroupReplies })
-          )
+        onUpdateSettings={(patch) =>
+          void run((daemon) => updateConnectorSettings(daemon, 'feishu', patch))
         }
       />
 

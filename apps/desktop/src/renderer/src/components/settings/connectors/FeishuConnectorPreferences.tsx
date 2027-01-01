@@ -1,4 +1,4 @@
-import type { ConnectorProviderOverview } from '@cowoo/shared'
+import type { ConnectorProviderOverview, ConnectorProviderSettings } from '@cowoo/shared'
 import { Settings2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ export function FeishuConnectorPreferences({
   error,
   onToggleManual,
   submitManual,
-  onMentionFree
+  onUpdateSettings
 }: {
   readonly overview: ConnectorProviderOverview
   readonly manualOpen: boolean
@@ -25,7 +25,7 @@ export function FeishuConnectorPreferences({
     appSecret: string
     domain: 'feishu' | 'lark'
   }): Promise<void>
-  onMentionFree(enabled: boolean): void
+  onUpdateSettings(patch: Partial<ConnectorProviderSettings>): void
 }) {
   const { t } = useTranslation()
   return (
@@ -40,11 +40,26 @@ export function FeishuConnectorPreferences({
           <Switch
             aria-label={t('connectors.mentionFreeTitle', 'Mention-free group replies')}
             checked={overview.settings.mentionFreeGroupReplies}
-            onCheckedChange={onMentionFree}
+            onCheckedChange={(mentionFreeGroupReplies) =>
+              onUpdateSettings({ mentionFreeGroupReplies })
+            }
           />
         }
       />
 
+      <SettingsRow
+        label={t('connectors.autoReplyForwardedTitle')}
+        description={t('connectors.autoReplyForwardedDesc')}
+        control={
+          <Switch
+            aria-label={t('connectors.autoReplyForwardedTitle')}
+            checked={overview.settings.autoReplyForwardedMessages}
+            onCheckedChange={(autoReplyForwardedMessages) =>
+              onUpdateSettings({ autoReplyForwardedMessages })
+            }
+          />
+        }
+      />
       <div>
         <SettingsRow
           label={t('connectors.manualCredentials', 'Manual credentials')}

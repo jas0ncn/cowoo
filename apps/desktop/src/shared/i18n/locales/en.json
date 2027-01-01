@@ -1738,6 +1738,8 @@
     "localOnly": "Local-only",
     "manualCredentials": "Manual credentials",
     "mentionFreeDesc": "Allows replying in synced groups without @Bot. May require workspace admin approval.",
+    "autoReplyForwardedTitle": "Auto-reply to forwarded messages",
+    "autoReplyForwardedDesc": "Reply automatically to standalone combined-forward messages. When off, Cowoo stays silent unless you follow up right away or quote-reply; single-item forwards behave like normal messages.",
     "mentionFreeTitle": "Mention-free group replies",
     "missingPermissionsList": "Missing: {{scopes}}",
     "missingPermissionsTitle": "{{count}} required permissions missing",

@@ -1738,6 +1738,8 @@
     "localOnly": "Lokal saja",
     "manualCredentials": "Kredensial manual",
     "mentionFreeDesc": "Izinkan balasan grup tanpa @Bot. Mungkin memerlukan persetujuan admin workspace.",
+    "autoReplyForwardedTitle": "Balas otomatis pesan yang diteruskan",
+    "autoReplyForwardedDesc": "Balas otomatis pesan terusan gabungan yang dikirim tersendiri. Saat nonaktif, Cowoo hanya membalas jika Anda langsung mengirim instruksi lanjutan atau membalas dengan kutipan; terusan satuan diproses seperti pesan biasa.",
     "mentionFreeTitle": "Balasan grup tanpa sebutan @",
     "missingPermissionsList": "Kurang: {{scopes}}",
     "missingPermissionsTitle": "{{count}} izin wajib belum diberikan",

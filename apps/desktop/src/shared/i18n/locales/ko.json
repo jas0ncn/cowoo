@@ -1738,6 +1738,8 @@
     "localOnly": "로컬 전용",
     "manualCredentials": "수동 자격 증명",
     "mentionFreeDesc": "동기화된 그룹에서 @Bot 없이 응답할 수 있습니다. 관리자 승인이 필요할 수 있습니다.",
+    "autoReplyForwardedTitle": "전달된 메시지 자동 답장",
+    "autoReplyForwardedDesc": "묶어 전달된 메시지를 단독으로 받으면 자동 답장합니다. 끄면 바로 이어서 지시하거나 나중에 인용 답장할 때만 전달 내용을 포함해 응답하며, 개별 전달은 일반 메시지로 처리됩니다.",
     "mentionFreeTitle": "멘션 없는 그룹 응답",
     "missingPermissionsList": "누락: {{scopes}}",
     "missingPermissionsTitle": "필수 권한 {{count}}개 누락",

@@ -1738,6 +1738,8 @@
     "localOnly": "仅本地",
     "manualCredentials": "手动填写凭证",
     "mentionFreeDesc": "允许在同步群中无需 @机器人 直接回复。可能需要企业管理员审批。",
+    "autoReplyForwardedTitle": "自动回复转发消息",
+    "autoReplyForwardedDesc": "单独收到合并转发消息时自动回复。关闭后仅在紧跟发送指令或后续引用回复时带入转发内容；逐条转发按普通消息处理。",
     "mentionFreeTitle": "群聊免 @ 回复",
     "missingPermissionsList": "缺失：{{scopes}}",
     "missingPermissionsTitle": "缺少 {{count}} 项必需权限",

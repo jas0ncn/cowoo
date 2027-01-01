@@ -1758,6 +1758,8 @@
     "localOnly": "Solo local",
     "manualCredentials": "Credenciales manuales",
     "mentionFreeDesc": "Permite responder en grupos sincronizados sin @Bot. Puede requerir aprobación de administrador.",
+    "autoReplyForwardedTitle": "Responder automáticamente a mensajes reenviados",
+    "autoReplyForwardedDesc": "Responde automáticamente a mensajes reenviados combinados. Al desactivarlo, solo responde si envías una indicación enseguida o respondes citándolo; los reenvíos individuales se tratan como mensajes normales.",
     "mentionFreeTitle": "Respuestas en grupo sin mención",
     "missingPermissionsList": "Faltan: {{scopes}}",
     "missingPermissionsTitle": "Faltan {{count}} permisos obligatorios",
