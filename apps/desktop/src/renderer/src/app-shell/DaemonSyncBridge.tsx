@@ -1,3 +1,4 @@
+import { applyWooSettingsDaemonEvent } from '@/state/woo-settings-store'
 import { invalidateMemories } from '@/components/memory/memory-client'
 import { collectPublishedTurns } from './published-turns'
 import { refreshWooPlans, refreshPlansForEvents } from '@/components/woo/planner/plan-client'
@@ -199,7 +200,7 @@ export function DaemonSyncBridge() {
               event.sessionId,
               externalSessionAtBottomRef.current
             )
-        } else if (applyConnectorDaemonEvent(event)) {
+        } else if (applyConnectorDaemonEvent(event) || applyWooSettingsDaemonEvent(event)) {
           continue
         } else {
           applyDiscussionDaemonEvent(event)

@@ -6,7 +6,7 @@ import type { wooSettingsResource } from './woo-settings-resource'
 
 export function useWooAutosave<T extends object>(
   resource: ReturnType<typeof wooSettingsResource<T>>,
-  sync = false
+  sync: boolean | ((listener: () => void) => () => void) = false
 ) {
   const daemon = useWorkspaceStore((s) => s.daemon)
   const [draft, setDraft] = useState<T>()
@@ -22,7 +22,7 @@ export function useWooAutosave<T extends object>(
     let generation = 0
     let refresh: (() => void) | undefined
     const unsubscribe = sync
-      ? subscribe(() => {
+      ? (sync === true ? subscribe : sync)(() => {
           if (dirty) deferred = true
           else if (refresh) refresh()
           else setReload((n) => n + 1)

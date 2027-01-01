@@ -1,3 +1,4 @@
+import { runtimePath, useWooSettingsStore } from '@/state/woo-settings-store'
 import {
   type WooSettings,
   WooPreferenceSnapshotSchema,
@@ -22,20 +23,27 @@ export async function savePreferences(
   )
 }
 
-export const runtimePath = '/api/settings/woo'
+export { runtimePath }
 export const preferencesResource = wooSettingsResource(loadPreferences, (daemon, value, base) =>
   savePreferences(daemon, { ...value, revision: base.revision })
 )
 export const runtimeResource = wooSettingsResource<WooSettings>(
   async (daemon, signal) =>
     (await daemonFetch<{ settings: WooSettings }>(daemon, runtimePath, { signal })).settings,
-  async (daemon, value) =>
-    (
+  async (daemon, value, base) => {
+    const initial = useWooSettingsStore.getState()
+    const payload = { ...value }
+    // Unrelated autosaves must not restore an account superseded by a connector event.
+    if (value.feishuOwner === base.feishuOwner) delete payload.feishuOwner
+    const saved = (
       await daemonFetch<{ settings: WooSettings }>(daemon, runtimePath, {
         method: 'PUT',
-        body: JSON.stringify(value)
+        body: JSON.stringify(payload)
       })
     ).settings
+    if (initial === useWooSettingsStore.getState()) initial.applySettings(saved)
+    return saved
+  }
 )
 export function loadSetup(daemon: DaemonRuntimeInfo, signal: AbortSignal) {
   return Promise.all([

@@ -82,7 +82,10 @@ export function WooWizard({ daemon }: { daemon: DaemonRuntimeInfo }) {
         return
       }
       if (runtime && runtime !== saved) {
-        await daemonFetch(daemon, runtimePath, { method: 'PUT', body: JSON.stringify(runtime) })
+        await daemonFetch(daemon, runtimePath, {
+          method: 'PUT',
+          body: JSON.stringify({ ...runtime, feishuOwner: undefined })
+        })
         setSaved(runtime)
         setSelection(undefined)
       }
