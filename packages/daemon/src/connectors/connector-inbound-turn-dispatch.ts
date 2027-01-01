@@ -41,8 +41,18 @@ export function createInboundTurnDispatcher(
     replyInThread: boolean,
     directAgent?: Agent,
     lastAddressedAgentId?: string | null,
-    native?: Pick<MessageOrigin, 'nativeGroupBotId' | 'senderTrustTier' | 'senderDisplayName'>,
-    approvedOnce = false
+    {
+      native,
+      approvedOnce = false,
+      isNewTopicThread = false
+    }: {
+      readonly isNewTopicThread?: boolean
+      readonly approvedOnce?: boolean
+      readonly native?: Pick<
+        MessageOrigin,
+        'nativeGroupBotId' | 'senderTrustTier' | 'senderDisplayName'
+      >
+    } = {}
   ): Promise<void> {
     const msg = mergeBatchMentions(batch)
     const slash = parseConnectorSlashCommand(msg.text)
@@ -131,6 +141,7 @@ export function createInboundTurnDispatcher(
       threadId: thread.id,
       binding,
       msg,
+      isNewTopicThread,
       seedMessages: batch.seedMessages,
       mergedWithFollowup: batch.mergedWithFollowup,
       appId: bot.externalAppId,

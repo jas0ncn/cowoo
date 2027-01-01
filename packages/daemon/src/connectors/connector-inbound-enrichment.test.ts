@@ -219,6 +219,7 @@ describe('inbound shared group cards', () => {
   it('flushes the card with its ID on lookup failure and quotes it locally for a late reply', async () => {
     vi.useFakeTimers()
     const h = setupDmHarness()
+    h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
     h.getChatInfo.mockRejectedValueOnce(new Error('Access denied'))
     await h.router.handleInboundMessage(sharedCard(h.agentBot.id))
     await vi.advanceTimersByTimeAsync(2_000)
@@ -284,64 +285,133 @@ describe('inbound shared group cards', () => {
 })
 
 describe('connector inbound merge_forward, forward buffer, and parent_id enrichment', () => {
-  it('merges merge_forward + immediate follow-up into 1 turn, suppresses duplicate quote, and marks unavailable images without Feishu spam', async () => {
-    const h = setupDmHarness({ mergeForwardWaitMs: 500, mediaSeedWaitMs: 300 })
-
-    h.resolveMessageContent.mockResolvedValueOnce({
-      messageId: 'om_mf_combo',
-      messageType: 'merge_forward',
-      text: '[Merged and Forwarded Messages]\n- **王杨旋**: 实验放到100吧 [Image]',
-      senderLabel: 'George',
-      senderOpenId: 'ou_owner',
-      senderIsFallback: false,
-      attachments: [
-        {
-          kind: 'image',
-          fileKey: 'img_v3_blocked',
-          sourceMessageId: 'om_child_1',
-          candidateMessageIds: ['om_mf_combo', 'om_child_1']
-        }
-      ]
+  it('defaults legacy settings to on and preserves sibling preferences in both directions', () => {
+    const h = setupDmHarness()
+    const settings = () => h.connectorRepo.ensureProvider('feishu').settings
+    expect(settings().autoReplyForwardedMessages).toBe(true)
+    h.connectorRepo.updateProviderSettings('feishu', {
+      mentionFreeGroupReplies: true,
+      nativeGroupAccessPolicy: 'approve_per_request'
     })
-    h.downloadResource.mockRejectedValueOnce(
-      new FeishuApiError('Cross-chat restricted', { code: 234043, httpStatus: 400 })
-    )
-
-    // 1. User forwards merge_forward (buffered), then immediately replies with question.
-    await h.router.handleInboundMessage(
-      h.dmMsg({ messageId: 'om_mf_combo', messageType: 'merge_forward', text: '', rawText: '' })
-    )
-    expect(h.sendUserMessage).not.toHaveBeenCalled()
-
-    await h.router.handleInboundMessage(
-      h.dmMsg({
-        messageId: 'om_reply_combo',
-        parentId: 'om_mf_combo',
-        text: '这都讲了啥'
-      })
-    )
-
-    // Single turn, single remote fetch, single download attempt, zero Feishu error spam.
-    expect(h.resolveMessageContent).toHaveBeenCalledTimes(1)
-    expect(h.downloadResource).toHaveBeenCalledTimes(1)
-    expect(h.downloadResource).toHaveBeenCalledWith(expect.anything(), {
-      messageId: 'om_child_1',
-      candidateMessageIds: ['om_mf_combo', 'om_child_1'],
-      fileKey: 'img_v3_blocked',
-      type: 'image'
+    h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
+    expect(settings()).toMatchObject({
+      mentionFreeGroupReplies: true,
+      nativeGroupAccessPolicy: 'approve_per_request',
+      autoReplyForwardedMessages: false
     })
-    expect(h.sendCard).not.toHaveBeenCalled()
-    expect(h.sendUserMessage).toHaveBeenCalledTimes(1)
-
-    const sent = h.sendUserMessage.mock.calls[0]![0] as { content: string }
-    expect(sent.content).toContain('[Merged and Forwarded Messages]')
-    expect(sent.content).toContain('- **王杨旋**: 实验放到100吧 [Image (unavailable)]')
-    expect(sent.content).toContain('\n\n这都讲了啥')
-    expect(sent.content).toContain('Feishu cross-chat restrictions')
-    // Duplicate quote block suppressed because parentId === merged seed ID.
-    expect(sent.content).not.toContain('> [Replying to')
+    h.connectorRepo.updateProviderSettings('feishu', { mentionFreeGroupReplies: false })
+    expect(settings().autoReplyForwardedMessages).toBe(false)
     h.database.close()
   })
+
+  it('still delivers standalone media and ordinary text when forward replies are disabled', async () => {
+    const h = setupDmHarness({ mediaSeedWaitMs: 0 })
+    h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
+    await h.router.handleInboundMessage(
+      h.dmMsg({
+        messageType: 'image',
+        text: '',
+        rawText: '',
+        attachments: [{ kind: 'image', fileKey: 'img_single' }]
+      })
+    )
+    await h.router.handleInboundMessage(h.dmMsg({ messageId: 'om_text' }))
+    expect(h.sendUserMessage).toHaveBeenCalledTimes(2)
+    expect(h.sendUserMessage.mock.calls[0]![0]).toMatchObject({ attachments: [{ kind: 'image' }] })
+    expect(h.sendUserMessage.mock.calls[1]![0].content).toBe('hello')
+    h.database.close()
+  })
+
+  it('reads the latest setting at expiry and drops consecutive forwards drained by /status', async () => {
+    const h = setupDmHarness({ mergeForwardWaitMs: 500 })
+    const forward = (messageId: string) =>
+      h.router.handleInboundMessage(
+        h.dmMsg({ messageId, messageType: 'merge_forward', text: '', rawText: '' })
+      )
+    vi.useFakeTimers()
+    try {
+      await forward('first')
+      h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
+      await vi.advanceTimersByTimeAsync(501)
+      await forward('second')
+      await forward('third')
+      await h.router.handleInboundMessage(h.dmMsg({ messageId: 'status', text: '/status' }))
+      expect(h.sendCard).toHaveBeenCalledTimes(1)
+      expect(h.sendUserMessage).not.toHaveBeenCalled()
+      expect(h.resolveMessageContent).not.toHaveBeenCalled()
+      await forward('fourth')
+      h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: true })
+      await vi.advanceTimersByTimeAsync(501)
+      expect(h.sendUserMessage).toHaveBeenCalledTimes(1)
+      expect(h.resolveMessageContent).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+      h.database.close()
+    }
+  })
+
+  it.each([true, false])(
+    'merges merge_forward + immediate follow-up into 1 turn, suppresses duplicate quote, and marks unavailable images without Feishu spam (auto-reply %s)',
+    async (autoReplyForwardedMessages) => {
+      const h = setupDmHarness({ mergeForwardWaitMs: 500, mediaSeedWaitMs: 300 })
+      h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages })
+
+      h.resolveMessageContent.mockResolvedValueOnce({
+        messageId: 'om_mf_combo',
+        messageType: 'merge_forward',
+        text: '[Merged and Forwarded Messages]\n- **王杨旋**: 实验放到100吧 [Image]',
+        senderLabel: 'George',
+        senderOpenId: 'ou_owner',
+        senderIsFallback: false,
+        attachments: [
+          {
+            kind: 'image',
+            fileKey: 'img_v3_blocked',
+            sourceMessageId: 'om_child_1',
+            candidateMessageIds: ['om_mf_combo', 'om_child_1']
+          }
+        ]
+      })
+      h.downloadResource.mockRejectedValueOnce(
+        new FeishuApiError('Cross-chat restricted', { code: 234043, httpStatus: 400 })
+      )
+
+      // 1. User forwards merge_forward (buffered), then immediately replies with question.
+      await h.router.handleInboundMessage(
+        h.dmMsg({ messageId: 'om_mf_combo', messageType: 'merge_forward', text: '', rawText: '' })
+      )
+      expect(h.sendUserMessage).not.toHaveBeenCalled()
+
+      await h.router.handleInboundMessage(
+        h.dmMsg({
+          messageId: 'om_reply_combo',
+          parentId: 'om_mf_combo',
+          text: '这都讲了啥'
+        })
+      )
+
+      // Single turn, single remote fetch, single download attempt, zero Feishu error spam.
+      expect(h.resolveMessageContent).toHaveBeenCalledTimes(1)
+      expect(h.downloadResource).toHaveBeenCalledTimes(1)
+      expect(h.downloadResource).toHaveBeenCalledWith(expect.anything(), {
+        messageId: 'om_child_1',
+        candidateMessageIds: ['om_mf_combo', 'om_child_1'],
+        fileKey: 'img_v3_blocked',
+        type: 'image'
+      })
+      expect(h.sendCard).not.toHaveBeenCalled()
+      expect(h.sendUserMessage).toHaveBeenCalledTimes(1)
+
+      const sent = h.sendUserMessage.mock.calls[0]![0] as { content: string }
+      expect(sent.content).toContain('[Merged and Forwarded Messages]')
+      expect(sent.content).toContain('- **王杨旋**: 实验放到100吧 [Image (unavailable)]')
+      expect(sent.content).toContain('\n\n这都讲了啥')
+      expect(sent.content).toContain('Feishu cross-chat restrictions')
+      // Duplicate quote block suppressed because parentId === merged seed ID.
+      expect(sent.content).not.toContain('> [Replying to')
+      h.database.close()
+    }
+  )
 
   it('flushes standalone merge_forward after grace window when no follow-up arrives', async () => {
     const h = setupDmHarness({ mergeForwardWaitMs: 40, mediaSeedWaitMs: 30 })
@@ -505,35 +575,87 @@ describe('connector inbound merge_forward, forward buffer, and parent_id enrichm
     h.database.close()
   })
 
-  it('skips redundant quoting when parentId equals rootId in a project topic-message group', async () => {
-    const h = setupDmHarness({ mergeForwardWaitMs: 0 })
-    h.connectorRepo.createBinding({
-      provider: 'feishu',
-      scope: 'project',
-      projectId: h.project.id,
-      threadId: null,
-      externalChatId: 'oc_topic_group',
-      chatMode: 'thread',
-      groupName: '[Cowoo] alpha',
-      creatingBotId: h.agentBot.id,
-      warning: null
-    })
+  it.each([true, false])(
+    'recovers a silent root only when creating the topic (existing link %s)',
+    async (existing) => {
+      const h = setupDmHarness({ mergeForwardWaitMs: 0 })
+      h.connectorRepo.createBinding({
+        provider: 'feishu',
+        scope: 'project',
+        projectId: h.project.id,
+        threadId: null,
+        externalChatId: 'oc_topic_group',
+        chatMode: 'thread',
+        groupName: '[Cowoo] alpha',
+        creatingBotId: h.agentBot.id,
+        warning: null
+      })
 
-    await h.router.handleInboundMessage(
-      h.dmMsg({
-        messageId: 'om_topic_reply',
+      h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
+      const root = h.dmMsg({
+        messageId: 'om_topic_root',
         chatId: 'oc_topic_group',
         chatType: 'group',
-        rootId: 'om_topic_root',
-        parentId: 'om_topic_root',
-        text: 'follow up in topic'
+        messageType: 'merge_forward',
+        text: '',
+        rawText: ''
       })
-    )
+      await h.router.handleInboundMessage(root)
+      expect(
+        h.connectorRepo.getThreadLinkByExternalKey('feishu', root.chatId, root.messageId)
+      ).toBeNull()
+      expect(h.sendUserMessage).not.toHaveBeenCalled()
+      if (existing) {
+        const thread = h.repository.createThread({
+          projectId: h.project.id,
+          title: 'Existing topic',
+          workspaceMode: 'local'
+        })
+        h.connectorRepo.upsertThreadLink({
+          provider: 'feishu',
+          externalChatId: root.chatId,
+          externalThreadKey: root.messageId,
+          threadId: thread.id,
+          rootMessageId: root.messageId,
+          lastAddressedAgentId: null
+        })
+      }
+      h.resolveMessageContent.mockResolvedValueOnce({
+        messageId: root.messageId,
+        messageType: 'merge_forward',
+        text: 'Original notes',
+        attachments: [{ kind: 'image', fileKey: 'img_root' }]
+      })
+      await h.router.handleInboundMessage(
+        h.dmMsg({
+          messageId: 'om_topic_reply',
+          chatId: 'oc_topic_group',
+          chatType: 'group',
+          rootId: 'om_topic_root',
+          parentId: 'om_topic_root',
+          text: 'follow up in topic'
+        })
+      )
 
-    expect(h.resolveMessageContent).not.toHaveBeenCalled()
-    expect((h.sendUserMessage.mock.calls[0]![0] as { content: string }).content).toBe(
-      'follow up in topic'
-    )
-    h.database.close()
-  })
+      if (!existing) {
+        expect(h.sendUserMessage.mock.calls.at(-1)![0].content).toContain('Original notes')
+        expect(h.downloadResource).toHaveBeenCalledTimes(1)
+        await h.router.handleInboundMessage(
+          h.dmMsg({
+            messageId: 'another',
+            chatId: root.chatId,
+            chatType: 'group',
+            rootId: root.messageId,
+            parentId: root.messageId,
+            text: 'follow up in topic'
+          })
+        )
+      }
+      expect(h.resolveMessageContent).toHaveBeenCalledTimes(existing ? 0 : 1)
+      expect((h.sendUserMessage.mock.calls.at(-1)![0] as { content: string }).content).toBe(
+        'follow up in topic'
+      )
+      h.database.close()
+    }
+  )
 })

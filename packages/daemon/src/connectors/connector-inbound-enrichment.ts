@@ -101,12 +101,13 @@ function formatQuotedBlock(quotedText: string, senderLabel?: string): string {
 function shouldResolveQuotedParent(
   msg: NormalizedInboundMessage,
   binding: ConnectorChannelBindingRecord | null,
-  mergedSeedIds: ReadonlySet<string>
+  mergedSeedIds: ReadonlySet<string>,
+  isNewTopicThread: boolean
 ): boolean {
   if (!msg.parentId || msg.parentId === msg.messageId) return false
   if (mergedSeedIds.has(msg.parentId)) return false
   if (binding?.scope === 'project' && msg.rootId && msg.parentId === msg.rootId) {
-    return false
+    return isNewTopicThread
   }
   return true
 }
@@ -193,7 +194,7 @@ async function resolveMergeForwardSeed(
   return { text: '[Merged and Forwarded Message]', attachments: [] }
 }
 
-export async function enrichInboundMessageContent(input: {
+interface InboundEnrichmentInput {
   readonly db: DatabaseSync
   readonly adapter: ConnectorProviderAdapter | null
   readonly credentials: BotCredentials | null
@@ -202,11 +203,17 @@ export async function enrichInboundMessageContent(input: {
   readonly msg: NormalizedInboundMessage
   readonly seedMessages?: readonly NormalizedInboundMessage[]
   readonly mergedWithFollowup?: boolean
+  readonly isNewTopicThread?: boolean
+  readonly extraAttachments?: readonly NormalizedInboundAttachment[]
   readonly appId?: string
   readonly identityCache?: ConnectorIdentityCache
   readonly knownNamesById?: ReadonlyMap<string, string>
   readonly now?: number
-}): Promise<EnrichedInboundContent> {
+}
+
+export async function enrichInboundMessageContent(
+  input: InboundEnrichmentInput
+): Promise<EnrichedInboundContent> {
   const { db, adapter, credentials, threadId, binding, msg } = input
   const now = input.now ?? Date.now()
   const seedMessages = input.seedMessages ?? []
@@ -274,7 +281,10 @@ export async function enrichInboundMessageContent(input: {
   }
 
   let quotedBlock = ''
-  if (shouldResolveQuotedParent(msg, binding, mergedSeedIds) && msg.parentId) {
+  if (
+    shouldResolveQuotedParent(msg, binding, mergedSeedIds, input.isNewTopicThread ?? false) &&
+    msg.parentId
+  ) {
     const local = lookupLocalParentMessage(db, msg.provider, threadId, msg.parentId)
     if (local && isUsableLocalContent(local.content)) {
       quotedBlock = formatQuotedBlock(
@@ -307,6 +317,8 @@ export async function enrichInboundMessageContent(input: {
     }
   }
 
+  if (input.extraAttachments)
+    pushUniqueAttachments(attachments, seenAttachmentKeys, input.extraAttachments)
   const primaryBlock = quotedBlock
     ? bodyText
       ? `${quotedBlock}\n\n${bodyText}`
@@ -316,22 +328,12 @@ export async function enrichInboundMessageContent(input: {
   return { content, attachments }
 }
 
-export async function enrichAndDownloadInboundMessage(input: {
-  readonly db: DatabaseSync
-  readonly paths: CowooPaths
-  readonly adapter: ConnectorProviderAdapter | null
-  readonly credentials: BotCredentials | null
-  readonly threadId: string
-  readonly binding: ConnectorChannelBindingRecord | null
-  readonly msg: NormalizedInboundMessage
-  readonly seedMessages?: readonly NormalizedInboundMessage[]
-  readonly mergedWithFollowup?: boolean
-  readonly appId?: string
-  readonly identityCache?: ConnectorIdentityCache
-  readonly allowlist?: readonly ConnectorAllowlistEntry[]
-  readonly knownNamesById?: ReadonlyMap<string, string>
-  readonly now?: number
-}): Promise<{
+export async function enrichAndDownloadInboundMessage(
+  input: InboundEnrichmentInput & {
+    readonly paths: CowooPaths
+    readonly allowlist?: readonly ConnectorAllowlistEntry[]
+  }
+): Promise<{
   readonly content: string
   readonly savedAttachments: MessageAttachment[]
   readonly skippedNotes: string[]

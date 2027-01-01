@@ -43,6 +43,7 @@ export const NativeGroupAccessPolicySchema = z.enum(['owner_only', 'approve_per_
 export type NativeGroupAccessPolicy = z.infer<typeof NativeGroupAccessPolicySchema>
 
 export const ConnectorProviderSettingsSchema = z.object({
+  autoReplyForwardedMessages: z.boolean().default(true),
   mentionFreeGroupReplies: z.boolean().default(false),
   nativeGroupAccessPolicy: NativeGroupAccessPolicySchema.default('owner_only')
 })

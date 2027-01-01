@@ -19,6 +19,7 @@ import { readJsonBody } from './daemon-route-helpers.js'
 
 const UpdateProviderSettingsSchema = z.object({
   enabled: z.boolean().optional(),
+  autoReplyForwardedMessages: z.boolean().optional(),
   mentionFreeGroupReplies: z.boolean().optional(),
   nativeGroupAccessPolicy: NativeGroupAccessPolicySchema.optional()
 })
@@ -235,5 +236,4 @@ export function registerConnectorRoutes(
       overview: connectorManager.removeAllowlistEntry(provider.data, c.req.param('entryId'))
     })
   })
-
 }

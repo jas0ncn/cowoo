@@ -56,12 +56,21 @@ export function resolveOrCreateGroupThread(deps: {
   readonly binding: ConnectorChannelBindingRecord
   readonly msg: NormalizedInboundMessage
   readonly isStatusOnly: boolean
-}): { readonly thread: Thread | null; readonly lastAddressedAgentId: string | null } {
+}): {
+  readonly isNewThread: boolean
+  readonly thread: Thread | null
+  readonly lastAddressedAgentId: string | null
+} {
   const { repository, connectorRepo, broadcast, binding, msg, isStatusOnly } = deps
   if (binding.scope === 'thread' && binding.threadId) {
-    return { thread: repository.getThreadById(binding.threadId), lastAddressedAgentId: null }
+    return {
+      isNewThread: false,
+      thread: repository.getThreadById(binding.threadId),
+      lastAddressedAgentId: null
+    }
   }
-  if (binding.scope !== 'project') return { thread: null, lastAddressedAgentId: null }
+  if (binding.scope !== 'project')
+    return { isNewThread: false, thread: null, lastAddressedAgentId: null }
 
   const externalThreadKey = msg.threadId ?? msg.rootId ?? msg.messageId
   const existingLink = connectorRepo.getThreadLinkByExternalKey(
@@ -71,14 +80,15 @@ export function resolveOrCreateGroupThread(deps: {
   )
   if (existingLink) {
     return {
+      isNewThread: false,
       thread: repository.getThreadById(existingLink.threadId),
       lastAddressedAgentId: existingLink.lastAddressedAgentId
     }
   }
-  if (isStatusOnly) return { thread: null, lastAddressedAgentId: null }
+  if (isStatusOnly) return { isNewThread: false, thread: null, lastAddressedAgentId: null }
 
   const project = repository.getProjectById(binding.projectId)
-  if (!project) return { thread: null, lastAddressedAgentId: null }
+  if (!project) return { isNewThread: false, thread: null, lastAddressedAgentId: null }
   const titlePreview =
     displayStructuredAgentMentions(msg.text).replace(/\s+/g, ' ').trim().slice(0, 60) ||
     'Feishu Topic'
@@ -100,7 +110,7 @@ export function resolveOrCreateGroupThread(deps: {
     kind: 'connector_updated',
     overview: connectorRepo.getProviderOverview(msg.provider)
   })
-  return { thread, lastAddressedAgentId: null }
+  return { isNewThread: true, thread, lastAddressedAgentId: null }
 }
 
 const MID_THREAD_CONTEXT_HINT =

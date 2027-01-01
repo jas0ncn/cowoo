@@ -47,6 +47,22 @@ const getBotCredentials = async (bot: { externalAppId: string }) => ({
   domain: 'feishu' as const
 })
 
+async function expectSilentForward(h: ReturnType<typeof setupHarness>) {
+  h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
+  const cardCount = h.sentCards.length
+  vi.useFakeTimers()
+  try {
+    await h.router.handleInboundMessage(h.baseMsg({ messageType: 'merge_forward', text: '' }))
+    await vi.advanceTimersByTimeAsync(2001)
+    expect(h.sentCards).toHaveLength(cardCount)
+    expect(h.sendUserMessage).not.toHaveBeenCalled()
+    expect(h.respondToInteraction).not.toHaveBeenCalled()
+    expect(h.resolveMessageContent).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
 function setupHarness(initialNow = 1_700_000_000_000, enableWooDirect = false) {
   const dir = mkdtempSync(join(tmpdir(), 'cowoo-inbound-'))
   tempDirs.push(dir)
@@ -562,6 +578,21 @@ describe('connector-inbound-router', () => {
     })
     h.connectorRepo.updateBindingStatus(binding.id, 'paused')
 
+    h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
+    await h.router.handleInboundMessage(
+      h.baseMsg({
+        messageId: 'paused_forward',
+        messageType: 'merge_forward',
+        text: '',
+        rawText: ''
+      })
+    )
+    await h.router.handleInboundMessage(h.baseMsg({ messageId: 'paused_status', text: '/status' }))
+    expect(
+      h.connectorRepo.getBindingByChatId('feishu', 'oc_group_alpha')?.pauseNotifiedAt
+    ).toBeNull()
+    expect(h.sentCards).toHaveLength(1)
+    expect(h.sentCards.pop()?.cardJson).toContain('paused')
     await h.router.handleInboundMessage(h.baseMsg({ messageId: 'om_p1', text: 'do work' }))
     await h.router.handleInboundMessage(h.baseMsg({ messageId: 'om_p2', text: 'still there?' }))
     expect(h.sendUserMessage).not.toHaveBeenCalled()
@@ -631,6 +662,7 @@ describe('connector-inbound-router', () => {
       }
     ])
 
+    await expectSilentForward(h)
     await h.router.handleInboundMessage(h.baseMsg({ messageId: 'om_a1', text: '2' }))
     expect(h.respondToInteraction).not.toHaveBeenCalled()
     expect(h.sentCards.at(-1)?.cardJson).toContain('[2/2] Note')
@@ -729,6 +761,7 @@ describe('connector-inbound-router', () => {
     // Archived thread rejects normal inbound messages while keeping /status functional.
     h.repository.archiveTaskThread(thread.id)
     h.sendUserMessage.mockClear()
+    await expectSilentForward(h)
     await h.router.handleInboundMessage(
       h.baseMsg({ messageId: 'om_arch_1', text: 'still working?' })
     )
@@ -1337,6 +1370,26 @@ function setupNativeGroup(now = Date.now()) {
 }
 
 describe('native Feishu groups', () => {
+  it('expands a quoted forward when a native group member addresses the bot', async () => {
+    const h = setupNativeGroup()
+    h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
+    const parent = h.group({ mentions: [], messageType: 'merge_forward', text: '' })
+    await h.router.handleInboundMessage(parent)
+    expect(h.sendUserMessage).not.toHaveBeenCalled()
+    h.resolveMessageContent.mockResolvedValueOnce({
+      messageId: parent.messageId,
+      chatId: parent.chatId,
+      messageType: 'merge_forward',
+      text: 'Original notes',
+      attachments: []
+    })
+    await h.router.handleInboundMessage(h.group({ parentId: parent.messageId }))
+    expect(h.sendUserMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ content: expect.stringContaining('Original notes') })
+    )
+    h.database.close()
+  })
+
   it('wakes only addressed bots, deduplicates within a bot, and separates topics from the same chat', async () => {
     const h = setupNativeGroup()
     const first = h.group()
@@ -1892,6 +1945,43 @@ describe('Woo Bot private Feishu connector', () => {
     await h.router.handleInboundMessage(h.dm({ chatId: 'oc_unrelated_dm', parentId: 'om_out_1' }))
     expect(h.sentCards.at(-1)?.cardJson).toContain('could not identify')
     expect(h.submitWooMessage).toHaveBeenCalledTimes(4)
+  })
+
+  it('downloads quoted Woo forwards only from the owner chat', async () => {
+    const h = setupWooDirectHarness()
+    h.verify()
+    h.setWooOwner(h.owner)
+    h.connectorRepo.updateProviderSettings('feishu', { autoReplyForwardedMessages: false })
+    const parent = {
+      messageId: 'om_parent',
+      messageType: 'merge_forward',
+      text: 'Release notes',
+      attachments: [{ kind: 'file', fileKey: 'file_release', fileName: 'release.txt' }]
+    } as const
+    h.downloadResource.mockResolvedValue({
+      bytes: Buffer.from('Release notes'),
+      fileName: 'release.txt',
+      mimeType: 'text/plain'
+    })
+    h.resolveMessageContent
+      .mockResolvedValueOnce({ ...parent, chatId: 'oc_other' })
+      .mockResolvedValueOnce({ ...parent, chatId: 'oc_owner_dm' })
+    await h.router.handleInboundMessage(h.dm({ parentId: parent.messageId }))
+    expect(h.downloadResource).not.toHaveBeenCalled()
+    expect(h.submitWooMessage).not.toHaveBeenCalled()
+    expect(h.sentCards.at(-1)?.cardJson).toContain('could not identify')
+    await h.router.handleInboundMessage(h.dm({ parentId: parent.messageId }))
+    expect(h.resolveMessageContent).toHaveBeenLastCalledWith(
+      expect.anything(),
+      parent.messageId,
+      expect.objectContaining({ expectedChatId: 'oc_owner_dm' })
+    )
+    expect(h.submitWooMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: expect.stringContaining('> Release notes'),
+        attachments: [expect.objectContaining({ name: 'release.txt' })]
+      })
+    )
   })
 
   it('asks for context when the parent is unknown and accepts a Feishu quote from the same chat', async () => {

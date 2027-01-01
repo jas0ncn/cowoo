@@ -1,6 +1,7 @@
 import {
   FeishuApiError,
   fitFeishuCardContent,
+  type NormalizedInboundAttachment,
   type NormalizedInboundMessage
 } from '@cowoo/connector'
 import {
@@ -15,7 +16,10 @@ import {
   type SendWooMessageInput
 } from '@cowoo/shared'
 import type { InboundDispatchBatch } from './connector-forward-buffer.js'
-import { enrichAndDownloadInboundMessage } from './connector-inbound-enrichment.js'
+import {
+  buildKnownNamesById,
+  enrichAndDownloadInboundMessage
+} from './connector-inbound-enrichment.js'
 import { sendConnectorReplyNotice } from './connector-inbound-interactions.js'
 import type { ConnectorInboundRouterDeps } from './connector-inbound-router.js'
 import type { ConnectorBotRecord } from './connector-repository.js'
@@ -85,6 +89,11 @@ export class ConnectorWooDirect {
       await this.guide(bot, msg)
       return
     }
+    let extraAttachments: readonly NormalizedInboundAttachment[] | undefined
+    const knownNamesById = buildKnownNamesById(
+      connectorRepo.ensureProvider(msg.provider).allowlist,
+      msg
+    )
     const seeds = batch.seedMessages.filter((seed) => this.matchSender(bot, seed))
     const adapter = this.deps.getAdapter(msg.provider)
     const credentials = adapter ? await this.deps.getBotCredentials(bot) : null
@@ -153,8 +162,16 @@ export class ConnectorWooDirect {
           }
         }
       } else if (credentials && adapter?.resolveMessageContent) {
-        const remote = await adapter.resolveMessageContent(credentials, parentId).catch(() => null)
-        if (remote?.chatId === msg.chatId) quote = quoteExcerpt(remote.text, 1600)
+        const remote = await adapter
+          .resolveMessageContent(credentials, parentId, {
+            expectedChatId: msg.chatId,
+            knownNamesById
+          })
+          .catch(() => null)
+        if (remote?.chatId === msg.chatId) {
+          quote = quoteExcerpt(remote.text, 1600)
+          extraAttachments = remote.attachments
+        }
       }
       if (!replyToMessageId && !quote) {
         await sendConnectorReplyNotice(
@@ -175,6 +192,8 @@ export class ConnectorWooDirect {
       threadId: WOO_THREAD_ID,
       binding: null,
       msg: { ...msg, parentId: undefined },
+      knownNamesById,
+      extraAttachments,
       seedMessages: seeds,
       mergedWithFollowup: batch.mergedWithFollowup
     })

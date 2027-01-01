@@ -66,6 +66,8 @@ export class ConnectorBotRepository {
     const nextEnabled = patch.enabled ?? current.enabled
     const nextSettings: ConnectorProviderSettings = {
       ...current.settings,
+      autoReplyForwardedMessages:
+        patch.autoReplyForwardedMessages ?? current.settings.autoReplyForwardedMessages,
       nativeGroupAccessPolicy:
         patch.nativeGroupAccessPolicy ?? current.settings.nativeGroupAccessPolicy,
       ...(patch.mentionFreeGroupReplies !== undefined

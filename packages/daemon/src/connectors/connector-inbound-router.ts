@@ -18,6 +18,7 @@ import type { CowooPaths } from '../paths/cowoo-paths.js'
 import {
   computeInboundAnchorKey,
   ConnectorForwardBuffer,
+  type ConnectorForwardBufferOptions,
   type InboundDispatchBatch
 } from './connector-forward-buffer.js'
 import { ConnectorIdentityCache } from './connector-identity-cache.js'
@@ -79,10 +80,7 @@ export interface ConnectorInboundRouterDeps {
   readonly consumePairingCode: (provider: ConnectorProviderId, code: string) => boolean
   readonly broadcast: (event: DaemonWsEvent) => void
   readonly now?: () => number
-  readonly forwardBufferOptions?: {
-    readonly mergeForwardWaitMs?: number
-    readonly mediaSeedWaitMs?: number
-  }
+  readonly forwardBufferOptions?: Omit<ConnectorForwardBufferOptions, 'onFlush'>
 }
 
 export class ConnectorInboundRouter {
@@ -105,8 +103,7 @@ export class ConnectorInboundRouter {
     )
     this.nativeGroups = new ConnectorNativeGroupRouter(deps)
     this.forwardBuffer = new ConnectorForwardBuffer({
-      mergeForwardWaitMs: deps.forwardBufferOptions?.mergeForwardWaitMs,
-      mediaSeedWaitMs: deps.forwardBufferOptions?.mediaSeedWaitMs,
+      ...deps.forwardBufferOptions,
       onFlush: (anchorKey, batch) => {
         void this.enqueueForAnchor(anchorKey, () =>
           this.dispatchBatch(batch, anchorKey.startsWith('native:'))
@@ -235,11 +232,8 @@ export class ConnectorInboundRouter {
       msg = await prepareBoundGroupInboundMessage(deps, identityCache, receivingBot, binding, msg)
     }
 
-    const slash = parseConnectorSlashCommand(msg.text)
-    if (binding && (await this.notifyIfPaused(receivingBot, binding, msg, slash?.command))) return
-
     const dispatches = this.forwardBuffer.ingest(msg, {
-      isSlashCommand: slash !== null,
+      isSlashCommand: parseConnectorSlashCommand(msg.text) !== null,
       isTopicGroup:
         binding?.scope === 'project' || (native && nativeGroupThreadKey(msg) !== 'chat'),
       ...(native && { nativeGroupKey: nativeAnchor(msg) })
@@ -284,6 +278,12 @@ export class ConnectorInboundRouter {
   ): Promise<void> {
     const repo = this.deps.connectorRepo
     const msg = batch.primaryMessage
+    if (
+      !batch.mergedWithFollowup &&
+      msg.messageType === 'merge_forward' &&
+      repo.ensureProvider(msg.provider).settings.autoReplyForwardedMessages === false
+    )
+      return
     const bot = repo.getBotById(msg.receivingBotId)
     if (!bot || !bot.enabled) return
     if (msg.chatType === 'p2p') {
@@ -331,8 +331,7 @@ export class ConnectorInboundRouter {
           nativeGroupThreadKey(msg) !== 'chat',
           route.agent,
           undefined,
-          nativeOrigin,
-          approvedOnce
+          { native: nativeOrigin, approvedOnce }
         )
       if (owner) await run()
       else await this.nativeGroups.auth.runCollaborator(msg, route.thread.id, this.now(), run)
@@ -369,7 +368,8 @@ export class ConnectorInboundRouter {
       binding,
       replyInThread,
       undefined,
-      resolved.lastAddressedAgentId
+      resolved.lastAddressedAgentId,
+      { isNewTopicThread: resolved.isNewThread }
     )
   }
 }
